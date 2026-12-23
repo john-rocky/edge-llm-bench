@@ -1,5 +1,5 @@
 $ cd /data/local/tmp/llmbench
-$ LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai-t2 ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai-t2/libonnxruntime.so ORT_DISABLE_TELEMETRY=1 taskset f0 /data/local/tmp/llmbench/ortgenai-t2/ortgenai_run -i /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128 --prompt_file /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -g 256 -ml 2048
+$ LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai/libonnxruntime.so ORT_DISABLE_TELEMETRY=1 taskset f0 /data/local/tmp/llmbench/ortgenai/ortgenai_run -i /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128 --prompt_file /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -g 256 -ml 2048
 
 TEMP 319
 CEIL 1774561653.425192 1704000 2367000 2914000
@@ -148,7 +148,7 @@ The numbered blocks above are filler text and carry no information; do not summa
 <|im_start|>assistant
 [PROMPT END]
 ORTGENAI prompt_tokens=1355 gen_tokens=256 prefill_ms=49416.894 ttft_ms=49417.228 decode_ms_total=11447.573 decode_tps=22.275 stop=budget max_length=2048 peak_rss_kb=2225444 seq_tokens=1611 last_token=10339 load_ms=2269.604 generator_ms=134.367 chat_template=model ort_version=1.30.0 threads=default
-ORTGENAI_LIBS /data/local/tmp/llmbench/ortgenai-t2/libmat.so /data/local/tmp/llmbench/ortgenai-t2/libonnxruntime-genai.so /data/local/tmp/llmbench/ortgenai-t2/libonnxruntime.so
+ORTGENAI_LIBS /data/local/tmp/llmbench/ortgenai/libmat.so /data/local/tmp/llmbench/ortgenai/libonnxruntime-genai.so /data/local/tmp/llmbench/ortgenai/libonnxruntime.so
 [OUTPUT BEGIN]<think>
 Okay, the user wants me to list 25 distinct things that a phone can do a cloud model cannot. Each item needs two full sentences of explanation.
 

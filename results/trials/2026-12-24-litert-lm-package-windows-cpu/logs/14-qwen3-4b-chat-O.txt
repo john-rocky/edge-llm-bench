@@ -1,4 +1,4 @@
-> litert_lm_advanced_main_windows.exe --backend=cpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --input_prompt_file=C:\bench\jobs\shipped-20261224-014651\trial-off\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=5 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false
+> litert_lm_advanced_main_windows.exe --backend=cpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --input_prompt_file=C:\bench\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=5 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false
 
 WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
 I0000 00:00:1798045856.006875   15844 litert_lm_lib.cc:917] Choose backend: cpu

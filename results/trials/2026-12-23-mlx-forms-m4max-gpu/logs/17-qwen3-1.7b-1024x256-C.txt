@@ -1,9 +1,8 @@
-MLX3_LAUNCH n=17 name=q17 task=forced way=C counts=1 model=Qwen/Qwen3-1.7B-MLX-8bit record=record_17_q17_forced_C.jsonl start=22:11:18 busy=7.84
-MLX3_COMMAND venv-mlx-0.32.5/bin/python -I -B -m mlx_lm benchmark --model hub/models--Qwen--Qwen3-1.7B-MLX-8bit/snapshots/95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0 -p 1024 -g 256 -n 3
+# load average before the launch: 7.84
+$ venv-mlx-0.32.5/bin/python -I -B -m mlx_lm benchmark --model hub/models--Qwen--Qwen3-1.7B-MLX-8bit/snapshots/95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0 -p 1024 -g 256 -n 3
 Running warmup..
 Timing with prompt_tokens=1024, generation_tokens=256, batch_size=1.
 Trial 1:  prompt_tps=4243.153, generation_tps=182.475, peak_memory=2.569, total_time=1.649
 Trial 2:  prompt_tps=4255.203, generation_tps=191.825, peak_memory=2.570, total_time=1.580
 Trial 3:  prompt_tps=4275.241, generation_tps=194.188, peak_memory=2.570, total_time=1.560
 Averages: prompt_tps=4257.866, generation_tps=189.496, peak_memory=2.570
-MLX3_END rc=0

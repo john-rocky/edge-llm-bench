@@ -1,5 +1,5 @@
-MLX3_LAUNCH n=37 name=q06 task=text way=A counts=1 model=mlx-community/Qwen3-0.6B-4bit record=record_37_q06_text_A.jsonl start=22:20:34 busy=10.61
-MLX3_COMMAND .build/dd-mac/Build/Products/Release/yardstick run --model-id mlx-community/Qwen3-0.6B-4bit --context-tokens 2048 --runs 4 --output records/record_37_q06_text_A.jsonl --task long-context-1024-gen256 --runtime mlx-swift
+# load average before the launch: 10.61
+$ .build/dd-mac/Build/Products/Release/yardstick run --model-id mlx-community/Qwen3-0.6B-4bit --context-tokens 2048 --runs 4 --output records/record_37_q06_text_A.jsonl --task long-context-1024-gen256 --runtime mlx-swift
 yardstick: run 1/4 task=long-context-1024-gen256 runtime=mlx-swift model=mlx-community/Qwen3-0.6B-4bit
 YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
 {
@@ -441,4 +441,3 @@ YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
 }
 yardstick: appended to records/record_37_q06_text_A.jsonl
 yardstick: run=4 cold=0 TTFT=133ms decode=358.94tok/s peakMB=1286
-MLX3_END rc=0

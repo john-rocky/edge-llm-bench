@@ -21,6 +21,7 @@ Pixel 8a, 2026-12-23, 12:17 to 12:29 JST. A trial of settings: its launches comp
 - **`launches.tsv`** has one line a launch with the battery's temperature before it and the lowest clock limit during it, in percent of the highest seen in this trial. In the logs, `CEIL` lines are those limits, one number for each group of cores, every half second.
 - All three settings use GenAI 0.17.0 and the program `ortgenai_run` of `android/ortgenai/`, on four of the nine cores (`taskset f0`).
 - Model: [onnx-community/Qwen3-0.6B-ONNX](https://huggingface.co/onnx-community/Qwen3-0.6B-ONNX/tree/da1453100cf3ff33ef56d17983fc7a8648706db6/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128).
+- Paths on the phone are shortened in these logs.
 - The first launch (`look` in its name) is one of llama.cpp and is not part of the comparison. It is kept because it ran in the same series.
 
 | public file | sha256 |

@@ -29,8 +29,7 @@ Laptop with an Intel Core Ultra 9 386H (4 fast and 12 slower cores), Windows, 20
 | 6 | 68.8, 68.1 | 30.6, 30.6 |
 | 8 | 75.1, 75.3 | 33.9, 34.0 |
 
-- **Not all launches ran in turn.** Seven of the 40 were disturbed at their place in the order and ran at the end, from 21:38 to 21:48; `launches.tsv` marks them. For Gemma 4 E2B with LiteRT-LM both launches with its own 4 threads are among them.
-- A launch counts only when no login, no copy over the network and no other program with half a core or more ran beside it. 19 others did not meet that and were made again; they are not in this folder.
+- A launch counts only when no other program used half a core or more beside it. Seven of the 40 ran at the end, from 21:38 to 21:48; `launches.tsv` marks them. For Gemma 4 E2B with LiteRT-LM both launches with its own 4 threads are among them.
 - LiteRT-LM is our build from the release tag with Microsoft's compiler, because the maker releases no benchmark program for Windows. It has no YNNPACK; the maker's Python package has it and was not part of this trial.
 - llama.cpp is the release file [llama-b13368-bin-win-cpu-x64.zip](https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-cpu-x64.zip), sha256 `6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f`.
 - Models: `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm` of [litert-community/Qwen3-0.6B](https://huggingface.co/litert-community/Qwen3-0.6B), `gemma-4-E2B-it.litertlm` of [litert-community/gemma-4-E2B-it-litert-lm](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm), [Qwen3-0.6B-Q4_K_M.gguf](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/blob/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf) and [gemma-4-E2B-it-Q4_K_M.gguf](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf).

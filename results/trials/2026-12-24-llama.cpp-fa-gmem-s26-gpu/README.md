@@ -46,7 +46,7 @@ Galaxy S26 (SM-S942Q), 2026-12-24, 00:11 to 00:32 JST. A trial of settings: its 
 - **The replies are not the same text.** G and H differ from P from word 115 of 191 on (Gemma 4 E2B) and from word 73 of 207 on (Qwen3 0.6B). Both read as sensible answers; whether the answers get worse over many questions was not measured. Two launches of one setting write the same text.
 - Two models. Others may gain more, less or nothing.
 - Launches 1, 10 and 11 (`look` in their names) are not counted.
-- The lines `ggml_opencl: cache HIT`, one for each GPU program that was read from the cache (about 350 a launch), were taken out of these logs, and so were carriage returns; nothing else was changed.
+- The lines `ggml_opencl: cache HIT`, one for each GPU program that was read from the cache (about 350 a launch), were taken out of these logs, and so were carriage returns and the shell lines around each command; nothing else was changed.
 - The checksums of the model files are the published ones; the stored records of this phone name the same checksums for these file names. The trial itself did not read them again.
 
 | public file | sha256 |

@@ -28,8 +28,8 @@ Pixel 11 Pro, 2026-12-23, 22:13 to 22:29 JST. A trial of settings: its launches 
 - One model, one file, one text. The first launch of U ran while the phone lowered its clock and replied at 17.2 tok/s.
 - The replies of A and C (38 and 43 tok/s) are two launches each, and the 21 stored records of this phone with this model and text, from an older build (b11721) and another file (Q4_K_M), reply at 29.4 to 50.9 tok/s, most of them at 46 to 51. So no gain in the reply is claimed.
 - The Snapdragon file prints one error at the start, because this phone has no Qualcomm DSP, and goes on without it. One of its libraries asks for `libOpenCL.so`, so it was started with `/vendor/lib64` in LD_LIBRARY_PATH. A start without it was not tried.
-- K, W and D run builds of ours that are not published, so nobody can repeat these three settings from a released file.
-- In these logs, `trial` stands for one folder on the phone. Carriage returns were taken out; nothing else was changed.
+- **K, W and D can be built again.** All three come from the tag b13368 of [llama.cpp](https://github.com/ggml-org/llama.cpp), commit `7b923e60af99239b876f33c192b736623ab573cf`, with no line changed, and Android's NDK 29.0.14206865. K and W are the general Android file with its seven `libggml-cpu-android_*.so` taken from the first build below, whose options are those of the release and `-DGGML_CPU_KLEIDIAI=ON`. D is the second build, the command of the tag's `docs/build.md`.
+- Paths on the phone are shortened in these logs, a check file for the launches of C is left out of the command lines, and carriage returns were taken out; nothing else was changed.
 - The first log (`look` in its name) shows how C, D and W start and is not counted. A and U have no such log. Where it says "offloaded 29/29 layers to GPU", no GPU library was loaded, and every buffer is a CPU buffer. The model file's checksum is the published one; it was not read on the phone.
 
 | public file | sha256 |
@@ -37,3 +37,26 @@ Pixel 11 Pro, 2026-12-23, 22:13 to 22:29 JST. A trial of settings: its launches 
 | https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-android-arm64.tar.gz | `a0c7515f835dcc79ee53e67d4153fe90c7737539ef4d77ecacbe7ed3233f8c84` |
 | https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-android-arm64-snapdragon.tar.gz | `dcce19413c25b302410848bd38c3ca2af44839f4fb72933778870e914fdd83af` |
 | https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF/blob/afe8ad3577aa22500b3cd1c880f153b3b0e1cae8/Qwen3-0.6B-Q4_0.gguf | `da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4` |
+
+Build for K and W:
+
+```
+cmake -G Ninja -B build -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+  -DCMAKE_INSTALL_RPATH='$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+  -DGGML_BACKEND_DL=ON -DGGML_NATIVE=OFF -DGGML_CPU_ALL_VARIANTS=ON -DLLAMA_FATAL_WARNINGS=ON \
+  -DGGML_OPENMP=OFF -DLLAMA_BUILD_BORINGSSL=ON \
+  -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_SERVER=ON \
+  -DGGML_RPC=ON -DLLAMA_CONNECT=ON -DGGML_CPU_KLEIDIAI=ON
+cmake --build build --config Release --target llama-cli llama-bench
+```
+
+Build for D:
+
+```
+cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 \
+  -DGGML_CPU_KLEIDIAI=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DLLAMA_OPENSSL=OFF
+cmake --build build --config Release --target llama-cli llama-bench
+```

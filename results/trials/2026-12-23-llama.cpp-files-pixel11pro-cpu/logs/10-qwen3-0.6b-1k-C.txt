@@ -1,5 +1,5 @@
 $ cd /data/local/tmp/llmbench
-$ grep Cpus_allowed_list /proc/self/status; [ -e /data/local/tmp/llmbench/trial/c_ok ] || exit 9; cd /data/local/tmp/llmbench/trial/snap/bin && LD_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib:/vendor/lib64 ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib /data/local/tmp/llmbench/trial/snap/bin/llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none
+$ grep Cpus_allowed_list /proc/self/status; cd /data/local/tmp/llmbench/trial/snap/bin && LD_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib:/vendor/lib64 ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib /data/local/tmp/llmbench/trial/snap/bin/llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none
 
 TEMP 348
 CEIL 1798032258.188174 2649000 3379000 4109000

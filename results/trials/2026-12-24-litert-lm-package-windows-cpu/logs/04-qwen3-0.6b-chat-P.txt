@@ -1,4 +1,4 @@
-> python.exe C:\bench\engines\google-0.21.0\py\..\shipped_bench.py --model C:\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --library own --passes 5 --chat C:\bench\jobs\shipped-20261224-014651\trial-off\prompts\short-chat.txt
+> python.exe C:\bench\shipped_bench.py --model C:\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --library own --passes 5 --chat C:\bench\prompts\short-chat.txt
 
 WARNING: Logging before InitGoogle() is written to STDERR
 W0000 00:00:1798044728.698456   20912 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.

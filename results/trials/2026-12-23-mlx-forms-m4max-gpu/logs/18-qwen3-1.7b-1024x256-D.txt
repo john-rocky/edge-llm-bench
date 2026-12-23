@@ -1,5 +1,5 @@
-MLX3_LAUNCH n=18 name=q17 task=forced way=D counts=1 model=litert-community/Qwen3-1.7B/int8 record=record_18_q17_forced_D.jsonl start=22:11:47 busy=8.06
-MLX3_COMMAND .build/dd-mac/Build/Products/Release/yardstick run --model-id litert-community/Qwen3-1.7B/int8 --context-tokens 2048 --runs 4 --output records/record_18_q17_forced_D.jsonl --task short-chat --runtime litert-lm --litert-native-benchmark 1024x256 --litert-backend gpu --litert-native-engine one --litert-sampler file
+# load average before the launch: 8.06
+$ .build/dd-mac/Build/Products/Release/yardstick run --model-id litert-community/Qwen3-1.7B/int8 --context-tokens 2048 --runs 4 --output records/record_18_q17_forced_D.jsonl --task short-chat --runtime litert-lm --litert-native-benchmark 1024x256 --litert-backend gpu --litert-native-engine one --litert-sampler file
 yardstick: native benchmark runtime=litert-lm model=litert-community/Qwen3-1.7B/int8 prefill=1024 decode=256 context_tokens=2048 runs=4
 yardstick: native benchmark cold=run 1 warm=runs 2...4 (same process, no pause between them; one engine for all of them) sampler=file
 W0000 00:00:1798031508.348774 2104222448 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
@@ -303,4 +303,3 @@ yardstick: appended to records/record_18_q17_forced_D.jsonl
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x76328f5680, name=CpuAccelerator
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x76328f58c0, name=YNNPackAccelerator
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x76328f4120, name=GPU WebGPU
-MLX3_END rc=0
