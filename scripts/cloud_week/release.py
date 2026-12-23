@@ -172,6 +172,11 @@ def newest_list(path, folder, log):
     newest = os.path.join(folder, os.path.basename(path))
     if errors := validate_file(newest)[0]:
         return own(LATER[0], errors[0].replace(folder + os.sep, ""), LATER[1])
+    yours, public = ([row for line in open(p) if (row := line.partition("#")[0].strip())] for p in (path, newest))
+    if yours != public:
+        alone = dict.fromkeys(name for name in map(label_of, yours) if name not in set(map(label_of, public)))
+        log(f"{os.path.basename(path)}: the newest public list counts, not the one here{', which also has ' * bool(alone)}{', '.join(alone)}. "
+            'To measure the one here, set "new_models": false')
     return newest, ""
 
 

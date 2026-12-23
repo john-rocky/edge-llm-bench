@@ -1388,7 +1388,13 @@ class WeekTest(unittest.TestCase):
             self.write_list([LITERT.format(GPU, "other")], "matrices/my")
             found, older = release.newest_list(here, folder, said.append)
             self.assertEqual((android.rows_of(found), older), ([LITERT.format(GPU, "other")], ""))
-        self.assertEqual(len(said), 1)
+            shutil.copy(found, here)
+            self.assertEqual(release.newest_list(here, folder, said.append), (found, ""), "the same rows: nothing to say")
+            self.write_list([LITERT.format(GPU, "other"), LITERT.format(GPU, "mine") + " turns=my-model"])
+            release.newest_list(here, folder, said.append)
+        self.assertEqual([line.partition(": ")[2] for line in said[1:]], [
+            'the newest public list counts, not the one here, which also has cpu, gpu. To measure the one here, set "new_models": false',
+            'the newest public list counts, not the one here, which also has my-model. To measure the one here, set "new_models": false'])
 
     def test_the_second_week_answers_the_first(self):
         """A release that is much slower is told after one session, as not decided yet. The next week calls it, the one after that has nothing
