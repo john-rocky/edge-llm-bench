@@ -167,7 +167,10 @@ def state_flags(record):
     nothing: it is not read as a quiet or a full-power machine."""
     device = record.get("device") if isinstance(record.get("device"), dict) else {}
     conditions = record.get("conditions") if isinstance(record.get("conditions"), dict) else {}
-    flags = ["low-power-mode"] if device.get("isLowPowerModeEnabled") is True else []
+    before = record
+    for key in ("provenance", "hostBefore", "snapshot"):    # where the ONNX Runtime GenAI runner of the Mac writes it
+        before = before.get(key) if isinstance(before.get(key), dict) else {}
+    flags = ["low-power-mode"] if True in (device.get("isLowPowerModeEnabled"), before.get("lowPowerMode")) else []
     battery = battery_at_start(record)
     if battery is not None and battery < BATTERY_LEAST:
         flags.append(f"{BATTERY_LOW}{battery}")

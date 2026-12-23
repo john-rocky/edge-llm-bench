@@ -51,6 +51,13 @@ class LowPowerMode(unittest.TestCase):
                 self.assertEqual((a["warm"], a["prefill"], a["ttft"], a["n"], a["run_ended_n"]), (None, None, None, 0, 4))
                 self.assertEqual(board.run_ended_reason(a), "low-power-mode (4 of 4 runs)")
 
+    def test_the_onnx_runtime_runner_writes_it_elsewhere(self):
+        for low, flags in ((True, ["low-power-mode"]), (False, []), (None, []), ("unknown", [])):
+            record = {**launch("mac", "onnxruntime-genai-webgpu", 80)[0], "provenance": {"hostBefore": {"snapshot": {"lowPowerMode": low}}}}
+            self.assertEqual(run_flags.flags_of(record), flags, low)
+        for odd in (None, {"hostBefore": None}, {"hostBefore": {"snapshot": "none"}}):
+            self.assertEqual(run_flags.flags_of({**launch("mac", "llama.cpp", 80)[0], "provenance": odd}), [], odd)
+
     def test_off_or_not_written_says_nothing(self):
         for device in ({"isLowPowerModeEnabled": False}, {"isLowPowerModeEnabled": None}):
             self.assertEqual(run_flags.flags_of(launch("ios", "llama.cpp", 80, device=device)[0]), [])
