@@ -1311,6 +1311,12 @@ def context_prompt(runtime, task, context_tokens):
             and not task.startswith(("native-", "endurance-")))
 
 
+def long_answer(task):
+    """A real text of about 3,000 tokens or more: the answer that a speed at a long input stands on (long-context-rule)."""
+    n = re.match(r"long-context-(\d+)-", task)
+    return bool(n) and int(n.group(1)) >= 3072
+
+
 def arm_name(runtime, backend, ynnpack=None):
     """The recorded runtime = arm identity: litert-lm-<backend> (suffix -ynnpack or -xnnpack
     for explicit CPU requests), llama.cpp-<backend> for a llama.cpp side build on the npu / gpu device,
@@ -2851,6 +2857,9 @@ def main():
         elif (litert_chat or litert_npu) and checking:
             printed_texts = None if native else [parsers.litert_reply(console)]
         elif engine_dir and args.backend and not litert_side and binname != "llama-bench" and checking:
+            printed_texts = [parsers.llama_cli_reply(console, prompt_text)]
+        elif binname == "llama-cli" and long_answer(args.task) and checking:
+            # the CPU's too: without a verdict its speed at that length is held against nothing
             printed_texts = [parsers.llama_cli_reply(console, prompt_text)]
         elif et and checking and et["runner"] != parsers.EXECUTORCH_NATIVE_RUNNER:
             # (a native-benchmark row prints no text: token ids in, its count line is the check)

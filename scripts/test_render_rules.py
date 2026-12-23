@@ -750,6 +750,9 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(open_(self.long_answer() + self.long_answer(run_flags="engine-exit-139")),
                          (True, "its answer run ended badly: engine-exit-139", True))
         self.assertEqual(open_(self.long_answer(run_flags="cpu-capped")), (True, "answer passed", False))
+        # an answer from another device than the row's speaks for nothing
+        self.assertEqual(open_([dict(a, backend_registered="false") for a in self.long_answer()]),
+                         (True, "its answer run ended badly: backend-not-registered", True))
         for answers, words in (([], "no answer at this length"),
                                (self.long_answer(file="other.gguf"), "the only answer is from another model file"),
                                (self.long_answer(context="16384"), "the only answer is from a context of 16384 tokens"),

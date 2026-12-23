@@ -1875,8 +1875,8 @@ def long_context_answer(speed_rows, answer_rows):
         if failed:
             flags = sorted({f for v in failed for f in v[len("FAIL:"):].split(",") if f})
             shown, words = False, f"answer failed: {', '.join(map(run_flags.said, flags))} ({len(failed)} of {len(verdicts)} runs)"
-        elif ended := sorted({f for a in same for f in run_flags.ended(a)}):
-            words = f"its answer run ended badly: {', '.join(ended)}"       # run-ended-rule
+        elif ended := sorted({f for a in same for f in run_ended_flags(a)}):     # run-ended-rule, or on another device
+            words = f"its answer run ended badly: {', '.join(ended)}"
         elif told := run_flags.told_words(same):
             words = f"its answer: {told}"
         elif all(verdicts):

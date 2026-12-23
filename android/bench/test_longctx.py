@@ -260,13 +260,13 @@ class LongContextTests(unittest.TestCase):
             self.assertEqual(len(selected), 1)
             self.assertIn("__ctx4096_", selected[0])
 
-    def run_mocked_cell(self, output, runtime="litert-lm", hot=False, exit_code=0):
+    def run_mocked_cell(self, output, runtime="litert-lm", hot=False, exit_code=0, task=TASK):
         tmp = tempfile.TemporaryDirectory(prefix="longctx-unit-")
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
         model = folder / "model.litertlm"
         model.write_bytes(b"offline fixture")
-        argv = ["run_cell.py", "--runtime", runtime, "--model-id", "fixture/model", "--task", TASK,
+        argv = ["run_cell.py", "--runtime", runtime, "--model-id", "fixture/model", "--task", task,
                 "--runs", "1", "--context-tokens", "4096", "--file", str(model), "--out", str(folder),
                 "--round-index", "2", "--launch-index", "7", "--serial", "NEVER-CONNECT"]
         if runtime == "litert-lm": argv += ["--backend", "gpu"]
@@ -323,6 +323,29 @@ class LongContextTests(unittest.TestCase):
             rc, rows = self.run_mocked_cell(off)
             self.assertEqual(rc, 0)
             self.assertFalse(any("textCheck" in r["conditions"] for r in rows))
+
+    def test_llama_cli_on_the_cpu_is_checked_at_a_long_input(self):
+        def run(task, reply):
+            prompt = (ROOT / "prompts/text" / f"{task}.txt").read_text()
+            shown = prompt if len(prompt.encode()) <= 500 else prompt.encode()[:500].decode(errors="ignore") + " ... (truncated)"
+            rc, rows = self.run_mocked_cell(f"> {shown}\n\n{reply}\n\n[ Prompt: 200.0 t/s | Generation: 20.0 t/s ]\n", "llama.cpp", task=task)
+            self.assertEqual((len(rows), rows[0]["metrics"]["decodeTokensPerSecond"]), (1, 20.0))
+            return rc, rows[0]["conditions"].get("textCheck"), rows[0]
+        with patch.dict(os.environ):
+            os.environ.pop("BENCH_TEXT_CHECK", None)
+            for task in ("long-context-3072-gen256", "long-context-8192-gen256"):
+                with self.subTest(task=task):
+                    rc, check, row = run(task, REPLY)
+                    self.assertEqual((rc, check["status"]), (0, "PASS"))
+                    self.assertIn("decodedText", row["provenance"])
+                    rc, check, row = run(task, OFF_TASK)
+                    self.assertEqual((rc, check["flags"]), (1, ["text-off-task-screen"]))
+                    self.assertIn("text-off-task-screen", row["conditions"]["protocolFlags"])
+            # a run without any reply, and a shorter text, which keeps the form its records have had
+            self.assertEqual(run("long-context-3072-gen256", "")[1]["status"], "FAIL")
+            self.assertEqual(run("long-context-1024-gen256", OFF_TASK)[:2], (0, None))
+            os.environ["BENCH_TEXT_CHECK"] = "0"
+            self.assertEqual(run("long-context-3072-gen256", OFF_TASK)[:2], (0, None))
 
     def test_missing_second_iteration_keeps_failed_record_without_borrowing_counts(self):
         rc, rows = self.run_mocked_cell("max_tokens: 4096\n" + iteration(1986, 256, 31.0))
