@@ -919,12 +919,18 @@ if '--beside' in sys.argv:
         silent = put(temp, "silent_bump.py", fake.read_text().replace("Path('pin-bump-report.md').write_text", "str"))
         prepare(output=temp / "silent", bump=silent)
         req = read(temp / "silent/litert-lm-v0.21.0/REQUEST.json")
-        assert req["beside"]["twins"] == 3 and req["move"]["patch"] is None and "it could not be made: " in req["move"]["reason"], req["move"]
+        assert req["beside"]["twins"] == 3 and req["move"]["patch"] is None, req["move"]
+        assert re.search(r"it could not be made: .*No such file.*pin-bump-report.md", req["move"]["reason"]), req["move"]
+        assert "The pin cannot move yet" not in (temp / "silent/litert-lm-v0.21.0/SUMMARY.md").read_text()
         trigger("approve", temp / "silent/litert-lm-v0.21.0", "--by", "Somebody")
         broken = temp / "silent-target"
         git(temp, "clone", "-q", str(root), str(broken))
         trigger("apply", temp / "silent/litert-lm-v0.21.0", "--checkout", broken, "--part", "beside")
-        case("a move of the pin that could not be made leaves the request with the lines beside")
+        commit(broken, "The lines beside the pin")
+        (temp / "silent-again").mkdir()
+        prepare(output=temp / "silent-again", target=broken, bump=silent, expected=2)
+        assert not any((temp / "silent-again").iterdir())
+        case("a move of the pin that could not be made leaves the request with the lines beside; without any it stays an error")
         dirty = temp / "dirty"
         git(temp, "clone", "-q", str(root), str(dirty))
         dirty_head = git(dirty, "rev-parse", "HEAD")
@@ -1238,6 +1244,18 @@ if '--beside' in sys.argv:
         commit(moved, "The lines beside the pin")
         assert "its checks are red" in trigger("apply", asked, "--checkout", moved, "--part", "move", expected=3)
         case("a move of the pin with a red check is said and refused; the lines beside the pin go on")
+        put(temp, "said/checks.log", "")
+        good = dict(passed=3, failed=0, total=3, failed_steps=[], new_failures=[], log="checks.log")
+        bad = dict(good, passed=2, failed=1, failed_steps=["one"], new_failures=["one"])
+        for beside, move, said in ((good, bad, "The pin cannot move yet, a check fails only with it: one. The lines beside it do not wait for that."),
+                                   (bad, bad, "The pin cannot move yet, a check fails only with it: one.\n"), (bad, good, None), (good, good, None)):
+            version_trigger.summary(temp / "said", dict(read(asked / "REQUEST.json"), checks=dict(base=good, beside=beside, move=move)), temp)
+            text = (temp / "said/SUMMARY.md").read_text()
+            assert said in text if said else "The pin cannot move yet" not in text, (said, text)
+        none = dict(read(asked / "REQUEST.json"), move=dict(version_trigger.NO_MOVE, reason="by hand"), checks=dict(base=good, beside=good, move=None))
+        version_trigger.summary(temp / "said", none, temp)
+        assert "The pin cannot move yet" not in (temp / "said/SUMMARY.md").read_text()
+        case("the summary says that the lines beside go on only when their own checks are green, and nothing of a move that is not there")
         # a step whose runs are red as the file `red` says, a line each: tree and number of the run there, then the cases it names, each
         # with values that differ from run to run; it leaves a file in its TMPDIR
         now_and_then = """jobs:

@@ -214,10 +214,15 @@ class PinBumpTest(unittest.TestCase):
         head = f"# A title.\n{pin_bump.GENERATED} write from a list\n"
         (self.root / written).write_text(head + row)
         (self.root / by_hand).write_text(row)
+        others = {"matrices/names-the-mark.cells": f"# Not one with {pin_bump.GENERATED}\n" + row,
+                  "matrices/mark-far-down.cells": "# A line.\n" * 5 + pin_bump.GENERATED + "\n" + row}
+        for name, text in others.items():
+            (self.root / name).write_text(text)
 
         status, plan, error = self.run_bump(allow_downloads=True)
 
         self.assertEqual(status, 0, error)
+        self.assertEqual({name: (self.root / name).read_text() for name in others}, others)
         self.assertEqual((self.root / written).read_text(), head + row.replace(OLD, TARGET))
         self.assertEqual((self.root / by_hand).read_text(), row)
         self.assertIn(written, plan)

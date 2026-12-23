@@ -1184,7 +1184,8 @@ def summary(folder, request, destination):
             lines.append(f"Checks for {part}: {result or 'no patch'}.")
     target = shlex.quote(str(destination))
     red = red_checks(request, "move") if move["patch"] else []
-    lines.extend(["", *([f"The pin cannot move yet, a check {'; '.join(red)}. The lines beside it do not wait for that."] if red else []),
+    goes_on = " The lines beside it do not wait for that." if request["beside"]["patch"] and not red_checks(request, "beside") else ""
+    lines.extend(["", *([f"The pin cannot move yet, a check {'; '.join(red)}.{goes_on}"] if red else []),
                   "Nothing here has run on a device or been pushed.",
                   f"A person says go with: ./bench version-trigger approve {target} --by NAME.",
                   f"Then: ./bench version-trigger apply {target} --checkout DIR --part beside (now), "
