@@ -8,7 +8,7 @@ from changed import MIN_RUNS
 from names import device_name, own_build, same_version, version_key, version_name
 from news import CALLED, FIRST_ANSWERS, before_run, list_row
 from regression_rule import SPREAD_FLAG
-from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, sentence,
+from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, recovered, sentence,
                    shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version, cut_name)
 
 LINES = 5
@@ -267,8 +267,13 @@ def change_line(data, items, word):
     kinds = {"worse": ("Slower" if c["beside"] or c["same"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
     more = others(items, [c])
     days_ = numbers([x for x in more if not x["beside"] and not x["same"]]) if c["beside"] or c["same"] else 0
-    return (f"{kinds[word][c['metric'] == 'mem_peak_mb']}: {change_sentence(data, c)}"
+    return (f"{kinds[word][c['metric'] == 'mem_peak_mb']}: {change_sentence(data, c)}{fell_again(c)}"
             + (f" {plural(numbers(more), 'more number')} got {word} ({by_runtime(data, more)}){f', {days_} of them between two days' if days_ else ''}." if more else ""))
+
+
+def fell_again(c):
+    """A fall that comes again is a new one, and whoever heard that the one before it was over hears of that day."""
+    return f" {sentence(recovered(c))}" if recovered(c) else ""
 
 
 def change_sentence(data, c):
@@ -335,7 +340,7 @@ def told_line(data, items):
     c = _largest(data, side)
     more, turned = numbers(side) - 1, others(items, side)
     rest = numbers(others([x for x in data["changes"]["open"] if x["beside"]], items))
-    return (f"{sentence(not_decided_yet(c, data['next_session']))} {number_words(data, c)}."
+    return (f"{sentence(not_decided_yet(c, data['next_session']))} {number_words(data, c)}.{fell_again(c)}"
             + (f" {plural(more, 'more number')} like this." if more else "")
             + (f" {plural(numbers(turned), 'number')} moved the other way ({by_runtime(data, turned)})." if turned else "")
             + (f" Not decided for another reason: {plural(rest, 'number')}; the page says why." if rest else ""))
@@ -681,7 +686,7 @@ def _cell(data, c):
             "measured": "side by side" if c["beside"] else "one version, run after run" if c["same"] else apart, "times": c["times"],
             "limit_pct": None if c["limit"] is None else round(c["limit"], 1),
             "usual_spread_pct": None if c["spread"] is None else round(c["spread"], 1), "why_open": c["why"],
-            "in_this_run": not c["past"], "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
+            "in_this_run": not c["past"], **({"recovered": c["recovered"]} if recovered(c) else {}), "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
 
 
 def _gap(data, g):

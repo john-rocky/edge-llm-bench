@@ -68,7 +68,8 @@ def compare(lines, last):
         release = releases.get(_place(line)) if line["own"] else None
         line["steps"] = {m: () if not _compared(line, m) else _own_steps(line, release, m, last) if line["own"] else _steps(line, m, last)
                          for m in JUDGED}
-        line["again"] = {m: _same_version(line, m, last) for m in SPEEDS if _compared(line, m)}
+        line["again"] = {m: _same_version(line, m, last, [over for step in line["steps"][m] for over in step.get("over", ())])
+                         for m in SPEEDS if _compared(line, m)}
         line["moved"] = {m: _moved(line, release, m, last) for m in SPEEDS if line["own"] and _compared(line, m)}
         for metric, steps in line["steps"].items():
             for step in steps[:1]:
@@ -233,20 +234,22 @@ def _side_by_side(line, engine, metric, last):
         return "fall" if (said["sign"] or said["under"] is not None) and _step(*some[-1], metric)["pct"] < -SPREAD_FLAG else 0
 
     def told(some):
-        """The sessions among these that are judged together: with enough runs, on the same answer after the start as the last of
-        them, and after the last one that took back what was said before it."""
+        """(the sessions among these that are judged together, the falls before them that were taken back). Together: with enough
+        runs, on the same answer after the start as the last of them, and after the last one that took back what was said before it."""
         some = [(a, b) for a, b in some if changed.tells(_side(a, metric), _side(b, metric))]
         some = [(a, b) for a, b in some if metric not in SPEEDS or bool(answer_of(b)) == bool(answer_of(some[-1][1]))]
-        begin = 0
-        for n in range(1, len(some) - 1):
+        begin, over = 0, []
+        for n in range(1, len(some)):
             if heard(some[begin:n]) and not heard(some[begin:n + 1]):
-                begin = n + 1
-        return some[begin:]
+                if _step(*some[n - 1], metric)["pct"] < 0:
+                    over.append(_over([b for _, b in some[begin:n]], some[n][1], _step(*some[n], metric)["pct"]))
+                begin = n + 1 if n + 1 < len(some) else begin
+        return some[begin:], over
 
     def first_only():
         """The later answers speak for the versions here, and have not fallen. Where the first ones have, in every session, on two nights or
         more and each time by more than one night needs on that place: that fall, which calls nothing. Else None."""
-        some = told([(a, b) for a, b in both if answer_of(a) and answer_of(b) and not _not_judged(line, a, b, metric)])
+        some = told([(a, b) for a, b in both if answer_of(a) and answer_of(b) and not _not_judged(line, a, b, metric)])[0]
         seen, sizes = judge(some), [(_side(a, metric), _side(b, metric)) for a, b in some]
         if (seen["sign"] >= 0 or one_order(some) or some[-1][1]["sitting"] != new["sitting"]       # one night has no sign here
                 or any(changed.swing(*sides) <= place for sides in sizes)):
@@ -254,7 +257,7 @@ def _side_by_side(line, engine, metric, last):
         falls = sorted(abs(changed.percent(*sides)) for sides in sizes)
         return _step(*some[-1], metric, beside=True, times=seen["nights"], sessions=len(some), falls=(falls[0], falls[-1]), verdict="first only",
                      limit=changed.least(place, -1), tell=False)
-    telling, earlier = told(alike), told([(a, b) for a, b in alike if b["sitting"] not in last])
+    (telling, over), (earlier, _) = told(alike), told([(a, b) for a, b in alike if b["sitting"] not in last])
     old, new = (telling or alike or pairs)[-1]
     first = (telling or pairs)[0][1]     # the chart has one point a night
     first = next((p for p in line["points"] if (p["night"], p["engine"]) == (first["night"], first["engine"])), first)
@@ -264,6 +267,10 @@ def _side_by_side(line, engine, metric, last):
     if not alike:
         return dict(step, verdict="open", news=new["sitting"] in last, limit=None, judged=False, why=[_not_judged(line, old, new, metric)])
     now, before, nights, up = judge(telling), heard(earlier), judge(earlier)["nights"], 1 if BETTER[metric] == "higher" else -1
+    if not heard(telling):      # else the last thing that these two said is a change, and it stands
+        step["over"] = over
+    elif over and step["pct"] < 0:
+        step["recovered"] = over[-1]["recovered"]
     verdict = "faster" if now["sign"] * up > 0 else "slower" if now["sign"] else "small"
     step["times"] = max(now["nights"], 1)
     # what the number had to pass: a loss is the same move as the gain it is the other way round, and a smaller percent
@@ -303,6 +310,12 @@ def _disagree(pairs, metric):
     return OVERLAP + (f" in {lapped} of {len(pairs)} sessions" if len(pairs) > 1 else "")
 
 
+def _over(low, back, pct):
+    """A fall that was told and taken back: low = the version's sessions that showed it, back = the one that did not, pct = how far that
+    one still was from where the number had been. recovered: its day, None where more than SPREAD_FLAG percent of a loss was left."""
+    return {"low": {p["sitting"] for p in low}, "began": back["began"], "recovered": back["captured"] if pct >= -SPREAD_FLAG else None}
+
+
 def _was(old, new, metric, called, times):
     """What an earlier run said, for the run that takes it back. called: as a change, not as a fall that is not decided yet; times: on
     how many nights, or runs of one version, it stood."""
@@ -325,22 +338,37 @@ def own_sessions(line, metric):
     return [p for p in line["points"] if p["engine"] == new["engine"] and regression_value(p, metric) and (p is new or not why_unlike(line, p, new))]
 
 
-def _same_version(line, metric, last):
+def _same_version(line, metric, last, over=()):
     """The newest version against its own earlier sessions, or None. The last sessions in a row have fallen when each lies below more
     than half of the ones before them. For two in a row half is enough where the session right before them is one of these: a version that
     fell, was back and is down again. One such session is said, and nobody hears of it. Below: two launches a side or more and none of them overlapping, and further down than one version
     moves on that place by itself (changed.place_limit; a loss of a THIRD is enough where that is more). The first such session decides
     nothing, and somebody hears of it; from the second one on changed.py judges, night by night. A fall that somebody heard of and
-    that the last session does not show any more is taken back."""
+    that the last session does not show any more is taken back. over: the falls that a comparison with an older version told and took
+    back (_over): what comes after a recovery is held against the level, so a fall that comes again is a new one."""
     new, points = line["current"], own_sessions(line, metric)
     if len(points) < 2 or points[-1] is not new:
         return None
-    fall, earlier = _fallen(line, points, metric, last), [p for p in points if p["sitting"] not in last]
-    was = _fallen(line, earlier, metric, last) if not fall and len(earlier) < len(points) else None
+    fall, earlier = _fallen_again(line, points, metric, last, over), [p for p in points if p["sitting"] not in last]
+    was = _fallen_again(line, earlier, metric, last, over) if not fall and len(earlier) < len(points) else None
     if was and (was["verdict"] in CALLED or was["waits"]):
         return _step(was["prev"], new, metric, beside=False, same=True, times=1, verdict="small", news=True, limit=None,
                      back=_was(was["prev"], was["point"], metric, called=was["verdict"] in CALLED, times=was["times"]))
     return fall
+
+
+def _fallen_again(line, points, metric, last, over):
+    """_fallen, session after session: those of a fall that was told and taken back are no level for the ones after it. With the day
+    of the last recovery under "recovered"."""
+    fall, told, gone, day = None, [], set(), None
+    for n, p in enumerate(points, 1):
+        kept = [q for q in points[:n] if q["sitting"] not in gone]
+        before, fall = fall, _fallen(line, kept, metric, last) if len(kept) > 1 else None
+        found = [_over(told, p, _step(before["prev"], p, metric)["pct"])] if told and not fall else []
+        told = kept[-fall["times"]:] if fall and (told or fall["waits"] or fall["verdict"] in CALLED) else []
+        for back in (*found, *(o for o in over if o["began"] <= p["began"] and not o["low"] <= gone)):
+            gone, day = gone | back["low"], back["recovered"]
+    return dict(fall, recovered=day) if fall and day else fall
 
 
 def _fallen(line, points, metric, last):
@@ -352,7 +380,7 @@ def _fallen(line, points, metric, last):
         return min(old["n"], now["n"]) > 1 and now["high"] < old["low"] and changed.swing(old, now) >= limit
 
     def fell(count, half):
-        found = [[below(p, base) for base in points[:-count]] for p in points[-count:]]
+        found = ([below(p, base) for base in points[:-count]] for p in points[-count:])      # one after the other: the first that is not lower ends it
         return all(2 * sum(lower) > len(lower) or (half and lower[-1] and 2 * sum(lower) == len(lower)) for lower in found)
     count = next((n for n in range(len(points) - 1, 0, -1) if fell(n, half=n > 1)), 0)
     split = not count and len(points) > 1 and fell(1, half=True)
@@ -392,7 +420,16 @@ def _different_days(line, metric, last):
     held = any(verdict == "open" or judge(p)[0] != "open" for p in earlier)     # an earlier run could decide it
     said = sum(1 for p in earlier if judge(p)[0] in CALLED) if verdict == "small" and earlier and judge(earlier[-1])[0] in CALLED else 0
     back = {"back": _was(prev, earlier[-1], metric, called=True, times=said)} if said else {}
-    return dict(_step(prev, line["current"], metric, beside=False, times=1, verdict=verdict, news=not held, limit=limit), spread=vp["spread"], why=why, **back)
+    low, over = [], []
+    for p in earlier:       # past 5 % or not: today's spread holds the swings of later days too
+        pct = diff_pct(regression_value(p, metric), regression_value(prev, metric), BETTER[metric] == "higher")
+        if pct >= -SPREAD_FLAG:
+            over, low = [*over, _over(low, p, pct)] if low else over, []
+        elif _between_days(line, prev, p, metric, "slower")[0] == "slower":
+            low.append(p)
+    again = {"recovered": over[-1]["recovered"]} if over and not low and verdict == "slower" else {}
+    return dict(_step(prev, line["current"], metric, beside=False, times=1, verdict=verdict, news=not held or bool(again), limit=limit),
+                spread=vp["spread"], why=why, over=over, **back, **again)
 
 
 FIRST_ANSWERS = "these are first answers after the start, and between two days a first answer decides nothing"
@@ -545,6 +582,7 @@ def changes(tables, last, subject=None):
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
                     again = own and not line["own"] and metric in line["again"] and len(own_sessions(line, metric)) > 1
                     out["again"], out["checked"] = out["again"] + again, out["checked"] + again
+                    falls = bool(fall) and "back" not in fall and fall["news"] and (fall["verdict"] in CALLED or bool(fall["waits"]))
                     for step in [*line["steps"][metric], *filter(None, [fall])]:
                         waits = bool(step.get("waits")) and step["news"] and (step["pct"] < 0 and own or step.get("large", False))
                         ends = "back" in step and (own or step["back"]["called"] or step.get("heard", False))      # somebody was told of it
@@ -559,6 +597,8 @@ def changes(tables, last, subject=None):
                             continue
                         met = not line["own"] and step is not fall and step.get("judged", True) and not step["past"]
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
+                        if falls and step is not fall and not step["beside"] and step["verdict"] in CALLED and step["pct"] < 0:
+                            continue        # it fell in this run: not "still" lower than on another day, and not told twice
                         if ends:
                             out["back"].append(item)
                         elif step["verdict"] in CALLED and step["news"]:
@@ -568,7 +608,8 @@ def changes(tables, last, subject=None):
                         elif step["verdict"] == "open" and abs(step["pct"]) > SPREAD_FLAG:
                             out["open"].append(item)
                     step = line["moved"].get(metric) if own else None
-                    if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0) for s in line["steps"][metric]):
+                    if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0)
+                                        for s in (*line["steps"][metric], *([fall] if fall and fall.get("recovered") else []))):
                         out["moved"].append({**step, "row": row, "runtime": runtime, "line": line, "worse": step["pct"] < 0,
                                              "tell": bool(step["waits"]) and step["pct"] < 0})
             if any(line["current"]["sitting"] in last for line in row["cells"].values()):

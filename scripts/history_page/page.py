@@ -19,7 +19,7 @@ import standings as S
 from names import COLOURS, OTHER_COLOUR, device_name, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
-from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number,
+from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
                    pass_words, plural, processor_of, rule_sentences, sentence, speed_name, task_name, task_words,
                    why_no_order, with_version, cut_name)
 
@@ -612,8 +612,10 @@ def limit_words(data, c):
     if "back" in c:
         return digest.was_words(c)
     if c["tell"] and c["verdict"] == "open":
-        return not_decided_yet(c, data["next_session"])
-    return "; ".join(c["why"]) if c["why"] or c["limit"] is None else f"a change counts from {c['limit']:.0f} %"
+        said = not_decided_yet(c, data["next_session"])
+    else:
+        said = "; ".join(c["why"]) if c["why"] or c["limit"] is None else f"a change counts from {c['limit']:.0f} %"
+    return "; ".join(filter(None, (said, recovered(c))))
 
 
 def gap_table(data, items):

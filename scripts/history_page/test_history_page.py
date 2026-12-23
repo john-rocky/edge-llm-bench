@@ -920,6 +920,74 @@ class HistoryPage(unittest.TestCase):
                            + (" (told)" if changes["changed"] or changes["tell"] else ""))
             self.assertEqual(got, want)
 
+    def course(self, speeds, beside=0, before=()):
+        """One session a week with v1.5.0 at these decode speeds, v1.4.0 (100) beside it in the first `beside` weeks; before: the weeks
+        that one version measured alone, (version, speed). -> what each week of `speeds` says, * = somebody is told, + = with the day of
+        a recovery."""
+        self.results, got = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), []
+        for week, (version, speed) in enumerate((*before, *(("v1.5.0", speed) for speed in speeds))):
+            rows = [("litert-lm-gpu", "v1.4.0", 100.0, 1000.0)] if len(before) <= week < len(before) + beside else []
+            self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * week)), [*rows, ("litert-lm-gpu", version, speed, 1000.0)],
+                                 run=f"{week + 1:04d}")
+            if week < len(before):
+                continue
+            self.text, self.changes = self.digest()
+            found = [c for key in ("cells", "open") for c in self.changes[key] if c["metric"] == "decode_tps" and "recovered" in c]
+            self.assertEqual("It had recovered on " in self.text, bool(found), self.text)
+            self.assertLessEqual(sum(self.text.count(words) for words in ("Slower: ", "Lower: ", "Not decided yet: ", "Still ", "When last measured")), 1, self.text)
+            got.append(next((words for words in ("Not confirmed", "No longer", "Confirmed", "Not decided yet", "Slower", "Lower", "Still", "When last measured")
+                             if words in self.text), "") + "*" * (self.changes["changed"] or self.changes["tell"]) + "+" * bool(found))
+        return got
+
+    def test_a_fall_that_comes_again_after_a_recovery_is_told_again(self):
+        """However the older version was measured, and with one level week between the two falls. A speed that only stays low, or comes
+        half way back, is told and confirmed once."""
+        level = [("v1.4.0", 100.0 + n % 3) for n in range(6)]
+        first, told, sure = "Slower*", "Not decided yet*+", "Slower*+"
+        for name, how, again, stays, half in (
+                ("beside it every week", {"beside": 9}, [first, "Not confirmed*", sure, "Confirmed*", "No longer*"], [first, "Confirmed*", "Still"], None),
+                ("beside it in two weeks", {"beside": 2}, [first, "Not confirmed*", told, sure, "No longer*"], [first, "Confirmed*", "When last measured"], None),
+                ("on days before it", {"before": level}, ["Lower*", "Not confirmed*", told, sure, "No longer*"], ["Lower*", "Still", "Still"], None),
+                ("never, two weeks of its own before", {"before": [("v1.5.0", 100.0), ("v1.5.0", 101.0)]},
+                 ["Not decided yet*", "Not confirmed*", told, sure, "No longer*"], ["Not decided yet*", first, "Still"], None)):
+            with self.subTest(name):
+                self.assertEqual(self.course((60.0, 100.0, 60.0, 60.5, 100.0), **how), again)
+                self.assertEqual(self.course((60.0, 60.5, 60.0), **how), stays)
+                self.assertEqual(self.course((60.0, 80.0, 60.0), **how), half or stays)
+        # two and three low weeks before the recovery, and again and again
+        self.assertEqual(self.course((60.0, 60.5, 100.0, 60.0), beside=3)[2:], ["No longer*", told])
+        self.assertEqual(self.course((60.0, 60.5, 100.0, 101.0, 60.0), beside=9)[2:], ["No longer*", "", told])
+        self.assertEqual(self.course((60.0, 60.5, 60.0, 100.0, 60.0), before=[("v1.5.0", 100.0)] * 2)[3:], ["No longer*", told])
+        self.assertEqual(self.course((60.0, 100.0, 60.0, 100.0, 60.0), beside=2)[2:], [told, "Not confirmed*", told])
+
+    def test_a_build_of_ones_own_that_falls_again_is_told_in_one_line(self):
+        """Beside the release: two low weeks, two level ones, and low again. The run before was higher, and that is the same fall."""
+        for week, speed in enumerate((60.0, 60.5, 100.0, 100.5, 60.0)):
+            self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * week)),
+                                 [("litert-lm-gpu", "v1.4.0", 100.0, 1000.0), ("litert-lm-gpu", "own-main-0a1b2c3-1234abcd", speed, 1000.0)], run=f"{week + 1:04d}")
+            text, changes = self.digest()
+        self.assertEqual((text.count("60.0"), changes["tell"]), (1, True), text)
+        self.assertIn("Not decided yet: 40 % lower in one session; ", text)
+        self.assertIn(" It had recovered on 15 Oct.", text)
+
+    def test_the_words_of_a_fall_that_comes_again(self):
+        self.course((60.0, 100.0, 60.0), beside=2)
+        self.assertEqual(self.text, "LiteRT-LM v1.5.0 on Galaxy S26 (cloud), 15 October 2026. Not decided yet: 40 % lower in one session; no session is planned. "
+                                    "LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU read 60.0 tokens per second, the run before (8 Oct) 100. "
+                                    "It had recovered on 8 Oct.\n")
+        (fall,) = self.changes["open"]
+        self.assertEqual((fall["tell"], fall["recovered"], fall["before"]["day"], fall["now"]["day"]), (True, "2026-10-08", "2026-10-08", "2026-10-15"))
+        self.assertIn("; it had recovered on 8 Oct</small>", self.page())
+        self.course((60.0, 100.0, 60.0), beside=3)
+        self.assertTrue(self.text.startswith("Slower: LiteRT-LM v1.5.0 is 40 % slower in decode than v1.4.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 to "
+                                             "60.0 tokens per second, measured side by side, one night so far. It had recovered on 8 Oct.\n"), self.text)
+        self.assertEqual([c["recovered"] for c in self.changes["cells"]], ["2026-10-08"])
+        # taken back with 12 % of the loss left, by runs that overlap: the next fall is new, but the speed had not recovered
+        self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        text, changes = self.weeks_of_two((60.0,), (88.0, {}, {"each": [(70.0, 1000.0), (100.0, 1000.0), (102.0, 1000.0)]}), (60.0,))
+        self.assertTrue(text.startswith("Slower: "), text)
+        self.assertNotIn("recovered", text + json.dumps(changes) + self.page())
+
     def test_a_fall_that_was_not_decided_and_is_gone_is_taken_back(self):
         """Nobody called it slower, so the words are "no longer lower". Another runtime's fall was not told and is not taken back."""
         self.lab_phone()
@@ -1002,13 +1070,14 @@ class HistoryPage(unittest.TestCase):
         """Two weeks with the older version beside it: 40 % slower, then level. Alone, the new one is down for good."""
         self.weeks_of_two((60.0,))
         self.assertIn("Not confirmed: the 40 % fall of 9 Dec did not come back.", self.weeks_of_two((100.0,))[0])
-        for day, said in (("2026-12-23", "no change is certain (2 comparisons with earlier runs of the same version). Not decided: LiteRT-LM decode with Qwen 3 0.6B on "
-                                         "the Galaxy S26 (cloud), GPU: 100 with v1.5.0 (16 Dec), 60.0 tokens per second with v1.5.0 (23 Dec), 40 % lower; 1 session so far; "
-                                         "1 of 2 earlier sessions read about as low."), ("2026-12-30", "Slower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
-                                                             "per second now, 40 % slower with the same version in 2 runs in a row."), ("2027-01-06", "Still slower: ")):
+        for day, said in (("2026-12-23", "Not decided yet: 40 % lower in one session; no session is planned. LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy "
+                                         "S26 (cloud), GPU read 60.0 tokens per second, the run before (16 Dec) 100. It had recovered on 16 Dec."),
+                          ("2026-12-30", "Slower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
+                                         "per second now, 40 % slower with the same version in 2 runs in a row. It had recovered on 16 Dec."),
+                          ("2027-01-06", "Still slower: ")):
             self.results.session(day, [("litert-lm-gpu", "v1.5.0", 60, 1000)], run=f"{day[5:7]}{day[8:]}".replace("0106", "1306"))
             text, changes = self.digest()
-            self.assertEqual((changes["changed"], changes["tell"]), (said.startswith("Slower"), False), text)
+            self.assertEqual((changes["changed"], changes["tell"]), (said.startswith("Slower"), said.startswith("Not decided yet")), text)
             self.assertIn(said, text)
 
     def test_one_high_session_at_the_start_is_no_fall_of_the_later_ones(self):

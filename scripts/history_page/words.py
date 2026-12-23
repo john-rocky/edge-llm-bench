@@ -96,6 +96,11 @@ def not_decided_yet(c, next_session):
             + (f"the next session is {when(next_session)}" if next_session else "no session is planned"))
 
 
+def recovered(c):
+    """A fall that is told again: the day on which the one before it was over."""
+    return f"it had recovered on {day(c['recovered'], short=True)}" if c.get("recovered") and c["pct"] < 0 else ""
+
+
 def how_measured(step):
     """How the two versions of a step met."""
     if step["same"]:

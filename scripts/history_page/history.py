@@ -11,8 +11,9 @@ page    writes one HTML file that needs no other file: DIR/page/index.html. --in
 digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when nothing changed) and
         DIR/page/changes.json (the changed cells for a program). Three more things are to be said now, as "said" has them, and
         have "tell": true, as the whole file then has: under "open" a fall that only a second night can decide, under "still" one
-        that a second night confirms, under "back" what an earlier run said and this one does not show any more. "cell" is the
-        row of the list that made the newer number.
+        that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
+        there where a number fell again: the day on which the fall before this one was over. "cell" is the row of the list that made
+        the newer number.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 For this checkout's own results/ the files go to .dashboard/history/, which git ignores: generated pages
