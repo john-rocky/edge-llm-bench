@@ -454,8 +454,8 @@ def check_model_file(tmp):
     other = hashlib.sha256(b"other bytes").hexdigest()
     hub_lfs, calls = [sha], []
 
-    def hf_hub_download(repo_id, name, local_files_only=False):
-        calls.append((repo_id, name, local_files_only, os.environ.get("HF_HUB_OFFLINE")))
+    def hf_hub_download(repo_id, name, revision=None):
+        calls.append((repo_id, name, revision))
         return snap
 
     class HfApi:
@@ -466,9 +466,8 @@ def check_model_file(tmp):
     hub = types.ModuleType("huggingface_hub")
     hub.hf_hub_download, hub.HfApi = hf_hub_download, HfApi
     with patch.dict(sys.modules, {"huggingface_hub": hub}), patch.dict(os.environ):
-        os.environ.pop("HF_HUB_OFFLINE", None)
-        dry = run_ddp.model_file(model_id, filename, True)
-        os.environ.pop("HF_HUB_OFFLINE", None)
+        os.environ["HF_HUB_CACHE"] = hub_dir
+        dry, dry_calls = run_ddp.model_file(model_id, filename, True), list(calls)
         billed = run_ddp.model_file(model_id, filename, False)
         hub_lfs[0] = None
         no_lfs = run_ddp.model_file(model_id, filename, False)
@@ -478,12 +477,27 @@ def check_model_file(tmp):
             stopped = None
         except SystemExit as exc:
             stopped = str(exc)
-    ok(dry == {"local": os.path.realpath(blob), "bytes": size, "sha256": sha} and sha != xet
-       and calls[0] == (model_id, filename, True, "1"),
+        asked, record = len(calls), {}
+        measured_files = run_ddp.measured_files
+        with patch.object(measured_files, "recorded", lambda *key: record.get(key)):
+            record[(model_id, filename)] = {"repo": model_id, "file": filename, "sha256": sha, "bytes": size,
+                                            "since": "2026-10-16", "revision": "1" * 40}
+            measured = run_ddp.model_file(model_id, filename, False)   # the Hub names `other` now: not asked
+            asked_measured = len(calls)
+            record[(model_id, filename)]["sha256"] = other
+            try:
+                run_ddp.model_file(model_id, filename, False)
+                not_measured = None
+            except SystemExit as exc:
+                not_measured = str(exc)
+    ok(dry == {"local": os.path.realpath(blob), "bytes": size, "sha256": sha} and sha != xet and dry_calls == [],
        f"dry run on a blob named by a 64-hex string that is not its sha256: sha256 = the file's hash, local = the "
-       f"blob, from the cache only (local_files_only, HF_HUB_OFFLINE=1) ({str(dry.get('sha256'))[:12]}…, "
-       f"{calls[0][2:] if calls else None})")
-    ok(billed == dry and no_lfs == dry and [c[2] for c in calls[1:]] == [False, False, False],
+       f"blob, from the cache only ({str(dry.get('sha256'))[:12]}…, downloads asked {dry_calls})")
+    ok(measured == dry and asked_measured == asked,
+       "a file models/measured-files.json names is taken from this host though the Hub has other bytes now")
+    ok(not_measured is not None and "measured is" in not_measured and calls[-1] == (model_id, filename, "1" * 40),
+       f"a recorded file this host lacks is asked at its own commit, and other bytes stop the run ({not_measured})")
+    ok(billed == dry and no_lfs == dry and calls[:3] == [(model_id, filename, None)] * 3,
        "billed path: the hash = the Hub's LFS sha256 passes; a file the Hub gives no LFS sha256 passes on the size alone")
     ok(stopped is not None and f"sha256 {sha}" in stopped and f"the Hub's LFS sha256 is {other}" in stopped,
        f"billed path: a hash other than the Hub's LFS sha256 stops it, naming both ({stopped})")

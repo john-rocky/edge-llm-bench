@@ -58,6 +58,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, HERE)
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
+import measured_files  # noqa: E402  (run_cell put scripts/ on the path)
 import record  # noqa: E402
 import scrub  # noqa: E402
 
@@ -330,9 +331,10 @@ def model_file(model_id, filename, dry_run):
     """The model's local file (the HF cache blob) and the sha256 of its bytes, which the plan and
     the bucket key carry. The blob's name is the LFS sha256 on older huggingface_hub and the xet
     hash on newer ones (2.2.0, for a file the Hub stores with Xet), so the file is hashed.
-    A dry run reads the cache only (uncached = no sha, no size); a real run downloads, checks the
-    size against the Hub's (run_cell.ensure_model's guard) and the hash against the Hub's LFS
-    sha256 when the file has one (a poisoned or truncated cache stops the run)."""
+    A dry run reads the cache only (uncached = no sha, no size). The file is the one models/measured-files.json
+    names, taken at the commit that has it when this host lacks it. A file with no entry there is downloaded as the
+    Hub has it now, its size checked against the Hub's (run_cell.ensure_model's guard) and its hash against the
+    Hub's LFS sha256 when the file has one (a poisoned or truncated cache stops the run)."""
     if os.path.isabs(filename) or filename.startswith(("~", "./", "../")):
         local = os.path.realpath(os.path.expanduser(filename) if (os.path.isabs(filename) or filename.startswith("~"))
                                  else os.path.join(ROOT, filename))
@@ -344,24 +346,29 @@ def model_file(model_id, filename, dry_run):
         if os.path.isfile(cand):
             local = os.path.realpath(cand)
             return {"local": local, "bytes": os.path.getsize(local), "sha256": sha256_file(local)}
-    if dry_run:
-        os.environ["HF_HUB_OFFLINE"] = "1"
-    try:
-        from huggingface_hub import hf_hub_download
-    except ImportError:  # a host without the package: a dry run still plans, a real run cannot download
-        if dry_run:
-            return {"local": None, "bytes": None, "sha256": None, "uncached": "huggingface_hub not installed"}
-        raise SystemExit(f"{model_id} {filename}: huggingface_hub is not installed (pip install huggingface_hub)")
-    try:
-        local = hf_hub_download(model_id, filename, local_files_only=dry_run)
-    except Exception as exc:  # noqa: BLE001 — the cache miss of a dry run, or a failed download
-        if dry_run:
-            return {"local": None, "bytes": None, "sha256": None, "uncached": f"{type(exc).__name__}"}
-        raise SystemExit(f"{model_id} {filename}: download failed: {exc}")
+    found = measured_files.find(model_id, filename)
+    if dry_run and found.path is None:
+        return {"local": None, "bytes": None, "sha256": None, "uncached": found.why}
+    local = found.path if dry_run or found.want else None
+    if local is None:
+        try:
+            from huggingface_hub import hf_hub_download
+        except ImportError:  # a host without the package cannot download
+            raise SystemExit(f"{model_id} {filename}: huggingface_hub is not installed (pip install huggingface_hub)")
+        at = {"revision": found.want["revision"]} if found.want else {}
+        if found.state == measured_files.CUT:
+            at["force_download"] = True
+        try:
+            local = hf_hub_download(model_id, filename, **at)
+        except Exception as exc:  # noqa: BLE001 — a failed download
+            raise SystemExit(f"{model_id} {filename}: download failed: {exc}")
     local = os.path.realpath(local)
     sha = sha256_file(local)
     size = os.path.getsize(local)
-    if not dry_run:
+    if found.want:
+        if sha != found.want["sha256"]:
+            raise SystemExit(f"{local}: sha256 {sha}, measured is {measured_files.describe(found.want)}")
+    elif not dry_run:
         from huggingface_hub import HfApi
         info = HfApi().model_info(model_id, files_metadata=True)
         entry = next((f for f in info.siblings if f.rfilename == filename), None)

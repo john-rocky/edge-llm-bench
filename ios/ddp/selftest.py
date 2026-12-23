@@ -301,7 +301,7 @@ def check_dry_runs(tmp, shas):
                 "--campaign", "x", "--dry-run"], env_for(tmp, extra={"PYTHONPATH": stub}))
     rows = json_lines(r.stdout)
     ok(r.returncode == 0 and (rows.get("model") or {}).get("sha256") == shas[CELLS[0][0]][0],
-       f"without huggingface_hub the dry run reads the cache's refs/main -> blob ({(rows.get('model') or {}).get('sha256')})")
+       f"without huggingface_hub the dry run reads the cache's snapshot -> blob ({(rows.get('model') or {}).get('sha256')})")
     # Xcode 26's FormatVersion 2 manifest
     fv2 = os.path.join(tmp, "fv2.zip")
     make_archive(fv2, format_version=2, bundle="com.example.CoreMLLLMChat")

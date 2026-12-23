@@ -159,6 +159,7 @@ import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
 import hold_eta  # noqa: E402
+import measured_files  # noqa: E402
 import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
 import adb_throttle  # noqa: E402
@@ -1178,10 +1179,22 @@ HDD_STREAMS_BUSY = 3
 HUB_CACHE = os.path.expanduser("~/.cache/huggingface/hub")
 
 
-def cells_repos(cells_files, dev=None):
-    """The Hub repos (org/name) the model column of the cells files names."""
-    repos = set()
+def mac_catalog(dev, cells_file):
+    """The Mac runner's catalog for a cells file (scripts/prefetch_models.py catalogs): which files of its repo a model
+    id means. {} when it cannot be read: every file of the repo counts then."""
+    import prefetch_models
+    try:
+        return prefetch_models.catalogs(device_env(dev, plan_entry(dev, cells_file)).get("BENCH_EXTRA_CATALOG"))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        log(f"the model catalog for {os.path.basename(cells_file)} could not be read ({type(e).__name__}: {e})")
+        return {}
+
+
+def cells_files_wanted(cells_files, dev=None):
+    """{Hub repo (org/name): the file patterns the rows of the cells files need from it, None = every file}."""
+    wanted = {}
     for f in cells_files:
+        mac = None
         catalog = storage_catalog(dev, f)
         try:
             with open(f if os.path.isabs(f) else os.path.join(ROOT, f), encoding="utf-8") as fh:
@@ -1190,52 +1203,58 @@ def cells_repos(cells_files, dev=None):
             continue
         for line in lines:
             cols = line.split("#", 1)[0].split()
-            if len(cols) >= 3:
-                runtime, model = cols[1:3]
-                if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
-                    model = catalog.get((runtime, model), {}).get("hfRepoId", model)
-                if "/" in model:
-                    repos.add("/".join(model.split("/")[:2]))
-    return repos
+            if len(cols) < 3:
+                continue
+            platform, runtime, model = cols[:3]
+            opts = dict(c.split("=", 1) for c in cols[4:] if "=" in c)
+            if platform == "mac" and mac is None:
+                mac = mac_catalog(dev, f) if dev else {}
+            known = catalog.get((runtime, model)) or (mac or {}).get((runtime, model)) or {}
+            patterns = [opts["file"], opts["file"] + "/*"] if opts.get("file") else known.get("hfFilePatterns")
+            if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
+                model = known.get("hfRepoId", model)
+            if "/" in model:
+                repo = "/".join(model.split("/")[:2])
+                before = wanted.get(repo, [])
+                wanted[repo] = None if patterns is None or before is None else sorted({*before, *patterns})
+    return wanted
 
 
-def hub_files_on(repos, mount=None, hub=None):
-    """({repo: bytes}, [paths]) for the repos' hub-cache snapshot files that resolve under `mount`
-    (refs/main's snapshot, or every snapshot of a repo downloaded by commit): the bytes of those
-    there, and, when the volume is gone, the paths that resolve to it. A dangling link on a present
-    volume is the runtime's to fetch again, not counted."""
+def cells_repos(cells_files, dev=None):
+    """The Hub repos (org/name) the model column of the cells files names."""
+    return set(cells_files_wanted(cells_files, dev))
+
+
+def hub_files_on(wanted, mount=None, hub=None):
+    """({repo: bytes}, [paths]) for the model files of cells_files_wanted (the copy measured_files.find names, whatever
+    snapshot of the Hub cache holds it) that resolve under `mount`: the bytes of those there, and, when the volume is
+    gone, the paths that resolve to it. A dangling link on a present volume is the runtime's to fetch again, not
+    counted."""
     mount = mount or HDD_MOUNT
     present = os.path.isdir(mount)
     mount = os.path.realpath(mount).rstrip("/")   # the links' targets come back resolved (/var -> /private/var)
     hub = hub or HUB_CACHE
     on, gone = {}, []
-    for repo in sorted(repos):
-        base = os.path.join(hub, "models--" + repo.replace("/", "--"))
-        try:
-            with open(os.path.join(base, "refs", "main"), encoding="utf-8") as fh:
-                snaps = [os.path.join(base, "snapshots", fh.read().strip())]
-        except OSError:
-            snaps = [os.path.join(base, "snapshots")]
-        for snap in snaps:
-            for root, _dirs, names in os.walk(snap):
-                for n in names:
-                    real = os.path.realpath(os.path.join(root, n))
-                    if not real.startswith(mount + "/"):
-                        continue
-                    if not present:
-                        gone.append(os.path.join(root, n))
-                        continue
-                    try:
-                        on[repo] = on.get(repo, 0) + os.path.getsize(real)
-                    except OSError:
-                        pass
+    for repo, patterns in sorted(wanted.items()):
+        for name in measured_files.matching(repo, patterns, hub):
+            found = measured_files.find(repo, name, hub=hub)
+            real = os.path.realpath(found.link) if found.link else ""
+            if found.state == measured_files.OTHER or not real.startswith(mount + "/"):
+                continue
+            if not present:
+                gone.append(found.link)
+                continue
+            try:
+                on[repo] = on.get(repo, 0) + os.path.getsize(real)
+            except OSError:
+                pass
     return on, gone
 
 
 def hdd_gate(cells_files, dev=None):
     """Busy while the HDD that holds the sitting's model files carries HDD_STREAMS_BUSY or more
     data streams; NotReady when they resolve to it and it is gone; a sitting with none there passes."""
-    on, gone = hub_files_on(cells_repos(cells_files, dev))
+    on, gone = hub_files_on(cells_files_wanted(cells_files, dev))
     if gone:
         raise NotReady(f"{len(gone)} model file(s) of this sitting resolve to {HDD_MOUNT}, which is not "
                        f"mounted (first: {gone[0]})")
@@ -3210,7 +3229,8 @@ def host_lacks(cells_file, dev=None):
     the other rows of the run do not wait for it."""
     names, anchor, others = [], True, []
     for c, repo in part_rows(cells_file, dev):
-        out = [copy_name(x) for x in row_copies(c, repo) if not x.local]
+        out = [copy_name(x) + (f" ({x.why})" if x.why not in ("", measured_files.ABSENT) else "")
+               for x in row_copies(c, repo) if not x.local]
         names += [n for n in out if n not in names]
         if c["anchor"]:
             anchor = anchor and not out

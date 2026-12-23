@@ -116,6 +116,7 @@ import parsers  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
 from validate_cells import beside_builds  # noqa: E402
@@ -450,39 +451,53 @@ def hub_files(model_id, revision=None):
         return []  # Offline use of cached files is supported.
 
 
-def bytes_to_fetch(model_id, entry, revision=None):
+def hub_copy(model_id, entry):
+    """This host's whole copy of the content the Hub names now for a file (its entry in hub_files), whatever snapshot of
+    the cache holds it; None when it is not here or the Hub gives no sha256."""
+    sha = getattr(getattr(entry, "lfs", None), "sha256", None)
+    return measured_files.find(model_id, entry.rfilename, sha256=sha, size=entry.size).path if sha else None
+
+
+def bytes_to_fetch(model_id, entry):
     """What a download of this Hub file moves: 0 when the host cache holds the blob the Hub names
     now (same sha256, whole), else its size; None when the Hub gives no size."""
-    size = entry.size
-    sha = getattr(getattr(entry, "lfs", None), "sha256", None)
-    if not sha:
-        return size
-    try:
-        from huggingface_hub import try_to_load_from_cache
-        cached = try_to_load_from_cache(model_id, entry.rfilename, revision=revision)
-        if isinstance(cached, str) and hub_blob_sha(cached) == sha and os.path.getsize(cached) == size:
-            return 0
-    except Exception:
-        pass
-    return size
+    return 0 if hub_copy(model_id, entry) else entry.size
 
 
 def download_model_file(model_id, name, size, **kwargs):
-    """size: the bytes the download is expected to move (0 = in the host cache), None = unknown."""
+    """size: the bytes the download is expected to move, None = unknown."""
     from huggingface_hub import hf_hub_download
     if size is None and os.environ.get(WAIT_TOOL):
         report(f"phone host download {name}: source size unavailable")
-    if size == 0:
-        # the file the size was read for, never a newer one the Hub names a moment later
-        try:
-            return hf_hub_download(model_id, name, local_files_only=True, **kwargs)
-        except Exception:
-            size = None
     with host_stage(f"download {name}", size):
         return hf_hub_download(model_id, name, **kwargs)
 
 
-def ensure_model(model_id, file_hint, runtime, serial):
+def measured_model(model_id, name, revision, window):
+    """The copy of a file whose content is known before the Hub is asked: the one models/measured-files.json names, the one
+    of `revision`, or, inside the no-send window, the one this host has -> (its path, its sha256). Outside the window a
+    copy this host lacks is downloaded at the commit that has it. SystemExit when there is none, or when its bytes are
+    not the measured ones."""
+    found = measured_files.find(model_id, name, revision)
+    if found.path is None and window:
+        raise SystemExit(f"no-send window {window}: {model_id} {name} is not in this host's Hub cache: "
+                         f"neither downloaded nor sent ({found.why})")
+    if found.path is None:
+        at = revision or found.want["revision"]
+        download_model_file(model_id, name, found.want and found.want["bytes"], revision=at,
+                            **({"force_download": True} if found.state == measured_files.CUT else {}))
+        found = measured_files.find(model_id, name, revision)
+        if found.path is None:
+            raise SystemExit(f"{model_id} {name}, fetched at {at}: {found.why}")
+    if found.why:
+        print(f"{model_id} {name}: {found.why}", file=sys.stderr)
+    try:
+        return found.path, measured_files.check_sha256(found, sha256_file)
+    except ValueError as e:
+        raise SystemExit(str(e))
+
+
+def ensure_model(model_id, file_hint, runtime, serial, revision=None):
     """HF-download (host cache) then adb-push once; returns (device_path, local_path).
 
     file= is REQUIRED when the repo holds more than one artifact: the quant
@@ -512,19 +527,17 @@ def ensure_model(model_id, file_hint, runtime, serial):
         fname = cands[0]
     dev_path = f"{DEV_DIR}/models/{device_name(model_id, runtime, fname)}"
     window = no_send_window()
-    if window:
-        # nothing can be sent now, so the Hub is not asked for a newer file (a download, and then a copy the phone
-        # cannot get): the run measures the version this host sent (cell_copies names the same one)
-        local = host_copy(model_id, fname)
-        if local is None:
-            raise SystemExit(f"no-send window {window}: {model_id} {fname} is not in this host's Hub cache: "
-                             "neither downloaded nor sent")
-        push_verified(local, dev_path, serial)
+    if window or revision or measured_files.recorded(model_id, fname):
+        # The Hub is not asked for a newer file. The record or the row says which content is measured, and a file
+        # replaced on the Hub under the same name must not change it. In the window nothing can be sent either: the run
+        # measures the version this host sent (cell_copies names the same one).
+        local, sha = measured_model(model_id, fname, revision, window)
+        push_verified(local, dev_path, serial, want_sha=sha)
         return dev_path, local
     if os.environ.get(WAIT_TOOL):
         entry = next((f for f in hub_files(model_id) if f.rfilename == fname), None)
         declared = entry.size if entry else None
-        local = download_model_file(model_id, fname, bytes_to_fetch(model_id, entry) if entry else None)
+        local = (hub_copy(model_id, entry) if entry else None) or download_model_file(model_id, fname, declared)
     else:
         local = download_model_file(model_id, fname, None)
         declared = next((f.size for f in hub_files(model_id) if f.rfilename == fname), None)
@@ -561,18 +574,14 @@ def device_prefix(model_id, runtime, file_hint):
 
 
 def host_copy(repo, name, revision=None):
-    """The path of a Hub file in this host's cache, None when it is not there. No network."""
-    try:
-        from huggingface_hub import hf_hub_download
-        path = hf_hub_download(repo, name, revision=revision, local_files_only=True)
-        return path if os.path.isfile(path) else None
-    except Exception:  # noqa: BLE001 — not in the cache, or no huggingface_hub here
-        return None
+    """The path of this host's copy of the file a row measures (measured_files.find: by content, whatever snapshot of
+    the Hub cache holds it), None when this host has none. No network."""
+    return measured_files.find(repo, name, revision).path
 
 
-# one model file a cells row needs on the phone: its path there, its device_prefix, this host's copy of it (None: none)
-# and that copy's sha256 (None: not known without reading the file)
-Copy = collections.namedtuple("Copy", "path prefix local sha")
+# one model file a cells row needs on the phone: its path there, its device_prefix, this host's copy of it (None: none),
+# that copy's sha256 (None: not known without reading the file) and, with no copy, why not
+Copy = collections.namedtuple("Copy", "path prefix local sha why", defaults=("",))
 
 
 def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
@@ -592,8 +601,10 @@ def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
         return _executorch_copies(path, prefix, file_hint)
     local = os.path.expanduser(file_hint)
     if not os.path.exists(local):
-        local = host_copy(repo or model_id, file_hint)
-    return [Copy(path, prefix, local, hub_blob_sha(local) if local else None)]
+        local = host_copy(repo or model_id, file_hint, revision)
+    if local is None:
+        return [Copy(path, prefix, None, None, measured_files.find(repo or model_id, file_hint, revision).why)]
+    return [Copy(path, prefix, local, hub_blob_sha(local))]
 
 
 def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
@@ -601,11 +612,7 @@ def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
     if folder.startswith(("/", "~")):
         local = os.path.expanduser(folder)
     elif revision:
-        try:
-            from huggingface_hub import snapshot_download
-            local = os.path.join(snapshot_download(repo, revision=revision, local_files_only=True), folder)
-        except Exception:  # noqa: BLE001 — the revision is not in the cache, or no huggingface_hub here
-            local = None
+        local = os.path.join(measured_files.repo_dir(repo), "snapshots", revision, folder)
     entry = next((e for e in ortgenai_recipe.load_registry().get("recipes", [])
                   if (e.get("model_id"), e.get("folder"), e.get("revision")) == (model_id, folder, revision)), None)
     names = {n: f.get("sha256") for n, f in ((entry or {}).get("files") or {}).items()}
@@ -615,9 +622,9 @@ def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
         return [Copy(path, prefix, None, None)]
     out = []
     for n, sha in sorted(names.items()):
-        real = os.path.realpath(os.path.join(local, n)) if local else None
-        real = real if real and os.path.isfile(real) else None
-        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(real) if real else None)))
+        entry = os.path.join(local, n) if local else None
+        real = os.path.realpath(entry) if entry and os.path.isfile(entry) else None
+        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None)))
     return out
 
 
@@ -640,14 +647,14 @@ def _executorch_copies(path, prefix, pte_file):
 DEVICE_SHA = {}
 
 
-def is_sha256(text):
-    return len(text) == 64 and all(c in "0123456789abcdef" for c in text)
+is_sha256 = measured_files.is_sha256
 
 
 def hub_blob_sha(local):
-    """The sha256 a Hugging Face hub-cache LFS blob is named by (models--*/blobs/<sha256>, or the
-    shared store's blobs/<2 hex>/<sha256>), read from the resolved path; None for any other file
-    (a side-loaded artifact, a small file whose blob is named by its git sha1).
+    """The sha256 a Hugging Face hub-cache LFS blob is named by (models--*/blobs/<sha256>), read from
+    the links to it (measured_files.blob_sha256); None for any other file (a side-loaded artifact, a
+    small file whose blob is named by its git sha1, a file of the store all repos share when no blob
+    of a repo names it).
     2026-11-10: push_verified hashed the host file on every launch, and the unsloth GGUFs the disk
     cleanup of 2026-10-28 moved to the USB HDD read at a few MB/s while the HDD was saturated: the
     Pixel 11 Pro's llama.cpp cells took 10.5 min on average against 4.1 on 2026-11-05 (the LiteRT-LM
@@ -655,11 +662,7 @@ def hub_blob_sha(local):
     08:00. Every record of that sitting named the blob's own name as model.sha256 (the bytes hashed),
     and the phone still hashes its copy after a push, so a blob whose bytes are not its name fails
     there (push verification failed) instead of being measured."""
-    real = os.path.realpath(local)
-    name = os.path.basename(real)
-    if is_sha256(name) and f"{os.sep}blobs{os.sep}" in real:
-        return name
-    return None
+    return measured_files.blob_sha256(local)
 
 
 def device_file_state(dev_path, serial):
@@ -1078,7 +1081,7 @@ def resolve_ortgenai_folder(model_id, folder, revision):
         # in the no-send window the folder of this host's cache, as ensure_model
         cached = {"local_files_only": True} if no_send_window() else {}
         if os.environ.get(WAIT_TOOL) and not cached:
-            sizes = [bytes_to_fetch(model_id, f, revision) for f in hub_files(model_id, revision)
+            sizes = [bytes_to_fetch(model_id, f) for f in hub_files(model_id, revision)
                      if f.rfilename.startswith(folder + "/")]
             if sizes and all(isinstance(n, int) for n in sizes):
                 declared = sum(sizes)
@@ -2064,7 +2067,8 @@ def main():
     ap.add_argument("--file", default=None, help="artifact filename inside the HF repo "
                                                  "(onnxruntime-genai: the GenAI folder's path in it)")
     ap.add_argument("--revision", default=None,
-                    help="HF commit to fetch --file at (onnxruntime-genai, cells revision=)")
+                    help="HF commit to take --file at (cells revision=); onnxruntime-genai needs it, any other Hub "
+                         "file is measured as models/measured-files.json names it, else as the Hub has it now")
     ap.add_argument("--task", required=True)
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--max-tokens", type=int, default=None)
@@ -2217,7 +2221,7 @@ def main():
                      "bytes": sum(files[n]["bytes"] for n in ("model.onnx", "model.onnx.data") if n in files),
                      "files": files}
     else:
-        model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial)
+        model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial, args.revision)
     if et:
         args.file = cell_file
     # model.sha256 = the sha256 push_verified checked on the phone (since 2026-10-15; before,

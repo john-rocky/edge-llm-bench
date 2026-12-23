@@ -127,16 +127,17 @@ class PhoneHostGateTest(unittest.TestCase):
         with patch.object(sys, "path", [str(android), *sys.path]):
             import run_cell
         sha = "a" * 64
-        blob = self.root / "blobs" / sha
-        blob.parent.mkdir()
-        blob.write_bytes(b"x" * 10)
-        for name, hub_sha, size, cached, want in (
-                ("same blob", sha, 10, str(blob), 0), ("moved on the Hub", "b" * 64, 10, str(blob), 10),
-                ("cut short", sha, 11, str(blob), 11), ("not cached", sha, 10, None, 10)):
-            with self.subTest(name), patch.dict(sys.modules, {
-                    "huggingface_hub": SimpleNamespace(try_to_load_from_cache=lambda *a, **k: cached)}):
+        repo = self.root / "hub" / "models--org--model"
+        (repo / "blobs").mkdir(parents=True)
+        (repo / "blobs" / sha).write_bytes(b"x" * 10)
+        (repo / "snapshots" / "r1").mkdir(parents=True)
+        (repo / "snapshots" / "r1" / "m").symlink_to(repo / "blobs" / sha)
+        for name, model, hub_sha, size, want in (
+                ("same blob", "org/model", sha, 10, 0), ("moved on the Hub", "org/model", "b" * 64, 10, 10),
+                ("cut short", "org/model", sha, 11, 11), ("not cached", "org/other", sha, 10, 10)):
+            with self.subTest(name), patch.dict(os.environ, {"HF_HUB_CACHE": str(self.root / "hub")}):
                 entry = SimpleNamespace(rfilename="m", size=size, lfs=SimpleNamespace(sha256=hub_sha))
-                self.assertEqual(run_cell.bytes_to_fetch("org/model", entry), want)
+                self.assertEqual(run_cell.bytes_to_fetch(model, entry), want)
         self.assertIsNone(run_cell.bytes_to_fetch("org/model", SimpleNamespace(rfilename="m", size=None, lfs=None)))
 
     def test_outside_band_skips_wait_and_marks_large_stage(self):

@@ -918,29 +918,30 @@ GPU_STATIC_LINE = "INFO: [gpu_registry.cc:121] Statically linked GPU accelerator
 
 
 def check_hub_blob_sha():
-    """run_cell.hub_blob_sha: a hub-cache LFS blob is named by its sha256 (the old layout's
-    models--*/blobs/<sha256> and the shared store's blobs/<2 hex>/<sha256>, reached through the
-    snapshot's link); a small file's git-sha1 blob and a 64-hex name outside a blobs dir (a side-loaded
-    file) are hashed instead (None). 2026-11-10: the per-launch hash of GGUFs on a saturated USB HDD
-    took the Pixel 11 Pro's sitting past release_by."""
+    """run_cell.hub_blob_sha: a hub-cache LFS blob is named by its sha256 (models--*/blobs/<sha256>, reached
+    through the snapshot's link); that name counts also when the blob is a link into the store all repos
+    share, whose own names are another hash (blobs/<2 hex>/<name>); a small file's git-sha1 blob and a
+    64-hex name outside a blobs dir (a side-loaded file) are hashed instead (None). 2026-11-10: the
+    per-launch hash of GGUFs on a saturated USB HDD took the Pixel 11 Pro's sitting past release_by."""
     sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
     import run_cell
     top = tempfile.mkdtemp(prefix="hub-blob-sha-")
     try:
         data = b"weights"
         sha, sha1 = hashlib.sha256(data).hexdigest(), hashlib.sha1(data).hexdigest()
+        store = hashlib.sha256(b"a hash of another kind").hexdigest()
         old, new = (os.path.join(top, "hub", "models--org--" + n) for n in ("old", "new"))
         for repo in (old, new):
             os.makedirs(os.path.join(repo, "blobs"))
             os.makedirs(os.path.join(repo, "snapshots", "r1"))
         for path in (os.path.join(old, "blobs", sha), os.path.join(old, "blobs", sha1),
-                     os.path.join(top, "hub", "blobs", sha[:2], sha), os.path.join(top, "side", sha)):
+                     os.path.join(top, "hub", "blobs", store[:2], store), os.path.join(top, "side", sha)):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as fh:
                 fh.write(data)
         os.symlink(os.path.join("..", "..", "blobs", sha), os.path.join(old, "snapshots", "r1", "m.gguf"))
         os.symlink(os.path.join("..", "..", "blobs", sha1), os.path.join(old, "snapshots", "r1", "config.json"))
-        os.symlink(os.path.join("..", "..", "blobs", sha[:2], sha), os.path.join(new, "blobs", sha))
+        os.symlink(os.path.join("..", "..", "blobs", store[:2], store), os.path.join(new, "blobs", sha))
         os.symlink(os.path.join("..", "..", "blobs", sha), os.path.join(new, "snapshots", "r1", "n.gguf"))
         got = [run_cell.hub_blob_sha(p) for p in (os.path.join(old, "snapshots", "r1", "m.gguf"),
                                                   os.path.join(new, "snapshots", "r1", "n.gguf"),
@@ -949,8 +950,8 @@ def check_hub_blob_sha():
     finally:
         shutil.rmtree(top)
     ok(got == [sha, sha, None, None],
-       f"hub blob sha: the old layout's and the shared store's blob names are the sha256; a git-sha1 blob "
-       f"and a 64-hex file outside a blobs dir are hashed ({got})")
+       f"hub blob sha: the name of the repo's blob is the sha256, never the name of the shared store's file it "
+       f"leads to; a git-sha1 blob and a 64-hex file outside a blobs dir are hashed ({got})")
 
 
 def check_gpu_accelerator_parser():

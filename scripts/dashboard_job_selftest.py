@@ -231,7 +231,8 @@ def entry_catalog_test(dj, tmp):
     before = dict(dev["env"])
     blob = root / "cached-file"
     blob.write_bytes(b"model")
-    fetch = mock.Mock(return_value=str(blob))
+    found = dj.measured_files.Found(dj.measured_files.HERE, str(blob), None, None, "", str(blob))
+    find = mock.Mock(return_value=found)
     counted = []
     plan_stages = dj.hold_eta.plan_stages
 
@@ -246,7 +247,7 @@ def entry_catalog_test(dj, tmp):
             code, _, _, dirs = dj.attempt(schedule, "test", dev, 1, args)
         return code, dirs, buf.getvalue()
 
-    with mock.patch.dict(os.environ), mock.patch.dict(sys.modules, {"huggingface_hub": mock.Mock(hf_hub_download=fetch)}), \
+    with mock.patch.dict(os.environ), mock.patch.object(dj.measured_files, "find", find), \
             mock.patch.dict(dj.PREFLIGHT, {"android": lambda d, dry, files: {"free_gb": 100}}), \
             mock.patch.object(dj, "sitting_left", return_value=None), \
             mock.patch.object(dj, "sh", return_value=(0, "")), \
@@ -268,9 +269,9 @@ def entry_catalog_test(dj, tmp):
            and all(f"BENCH_EXTRA_CATALOG={str(base_catalog)!r}" in matrix[i] for i in (0, 1, 3))
            and f"BENCH_EXTRA_CATALOG={extra_catalog!r}" in matrix[2],
            "entry catalog: dry-run anchor, set, extra and following entry have their respective environments")
-        ok(mock.call(pair["hfRepoId"], pair["primaryFile"], revision=None, local_files_only=True) in fetch.call_args_list
-           and mock.call("base-id", "base.litertlm", revision=None, local_files_only=True) in fetch.call_args_list
-           and not any(call.args[0] == "org/base" for call in fetch.call_args_list),
+        ok(mock.call(pair["hfRepoId"], pair["primaryFile"], None) in find.call_args_list
+           and mock.call("base-id", "base.litertlm", None) in find.call_args_list
+           and not any(call.args[0] == "org/base" for call in find.call_args_list),
            "entry catalog: dry-run storage resolves only the catalog entry; ordinary IDs remain literal")
         extra_stages = [stage for stage in counted if stage.cells == str(extra)]
         expected_rows = [(dj.hold_eta.launch_label("litert-lm", "cpu", pair["id"], task), runs, False)
@@ -291,14 +292,14 @@ def entry_catalog_test(dj, tmp):
                and dj.plan_entry(other, str(following))["extra_catalog"] == extra_catalog,
                f"entry catalog: {field} lookup includes its payload files")
         os.environ["BENCH_EXTRA_CATALOG"] = str(caller_catalog)
-        fetch.reset_mock()
+        find.reset_mock()
         code, _, output = dry_run()
         matrix = [line for line in output.splitlines() if "bench matrix " in line]
         ok(code == dj.EXIT_OK and len(matrix) == 4
            and all(f"BENCH_EXTRA_CATALOG={str(caller_catalog)!r}" in line for line in matrix)
-           and mock.call("org/caller", pair["primaryFile"], revision=None, local_files_only=True) in fetch.call_args_list
-           and mock.call("base-id", "base.litertlm", revision=None, local_files_only=True) in fetch.call_args_list
-           and not any(call.args[0] == "org/caller-base" for call in fetch.call_args_list),
+           and mock.call("org/caller", pair["primaryFile"], None) in find.call_args_list
+           and mock.call("base-id", "base.litertlm", None) in find.call_args_list
+           and not any(call.args[0] == "org/caller-base" for call in find.call_args_list),
            "entry catalog: caller wins for execution and annotated storage; ordinary storage stays literal")
         os.environ.pop("BENCH_EXTRA_CATALOG")
 

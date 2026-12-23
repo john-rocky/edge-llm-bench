@@ -18,6 +18,8 @@ import re
 import shutil
 import sys
 
+import measured_files
+
 ROOT = Path(__file__).resolve().parents[1]
 # The reserve every volume keeps after the sitting's downloads and runtime caches; a host with a higher floor
 # for its own disk names it in BENCH_PREFETCH_MIN_FREE (bytes).
@@ -54,7 +56,8 @@ class Row:
 class Plan:
     revision: str
     files: dict
-    missing: dict
+    missing: dict   # not in this revision's snapshot folder
+    fetch: dict     # of those, what is nowhere in the cache: the bytes a download moves
 
 
 @dataclass(frozen=True)
@@ -192,6 +195,31 @@ def cached_revision(cache, target):
     return None
 
 
+def local_snapshot(cache, target):
+    """The snapshot folder that holds a target here, by its files and not by refs/main (measured_files.find): the pinned
+    revision's; else the one with the measured primary file, for an MLX folder one that has its weights too."""
+    if re.fullmatch(r"[0-9a-f]{40}", target.revision):
+        return repo_dir(cache, target.repo) / "snapshots" / target.revision
+    if target.patterns == MLX_PATTERNS:
+        folders = [Path(path).parent for path in measured_files.entries(target.repo, target.primary, hub=str(cache))]
+        return next((f for f in folders if complete(f / target.primary, None) and matches_any_file(f, ("*.safetensors",))),
+                    folders[0] if folders else None)
+    names = [target.primary] if target.primary else measured_files.matching(target.repo, target.patterns, str(cache))
+    for name in names:
+        path = measured_files.find(target.repo, name, hub=str(cache)).path
+        if path and (Path(path).parents[len(Path(name).parts)].name == "snapshots"):
+            return Path(path).parents[len(Path(name).parts) - 1]
+    return None
+
+
+def is_here(cache, target, name, size):
+    """Whether the measured content of one file of a target is in the cache, whole."""
+    if re.fullmatch(r"[0-9a-f]{40}", target.revision):
+        return complete(repo_dir(cache, target.repo) / "snapshots" / target.revision / name, size)
+    path = measured_files.find(target.repo, name, hub=str(cache)).path
+    return path is not None and complete(Path(path), size)
+
+
 def complete(path, size):
     try:
         return path.is_file() and (size is None or path.stat().st_size == size)
@@ -280,7 +308,8 @@ def runner_cache(row, cache):
 
 
 def live_plan(cache, target, metadata):
-    revision, available = metadata
+    revision, available, *rest = metadata
+    shas = rest[0] if rest else {}
     files = {name: size for name, size in available.items() if matches(name, target.patterns)}
     required = [target.primary] if target.primary else []
     if target.patterns == MLX_PATTERNS:
@@ -298,8 +327,12 @@ def live_plan(cache, target, metadata):
     snapshot = repo_dir(cache, target.repo) / "snapshots" / revision
     missing = {name: size for name, size in files.items() if not complete(snapshot / name, size)}
     # A complete snapshot without the branch ref still needs the downloader to
-    # establish refs/main, but needs no model bytes.
-    return Plan(revision, files, missing)
+    # establish refs/main, but needs no model bytes. Neither does a file whose
+    # content another snapshot of the cache holds: the downloader links it.
+    fetch = {name: size for name, size in missing.items()
+             if not shas.get(name) or measured_files.find(target.repo, name, sha256=shas[name], size=size,
+                                                          hub=str(cache)).state != measured_files.HERE}
+    return Plan(revision, files, missing, fetch)
 
 
 def offline_sizes():
@@ -325,20 +358,17 @@ def offline_sizes():
 
 
 def offline_status(cache, target, known, estimate):
-    rev = cached_revision(cache, target)
-    snapshot = repo_dir(cache, target.repo) / "snapshots" / (rev or "unresolved")
+    snapshot = local_snapshot(cache, target)
     amount = f"~{estimate}" if estimate is not None else "unknown"
-    if not rev and (repo_dir(cache, target.repo) / "snapshots").is_dir():
-        return "unverified (no cached ref)", amount, None
     if known:
-        missing = {name: size for name, size in known.items() if not complete(snapshot / name, size)}
-        if not missing and rev:
+        missing = {name: size for name, size in known.items() if not is_here(cache, target, name, size)}
+        if not missing:
             status = "cached (recorded sizes)" if all(size is not None for size in known.values()) else "cached (local files)"
             return status, "0", snapshot
         if all(size is not None for size in missing.values()):
             amount = str(sum(missing.values()))
         return "missing", amount, None
-    if rev and target.patterns == MLX_PATTERNS:
+    if snapshot and target.patterns == MLX_PATTERNS:
         # Without Hub metadata we can inspect the cached config, weights and
         # shard index, but cannot know every optional tokenizer/config file.
         if not complete(snapshot / target.primary, None) or not matches_any_file(snapshot, ("*.safetensors",)):
@@ -357,7 +387,7 @@ def offline_status(cache, target, known, estimate):
         if matches_any_file(snapshot, ("tokenizer.json", "*.model", "*.tiktoken")):
             return "cached (manifest unverified)", "0", snapshot
         return "unverified (tokenizer)", amount, snapshot
-    if rev and snapshot.is_dir():
+    if snapshot and snapshot.is_dir():
         return "unverified (local snapshot)", amount, snapshot
     return "missing", amount, None
 
@@ -562,7 +592,8 @@ def prefetch(rows, cache, api, download, staged):
         key = target.repo, target.revision
         if key not in metadata:
             info = api.model_info(target.repo, revision=target.revision, files_metadata=True)
-            metadata[key] = info.sha, {file.rfilename: file.size for file in info.siblings}
+            metadata[key] = (info.sha, {file.rfilename: file.size for file in info.siblings},
+                             {file.rfilename: getattr(getattr(file, "lfs", None), "sha256", None) for file in info.siblings})
         base = runner_cache(row, cache)
         plan = plans.get((target, base)) or live_plan(base, target, metadata[key])
         plans[target, base] = plan
@@ -570,8 +601,9 @@ def prefetch(rows, cache, api, download, staged):
         snapshot = repo_dir(base, target.repo) / "snapshots" / plan.revision
         extra = runtime_cache(row, files=plan.files, snapshot=snapshot)
         extras.append(extra)
-        print_row(row, plan.files, "cached" if ready else "missing", sum(plan.missing.values()), snapshot, extra)
-        for name, size in plan.missing.items():
+        status = "cached" if ready or not plan.fetch else "missing"
+        print_row(row, plan.files, status, sum(plan.fetch.values()), snapshot, extra)
+        for name, size in plan.fetch.items():
             unique[base, target.repo, plan.revision, name] = size
     # A dedicated CLI may use a different cache. Sum all missing bytes on each
     # volume before downloading anything, including overlapping cache roots.

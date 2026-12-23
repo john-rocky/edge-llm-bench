@@ -63,6 +63,9 @@ import time
 import uuid
 import zipfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
+import measured_files  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 MODELS = HERE / "models.json"
@@ -100,7 +103,6 @@ FIND_TRIES = 6
 LABEL_MAX = 63
 CAMPAIGN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 DEVICE = re.compile(r"[a-z0-9][a-z0-9-]*")
-SHA256 = re.compile(r"[0-9a-f]{64}")
 # --task native-benchmark-<prefill>x<decode> (the cells grammar, scripts/validate_cells.py NATIVE_TASK):
 # the app calls LiteRT-LM's own benchmark() instead of a task and writes one record per call
 # (HeadlessAutoRun.nativeTaskSize in ios/BenchmarkApp/Sources/BenchmarkApp.swift).
@@ -291,43 +293,32 @@ def read_archive(path: pathlib.Path) -> dict:
             "manifest": manifest_name, "buildInfo": parse_build_info(build_info)}
 
 
-def cached_file(hf_repo: str, filename: str):
-    """The file of refs/main in the HF hub cache, read without huggingface_hub (a host without it)."""
-    cache = os.environ.get("HF_HUB_CACHE") or os.path.join(
-        os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
-    repo_dir = os.path.join(cache, "models--" + hf_repo.replace("/", "--"))
-    try:
-        with open(os.path.join(repo_dir, "refs", "main")) as fh:
-            commit = fh.read().strip()
-    except OSError:
-        return None
-    path = os.path.join(repo_dir, "snapshots", commit, filename)
-    return path if os.path.exists(path) else None
-
-
 def model_file(hf_repo: str, filename: str, offline: bool) -> dict:
-    """The model's file in the local HF cache and its sha256 (the blob's name, the LFS sha256).
-    offline: the cache only, no network (uncached = no sha); else a download when it is not cached."""
-    try:
-        from huggingface_hub import hf_hub_download
-    except ImportError:
-        local = cached_file(hf_repo, filename) if offline else None
-        if local is None and offline:
-            return {"local": None, "bytes": None, "sha256": None,
-                    "uncached": "not in the HF cache (huggingface_hub not installed)"}
-        if local is None:
-            raise InputError(f"{hf_repo} {filename}: huggingface_hub is not installed (pip install huggingface_hub)")
-    else:
+    """The model's file in the local HF cache and its sha256: the content models/measured-files.json names, else the one
+    the Hub has now (measured_files.find). offline: the cache only, no network (uncached = no sha); else a download when
+    it is not cached."""
+    found = measured_files.find(hf_repo, filename)
+    if offline and found.path is None:
+        return {"local": None, "bytes": None, "sha256": None, "uncached": found.why}
+    if not offline and (found.path is None or found.want is None):
         try:
-            local = hf_hub_download(hf_repo, filename, local_files_only=offline)
-        except Exception as exc:  # noqa: BLE001 — a dry run's cache miss, or a failed download
-            if offline:
-                return {"local": None, "bytes": None, "sha256": None, "uncached": type(exc).__name__}
+            from huggingface_hub import hf_hub_download
+        except ImportError:
+            raise InputError(f"{hf_repo} {filename}: huggingface_hub is not installed (pip install huggingface_hub)")
+        at = {"revision": found.want["revision"]} if found.want else {}
+        if found.state == measured_files.CUT:
+            at["force_download"] = True
+        try:
+            local = hf_hub_download(hf_repo, filename, **at)
+        except Exception as exc:  # noqa: BLE001 — a failed download
             raise InputError(f"{hf_repo} {filename}: download failed: {exc}")
-    real = os.path.realpath(local)
-    blob = os.path.basename(real)
-    return {"local": real, "bytes": os.path.getsize(real),
-            "sha256": blob if SHA256.fullmatch(blob) else sha256_file(real)}
+        found = found._replace(path=local, sha256=measured_files.blob_sha256(local))
+    try:
+        sha = measured_files.check_sha256(found, sha256_file)
+    except ValueError as exc:
+        raise InputError(str(exc))
+    real = os.path.realpath(found.path)
+    return {"local": real, "bytes": os.path.getsize(real), "sha256": sha}
 
 
 def yardstick_args(model_id: str, task: str, runs: int, context_tokens, backend, runtime: str = RUNTIME) -> list:

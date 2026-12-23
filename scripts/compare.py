@@ -42,6 +42,7 @@ import cell_gate
 import compare_screen
 import dashboard_plan
 import mac_program
+import measured_files
 import model_bits
 import model_files
 import model_list
@@ -704,12 +705,12 @@ def unsupported_mlx(files, args):
     for file in files:
         if file["runtime"] != "mlx-swift":
             continue
-        directory = Path(file["local"]) if "local" in file else snapshot(file)
-        if not verified_source(file, directory):
+        directory = Path(file["local"]) if "local" in file else published_source(file)
+        if directory is None or ("local" in file and not verified_source(file, directory)):
             # Missing inputs are handled by the completeness preflight. A dry run
             # can still show the prospective cells without downloading anything.
             if args.dry_run:
-                print(f"mlx-swift: model type check pending (unverified {directory})")
+                print(f"mlx-swift: model type check pending (unverified {directory or snapshot(file)})")
             continue
         config = json.loads((directory / "config.json").read_text())
         model_type = config.get("model_type") if isinstance(config, dict) else None
@@ -771,12 +772,36 @@ def verified_source(file, directory):
         return False
 
 
+def named_content(file, directory):
+    """The content key of a snapshot folder as far as the names of its blobs tell it (small files are read), None when
+    one of them does not."""
+    try:
+        names = (model_list.shards(file) if file["file"] else
+                 model_bits.mlx_shards([p.name for p in directory.iterdir()])
+                 + [name for name in model_bits.MLX_SIDE_FILES if (directory / name).exists()])
+        shas = {Path(name).name: measured_files.blob_sha256(directory / name)
+                or (answer_check.sha256(directory / name) if (directory / name).stat().st_size <= measured_files.SMALL
+                    else None) for name in names}
+    except (OSError, ValueError):
+        return None
+    return model_bits.content_key(shas) if shas and all(shas.values()) else None
+
+
+def cached_sources(file):
+    """The repo's snapshot folders that can hold the selected content: the pinned revision's first, then those whose
+    blobs are named as this content. A later commit that did not touch the file is another folder with the same bytes."""
+    pinned = snapshot(file)
+    yield pinned
+    for directory in measured_files.snapshots((file["model_id"] if file["runtime"] == "mlx-swift" else file["repo"]),
+                                              str(hub_cache())):
+        if Path(directory) != pinned and named_content(file, Path(directory)) == file["sha256"]:
+            yield Path(directory)
+
+
 def published_source(file):
-    cached = snapshot(file)
-    if file["runtime"] == "mlx-swift":
-        # The comparison home supplies its own main ref for this detached revision.
-        return cached if verified_source(file, cached) else None
-    return next((directory for directory in (model_directory(file), cached)
+    # The comparison home supplies its own main ref for a detached MLX revision.
+    ordinary = [] if file["runtime"] == "mlx-swift" else [model_directory(file)]
+    return next((directory for directory in (*ordinary, *cached_sources(file))
                  if verified_source(file, directory)), None)
 
 
