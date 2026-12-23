@@ -1382,7 +1382,8 @@ class Check:
                     unresolved_beside.add(slot)
                 stamp = r.get("engineVersion") or "(none)"
                 stamps[slot][stamp] += 1
-                drift_stamps[(plat, rt)][stamp] += 1
+                if not (tag and stamp == tag):      # a release its row names beside the pin is no number of the pinned row
+                    drift_stamps[(plat, rt)][stamp] += 1
                 dev = r.get("device") or {}
                 if "debug" in str(dev.get("buildConfiguration") or "").lower():
                     debug.append(os.path.basename(p))
@@ -2143,7 +2144,8 @@ class Check:
         platform's pin names on the sitting's day (newest_litert): on the page that cell would read
         as the device's speed (environment.lock.json arms.litert-lm.android.note: the Galaxy S26
         protocol cell read 25.9 tok/s decode on v0.16.0 and 44-47 on 0.18-era builds, same phone and
-        file). One finding per platform and arm; a stamp that is no release tag is a note."""
+        file). One finding per platform and arm; a stamp that is no release tag is a note. An older
+        release a cells row names (beside=) is a row of its own, on the page under its release only."""
         arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if rt in LITERT_RUNTIMES
                 and not registry_pin(plat, rt, pins, lock, day)[1].startswith("side build")]
         if not arms:

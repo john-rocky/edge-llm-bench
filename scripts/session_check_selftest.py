@@ -1199,6 +1199,32 @@ def check_engine_parts(tmp):
        f"a marked run costs its set of runs nothing; a launch that failed for another reason is listed as before ({failed})")
 
 
+def older_beside_cases(tmp, hist):
+    """An older LiteRT-LM release beside the pin: a row of its own where its cells row names it, pin-drift where none does."""
+    pin, older = PINS["litert-lm"], "v0.1.0"
+    older_cells = os.path.join(tmp, "older-beside.cells")
+    older_raw = os.path.join(tmp, "older", "results", "raw")
+    os.makedirs(older_raw)
+    with open(older_cells, "w") as fh:
+        row = "android litert-lm fake/older short-chat backend=cpu file=a.litertlm"
+        fh.write(row + "\n" + row + f" engine-build={older} beside={older}\n")
+    for i, (name, stamp, expected) in enumerate(((f"__beside{older}", older, set()), ("", older, {"pin-drift", "engine-stamp"}),
+                                                 (f"__beside{older}", "v0.0.9", {"pin-drift", "engine-stamp"}))):
+        unit = ddp_unit(older_raw, f"2099-08-0{3 + i}-dashboard-v1-s26-ddp-m1q-36-older-android",
+                        cells=[[ddp_record(n, "litert-lm-cpu", v, model="fake/older") for n in range(3)] for v in (pin, stamp)])
+        app = os.path.join(unit, "app-path-android")
+        for n in range(1, 7):
+            os.rename(os.path.join(app, f"run{n}.json"), os.path.join(app, f"litert-lm-cpu_fake_older_short-chat{name if n > 3 else ''}_run{n}.json"))
+        with open(os.path.join(unit, "SESSION.json")) as fh:
+            sess = json.load(fh)
+        with open(os.path.join(unit, "SESSION.json"), "w") as fh:
+            json.dump(dict(sess, cells=older_cells), fh)
+        rc, res, out = run([unit], history=hist)
+        r = res[os.path.basename(unit)]
+        ok(rules(r) & PIN_RULES == expected and (r["verdict"] == "FAIL") == bool(expected),
+           f"{older} {'named beside the pin' if name else 'under the pinned row'}, its runs stamp {stamp}: {r['verdict']} ({sorted(rules(r))})")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -1971,6 +1997,7 @@ def main():
     ok("pin-drift" not in rules(r) and r["verdict"] == "HOLD" and clean(r, {"engine-stamp"}, pin=True)
        and any("main@1dadd00c: not a release tag, not compared" in n for n in r["notes"]),
        f"a stamp that is no release tag: a note, never pin-drift (engine-stamp holds it: {sorted(rules(r))})")
+    older_beside_cases(tmp, hist)
 
     print("--- the iPhones' LiteRT-LM pin: arms.litert-lm.ios from its since day, default_tag before it")
     if IOS_BLOCK.get("tag") and IOS_BLOCK.get("since") and release(IOS_BLOCK["tag"]) == release(NEWEST) \
