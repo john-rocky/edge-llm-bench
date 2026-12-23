@@ -69,9 +69,10 @@ the same model's LiteRT-LM rows, so both arms run in one sitting on one build an
   sha256 and `compression`, every file's sha256 and the bundle's bytes, the host. The Mac runner
   writes the staged bundle's bytes, auxiliary assets and that recipe's sha256 to the session's
   `session_provenance.txt` (`coreai_stock_provenance`).
-- The LiteRT-LM rows of the same cells run the dashboard's pin, v0.16.0 (`environment.lock.json`
-  `arms.litert-lm`; `Vendored/LiteRT-LM` with the local `maxNumTokens` pass-through in
-  `swift/Benchmark.swift`, so `--context-tokens` reaches `benchmark()`).
+- The LiteRT-LM rows of the same cells run the dashboard's pin of their day (`environment.lock.json`
+  `arms.litert-lm`). That was v0.16.0 when this arm was set up, with a local `maxNumTokens`
+  pass-through in `Vendored/LiteRT-LM`'s `swift/Benchmark.swift`, so `--context-tokens` reaches
+  `benchmark()`. Since 2026-12-19 it is v0.21.0, which takes `maxNumTokens` itself.
 
 ## Recipes
 

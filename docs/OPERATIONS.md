@@ -54,7 +54,7 @@ summary and `LEADERBOARD.md` as they are.
      `android/engine-pins.json` `android_pins` (what `BENCH_SITTING=1`'s pin check expects)
      and `environment.lock.json` `arms.litert-lm.android`. Then attach `android/bin/<tag>/` (+ a full
      SHA256SUMS) to a GitHub release `android-litert-lm-<tag>` — upstream
-     ships no Android binary, so the release asset is what lets anyone else
+     ships no arm64 Android binary, so the release asset is what lets anyone else
      skip the bazel+NDK build.
    - For the two LiteRT-LM Android release assets, use the [release script](../android/scripts/release_litert_lm_android.py) and its [README](../android/scripts/README-release-litert-lm-android.md).
    - Before the first sitting on the new tag, run one launch of each Android
@@ -556,7 +556,7 @@ outputs under `automation/sessions/`).
 | step | why it cannot be automated |
 |---|---|
 | energy cells (`manual=1`) | unplug discipline: battery-delta needs the cable out, <=90% charge, Auto-Lock off — physically a human step |
-| iOS/Mac builds | Xcode 27 beta is not on hosted runners; owner hardware builds + signs |
+| iOS/Mac builds | owner hardware builds + signs; no workflow here uses GitHub's `xcode-27` runners (generally available since 2026-10-15) |
 | device staging (side-loaded bundles) | artifacts live outside HF; `copy_to` steps per campaign |
 | pin bumps | a version bump is a decision, not an event — release-watch tells you, you decide |
 
@@ -669,8 +669,8 @@ outputs under `automation/sessions/`).
   as `SKIPPED … coreai-bundle-not-staged`. The external `llm-benchmark`
   wrapper serves only `native-benchmark-*` cells; those rows are not
   protocol-identical (own timing, no context budget) and say so in provenance.
-  Building the Mac yardstick with `CoreAILM` needs the Xcode 27 beta as the
-  selected developer dir (stable Xcode has no CoreAI framework in its SDK).
+  Building the Mac yardstick with `CoreAILM` needs Xcode 27 (released
+  2026-09-14) or later as the selected developer dir.
 - **GSM8K beyond the LiteRT arm still shells to external checkouts**
   (`environment.lock.json` → `external_instruments_not_yet_in_repo`).
 - **Cross-session device drift is 16-25%**: never

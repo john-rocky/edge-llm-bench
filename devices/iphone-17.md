@@ -1,7 +1,7 @@
 # iPhone 17
 
 Base iPhone 17 (non-Pro) — the **volume** device: same A19 generation as the 17 Pro,
-but the base GPU/thermal tier and 8 GB RAM, so it shows what the newest silicon does
+but the base GPU/thermal tier and 8 GB RAM, so it shows what the A19 generation does
 *without* the Pro's headroom.
 
 | Field | Value |

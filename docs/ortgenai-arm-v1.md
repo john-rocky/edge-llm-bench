@@ -82,9 +82,8 @@ zero points, the KV and logits dtypes and the folder's `config.json`
 quantization block, and `--register` writes the label into
 `models/ortgenai-recipes.json`, keyed by (model id, folder, `model.onnx`
 sha256). Both drivers look the label up there and refuse a folder without an
-entry, printing the command that registers it. Registered so far: the two 0.6B
-folders; the 1.7B and 4B entries are written when those folders are first
-fetched.
+entry, printing the command that registers it. Registered: the CPU and the
+WebGPU folder of each of the 0.6B, 1.7B and 4B.
 
 "int4" alone would be wrong (quant-label-rule): the 0.6B CPU folder has 197
 MatMulNBits, 92 int4 and 105 int8 (per-layer int8 overrides as published),
@@ -376,18 +375,19 @@ of 21.4 s. Reported upstream as
 The dashboard rows keep the engine default (the flash path on): the arm is
 measured as the released libraries behave (`official-sdk`), and the workaround
 is a process environment variable, not a session option. A row measured with
-the workaround would be a different arm and is not added. When a release
-carries the fix, the S26 cells are re-measured on that release and the pin
-registry gains its entry. Until then the S26 1K cells show the speed of the
-released library, and each says that this release reads a long prompt too
-slowly (`known_low` in `scripts/render_leaderboard.py`). A 50 s prefill at full
-load drops the CPU clock ceiling below the cpu-cap-rule line within a few
-seconds; a run with a long input counts all the same
+the workaround would be a different arm and is not added. ONNX Runtime 1.31.0
+(2026-10-09) and later carry the fix. This arm is still on 1.30.0, and the S26
+cells have not been measured again on a release with it. Until then the S26 1K
+cells show the speed of the released library, and each says that this release
+reads a long prompt too slowly (`known_low` in `scripts/render_leaderboard.py`).
+A 50 s prefill at full load drops the CPU clock ceiling below the cpu-cap-rule
+line within a few seconds; a run with a long input counts all the same
 (`methodology/fairness-rules.md` §13).
 
 Re-measured on 2026-10-09 with the upstream fix,
 [microsoft/onnxruntime#33202](https://github.com/microsoft/onnxruntime/pull/33202)
-(merged into main as `40a7167d`, not in a release yet): `libonnxruntime.so`
+(merged into main as `40a7167d`; in ONNX Runtime 1.31.0 of 2026-10-09 and
+later): `libonnxruntime.so`
 built from v1.30.0 plus the PR's commit, every other file of the runtime
 directory the same bytes, each form beside the release library in one sitting
 and one run. The 1,024-token prefill takes 2.2 s instead of 27.8 s, and the 1K
@@ -412,7 +412,7 @@ without a valid run (ceiling down 19-58 %, the section above). The numbers befor
 smokes (the Mac 2026-10-07 runs and the wiring smoke, the Mac 2026-10-08 warm-regime smoke —
 one engine process, run 1 cold and runs 2-4 warm — and the Galaxy S26 driver smoke), not
 dashboard measurements.
-Open: the 1.7B / 4B recipe entries; the Mac and iPhone protocol rows (the Android row: "Protocol row"
+Open: the Mac and iPhone protocol rows (the Android row: "Protocol row"
 above); `streamed_bytes` for the six folders
 in `models/artifact-bytes.json` (the int8 embedding table is gathered per token,
 not streamed, and is still counted, so this arm's bandwidth column reads high).

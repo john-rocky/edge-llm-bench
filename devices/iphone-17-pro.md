@@ -1,7 +1,6 @@
 # iPhone 17 Pro
 
-Primary iPhone reference. The newest A-series silicon at the time of
-writing; sets the ceiling for what is possible on iPhone today.
+An iPhone reference of this bench, beside the iPhone 18 Pro.
 
 | Field | Value |
 |-------|-------|
@@ -15,10 +14,9 @@ writing; sets the ceiling for what is possible on iPhone today.
 
 ## Notes
 
-- Newest A-series silicon — sets the ceiling for what is possible on iPhone today.
 - Largest RAM budget in the iPhone lineup at release — most permissive jetsam threshold.
-- Apple Intelligence-capable: the Foundation Models arm
-  runs through the same harness once iOS 26.x ships the relevant API.
+- Apple Intelligence-capable. The app has an adapter for Apple's Foundation Models
+  (iOS 26 and later, `AppleFMRuntime.swift`); no run of it is stored.
 
 ## Build
 

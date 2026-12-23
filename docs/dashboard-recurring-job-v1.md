@@ -1850,7 +1850,8 @@ measured in turns on today's builds. `native-gpu-1` (five models) runs in the fi
 Their LiteRT-LM rows are those of `native-e2b`, `native-b1` and `native-b2`, so these three rest, and the second night runs their
 CPU rows: `native-cpu` Qwen3 4B and Gemma 4 E4B, `native-cpu-e2b` Gemma 4 E2B. On the Pixel 11 Pro `native-qwen4b` and
 `native-gemma2b` run instead of `native-b1` and `native-e2b`. For Qwen3 4B and Gemma 4 E2B these lists add llama.cpp's Q4_0
-file: on the S26's CPU it ran a Q4_0 file faster than a Q4_K_M file. A list has every file of its models, because two engines
+file: whether it is faster than the Q4_K_M file on a phone's CPU is an open question
+(`methodology/fairness-rules.md`). A list has every file of its models, because two engines
 are compared on a phone's CPU only within one sitting; with too little room on the phone a whole model waits a night.
 `native-t` rests on the S26 and the Pixel 11 Pro, where its rows have just run. Both Pixels get Qwen3 0.6B, which no weekly
 list has in this task.

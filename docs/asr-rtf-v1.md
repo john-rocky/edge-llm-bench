@@ -37,7 +37,7 @@ into every record. English only in v1; a multilingual set is a v2 question.
 ## The instrument
 
 LiteRT-LM's own ASR engine, `omni/asr/` on `main` — the C++ engine behind the
-Kotlin ASR API (PR #3672, open on 2026-09-19) — through its CLI
+Kotlin ASR API (PR #3672, open on 2026-09-19, merged 2026-09-22) — through its CLI
 `//omni/asr:asr_runner`. This is the only path that runs all four
 litert-community ASR artifacts with the decoders they were exported for:
 
@@ -48,7 +48,8 @@ litert-community ASR artifacts with the decoders they were exported for:
 | `litert-community/parakeet-tdt-0.6b-v3` | `parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite` | TDT with state buffers | 5 s |
 | `litert-community/Qwen3-ASR-0.6B` | `qwen3_asr_0.6b_5s_i8.litertlm` | audio encoder (CompiledModel) + Qwen3 LM through `LiteRtLmRunner` | 5 s |
 
-No released tag has this: v0.17.0 / v0.17.1 carry `6343fd39` (ASR on GPU) but
+No released tag had this when v1 was set up (v0.18.0 of 2026-10-06 is the
+first that does): v0.17.0 / v0.17.1 carry `6343fd39` (ASR on GPU) but
 not `c9b1ba54` (.litertlm decoder, 2026-09-03), `007e7c76` (audio LMs,
 2026-09-04) or `12fae71e` (embedded metadata, 2026-09-09). v1 therefore builds
 `main` at `1dadd00c` (2026-09-17, the commit whose prebuilt Metal accelerator

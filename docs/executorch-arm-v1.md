@@ -196,8 +196,10 @@ and the backend ids compiled into the runner.
   is (the Linear layers become `et_vk.linear_dq8ca_q4gsw`). The `.pte`'s `forward` is one
   `VulkanBackend` call with `embedding_byte` outside. It runs on the Android Vulkan build
   (`android/bin/executorch-v1.5.1-vulkan/`), not on the Mac.
-- Gemma 4: `export_gemma4.py` lowers to XNNPACK only, so the Mac MLX rows of Gemma 4 are
-  excluded (`gemma4-exporter-has-no-mlx-path`).
+- Gemma 4: `export_gemma4.py` lowers to XNNPACK only. ExecuTorch does run Gemma 4 on MLX, with its
+  own export script and Python runner (`backends/mlx/examples/llm`: `export_llm_hf`,
+  `run_llm_hf`). This arm has not wired them, so the Mac MLX rows of Gemma 4 are excluded (the
+  reason in the cells file, `gemma4-exporter-has-no-mlx-path`, speaks of `export_gemma4.py`).
 
 ## Inputs and staging
 
@@ -236,7 +238,8 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
   is rebooted before a sitting when its uptime is over 2 h (`reboot_before` in
   `ops/dashboard-v1/schedule.json`), and the Qwen3-4B and Gemma 4 E4B rows are
   `exclude-on=pixel8a`.
-- iPhone: the ExecuTorch 1.5.0 runtime (the newest release Swift package) runs the 1.5.1 exports;
+- iPhone: the ExecuTorch 1.5.0 runtime (the newest release Swift package on 2026-10-08, when these
+  rows were taken; 1.6.0 is out since 2026-11-12) runs the 1.5.1 exports;
   the prompt token count is the host tokenizer's, and the times are the adapter's wall clock.
 - The weekly job runs the Mac rows since 2026-10-08 and the Android rows since 2026-12-20 (section "Weekly job");
   the iPhone rows are by-hand sittings.

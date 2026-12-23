@@ -48,12 +48,14 @@ punctuated as a TTS prompt — 27 words, English:
 
 ## The instrument
 
-There is no LiteRT-LM engine path for a public TTS bundle yet: `omni/tts/` on
-`main` (Kokoro and Qwen3-TTS stages, 2026-09) expects file layouts that are
-not on the Hub — `kokoro_acoustic.tflite` + `voices/*.bin`, and for Qwen3-TTS
-`text_embedding.tflite` / `mtp_embedding.tflite` + `voices/demo_speaker.bin` —
-and ships no CLI (`asr_runner` is the only `cc_binary` under `omni/`).
-`litert-community/Kokoro-82M` is a three-graph export whose host steps live in
+When v1 was set up (2026-09-24) there was no LiteRT-LM engine path for a
+public TTS bundle: `omni/tts/` on `main` (Kokoro and Qwen3-TTS stages) expected
+file layouts that were not on the Hub and shipped no CLI. That no longer holds:
+LiteRT-LM v0.19.0 (2026-11-02) and later have `omni/text2speech/` with a CLI
+(`text2speech_runner`) for Kokoro and Qwen3-TTS, and `litert-community/Kokoro-82M`
+and `litert-community/Qwen3-TTS-12Hz-0.6B-Base` hold `.litertlm` files. v1 does
+not measure that path. At its setup
+`litert-community/Kokoro-82M` was a three-graph export whose host steps lived in
 a torch reference (free-text sample "in progress" per its card);
 `litert-community/Qwen3-TTS-12Hz-0.6B-Base` ships **with** a complete public
 Python reference pipeline. v1 therefore measures Qwen3-TTS through that
@@ -155,8 +157,10 @@ The Hub repo also publishes a second set of MTP and codec graphs, which its card
 calls the fast graphs. The second android row of `matrices/tts-rtf-v1.cells`
 (`recipe=mtp-folded-int8-codec-split`) measures that path; same task id, text,
 voice, language, frame cap, talker and audio check as the default row. This row
-needs a change to the sample app that is not published, so it cannot be repeated
-from public sources.
+was measured with a local change to the sample app. The sample
+in google-ai-edge/litert-samples (`samples/litert/text_to_speech_lm`) uses the
+fast graphs, when they are installed, since 2026-09-29 (`eaf49d7a`); this row has
+not been built again from that code.
 
 - **Build**: `a1f5edf` with that change, plus the same harness
   and gradle patch as the default row (`android/tts-rtf/README.md`). The

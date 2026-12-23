@@ -210,7 +210,7 @@ stops on `BROADCAST_TO` / `GATHER_ND`, and TTFT excludes the vision encoder).
 
 ## Not covered in v1
 
-- iPhone leg: not wired; no released engine carries image flags on iOS yet.
+- iPhone leg: not wired. LiteRT-LM's released Swift API has an image input (v0.16.0 and later).
 - Other VL arms (MLX-VLM, llama.cpp mtmd, Core ML): the task is defined on the
   image + prompt + budget, so any arm that takes a JPEG and prints text can
   join; none is wired.

@@ -259,7 +259,7 @@ Mac and the iPhones.
 
 | Arm | Platforms | In v1 | Status |
 |---|---|---|---|
-| LiteRT-LM | Android, iPhone, Mac | yes | Android binary built from source at the tag — releases ship none |
+| LiteRT-LM | Android, iPhone, Mac | yes | Android binary built from source at the tag — the releases have shipped no arm64 Android binary since v0.11.0 (2026-05-07) |
 | MLX (`mlx-swift-lm`) | iPhone, Mac | yes | with `mlx-swift-lm` 60bd0d7 Gemma 4 loaded only at the 2026-07-06 re-upload revision of the mlx-community repos, which is HF main today |
 | llama.cpp | Android, iPhone, Mac | yes | Android: official CPU-only binary; the NPU (Hexagon) and Adreno GPU (OpenCL) rows run the release's official Snapdragon asset as a side build — section "NPU and Android GPU rows" below |
 | Core AI (Apple) | iPhone, Mac | v2 (2026-09-08) | own exports, side-loaded; Qwen3 0.6B/1.7B/4B rows active, the Gemma 4 rows `exclude=` because their per-layer-embedding bundles need the unpublished engine patch — "Core AI arm (v2)" below |
@@ -1169,10 +1169,11 @@ engine process per cell, run 1 cold, runs 2-4 warm). The Galaxy S26 measures onl
 Qwen3 short-chat cells (0.6B, 1.7B), from `matrices/dashboard-ortgenai-v1-android-ort.cells`
 through `devices.s26.extra_cells` in `ops/dashboard-v1/schedule.json` (the file starts with the session anchor row, the llama.cpp Qwen3 0.6B short-chat cell, as every Android half does: the job re-judges each payload session by the anchor records inside it): its 1K cells and the 4B
 cell ran under a CPU clock cap deeper than the 15 % line in every launch of the 2026-10-08
-sitting (cpu-cap-rule; the prefill cost is upstream, microsoft/onnxruntime#33196), so they stay
-by-hand until a release carries the fix. An `extra_cells` file runs after the set as its own
-tagged session (`-ort`), whole-set or halves alike, with its own `timeout_hours`; the Pixel 8a
-has no such entry. The Mac sitting grows by about 35 minutes (the
+sitting (cpu-cap-rule; the prefill cost is upstream, microsoft/onnxruntime#33196), so they are
+not in the weekly set. ONNX Runtime 1.31.0 (2026-10-09) and later carry the fix; this arm is still on
+1.30.0. An `extra_cells` file runs after the set as its own
+tagged session (`-ort`), whole-set or halves alike, with its own `timeout_hours`; the Pixel 11 Pro
+has the same entry since 2026-12-23, the Pixel 8a none. The Mac sitting grows by about 35 minutes (the
 2026-10-08 sitting: 34 minutes for the 12 cells and their anchors; `expected_hours` 3.2 → 3.8),
 the S26 sitting by about 15 minutes (`expected_hours` 7.9 → 8.2).
 

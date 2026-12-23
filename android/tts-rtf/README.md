@@ -38,8 +38,10 @@ the records.
 
 ## Fast-graph recipe row (`recipe=mtp-folded-int8-codec-split`, docs/tts-rtf-v1.md)
 
-This row needs a change to the sample app that is not published, so it cannot be
-repeated from public sources. With that change in the app, the build steps are the
+This row was measured with a local change to the sample app. The
+sample in google-ai-edge/litert-samples (`samples/litert/text_to_speech_lm`) uses the
+fast graphs, when they are installed, since 2026-09-29 (`eaf49d7a`); the row has not
+been built again from that code. With that change in the app, the build steps are the
 ones above, and the same build runs both Android configurations: the driver moves the
 fast files aside for the default configuration. The three fast graphs are on the Hub;
 they go next to the default set (`mtp_folded_int8.tflite` goes to filesDir as
