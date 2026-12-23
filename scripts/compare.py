@@ -246,12 +246,17 @@ def comparable(model, runtimes, platform):
 
 # How llama.cpp's own tool makes a GGUF whose weights all have these bits, from one with 16-bit weights
 GGUF = {"w4": "llama-quantize --token-embedding-type q4_0 --output-tensor-type q4_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0",
-        "w8": "llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0"}
+        "w8": "llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0",
+        "w4h8": "llama-quantize --token-embedding-type q8_0 --output-tensor-type q8_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0",
+        "w4e8": "llama-quantize --token-embedding-type q8_0 --output-tensor-type q4_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0 "
+                "(only for a model whose output layer is not its embedding)"}
 
 
-def own_files(model, target_set, runtimes, platform):
-    """What a reader can do where fewer than two engines have a file with these bits: bring the one that is missing."""
-    here = [runtime for runtime in runtimes if model_list.pick(model, target_set, runtime, "gpu", platform)]
+def own_files(model, target_set, runtimes):
+    """What a reader can do where fewer than two engines have a file with these bits: bring the one that is missing. A file that nobody has asked
+    anything yet is there: the comparison itself asks it. One with answers that cannot be used is not."""
+    failed = model_list.broken_contents(model)
+    here = [runtime for runtime in runtimes if any(file["sha256"] not in failed for file in model_list.members(model, target_set, runtime))]
     need = [runtime for runtime in ("litert-lm", "llama.cpp") if runtime not in here][:2 - len(here)]
     command = f"./bench compare {shlex.quote(model['base'])} --set {target_set} {file_words(need)}"
     make = f" llama.cpp's own tool makes a GGUF with these bits: {GGUF[target_set]}" if "llama.cpp" in need and target_set in GGUF else ""
@@ -265,7 +270,7 @@ def too_few(model, target_set, runtimes, platform):
     return ValueError(f"{target_set}: at least two runtime files are needed for a comparison, and {model['base']} has fewer "
                       f"with these bits. " + (f"It can be compared with {sets}." if sets else
                                               "What can be compared: ./bench compare --list")
-                      + ("".join(closed) or own_files(model, target_set, runtimes, platform)))
+                      + ("".join(closed) or own_files(model, target_set, runtimes)))
 
 
 def named_beforehand(files, known, platform, **facts):

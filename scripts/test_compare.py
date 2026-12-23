@@ -323,6 +323,29 @@ class CompareTest(unittest.TestCase):
                         self.assertEqual("makes a GGUF with these bits: llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0" in error, need == "llama.cpp")
                         self.assertNotIn("To measure", output)
 
+    def test_a_file_that_nobody_has_asked_yet_is_not_asked_for(self):
+        """Every file of a model that is not in the model list is like that."""
+        words = "--file litert-lm=PATH --file llama.cpp=PATH"
+        for answers, need in (({"cpu": {"result": "pass", "right": 4, "usable": True}}, "--file llama.cpp=PATH"), ({}, "--file llama.cpp=PATH"),
+                              ({"cpu": {"result": "fail", "right": 0, "usable": False}}, words)):
+            with self.subTest(answers=answers):
+                model = dict(self.model, files=[dict(f, answers=answers) for f in self.model["files"] if f["runtime"] == "litert-lm"])
+                self.assertIn(f" ./bench compare test/toy --set w8 {need}. llama.cpp's own tool makes a GGUF",
+                              compare.own_files(model, "w8", model_files.RUNTIMES))
+
+    def test_the_command_for_a_gguf_keeps_to_the_set(self):
+        """The bits of each group are in the two options of llama.cpp's tool, or in the type of the whole file. The guide has the same commands."""
+        guide = (Path(compare.__file__).resolve().parents[1] / "docs/compare.md").read_text(encoding="utf-8")
+        self.assertEqual(set(compare.GGUF), {"w4", "w8", "w4h8", "w4e8"})
+        for name, command in compare.GGUF.items():
+            with self.subTest(name):
+                command = command.split(" (")[0]
+                kept = dict(zip(("embedding", "head"), re.findall(r"-type q(\d)_0", command)))
+                body = command.rsplit(" Q", 1)[1][0]
+                bits = [int(kept.get(group, body)) for group in ("embedding", "body", "head")]
+                self.assertEqual(bits, {"w4": [4, 4, 4], "w8": [8, 8, 8], "w4h8": [8, 4, 8], "w4e8": [8, 4, 4]}[name])
+                self.assertRegex(guide, re.escape(command) + rf" +# --set {name}\n")
+
     def test_default_public_submission(self):
         home = self.home
         with patch.object(compare, "submit_queue", return_value="queued") as submit:

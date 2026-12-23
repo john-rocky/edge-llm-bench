@@ -37,9 +37,12 @@ When llama.cpp has no file with the bits you want, its own tool makes one from a
 ```bash
 llama-quantize --token-embedding-type q4_0 --output-tensor-type q4_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0    # --set w4
 llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0                                                         # --set w8
+llama-quantize --token-embedding-type q8_0 --output-tensor-type q8_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0    # --set w4h8
+llama-quantize --token-embedding-type q8_0 --output-tensor-type q4_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0    # --set w4e8
 ```
 
-Without the two options, a Q4_0 file can keep 8 bits in its embedding. Then it is no file for `--set w4`.
+Without the two options, a Q4_0 file can keep 8 bits in its embedding. Then it is no file for `--set w4`. The last command works only for a
+model whose output layer is not its embedding: where one table does both, the file has the bits of `--set w4h8`.
 
 `--file executorch=/path/to/model.pte` and `--file core-ai=/path/to/folder` work on a Mac too. For these two, the
 `config.json` of the model they were made from comes from the Hugging Face Hub, and for ExecuTorch its tokenizer too.
