@@ -1795,6 +1795,16 @@ def program_cases(nr):
     program([], at(2, "08:10"))
     w.night(2, "r1")
     ok(list(w.calls(at(2))) == ["silent:road"], "a program that writes ledger lines: judged by its last one")
+    held = w.write("held.log", f"{stamp(at(2, '05:00'))} v9.9.9 waits: publishing needs a person: new components: second\n")
+    before = os.environ["BENCH_NOTICES_LOG"]
+    os.environ["BENCH_NOTICES_LOG"] = held
+    try:
+        f = w.facts(at(2))
+        ok(any("release notices: 05:00 v9.9.9 waits: publishing needs a person: new components: second" in x for x in f["ran"])
+           and not any("release notices: last complete run" in x for x in f["ran"]), "a held publication is one line of the sheet")
+        ok("log:release notices:v9.9.9:waits" in w.calls(at(2)), "and it waits for a person")
+    finally:
+        os.environ["BENCH_NOTICES_LOG"] = before
 
 
 def phone_cases(nr):
@@ -2893,6 +2903,7 @@ def count_cases(nr):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = os.path.realpath(tmp)
+        os.environ["BENCH_NOTICES_LOG"] = os.path.join(tmp, "release-notices.log")  # never this computer's own
         for name in ("scripts", "android", "models"):
             os.symlink(os.path.join(REPO, name), os.path.join(tmp, name))
         sys.path.insert(0, os.path.join(tmp, "scripts"))

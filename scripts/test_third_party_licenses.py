@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The third-party notice files. Run with python3 scripts/test_third_party_licenses.py."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -185,6 +185,19 @@ class CollectTest(Scratch):
         used["external/bare/include/h.h"] = {"tool"}
         with self.assertRaisesRegex(notices.LicenseError, "no licence file for: bare"):
             notices.collect(used, external, workspace, facts, {}, main)
+
+    def test_a_version_the_rule_does_not_give_is_written_as_not_read(self):
+        with redirect_stderr(io.StringIO()) as err:
+            facts = notices.trusted_facts({"a": {"sha256": "0" * 64, "url": "u"}, "b": {"commit": "c"}}, ["a", "b"],
+                                          self.work, {})
+        self.assertEqual(facts, {"a": {"version": "not read from its rule", "url": "u"}, "b": {"commit": "c"}})
+        self.assertIn("version of a", err.getvalue())
+
+    def test_the_previous_tag(self):
+        for tag in ("v0.9.0", "v0.10.0", "v0.21.0"):
+            self.put(f"{tag}/{notices.NAME}", "x")
+        self.assertEqual(notices.previous_file("v0.20.0", self.work).parent.name, "v0.10.0")
+        self.assertIsNone(notices.previous_file("v0.9.0", self.work))
 
     def test_rule_facts(self):
         text = ('# /x/WORKSPACE:1:1\nhttp_archive(\n  name = "eigen",\n'

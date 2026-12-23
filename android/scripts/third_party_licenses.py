@@ -9,6 +9,7 @@ write  reads a finished bazel build of the two tools and lists every outside rep
        release_licenses/extra/) and the GPU accelerator's own notices (--aar) are added.
 check  reads the written file and the shipped binaries. A library whose name stands in a binary and
        has no component in the file is a failure, and so is a component without a licence text.
+diff   names what a file holds that an earlier one did not: components, licence kinds, copyright lines.
 
 android/scripts/README-release-litert-lm-android.md has the commands."""
 import argparse
@@ -37,6 +38,11 @@ LICENSE_FILE = re.compile(r"(?i)^(licen[cs]es?|copying|copyright|notice|unlicens
                           r"([-._].*)?$")
 NOT_TEXT = re.compile(r"(?i)\.(h|hpp|c|cc|cpp|py|rs|bzl|sh|json|yaml|yml|toml|js|java|kt|tpl|in)$")
 LINKED = (".o", ".a", ".lo", ".rlib", ".so")
+# licence kinds that spdx() does not name and that a person has to see when they are new
+OTHER_KINDS = {"GPL": r"GNU GENERAL PUBLIC LICENSE", "LGPL": r"GNU (LESSER|LIBRARY) GENERAL PUBLIC",
+               "AGPL": r"GNU AFFERO", "Creative Commons": r"Creative Commons", "EPL": r"Eclipse Public License",
+               "CDDL": r"COMMON DEVELOPMENT AND DISTRIBUTION"}
+COPYRIGHT_LINE = re.compile(r"(?i)copyright\s*(\(c\)|\u00a9)|(copyright|\u00a9|\(c\))\s*(19|20)\d\d")
 
 
 class LicenseError(Exception):
@@ -258,8 +264,10 @@ def trusted_facts(facts, repositories, cache, stated):
             trusted[repository] = rule
         else:
             unknown.append(repository)
-    require(not unknown, "the version of these repositories cannot be read from their rules: "
-            + ", ".join(unknown) + " (state each in release_licenses/overrides.json, \"versions\")")
+    for repository in unknown:
+        print(f"version of {repository} not read from its rule; release_licenses/overrides.json \"versions\" can "
+              "state it", file=sys.stderr)
+        trusted[repository] = {"version": "not read from its rule", "url": facts.get(repository, {}).get("url", "")}
     return trusted
 
 
@@ -401,7 +409,7 @@ def parse(text):
                 lines.append(line)
         elif line.startswith(COMPONENT):
             current = {"name": line[len(COMPONENT):].removesuffix(" ====="), "repository": "",
-                       "version": "", "texts": {}, "same": {}}
+                       "version": "", "licence": "", "texts": {}, "same": {}}
             components.append(current)
         elif current is None:
             continue
@@ -414,6 +422,8 @@ def parse(text):
             current["repository"] = line.partition(": ")[2]
         elif line.startswith("Version: ") and not current["texts"] and not current["same"]:
             current["version"] = line.partition(": ")[2]
+        elif line.startswith("Licence: ") and not current["texts"] and not current["same"]:
+            current["licence"] = line.partition(": ")[2]
     require(name is None, f"a text does not end: {name}")
     return components
 
@@ -473,6 +483,54 @@ def check(text, binaries, table):
     return problems
 
 
+def held_matter(text):
+    """(component names, licence kinds, {copyright line: a component that carries it}) of a file."""
+    names, kinds, lines = set(), set(), {}
+    for component in parse(text):
+        names.add(component["name"])
+        if component["name"].endswith(" (Rust crate)"):  # a crate states its licence itself
+            kinds.update(re.split(r" OR | AND |/", component["licence"]))
+        for body in component["texts"].values():
+            kinds.update(filter(None, spdx(body).split(" / ")))
+            kinds.update(kind for kind, mark in OTHER_KINDS.items() if re.search(mark, body))
+            for line in body.split("\n"):
+                if COPYRIGHT_LINE.search(line):
+                    flat = " ".join(re.sub(r"^[\W_]+", "", line).split()).lower()
+                    lines.setdefault(flat, component["name"])
+    return names, kinds, lines
+
+
+def news(old, new, most=8):
+    """What the file NEW holds that OLD did not, as names only."""
+    (old_names, old_kinds, old_lines), (names, kinds, lines) = held_matter(old), held_matter(new)
+
+    def some(items):
+        items = sorted(items, key=str.lower)
+        return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
+
+    added = names - old_names
+    found = []
+    if added:
+        found.append(f"new components: {some(added)}")
+    if kinds - old_kinds:
+        found.append(f"new licence kinds: {some(kinds - old_kinds)}")
+    holders = {lines[line] for line in lines.keys() - old_lines.keys()} - added
+    if holders:
+        found.append(f"new copyright lines in: {some(holders)}")
+    return found
+
+
+def previous_file(tag, root=LICENSE_ROOT):
+    """The committed file of the newest tag before TAG, or None."""
+    def number(name):
+        match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(-.+)?", name)
+        return tuple(map(int, match.groups()[:3])) if match else None
+
+    earlier = [(number(path.parent.name), path) for path in root.glob(f"v*/{NAME}")]
+    earlier = [item for item in earlier if item[0] and item[0] < number(tag)]
+    return max(earlier)[1] if earlier else None
+
+
 def read_table(root=LICENSE_ROOT):
     return json.loads(read_text(root / "names.json"))
 
@@ -522,11 +580,15 @@ def write(args):
              if not crate_of(name) and name not in overrides.get("toolchain", ())
              and (external / name).is_dir()]
     facts = {}
-    for repository in plain:
-        try:
-            facts.update(rule_facts(run("query", f"//external:{repository}", "--output=build")))
-        except LicenseError as error:
-            print(f"no rule for {repository}: {error}", file=sys.stderr)
+    try:  # one query for all: each is a start of its own under --batch
+        wanted = " ".join(f"//external:{repository}" for repository in plain)
+        facts.update(rule_facts(run("query", f"set({wanted})", "--output=build")))
+    except LicenseError:
+        for repository in plain:
+            try:
+                facts.update(rule_facts(run("query", f"//external:{repository}", "--output=build")))
+            except LicenseError as error:
+                print(f"no rule for {repository}: {error}", file=sys.stderr)
     cache = Path(run("info", "repository_cache").strip())
     facts = trusted_facts(facts, plain, cache, overrides.get("versions", {}))
     commit = subprocess.check_output(["git", "-C", args.workspace, "rev-parse", "HEAD"], text=True).strip()
@@ -565,13 +627,13 @@ def toolchain_components(ndk, used, external):
         version = re.search(r"libLLVM-\d+-rust-(\d+\.\d+\.\d+)", " ".join(
             path.name for path in (external / rust[0] / "lib").glob("libLLVM*")))
         stated = (LICENSE_ROOT / "rust/VERSION").read_text().strip()
-        require(version is None or version[1] == stated,
-                f"the toolchain is Rust {version and version[1]}; release_licenses/rust holds the texts of {stated}")
+        used_version = version[1] if version else stated
+        note = "" if used_version == stated else f"The licence texts are those of rust-lang/rust {stated}."
         files = [(path.name, read_text(path)) for path in sorted((LICENSE_ROOT / "rust").iterdir())
                  if path.name != "VERSION"]
-        components.append({"name": "Rust standard library", "repository": rust[0], "version": stated,
-                           "source": f"https://github.com/rust-lang/rust/tree/{stated}",
-                           "licence": "MIT OR Apache-2.0", "found": "both tools", "files": files})
+        components.append({"name": "Rust standard library", "repository": rust[0], "version": used_version,
+                           "source": f"https://github.com/rust-lang/rust/tree/{used_version}",
+                           "licence": "MIT OR Apache-2.0", "found": "both tools", "note": note, "files": files})
     return components
 
 
@@ -581,6 +643,15 @@ def run_check(args):
         print(f"RED: {problem}")
     print(f"{args.file}: {len(args.binary)} binaries read, {len(problems)} problems")
     return 1 if problems else 0
+
+
+def run_diff(args):
+    found = news(read_text(Path(args.old)), read_text(Path(args.new)), most=10**6)
+    for line in found:
+        print(line)
+    if not found:
+        print("nothing new: no component, licence kind or copyright line that the earlier file did not hold")
+    return 3 if found else 0
 
 
 def main(argv=None):
@@ -603,6 +674,10 @@ def main(argv=None):
     read.add_argument("file")
     read.add_argument("binary", nargs="+")
     read.set_defaults(run=run_check)
+    compare = commands.add_parser("diff", help="name what NEW holds that OLD did not; exit 3 when it holds any")
+    compare.add_argument("old")
+    compare.add_argument("new")
+    compare.set_defaults(run=run_diff)
     args = parser.parse_args(argv)
     try:
         return args.run(args)

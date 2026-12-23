@@ -224,23 +224,79 @@ class ReleaseDayTest(unittest.TestCase):
         with self.assertRaisesRegex(release.ReleaseError, "missing archive members"):
             release.verified_tar(half, top, build.sums, build.manifest, published=True)
 
-    def test_package_stops_without_the_tag_file(self):
-        label, _ = self.fake_build()
-        args = SimpleNamespace(tag="v9.9.9", work_dir=self.work, replay_device_notes=False)
-        with patch.object(release, "read_licenses", self.read_licenses), \
-                self.assertRaisesRegex(release.ReleaseError, r"v9\.9\.9.*third_party_licenses\.py write"):
-            release.package(args, [release.read_build(label, TAG, TAG)], (), {TAG: release.CHECKED})
-
-    def test_package_stops_on_a_library_the_file_does_not_name(self):
-        label, _ = self.fake_build()
-        (label / "libFake.so").write_bytes(b"external/a_new_library/src/x.cc")
+    def unattended(self, tag=TAG, extra=b"", publishing=False, committed=None):
+        """package() as the build step leaves a new tag: no committed file unless COMMITTED."""
+        label = self.work / TAG
+        if not label.exists():
+            self.fake_build()
+        (label / "libFake.so").write_bytes(extra or b"libFake.so")
         lines = [f"{hashlib.sha256((label / name).read_bytes()).hexdigest()}  {name}\n"
                  for name in (*release.TOOLS, "libFake.so")]
         (label / "SHA256SUMS").write_text("".join(lines))
-        args = SimpleNamespace(tag=TAG, work_dir=self.work, replay_device_notes=False)
-        with self.assertRaisesRegex(release.ReleaseError, "external/a_new_library"):
-            release.package(args, [release.read_build(label, TAG, TAG)], (), {TAG: release.CHECKED})
-        self.assertFalse((self.work / (release.archive_root(TAG) + ".tar.gz")).exists())
+        args = SimpleNamespace(tag=tag, work_dir=self.work / "out", replay_device_notes=False)
+        args.work_dir.mkdir(exist_ok=True)
+        licenses = committed if committed is not None else {
+            name: data for name, data in FAKE_LICENSES.items() if name != release.third_party_licenses.NAME}
+        with patch.object(release, "read_licenses", return_value=licenses), \
+                patch.dict(release.os.environ, {"BENCH_NOTICES_LOG": str(self.work / "notices.log")}), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            release.package(args, [release.read_build(label, TAG, TAG)], (), {TAG: release.CHECKED},
+                            publishing=publishing)
+        return err.getvalue()
+
+    def test_a_tag_without_its_file_is_packed_and_only_publishing_waits(self):
+        self.assertIn("publishing would wait for a person", self.unattended())
+        self.assertTrue((self.work / "out" / (release.archive_root(TAG) + ".tar.gz")).is_file())
+        self.assertFalse((self.work / "notices.log").exists())
+        with self.assertRaisesRegex(release.NoticesHeld, "could not write it"):
+            self.unattended(publishing=True)
+        line = (self.work / "notices.log").read_text()
+        self.assertRegex(line, rf"^\d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d {TAG} waits: publishing needs a person: ")
+        self.assertEqual(line.count("\n"), 1)
+
+    def test_a_library_the_file_does_not_name_holds_publishing(self):
+        err = self.unattended(extra=b"external/a_new_library/src/x.cc", committed=FAKE_LICENSES)
+        self.assertIn("external/a_new_library", err)
+        with self.assertRaisesRegex(release.NoticesHeld, "external/a_new_library"):
+            self.unattended(extra=b"external/a_new_library/src/x.cc", committed=FAKE_LICENSES, publishing=True)
+
+    def test_the_builds_own_file_publishes_only_without_new_matter(self):
+        notices = release.third_party_licenses
+        root = self.work / "scripts/release_licenses"
+        def render(*parts):
+            return notices.render(TAG, [{"name": n, "version": "1", "licence": "MIT",
+                                         "files": [("LICENSE", text)]} for n, text in parts])
+        first = ("first", "Copyright (c) 2020 One\nPermission is hereby granted, free of charge\n")
+        (root / "v0.1.0").mkdir(parents=True)
+        (root / "v0.1.0" / notices.NAME).write_text(render(first))
+        build = SimpleNamespace(label="v0.2.0", directory=self.work, sums={}, facts={})
+        def holds(text):
+            return release.notice_holds("v0.2.0", {notices.NAME: text.encode()}, [build], self.work / "scripts")
+        with patch.object(release, "check_third_party"):
+            self.assertEqual(holds(render(first)), [])
+            self.assertEqual(holds(render(first, ("second", "another text\n"))), ["new components: second"])
+            grown = ("first", first[1] + "Copyright 2027 Two\nGNU GENERAL PUBLIC LICENSE\n")
+            self.assertEqual(holds(render(grown)),
+                             ["new licence kinds: GPL", "new copyright lines in: first"])
+            (root / "v0.1.0" / notices.NAME).unlink()
+            self.assertEqual(holds(render(first)), ["no earlier tag's file to compare with"])
+            (root / "v0.2.0").mkdir()
+            (root / "v0.2.0" / notices.NAME).write_text(render(first))
+            self.assertEqual(holds(render(grown)), [])  # a committed file was read by a person
+
+    def test_a_failed_write_of_the_file_does_not_stop_the_build(self):
+        built, scratch = self.work / "built", self.work / "scratch"
+        built.mkdir()
+        scratch.mkdir()
+        args = SimpleNamespace(tag=TAG)
+        def fail(command, **options):
+            (built / release.third_party_licenses.NAME).write_text("half")
+            return SimpleNamespace(returncode=2)
+        with patch.object(release.subprocess, "run", side_effect=fail), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()) as err:
+            release.write_notices(args, self.work, scratch, self.work, built, {}, self.work / "notices.log")
+        self.assertIn("NOT written", err.getvalue())
+        self.assertFalse((built / release.third_party_licenses.NAME).exists())
 
     def test_the_accelerator_notices_are_those_of_the_shipped_version(self):
         digest = hashlib.sha256(b"accelerator").hexdigest()
@@ -412,7 +468,8 @@ class ReleaseDayTest(unittest.TestCase):
         for build in builds:
             (self.work / f"{build.label}.md").write_text(f"Checked {build.label}.\n")
 
-        def package(_args, prepared, _fixes, notes):
+        def package(_args, prepared, _fixes, notes, publishing=False):
+            self.assertEqual(publishing, len(existing) < len(builds))
             for build in prepared:
                 release.pack(build, work, FAKE_LICENSES)
                 (work / f"body.{build.label}.md").write_text(notes[build.label] + "\n")
@@ -461,6 +518,22 @@ class ReleaseDayTest(unittest.TestCase):
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr:
             result = release.main(argv)
         return result, actions, stderr.getvalue()
+
+    def test_a_held_publication_ends_with_its_own_code_and_creates_nothing(self):
+        for label in (TAG, TAG + "-pregpu"):
+            (self.work / f"{label}.md").write_text(f"Checked {label}.\n")
+        argv = [TAG, "--work-dir", str(self.work / "release"), "--from-built", str(self.work),
+                "--device-note-dir", str(self.work), "--publish"]
+        with patch.object(release, "release_exists", return_value=False), \
+                patch.object(release, "resolve_tag", return_value="1" * 40), \
+                patch.object(release, "read_pair", return_value=[]), \
+                patch.object(release, "publish_target", return_value="8" * 40), \
+                patch.object(release, "package", side_effect=release.NoticesHeld("NOTICES: waits")), \
+                patch.object(release, "publish_releases") as published, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(release.main(argv), release.NOTICES_HELD)
+        published.assert_not_called()
+        self.assertIn("NOTICES: waits", stderr.getvalue())
 
     def test_publish_rerun_checks_existing_pregpu_before_creating_cpu(self):
         gpu = TAG + "-pregpu"

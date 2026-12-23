@@ -8,7 +8,11 @@ python3 android/scripts/release_litert_lm_android.py "$TAG" --work-dir "$BUILD_W
 
 ## Third-party notices
 
-Each archive carries three files beside the binaries, and each release attaches them: `LICENSE-LiteRT-LM.txt`, `LICENSE-Dawn.txt` and `THIRD_PARTY_LICENSES.txt`. The first two are in `android/scripts/release_licenses/`. The third lists what is linked into the tag's binaries, so it is made per tag from the finished build and committed as `release_licenses/$TAG/THIRD_PARTY_LICENSES.txt`. On a new tag the command above builds, stops at this step and names the missing file.
+Each archive carries three files beside the binaries, and each release attaches them: `LICENSE-LiteRT-LM.txt`, `LICENSE-Dawn.txt` and `THIRD_PARTY_LICENSES.txt`. The first two are in `android/scripts/release_licenses/`. The third lists what is linked into the tag's binaries. The command above writes it itself, from the same build, into `$BUILD_WORK/build/android/bin/$TAG/`; a file committed as `release_licenses/$TAG/THIRD_PARTY_LICENSES.txt` is taken instead.
+
+Building and preparing never wait for it. `--publish` publishes by itself when the build's file covers the binaries and holds no component, licence kind or copyright line that the newest committed file of an earlier tag did not. Else it ends with exit 4, names what is new in one line (also written to `~/.cache/edge-llm-bench/release-notices.log`, which `./bench night-report` puts into the morning sheet), and publishes nothing until a person has read the file and committed it at that path. `third_party_licenses.py diff OLD NEW` lists the whole difference.
+
+To write it by hand, for a tag that is already built:
 
 ```sh
 AAR_VERSION=2.5.0  # the version in the gpu_accelerator_file line of the -pregpu BUILD_INFO
@@ -20,11 +24,11 @@ python3 android/scripts/third_party_licenses.py write "$TAG" \
   --aar "litert-gpu-$AAR_VERSION.aar" --aar-version "$AAR_VERSION"
 ```
 
-Then rerun the release command with `--from-built "$BUILD_WORK/build/android/bin"` and a fresh `--work-dir`.
+Then commit it at `release_licenses/$TAG/` and rerun the release command with `--from-built "$BUILD_WORK/build/android/bin"` and a fresh `--work-dir`.
 
-`write` stops on a linked repository that has no licence file and on one whose version it cannot read. Both are settled in `release_licenses/overrides.json`. Libraries that come prebuilt (Dawn and what is inside it) are components under `release_licenses/extra/`: their commits are the ones the tag's Dawn pins, so look at them again when LiteRT moves its Dawn.
+`write` stops on a linked repository that has no licence file, and writes "not read" for a version its rule does not give. Both are settled in `release_licenses/overrides.json`. Libraries that come prebuilt (Dawn and what is inside it) are components under `release_licenses/extra/`: their commits are the ones the tag's Dawn pins, so look at them again when LiteRT moves its Dawn.
 
-The release script reads every binary before it packs: a library whose name stands in a binary and has no entry, an entry without a licence text, or a file made for another `litert-gpu` version stops it. The same check by hand:
+Before publishing, the release script reads every binary: a library whose name stands in a binary and has no entry, an entry without a licence text, or a file made for another `litert-gpu` version holds the publication. The same check by hand:
 
 ```sh
 python3 android/scripts/third_party_licenses.py check \
