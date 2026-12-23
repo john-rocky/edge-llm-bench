@@ -2599,6 +2599,20 @@ class BandwidthRegistry(unittest.TestCase):
             used = bench_common.bandwidth_utilization(27.0, arm, model, self.PC, "windows", file)
             self.assertAlmostEqual(used["pct"], 27.0 * used["bytes"] / (gbps * 1e9) * 100)
 
+    def test_every_row_of_the_windows_matrix_has_the_size_of_the_file_it_ran(self):
+        # the size that the PC's records of November 2026 give for each LiteRT-LM file
+        ran = {"Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": 343490560, "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": 977184032,
+               "Qwen3_1.7B.litertlm": 1754890240, "qwen3_4b_mixed_int4.litertlm": 2272935936, "gemma-4-E2B-it.litertlm": 2588147712,
+               "gemma-4-E4B-it.litertlm": 3659530240, "gemma-4-E2B-it_intel_PTL.litertlm": 2948333568}
+        cells = render_dashboard.load_cells(os.path.join(render_dashboard.ROOT, "matrices", "dashboard-windows-v1.cells"))
+        for c in cells:
+            file = c["opts"]["file"]
+            used = bench_common.bandwidth_utilization(10.0, c["arm"], c["model_id"], self.PC, "windows", file, "2026-11-10")
+            self.assertIsNotNone(used, (c["arm"], file))
+            if file in ran:
+                self.assertEqual(used["artifact_bytes"], ran[file], (c["arm"], file))
+                self.assertTrue(used["streamed"], (c["arm"], file))
+
     def test_what_our_program_read_stands_beside_the_ceiling(self):
         read, card = bench_common.bandwidth_beside(self.PC)
         self.assertTrue(read.startswith("Read by our own program on 2026-12-23, best of 15 windows: 80.4 GB/s with 12 threads (mean 79.8)."))

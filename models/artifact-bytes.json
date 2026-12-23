@@ -185,6 +185,69 @@
    "streamed_checked": "2026-11-03"
   },
   {
+   "arm": "litert-lm-cpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-0.6B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Windows rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the content of Hub 2670e142, sha256 bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 343490560,
+   "checked": "2026-12-23",
+   "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
+   "resolved_files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 335504520,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm-gpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-0.6B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Windows rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the content of Hub 2670e142, sha256 bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 343490560,
+   "checked": "2026-12-23",
+   "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
+   "resolved_files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 335504520,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm-gpu-igpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-0.6B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Windows rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the content of Hub 2670e142, sha256 bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 343490560,
+   "checked": "2026-12-23",
+   "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
+   "resolved_files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 335504520,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
    "arm": "litert-lm",
    "model_id": "litert-community/Qwen3-1.7B",
    "source": "hf:litert-community/Qwen3-1.7B",
@@ -242,6 +305,25 @@
    "streamed_checked": "2026-09-08"
   },
   {
+   "arm": "litert-lm-gpu-igpu",
+   "model_id": "litert-community/Qwen3-1.7B",
+   "source": "hf:litert-community/Qwen3-1.7B",
+   "files": [
+    "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size",
+   "bytes": 977184032,
+   "checked": "2026-12-23",
+   "revision": "73fbc3fe8271c162a603ee66f6e7ed25b6211195",
+   "resolved_files": [
+    "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 968250436,
+   "streamed_basis": "litertlm: single decode section 968,250,436 B, one tied embedding/head table (streamed as the head)",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-09-08"
+  },
+  {
    "arm": "litert-lm-cpu",
    "platform": "android",
    "model_id": "litert-community/Qwen3-1.7B",
@@ -274,6 +356,27 @@
    "note": "Android rows of Qwen3_1.7B.litertlm captured since 2026-10-31 (UTC): the dynamic_wi8_afp32 GPU-composite export (Hub ebb4eef4, 2026-10-31T04:56Z), sha256 e4059962; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 1754890240,
    "checked": "2026-11-03",
+   "revision": "ebb4eef4c07c0ecf019fa3cf7b501771d44ca21f",
+   "resolved_files": [
+    "Qwen3_1.7B.litertlm"
+   ],
+   "streamed_bytes": 1720947860,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 1,720,947,860 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm-cpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-1.7B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-1.7B",
+   "files": [
+    "Qwen3_1.7B.litertlm"
+   ],
+   "note": "Windows rows of Qwen3_1.7B.litertlm captured since 2026-10-31 (UTC): the content of Hub ebb4eef4, sha256 e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 1754890240,
+   "checked": "2026-12-23",
    "revision": "ebb4eef4c07c0ecf019fa3cf7b501771d44ca21f",
    "resolved_files": [
     "Qwen3_1.7B.litertlm"
@@ -383,6 +486,69 @@
    "streamed_checked": "2026-11-03"
   },
   {
+   "arm": "litert-lm-cpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-4B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-4B",
+   "files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "note": "Windows rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the content of Hub 965e091f, sha256 4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 2272935936,
+   "checked": "2026-12-23",
+   "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
+   "resolved_files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 2263313592,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm-gpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-4B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-4B",
+   "files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "note": "Windows rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the content of Hub 965e091f, sha256 4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 2272935936,
+   "checked": "2026-12-23",
+   "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
+   "resolved_files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 2263313592,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm-gpu-igpu",
+   "platform": "windows",
+   "model_id": "litert-community/Qwen3-4B",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-4B",
+   "files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "note": "Windows rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the content of Hub 965e091f, sha256 4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce; the records give the same size. The file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "bytes": 2272935936,
+   "checked": "2026-12-23",
+   "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
+   "resolved_files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 2263313592,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
    "arm": "litert-lm",
    "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
    "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
@@ -440,6 +606,45 @@
    "streamed_checked": "2026-09-08"
   },
   {
+   "arm": "litert-lm-gpu-igpu",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size. The Hub replaced it in place on 2026-12-14, after these rows: a run of the newer content needs its own entry with `since`",
+   "bytes": 2588147712,
+   "checked": "2026-12-23",
+   "revision": "b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 777983264,
+   "streamed_basis": "litertlm: decode section (sigs decode/prefill_128/prefill_1024/verify) 777,983,264 B; the embedder (100.7 MB) and per_layer_embedder (1.17 GB) sections are per-token gathers, audio/vision/eoa/eoi/mtp_drafter sections are not run by text decode (the 41 MB drafter only under speculative decoding, not enabled here)",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-09-08"
+  },
+  {
+   "arm": "litert-lm-npu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it_intel_PTL.litertlm"
+   ],
+   "note": "Windows rows on the Intel NPU, sha256 8c0877f721ff0c057a007b330bbf9f6ec4d0278e730f88db95f2252372c701e8 at this revision and on 2026-12-23; the records give the same size",
+   "bytes": 2948333568,
+   "checked": "2026-12-23",
+   "revision": "b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1",
+   "resolved_files": [
+    "gemma-4-E2B-it_intel_PTL.litertlm"
+   ],
+   "streamed_bytes": 799679920,
+   "streamed_basis": "litertlm: the one-token network in the tf_lite_prefill_decode section is compiled for the NPU (810,405,888 B) and keeps its constants in one block, 799,679,920 B; that is the size of the block and not a count of tensors, which a compiled network does not name. The embedder (107.0 MB) and per_layer_embedder (1.39 GB) sections are per-token gathers, the network for the prompt and the audio/vision sections are not run by text decode",
+   "streamed_tool": "the section table of the compiled network (ELF), read from the file by hand",
+   "streamed_checked": "2026-12-23"
+  },
+  {
    "arm": "litert-lm",
    "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
    "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
@@ -487,6 +692,25 @@
    "note": "Android cells file= (gpu)",
    "bytes": 3659530240,
    "checked": "2026-09-08",
+   "revision": "2eee7ac325f20eb8c9ac1d0e972f7c84663062da",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2197937652,
+   "streamed_basis": "litertlm: decode section 2,197,937,652 B; embedder (167.8 MB) + per_layer_embedder (704.6 MB) sections gathered; audio/vision/mtp sections not run by text decode",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-09-08"
+  },
+  {
+   "arm": "litert-lm-gpu-igpu",
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size. The Hub replaced it in place on 2026-12-14, after these rows: a run of the newer content needs its own entry with `since`",
+   "bytes": 3659530240,
+   "checked": "2026-12-23",
    "revision": "2eee7ac325f20eb8c9ac1d0e972f7c84663062da",
    "resolved_files": [
     "gemma-4-E4B-it.litertlm"
