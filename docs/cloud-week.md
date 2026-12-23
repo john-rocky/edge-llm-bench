@@ -83,11 +83,11 @@ On the three phones your first week costs what every week costs, about 32 dollar
 
 | | Phone minutes | Dollars |
 |---|---|---|
-| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 380 | 31.57 |
+| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 380 | 31.55 |
 | The iPhone alone | 103 | 8.54 |
 | The three phones, with a new LiteRT-LM release beside the old one | 625 | 51.85 |
 | The iPhone alone, with it | 144 | 11.94 |
-| The three phones, with ExecuTorch too (`"executorch": true`) | 392 | 32.52 |
+| The three phones, with ExecuTorch too (`"executorch": true`) | 391 | 32.49 |
 
 These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute. That is Google's price during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 84 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
 
@@ -150,7 +150,7 @@ T=cloud-week-results/summary/device-runs.csv
 
 For each row of the newest run it prints both numbers and how many percent they lie apart; `theirs` is the first label. It gives no verdict, because two builds are two programs, and it ends with exit code 3.
 
-With the default list, one build of your own adds about 17 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 70}` for it, or the limit leaves some models out. In such a week your build comes first: the limit leaves out a new release before it, and then whole models from the end of the list. On a model that stays, your build and the release it is compared with are both measured. Under a limit that leaves your build no job at all, nothing starts and nothing is billed: the last line names the smallest limit that is enough, and the exit code is 2.
+With the default list, one build of your own adds about 17 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 70}` for it, or the limit leaves some models out. With the limit of 35 dollars, a week on the three phones above costs 32.41 dollars by the dry run, which is an estimate and not a bill: your build then runs with four models on the Galaxy S26 and with two, Gemma 4 E2B and Qwen3.5 0.8B, on the Pixel 9. In such a week your build comes first: the limit leaves out a new release before it, and then whole models from the end of the list. On a model that stays, your build and the release it is compared with are both measured. Under a limit that leaves your build no job at all, nothing starts and nothing is billed: the last line names the smallest limit that is enough, and the exit code is 2.
 
 A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release beside it. A number that is lower than in the run before is told too, with what the release read beside both, and the text says when `nightly` is another archive than before.
 
