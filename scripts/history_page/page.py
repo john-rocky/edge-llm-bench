@@ -1275,7 +1275,7 @@ def run_block(data, rt, line, older=False):
     if p["build"] and p["build"] != p["engine"]:
         facts.append(f"Program: build <code>{esc(p['build'])}</code>.")
     if p["cpu_library"]:
-        facts.append(esc(f"The library on the CPU: {cpu_library.words(p['cpu_library'])}."))
+        facts.append(esc(f"The library that does the arithmetic on the CPU: {cpu_library.words(p['cpu_library'])}."))
     facts += [esc(pass_words(text)) for text in dict.fromkeys(r.get("bench_pass") for r in p["rows"]) if text]
     if S.cap_text(p):
         facts.append(esc(S.cap_text(p)))

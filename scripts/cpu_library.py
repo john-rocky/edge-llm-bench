@@ -202,11 +202,11 @@ def words(value):
 
 
 def changed(before, now):
-    """The fact beside two versions that did not run on the same library, "" where they did or where one of them is not known: 'the library
+    """The fact beside two versions that did not run on the same library, "" where they did or where one of them is not known: 'the library that does the arithmetic
     on the CPU changed too: XNNPACK before, YNNPACK now'. It is a fact about the runs, not the reason of a difference."""
     if any(not value or value == UNKNOWN or " / " in value for value in (before, now)):
         return ""
     if (before.split()[0] == XNNPACK) == (now.split()[0] == XNNPACK):
         return ""
     before, now = ("YNNPACK (share not recorded)" if value == ON else words(value) for value in (before, now))
-    return f"the library on the CPU changed too: {before} before, {now} now"
+    return f"the library that does the arithmetic on the CPU changed too: {before} before, {now} now"

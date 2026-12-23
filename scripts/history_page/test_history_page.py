@@ -775,7 +775,7 @@ class HistoryPage(unittest.TestCase):
         """LiteRT-LM v0.21.0 chooses XNNPACK or YNNPACK by the model: a fall or a rise can come from that, and the page says the fact."""
         took = ["enable_ynnpack: auto", "Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).",
                 "Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode)."]
-        said = "The library on the CPU changed too: XNNPACK before, both (1,921 of 2,091 operations on YNNPACK) now."
+        said = "The library that does the arithmetic on the CPU changed too: XNNPACK before, both (1,921 of 2,091 operations on YNNPACK) now."
         rows = [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 10.0, 50.0, {"backendRegistered": took}), ("llama.cpp", "b13500", 15.0, 120.0)]
         self.results.session("2026-12-23", rows, run="0001")
         text, page = self.digest()[0], self.page()
@@ -785,13 +785,13 @@ class HistoryPage(unittest.TestCase):
         for table in ("small", "wide"):     # the first tables, and those of the device
             found = re.findall(rf'<table class="{table}">.*?</table>', page, re.S)
             self.assertTrue(found and all("<small>both (1,921 of 2,091 operations on YNNPACK)</small>" in t for t in found), table)
-        self.assertIn("The library on the CPU: both (1,921 of 2,091 operations on YNNPACK).", page)
+        self.assertIn("The library that does the arithmetic on the CPU: both (1,921 of 2,091 operations on YNNPACK).", page)
         self.assertRegex(page, r'<td class="left">v0\.19\.0<small>XNNPACK</small></td>')
         self.assertEqual(page.count("Below each number of LiteRT-LM: which library did the arithmetic on the CPU: XNNPACK or its successor YNNPACK; "
                                     "LiteRT-LM chooses by model since v0.21.0."), 2)      # above the first tables and above the device's own
 
     def test_another_library_is_told_before_a_verdict_too(self):
-        said = "The library on the CPU changed too: XNNPACK before, YNNPACK now."
+        said = "The library that does the arithmetic on the CPU changed too: XNNPACK before, YNNPACK now."
         took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
         self.results.session("2026-12-16", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0)], run="0001")
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 10.0, 100.0, took)], run="0002")
@@ -801,7 +801,32 @@ class HistoryPage(unittest.TestCase):
         self.place(57.9, False)
         took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 20.0, 75.0, took)], run="0001")
-        self.assertRegex(self.digest()[0], r"Not decided yet: 25 % lower in one session; .* with v0\.21\.0\. The library on the CPU changed too: XNNPACK before, YNNPACK now\.")
+        self.assertRegex(self.digest()[0], r"Not decided yet: 25 % lower in one session; .* with v0\.21\.0\. The library that does the arithmetic on the CPU changed too: XNNPACK before, YNNPACK now\.")
+
+    def test_another_library_is_told_beside_a_called_change_and_a_fall_of_the_first_answer(self):
+        old, new = ({"backendRegistered": [f"Replacing 2034 out of 2091 node(s) with delegate ({name}) node, yielding 59 partitions for subgraph 2 (decode)."]}
+                    for name in ("TfLiteXNNPackDelegate", "YNNPackDelegate"))
+        said = r"\. The library that does the arithmetic on the CPU changed too: XNNPACK before, YNNPACK now\."
+        self.place(20.0, True)
+        self.assertRegex(self.beside((300, 200), (300, 200), old=old, new=new)[0], r"LiteRT-LM v1\.4\.0 is 33 % slower in prompt speed .*: 300 to 200 tokens per second, [^.]*" + said)
+        self.results, self.night = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        self.place(20.0, True)
+        text = self.beside((300, 210), (300, 210), old={"later": 240, **old}, new={"later": 241, **new})[0]
+        self.assertRegex(text, r"The first answer after the start is 30 % slower than before, .*: 300 with v1\.3\.0, 210 tokens per second with v1\.4\.0" + said)
+
+    def test_the_library_is_told_after_what_else_is_said_of_the_number(self):
+        """The other sentences say "it" of the speed. Behind the library's sentence they would say it of the library."""
+        library = " The library that does the arithmetic on the CPU changed too: XNNPACK before, YNNPACK now."
+        with unittest.mock.patch.object(digest, "_library", lambda c: library):
+            for beside in (2, 3):       # not decided yet, then called slower
+                self.course((60.0, 100.0, 60.0), beside=beside)
+                self.assertIn(f". It had recovered on 8 Oct.{library}\n", self.text)
+            self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+            self.assertIn(f"on 2 nights. On 9 Dec it was 40 %.{library}\n", self.weeks_of_two((60.0,), (94.0,))[0])
+            self.results, self.week = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+            self.weeks_of_two((60.0,), (60.0,))
+            self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 101.0, 1000)], run="0003")
+            self.assertIn(f"on 2 nights. Alone it read 101 on 23 Dec.{library}\n", self.digest()[0])
 
     def test_a_library_that_stayed_or_is_not_known_is_no_change(self):
         rows = [("litert-lm-cpu", "v0.18.0", 20.0, 100.0), ("litert-lm-cpu", "v0.19.0", 10.0, 50.0)]

@@ -179,8 +179,8 @@ class Words(unittest.TestCase):
     def test_a_changed_library_is_told_and_an_unknown_one_is_not(self):
         both = "both 1921/2091 113/312"
         self.assertEqual(C.changed("xnnpack 2108/2343", both),
-                         "the library on the CPU changed too: XNNPACK before, both (1,921 of 2,091 operations on YNNPACK) now")
-        self.assertEqual(C.changed("ynnpack-on", "xnnpack"), "the library on the CPU changed too: YNNPACK (share not recorded) before, XNNPACK now")
+                         "the library that does the arithmetic on the CPU changed too: XNNPACK before, both (1,921 of 2,091 operations on YNNPACK) now")
+        self.assertEqual(C.changed("ynnpack-on", "xnnpack"), "the library that does the arithmetic on the CPU changed too: YNNPACK (share not recorded) before, XNNPACK now")
         for before, now in (("xnnpack 5/6", "xnnpack 4/6"), ("ynnpack 5/6", both), ("not recorded", both), ("not recorded", "xnnpack"),
                             ("xnnpack", "not recorded"), ("xnnpack", ""), ("", ""), ("xnnpack / ynnpack", "ynnpack")):
             self.assertEqual(C.changed(before, now), "", (before, now))
