@@ -4178,7 +4178,8 @@ def begin_on_main():
         pass
     os.environ[FORWARD_ENV] = " ".join(why.split())[:300]
     os.environ.pop(LINE_ENV, None)
-    os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+    started = getattr(sys, "orig_argv", [sys.executable, *sys.argv])        # orig_argv is new in Python 3.10
+    os.execv(sys.executable, [sys.executable, *started[1:]])
 
 
 def bring_forward():

@@ -23,7 +23,6 @@ OWN_PYTHON = {      # these run in another Python, which they ask for themselves
     "scripts/executorch/release_package.py": "a virtual environment with Python 3.12",
     "tools/uzu-lalamo-source-spec/": "its pyproject.toml asks for 3.12",
 }
-KNOWN = {("scripts/dashboard_job.py", "sys.orig_argv is new in Python 3.10")}     # not repaired yet: how the weekly job starts itself again
 FIX = "from __future__ import annotations"
 TYPES = {"int", "str", "float", "bool", "bytes", "bytearray", "complex", "object", "type", "list", "dict", "set", "frozenset", "tuple"}
 NAMES = {       # the first Python that has it
@@ -181,8 +180,7 @@ class FilesTest(unittest.TestCase):
         names = list(python_files())
         self.assertIn("bench", names)
         self.assertGreater(len(names), 200)
-        found = [f"{name}:{line}: {what}" for name in names for line, what in sorted(Newer((ROOT / name).read_text(encoding="utf-8")).found)
-                 if (name, what) not in KNOWN]
+        found = [f"{name}:{line}: {what}" for name in names for line, what in sorted(Newer((ROOT / name).read_text(encoding="utf-8")).found)]
         self.assertEqual(found, [], "\n" + "\n".join(found))
 
     def test_the_files_with_a_python_of_their_own_are_there(self):
