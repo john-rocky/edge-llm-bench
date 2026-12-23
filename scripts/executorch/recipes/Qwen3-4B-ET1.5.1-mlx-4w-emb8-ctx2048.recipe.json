@@ -1,0 +1,141 @@
+{
+ "recipeVersion": 1,
+ "ownExport": true,
+ "note": "own export with the ExecuTorch source tree's example recipe; not a published ExecuTorch artifact",
+ "executorch": "1.5.1",
+ "source_tag": "v1.5.1",
+ "source_commit": "3b60683923245cf472b7323426920e15623ba361",
+ "model_class": "qwen3_4b",
+ "config_yaml_path": "examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml",
+ "config_yaml": "base:\n  metadata: '{\"get_bos_id\": 151644, \"get_eos_ids\":[151645]}'\n\nmodel:\n  use_kv_cache: True\n  use_sdpa_with_kv_cache: True\n  dtype_override: fp32\n\nquantization:\n  qmode: 8da4w\n  embedding_quantize: 8,0\n\nexport:\n  max_seq_length: 2048\n  max_context_length: 2048\n\nbackend:\n  xnnpack:\n    enabled: True\n    extended_ops: True\n",
+ "params_json_path": "examples/models/qwen3/config/4b_config.json",
+ "params_json": "{\n  \"dim\": 2560,\n  \"ffn_dim_multiplier\": 1,\n  \"hidden_dim\": 9728,\n  \"n_heads\": 32,\n  \"head_dim\": 128,\n  \"n_kv_heads\": 8,\n  \"n_layers\": 36,\n  \"norm_eps\": 1e-06,\n  \"rope_theta\": 1000000.0,\n  \"use_scaled_rope\": false,\n  \"vocab_size\": 151936,\n  \"use_hf_rope\": true,\n  \"attention_qkv_bias\": false,\n  \"use_qk_norm\": true,\n  \"qk_norm_before_rope\": true\n}\n",
+ "resolved_config_yaml": "base:\n  metadata: '{\"get_bos_id\": 151644, \"get_eos_ids\":[151645]}'\n  model_class: qwen3_4b\n  params: <executorch v1.5.1>/examples/models/qwen3/config/4b_config.json\n  checkpoint: <out>/checkpoints/Qwen3-4B-1cfa9a720891.meta.pth\nmodel:\n  use_kv_cache: true\n  use_sdpa_with_kv_cache: true\n  dtype_override: fp32\nquantization:\n  qmode: 4w\n  embedding_quantize: 8,0\n  group_size: 128\nexport:\n  max_seq_length: 2048\n  max_context_length: 2048\n  output_name: <out>/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte\nbackend:\n  xnnpack:\n    enabled: false\n    extended_ops: true\n  mlx:\n    enabled: true\n",
+ "checkpoint": {
+  "hf_repo": "Qwen/Qwen3-4B",
+  "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "files": {
+   "config.json": {
+    "bytes": 726,
+    "sha256": "8ba006f74fecfaaeb392872a60f4a480e7ec9860153d2e1b769ec81f9a147f8a"
+   },
+   "generation_config.json": {
+    "bytes": 239,
+    "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+   },
+   "merges.txt": {
+    "bytes": 1671853,
+    "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+   },
+   "model-00001-of-00003.safetensors": {
+    "bytes": 3957900840,
+    "sha256": "328a91d3122359d5547f9d79521205bc0a46e1f79a792dfe650e99fc2d651223",
+    "hubLfsSha256": "328a91d3122359d5547f9d79521205bc0a46e1f79a792dfe650e99fc2d651223",
+    "matchesHub": true
+   },
+   "model-00002-of-00003.safetensors": {
+    "bytes": 3987450520,
+    "sha256": "6cd087b316306a68c562436b5492edbcf6e16c6dba3a1308279caa5a58e21ca5",
+    "hubLfsSha256": "6cd087b316306a68c562436b5492edbcf6e16c6dba3a1308279caa5a58e21ca5",
+    "matchesHub": true
+   },
+   "model-00003-of-00003.safetensors": {
+    "bytes": 99630640,
+    "sha256": "e4bf436957184f4eeb86a80e9db394503f1f56446b2e6b7edeac5b81470f4ca1",
+    "hubLfsSha256": "e4bf436957184f4eeb86a80e9db394503f1f56446b2e6b7edeac5b81470f4ca1",
+    "matchesHub": true
+   },
+   "model.safetensors.index.json": {
+    "bytes": 32819,
+    "sha256": "6dc0981b8829fead746441f68f38f24c5ca4a3a66351f652c26c6df0efc43ab2"
+   },
+   "tokenizer.json": {
+    "bytes": 11422654,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   },
+   "tokenizer_config.json": {
+    "bytes": 9732,
+    "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+   },
+   "vocab.json": {
+    "bytes": 2776833,
+    "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+   }
+  },
+  "converted": {
+   "path": "<out>/checkpoints/Qwen3-4B-1cfa9a720891.meta.pth",
+   "bytes": 8045069939,
+   "sha256": "02e5cb865b3cf518845dcef9194b77d59ffa13c721ab4b399f5193212d8917cd"
+  }
+ },
+ "convert_command": "python <executorch v1.5.1>/examples/models/qwen3/convert_weights.py <checkpoint> <out>/checkpoints/Qwen3-4B-1cfa9a720891.meta.pth",
+ "export_command": "python -m executorch.extension.llm.export.export_llm --config <executorch v1.5.1>/examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml +base.model_class=qwen3_4b +base.params=<executorch v1.5.1>/examples/models/qwen3/config/4b_config.json +base.checkpoint=<out>/checkpoints/Qwen3-4B-1cfa9a720891.meta.pth +export.output_name=<out>/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte backend.xnnpack.enabled=false ++backend.mlx.enabled=true quantization.qmode=4w ++quantization.group_size=128",
+ "export_seconds": 233.3,
+ "convert_seconds": null,
+ "venv": {
+  "executorch": "1.5.1",
+  "torch": "2.14.0",
+  "torchao": "0.18.0",
+  "transformers": "5.0.0rc1",
+  "wheel_sources_vs_tree": {
+   "extension/llm/export/export_llm.py": {
+    "tree": "532b7dc1c311fad82f9e0bda5da4cc416814a3eefa5e5cedd6d989125af40eba",
+    "wheel": "532b7dc1c311fad82f9e0bda5da4cc416814a3eefa5e5cedd6d989125af40eba",
+    "identical": true
+   },
+   "extension/llm/export/config/llm_config.py": {
+    "tree": "19ddd09846fb166e2dd06ac2205655ccadc2e40129dabe4f1d283cdfa9010072",
+    "wheel": "19ddd09846fb166e2dd06ac2205655ccadc2e40129dabe4f1d283cdfa9010072",
+    "identical": true
+   },
+   "examples/models/llama/export_llama_lib.py": {
+    "tree": "d5d1834a41031d849571bc8d4d59ad64532dbcc95d972bc05864e2794f597cc5",
+    "wheel": "d5d1834a41031d849571bc8d4d59ad64532dbcc95d972bc05864e2794f597cc5",
+    "identical": true
+   },
+   "examples/models/llama/source_transformation/quantize.py": {
+    "tree": "3a49fcd1fb11cf9270ec5d61f9144d4b16b117c394e75d05653f6622163cf929",
+    "wheel": "3a49fcd1fb11cf9270ec5d61f9144d4b16b117c394e75d05653f6622163cf929",
+    "identical": true
+   },
+   "examples/models/qwen3/convert_weights.py": {
+    "tree": "d8201eb745ed0e0ffde3fea6ae2f5d06d2867a05d1b6e22653ab470ed3b9bbdb",
+    "wheel": "d8201eb745ed0e0ffde3fea6ae2f5d06d2867a05d1b6e22653ab470ed3b9bbdb",
+    "identical": true
+   },
+   "backends/mlx/**/*.py": {
+    "files": 251,
+    "differ": [],
+    "identical": true
+   }
+  }
+ },
+ "pte": "<out>/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte",
+ "pte_sha256": "f85156f26c564155117de1e435c57b77828bf6b3d40eb2a051fefb0a661aea9c",
+ "pte_bytes": 2527502976,
+ "tokenizer": {
+  "file": "<out>/tokenizer.json",
+  "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+  "from": "<checkpoint>/tokenizer.json"
+ },
+ "host": {
+  "sw_vers": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "chip": "Apple M4 Max",
+  "model": "Mac16,9",
+  "memBytes": "137438953472",
+  "platform": "macOS-27.0-arm64-arm-64bit"
+ },
+ "exported_at": "2026-10-07T21:19:22.341203+00:00",
+ "config_overrides": [
+  "backend.xnnpack.enabled=false",
+  "++backend.mlx.enabled=true",
+  "quantization.qmode=4w",
+  "++quantization.group_size=128"
+ ],
+ "export_args": {
+  "backend.xnnpack.enabled": false,
+  "backend.mlx.enabled": true,
+  "quantization.qmode": "4w",
+  "quantization.group_size": 128
+ }
+}

@@ -119,7 +119,9 @@ ExecuTorch and Core AI need more than their file:
 
 - ExecuTorch runs its own program, `llama_main`. `./bench setup mac` does not install it:
   [executorch-arm-v1.md](executorch-arm-v1.md) names the release, under "Mac build". The `.recipe.json` of the export lies
-  beside the `.pte`. The prompt is written with the Python package `transformers`; `ET_PYTHON` can name a Python that has it.
+  beside the `.pte`. How the files behind the stored ExecuTorch numbers were made is in
+  [scripts/executorch/recipes](../scripts/executorch/recipes), one text for each file, and
+  [executorch-arm-v1.md](executorch-arm-v1.md#recipes) says how to make one again. The prompt is written with the Python package `transformers`; `ET_PYTHON` can name a Python that has it.
 - Core AI runs in the benchmark program, which knows a fixed set of models. A model it does not know is left out.
 - macOS compiles a Core AI model at its first load, which can take minutes. The command loads the model once before its
   measurement. The longest time it announces has room for that, and no speed includes it.

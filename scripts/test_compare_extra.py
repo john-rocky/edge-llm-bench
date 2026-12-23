@@ -304,6 +304,24 @@ class ExtraCompareTest(unittest.TestCase):
                 self.assertEqual(render_leaderboard.bits_apart(own, {"model_sha256": listed}), apart)
                 self.assertEqual(render_leaderboard.bits_words(own), words)
 
+    def test_the_recipes_of_our_own_exports_say_what_the_rows_say(self):
+        """scripts/executorch/recipes: how the .pte files behind the stored numbers were made, for a reader who wants to repeat one."""
+        recipes = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in (REPO / "scripts/executorch/recipes").iterdir()}
+        rows = {tuple(re.findall(r" (?:file|recipe)=(\S+)", line)) for path in (REPO / "matrices").glob("*.cells")
+                for line in path.read_text(encoding="utf-8").splitlines() if " executorch " in line and ".pte" in line}
+        for name, recipe in recipes.items():
+            with self.subTest(name=name):
+                pte = name.replace(".recipe.json", ".pte")
+                self.assertEqual(recipe["pte"], f"<out>/{pte}")
+                self.assertRegex(recipe["pte_sha256"], "^[0-9a-f]{64}$")
+                self.assertRegex(recipe["checkpoint"]["revision"], "^[0-9a-f]{40}$")
+                self.assertNotRegex(json.dumps(recipe), "/(Users|Volumes|home|private)/")
+                aliases = {row[1] for row in rows if row[0] == pte}
+                self.assertEqual(len(aliases), 1)
+                self.assertEqual(compare_extra.parsers.executorch_recipe_problems(*aliases, recipe), [])
+                self.assertEqual(compare_extra.parsers.executorch_context_tokens(recipe)[0], 2048)
+        self.assertGreaterEqual(len(recipes), 7)
+
     def test_own_file_that_cannot_run_or_has_other_bits_is_refused(self):
         pte, bundle = self.own_files()
         self.swift.write_text("")

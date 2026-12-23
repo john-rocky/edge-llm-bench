@@ -1,0 +1,170 @@
+{
+ "recipeVersion": 1,
+ "ownExport": true,
+ "note": "own export with the ExecuTorch source tree's example exporter; not a published ExecuTorch artifact",
+ "executorch": "1.5.1",
+ "source_tag": "v1.5.1",
+ "source_commit": "3b60683923245cf472b7323426920e15623ba361",
+ "exporter": {
+  "tree_path": "examples/models/gemma4/export_gemma4.py",
+  "module": "executorch.examples.models.gemma4.export_gemma4",
+  "sha256": "02a608aa1fb6c58ec0ace2530298f955c11808c62eeabb38ee44fadd224542d4",
+  "mode": "config-from-tree",
+  "launcher": {
+   "path": "scripts/executorch/run_gemma4_export.py",
+   "sha256": "c27dd159924040d12943eb413df9d0f073ec4188e89a3a19a0d195bd55778203"
+  }
+ },
+ "variant": "e2b",
+ "variant_config_json_path": "examples/models/gemma4/config/e2b_config.json",
+ "variant_config_json": "{\n  \"model_type\": \"gemma4\",\n  \"text_config\": {\n    \"hidden_size\": 1536,\n    \"intermediate_size\": 6144,\n    \"use_double_wide_mlp\": true,\n    \"num_hidden_layers\": 35,\n    \"num_attention_heads\": 8,\n    \"head_dim\": 256,\n    \"global_head_dim\": 512,\n    \"num_key_value_heads\": 1,\n    \"vocab_size\": 262144,\n    \"vocab_size_per_layer_input\": 262144,\n    \"max_position_embeddings\": 131072,\n    \"rms_norm_eps\": 1e-06,\n    \"rope_theta\": 1000000.0,\n    \"rope_local_base_freq\": 10000.0,\n    \"partial_rotary_factor\": 0.25,\n    \"sliding_window\": 512,\n    \"hidden_activation\": \"gelu_pytorch_tanh\",\n    \"final_logit_softcapping\": 30.0,\n    \"hidden_size_per_layer_input\": 256,\n    \"num_kv_shared_layers\": 20,\n    \"tie_word_embeddings\": true,\n    \"layer_types\": [\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\",\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\",\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\",\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\",\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\",\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\",\n      \"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"sliding_attention\",\"full_attention\"\n    ]\n  },\n  \"audio_config\": {\n    \"model_type\": \"gemma4_audio\",\n    \"hidden_size\": 1024,\n    \"output_proj_dims\": 1536,\n    \"num_attention_heads\": 8,\n    \"num_hidden_layers\": 12,\n    \"rms_norm_eps\": 1e-06,\n    \"conv_kernel_size\": 5,\n    \"residual_weight\": 0.5,\n    \"attention_chunk_size\": 12,\n    \"attention_context_left\": 13,\n    \"attention_context_right\": 0,\n    \"attention_logit_cap\": 50.0\n  },\n  \"audio_seq_length\": 750,\n  \"audio_ms_per_token\": 40,\n  \"audio_sample_rate\": 16000,\n  \"max_audio_length_sec\": 30,\n  \"special_tokens\": {\n    \"audio_token_id\": 258881,\n    \"boa_token_id\": 256000,\n    \"eoa_token_id\": 258883,\n    \"boi_token_id\": 255999,\n    \"eoi_token_id\": 258882,\n    \"image_token_id\": 258880,\n    \"video_token_id\": 258884\n  }\n}\n",
+ "variant_config_sha256": "526e9fd34a8a489c35952535335a4b8556e9169d851187a895f80286e7466206",
+ "wheel_has_variant_config": false,
+ "export_args": {
+  "quantize": "8da4w+emb8",
+  "max_seq_len": 2048,
+  "variant": "e2b",
+  "no_audio": true,
+  "no_vision": true
+ },
+ "exporter_defaults_in_effect": {
+  "group_size": 128,
+  "tied_embedding": false,
+  "quantize_kv_cache": false,
+  "use_custom_sdpa": true,
+  "dtype": "float32",
+  "source": "export_gemma4.py argparse defaults and _export_text_decoder"
+ },
+ "checkpoint": {
+  "hf_repo": "google/gemma-4-E2B-it",
+  "revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7",
+  "files": {
+   "README.md": {
+    "bytes": 27955,
+    "sha256": "3e0608a6be80e3eb040a5aa6c76707809503deb85be6360184a118fb6156526c"
+   },
+   "chat_template.jinja": {
+    "bytes": 18569,
+    "sha256": "0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5"
+   },
+   "config.json": {
+    "bytes": 4954,
+    "sha256": "1b28f3d2c3100f6c594754b81107428bd7b822a7f48272ca681dae9d2ec38330"
+   },
+   "generation_config.json": {
+    "bytes": 208,
+    "sha256": "d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"
+   },
+   "model.safetensors": {
+    "bytes": 10246621918,
+    "sha256": "2db5482b20d746879bb3ef79b5203e9075a2e2b98f54ec7c2f281c1477ddc550",
+    "hubLfsSha256": "2db5482b20d746879bb3ef79b5203e9075a2e2b98f54ec7c2f281c1477ddc550",
+    "matchesHub": true
+   },
+   "processor_config.json": {
+    "bytes": 1689,
+    "sha256": "32bdf45d2ad4cc29a0822ddd157a182de76644f0419a6228d151495256e9813c"
+   },
+   "tokenizer.json": {
+    "bytes": 32169626,
+    "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+   },
+   "tokenizer_config.json": {
+    "bytes": 3082,
+    "sha256": "9f4fec4b1dc6ecddf8f4a92e9caea5971c0e67d81309f3f9066a2bee8c362633"
+   }
+  }
+ },
+ "export_command": "python scripts/executorch/run_gemma4_export.py <executorch v1.5.1>/examples/models/gemma4/config --checkpoint_path <checkpoint> --variant e2b --output_path <out>/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte --no-audio --no-vision --quantize 8da4w+emb8 --max_seq_len 2048",
+ "export_seconds": 609.5,
+ "venv": {
+  "executorch": "1.5.1",
+  "torch": "2.14.0",
+  "torchao": "0.18.0",
+  "transformers": "5.0.0rc1",
+  "wheel_sources_vs_tree": {
+   "examples/models/gemma4/export_gemma4.py": {
+    "tree": "02a608aa1fb6c58ec0ace2530298f955c11808c62eeabb38ee44fadd224542d4",
+    "wheel": "02a608aa1fb6c58ec0ace2530298f955c11808c62eeabb38ee44fadd224542d4",
+    "identical": true
+   },
+   "examples/models/gemma4/quant_utils.py": {
+    "tree": "5780dff58ddda56bfa56a9c4caeab64206d523d6c92c25f0b34c8d5232594bbf",
+    "wheel": "5780dff58ddda56bfa56a9c4caeab64206d523d6c92c25f0b34c8d5232594bbf",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/__init__.py": {
+    "tree": "20019f707364ce811d7e08d4204289bb09dee5caee534912c68a8499f06d7965",
+    "wheel": "20019f707364ce811d7e08d4204289bb09dee5caee534912c68a8499f06d7965",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/convert_weights.py": {
+    "tree": "ea6d300e59cf517a274147f763e2d36378df1aac999d2f5ee113d2004efeaa6c",
+    "wheel": "ea6d300e59cf517a274147f763e2d36378df1aac999d2f5ee113d2004efeaa6c",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_attention.py": {
+    "tree": "8aae9b4dd562e8028482f5366e34f6bea152ccb81501b572f1bb7f217bef4cc3",
+    "wheel": "8aae9b4dd562e8028482f5366e34f6bea152ccb81501b572f1bb7f217bef4cc3",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_config.py": {
+    "tree": "c536fdd066b5f505958ec941871588a93cc9b286cdd30210a1c3c7b38772c7cd",
+    "wheel": "c536fdd066b5f505958ec941871588a93cc9b286cdd30210a1c3c7b38772c7cd",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_cross_decoder.py": {
+    "tree": "cdf83fa673bfae896d47d84eede0ec45c560d2b9b125bd23b29588a681326a45",
+    "wheel": "cdf83fa673bfae896d47d84eede0ec45c560d2b9b125bd23b29588a681326a45",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_decoder_layer.py": {
+    "tree": "1d6cf7ecb3af32bdfaafca6236554deec99d90adb11eb3e926f7c3b556ec7efb",
+    "wheel": "1d6cf7ecb3af32bdfaafca6236554deec99d90adb11eb3e926f7c3b556ec7efb",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_model.py": {
+    "tree": "ab59ca902936f031abc1f2ae956f3ee193ba06dd1d0c7c8bbf2406d4d8b66571",
+    "wheel": "ab59ca902936f031abc1f2ae956f3ee193ba06dd1d0c7c8bbf2406d4d8b66571",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_self_decoder.py": {
+    "tree": "8d8f6802e56cf568be4812719a0e4a0801bf10bad1f227545fa16aa8b69bc2d8",
+    "wheel": "8d8f6802e56cf568be4812719a0e4a0801bf10bad1f227545fa16aa8b69bc2d8",
+    "identical": true
+   },
+   "examples/models/gemma4/text_decoder/gemma4_transformer.py": {
+    "tree": "8ebfbef66688063cacfb3b8da9ad08a76f2c89e8c6dc1d61b0ec2bd0f0e7f18b",
+    "wheel": "8ebfbef66688063cacfb3b8da9ad08a76f2c89e8c6dc1d61b0ec2bd0f0e7f18b",
+    "identical": true
+   },
+   "extension/llm/export/quantize.py": {
+    "tree": "692afad2b5dd27fa1506b887adff9b8d91fa3a2893cd94d218db9fcb94f4b0a8",
+    "wheel": "692afad2b5dd27fa1506b887adff9b8d91fa3a2893cd94d218db9fcb94f4b0a8",
+    "identical": true
+   },
+   "examples/models/llama/source_transformation/quantize.py": {
+    "tree": "3a49fcd1fb11cf9270ec5d61f9144d4b16b117c394e75d05653f6622163cf929",
+    "wheel": "3a49fcd1fb11cf9270ec5d61f9144d4b16b117c394e75d05653f6622163cf929",
+    "identical": true
+   }
+  }
+ },
+ "pte": "<out>/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+ "pte_sha256": "f1db0147579216e39dad7c747ebc9331fb44b9165330805ee2bb12a1a213f384",
+ "pte_bytes": 3964857088,
+ "tensor_data_files": [],
+ "tokenizer": {
+  "file": "<out>/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.tokenizer.json",
+  "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f",
+  "from": "<checkpoint>/tokenizer.json"
+ },
+ "host": {
+  "sw_vers": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "chip": "Apple M4 Max",
+  "model": "Mac16,9",
+  "memBytes": "137438953472",
+  "platform": "macOS-27.0-arm64-arm-64bit-Mach-O"
+ },
+ "exported_at": "2026-10-07T14:25:48.951601+00:00"
+}

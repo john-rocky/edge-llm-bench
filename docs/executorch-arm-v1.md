@@ -105,7 +105,26 @@ lists the recipe.json facts each label is checked against). Qwen 3: the yaml set
 `Int8DynamicActivationIntxWeightConfig` with `hqq_scale_only`. The KV cache is allocated at
 export for 2048 tokens on every run (`max_context_length` = 2048; Gemma 4 `--max_seq_len 2048`).
 
-Staged exports read for this page (the rest: the recipe.json beside each `.pte` is the record):
+The seven `.pte` files behind the stored Mac and Android numbers are not public. Their recipe.json files are in
+[scripts/executorch/recipes](../scripts/executorch/recipes); `<out>` and `<checkpoint>` in them stand for folders of your own. The iPhone
+ran the same three Qwen 3 files for the CPU; there the file sizes were compared, not the sha256. To make one of these files
+again:
+
+1. Make the export venv described above, and clone ExecuTorch at the tag `v1.5.1`.
+2. Load the checkpoint into the Hugging Face cache, because the export scripts never download: `hf download HF_REPO --revision
+   REVISION`, with `checkpoint.hf_repo` and `checkpoint.revision` from the recipe.json.
+3. Run the export script with the values of the recipe.json. For Qwen 3 it is `scripts/executorch/export_qwen3.py`:
+   `--model-class` = `model_class`, `--params` = `params_json_path`, `--config` = `config_yaml_path`, and one `--set` for each
+   entry of `config_overrides`, if there are any. For Gemma 4 it is `scripts/executorch/export_gemma4.py`: `--variant` =
+   `variant` and `--mode` = `exporter.mode`. Both take `--hf-repo` and `--revision` as in step 2, `--name` = the file's name
+   without `.pte`, and four folders of your own: `--et-dir` (the clone), `--venv`, `--out-dir` and `--link-dir` (gets links to
+   the finished files).
+
+The script writes a recipe.json beside the new `.pte`; `export_command` run alone does not. The MLX files need a
+Mac: the wheel for Linux has no MLX delegate. A file made on another machine can have another sha256: Qwen3 0.6B for the CPU,
+made again on Linux, has the same number of bytes and another sha256.
+
+Staged exports read for this page:
 
 | Model id | `.pte` sha256 | Checkpoint |
 |---|---|---|

@@ -1,0 +1,116 @@
+{
+ "recipeVersion": 1,
+ "ownExport": true,
+ "note": "own export with the ExecuTorch source tree's example recipe; not a published ExecuTorch artifact",
+ "executorch": "1.5.1",
+ "source_tag": "v1.5.1",
+ "source_commit": "3b60683923245cf472b7323426920e15623ba361",
+ "model_class": "qwen3_0_6b",
+ "config_yaml_path": "examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml",
+ "config_yaml": "base:\n  metadata: '{\"get_bos_id\": 151644, \"get_eos_ids\":[151645]}'\n\nmodel:\n  use_kv_cache: True\n  use_sdpa_with_kv_cache: True\n  dtype_override: fp32\n\nquantization:\n  qmode: 8da4w\n  embedding_quantize: 8,0\n\nexport:\n  max_seq_length: 2048\n  max_context_length: 2048\n\nbackend:\n  xnnpack:\n    enabled: True\n    extended_ops: True\n",
+ "params_json_path": "examples/models/qwen3/config/0_6b_config.json",
+ "params_json": "{\n  \"dim\": 1024,\n  \"ffn_dim_multiplier\": 1,\n  \"hidden_dim\": 3072,\n  \"n_heads\": 16,\n  \"head_dim\": 128,\n  \"n_kv_heads\": 8,\n  \"n_layers\": 28,\n  \"norm_eps\": 1e-06,\n  \"rope_theta\": 1000000.0,\n  \"use_scaled_rope\": false,\n  \"vocab_size\": 151936,\n  \"use_hf_rope\": true,\n  \"attention_qkv_bias\": false,\n  \"use_qk_norm\": true,\n  \"qk_norm_before_rope\": true\n}\n",
+ "resolved_config_yaml": "base:\n  metadata: '{\"get_bos_id\": 151644, \"get_eos_ids\":[151645]}'\n  model_class: qwen3_0_6b\n  params: <executorch v1.5.1>/examples/models/qwen3/config/0_6b_config.json\n  checkpoint: <out>/checkpoints/Qwen3-0.6B-c1899de289a0.meta.pth\nmodel:\n  use_kv_cache: true\n  use_sdpa_with_kv_cache: true\n  dtype_override: fp32\nquantization:\n  qmode: 8da4w\n  embedding_quantize: 8,0\nexport:\n  max_seq_length: 2048\n  max_context_length: 2048\n  output_name: <out>/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte\nbackend:\n  xnnpack:\n    enabled: true\n    extended_ops: true\n",
+ "checkpoint": {
+  "hf_repo": "Qwen/Qwen3-0.6B",
+  "revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+  "files": {
+   "LICENSE": {
+    "bytes": 11343,
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e"
+   },
+   "README.md": {
+    "bytes": 13965,
+    "sha256": "1ab64a26fcb3b461423b89a433a8c858f1bf8d4086f979cbb3ff878d47cf20e9"
+   },
+   "config.json": {
+    "bytes": 726,
+    "sha256": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd"
+   },
+   "generation_config.json": {
+    "bytes": 239,
+    "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+   },
+   "merges.txt": {
+    "bytes": 1671853,
+    "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+   },
+   "model.safetensors": {
+    "bytes": 1503300328,
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "hubLfsSha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "matchesHub": true
+   },
+   "tokenizer.json": {
+    "bytes": 11422654,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   },
+   "tokenizer_config.json": {
+    "bytes": 9732,
+    "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+   },
+   "vocab.json": {
+    "bytes": 2776833,
+    "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+   }
+  },
+  "converted": {
+   "path": "<out>/checkpoints/Qwen3-0.6B-c1899de289a0.meta.pth",
+   "bytes": 1503368018,
+   "sha256": "033ce0204f96286e87d871ce042930e1f3813f31431166bfc82a922297ba2310"
+  }
+ },
+ "convert_command": "python <executorch v1.5.1>/examples/models/qwen3/convert_weights.py <checkpoint> <out>/checkpoints/Qwen3-0.6B-c1899de289a0.meta.pth",
+ "export_command": "python -m executorch.extension.llm.export.export_llm --config <executorch v1.5.1>/examples/models/qwen3/config/qwen3_xnnpack_q8da4w.yaml +base.model_class=qwen3_0_6b +base.params=<executorch v1.5.1>/examples/models/qwen3/config/0_6b_config.json +base.checkpoint=<out>/checkpoints/Qwen3-0.6B-c1899de289a0.meta.pth +export.output_name=<out>/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+ "export_seconds": 263.3,
+ "convert_seconds": 16.5,
+ "venv": {
+  "executorch": "1.5.1",
+  "torch": "2.14.0",
+  "torchao": "0.18.0",
+  "transformers": "5.0.0rc1",
+  "wheel_sources_vs_tree": {
+   "extension/llm/export/export_llm.py": {
+    "tree": "532b7dc1c311fad82f9e0bda5da4cc416814a3eefa5e5cedd6d989125af40eba",
+    "wheel": "532b7dc1c311fad82f9e0bda5da4cc416814a3eefa5e5cedd6d989125af40eba",
+    "identical": true
+   },
+   "extension/llm/export/config/llm_config.py": {
+    "tree": "19ddd09846fb166e2dd06ac2205655ccadc2e40129dabe4f1d283cdfa9010072",
+    "wheel": "19ddd09846fb166e2dd06ac2205655ccadc2e40129dabe4f1d283cdfa9010072",
+    "identical": true
+   },
+   "examples/models/llama/export_llama_lib.py": {
+    "tree": "d5d1834a41031d849571bc8d4d59ad64532dbcc95d972bc05864e2794f597cc5",
+    "wheel": "d5d1834a41031d849571bc8d4d59ad64532dbcc95d972bc05864e2794f597cc5",
+    "identical": true
+   },
+   "examples/models/llama/source_transformation/quantize.py": {
+    "tree": "3a49fcd1fb11cf9270ec5d61f9144d4b16b117c394e75d05653f6622163cf929",
+    "wheel": "3a49fcd1fb11cf9270ec5d61f9144d4b16b117c394e75d05653f6622163cf929",
+    "identical": true
+   },
+   "examples/models/qwen3/convert_weights.py": {
+    "tree": "d8201eb745ed0e0ffde3fea6ae2f5d06d2867a05d1b6e22653ab470ed3b9bbdb",
+    "wheel": "d8201eb745ed0e0ffde3fea6ae2f5d06d2867a05d1b6e22653ab470ed3b9bbdb",
+    "identical": true
+   }
+  }
+ },
+ "pte": "<out>/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+ "pte_sha256": "2517e337fbe6da0850a9bc1dfbe015690def3aedc362534429744735e9e110a3",
+ "pte_bytes": 468633472,
+ "tokenizer": {
+  "file": "<out>/tokenizer.json",
+  "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+  "from": "<checkpoint>/tokenizer.json"
+ },
+ "host": {
+  "sw_vers": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "chip": "Apple M4 Max",
+  "model": "Mac16,9",
+  "memBytes": "137438953472",
+  "platform": "macOS-27.0-arm64-arm-64bit"
+ },
+ "exported_at": "2026-10-07T13:14:20.929566+00:00"
+}
