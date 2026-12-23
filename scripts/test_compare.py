@@ -3638,14 +3638,16 @@ class CompareTest(unittest.TestCase):
         self.on_linux()
         nonsense, question = ("Lorem ipsum phone dolor.",) * 4, linux.answer_check.QUESTIONS[0][0]
         for runtime, name, texts, said in (
-                ("litert-lm", "LiteRT-LM", nonsense, '"Lorem ipsum phone dolor."'), ("llama.cpp", "llama.cpp", nonsense, '"Lorem ipsum phone dolor."'),
-                ("litert-lm", "LiteRT-LM", ("", *self.RIGHT[1:]), '""'),
-                ("llama.cpp", "llama.cpp", ("Paris, " + " ".join(f"{n * n} is {n} times {n}." for n in range(60)), *self.RIGHT[1:]), '"Paris, 0 is')):
+                ("litert-lm", "LiteRT-LM", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
+                ("llama.cpp", "llama.cpp", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
+                ("litert-lm", "LiteRT-LM", ("", *self.RIGHT[1:]), 'wrong: ""'),
+                ("llama.cpp", "llama.cpp", ("Paris, " + " ".join(f"{n * n} is {n} times {n}." for n in range(60)), *self.RIGHT[1:]),
+                 "cut: it had not ended after 1,024 tokens,")):
             with self.subTest(runtime=runtime, said=said):
                 rc, output, error, (began, _) = self.linux_run("test/toy", litert=(9, 9, 9), answers={runtime: texts})
                 self.assertEqual((rc, began), (2, []))
                 self.assertIn(f"compare: No comparison, and nothing was measured. {name} with test/toy", error)
-                self.assertIn(f"the answer was wrong: {said}", error)
+                self.assertIn(f"the answer was {said}", error)
                 self.assertIn(f'to "{question}"\nThe speed of a file that does not answer as it should says nothing. Choose another file for '
                               "this engine with --file, or other bits with --set.\nThe whole log: ", error)
                 self.assert_plain(output + error)

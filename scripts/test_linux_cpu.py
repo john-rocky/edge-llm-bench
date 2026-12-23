@@ -579,10 +579,18 @@ class Chat:
         print("asked", json.dumps(dict(options, sampler_config=options["sampler_config"].options)), end="")
     def __enter__(self): return self
     def __exit__(self, *_): pass
+    _ptr = "chat"
     def send_message(self, question):
-        self.token_count = 2000 if "Monday" in question else 30
+        self.token_count = 22  # without a hidden thought
+        self._lib = Lib(1024 if "Monday" in question else 1023)
         self.contents = question[:12]
         return self
+class Lib:
+    def __init__(self, written): self.written = written
+    def litert_lm_benchmark_info_delete(self, info): self.written = None
+class _ffi:
+    def create_checked(lib, name, of): return "info"
+    def get_checked(lib, name, kind, info, turn): return lib.written
 class Engine:
     def __init__(self, model, backend, **options): print("made", json.dumps([model, backend.threads, options]))
     def __enter__(self): return self
@@ -595,11 +603,25 @@ class Engine:
             texts = cpu.litert_answers([sys.executable, str(cpu.ASKS), "--model", "m", "--threads", "3", "--context", "2048"], env, Path(temp) / "log")
             printed = (Path(temp) / "log").read_text()
             self.assertEqual(texts, [["What is the ", False], ["What is 12 p", False], ["What day com", True], ["What is the ", False]])
-            self.assertIn('made ["m", 3, {"max_num_tokens": 2048, "cache_dir": ":nocache"}]\n', printed)
+            self.assertIn('made ["m", 3, {"max_num_tokens": 2048, "cache_dir": ":nocache", "enable_benchmark": true}]\n', printed)
             self.assertIn('asked {"sampler_config": {"top_k": 1, "temperature": 0.0}, "max_output_tokens": 1024, "extra_context": '
                           '{"enable_thinking": false}}', printed)
             with self.assertRaisesRegex(ValueError, r"^LiteRT-LM gave no answers \(exit code 3\), see "):
                 cpu.litert_answers([sys.executable, "-c", "print('no such section'); raise SystemExit(3)"], env, Path(temp) / "log2")
+
+    def test_a_cut_answer_is_not_called_wrong(self):
+        """The limit ended it before the engine was done, so nobody knows its end. One that goes round in circles is wrong all the same."""
+        questions = [question for question, _ in cpu.answer_check.QUESTIONS]
+        right = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
+
+        def said(text, cut):
+            answers = cpu.compare_starts.judged_answers([(text, cut), *((one, False) for one in right[1:])])
+            return cpu.compare_starts.wrong_answer({answer["question"]: answer for answer in answers}, {})
+        long = "Let me think about the question first. France is a country in Europe, and its government sits in one of its largest cities"
+        cut = f'the answer was cut: it had not ended after 1,024 tokens, to "{questions[0]}"'
+        self.assertEqual([said(long, True), said("", True), said(right[0], True), said(right[0], False)], [cut, cut, cut, None])
+        for text, ended in (("Paris is the city. " * 60, True), ("", False)):
+            self.assertTrue(said(text, ended).startswith("the answer was wrong: "), said(text, ended))
 
     def test_words_in_random_order_fail_the_text_check(self):
         salad = ("The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline zebra "

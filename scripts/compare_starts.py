@@ -159,6 +159,8 @@ def wrong_answer(mine, cpu):
             return f'the answer was wrong: {said(answer)} to "{question}" On the CPU this file says {said(cpu[question])}'
     few = 2 * sum(answer["right"] for answer in mine.values()) < len(mine)
     for question, answer in mine.items():
+        if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], LOOP_RATIO):  # nobody saw its end
+            return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
         if answer["hit_the_limit"] or not answer["text"].strip() or cell_gate.degenerate(answer["text"], LOOP_RATIO) or (
                 few and not answer["right"]):
             return f'the answer was wrong: {said(answer)} to "{question}"'

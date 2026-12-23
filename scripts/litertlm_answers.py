@@ -21,8 +21,8 @@ def answers(engine):
                                         max_output_tokens=answer_check.LIMIT,
                                         extra_context={"enable_thinking": False}) as chat:
             text = str(chat.send_message(question).contents)
-            # The count holds the question too: an answer that ends a few tokens before the limit also counts as cut.
-            yield text, chat.token_count >= answer_check.LIMIT
+            # chat.token_count leaves out a thought that the engine hides, and that can use up the limit alone.
+            yield text, answer_check.reply_tokens(chat) >= answer_check.LIMIT
 
 
 def main():
@@ -32,7 +32,7 @@ def main():
     parser.add_argument("--context", type=int, required=True)
     args = parser.parse_args()
     with litert_lm.Engine(args.model, backend=litert_lm.interfaces.CPU(thread_count=args.threads),
-                          max_num_tokens=args.context, cache_dir=":nocache") as engine:
+                          max_num_tokens=args.context, cache_dir=":nocache", enable_benchmark=True) as engine:  # it counts then
         # On a line of its own, whatever the engine's log wrote before it.
         print("\n" + MARK + json.dumps(list(answers(engine))), flush=True)
 
