@@ -1,6 +1,6 @@
 # LiteRT-LM, llama.cpp and MLX on cloud phones, every week
 
-`./bench cloud-week` rents phones from Google's Device Run (part of the Developer Device Platform, DDP) and pays for them from your own Cloud project. On each Android phone, LiteRT-LM and llama.cpp run in turns, on the CPU and on the GPU. (llama.cpp's GPU build needs an Adreno GPU. The Pixel 9 has none, so there it runs on the CPU only.) On an iPhone, MLX (Swift package) takes its turn beside them. All three use the GPU there, and LiteRT-LM also runs small models on the CPU. The iPhone needs no Mac, no Apple account and no signing key.
+`./bench cloud-week` rents phones from Google's Device Run (part of the Developer Device Platform, DDP) and pays for them from your own Cloud project. On each Android phone, LiteRT-LM and llama.cpp run in turns, on the CPU and on the GPU. (llama.cpp has two builds for Android. A phone with a Qualcomm chip, here the S26, runs the one for Snapdragon, on the GPU and on the CPU. Every other phone, here the Pixel 9, runs the general one, on the CPU only. On a Galaxy S26 the Snapdragon build of llama.cpp reads a prompt of about 1,000 tokens faster on the CPU; how much depends on the model. The page names the build.) On an iPhone, MLX (Swift package) takes its turn beside them. All three use the GPU there, and LiteRT-LM also runs small models on the CPU. The iPhone needs no Mac, no Apple account and no signing key.
 
 For all phones together you get the records, one page and one short text about what changed since the last run.
 

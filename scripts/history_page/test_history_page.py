@@ -791,6 +791,25 @@ class HistoryPage(unittest.TestCase):
         text, changes = self.own_build(102.0)
         self.assertEqual((changes["changed"], changes["tell"], changes["open"], len(text.splitlines())), (False, False, [], 1))
 
+    def test_a_phone_that_changes_the_build_of_llama_cpp_starts_a_new_line(self):
+        """The general build for Android in one week, the one for Snapdragon of the same release in the next: two programs, so nothing changed."""
+        for day, build, decode, prompt in (("2026-12-16", "b13368", 30, 200), ("2026-12-23", "b13368-snapdragon", 45, 900)):
+            self.results.session(day, [("litert-lm-cpu", "v0.21.0", 35, 800), ("llama.cpp", build, decode, prompt)], run=day[-2:])
+        text, changes = self.digest()
+        self.assertEqual((changes["cells"], changes["open"], changes["still"], changes["tell"]), ([], [], [], False), text)
+        self.assertNotIn("%", text)
+        page = self.page()
+        self.assertIn("llama.cpp (general build)", re.sub(r"<[^>]+>", "", page).replace("\u00a0", " "))
+        self.assertIn("b13368-snapdragon", page)
+        self.subject = ["--subject", "llama.cpp"]       # the number of the newest run stands for it, beside the other runtime's
+        self.assertIn("decode llama.cpp 45.0 and LiteRT-LM 35.0", re.sub(r"\s+", " ", self.digest()[0].replace("\u00a0", " ")))
+
+    def test_a_snapdragon_row_whose_runs_ended_early_is_one_row(self):
+        row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf engine-build=b13368-snapdragon"
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 35, 800), ("llama.cpp", "b13368-snapdragon", 45, 900, {"protocolFlags": ["engine-timeout"]})],
+                             run="0001", rows_without_number=[{"row": row, "reason": "the engine did not end in time"}])
+        self.assertIn("No number for 1 row:", self.digest()[0])
+
     def test_falls_between_two_days_are_counted(self):
         """Six numbers of the new version lie lower than the old one's of another day, too few repeats to say more: the text has the
         largest fall and how many more there are; where there is much else to say, it has their number."""

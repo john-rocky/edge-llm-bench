@@ -104,11 +104,18 @@ def _runs(rows, regime, later=False):
     return out
 
 
+def special_build(row):
+    """llama.cpp has two builds of one release for Android, and both run on the CPU: the general one, and the one for Snapdragon, whose
+    name says it. They are two programs with two speeds. On a phone with runs of both, the one for Snapdragon stands as llama.cpp and the
+    other has a word (build_lines). A row on the GPU has no choice."""
+    return (row["platform"], row["runtime"]) == ("android", "llama.cpp") and row["engine_version"].endswith("-snapdragon")
+
+
 def build_lines(folder):
     """The runs that count -> lines, each with its points in time order. A build of one's own beside the release is a
-    line of its own: it is neither newer nor older than any release."""
+    line of its own: it is neither newer nor older than any release. So is each of llama.cpp's two builds for Android."""
     groups = collections.defaultdict(lambda: collections.defaultdict(list))
-    keyed = [((r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"])), r)
+    keyed = [((r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r)), r)
              for r in folder.rows if r["campaign"] not in folder.rejected]
     sizes = collections.defaultdict(set)
     for key, r in keyed:
@@ -118,10 +125,11 @@ def build_lines(folder):
     for key, r in keyed:
         context = r["context_tokens"] if r["task"] != "short-chat" or key in apart else ""
         groups[(*key, context)][(r["campaign"], r["engine_version"])].append(r)
-    lines = []
-    for (platform, device, arm, repo, name, task, own, context), sittings in groups.items():
+    lines, both = [], {key[:3] for key in groups if key[7]}
+    for (platform, device, arm, repo, name, task, own, special, context), sittings in groups.items():
         family, processor, variant = runtime_of(platform, arm)
-        variant = ", ".join(filter(None, (variant, own and f"own build {own}")))
+        general = not (own or special) and (platform, device, arm) in both and "general build"
+        variant = ", ".join(filter(None, (variant, own and f"own build {own}", general)))
         points = [make_point(sitting, engine, rows) for (sitting, engine), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):

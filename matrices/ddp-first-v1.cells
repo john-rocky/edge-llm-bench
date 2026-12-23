@@ -1,7 +1,8 @@
 # One model on one cloud phone: ./bench cloud-week --first.
 # LiteRT-LM and llama.cpp in turns on the same unit, CPU and GPU, files of 8 bits, each runtime's own benchmark mode with
 # 1,024 tokens in and 256 out. Three launches of each count; LiteRT-LM has one more, which builds its file cache.
-# llama.cpp's GPU build needs an Adreno GPU; other phones leave that row out.
+# llama.cpp's build for Snapdragon needs an Adreno GPU: such a phone runs it on the GPU and on the CPU. Other phones leave the GPU row out
+# and run the general build for Android on the CPU.
 # The model files, by repository, sha256 and size: ddp-first-v1.files.json.
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm context-tokens=2048 runs=4 cooldown=15 turns=first
 android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q8_0.gguf context-tokens=2048 runs=3 cooldown=15 turns=first

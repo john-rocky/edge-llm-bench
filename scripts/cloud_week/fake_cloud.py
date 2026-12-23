@@ -35,6 +35,7 @@ ENGINE = r'''#!/bin/sh
 case "$*" in *_crash.gguf*) echo "cannot load the model"; exit 3 ;; esac
 case "$*" in *_flaky.*) echo >> "$FAKE_OUTPUT/starts"; [ $(($(wc -l < "$FAKE_OUTPUT/starts") %% 4)) != 3 ] || exit 139 ;; esac      # every fourth start
 case "$*" in *"-n 0 "*) KIND=prompt ;; *"-p 0 "*) KIND=reply ;; *) KIND=litert ;; esac
+case "$*" in *"--device none"*) KIND=$KIND-cpu ;; esac      # llama.cpp's build for Snapdragon, kept on the CPU
 case "${0##*/}" in llama-*)     # it takes the best CPU part beside the tool and in the folder it is started from; a file holds its score
   BEST=0; PART=
   for F in "$(cd "${0%%/*}" && pwd)"/libggml-cpu-*.so "$PWD"/libggml-cpu-*.so; do
@@ -162,10 +163,13 @@ class Fake:
 
     def llama(self, build, prompt, reply, pinned=True, cpu=None):
         """A llama.cpp build of the bin folder; one that is not pinned has its entry beside its files, as a fetched one has. cpu = the
-        score of its CPU part on this phone."""
+        score of its CPU part on this phone. The speeds of a build for Snapdragon are those of the GPU; on the CPU it has those of the
+        general build of its release."""
         gpu = build.endswith("-snapdragon")
-        (self.out / f"{build}.prompt").write_text(bench_json(1024, 0, prompt, 1, gpu))
-        (self.out / f"{build}.reply").write_text(bench_json(0, 256, reply, 2, gpu))
+        for name in (build,) if gpu else (build, f"{build}-snapdragon"):
+            end = "" if name == build else "-cpu"
+            (self.out / f"{name}.prompt{end}").write_text(bench_json(1024, 0, prompt, 1, gpu))
+            (self.out / f"{name}.reply{end}").write_text(bench_json(0, 256, reply, 2, gpu))
         folder, sha = self.bin / f"llama-{build}", {}
         for name in ("llama-cli", "llama-bench"):
             path = folder / ("bin" if gpu else "") / name

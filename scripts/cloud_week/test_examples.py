@@ -26,7 +26,7 @@ import test_week
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES, WORKFLOW = ROOT / "docs/examples", ROOT / ".github/workflows/cloud-week.yml"
 CLOUD = {"BENCH_CLOUD_PROJECT": "made-up-project", "BENCH_CLOUD_BUCKET": "made-up-bucket"}
-FIRST_NIGHT = r"Not decided yet: 5\.1 times as high in one session; .* llama\.cpp prompt speed .* with b14000"
+FIRST_NIGHT = r"Not decided yet: 5\.1 times as high in one session; .* llama\.cpp prompt speed .* with b14000-snapdragon"
 TEXT = "Slower: \"made up\" is 38 % slower.\nÜber 2 nights\n"
 
 
@@ -167,7 +167,7 @@ class ExamplesTest(unittest.TestCase):
         self.fake.ahead += 7 * test_week.DAY    # the second night shows the same
         code, log, summary = self.caller()
         self.assertEqual((code, len(chat.got)), (10, 2), log)
-        self.assertRegex(chat.got[1][1]["text"], r"Faster: llama\.cpp b14000 .*\d")
+        self.assertRegex(chat.got[1][1]["text"], r"Faster: llama\.cpp b14000-snapdragon .*\d")
 
     def test_a_chat_that_refuses_does_not_hide_the_news(self):
         self.env(TELL_TO=Chat(self, 500).address)

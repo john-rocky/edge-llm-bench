@@ -140,6 +140,16 @@ def as_pinned(lines, pins, log):
     return out
 
 
+def on_this_phone(lines, device, pins):
+    """The rows with llama.cpp's build for this phone, where a row on the CPU names none: with an Adreno GPU, so with a Qualcomm chip, it is
+    the release's build for Snapdragon, made for these chips. Every other phone runs the general one for Android, the pinned."""
+    label = f"{pins['android_pins']['llama.cpp']}-snapdragon"
+    if run_ddp.device_entry(device).get("gpu") != "adreno" or label not in pins["llama.cpp"]:
+        return lines
+    return [twin_of(line, {"engine-build": label}) if line.split()[1] == "llama.cpp" and not {"backend", "engine-build"} & set(options(line))
+            else line for line in lines]
+
+
 def newest_list(path, folder, log):
     """(a list of this repository as its newest main has it, with its <list>.files.json, ""): a model added there is measured in the
     next run without a hand. The user's own list stays as it is here. So does every list when the newest one has a row that this
@@ -323,7 +333,7 @@ def with_twins(lines, versions, labels, pins, log, measured=()):
         if "pair" in opts:      # two files of one model: two rows, no third
             continue
         if runtime in versions:
-            # llama.cpp's build for the GPU is a release of its own name: its records say b13368-snapdragon
+            # llama.cpp's build for Snapdragon is a release of its own name: its records say b13368-snapdragon
             kind = "-snapdragon" if opts.get("engine-build", "").endswith("-snapdragon") else ""
             pinned = {**pins, "android_pins": {name: tag + kind for name, tag in pins["android_pins"].items()}}
             more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {})
@@ -353,6 +363,7 @@ def prepare(lines, ctx, bin_dir):
     pins, extra, labels, lost = run_cell.load_pins(), {}, [], []
     if ctx.own_list:
         lines = as_pinned(lines, pins, ctx.log)
+    lines = on_this_phone(lines, ctx.device, pins)
     index = ctx.index
     versions = newer(index, pins) if ctx.settings["new_releases"] else {}
 

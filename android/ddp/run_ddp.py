@@ -329,8 +329,9 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
                 raise SystemExit(f"{path}: sha256 {sha} is not the pin's {pinned_libs[name]}")
             add("lib", name, path, sha)
             # GGML_BACKEND_DL=ON CPU builds (b10903 and later) dlopen libggml-cpu*.so from
-            # get_executable_path() ({ENGINES_DIR}/<tag>/bin), not LD_LIBRARY_PATH (lib/).
-            if side and name.startswith("libggml-cpu") and not opts.get("backend"):
+            # get_executable_path() ({ENGINES_DIR}/<tag>/bin), not LD_LIBRARY_PATH (lib/). The Snapdragon
+            # file has its CPU part linked in and starts from bin/ (run_cell.start_dir): it takes none there.
+            if side and name.startswith("libggml-cpu") and not opts.get("backend") and not etag.endswith("-snapdragon"):
                 files.append({**files[-1], "name": f"bin/{name}", "device": f"{run_cell.ENGINES_DIR}/{etag}/bin/{name}"})
         for name in sorted(pinned_libs):
             if not os.path.isfile(os.path.join(libs, name)):
