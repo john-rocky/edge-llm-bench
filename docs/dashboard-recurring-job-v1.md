@@ -460,7 +460,7 @@ size of the files (`part_gb`, `docs/model-list.md`), small enough to go to the p
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
 2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,t,b1,b2}.cells`,
 tags `-native-e2b` and so on; the two 4B ones not on the Pixel 8a, and Gemma 4 E4B with llama.cpp not on the Pixel 11 Pro, where it
-writes under one token a second after a long input), then ExecuTorch, then ONNX Runtime GenAI (not on the
+is left out), then ExecuTorch, then ONNX Runtime GenAI (not on the
 Pixel 8a, whose free space it would take from other runs), then what the phone ran before, and on the S26 last the per-model NPU and Adreno lists of the same task (`-npu1k-<model>`). The iPhone
 18 Pro takes it, for the files the tracked list does not carry, as one more part (`native`, before `k`). By the estimates
 in `schedule.json` each phone needs a start of its own every night (§12, §13); one shared start does not hold these weeks.
@@ -815,7 +815,7 @@ Operator requirements before the first automated firing:
    `schedule.json` and the template, re-render the plist and bootout +
    bootstrap it again — the loaded agent keeps its old times until then.
 6. The job runs in the checkout the LaunchAgent names (`cd __REPO__` in the
-   template; `~/code/edge-llm-bench` on the bench host) and never pulls: a
+   template; the main checkout on the bench host) and never pulls: a
    change to the cells files, `schedule.json` or the job's scripts reaches the
    job only once that checkout is updated (`git pull --rebase --autostash`
    there, after reading its uncommitted files). On
@@ -972,7 +972,7 @@ phase, the payload whole or in its storage halves, the extra files, a
 retake's profile pair; a file whose side build is missing left out). An
 Android run is counted launch by launch: each row of its cells file owes its
 launches (an anchor row one block of its runs, any other row one launch per
-round), each at the length it took earlier in this sitting, else its median
+round), each at the length it took earlier in the current sitting, else its median
 in the device's newest job logs, else the device's median launch. The gate's
 re-runs come from the runner: since 2026-10-26 `android/bench/run_campaign.py`
 prints `gate ahead: <cell> (<verdict>)` right after a cell's last round (its
@@ -1163,7 +1163,7 @@ session that week carries it (its SESSION.json `carries`) without deferring
 it again; `auto` reports it as `rerun, … pending this week`. A row the post step kept back to be measured again counts the same way
 (`held_rows.again_rows`, `docs/dashboard-autopilot-v1.md` §13).
 
-Carry-over: the next sitting of the week runs only the runs left
+Carry-over: the week's next sitting runs only the runs left
 (`sitting_left`). Rotation drops the copies of every other half of the
 device, also the halves that earlier sittings ran. `auto` reports the device
 as `last admitted …; b2, ort, npu pending this week`. A second sitting on the
@@ -1189,39 +1189,7 @@ meets the same deadline; a row deferred again stays pending. A retake
 sitting whose gate deferred a re-run stays in the retake queue as busy (not
 an attempt), so a later firing takes it again.
 
-With the newest run lengths in the job logs (the start test's: S26 anchor
-13 min, a 3.3 h, b1 2.3 h, b2 2.1 h, ort 26 min, npu 2.2 h; Pixel 8a anchor
-12 min, a 4.9 h, b1 16 min, b2 10 min; Pixel 11 Pro anchor 13 min, a 4.1 h,
-b1 2.7 h, b2 2.3 h; a run after a payload run with its 5 min) and each
-half's newest gate re-runs after its rounds (S26 a one of 11 min, b1 two of
-8 and 15 min; Pixel 11 Pro a one of 18 min, b2 one of 33 min; Pixel 8a none
-since 2026-10-07), each phone's first sitting of the week starts at 02:00
-(from 05:30 none has room before 08:00 for its anchor phase and a). The
-S26's week takes two sittings from 02:00: a + b1, given back by 08:00 (after
-a's re-run, b1's two would end past 07:58 and are deferred), then the rerun
-run, b2, ort and npu (about 07:45). The Pixel 8a's takes one (about 07:30).
-The Pixel 11 Pro runs the S26's three halves and takes two: a (about 06:35,
-its re-run included) and b1 + b2 (about 07:40); about 06:40 and 07:45 if its
-halves take what their rows took on 2026-10-27. Each of these five phone
-nights also covers the 05:30 firing; the Mac's two parts take the other two
-nights at 02:00 and end before 05:30, and the iPhone 18 Pro's two parts take
-those nights' 05:30 firings, so the week fills 7 of the 7 nights and leaves
-none for a retry. With every re-run any sitting since
-2026-09-25 had in each half at once (S26 b2 two more, 8 and 26 min; Pixel 8a
-a two, 8 min each), the S26 needs a third, short sitting (npu, 2.2 h) that a
-05:30 firing holds. A simulation of two weeks of firings with the job's own
-decisions (`resolve_device`, `window_plan`, the start test, the gate's
-deadline, `plan_left`) admits every device's plan within each week's 14
-firings: with no re-runs, the newest or every one at once, the rerun run's
-rows flagging again, the Pixel 11 Pro at its 2026-10-27 lengths, the Mac's
-two parts on the Sunday before, a lab unit's sitting of 61 or 90 min, and
-each of the 120 orders of the five devices' last sessions. A lab unit's
-sitting that follows a Mac part can take that night's 05:30 firing too. That
-simulation ran the iPhone 18 Pro's set as one sitting and was not run again
-for its two parts (2026-11-04): they need both Mac nights' 05:30 firings, so
-such a lab unit's sitting leaves one part for a later week (§3, "The iPhone
-18 Pro set in two parts"). A
-night that fails is taken again by hand, once, in the day.
+For example, the S26 anchor took 13 minutes and part a took 3.3 hours in the job logs. Plan for a second sitting when the next part or a retry would overrun the deadline. A deferred retry goes back in the queue.
 Not covered: the Mac (no hold file; its window is
 `quiet_lock`), the lab units (no hold), and the iPhone 17 Pro (by hand
 only). The iPhone 18 Pro is covered since 2026-11-04, in two parts. A row its
@@ -1259,7 +1227,7 @@ adb on the phone.
 Check on the device: the S26's first sitting under release_by
 (2026-11-02, 02:00) ran a + b1 and left b2, ort and npu, as planned, but gave
 the hold back at 08:07:52 because of b1's gate re-runs; the gate's deadline
-above came after that night. From the next sitting of a phone with
+above came after that night. From the next sitting on, for a phone with
 release_by, its log
 (`logs/dashboard-job/<date>-<key>.log`) carries `the gate starts a block
 re-run only when it ends by 07:58 (BENCH_GATE_DEADLINE)`, and the hold comes

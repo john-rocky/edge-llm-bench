@@ -3855,7 +3855,7 @@ def release_by_cases(tmp, dj):
         ok(code == dj.EXIT_OK and "the week's plan: h2, x left by this week's earlier sittings" in text
            and matrix(text, h2) and matrix(text, xf) and not matrix(text, h1) and not matrix(text, setf)
            and "running the halves this week's earlier sittings left (h2), with model rotation" in text,
-           f"the next sitting of the week runs what is left (h2, x), not h1, not the whole set (exit {code})")
+           f"the week's next sitting runs what is left (h2, x), not h1, not the whole set (exit {code})")
     finally:
         dj.load_rows, dj.load_admission, dj.load_session_cells = real_rows, real_adm, real_cells
 

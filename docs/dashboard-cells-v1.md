@@ -1269,7 +1269,7 @@ launch of Qwen3 1.7B took the battery from 34.0 to 40.4 °C, and four 1K launche
 32.5 to 38.9 °C. The job has no battery-temperature stop (the runner waits up to 600 s for thermal
 status 0 before a launch, then runs), so those cells stay by-hand sittings with their own cooling.
 
-Time, from that sitting's records (the job runs the default campaign mode: the anchor's three
+Time, from the records of that sitting (the job runs the default campaign mode: the anchor's three
 runs first, 120 s apart, then three rounds over the ten cells, each launch after its row's
 cooldown — 120 s for Qwen3 0.6B / 1.7B, 300 s for Gemma 4 E2B, Qwen3 4B, Gemma 4 E4B). Cooldowns:
 2 × 120 + 3 × (4 × 120 + 6 × 300) = 7,080 s. Launches: the wall time from one record to the next
@@ -1438,7 +1438,7 @@ The rows took the wi4b32 file: it keeps them at INT4 and is the family of the Qw
 The re-measurement takes the release-triggered pass's route (`docs/dashboard-recurring-job-v1.md`
 section 2): `matrices/dashboard-q06-dynamic-android.cells` (Galaxy S26, Pixel 8a) and
 `matrices/dashboard-q06-dynamic-ios.cells` (iPhone), each the session anchor row and the moved rows
-byte for byte; the Mac's next sitting of these files measures the new id. If litert-community publishes
+byte for byte; the next Mac sitting with these files measures the new id. If litert-community publishes
 a re-export of the mixed INT4 file, one v0.18.0 launch's `Prefill Turn 1` line shows whether the user
 turn arrives; moving back is the same edit in reverse and a re-measurement.
 
@@ -1506,8 +1506,7 @@ files, under their own model id.
   and `matrices/q06-candidate-android-cpu.cells`: each the platform's session anchor row of `dashboard-text-v1.cells`,
   then the current file and the candidate in pairs with the same options (GPU short-chat, 1K, native 1024x256; CPU
   short-chat, 1K), the current file's rows byte-identical to their page source. Android is split by backend so each
-  sitting stays within an hour (the morning's six-row file of the same model took 57 min on the S26 and 63 min on the
-  Pixel 8a); each pair sits in one sitting. The Mac sitting runs the yardstick built with the entry
+  sitting has an hour budget. The six-row file took 57 min on the S26. Each pair runs in one session. The Mac sitting runs the yardstick built with the entry
   (`DD_MAC=.build/dd-mac-q06cand`).
 - Reading: the candidate counts as no slower only if, in the same set of runs, warm decode and prefill stay within
   −3 % of the current file on every device and backend, and both files pass the text check.
@@ -1562,9 +1561,9 @@ one CPU and one GPU sitting per phone; no page row moves.
   `Qwen3-0.6B.litertlm` (lfs sha256 `c5f39b41…`), whose FULLY_CONNECTED weights YNNPACK's delegate may take where it
   refuses the block-32 INT4 file's (the 2026-10-20 logs: 339 `dot.cc` `IsTensorSupported(weights, true)` lines per
   launch). Model ids: the slinky rows `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_ctl_slinkytf` (the same Hub
-  file: a protocol capture is named by arm, model id and task only, so a second build of one cell in one sitting needs
+  file: a protocol capture is named by arm, model id and task only, so a second build of one cell in one session needs
   its own id), the INT8 rows `litert-community/Qwen3-0.6B/dynamic_int8` (the iOS and Mac catalog id of that file; its
-  quant label is the catalog's string). Reading: YNNPACK on against off only within one build and file in that sitting.
+  quant label is the catalog's string). Reading: YNNPACK on against off only within one build and file of that sitting.
 - The context ladder (2026-10-23: XNNPACK and YNNPACK at 2K, 4K, 8K, 16K and
   32K context): E2 on the CPU rows' side build, the protocol (1,024 prefill and 256 decode tokens) at
   `context-tokens=` 2,048 / 4,096 / 8,192 / 16,384 / 32,768 (`--max_num_tokens`; E2's graph carries the export's
@@ -1641,7 +1640,7 @@ The page's MLX Gemma 4 rows (the Mac and iPhone short-chat and `long-context-102
 `matrices/dashboard-text-v1.cells` and the 1K rows of `dashboard-longctx1024-v1.cells`) run
 `mlx-community/gemma-4-{e2b,e4b}-it-qat-OptiQ-4bit`; mlx-community also has
 bundles with far more downloads, `gemma-4-{e2b,e4b}-it-4bit` and `gemma-4-{E2B,E4B}-it-qat-mobile`. The three
-families were measured on the Mac in one sitting and the file follows the rule below. Download counts and
+families were measured on the Mac in one session and the file follows the rule below. Download counts and
 bytes are listed for the record; they are not read as speed.
 
 Rule. The page's MLX Gemma 4 file is of the QAT class, the class of the page's comparison partner (the

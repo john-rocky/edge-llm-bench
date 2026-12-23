@@ -23,7 +23,7 @@ upstream main's shared buffers on the CPU and GPU. Commit `b6beaafb` has form 2'
   (FileAudioSource 5 s / 2 s overlap → MelSpectroProcessor → `LiteRtRunner.recognize` → TdtDecoder's
   token sequence → LevenshteinTokenMerger); per window the token ids, time indices and mel / encode /
   decode times (decode = the time inside the sequence's iterator). LibriSpeech test-clean S32's first
-  20 rows after the warm-up row W; main and fix alternate in one sitting (form 1: v3 main, fix, main,
+  20 rows after the warm-up row W; main and fix alternate in one session (form 1: v3 main, fix, main,
   fix; form 2: one pair per entry and backend); v3 rows wait until every cpufreq ceiling is back.
   **Identity**: every window's token ids equal between the two builds; a row that stops with an error
   counts as equal only when both builds stop at the same window with the same message after the same

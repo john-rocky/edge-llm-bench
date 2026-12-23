@@ -3691,7 +3691,7 @@ ANDROID_QUANT_LABELS = {
     "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
     "LFM3-1.7B_mixed_int4_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
     # 2026-11-05 local exports, side-loaded by a file= path (not on the Hub): public litert-torch export_hf
-    # --apply_gpu_composites=True. b0 / b1 / b2 = main 54b7962, cache 4096, the Hub file's prefill ladder, the same TFLite section
+    # --apply_gpu_composites=True. b0 / b1 / b2 = main 54b7962, cache 4096, the Hub file's prefill lengths, the same TFLite section
     # (b2 carries the Hub file's metadata and tokenizer sections and fp32 declared; b1 the metadata the exporter writes by itself, type
     # qwen3, no declaration, so the runtime's fp16 default; b0 LiteRT-LM's own Qwen3.5 metadata, generic, no declaration). b6 / b7 = the
     # same forms of b2 / b1 from 65aafa4 (gated_delta_update with 6 inputs, for the v0.19.0 GPU parser). c1 / c0 = main 54b7962, cache

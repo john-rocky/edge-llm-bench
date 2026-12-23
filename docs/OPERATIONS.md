@@ -148,7 +148,7 @@ and in `LEADERBOARD.md`.
      changed; 0 = no change is certain. 0 is no all-clear: read what is not decided yet, what cannot be
      compared and which rows were skipped.
    - The time to the first token stands below the text for each row, without a verdict.
-4. Quality gate (absolute, not anchor-relative):
+4. Quality check (absolute, not anchor-relative):
    bump the instrument pin in `tools/litert-mac-verify/Package.swift`, rebuild
    it, then run `scripts/parity_gsm8k.py --which int4 --n 100 --litertlm <file>` for the pinned
    checkpoints and diff with `scripts/regression_diff.py quality
@@ -587,7 +587,7 @@ outputs under `automation/sessions/`).
   `results/raw/`, whatever the dir is called, and the admission counts a campaign with no
   `SESSION.json` as admitted: on 2026-10-19 the iPhone 17 Pro sitting of 14:19, stopped at 14:46
   and renamed to a `-stopped-` dir under `results/raw/`, became the admission reference of the
-  next sitting of the same slot (15:18), which the session checker then held as
+  next sitting in the same slot (15:18), which the session checker then held as
   `reference-uncommitted`. Move a stopped or refused sitting to a quarantine dir outside
   `results/raw/` (it stays on disk as audit trail), then start the next sitting.
   A sitting the job ends at its timeout leaves the same trap, and the job does not move it: its

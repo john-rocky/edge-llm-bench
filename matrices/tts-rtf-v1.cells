@@ -31,5 +31,5 @@ android litert litert-community/Qwen3-TTS-12Hz-0.6B-Base tts-rtf-libri1272-2sent
 # --- the repo's fast graphs (2026-09-29): talker int4 + mtp_folded_int8 (one invoke per frame, in-graph
 # greedy residual codebooks, 4 threads) + codec_partA fp32 / codec_partB FORCE_FP16 — auto-selected by an app
 # built with a change to litert-samples that is not published; the driver parks / restores the files per launch, so the two android rows
-# run on one build and, with --interleave --warmup-rounds 1, in one sitting (docs/tts-rtf-v1.md "Fast-graph recipe row") ---
+# run on one build and, with --interleave --warmup-rounds 1, in one session (docs/tts-rtf-v1.md "Fast-graph recipe row") ---
 android litert litert-community/Qwen3-TTS-12Hz-0.6B-Base tts-rtf-libri1272-2sent runs=3 cooldown=60 file=talker_int4.tflite recipe=mtp-folded-int8-codec-split

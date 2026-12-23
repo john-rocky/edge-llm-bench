@@ -5542,7 +5542,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      beside_used=beside_used(key) if platform == "android" else {}))
     stem = f"{date}-dashboard-v1-{key}" + (f"-{part['tag']}" if part else "") + suffix
     n = attempt_no
-    # a weekly sitting never runs in a campaign an earlier sitting of the day ran in (its anchor phase's
+    # a weekly sitting never runs in a campaign an earlier sitting ran in that day (its anchor phase's
     # dir is on disk): admit() would pool both sittings' anchor rows;
     # the next -r<n> is free. Nor does a retake that is tried again on its day: its number would be the median of both tries
     while (not args.cells or getattr(args, "retake", None)) and os.path.isdir(os.path.join(ROOT, campaign_rel(
@@ -6331,7 +6331,7 @@ def ddp_doctor():
     huggingface_hub, the pinned engine files (BENCH_ANDROID_BIN_DIR, else android/bin). Not the whole
     doctor: it also lists `adb devices` and `xcrun devicectl list devices`, and with one Android phone
     attached runs `adb -s <serial> shell sha256sum …` on it, which a lab unit's sitting must not do to a
-    phone another sitting may be measuring."""
+    phone another run may be measuring."""
     code = ("import sys; sys.path.insert(0, sys.argv[1]); import doctor; doctor.check_ddp(True); "
             "[print(f'{s:4}  {n}  {d}'.rstrip()) for s, n, d in doctor._RESULTS]; "
             "sys.exit(1 if any(s == doctor.FAIL for s, _, _ in doctor._RESULTS) else 0)")
@@ -6480,7 +6480,7 @@ def ddp_due(key, dev, now, sessions, switch_on, tried):
         return False, f"done: admitted {last[0]:%F %H:%M} {last[1]}, within {days:g} days"
     if tried:
         return False, (f"{tried[0]} ran Device Run sessions in the last {days:g} days and was not admitted ({tried[1]}: "
-                       f"{one_line(tried[2], 120)}): a person looks before another sitting is billed; "
+                       f"{one_line(tried[2], 120)}): a person looks before a new sitting is billed; "
                        f"by hand: dashboard_job.py {key}")
     return True, ("due: " + (f"last admitted {last[0]:%F %H:%M} {last[1]}" if last else "never measured")
                   + f", none in the last {days:g} days")

@@ -401,7 +401,7 @@ Re-measured on 2026-10-09 with the upstream fix,
 (merged into main as `40a7167d`; in ONNX Runtime 1.31.0 of 2026-10-09 and
 later): `libonnxruntime.so`
 built from v1.30.0 plus the PR's commit, every other file of the runtime
-directory the same bytes, each form beside the release library in one sitting
+directory the same bytes, each form beside the release library in one session
 and one run. The 1,024-token prefill takes 2.2 s instead of 27.8 s, and the 1K
 task's 1,338-token prefill 3.1 s instead of 41.2 s. With the fix the flash path
 still prefills 11-19 % slower than with `ORT_GQA_DISABLE_FLASH_ATTENTION=1`, and

@@ -26,7 +26,7 @@ are in [`results/raw/2026-11-11-windows-threads-qos`](../results/raw/2026-11-11-
    not been tried.
 
 4. **With High QoS on, no thread count tried on this hybrid CPU was as much as 3 % faster for decode than the tool's
-   default of 4.** Measured in one sitting on 2026-11-11 (12:56 to 13:11 JST) through the benchmark job, which set High
+   default of 4.** Measured in one session on 2026-11-11 (12:56 to 13:11 JST) through the benchmark job, which set High
    QoS (the level Windows gives an app in the foreground and in focus) on each engine process
    ([README.md](README.md), Setup and Run), with MSI Center's scenario reading Balanced before and after it. With
    `gemma-4-E2B-it.litertlm`, a 20-token prompt and 128 tokens out, each run a fresh process with two conversations,

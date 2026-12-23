@@ -639,7 +639,7 @@ these rows, after that both measure the same rows.
 alone (gcloud on PATH and signed in, huggingface_hub, the pinned engine files in
 `BENCH_ANDROID_BIN_DIR`, else `android/bin`) — not the whole `bench doctor`, which lists `adb
 devices` and `xcrun devicectl list devices` and, with one Android phone attached, runs `adb -s
-<serial> shell sha256sum` on it, a phone another sitting may be measuring. Then the plan, then
+<serial> shell sha256sum` on it, a phone another run may be measuring. Then the plan, then
 `gtimeout timeout_hours bench matrix <cells> --ddp m1q-36 --campaign
 <date>-dashboard-v1-s26-ddp-m1q-36` (uploads what the bucket lacks, runs the sessions one after
 another, pulls, scrubs the logcats, writes the records, rebuilds the summary), then `SESSION.json`

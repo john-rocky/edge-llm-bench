@@ -1518,7 +1518,7 @@ def main():
     r = res[os.path.basename(vp)]
     ok("prompt-tokens" not in rules(r) and "prompt-newtag" not in rules(r) and clean(r, set())
        and any("at prompt version noref-2026-10-19" in n for n in r["notes"]),
-       f"the first sitting of a new prompt version reads no history (a note), not the old text's 1338 "
+       f"the first sitting with a new prompt version reads no history (a note), not the old text's 1338 "
        f"({sorted(rules(r))})")
     ua = anchor_dir(raw, "2099-01-06-dashboard-v1-m4max-anchor-mac")
     up = payload_dir(raw, "2099-01-06-dashboard-v1-m4max-mac", os.path.basename(ua), records=cell_1k(1360, None))

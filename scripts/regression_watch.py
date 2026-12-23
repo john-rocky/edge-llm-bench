@@ -1154,7 +1154,7 @@ def fmt_value(metric, v):
 
 def bisect_ref(label):
     """The LiteRT-LM ref of an engine label: a version tag as is, main@<sha> / main-<sha> as the sha;
-    anything else (an artifact name, two builds in one sitting, no stamp) has none."""
+    anything else (an artifact name, two builds in one session, no stamp) has none."""
     label = label or ""
     if re.fullmatch(r"v\d+(\.\d+)+", label):
         return label

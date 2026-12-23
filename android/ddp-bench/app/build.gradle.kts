@@ -10,7 +10,7 @@ plugins {
 val pinnedLitertlmVersion: String = (project.findProperty("litertlmVersion") as String?) ?: "0.17.0"
 
 // Repo-root inputs the test must use byte-identically with the native Android lane (same-budget
-// rule): the short-chat prompt and its output budget. The 8-question gate lives beside this project.
+// rule): the short-chat prompt and its output budget. The 8-question check lives beside this project.
 val repoRoot = rootDir.parentFile.parentFile
 val promptsDir = File(repoRoot, "prompts/text")
 
@@ -54,7 +54,7 @@ dependencies {
  *  - engine-pin.json  : {litertlmVersion, aarName, aarSha256} of the AAR actually on the classpath
  *                       (the witness; the gradle property is the request)
  *  - short-chat.txt / budgets.tsv : copied from <repo>/prompts/text (never edited here)
- *  - correctness-gate-8.jsonl     : the 8-question gate beside this project
+ *  - correctness-gate-8.jsonl     : the 8-question check beside this project
  */
 abstract class GenerateBenchAssets : DefaultTask() {
     @get:InputFiles abstract val runtimeClasspath: ConfigurableFileCollection
