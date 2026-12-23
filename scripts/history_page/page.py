@@ -762,7 +762,7 @@ def number_tables(data, rows, dated=False):
     return "\n".join(out)
 
 
-# On a Mac and an iPhone the program's number has what the GPU holds, or has it not, by where the runtime keeps the model
+# On a Mac and an iPhone the program's number has what the GPU holds, or has it not, by where the runtime keeps the weights
 APPLE_GPU = {"MLX": "included", "llama.cpp": "not included", "LiteRT-LM": "not included"}
 
 
@@ -782,10 +782,10 @@ def memory_words(rows):
         return text + (f", and what the {processor} holds is left out here." if platform == "android" and processor != "CPU" else ".")
     lines = [line for row in rows for line in row["cells"].values()]
     if platform in ("mac", "ios"):
-        for words, one, more in (("included", "keeps the model in memory of its own, so what the GPU holds is in its number",
-                                  "keep the model in memory of their own, so what the GPU holds is in their numbers"),
-                                 ("not included", "hands the model file to the GPU, so the file is not in its number",
-                                  "hand the model file to the GPU, so the file is not in their numbers")):
+        for words, one, more in (("included", "keeps the weights in memory of its own, so what the GPU holds is in its number",
+                                  "keep the weights in memory of their own, so what the GPU holds is in their numbers"),
+                                 ("not included", "gives the GPU the weights in a mapped file, so the weights are not in its number",
+                                  "give the GPU the weights in a mapped file, so the weights are not in their numbers")):
             names = list(dict.fromkeys(line["family"] for line in lines if gpu_words(rows[0], line) == f"GPU {words}"))
             text += f". {listing(names)} {more if len(names) > 1 else one}" if names else ""
         return text + "."
@@ -794,11 +794,11 @@ def memory_words(rows):
         return text + ". What the GPU held was not measured" + (
             "; how much of it is already in the program's number depends on the phone." if platform == "android" else ".")
     text += ". GPU: the most memory the GPU held for the program. The two numbers are never added: "
-    if any(outside is None for _, outside in held):
+    if any(inside is None for _, inside in held):
         return text + "how much of what the GPU held is already in the program's number is not known."
-    inside = sorted(round(100 * (1 - outside / peak)) if peak else 0 for peak, outside in held)
+    inside = sorted(round(100 * share) for _, share in held)
     share = "nothing" if not inside[-1] else f"{inside[0]} %" if inside[0] == inside[-1] else f"{inside[0]} to {inside[-1]} %"
-    return text + (f"{share} of what the GPU held is already in the program's number." if inside[-1] else
+    return text + (f"for most of the run {share} of what the GPU held was already in the program's number." if inside[-1] else
                    "they are not read at the same moment. Nothing of what the GPU held is in the program's number.")
 
 

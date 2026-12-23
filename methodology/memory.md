@@ -11,8 +11,11 @@ moment.
 | Android, Mali (Pixel 8a) | the most resident memory (`VmHWM`) | yes, all but the buffers shared between processes (dma-bufs) |
 | Android, PowerVR (Pixel 11 Pro) | the same | taken as no |
 | Android, Adreno (Galaxy S26) | the same | only the pages the CPU wrote |
-| Mac and iPhone, MLX | `phys_footprint` | yes: MLX keeps the model in memory it allocates |
-| Mac and iPhone, llama.cpp and LiteRT-LM | the same | not the model file, which the GPU reads where it is mapped |
+| Mac and iPhone, MLX | `phys_footprint` | yes: MLX keeps the weights in memory it allocates |
+| Mac and iPhone, llama.cpp and LiteRT-LM | the same | not the weights, which the GPU reads from a mapped file (llama.cpp: the model file; LiteRT-LM: its weight cache) |
+
+On Android the page also says how much of the GPU's part was in the program's number already. That share is read while the launch
+stands still, not at the peak, which as a rule is in the load.
 
 "GPU not measured" on the page means that no run read it. On Android a run reads it only with `BENCH_GPU_MEMORY=1`: what the reads cost
 in speed is not measured yet (`android.md`, "GPU memory and VmRSS"). No order between runtimes is made of memory numbers.

@@ -81,9 +81,9 @@ class Results:
         repo, name = source or (repo, name)
         forced = re.fullmatch(r"native-benchmark-(\d+)x(\d+)", task)
         asked, given = map(int, forced.groups()) if forced else (19, 100) if task == "short-chat" else (1010, 256)
-        counter, *parts = gpu or ("",)      # (counter, MB the GPU held, MB of it outside the resident memory or None)
+        counter, *parts = gpu or ("",)      # (counter, MB the GPU held at its peak, MB outside the resident memory or None, MB it held most of the time)
         held = {k: v for k, v in zip(("memoryPeakGpuMB", "memoryGpuNotInResidentMB"), parts) if v is not None}
-        conditions = {**conditions, **({"gpuMemory": {"counter": counter}} if gpu else {})}
+        conditions = {**conditions, **({"gpuMemory": {"counter": counter, "steadyMB": parts[2]}} if gpu else {})}
         clock = {"policy0": {"start": start_mhz, "min": start_mhz, "hw": 3600.0, "cpus": "0-5"}}
         return {"schemaVersion": 1, "id": f"r{self.count}", "runtime": arm, "engineVersion": version, "engineArtifact": f"sha-{version}{build}",
                 "model": {"id": repo, "quantization": label, "file": name, **({"sha256": sha} if sha else {})},
@@ -2067,15 +2067,16 @@ class HistoryPage(unittest.TestCase):
                 for table in re.findall(r'<table class="wide">.*?</table>|<div class="card"><h4>.*?</table>', text, re.S)]
 
     def test_the_gpus_memory_is_a_second_number(self):
-        """1,300 the program held, 1,900 the GPU, 300 of them outside the 1,300: neither 3,200 nor 1,600 stands anywhere."""
+        """1,300 the program held, 1,900 the GPU at its peak and 1,500 for most of the time, 300 of these outside the 1,300: neither 3,200 nor
+        1,600 stands anywhere."""
         mali = "dumpsys-gpu-gpumem"
-        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"memory": 1300.0, "gpu": (mali, 1900.0, 300.0)}),
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"memory": 1300.0, "gpu": (mali, 1900.0, 300.0, 1500.0)}),
                                             ("llama.cpp-gpu", "b13000", 50, 500, {"memory": 700.0})], run="0001")
         page = self.page()
         self.assertEqual(self.memory_cells(page), [[("1,300", "GPU 1,900"), ("700", "GPU not measured")]] * 2)
         for added in ("3,200", "1,600"):
             self.assertNotIn(added, page)
-        self.assertIn("The two numbers are never added: 84 % of what the GPU held is already in the program\'s number.", html.unescape(page))
+        self.assertIn("The two numbers are never added: for most of the run 80 % of what the GPU held was already in the program\'s number.", html.unescape(page))
         self.assertNotIn("is left out here", page)
         # the runs behind it have a column for it where one of them read it, and only there
         logs = re.findall(r'<table class="log">.*?</table>', page, re.S)
@@ -2089,9 +2090,9 @@ class HistoryPage(unittest.TestCase):
             lines = [{"family": family, "current": {"gpu_mem": one}} for one in held or (None,)]
             rows = [{"platform": platform, "processor": processor, "cells": {str(i): line for i, line in enumerate(lines)}}]
             return page_module.gpu_words(rows[0], lines[0]), page_module.memory_words(rows)
-        for held, words in (([(1900.0, 0.0)], "100 % of what the GPU held is already in"), ([(1900.0, 1900.0)], "Nothing of what the GPU held is in"),
-                            ([(1000.0, 200.0), (1000.0, 300.0)], "70 to 80 % of what the GPU held is already in"),
-                            ([(1000.0, 200.0), (1000.0, None)], "is not known"), ([(0.0, 0.0)], "Nothing of what the GPU held is in")):
+        for held, words in (([(1900.0, 1.0)], "100 % of what the GPU held was already in"), ([(1900.0, 0.0)], "Nothing of what the GPU held is in"),
+                            ([(1000.0, 0.8), (1000.0, 0.7)], "70 to 80 % of what the GPU held was already in"),
+                            ([(1000.0, 0.8), (1000.0, None)], "is not known"), ([(0.0, 0.0)], "Nothing of what the GPU held is in")):
             cell, text = said("android", "LiteRT-LM", "GPU", *held)
             self.assertEqual(cell, f"GPU {held[0][0]:,.0f}")
             self.assertIn(words, text)
@@ -2099,22 +2100,35 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("depends on the phone", said()[1])
         self.assertEqual(said("windows")[0], "GPU not measured")
         for family, cell, words in (("MLX (Swift package)", "GPU included", "what the GPU holds is in its number"),
-                                    ("llama.cpp", "GPU not included", "the file is not in its number"), ("LiteRT-LM", "GPU not included", "the file is not in its number"),
+                                    ("llama.cpp", "GPU not included", "the weights are not in its number"), ("LiteRT-LM", "GPU not included", "the weights are not in its number"),
                                     ("Core AI", "GPU not measured", "the same way.")):
             for platform in ("mac", "ios"):
                 self.assertEqual(said(platform, family)[0], cell)
                 self.assertIn(words, said(platform, family)[1])
         both = [{"family": family, "current": {"gpu_mem": None}} for family in ("LiteRT-LM", "llama.cpp")]
-        self.assertIn(". LiteRT-LM and llama.cpp hand the model file to the GPU, so the file is not in their numbers.",
+        self.assertIn(". LiteRT-LM and llama.cpp give the GPU the weights in a mapped file, so the weights are not in their numbers.",
                       page_module.memory_words([{"platform": "mac", "processor": "GPU", "cells": dict(enumerate(both))}]))
         self.assertIn("what the NPU holds is left out here", said(processor="NPU")[1])
         self.assertTrue(said(processor="CPU")[1].endswith("in the same way."))
 
+    def test_the_part_inside_is_a_part_of_the_steady_state(self):
+        """A phone whose GPU memory is all outside (PowerVR) has nothing inside, however high the load went."""
+        for outside, steady, share in (("500", 500.0, 0), ("100", 500.0, 0.8), ("0", 500.0, 1), ("", 500.0, None), ("100", None, None)):
+            got = standings.gpu_inside({"gpu_mem_peak_mb": "800", "gpu_mem_not_resident_mb": outside, "_gpu_steady_mb": steady})
+            self.assertEqual(got, share, (outside, steady))
+
+    def test_a_peak_in_the_load_puts_nothing_inside(self):
+        """800 MB in the load, 500 for the rest, all of it outside: the page said 38 % when it counted from the peak."""
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"gpu": ("dumpsys-gpu-gpumem", 800.0, 500.0, 500.0)})], run="0001")
+        page = html.unescape(self.page())
+        self.assertIn("Nothing of what the GPU held is in the program's number.", page)
+        self.assertNotIn("38 %", page)
+
     def test_two_counters_give_no_number_of_the_gpu(self):
-        runs = [{"gpu": ("kgsl-mappings", 100.0, 50.0)}, {"gpu": None}, {"gpu": ("kgsl-mappings", 300.0, 70.0)}]
-        self.assertEqual(standings.gpu_memory(runs), (200.0, 60.0))
+        runs = [{"gpu": ("kgsl-mappings", 100.0, 0.5)}, {"gpu": None}, {"gpu": ("kgsl-mappings", 300.0, 0.75)}]
+        self.assertEqual(standings.gpu_memory(runs), (200.0, 0.625))
         self.assertEqual(standings.gpu_memory(runs + [{"gpu": ("kgsl-mappings", 300.0, None)}]), (300.0, None))
-        self.assertIsNone(standings.gpu_memory(runs + [{"gpu": ("dumpsys-gpu-gpumem", 300.0, 70.0)}]))
+        self.assertIsNone(standings.gpu_memory(runs + [{"gpu": ("dumpsys-gpu-gpumem", 300.0, 0.7)}]))
         self.assertIsNone(standings.gpu_memory(runs[1:2]))
 
     def test_a_windows_launch_of_five_passes_is_one_run(self):

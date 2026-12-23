@@ -69,13 +69,20 @@ def make_point(sitting, engine, rows, later=False):
 
 
 def gpu_memory(runs):
-    """(MB that the GPU held for the program, MB of it outside the program's own number or None), the middle values of the runs that
-    read it; None where no run did, or two counters did: they do not include the same things (methodology/android.md)."""
+    """(MB that the GPU held for the program, the share of it, 0 to 1, that is in the program's own number too, or None), the middle values
+    of the runs that read it; None where no run did, or two counters did: they do not include the same things (methodology/android.md)."""
     held = [run["gpu"] for run in runs if run["gpu"]]
     if len({counter for counter, _, _ in held}) != 1:
         return None
-    outside = [part for _, _, part in held]
-    return statistics.median(peak for _, peak, _ in held), None if None in outside else statistics.median(outside)
+    inside = [share for _, _, share in held]
+    return statistics.median(peak for _, peak, _ in held), None if None in inside else statistics.median(inside)
+
+
+def gpu_inside(row):
+    """The share of the GPU's memory that is in the program's own number too, None = not known. The part outside was read in the state that
+    the launch stayed in longest, so it is a part of that total: the peak, as a rule in the load, can be far above it."""
+    outside, steady = judge.fnum(row["gpu_mem_not_resident_mb"]), row.get("_gpu_steady_mb")
+    return None if outside is None or not steady else min(1, max(0, 1 - outside / steady))
 
 
 def later_answers(p):
@@ -112,7 +119,7 @@ def _runs(rows, regime, later=False):
         if one["n"] and (same or one["mem_peak"]):
             out.append({"decode_tps": decode if same else None, "prefill_tps": one["prefill"] if same else None,
                         "ttft_ms": one["ttft"] if same else None, "mem_peak_mb": one["mem_peak"], "record": row["_record"],
-                        "gpu": (row["gpu_mem_counter"], peak, judge.fnum(row["gpu_mem_not_resident_mb"]))
+                        "gpu": (row["gpu_mem_counter"], peak, gpu_inside(row))
                         if row.get("gpu_mem_counter") and (peak := judge.fnum(row["gpu_mem_peak_mb"])) is not None else None,
                         "time": row["timestamp"]})
     return out

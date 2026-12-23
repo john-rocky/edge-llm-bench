@@ -117,6 +117,8 @@ def _details(folder, path, record, key):
             "_command": str(conditions.get("engineCommand") or ""),
             "_build": str(conditions.get("engineBuild") or ""),
             "_sha256": measured_files.model_sha256(str(model.get("sha256") or "")),
+            # what memoryGpuNotInResidentMB is a part of: the state the launch stayed in longest, not the peak
+            "_gpu_steady_mb": (conditions.get("gpuMemory") or {}).get("steadyMB"),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
             "_unit": str(device.get("serialSha256") or "")[:8],
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}
