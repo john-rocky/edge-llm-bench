@@ -189,6 +189,11 @@ class Old(unittest.TestCase):
                 f"core-ai bundle core-ai/m: /x main=m.aimodel main.hash={'c' * 64} asset_bytes=1\n" * 2)
             read = rc.read({"runtime": "core-ai-ane", "model": {"id": "core-ai/m", "hfRepoId": ""}}, str(path))
             self.assertEqual((read.sha256, read.why["file"]), ("c" * 64, "main.hash in session_provenance.txt"))
+            new = {**record("core-ai-ane", cold=True), "model": {"id": "core-ai/m", "hfRepoId": ""}}
+            path.write_text(json.dumps(new))
+            rc.fill_folder(path.parent)
+            new = json.loads(path.read_text())
+            self.assertEqual((new["model"]["sha256"], new["provenance"]["modelShaSource"], rc.missing(new)), ("c" * 64, "bundle", []))
             self.assertEqual(rc.threads({"conditions": {"cpuThreadsPolicy": "engine heuristic"}}), ("engine default", "the record"))
             unknown = record("llama.cpp-cpu", file="m.gguf")
             del unknown["modelRevision"], unknown["device"]

@@ -128,7 +128,7 @@ Each record of a Mac or an iPhone run names its conditions: `conditions.run` (wh
 `conditions.threads` for a CPU run (`engine default` where the program sets no number), `model.sha256`, and the context size.
 The runners add what the program does not write, and `scripts/session_check.py` refuses a record that lacks one
 (`conditions-missing`). `provenance.runnerForm` 2 marks the records of runners that do this. The hash of a file in numbered shards, and of an MLX folder, is one hash of all their files
-(`content_key` in `scripts/model_bits.py`).
+(`content_key` in `scripts/model_bits.py`). A Core AI bundle is named by the `main.hash` it carries.
 
 Older records lack some of these, and are not refused. The report takes them from what the record and the files of its
 own session prove, and leaves the stored files as they are:

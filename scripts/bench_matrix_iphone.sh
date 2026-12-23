@@ -247,6 +247,12 @@ count_lines(){ # <pattern> <file> -> how many lines of the file match (0 when it
   echo "${n:-0}"
 }
 
+core_ai_bundle(){ # <model-id> -> which bundle the phone holds, in session_provenance.txt once: its records are named by it
+  [ "${DRY_RUN:-0}" = 1 ] || grep -qF "core-ai bundle $1: " "$OUT/session_provenance.txt" 2>/dev/null && return 0
+  light "Core AI bundle hash" python3 "$REPO/scripts/record_conditions.py" bundle "$1" "$DEV" "$APP" >> "$OUT/session_provenance.txt" ||
+    echo "error: session_check.py will refuse the records of $1: nothing names its bundle" >&2
+}
+
 native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — one native-benchmark launch
   # Legacy native flags use a catalog task as a placeholder. The newer path uses the native
   # task id directly. A launch with no YARDSTICK_NATIVE_OK line is logged and the session goes on.
@@ -354,6 +360,7 @@ native_import(){ # <arm> <model-id> <console log> <task> -> schema-v1 records in
     python3 "$REPO/scripts/import_native_benchmark.py" --schema-v1 "$logf" --out "$OUT/app-path-native" \
     --like "$like" --launch-times "$(paste -sd, "$logf.launch_times")" --instrument "$instrument" \
     --device "$dev" || rc=$?
+  python3 "$REPO/scripts/record_conditions.py" folder "$OUT/app-path-native" 2>> "$OUT/native_import.log" || rc=$?
   if [ "$rc" = 0 ]; then
     echo "NATIVE_IMPORTED $(basename "$logf") -> app-path-native/ (--like $(basename "$like"))"
   else
@@ -480,6 +487,7 @@ cmd_run(){
       log "previous capture saw serious/critical thermal — pausing ${serious_wait}s more before this cell"
       sleep "$serious_wait"; serious_wait=0
     fi
+    [ "$rt" != core-ai ] || core_ai_bundle "$mid"
     case "$task" in native-benchmark-*)
       # the engine's own benchmark: one launch, its console lines imported, no capture gate
       # The app pauses before each call, up to twice as long while thermal state stays elevated.

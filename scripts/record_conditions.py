@@ -10,13 +10,16 @@ its session proves stays absent. Records of the other programs come back unchang
 
     python3 scripts/record_conditions.py launch OUTPUT.jsonl --offset BYTES --runs N    the Mac runner, after a launch
     python3 scripts/record_conditions.py folder CAMPAIGN/device-jsonl                   the iPhone runner, after a pull
+    python3 scripts/record_conditions.py bundle MODEL_ID DEVICE APP                     the iPhone runner, before a Core AI cell
 """
 import argparse
 import functools
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,7 +28,7 @@ from types import SimpleNamespace
 
 import measured_files
 import model_bits
-from bench_common import atomic_write
+from bench_common import atomic_write, plain_arm
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = os.path.join(measured_files.ROOT, "models", "files-of-old-records.json")
@@ -45,11 +48,15 @@ def is_app(record):
 
 
 def family(record):
-    return CPU.sub("", str(record.get("runtime") or ""))
+    return CPU.sub("", plain_arm(record.get("runtime")))
+
+
+def core_ai(record):
+    return str(record.get("runtime") or "").startswith("core-ai")
 
 
 def on_cpu(record):
-    return CPU.search(str(record.get("runtime") or "")) is not None
+    return CPU.search(plain_arm(record.get("runtime"))) is not None
 
 
 def file_name(record):
@@ -116,7 +123,7 @@ def one_hash(name, sha_of):
 def said_by_session(record, folder):
     """(the sha256 that a file of the record's own session names for its model file, that file's name). The runners write a
     Core AI bundle's own main.hash there; the rest is in OLD_FILES, with the file that says it."""
-    if str(record.get("runtime")).startswith("core-ai"):
+    if core_ai(record):
         try:
             text = Path(folder, "session_provenance.txt").read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -147,7 +154,8 @@ def model_file(record, folder=None):
 
 def session_folder(path):
     """The session a record's file belongs to: the nearest folder above it that has the session's own notes."""
-    return next((str(d) for d in list(Path(path).parents)[:3] if (d / "session_provenance.txt").is_file()), None)
+    return next((str(d) for d in list(Path(path).parents)[:3]
+                 if any((d / name).is_file() for name in ("session_provenance.txt", "NOTES.md"))), None)
 
 
 def read(record, path=None):
@@ -161,10 +169,12 @@ def read(record, path=None):
 
 # ------------------------------------------------------------------------------------------------ new records
 
-def here(record):
+def here(record, session=None):
     """(the sha256 of the file a Mac run has just read, who says so), from the place the program looks first (HFDownloader):
     the folder under Documents/models, then the Hub cache at the commit the record names. A cache names a file by its
-    sha256; any other file is read."""
+    sha256; any other file is read. A Core AI bundle is named by its own main.hash, which the runner wrote into `session`."""
+    if core_ai(record):
+        return said_by_session(record, session)[0] if session else None, "bundle"
     model = record.get("model") or {}
     repo, name, revision = str(model.get("hfRepoId") or ""), file_name(record), str(record.get("modelRevision") or "")
     mlx = family(record) == "mlx-swift"
@@ -206,9 +216,11 @@ def ask_hub(repo, name, revision):
     return sha if measured_files.is_sha256(sha) else None
 
 
-def on_the_hub(record):
+def on_the_hub(record, session=None):
     """(the sha256 of the file an iPhone run read, who says so): a list of ours, this computer's Hub cache or the Hub itself
-    has it for the commit the record names."""
+    has it for the commit the record names. A Core AI bundle as in here()."""
+    if core_ai(record):
+        return here(record, session)
     file, name = model_file(record), file_name(record)
     if not file.sha256 and file.repo and file.revision:
         folder = os.path.join(measured_files.repo_dir(file.repo), "snapshots", file.revision)
@@ -218,23 +230,25 @@ def on_the_hub(record):
 
 
 def asks(record):
-    """Whether the conditions below are asked of a record: the app's three engines on the tasks whose speeds are compared."""
-    return is_app(record) and family(record) in FAMILIES and TASKS.match(str(record.get("task") or "")) is not None
+    """Whether the conditions below are asked of a record: the app's four engines on the tasks whose speeds are compared."""
+    return is_app(record) and (family(record) in FAMILIES or core_ai(record)) and TASKS.match(str(record.get("task") or "")) is not None
 
 
 def fill(record, run=None, runs=None, sha256=None, sha_source=None):
     """Adds to a new record of the app what it lacks of its conditions. `run`: which run of its launch it is, for a task
     whose record does not say. `sha256`: of the file it read, `sha_source` who read it: "host" = the bytes on this
-    computer, "commit" = the commit the record names."""
+    computer, "commit" = the commit the record names, "bundle" = the main.hash inside a Core AI bundle."""
     if not asks(record):
         return record
     provenance = record["provenance"] = {**(record.get("provenance") or {}), "runnerForm": RUNNER_FORM}
     conditions = record.setdefault("conditions", {}) or {}
+    if core_ai(record) and isinstance(conditions.get("trial"), int):    # its benchmark counts from 0, the warm-up trial
+        run, runs = conditions["trial"] + 1, None
     if run and "run" not in conditions:
         conditions.update({"run": run, "runs": runs} if runs else {"run": run})
     if (count := threads(record)[0]):
         conditions["threads"] = count
-    if sha256 and not record["model"].get("sha256"):
+    if sha256 and record["model"].get("sha256") in (None, sha256):
         record["model"]["sha256"], provenance["modelShaSource"] = sha256, sha_source
     record["conditions"] = conditions
     if not conditions:
@@ -260,6 +274,27 @@ def fill_in_order(records, sha_of, runs=None):
 def new_form(record):
     """Whether a runner that adds the conditions wrote it. An older record is not refused for what it lacks."""
     return (record.get("provenance") or {}).get("runnerForm", 1) >= RUNNER_FORM
+
+
+def bundle_on_phone(model_id, device, app):
+    """The line of session_provenance.txt that says which Core AI bundle lies on an iPhone, read from the phone: the main
+    asset its metadata.json names, and the hash that asset carries."""
+    source = Path(measured_files.ROOT, "ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift").read_text(encoding="utf-8")
+    known = re.search(rf'case "{re.escape(model_id)}":\s*return \("([^"]+)"', source)
+    if not known:
+        raise ValueError(f"{model_id} has no bundle folder in CoreAIRuntime.swift")
+    folder = f"Documents/CoreAIModels/{known[1]}"
+    with tempfile.TemporaryDirectory() as temp:
+        def pull(name):
+            to = Path(temp, os.path.basename(name))
+            ran = subprocess.run(["xcrun", "devicectl", "device", "copy", "from", "--device", device, "--domain-type", "appDataContainer",
+                                  "--domain-identifier", app, "--source", f"{folder}/{name}", "--destination", str(to)],
+                                 capture_output=True, text=True, timeout=120)
+            if ran.returncode or not to.is_file():
+                raise ValueError(f"{folder}/{name} was not read from the phone: {(ran.stderr or ran.stdout).strip()[-200:]}")
+            return to.read_bytes()
+        asset = json.loads(pull("metadata.json"))["assets"]["main"]
+        return f"core-ai bundle {model_id}: phone {folder} main={asset} main.hash={pull(asset + '/main.hash').hex()}"
 
 
 def missing(record):
@@ -292,7 +327,7 @@ def fill_launch(output, offset=0, runs=None):
                 raise
     if not records:
         return
-    fill_in_order(list(records.values()), here, runs)
+    fill_in_order(list(records.values()), lambda record: here(record, output.parent), runs)
     for i, record in records.items():
         lines[i] = json.dumps(record, ensure_ascii=False).encode() + b"\n"
     mode = output.stat().st_mode & 0o777
@@ -314,7 +349,7 @@ def fill_folder(folder):
             cells.setdefault(key, []).append((str(record.get("timestamp") or ""), str(path), record, json.dumps(record)))
     for cell in cells.values():
         cell.sort(key=lambda r: r[:2])
-        fill_in_order([record for _, _, record, _ in cell], on_the_hub)
+        fill_in_order([record for _, _, record, _ in cell], lambda record: on_the_hub(record, folder.parent))
         for _, path, record, before in cell:
             if json.dumps(record) != before:
                 with atomic_write(path, "w", encoding="utf-8") as fh:
@@ -329,10 +364,18 @@ def main(argv=None):
     launch.add_argument("--offset", type=int, default=0)
     launch.add_argument("--runs", type=int)
     sub.add_parser("folder").add_argument("folder", type=Path)
+    bundle = sub.add_parser("bundle")
+    for name in ("model_id", "device", "app"):
+        bundle.add_argument(name)
     args = ap.parse_args(argv)
     try:
-        fill_launch(args.output, args.offset, args.runs) if args.command == "launch" else fill_folder(args.folder)
-    except (OSError, ValueError) as exc:
+        if args.command == "launch":
+            fill_launch(args.output, args.offset, args.runs)
+        elif args.command == "folder":
+            fill_folder(args.folder)
+        else:
+            print(bundle_on_phone(args.model_id, args.device, args.app))
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"record_conditions: {exc}", file=sys.stderr)
         return 1
     return 0

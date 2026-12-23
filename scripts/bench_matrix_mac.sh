@@ -595,6 +595,7 @@ native_import(){ # the Core AI native cell's console lines -> schema-v1 records 
     --like "$like" --launch-times "$(paste -sd, "$times")" --device "$dev" \
     --instrument "core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via yardstick --coreai-native-benchmark" \
     2>> "$OUT/native_import.log" || rc=$?
+  python3 "$REPO/scripts/record_conditions.py" folder "$OUT/app-path-native" 2>> "$OUT/native_import.log" || rc=$?
   if [ "$rc" = 0 ]; then
     echo "NATIVE_IMPORTED ${slug}.jsonl -> app-path-native/ (--like $(basename "$like"))"
     # an earlier round's or launch's pending line for this cell no longer holds
