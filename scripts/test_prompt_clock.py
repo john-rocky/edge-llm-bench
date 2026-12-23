@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """One clock for the prompt speed (scripts/prompt_clock.py), and the orders the leaderboard's rule reads from it. No phone, no
 model (CI: leaderboard-check)."""
+import functools
 import math
 import pathlib
 import sys
@@ -41,6 +42,11 @@ class PromptClock(unittest.TestCase):
                              lambda: prompt_clock.FirstSteps(self.records, board.pass_state, board.logical_model))
         steps.start()
         self.addCleanup(steps.stop)
+        # the made-up rows name no record: their replies count as read, and as answers (as in test_same_state.py)
+        read = board._reply_starts.__wrapped__
+        starts = patch.object(board, "_reply_starts", functools.cache(lambda records: read(records) if any(s for s, _ in records) else {"answer"}))
+        starts.start()
+        self.addCleanup(starts.stop)
 
     def judged(self, plat, one, other, task=NATIVE):
         got = board.order(plat, task, one, other, "prefill_tps")

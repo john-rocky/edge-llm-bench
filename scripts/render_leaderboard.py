@@ -890,12 +890,12 @@ def thinking_note(a):
 
 def _hidden_tag_ms(plat, task, one, beside, metric):
     """How many ms earlier than its first text a side's first token may have come, because the engine keeps the tag of the thought back and
-    the side `beside` it does not. The test app (Mac, iPhone) times the first text."""
+    the side `beside` it does not. A side whose replies cannot be read may be one that does. The test app (Mac, iPhone) times the first text."""
     if metric != "ttft_ms" or plat not in ("mac", "ios") or task.startswith(PROTOCOL_TASK_PREFIX) or not beside:
         return 0
     mine, its = (_reply_starts(tuple(x[1]["records"])) for x in (one, beside))
     speed = one[1]["warm" if _reads_warm(plat, task, one[1]) else "cold_median"]
-    return TAG_STEPS * 1000 / speed if speed and "thought" in mine and "thought" not in its else 0
+    return TAG_STEPS * 1000 / speed if speed and ("thought" in mine or not mine) and "thought" not in its else 0
 
 
 def _other_replies(task, a, b):
@@ -1113,8 +1113,11 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2):
     light, heavy = sorted(metric == "decode_tps" and _bits_a_step(one[1], other[1]) or (1, 1), key=lambda v: v or 0)
     weight = [f"the heavier file reads {100 * (heavy / light - 1):.1f} % more bits per step ({heavy:.2f} against {light:.2f})"
               ] if light and heavy / light > 1.0005 else []
-    weight += [f"one engine keeps the tag of the thought back: its first token may have come {ms:.0f} ms before its first text"
-               for ms in (_hidden_tag_ms(plat, task, x, y, metric) for x, y in ((one, other), (other, one))) if ms]
+    for x, y in ((one, other), (other, one)):
+        if ms := _hidden_tag_ms(plat, task, x, y, metric):
+            weight.append(("one engine keeps the tag of the thought back" if _reply_starts(tuple(x[1]["records"])) else
+                           f"no reply of {x[0]} could be read, and that engine may keep the tag of a thought back")
+                          + f": its first token may have come {ms:.0f} ms before its first text")
     return reasons + ([w for q in asked for w in q.get("words", [])] + weight
                       + _whys([("not timed in the same state", *states)] if states[0] != states[1] and not reasons else [])
                       if could else [])

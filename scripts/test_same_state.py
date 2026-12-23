@@ -6,6 +6,7 @@ had done before the counted pass, from the summary row to the mark on the leader
 """
 import csv
 import datetime
+import functools
 import json
 import math
 import os
@@ -62,6 +63,11 @@ def cell(plat, arm, values, task=SHORT, cold=None, metric="decode_tps", minutes=
 class SameState(unittest.TestCase):
     def setUp(self):
         warnings.simplefilter("ignore", ResourceWarning)
+        # most made-up rows name no record: their replies count as read, and as answers
+        read = board._reply_starts.__wrapped__
+        starts = patch.object(board, "_reply_starts", functools.cache(lambda records: read(records) if any(s for s, _ in records) else {"answer"}))
+        starts.start()
+        self.addCleanup(starts.stop)
 
     def test_state_of_a_row(self):
         for plat, runtime, task, cold, want in (
@@ -1061,6 +1067,19 @@ class SameState(unittest.TestCase):
                     got = board.order("mac", LONG, one, other, "ttft_ms")
                     self.assertEqual(got and got[0], want, (ours, theirs, ms))
                     self.assertEqual(board.not_ranked("mac", LONG, one, other, "ttft_ms"), [words] if want is None else [], (ours, theirs, ms))
+            # no reply on record is not known: that engine may be the one that keeps the tag back
+            def unread(arm, ms):
+                arm = side(arm, ms, "", metric="ttft_ms")
+                pathlib.Path(board.ROOT, arm[0] + ".json").write_text(json.dumps({"runtime": arm[0], "provenance": {}}))
+                board._raw_file.cache_clear(), board._reply_starts.cache_clear()
+                return arm
+            words = "no reply of litert-lm could be read, and that engine may keep the tag of a thought back: its first token may have come 80 ms before its first text"
+            for theirs, ms, ahead in (("tag", 475, None), ("answer", 475, None), ("tag", 505, 1), ("thought", 475, 1), ("tag", 380, 0)):
+                other = side("mlx-swift", 400, starts[theirs][0], metric="ttft_ms")
+                pair = unread("litert-lm", ms), other
+                got = board.order("mac", LONG, *pair, "ttft_ms")
+                self.assertEqual(got and got[0], ahead, (theirs, ms))
+                self.assertEqual(board.not_ranked("mac", LONG, *pair, "ttft_ms"), [words] if ahead is None else [], (theirs, ms))
             # the other platforms' engines time the token themselves
             pair = side("litert-lm-gpu", 475, starts["thought"][0], "windows", metric="ttft_ms"), side("llama.cpp-gpu", 400, starts["tag"][0], "windows", metric="ttft_ms")
             self.assertEqual(board._hidden_tag_ms("windows", LONG, *pair, "ttft_ms"), 0)

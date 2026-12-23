@@ -677,7 +677,8 @@ between them.
   (`beside_mark`), also where it stands alone.
 - A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. The row says it
   (`thinking_note`). In the test app (Mac, iPhone) the time to the first token is that of the first text. Where one engine keeps the tag
-  of the thought back and the other does not, its first token may have come up to four steps earlier, and an order has to hold after that.
+  of the thought back and the other does not, its first token may have come up to four steps earlier, and an order has to hold after that. A side of which no reply can be read (none is
+  stored, or this copy of the repository lacks the records) counts as one that may keep the tag back.
 - A reply that goes round in circles is other work than one that does not: the number stays, and where one side's reply does it
   and the other's does not there is no order. What going round in circles means is said once, in §12
   (`stored_reply.repeats`): the same measure for every engine, over the whole stored reply. Where no whole reply is stored, nobody can say.
