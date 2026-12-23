@@ -116,9 +116,9 @@
       "v0.21.0": {
         "standard": {
           "archives": [
-            "20261219-yardstick-ios-724fee638ec9-litert_llamacpp_mlx-2c33b90504ad.tar.gz"
+            "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz"
           ],
-          "tag": "ios-yardstick-20261219-724fee63"
+          "tag": "ios-yardstick-20261223-386d859f"
         }
       }
     },
@@ -151,14 +151,154 @@
       "v0.21.0": {
         "standard": {
           "archives": [
-            "20261219-yardstick-724fee638ec9-llama_b12986-v0.21.0-3712ed033fdd.tar.gz"
+            "20261223-yardstick-386d859f1b86-llama_b13368-v0.21.0-9608ab710165.tar.gz"
           ],
-          "tag": "macos-yardstick-20261219-724fee63"
+          "tag": "macos-yardstick-20261223-386d859f"
         }
       }
     }
   },
   "releases": [
+    {
+      "archives": [
+        {
+          "bytes": 34612591,
+          "default": true,
+          "gpu": null,
+          "litert_lm_library_version": "v0.21.0",
+          "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+          "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38",
+          "variant": "official"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 34612591,
+          "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz",
+          "sha256": "8e63fe9bf7c0c7638ff7428e39593ad7fee818f20a617c8bde0bcf5ace8e6d38"
+        },
+        {
+          "bytes": 142,
+          "name": "20261223-yardstick-ios-386d859f1b86-litert_llamacpp_mlx-4292bffea7ef.tar.gz.sha256",
+          "sha256": "32d81cdd019a191c650ba0ee992829fc9cf61e77eef5a0f3ba1ddf981f54d6ae"
+        },
+        {
+          "bytes": 1973045,
+          "name": "LICENSES-ios-386d859f.txt",
+          "sha256": "0698df20e85529008399e6b0900e05f0837c716714b48c47914c6247457a0ec0"
+        },
+        {
+          "bytes": 1104,
+          "name": "release.json",
+          "sha256": "960ffd748885489081477b7dba6def8de0a092f4d82e2267c930517f974fea9c"
+        }
+      ],
+      "build_source": {
+        "commit": "386d859f1b86cb6f3316d14bd1c6c96ab2f5d954",
+        "repo": "https://github.com/john-rocky/edge-llm-bench"
+      },
+      "built": "2026-12-23",
+      "checked_on": [
+        {
+          "date": "2026-12-23",
+          "device": "iPhone 18 Pro",
+          "os": "iOS 27.2"
+        }
+      ],
+      "engines": {
+        "litert-lm": {
+          "commit": "a38b9962f8f24a65b23d2d870770e43d7da2c8f6",
+          "version": "v0.21.0"
+        },
+        "llama.cpp": {
+          "version": "b13368"
+        },
+        "mlx-swift": {
+          "commit": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+          "version": "0.33.0"
+        },
+        "mlx-swift-lm": {
+          "commit": "ca661dc6885f8603e911746838b60d312439a368"
+        }
+      },
+      "platform": "ios-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-23T22:57:54Z",
+      "source": "manifest",
+      "tag": "ios-yardstick-20261223-386d859f"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 72472721,
+          "coreai_models_commit": "bd3c539540c1f9aa96675079b38810f51845653c",
+          "default": true,
+          "gpu": "webgpu",
+          "litert_lm_library_version": "v0.21.0",
+          "name": "20261223-yardstick-386d859f1b86-llama_b13368-v0.21.0-9608ab710165.tar.gz",
+          "sha256": "c57c97c832f0b9c26551968f4903df02b97eaf6359528b7a419b469380ec20b1",
+          "variant": "official"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 72472721,
+          "name": "20261223-yardstick-386d859f1b86-llama_b13368-v0.21.0-9608ab710165.tar.gz",
+          "sha256": "c57c97c832f0b9c26551968f4903df02b97eaf6359528b7a419b469380ec20b1"
+        },
+        {
+          "bytes": 139,
+          "name": "20261223-yardstick-386d859f1b86-llama_b13368-v0.21.0-9608ab710165.tar.gz.sha256",
+          "sha256": "254ce9ae8882498d2ea57df08cd119bc7801f6db39f94093bafb7385f5465c4e"
+        },
+        {
+          "bytes": 2012752,
+          "name": "LICENSES-386d859f.txt",
+          "sha256": "a7b85be4504549e0ddc32c6bbf0a4bff21b1f431cc9e7d55ab79c8b3372615d9"
+        },
+        {
+          "bytes": 1235,
+          "name": "release.json",
+          "sha256": "6a90077b9ef435577f310ff3a4f6e0ec9478cb2afe36230d1b1ee6895b1a6fb1"
+        }
+      ],
+      "build_source": {
+        "commit": "386d859f1b86cb6f3316d14bd1c6c96ab2f5d954",
+        "repo": "https://github.com/john-rocky/edge-llm-bench"
+      },
+      "built": "2026-12-23",
+      "checked_on": [
+        {
+          "date": "2026-12-23",
+          "device": "Apple M4 Max",
+          "os": "macOS 27.0"
+        }
+      ],
+      "engines": {
+        "coreai-models": {
+          "commit": "bd3c539540c1f9aa96675079b38810f51845653c"
+        },
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.21.0"
+        },
+        "llama.cpp": {
+          "version": "b13368"
+        },
+        "mlx-swift": {
+          "commit": "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574",
+          "version": "0.33.0"
+        },
+        "mlx-swift-lm": {
+          "commit": "ca661dc6885f8603e911746838b60d312439a368"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-23T22:53:53Z",
+      "source": "manifest",
+      "tag": "macos-yardstick-20261223-386d859f"
+    },
     {
       "archives": [
         {
@@ -653,6 +793,11 @@
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
         },
         {
+          "bytes": 3143238,
+          "name": "THIRD_PARTY_LICENSES.txt",
+          "sha256": "ddd13545231388d6c10d871508a926fb535760a37a636dfa41f522c780106ace"
+        },
+        {
           "bytes": 38406056,
           "name": "litert-lm-v0.21.0-android-arm64.tar.gz",
           "sha256": "2a3730cf0988080e3c4a2be07796cbb5d34e61f51922a7b0dba9cc6330fc98dc"
@@ -698,6 +843,11 @@
           "bytes": 11357,
           "name": "LICENSE-LiteRT-LM.txt",
           "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 3143238,
+          "name": "THIRD_PARTY_LICENSES.txt",
+          "sha256": "ddd13545231388d6c10d871508a926fb535760a37a636dfa41f522c780106ace"
         },
         {
           "bytes": 36041831,
