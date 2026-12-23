@@ -59,6 +59,9 @@ def engine(cmd):
             test["avg_ts"] = reply if test["n_gen"] else prompt
             test["samples_ts"] = [test["avg_ts"]] * len(test["samples_ts"])
         text = text[:at] + json.dumps(tests, indent=2) + text[text.rindex("]") + 1:]
+    if "/llama-" in cmd:        # what the sampler finds in the running program: its CPU part, from the build's own folder
+        part = f"CPUPART {DEV}/engines/{label}/lib/libggml-cpu-android_armv9.2_2.so \\n"
+        text = text.replace("===ENGINE_OUTPUT===", part + "===ENGINE_OUTPUT===", 1)
     if label in read("broken", []):
         text, code = "Segmentation fault\\nEXIT_CODE=139\\n", 0
     sys.stdout.write(text)
