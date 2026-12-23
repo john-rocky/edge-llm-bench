@@ -1802,6 +1802,35 @@ class WeekTest(unittest.TestCase):
                           for job in doc["jobs"]], [(["", "own-m"], {"3"}, "complete"), (["", "v0.22", "own-m"], {"2"}, "complete")])
         self.assertEqual([(release.options(r["row"])["beside"], r["reason"][:14]) for r in doc["rows_without_number"]], [("v0.22.0", "over the limit")])
 
+    def test_the_table_of_the_dry_run_adds_up_to_its_sum(self):
+        """The columns hold what the limit leaves: a job without its new version has the smaller amount, and one that falls has none, but its
+        line says what it would cost."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.write_list([row.replace("runs=1 cooldown=0", "runs=2 cooldown=300") for row in (LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(GPU, "tiny") + " turns=gpu")])
+
+        def table(limit, code=0):
+            self.settings(devices=["m1q-36"], dollars_per_week=limit)
+            got, text, most, cost = self.dry()
+            self.assertEqual(got, code, text)
+            minutes, dollars = re.search(r"(?m)^about (\d+) minutes, (\S+) dollars", text).groups()
+            rows = re.findall(r"(?m)^  m1q-36-\S+ +\d+ +(\S+) ", text)
+            self.assertAlmostEqual(sum(map(float, rows)), float(minutes), delta=0.61)
+            self.assertAlmostEqual(sum(cost.values()), float(dollars), delta=0.0151)
+            return text, most, cost
+        _, alone, old = table(30)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        text, most, cost = table(30)
+        self.assertEqual((len(cost), "over the limit" in text, "new version" in text), (2, False, False), text)
+        text, _, fell = table(round(cost["m1q-36-cpu"] + most["m1q-36-gpu"] - 0.02, 2))
+        self.assertEqual(fell, {"m1q-36-cpu": cost["m1q-36-cpu"], "m1q-36-gpu": old["m1q-36-gpu"]}, text)
+        self.assertRegex(text, r"(?m)^  m1q-36-cpu +2 .* Tiny$")
+        self.assertRegex(text, r"(?m)^  m1q-36-gpu +1 .* Tiny, without the new version$")
+        text, _, left = table(round(old["m1q-36-cpu"] + alone["m1q-36-gpu"] - 0.02, 2))
+        self.assertEqual(left, {"m1q-36-cpu": old["m1q-36-cpu"]}, text)
+        self.assertRegex(text, rf"(?m)^  m1q-36-gpu +- +- +- +-  Tiny, over the limit \({cost['m1q-36-gpu']:.2f} dollars, {most['m1q-36-gpu']:.2f} at most\)$")
+        self.assertIn("\nover the limit, not measured: m1q-36-gpu\n", text)
+
     def test_what_fell_and_what_was_not_had_stand_in_one_line(self):
         """The limit takes a model from a build of one's own, and the new release is published with one of its two archives: the last line says both,
         each once."""

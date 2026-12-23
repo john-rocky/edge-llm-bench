@@ -866,7 +866,8 @@ def other_way(s, scratch, paid, over):
 
 
 def show(s, log, first):
-    """The plan of every device with its minutes and dollars, and where the limit cuts it."""
+    """The plan of every device with its minutes and dollars, and where the limit cuts it. The tables come after the last plan, for only then it is
+    known which jobs the limit leaves out: those have no minutes and dollars in their columns, so the columns add up to the sum below."""
     check_lists({**s, "devices": [first] if first else s["devices"]}, bool(first))
     with tempfile.TemporaryDirectory() as scratch:
         week = outside_a_run(s, log, Folder(scratch), [first] if first else s["devices"], "first" if first else "week", True)
@@ -877,22 +878,34 @@ def show(s, log, first):
             try:
                 driver = week.driver(device)
             except ImportError:
-                print(f"\n{device}: this version has no driver for it")
                 continue
             ctx = Context(week, device)
             planned = plans[device] = driver.plan(ctx)
             lists[ctx.settings["lists"][device]] = settings.kind_of(device)
             lost += planned.get("lost") or []
-            free = not settings.in_cloud(device)
-            if not free:
+            if settings.in_cloud(device):
                 paid[device] = planned["parts"]
+        jobs = in_order(paid)
+        forms, minutes = within_the_limit(week, paid) if week.cloud else ([], 0)
+        form_of = {job["name"]: form for job, form in zip(jobs, forms)}
+        for device in week.claim["devices"]:
+            if device not in plans:
+                print(f"\n{device}: this version has no driver for it")
+                continue
+            planned, free = plans[device], not settings.in_cloud(device)
             print(f"\n{device}  {planned.get('device_name', '')}\n  {'job':<44} {'rows':>4} {'minutes':>8}"
                   + ("" if free else f" {'dollars':>8} {'at most':>8}") + "  model")
             for part in planned["parts"]:
                 words = part["rows"][0].split()
                 model = model_name("/".join([words[2], *(w[len("file="):] for w in words if w.startswith("file="))]))
-                print(f"  {part['name']:<44} {len(part['rows']):>4} {part['minutes']:>8.1f}" + (
-                    "" if free else f" {part['minutes'] * week.cloud.price:>8.2f} {week.cloud.most(part):>8.2f}") + f"  {model}")
+                form = part if free else form_of[part["name"]]      # what the limit leaves of the job
+                if not form:
+                    print(f"  {part['name']:<44} {'-':>4} {'-':>8} {'-':>8} {'-':>8}  {model}, over the limit "
+                          f"({part['minutes'] * week.cloud.price:.2f} dollars, {week.cloud.most(part):.2f} at most)")
+                    continue
+                print(f"  {part['name']:<44} {len(form['rows']):>4} {form['minutes']:>8.1f}" + (
+                    "" if free else f" {form['minutes'] * week.cloud.price:>8.2f} {week.cloud.most(form):>8.2f}")
+                    + f"  {model}" + ", without the new version" * (form is not part))
             if planned["list"].get("later"):
                 print(f"  not in this week, further down in the list: {', '.join(planned['list']['later'])}")
             if models := planned["list"].get("over_limit"):
@@ -909,8 +922,7 @@ def show(s, log, first):
                     [*rows[0][1:4], *(w for w in rows[0] if w.startswith(("backend=", "beside=")))])
                 print(f"  left out: {what}: {why}")
         if week.cloud:
-            jobs, limit = in_order(paid), week.cloud.limit
-            forms, minutes = within_the_limit(week, paid)
+            limit = week.cloud.limit
             print(f"\nabout {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars at {week.cloud.price:g} a minute, "
                   f"limit {limit:g}; nothing was billed")
             if not first and (line := other_way(s, scratch, paid, [name for name, _ in over])):
