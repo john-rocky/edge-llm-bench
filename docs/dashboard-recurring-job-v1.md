@@ -2140,3 +2140,97 @@ evening check takes them. What cannot be told is `null`.
 **A week.** The iPhone makes one part a morning, so its six parts take six of the seven
 mornings. With one lost morning a week every part still comes every week. With two, the
 part that is missed comes first in the next week (§16).
+
+## 19. The hours by day (2026-12-24)
+
+The nights of a week can be too short for every list of a phone: a list that finds
+no room is measured a week later, and a new release waits for the next free night.
+By day the phones belong to the other programs of this computer. This section lets
+the job measure by day without taking anything from them. **It is off** until this
+computer names the hours.
+
+**The switch.** `ops/local-paths.json` (this computer's own, not in the
+repository) has the key `phone_day_hours`, the path of a JSON file outside the
+repository. Who else uses a phone, and when, is this computer's own and stays
+there:
+
+```json
+{"pixel8a": [{"days": ["sat", "sun"], "at": ["09:00", "12:00"],
+              "until": "20:00", "wait_minutes": 10}]}
+```
+
+- `at`: when a firing looks at the phone. `until`: when the phone is free again
+  at the latest. `wait_minutes` (0 to 10): how long another program may be made
+  to wait for the end of a list.
+- Only an Android phone with a firing of its own and a hold can have such hours. A
+  start before the phone's `release_by`, or an `until` less than 30 minutes before
+  the evening step, is refused (`dashboard_job.day_hours`).
+- The file is read again at every look. A phone taken out of it, or the file
+  deleted, ends a sitting that is running within half a minute, and no
+  later one starts. A file that cannot be read does the same and leaves a CONFIG
+  line; the nights and the evening's sends for them do not read it.
+
+**The firing.** `scripts/dashboard_plists.py` renders one more plist for each
+phone in that file: label `com.edge-llm-bench.dashboard-v1.<key>.day`, on its
+weekdays at its times, `./bench dashboard-job auto --only <key> --by-day`.
+It is installed by hand, as in §12; `--dry-run` shows what it would do.
+One firing makes one sitting at most:
+
+- It begins only when the phone is free and nobody stands in its line. It takes
+  the hold directly and never waits in the line. Otherwise it ends, and the next
+  time of the day looks again.
+- It runs the week's next lists in the nights' order: the lists with a newer
+  release's lines first, then what the week still lacks. Retakes stay with the
+  nights. The admission rules are those of any sitting.
+- It runs the commit that the last evening step left in the checkout and moves
+  nothing: a newer one can name a side build that only the evening step sends.
+- `until` is the sitting's `release_by` (§11), whatever the phone's own says: a
+  list that would end after it is not started, and one that still runs then is
+  stopped.
+- It sends no model file (the no-send window covers its hours) and cleans up
+  nothing on the phone; the next night does. The next night's firing also posts
+  what was measured (§14, the note of a post still to come): a post waits for this
+  computer's measurement window, by day for hours, and launchd starts no later
+  firing of the day while one waits.
+
+**When somebody comes.** While a run is on the phone, the job looks every 30
+seconds (`DayTurn`, asked where the hold is read again anyway). It gives the
+phone back at once, the run stopped as when a hold is lost (§13), when
+
+- another program waits in the phone's line, unless the list under way is
+  through within `wait_minutes`, counted from the time the program was first seen
+  there. The time left is the release estimate's (§10); an unknown one counts as
+  too long, and so does the anchor phase, which is worth nothing by itself. One
+  look that finds nobody does not start the count anew, two in a row do;
+- adb does not list the phone in two looks in a row (it was taken off its cable or
+  out of the network);
+- the hours are over, or were taken out of the file;
+- the look itself fails.
+
+None of these looks asks the phone itself anything, since it is being measured. A
+touch on its screen is therefore not noticed, nor is a program that wants the
+phone and does not stand in its line. Between two lists the phone goes back to
+anyone who waits (§13), and the rest is left for a later firing.
+
+**What it leaves behind.** A list that was stopped has its session marked `LOST`:
+it is neither admitted nor posted, and its file stays to run this week. Lists that
+were through before stand. Every firing writes one ledger line that
+begins with "by day:". One that measured nothing says NOTHING and why, and is no
+failure. The phone may still be warm when it goes back.
+
+**What others waited.** The ledger line of a sitting also says for how many minutes
+another program waited in the phone's line while the sitting had it ("another
+program waited 2, 9 min for the phone", one number each time), never which one.
+A wait counts from the last look without it to the moment the phone goes back,
+rounded up to whole minutes. `./bench dashboard-job auto --day-waits` adds the
+ledger up in one line, the sittings whose first list was stopped included. It only
+reads.
+
+**The evening before.** Nothing is sent by day, so the evening step (§13) also
+sends for the next day's hours. It begins with that only when the night lacks
+nothing more, and gives those lists only the room that all of the night's lists
+still leave free. The log names them ("expected by day on ..."). Their copies are
+not in the night's list of what must stay: a list of the night that needs the room
+takes it.
+
+`scripts/dashboard_job_selftest.py` pins this section ("the hours by day").

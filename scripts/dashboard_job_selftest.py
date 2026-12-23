@@ -657,6 +657,7 @@ def choice_cases(tmp, dj, state):
     """The device choice, admission, the side builds, the lab unit's sitting and the guards of the hosts."""
     bin_dir = os.path.join(tmp, "bin")
     REAL_PGREP = dj.pgrep   # the module's own; later cases replace dj.pgrep with fakes
+    dj.LOCAL_PATHS = os.path.join(tmp, "no-local-paths.json")   # what this computer has set for itself is no part of a case
 
     # the schedule's BENCH_EXTRA_CATALOG is a default a caller's own catalog overrides (2026-12-20)
     mac = {"platform": "mac", "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json", "OTHER": "1"}}
@@ -7483,6 +7484,335 @@ class WeekBench(NightBench):
             Path(self.base, rel, "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST"}))
 
 
+def day_cases(tmp, dj):
+    """The hours by day (§19): when a phone is taken, what makes the sitting give it back, what it leaves alone, and that
+    the nights lose nothing to it. The phone, the clock and the other program are made up; the sitting is the job's own."""
+    print("--- the hours by day: a phone is measured only while nobody else wants it")
+    import dashboard_plists
+    D, delta = datetime.datetime, datetime.timedelta
+    nb, real_sh = NightBench(tmp, dj, "by-day"), dj.sh
+    saturday = next(D(2099, 1, d) for d in range(5, 12) if D(2099, 1, d).weekday() == 5)
+    nine, a_program = saturday.replace(hour=9), "a keeper waits in the phone's line (program A, pid 1, queued now)"
+    paths, file = os.path.join(nb.base, "local-paths.json"), os.path.join(nb.base, "hours.json")
+    weekend = {"days": ["sat", "sun"], "at": ["09:00", "12:00"], "until": "20:00", "wait_minutes": 10}
+    with open(paths, "w") as fh:
+        json.dump({"phone_day_hours": file}, fh)
+
+    def hours(value):
+        with open(file, "w") as fh:
+            json.dump(value, fh)
+    # the anchor phase takes 9 minutes, a and b an hour each, x a quarter of one
+    label = "litert-lm/cpu m/{} short-chat|1".format
+    nb.lengths["launches"] = {label("a1"): [600], label("a2"): [600], label("b1"): [1200], label("x1"): [300]}
+    with open(nb.anchors, encoding="utf-8") as fh:     # one launch (anchor=1) or three
+        nb.lengths["launches"][label("anchor")] = [540 if "anchor=1" in fh.read() else 180]
+
+    def by_day(at=nine, comes=None, goes=None, back=None, where=None, gone=(), slow=1.0, hang=1, during=None, dry=False, on_it=None, window=weekend, **patches):
+        """One firing by day at `at` -> its result. `comes` .. `goes`: another program waits in the phone's line, from
+        `back` on again (`where`: in the line of that name of the phone); `gone`: the times at which adb does not list the phone; `slow`: a launch takes that many times its usual length, the
+        last of a list `hang` times that; `during`: called at every look."""
+        nb.phone = FakePhone()
+        nb.stage(nb.anchors, *(on_it if on_it is not None else (nb.a, nb.b, nb.x)))
+        if window is not None:
+            hours({"nb": [window]})
+        nb.made.clear()
+        nb.ledger.clear()
+        nb.turns, steps, windows, book = [], [], [], os.path.join(nb.base, "a-day.log")
+        owed = os.path.join(nb.base, "nb-post.json")
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(owed)
+        open(book, "w").close()
+
+        def say(line):
+            with open(book, "a") as fh:
+                fh.write(line + "\n")
+
+        def waits(dev):
+            now = nb.clock.at if dev["hold"] == (where or nb.dev["hold"]) else D.min
+            return a_program if comes and comes <= now < (goes or D.max) or back and back <= now else None
+
+        def holds(dev, dry, line=True):
+            if line and waits(dev):
+                raise dj.Busy(waits(dev))
+
+        def note(schedule, key, dev, args, info, hold, dry, deadline=None):
+            return None if dry else dj.hold_eta.HoldNote(
+                hold.path, os.getpid(), dj.planned_sitting(schedule, key, dev, args, info, deadline), book, 0, warn=lambda s: None)
+
+        def run(cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
+            nb.run(cells, platform, camp, env, timeout_s, dry, ddp, watch, hold)
+            if dry:
+                return 0
+            windows.append(env.get("BENCH_NO_SEND_WINDOW"))
+            say(f"[{nb.clock.at:%F %T}] $ gtimeout --kill-after=60 1 bench matrix {cells} --platform android")
+            stage = next(s for s in dj.hold_eta.plan_stages([("matrix", cells, "t")], nb.dev, "nb", nb.lengths))
+            for key, n in stage.owed().items():
+                for i in range(n):
+                    say(f"=== {key[0]} ({nb.clock.at:%T})")
+                    last = hang if i == n - 1 and key[0] == stage.rows[-1][0] and len(windows) > 1 else 1
+                    for _ in range(int(nb.lengths["launches"][key[0] + "|1"][0] * slow * last / dj.WATCH_POLL_S)):
+                        nb.clock.at += delta(seconds=dj.WATCH_POLL_S)
+                        if during:
+                            during(nb.clock.at)
+                        hold.refresh(SimpleNamespace(groups=set))      # as run_on_phone does while the run is on the phone
+            say(f"[{nb.clock.at:%F %T}] bench matrix exit 0")
+            return 0
+        def tool(cmd, **k):
+            return (real_sh if nb.schedule["hold_cli"] in cmd else nb.phone.sh)(cmd, **k)
+        args = argparse.Namespace(only="nb", cells=None, no_retake=False, dry_run=dry, post_page_out=None, part=None,
+                                  no_page_commit=False, suffix=None, started_at=at, release_by=None)
+        with nb.on(at, **{"LOCAL_PATHS": paths, "sh": tool, "line_waiting": waits, "check_holds": holds, "release_estimate": note, "run_matrix": run,
+                          "device_lock_holder": lambda k: None, "android_state": lambda s: None if nb.clock.at in gone else "device",
+                          "android_prune": lambda *a, **k: steps.append("prune"),
+                          "android_reboot_if_stale": lambda *a: steps.append("restart"), "post_sitting": lambda *a, **k: steps.append("post"),
+                          "after_phone": lambda more=False: steps.append("work after the phone"), **patches}):
+            code = dj.day_firing(nb.schedule, args)
+        for d in os.listdir(os.path.join(nb.base, "results", "raw")):
+            shutil.rmtree(os.path.join(nb.base, "results", "raw", d))
+        rows = [(r["verdict"], r["reason"]) for r in nb.ledger]
+        steps += [f"owes {len(o['dirs'])}" for o in (json.load(open(owed)) if os.path.exists(owed) else [])]
+        return SimpleNamespace(code=code, made=list(nb.made), rows=rows, end=f"{nb.clock.at:%H:%M}", steps=steps, windows=windows,
+                               held=os.path.exists(nb.dev["hold"]), said=nb.said.getvalue())
+
+    def only(r, verdict, *words):
+        """One ledger line of this verdict that says all of these words."""
+        return len(r.rows) == 1 and r.rows[0][0] == verdict and all(w in r.rows[0][1] for w in words) and not r.held
+
+    # --- nobody comes: the week's lists in the nights' order, the hold taken directly, nothing sent, nothing cleaned up
+    free = by_day()
+    ok(free.code == 0 and free.made == ["anchors", "a", "b", "x"] and only(free, "OK", "by day: ok") and "waited" not in free.rows[0][1] and free.end == "11:24"
+       and nb.turns == [] and set(free.windows) == {"09:00-20:00"} and nb.phone.pushed == [] and free.steps == ["owes 4"],
+       f"by day: a free phone takes the week's lists in their order under one hold, taken without standing in the line; no "
+       f"model file goes over, nothing is cleaned up, the phone is not restarted, and the post is noted for the next night ({free.made}; {free.rows}; {free.end}; "
+       f"{nb.turns}; {free.windows}; {free.steps})")
+    part = by_day(on_it=(nb.b,))
+    ok(part.made == ["anchors", "b"] and only(part, "OK", "model copies not on the phone in the no-send window: a, x")
+       and nb.phone.pushed == [], f"by day: a list whose files are not on the phone waits for a night, the next one runs ({part.made}; {part.rows})")
+
+    # --- somebody has the phone or waits for it as the firing begins, or it is not there: nothing, and no failure
+    taken = {"waits": by_day(comes=saturday), "comes between": by_day(
+        comes=nine, check_holds=lambda *a, **k: None), "off": by_day(android_state=lambda s: None),
+        "sitting": by_day(device_lock=lambda k: 77)}
+    ok(all(r.made == [] and r.code == 0 and only(r, "NOTHING", "by day: ") and nb.turns == [] for r in taken.values())
+       and "by day: busy: " in taken["waits"].rows[0][1]
+       and all(dj.DAY_WAITS in taken[k].rows[0][1] and "program A" not in taken[k].rows[0][1] for k in ("waits", "comes between")) and "not visible to adb" in taken["off"].rows[0][1]
+       and "pid 77" in taken["sitting"].rows[0][1],
+       f"by day: a phone that somebody holds, waits for or has taken off its cable is left alone; the line of the firing says "
+       f"why, and it is no failure ({ {k: r.rows for k, r in taken.items()} })")
+
+    # --- somebody comes in the middle
+    mid = {k: by_day(comes=nine + delta(minutes=m)) for k, m in (("anchors", 5), ("early", 30), ("late", 60), ("second", 75))}
+    ok(mid["early"].made == ["anchors", "a"] and mid["early"].end == "09:30" and only(mid["early"], "NOTHING", dj.DAY_WAITS, "~39m more", "; another program waited 1 min for the phone")
+       and mid["anchors"].made == ["anchors"] and mid["anchors"].end == "09:05" and only(mid["anchors"], "NOTHING", "an unknown time"),
+       f"by day: somebody comes while a list has more left than the hours allow: it stops at once; in the anchor phase always "
+       f"({ {k: (r.made, r.end, r.rows) for k, r in mid.items()} })")
+    ok(all("program A" not in r.rows[0][1] + r.said for r in mid.values()), "by day: which program waited is written nowhere")
+    ok(mid["late"].made == ["anchors", "a"] and mid["late"].end == "10:09"
+       and only(mid["late"], "OK", "b, x left for a later firing", "; another program waited 10 min for the phone"),
+       f"by day: a list that is through within the wait is finished, and none follows it ({mid['late'].made}; {mid['late'].end}; {mid['late'].rows})")
+    ok(mid["second"].made == ["anchors", "a", "b"] and mid["second"].end == "10:15"
+       and only(mid["second"], "OK", "given back early: b stopped, left for a later sitting"),
+       f"by day: what was measured before the stop stands ({mid['second'].made}; {mid['second'].end}; {mid['second'].rows})")
+    hangs = by_day(comes=nine + delta(minutes=60), hang=6)      # nine minutes of the first list are left, and it goes on for an hour
+    ok(hangs.end == "10:10" and only(hangs, "NOTHING", dj.DAY_WAITS, "~0m more"),
+       f"by day: nobody waits longer than the hours allow, whatever the estimate said ({hangs.end}; {hangs.rows})")
+    left = by_day(comes=nine + delta(minutes=60), goes=nine + delta(minutes=61), back=nine + delta(minutes=120))
+    ok(left.made == ["anchors", "a", "b"] and left.end == "11:09" and only(left, "OK", "x left for a later firing", "waited 2, 10 min for"),
+       f"by day: somebody who leaves the line again costs the sitting nothing, and the wait of the next one is counted anew "
+       f"({left.made}; {left.end}; {left.rows})")
+    blink = by_day(comes=nine + delta(minutes=60), goes=nine + delta(minutes=65), back=nine + delta(minutes=65, seconds=30), hang=6)
+    ok(blink.end == "10:10" and only(blink, "NOTHING", dj.DAY_WAITS, "waited 11 min for"),
+       f"by day: one look that finds nobody does not start the wait anew ({blink.end}; {blink.rows})")
+    alias = os.path.join(nb.base, ".device_hold.other-name")
+    nb.dev["hold_also_check"] = [alias]
+    other = by_day(comes=nine + delta(minutes=30), where=alias)
+    nb.dev["hold_also_check"] = []
+    ok(other.end == "09:30" and only(other, "NOTHING", dj.DAY_WAITS) and not os.path.exists(alias),
+       f"by day: somebody who waits for the phone under its other name counts too ({other.end}; {other.rows})")
+    asked, line = [], []
+    with nb.on(nine, line_waiting=lambda dev: line and a_program, sh=lambda cmd, **k: asked.append(cmd[2]) or real_sh(cmd, **k)):
+        hold = dj.PhoneHold(nb.schedule["hold_cli"], nb.dev["hold"])
+        hold.take(nb.dev, nb.dev["hold"])
+        hold.day = dj.DayTurn(nb.schedule, "nb")
+        nb.clock.at += delta(seconds=20)
+        line.append(1)
+        hold.release()
+    ok(hold.day.waits == [20.0] and asked == ["acquire", "release"],
+       f"by day: somebody who came after the last look is counted as the phone goes back ({hold.day.waits}; {asked})")
+    kept = {}
+    for stop in (dj.Stopped, KeyboardInterrupt, OSError):
+        with nb.on(nine, sh=real_sh):
+            hold = dj.PhoneHold(nb.schedule["hold_cli"], nb.dev["hold"])
+            hold.take(nb.dev, nb.dev["hold"])
+            hold.day = dj.DayTurn(nb.schedule, "nb")
+            with mock.patch.object(dj, "line_waiting", side_effect=stop("now")), contextlib.suppress(dj.Stopped, KeyboardInterrupt):
+                hold.release()
+        kept[stop.__name__] = os.path.exists(nb.dev["hold"])
+    ok(not any(kept.values()), f"by day: a stop or an error while the wait is counted leaves no hold behind ({kept})")
+
+    def blind(serial):
+        if nb.clock.at >= nine + delta(minutes=30):
+            raise RuntimeError("made up")
+        return "device"
+    unseen = by_day(android_state=blind)
+    ok(unseen.end == "09:30" and unseen.code == 0 and only(unseen, "NOTHING", "it cannot be seen whether another program waits (RuntimeError)"),
+       f"by day: when the look itself fails, the phone goes back and the firing says so ({unseen.end}; {unseen.rows})")
+    asks = []
+    for flag in ("--day-waits", "--only pixel8a --by-day", "--only pixel8a"):
+        with mock.patch.multiple(dj, FROM_COMMAND_LINE=True, begin_on_main=lambda: asks.append(flag) or sys.exit(0), day_waits=lambda: "",
+                                 day_firing=lambda schedule, args: asks.append(f"runs {args.only}") or 0, use_adb_server=lambda *a, **k: None), \
+                mock.patch.object(sys, "argv", ["x", "auto", *flag.split()]), contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(SystemExit):
+            dj.main()
+    ok(asks == ["runs pixel8a", "--only pixel8a"], f"by day: neither the question about the waits nor a firing by day moves the checkout, a night's does ({asks})")
+    with tempfile.TemporaryDirectory(dir=nb.base) as logs, nb.on(nine, LOG_DIR=logs):
+        none = dj.day_waits()
+        with open(os.path.join(logs, "ledger.tsv"), "w") as fh:
+            fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n" + "".join(
+                f"2099-01-{day} 09:00:00\t2099-01-{day} 10:00:00\t{key}\t{camp}\tOK\t{why}\t0\t60\t1\n" for day, key, camp, why in (
+                    ("08", "nb", "c0", "ok; another program waited 9 min for the phone"),
+                    ("10", "nb", "c1", "by day: ok; another program waited 2, 10 min for the phone; more"), ("11", "nb", "c2", "by day: ok"),
+                    ("11", "nb", "", "by day: busy: held"), ("11", "other", "c3", "by day: ok"),
+                    ("11", "other", "", "by day: busy: the phone was given back early; another program waited 1 min for the phone"))))
+        some = dj.day_waits()
+    ok(none == "by day: no sitting yet" and some == "by day since 2099-01-10: nb 2 sittings, another program waited 2 times (2, 10 min); "
+       "other 2 sittings, another program waited 1 time (1 min); longest wait 10 min, all together 13 min",
+       f"by day: one line says how long others waited, those too for whom the first list was stopped ({none}; {some})")
+    zero = by_day(comes=nine + delta(minutes=68), window=dict(weekend, wait_minutes=0))
+    ok(zero.end == "10:08" and only(zero, "NOTHING"), f"by day: with a wait of 0 minutes every list stops at once ({zero.end}; {zero.rows})")
+
+    # --- the phone is pulled off its cable: two looks without it
+    looks = [nine + delta(minutes=30, seconds=30 * i) for i in range(3)]
+    pulled = {n: by_day(gone=looks[:n]) for n in (1, 2)}
+    apart = by_day(gone=looks[::2])
+    ok(pulled[1].made == apart.made == free.made and pulled[2].made == ["anchors", "a"] and pulled[2].end == "09:30"
+       and only(pulled[2], "NOTHING", "adb no longer lists nb"),
+       f"by day: a phone that adb misses twice in a row ends the sitting, one short gap of a wireless link does not "
+       f"({ {n: (r.made, r.end, r.rows) for n, r in pulled.items()} }; {apart.made})")
+
+    # --- the end of the hours, well before the evening step
+    short = by_day(window=dict(weekend, at=["09:00"], until="11:00"))
+    over = by_day(window=dict(weekend, at=["09:00"], until="10:30"), slow=1.5)
+    ok(short.made == ["anchors", "a", "x"] and short.end == "10:24" and only(short, "OK", "release_by 11:00: not started", "this week: b"),
+       f"by day: a list that would end after the hours is not started, a short one behind it still is ({short.made}; {short.end}; {short.rows})")
+    ok(over.end == "10:30" and over.made == ["anchors", "a"] and only(over, "NOTHING", "no hours by day for nb at 10:30"),
+       f"by day: a list that takes longer than it used to is stopped at the end of the hours ({over.made}; {over.end}; {over.rows})")
+    outside = {"weekday": by_day(at=nine - delta(days=1)), "before": by_day(at=nine - delta(minutes=1)),
+               "after": by_day(at=saturday.replace(hour=20))}
+    ok(all(r.made == [] and only(r, "NOTHING", "no hours by day") for r in outside.values()),
+       f"by day: outside the hours nothing starts ({ {k: r.rows for k, r in outside.items()} })")
+
+    # --- the switch: without the hours nothing is taken, and what runs stops at the next look
+    def remove(at):
+        if at == nine + delta(minutes=30):
+            os.unlink(file)
+
+    def spoil(at):
+        if at == nine + delta(minutes=30):
+            with open(file, "w") as fh:
+                fh.write("{")
+    off = {"gone": by_day(during=remove), "still gone": by_day(window=None), "unreadable": by_day(during=spoil)}
+    broken = by_day(window=None)
+    ok(off["gone"].end == "09:30" and off["unreadable"].end == "09:30" and off["still gone"].made == []
+       and all(only(r, "NOTHING") and r.steps == [] for r in off.values()) and broken.code == dj.EXIT_CONFIG and only(broken, "CONFIG", file),
+       f"by day: without the file of the hours nothing is taken, and what runs stops at once; a file that cannot be read is said "
+       f"({ {k: (r.end, r.rows) for k, r in off.items()} }; {broken.rows})")
+    hot = by_day(admit=lambda *a, **k: (False, "anchor-thermal", {"anchors": []}))
+    ok(hot.made == ["anchors"] and hot.code == 0 and only(hot, "NOTHING", "ABORTED: anchor-thermal"),
+       f"by day: a phone too warm to measure is left to the night, and it is no failure ({hot.made}; {hot.code}; {hot.rows})")
+    bare = by_day(hold_acquire=lambda *a, **k: None)
+    ok(bare.made == [] and only(bare, "NOTHING", "nothing runs without one"), f"by day: without a hold nothing runs ({bare.made}; {bare.rows})")
+    dry = by_day(dry=True)
+    ok(dry.code == 0 and dry.rows == [] and not dry.held and "auto --only nb" in dry.said and "release_by 2099" in dry.said,
+       f"by day: a dry run shows the sitting, takes nothing and writes no line ({dry.rows}; {dry.said[-300:]!r})")
+
+    # --- the file of the hours
+    wrong = {"days": dict(weekend, days=["saturday"]), "no days": dict(weekend, days=[]), "at": dict(weekend, at=["9:00"]),
+             "in the night": dict(weekend, at=["07:30"]), "after until": dict(weekend, at=["20:00"]),
+             "evening": dict(weekend, until="20:01"), "wait": dict(weekend, wait_minutes=11), "no wait": dict(weekend, wait_minutes=True)}
+    said = {}
+    with nb.on(nine, LOCAL_PATHS=paths):
+        for k, v in [(k, {"nb": [v]}) for k, v in wrong.items()] + [("phone", {"other": [weekend]}), ("list", {"nb": weekend}), ("top", [])]:
+            hours(v)
+            try:
+                said[k] = dj.day_hours(nb.schedule) and "taken"
+            except ValueError as e:
+                said[k] = str(e).replace(file, "")
+        hours({"nb": [weekend]})
+        good = dj.day_hours(nb.schedule)
+    ok(good == {"nb": [weekend]} and all(v and v != "taken" for v in said.values()) and "evening step" in said["evening"],
+       f"by day: hours that reach into a night, end less than half an hour before the evening step or cannot be read are refused ({said})")
+
+    # --- the evening before: the night's files first, the day's after them, and never in the night's room
+    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000]})      # a takes 5 h: b and x have no room at night
+    friday = saturday.replace(hour=20, minute=30) - delta(days=1)
+
+    def evening(at, free=40.0, window=weekend, there=()):
+        nb.phone = FakePhone(free)
+        nb.stage(*there)
+        hours({"nb": [window]})
+        code, sent, night = nb.evening(at, LOCAL_PATHS=paths)
+        return [n.split("_")[1] for n, _ in sent], sorted(os.path.basename(f) for f in night), nb.said.getvalue()
+    before, thursday = evening(friday), evening(friday - delta(days=1))
+    nb.dev["free_floor_gib"] = 15
+    tight, bad = evening(friday, free=26.0), evening(friday, window=dict(weekend, days=["x"]))
+    one = evening(friday, free=27.5, there=[nb.x])      # room for b only where x's copy lies, and x is expected by day as well
+    stays = any("x1" in f for f in nb.phone.files)
+    del nb.dev["free_floor_gib"]
+    ok(before[0] == ["anchor", "a1", "a2", "b1", "x1"] and thursday[0] == ["anchor", "a1", "a2"]
+       and before[1] == thursday[1] == ["night-android-a.cells"] and f"expected by day on {saturday:%F}, after the night's: b, x" in before[2],
+       f"evening: before a day with such hours their lists' files go too, after the night's; the night's own list of what stays "
+       f"names none of them ({before[:2]}; {thursday[:2]})")
+    ok(tight[0][:3] == ["anchor", "a1", "a2"] and "b1" not in tight[0] and bad[0] == ["anchor", "a1", "a2"] and "WARN the hours by day" in bad[2],
+       f"evening: the day's files get only the room the night leaves; hours that cannot be read cost the night nothing ({tight[0]}; {bad[0]})")
+    runs = [(dj.Part(f, 0, f, kind), 60) for f, kind in (("r", dj.RETAKE), ("n", dj.EXTRA), ("d", dj.EXTRA))]
+    days = [p.cells for p in dj.day_plan(runs, [runs[1][0]], [(nine, nine.replace(hour=20), 600)])]
+    ok(days == ["d"], f"evening: what the night makes and the retakes are not sent for the day ({days})")
+    ok(one[0] == ["anchor", "a1", "a2"] and stays, f"evening: no list of the day loses its copies to another one of the same day ({one[0]}; {stays})")
+
+    # --- a stop with a real process: over on this computer and on the phone, the hold still the job's until it goes back
+    nb.phone = FakePhone()
+    told = []
+
+    def adb(cmd, timeout=60, **k):
+        if cmd[-1].startswith("kill "):
+            told.append((cmd[-1], phone_line_names(nb.dev["hold"])))
+        return 0, ("" if told else "shell 4242 1 0 0 0 0 R litert_lm_main\n") if cmd[-1] == "ps -A" else ""
+
+    def phone_line_names(path):
+        return dj.phone_line.names_pid(path, os.getpid())
+    with open(nb.dev["hold"], "w") as fh:
+        json.dump({"pid": os.getpid(), "script": "x"}, fh)
+    h = dj.PhoneHold(nb.schedule["hold_cli"], nb.dev["hold"], [nb.dev["hold"]])
+    pid = os.path.join(nb.base, "run.pid")
+    hours({"nb": [weekend]})
+    with nb.on(nine, LOCAL_PATHS=paths, line_waiting=lambda d: a_program, sh=adb, WATCH_POLL_S=0.2, ENGINE_END_S=0.3):
+        h.day = dj.DayTurn(nb.schedule, "nb")
+        t0 = time.time()
+        try:
+            dj.run_on_phone(h, ["sh", "-c", f"echo $$ > {pid}; sleep 60"], dict(os.environ, BENCH_ANDROID_SERIAL="NB"), timeout=start_s(30))
+            end = "ran on"
+        except dj.DayOver as e:
+            end = str(e)
+    ok(dj.DAY_WAITS in end and time.time() - t0 < start_s(30) and not dj.phone_line.pid_alive(int(open(pid).read()))
+       and told == [("kill -TERM 4242", True)] and phone_line_names(nb.dev["hold"]),
+       f"by day: a stopped run is over on this computer and its engine on the phone, before the phone goes back ({end}; {told})")
+    os.unlink(nb.dev["hold"])
+
+    # --- the plists: one per phone with hours by day on this computer, on its days only
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        real = json.load(fh)
+    template = open(dashboard_plists.TEMPLATE, encoding="utf-8").read()
+    hours({"pixel8a": [dict(weekend, at=["12:00", "09:00"])], "s26": []})
+    with mock.patch.object(dj, "LOCAL_PATHS", paths):
+        with_hours = dashboard_plists.render(real, template, "/r", "/h")
+    without = dashboard_plists.render(real, template, "/r", "/h")
+    more = {k: plistlib.loads(v.encode()) for k, v in with_hours.items() if k not in without}
+    times = [{"Weekday": d, "Hour": t, "Minute": 0} for d in (6, 0) for t in (9, 12)]
+    ok(list(more) == ["com.edge-llm-bench.dashboard-v1.pixel8a.day"] and {k: with_hours[k] for k in without} == without
+       and [(p["StartCalendarInterval"], p["ProgramArguments"][2].endswith("auto --only pixel8a --by-day")) for p in more.values()] == [(times, True)],
+       f"plists: a firing by day for a phone with such hours, on those weekdays only (launchd counts Sunday as 0); the others stay as they are ({more})")
+
+
 def window_cases(tmp, dj):
     """Every part of a phone's week ends by its release_by from its firing's first slot, or no night ever runs it: the
     iPhone's by the hours the schedule expects (the Android phones': whole_weeks, by their logs)."""
@@ -10465,6 +10795,7 @@ GROUPS = {
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (release_order_cases,),
+    "by-day": (day_cases,),
 }
 
 if __name__ == "__main__":

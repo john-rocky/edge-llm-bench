@@ -7,7 +7,7 @@
 A firing is the slots that share an "only" (design §12, docs/dashboard-recurring-job-v1.md): the shared
 firing (no "only": `./bench dashboard-job auto`, label com.edge-llm-bench.dashboard-v1) and each phone's
 own firing (`./bench dashboard-job auto --only <key>`, label com.edge-llm-bench.dashboard-v1.<key>), each
-with its slots' times. The plists come from ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
+with its slots' times; the evening steps; and the firings by day of this computer's own hours (§19). The plists come from ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
 with this checkout as the job's folder (--repo) and $HOME (--home). Nothing is installed: with --out the
 script prints, per label, the lines that install, check and disable it (an owner's step), and writes into
 DIR only. Exit 0, or 2 when the schedule's slots do not pass dashboard_job.check_slots.
@@ -46,8 +46,17 @@ def evening_firings(schedule):
     return [(k, [win["from"]]) for k, _ in firings(schedule) if k is not None]
 
 
+def day_firings(schedule):
+    """[(phone key, ["sat 09:00", ...])]: the firing by day of each phone that has hours by day on this computer
+    (dashboard_job.day_hours, docs/dashboard-recurring-job-v1.md §19: `./bench dashboard-job auto --only <key> --by-day`,
+    label com.edge-llm-bench.dashboard-v1.<key>.day); none without such hours."""
+    import dashboard_job as dj
+    return [(k, [f"{d} {t}" for d in dj.DAYS for t in sorted({t for w in windows if d in w["days"] for t in w["at"]})])
+            for k, windows in dj.day_hours(schedule).items() if windows]
+
+
 def all_firings(schedule):
-    """[(label, only, times, args, what, log)] for every plist: the firings, then the evening steps."""
+    """[(label, only, times, args, what, log)] for every plist: the firings, the evening steps, then the firings by day."""
     import dashboard_job as dj
     devices = schedule.get("devices") or {}
     out = []
@@ -60,6 +69,10 @@ def all_firings(schedule):
         dev = devices.get(only) or {}
         out.append((dj.firing_label(only) + ".evening", only, times, f" --only {shlex.quote(only)} --evening-send",
                     f"the evening send of {only} ({dev.get('display', only)})", f"launchd.{only}.evening"))
+    for only, times in day_firings(schedule):
+        dev = devices.get(only) or {}
+        out.append((dj.firing_label(only) + ".day", only, times, f" --only {shlex.quote(only)} --by-day",
+                    f"the firing by day of {only} ({dev.get('display', only)})", f"launchd.{only}.day"))
     return out
 
 
@@ -70,8 +83,14 @@ def render(schedule, template, repo, home):
     out = {}
     for label, only, times, args, what, logname in all_firings(schedule):
         what += " at " + " and ".join(times)
-        entries = "\n".join(f"\t\t<dict>\n\t\t\t<key>Hour</key><integer>{int(t[:2])}</integer>\n"
-                            f"\t\t\t<key>Minute</key><integer>{int(t[3:])}</integer>\n\t\t</dict>" for t in times)
+        entries = []
+        for t in times:     # "HH:MM" every day, "sat HH:MM" on that day (launchd: Sunday is 0)
+            day, hhmm = t.split() if " " in t else ("", t)
+            entries.append("\t\t<dict>\n" + (f"\t\t\t<key>Weekday</key><integer>{(dj.DAYS.index(day) + 1) % 7}</integer>\n"
+                                             if day else "")
+                           + f"\t\t\t<key>Hour</key><integer>{int(hhmm[:2])}</integer>\n"
+                           f"\t\t\t<key>Minute</key><integer>{int(hhmm[3:])}</integer>\n\t\t</dict>")
+        entries = "\n".join(entries)
         # every value XML-escaped, the shell's operands quoted (a checkout path with a space or an &), the comment's
         # text without "--" (XML comments cannot hold it), and one pass, so no value is read as a placeholder
         x = xml_escape
