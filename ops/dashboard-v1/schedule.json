@@ -21,17 +21,49 @@
         },
         "first": [
           {
-            "cells": "matrices/nights-1225-s26-cpu.cells",
-            "tag": "native-cpu",
-            "expected_hours": 2.65,
+            "cells": "matrices/nights-1225-beside-e2b.cells",
+            "tag": "beside-e2b",
+            "expected_hours": 1.2,
             "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-beside-qwen17.cells",
+            "tag": "beside-qwen17",
+            "expected_hours": 0.6,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-beside-qwen06.cells",
+            "tag": "beside-qwen06",
+            "expected_hours": 0.2,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-s26-gpu-1.cells",
+            "tag": "native-gpu-1",
+            "waits_for": "b13642-snapdragon",
+            "expected_hours": 3.4,
+            "timeout_hours": 6,
             "env": {
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "native-b1"
+              "native-e2b",
+              "native-b1",
+              "native-b2"
             ]
           },
+          "ort",
+          "npu1k-qwen06",
           {
             "cells": "matrices/nights-1225-s26-cpu-e2b.cells",
             "tag": "native-cpu-e2b",
@@ -45,22 +77,9 @@
             ]
           },
           {
-            "cells": "matrices/nights-1225-s26-gpu-1.cells",
-            "tag": "native-gpu-1",
-            "expected_hours": 3.4,
-            "timeout_hours": 6,
-            "env": {
-              "GATE_RETRY": "0"
-            },
-            "instead_of": [
-              "native-e2b",
-              "native-b1",
-              "native-b2"
-            ]
-          },
-          {
             "cells": "matrices/nights-1225-s26-gpu-2.cells",
             "tag": "native-gpu-2",
+            "waits_for": "b13642-snapdragon",
             "expected_hours": 2.3,
             "timeout_hours": 4,
             "env": {
@@ -68,8 +87,31 @@
             }
           },
           {
+            "cells": "matrices/nights-1225-s26-cpu.cells",
+            "tag": "native-cpu",
+            "expected_hours": 2.65,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "native-b1"
+            ]
+          },
+          {
+            "cells": "matrices/nights-1225-s26-gpu-text.cells",
+            "tag": "gpu-text",
+            "waits_for": "b13642-snapdragon",
+            "expected_hours": 0.7,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
             "cells": "matrices/nights-1225-s26-gpu-4b.cells",
             "tag": "native-gpu-4b",
+            "waits_for": "b13642-snapdragon",
             "expected_hours": 1.65,
             "timeout_hours": 3,
             "env": {
@@ -92,9 +134,26 @@
               "native-e2b"
             ]
           },
+          {
+            "cells": "matrices/nights-1225-qwen4b-chat.cells",
+            "tag": "qwen4b-chat",
+            "expected_hours": 1.05,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-qwen4b-1k.cells",
+            "tag": "qwen4b-1k",
+            "expected_hours": 1.1,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
           "t",
           "samebits",
-          "ort",
           "b1",
           "b2",
           "npu",
@@ -108,20 +167,25 @@
         "set": [
           "t"
         ],
-        "again": {
-          "t": "2026-12-24T12:00"
-        },
         "first": [
           {
-            "cells": "matrices/nights-1225-pixel-qwen06.cells",
-            "tag": "native-qwen06",
-            "expected_hours": 1.05,
+            "cells": "matrices/nights-1225-beside-qwen17.cells",
+            "tag": "beside-qwen17",
+            "expected_hours": 0.7,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
             }
           },
-          "a",
+          {
+            "cells": "matrices/nights-1225-beside-qwen06.cells",
+            "tag": "beside-qwen06",
+            "expected_hours": 0.55,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
           {
             "cells": "matrices/nights-1225-pixel-e2b.cells",
             "tag": "native-gemma2b",
@@ -134,6 +198,7 @@
               "native-e2b"
             ]
           },
+          "a",
           {
             "cells": "matrices/nights-1225-pixel-qwen4b.cells",
             "tag": "native-qwen4b",
@@ -145,6 +210,24 @@
             "instead_of": [
               "native-b1"
             ]
+          },
+          {
+            "cells": "matrices/nights-1225-pixel-qwen06.cells",
+            "tag": "native-qwen06",
+            "expected_hours": 1.05,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-pixel-e2b-text.cells",
+            "tag": "gemma2b-text",
+            "expected_hours": 1.25,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
           },
           {
             "cells": "matrices/nights-1225-qwen4b-1k.cells",
@@ -177,14 +260,15 @@
       },
       "pixel8a": {
         "set": [
-          "t"
+          "a"
         ],
         "again": {
           "t": "2026-12-24T12:00"
         },
         "first": [
+          "t",
+          "executorch",
           "native-t",
-          "a",
           {
             "cells": "matrices/nights-1225-pixel-qwen06.cells",
             "tag": "native-qwen06",
@@ -630,7 +714,7 @@
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the Snapdragon build of the pinned llama.cpp release in /data/local/tmp/llmbench/engines/<engine-build> on the phone",
       "expected_hours": 16.7,
       "_beside_doc": "13.5 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 30.6 min (2026-12-20), a 65.9 (2026-12-14), b1 51.9 (2026-12-14), b2 41.7 (2026-12-20) = 3.17 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
-      "timeout_hours": 20,
+      "timeout_hours": 26,
       "env": {}
     },
     "pixel8a": {

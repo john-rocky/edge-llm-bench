@@ -10,6 +10,7 @@
    "llama.cpp-gpu gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf": {"seconds": 144, "from": "another file of the model, measured: 2026-12-02-s26-llama-protocol-opencl-android"},
    "litert-lm-cpu Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {"seconds": 24, "from": "its short chat, the only row of this file here: 144 seconds a launch with the rest of 120"},
    "litert-lm-gpu Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {"seconds": 16, "from": "2640 and 75.7 tokens a second: 18 runs to 2026-12-22"},
+   "llama.cpp Qwen3-0.6B-Q4_K_M.gguf": {"seconds": 3, "from": "its short chat, the only row of this file here: a third of the anchor's three launches, less the rest of 120"},
    "llama.cpp-gpu Qwen3-0.6B-Q4_K_M.gguf": {"seconds": 25, "from": "1315 and 66.0 tokens a second: 6 runs to 2026-10-08"},
    "llama.cpp-gpu Qwen3-0.6B-Q4_0.gguf": {"seconds": 25, "from": "1315 and 66.0 tokens a second: another file of the model, 6 runs to 2026-10-08"},
    "litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": {"seconds": 24, "from": "993 and 37.5 tokens a second: 18 runs to 2026-12-22"},

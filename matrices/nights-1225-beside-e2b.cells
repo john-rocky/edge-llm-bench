@@ -1,0 +1,13 @@
+# CPU, short chat and the reply to a 1,024-token prompt: llama.cpp b13642 beside b13368, and LiteRT-LM, for the days
+# from 2026-12-24 to 2026-12-27 (docs/dashboard-recurring-job-v1.md, section 15).
+# Gemma 4 E2B: rows of the text list a. The two builds take turns in one set of runs (beside=: docs/dashboard-cells-v1.md);
+# LiteRT-LM is in it because the two engines are compared on a phone's CPU only within one set of runs.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf engine-build=b13642 beside=b13642
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642

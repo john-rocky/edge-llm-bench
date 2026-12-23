@@ -1,0 +1,13 @@
+# CPU, short chat and the reply to a 1,024-token prompt: llama.cpp b13642 beside b13368, and LiteRT-LM, for the days
+# from 2026-12-24 to 2026-12-27 (docs/dashboard-recurring-job-v1.md, section 15).
+# Qwen3 1.7B: rows of the text list a. The two builds take turns in one set of runs (beside=: docs/dashboard-cells-v1.md);
+# LiteRT-LM is in it because the two engines are compared on a phone's CPU only within one set of runs.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm
+android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b13642 beside=b13642
+android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048
+android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 engine-build=b13642 beside=b13642
