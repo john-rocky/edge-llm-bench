@@ -843,6 +843,25 @@ def beside_mark(plat, arm, a):
     return "".join(f"⚠ {why}; never called the slower one" for why, _, lead in held_back(plat, (arm, a), "decode_tps") if lead == BESIDE_APART)
 
 
+# A program that we built ourselves and that lacks what its maker's own package has: no order for the models for which the package uses
+# it. The record names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any other program is not held.
+OUR_BUILDS_LACK = {
+    # LiteRT-LM v0.21.0 for Windows, built with Microsoft's compiler; the package is PyPI's litert-lm-api 0.21.0
+    "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68": ("CPU", ("Qwen3-0.6B", "Qwen3-4B"), (
+        "our own build of this release lacks a CPU library (YNNPACK) that Google's Windows package has and uses for this model; "
+        "no order until it is measured with that package"))}
+
+
+def _build_lacks(plat, one):
+    """What the program behind a number lacks against its maker's own package, for this model at this place (OUR_BUILDS_LACK), "" = nothing known."""
+    arm, a = one
+    model = _one_model(logical_model(a["model_id"]).split(" (")[0])
+    for where, models, words in (OUR_BUILDS_LACK[s] for s in a["programs"] if s in OUR_BUILDS_LACK):
+        if place(plat, arm) == where and model in map(_one_model, models):
+            return words
+    return ""
+
+
 def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
@@ -868,6 +887,7 @@ def _blocked(plat, task, one, other, metric):
         out.append(CACHE_NOTE.replace("these launches", "the launches of one side"))
     if max(a["builds"], b["builds"]) > 1:
         out.append("the launches of one side are not one build")
+    out += dict.fromkeys(filter(None, (_build_lacks(plat, x) for x in (one, other))))
     if metric == "decode_tps" and None in (_bits_a_step(a, b) or ()):
         out.append("a mixture of experts with weights of more than one width: how many bits a step reads is not known")
     if a["campaign"] != b["campaign"] and (a["systems"] != b["systems"] or len(a["systems"]) != 1 or not a["systems"][0]):
@@ -1672,6 +1692,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # the engine's reply speed as a multiple of the one by the wall clock, the middle one of the runs that have both; None: none has
         "reply_clocks": statistics.median(n) if (n := [v / w for r in p_runs if (v := fnum(r["decode_tps"])) and (w := fnum(r.get("decode_tps_wall")))]) else None,
         "builds": len({(r["engine_version"], r.get("engine_artifact")) for r in p_runs}),
+        "programs": sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs}),
         "systems": sorted({r.get("os_version") or "" for r in p_runs}),
         "thermal_initial": sorted({r.get("thermal_initial") or "" for r in meas}),
         "prefill": prompt,

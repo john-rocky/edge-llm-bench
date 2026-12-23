@@ -1458,6 +1458,32 @@ class SameState(unittest.TestCase):
 
 
 class FirstFullPassTest(unittest.TestCase):
+    def test_a_build_of_ours_that_lacks_a_library_has_no_order(self):
+        with open(os.path.join(board.ROOT, "windows", "engine-pins.json"), encoding="utf-8") as fh:
+            ours = json.load(fh)["litert-lm"]["v0.21.0"]["litert_lm_advanced_main_windows_sha256"]
+        def side(arm, value, model, program):
+            """Three launches of five passes, all three numbers of a pass alike."""
+            return arm, board.arm_row([
+                row("windows", arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id=f"org/{model}", prefill_tps=str(value), ttft_ms=str(value),
+                    engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
+        def pair(model, program=ours, arm="litert-lm-cpu", rival="llama.cpp", fast=50):
+            return [side(arm, fast, model, program), side(rival, 20, model, "00ff")]
+        words = ("our own build of this release lacks a CPU library (YNNPACK) that Google's Windows package has and uses for this model; "
+                 "no order until it is measured with that package")
+        for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
+            for model in ("Qwen3-0.6B", "Qwen3-4B"):
+                for fast in (50, 9):    # ahead or behind
+                    for one, other in (pair(model, fast=fast), pair(model, fast=fast)[::-1]):
+                        self.assertIsNone(board.order("windows", LONG, one, other, metric), (metric, model, fast))
+                        self.assertIn(words, board.not_ranked("windows", LONG, one, other, metric))
+            # another program, another model, the GPU: nothing is held for this reason
+            for free in (pair("Qwen3-0.6B", program="a1"), pair("Qwen3-0.6B", program=""), pair("Qwen3-1.7B"), pair("gemma-4-E2B-it"),
+                         pair("Qwen3-0.6B", arm="litert-lm-gpu", rival="llama.cpp-gpu")):
+                self.assertNotIn(words, board.not_ranked("windows", LONG, *free, metric))
+        metric = "decode_tps"
+        self.assertEqual(board.order("windows", LONG, *pair("Qwen3-0.6B", program="a1"))[0], 0)
+        self.assertEqual(board._ends("windows", LONG, pair("Qwen3-4B")[0], metric)[0][0], 50)    # the number stays
+
     def test_the_first_full_pass_never_counts(self):
         """What an engine does at load is no full pass, and a cell that holds both kinds is not sure."""
         for task, warm, state, first in (("long-context-1024-gen256", 3, board.FIRST_PASS, True), ("short-chat", 0, board.START_UP_RUN, True),
