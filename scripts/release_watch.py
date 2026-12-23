@@ -97,16 +97,21 @@ def behind(pin, newest):
     return pin != newest if a is None or b is None else a < b
 
 
+def day_here(stamp):
+    """The day of a maker's time stamp on this computer's clock, "YYYY-MM-DD": `checked_on` is written by this clock too. None without one."""
+    return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone().date().isoformat() if stamp else None
+
+
 def newest_at(place):
     """The newest final version that a place offers -> (version, the day it came out, "YYYY-MM-DD"). place:
     github:<owner>/<repository> (its newest release), pypi:<package> (files that were not withdrawn), maven:<group>:<library>."""
     kind, _, name = place.partition(":")
     if kind == "github":
-        found = dict([newest_release(name)])
+        found = {tag: day_here(at) for tag, at in [newest_release(name)]}
     elif kind == "pypi":
         try:
             releases = json.loads(said_by(["curl", "-fsSL", f"https://pypi.org/pypi/{name}/json"], place))["releases"]
-            found = {v: min(f["upload_time_iso_8601"] for f in files) for v, files in releases.items()
+            found = {v: day_here(min(f["upload_time_iso_8601"] for f in files)) for v, files in releases.items()
                      if any(not f.get("yanked") for f in files)}
         except (AttributeError, KeyError, TypeError, ValueError):
             raise NotRead(f"{place}: an answer of another shape than expected") from None
@@ -114,8 +119,8 @@ def newest_at(place):
         group, _, library = name.partition(":")
         host = "dl.google.com/dl/android/maven2" if group.startswith(("com.google.", "androidx.")) else "repo1.maven.org/maven2"
         text = said_by(["curl", "-fsSL", f"https://{host}/{group.replace('.', '/')}/{library}/maven-metadata.xml"], place)
-        day = re.search(r"<lastUpdated>(\d{4})(\d\d)(\d\d)", text)       # of the version that came last
-        found = dict.fromkeys(re.findall(r"<version>([^<]+)</version>", text), "-".join(day.groups()) if day else None)
+        day = re.search(r"<lastUpdated>(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)", text)       # of the version that came last
+        found = dict.fromkeys(re.findall(r"<version>([^<]+)</version>", text), day_here("{}-{}-{}T{}:{}:00Z".format(*day.groups())) if day else None)
     else:
         raise NotRead(f"{place}: no such kind of place")
     final = [v for v in found if numbers(v)]
@@ -211,7 +216,7 @@ def since_ours(repo, ours):
         commits = ask(f"{repo}/commits?sha=main&path={path}&per_page=100")
         if not commits:
             raise NotRead(f"{repo}: no commit on main touches {path}; does ON_MAIN name a file that is there?")
-        found.update(((c["commit"]["committer"]["date"], c["sha"]), f"{c['sha'][:9]} {c['commit']['committer']['date'][:10]} "
+        found.update(((c["commit"]["committer"]["date"], c["sha"]), f"{c['sha'][:9]} {day_here(c['commit']['committer']['date'])} "
                       f"{c['commit']['message'].splitlines()[0]}") for c in commits if c["commit"]["committer"]["date"] > start)
     return [found[at] for at in sorted(found, reverse=True)]
 
@@ -300,7 +305,7 @@ def newest_version(line):
     try:
         if line.name == "llama.cpp":
             build, more = llama_build()
-            return build, (more["published_at"] or "")[:10] or None
+            return build, day_here(more["published_at"])
         return max((newest_at(p) for p in line.places), key=lambda found: numbers(found[0]))
     except SHAPE as e:      # one runtime's answer never costs the others
         raise NotRead(f"an answer of another shape than expected ({type(e).__name__}: {e})") from None
@@ -334,7 +339,7 @@ def hub_files(name):
     url, files = f"https://huggingface.co/api/models/{repo}/tree/{branch or 'main'}?recursive=true&expand=true", []
     while url:      # fifty files an answer; the head of each names the next one
         head, _, body = said_by(["curl", "-fsSL", "-D", "-", url], f"hub:{name}").rpartition("\n\n")
-        files += [(f["lastCommit"]["date"][:10], f["path"]) for f in json.loads(body) if f["path"].endswith(MODEL_FILES)]
+        files += [(day_here(f["lastCommit"]["date"]), f["path"]) for f in json.loads(body) if f["path"].endswith(MODEL_FILES)]
         more = re.search(r'(?im)^link: *<([^>]+)>; *rel="next"', head)
         url = more[1] if more else None
     if not files:
@@ -343,13 +348,14 @@ def hub_files(name):
 
 
 def since_checked(place, runtime, checked):
-    """A place of the table without a line in WATCHED -> Found: did anything come out after the day (a date) its rows were checked?"""
+    """A place of the table without a line in WATCHED -> Found: did anything come out on the day (a date) its rows were checked,
+    or since? That day counts, since nobody knows which of the two was first."""
     newest, day, why, news = None, None, None, []
     try:
         if place.startswith("hub:"):
             files = hub_files(place[len("hub:"):])
             newest = day = max(files)[0]
-            news = [f"{path} {at}" for at, path in sorted(files, reverse=True) if at > checked.isoformat()]
+            news = [f"{path} {at}" for at, path in sorted(files, reverse=True) if at >= checked.isoformat()]
         else:
             newest, day = newest_at(place)
             if not day:
@@ -358,7 +364,7 @@ def since_checked(place, runtime, checked):
         newest, why = None, str(e)
     except SHAPE as e:
         why = f"an answer of another shape than expected ({type(e).__name__}: {e})"
-    return Found(place, runtime, [f"checked {checked}"], newest, day, newest is not None and day > checked.isoformat(), why,
+    return Found(place, runtime, [f"checked {checked}"], newest, day, newest is not None and day >= checked.isoformat(), why,
                  "is it a faster form? Then write the day into checked_on of every row of methodology/fastest-forms.tsv that names it", news)
 
 

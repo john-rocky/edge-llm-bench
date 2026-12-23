@@ -92,7 +92,8 @@ as in the first request of all, counts as a long one.
 
 `--upstream` supplies optional version tags for llama.cpp, ExecuTorch, MLX Swift
 and MLX Swift LM. `./bench release-watch --json FILE` writes that file from
-GitHub (it needs `gh`): each runtime's newest named release, and for llama.cpp
+GitHub (it needs `gh`), PyPI and Maven: each runtime's newest named release, also
+of the runtimes that the trigger does not read, and for llama.cpp
 the build `b<number>` on the commit of its named release `vX.Y.Z`, once that
 build's page has its archives. A runtime whose server did not answer is missing
 in the file and named under `not_read`, never kept from an earlier run; the

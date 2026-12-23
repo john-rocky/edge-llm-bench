@@ -40,8 +40,8 @@ summary and `LEADERBOARD.md` as they are.
 
 ## Runbook: an engine shipped a release (worked example: LiteRT-LM v0.16.0)
 
-1. `./bench release-watch` — confirms the drift (v0.15.0 pinned, v0.16.0 out). It follows every runtime that has rows, at the
-   places where its next release appears (GitHub releases, PyPI, Maven); a new engine arm gets its line in `WATCHED`
+1. `./bench release-watch` — confirms the drift (v0.15.0 pinned, v0.16.0 out). It follows every runtime of the text models' tables and
+   lists, at the places where its next release appears (GitHub releases, PyPI, Maven); a new engine arm gets its line in `WATCHED`
    (`scripts/release_watch.py`). For Core AI it also names the commits on main that touch the export of our model files.
 2. Bump the pin where the arm is acquired:
    - iOS/Mac: `LITERTLM_TAG` in `ios/BenchmarkApp/scripts/bootstrap.sh`, then

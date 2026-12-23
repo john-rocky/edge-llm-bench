@@ -9,9 +9,12 @@ import io
 import json
 import os
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
+os.environ["TZ"] = "UTC0"       # a day below is one of this clock
+time.tzset()
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fastest_forms  # noqa: E402
@@ -83,7 +86,7 @@ class ReleaseWatch(unittest.TestCase):
         """Core AI's main: the commits (day, sha, title) that touch `path` (every named file)."""
         repo, (ours,) = "repos/apple/coreai-models", LINES["core-ai main"].pins(self.arms())
         self.answers[f"{repo}/commits/{ours}"] = json.dumps({"commit": {"committer": {"date": "2026-10-07T21:53:42Z"}}})
-        answer = json.dumps([{"sha": sha, "commit": {"committer": {"date": f"{day}T00:00:00Z"}, "message": f"{title}\n\nmore"}}
+        answer = json.dumps([{"sha": sha, "commit": {"committer": {"date": day if "T" in day else f"{day}T00:00:00Z"}, "message": f"{title}\n\nmore"}}
                              for day, sha, title in commits])
         for name in [path] if path else watch.ON_MAIN["apple/coreai-models"]:
             self.answers[f"{repo}/commits?sha=main&path={name}&per_page=100"] = answer
@@ -155,6 +158,28 @@ class ReleaseWatch(unittest.TestCase):
         found = {f.name: f for f in watch.look()}
         self.assertIn(f"--baseline engine:{found['litert-lm'].pins[-1]} ", found["litert-lm"].action)
         self.assertEqual([f.name for f in found.values() if "{" in f.action], [])
+
+    def test_a_day_is_one_of_this_computers_clock(self):
+        """The table's checked_on is written by this clock, and what comes out at 20:00 UTC comes out on the next day in Japan."""
+        def clock(zone):
+            os.environ["TZ"] = zone
+            time.tzset()
+        self.addCleanup(clock, "UTC0")
+        at = "2026-12-23T20:00:00Z"
+        answers = {"github:o/n": json.dumps({"tag_name": "v1.0.0", "published_at": at}),
+                   "pypi:n": json.dumps({"releases": {"v1.0.0": [{"upload_time_iso_8601": "2026-12-23T20:00:00.123456Z", "yanked": False}]}}),
+                   "maven:org.n:n": "<version>v1.0.0</version><lastUpdated>20261223200000</lastUpdated>"}
+        for zone, day in (("JST-9", "2026-12-24"), ("PST8", "2026-12-23")):
+            clock(zone)
+            for place, answer in answers.items():
+                with patch.object(watch, "said_by", lambda cmd, what, answer=answer: answer):
+                    self.assertEqual(watch.newest_at(place), ("v1.0.0", day))
+            files = json.dumps([{"path": "n.gguf", "lastCommit": {"date": "2026-12-23T20:00:00.000Z"}}])
+            with patch.object(watch, "said_by", lambda cmd, what: "HTTP/2 200\n\n" + files):
+                self.assertIn(day, str(watch.hub_files("o/n")))
+            self.on_main((at, "b" * 40, "After our revision"))
+            self.assertIn(f"bbbbbbbbb {day} After", str([f.news for f in watch.look() if f.name.endswith("main")]))
+        self.assertIsNone(watch.day_here(None))
 
     def test_all_level(self):
         lines = [line._replace(pins=lambda arms, pins=line.pins: pins(arms)[:1]) for line in watch.WATCHED]      # one platform each
@@ -278,7 +303,7 @@ class ReleaseWatch(unittest.TestCase):
         self.hub("org/model", {"README.md": "2026-12-24", "a.litertlm": "2026-11-09"}, {"b.litertlm": "2026-12-21", "c.gguf": "2026-12-20"})
         found = self.found("hub:org/model")
         self.assertEqual((found.runtime, found.pins, found.newest, found.day, found.behind, found.news),
-                         ("litert-lm", ["checked 2026-12-20"], "2026-12-21", "2026-12-21", True, ["b.litertlm 2026-12-21"]))
+                         ("litert-lm", ["checked 2026-12-20"], "2026-12-21", "2026-12-21", True, ["b.litertlm 2026-12-21", "c.gguf 2026-12-20"]))
         self.assertIn("b.litertlm 2026-12-21\n", self.table()[1])
         self.rows = self.rows[1:]
         found = self.found("hub:org/model")
@@ -294,7 +319,7 @@ class ReleaseWatch(unittest.TestCase):
 
     def test_a_library_without_a_pin_of_ours(self):
         self.row("maven:com.google.ai.edge.litert:litert-gpu", day="2026-12-20")
-        for day, older in (("2026-12-20", False), ("2026-12-21", True)):
+        for day, older in (("2026-12-19", False), ("2026-12-20", True)):
             self.at("maven:com.google.ai.edge.litert:litert-gpu", "2.6.0", day)
             found = self.found("maven:com.google.ai.edge.litert:litert-gpu")
             self.assertEqual((found.newest, found.day, found.behind), ("2.6.0", day, older))
