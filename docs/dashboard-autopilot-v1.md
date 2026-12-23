@@ -619,6 +619,10 @@ it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (0 as commit
 of `bench matrix --ddp --dry-run` (no gcloud, no network) counts the Device Run sessions before
 anything is billed, and a plan over the cap starts nothing (exit 2).
 
+**Who pays.** The job passes no project. Its environment names the project and the bucket, as for `./bench cloud-week`:
+`BENCH_CLOUD_PROJECT` and `BENCH_CLOUD_BUCKET`. Without them the sitting ends before anything is billed, and the ledger
+says which one is missing.
+
 When the weekly run with every runtime (`./bench cloud-week`, below) covers `m1q-36`, set `ddp_weekly` false in the
 `switch.local.json` that turns it on, once that run's first folder is on the page: until then the slot is the only source of
 these rows, after that both measure the same rows.
@@ -743,7 +747,7 @@ functions (`job_overrides`); `scripts/dashboard_job.py` is unchanged.
 - The switch's `ddp_weekly` is not read: it turns the bench host's nightly lab-unit slot on and
   off. `ddp_max_sessions` still caps the plan before anything is billed. It is 0 as
   committed, so the first run on a host needs it in that checkout's `switch.local.json` (§3).
-- `--project` / `--bucket` reach `bench matrix --ddp` as `BENCH_DDP_PROJECT` / `BENCH_DDP_BUCKET`:
+- `--project` / `--bucket` reach `bench matrix --ddp` as `BENCH_CLOUD_PROJECT` / `BENCH_CLOUD_BUCKET`:
   the job's plan and run pass neither flag, and `bench matrix --ddp` reads the variables when its
   flags are absent (the plan's summary line names the project and bucket it uses).
 - A host without `gtimeout` (GNU coreutils' name on macOS; Linux calls it `timeout`) gets GNU

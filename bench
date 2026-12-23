@@ -5,8 +5,8 @@
   ./bench doctor  [--platform mac|iphone|android|ddp]   # what is missing, with the fix
   ./bench matrix  <cells-file> [--platform mac|iphone|android] [--campaign NAME]
   ./bench matrix  <cells-file> --ddp <DDP device id> [--campaign NAME] [--dry-run]   # android/ddp/run_ddp.py
-                  [--project <Cloud project>] [--bucket gs://<bucket>]   # default: $BENCH_DDP_PROJECT /
-                                                                         # $BENCH_DDP_BUCKET, else run_ddp.py's
+                  [--project <Cloud project>] [--bucket gs://<bucket>]   # who pays; default: $BENCH_CLOUD_PROJECT and
+                                                                         # $BENCH_CLOUD_BUCKET (android/ddp/billing.py)
                   [--engine-build <label>]   # a litert-lm pins entry instead of android_pins' tag
   ./bench autopilot --ddp <DDP device id> [--project <p>] [--bucket gs://<b>] [--cells FILE] [--runs N]
                   [--dry-run] [--no-commit]   # one lab-unit sitting by hand, end to end (scripts/autopilot.py)
@@ -70,6 +70,7 @@ import csv
 import datetime
 import glob
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -185,7 +186,10 @@ def call(cmd, env=None):
 
 
 def run(cmd, env=None):
-    print(f"\n$ {' '.join(cmd)}", flush=True)  # before the program's lines, in a file or a pipe too
+    line = " ".join(cmd)
+    if not sys.stdout.isatty():     # who pays stands on a terminal only (android/ddp/billing.py)
+        line = re.sub(r"(--(project|bucket)[= ])\S+", lambda m: f"{m[1]}${m[2].upper()}", line)
+    print(f"\n$ {line}", flush=True)  # before the program's lines, in a file or a pipe too
     e = dict(os.environ)
     if env:
         e.update(env)
@@ -303,14 +307,12 @@ def do_ddp(args):
     campaign = f"{args.campaign or datetime.date.today().isoformat() + '-ddp-' + args.ddp}-android"
     cmd = [PY, os.path.join(ROOT, "android", "ddp", "run_ddp.py"), args.cells, "--device", args.ddp,
            "--campaign", campaign] + (["--dry-run"] if args.dry_run else [])
-    # a caller that cannot pass the flags (scripts/autopilot.py, through dashboard_job.py) sets them in
-    # the environment; the plan's summary line names the project and bucket the run uses
-    project = args.project or os.environ.get("BENCH_DDP_PROJECT")
-    bucket = args.bucket or os.environ.get("BENCH_DDP_BUCKET")
-    cmd += (["--project", project] if project else []) + (["--bucket", bucket] if bucket else [])
+    # without the two, run_ddp.py reads the variables; its first line says which project pays (android/ddp/billing.py)
+    for name in ("project", "bucket"):
+        cmd += [f"--{name}={getattr(args, name)}"] if getattr(args, name) is not None else []
     cmd += ["--engine-build", args.engine_build] if args.engine_build else []
     rc = run(cmd, env={"CAMPAIGN": campaign})
-    if args.dry_run:
+    if args.dry_run or rc == 2:     # 2: it did not start, and its last line says why
         return rc
     rc |= postprocess()
     return rc
@@ -481,10 +483,9 @@ def main():
                    help="run the android rows whose engine build is here on a DDP lab phone (android/ddp/devices.json)")
     m.add_argument("--dry-run", action="store_true",
                    help="with --ddp: print jobs, sessions, pushes, args, timeouts and the estimate; no network")
-    m.add_argument("--project", help="with --ddp: the Cloud project the sessions run in "
-                                     "(default: $BENCH_DDP_PROJECT, else run_ddp.py's)")
+    m.add_argument("--project", help="with --ddp: the Cloud project the sessions are billed to (default: $BENCH_CLOUD_PROJECT)")
     m.add_argument("--bucket", help="with --ddp: gs://<bucket> for the inputs and session outputs "
-                                    "(default: $BENCH_DDP_BUCKET, else run_ddp.py's)")
+                                    "(default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     m.add_argument("--engine-build", metavar="LABEL",
                    help="with --ddp: the LiteRT-LM build android/engine-pins.json names litert-lm.LABEL, from "
                         "$BENCH_ANDROID_BIN_DIR/LABEL/, instead of android_pins' tag (android/scripts/pins_add.py)")
@@ -619,8 +620,9 @@ def main():
     au = sub.add_parser("autopilot", help="measure on a phone of Google's Developer Device Platform, then check and commit "
                                           "the records")
     au.add_argument("--ddp", required=True, metavar="DEVICE_ID", help="a DDP catalog id (android/ddp/devices.json)")
-    au.add_argument("--project", help="the Cloud project the sessions are billed to (default: run_ddp.py's)")
-    au.add_argument("--bucket", help="gs://<bucket> for the inputs and session outputs (default: run_ddp.py's)")
+    au.add_argument("--project", help="the Cloud project the sessions are billed to (default: $BENCH_CLOUD_PROJECT)")
+    au.add_argument("--bucket", help="gs://<bucket> for the inputs and session outputs "
+                                     "(default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     au.add_argument("--cells", help="the cells file (default: the lab unit's weekly file, else "
                                     "matrices/ddp-first-run.cells)")
     au.add_argument("--runs", type=int, help="runs= of every row (a copy of the cells file)")
@@ -687,7 +689,7 @@ def main():
         sys.stdout.reconfigure(line_buffering=True)  # the `$ cmd` line before the steps' output in a file
         cmd = [PY, os.path.join(ROOT, "scripts", "autopilot.py"), "--ddp", args.ddp]
         for flag in ("project", "bucket", "cells", "suffix"):
-            if getattr(args, flag):
+            if getattr(args, flag) is not None:
                 cmd.append(f"--{flag}={getattr(args, flag)}")
         if args.runs is not None:
             cmd += ["--runs", str(args.runs)]

@@ -71,6 +71,7 @@ import measured_files  # noqa: E402
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT / "android" / "ddp"))
+import billing  # noqa: E402
 import scrub  # noqa: E402
 MODELS = HERE / "models.json"
 MODELS_COMPETITIVE = HERE / "models_competitive.json"
@@ -113,8 +114,7 @@ DEVICE = re.compile(r"[a-z0-9][a-z0-9-]*")
 NATIVE_TASK_PREFIX = "native-benchmark-"
 NATIVE_TASK = re.compile(NATIVE_TASK_PREFIX + r"[1-9]\d*x[1-9]\d*")
 EXIT_INPUT, EXIT_GCLOUD, EXIT_JOB, EXIT_RESULTS, EXIT_INTERRUPTED = 2, 3, 4, 5, 130
-# A dry run runs no subprocess: without --project or BENCH_DDP_PROJECT its plan shows this in their place.
-PROJECT_PLACEHOLDER = "$PROJECT"
+PROJECT_PLACEHOLDER = billing.PROJECT_PLACEHOLDER
 
 
 class InputError(Exception):
@@ -880,12 +880,9 @@ def main(argv=None) -> int:
                     help="results/raw/<campaign> (default: <today>-ddp-<device>-ios)")
     ap.add_argument("--timeout", default=None, help="the lab's --xctest-timeout, 1m to 1h (default: gpu 15m, cpu 30m)")
     ap.add_argument("--xcode-version", default="xcode-26-2", help="the lab's Xcode (software-versions list; default: %(default)s)")
-    ap.add_argument("--project", default=os.environ.get("BENCH_DDP_PROJECT") or None,
-                    help="the Cloud project the session is billed to "
-                         "(default: $BENCH_DDP_PROJECT, else gcloud's active project)")
-    ap.add_argument("--bucket", default=None,
-                    help="gs://<bucket>[/<prefix>] for the content-addressed inputs "
-                         "(default: gs://<project>-devicerun)")
+    ap.add_argument("--project", help="the Cloud project the session is billed to (default: $BENCH_CLOUD_PROJECT)")
+    ap.add_argument("--bucket", help="gs://<bucket>[/<prefix>] for the content-addressed inputs "
+                                     "(default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     ap.add_argument("--flat-model-push", action="store_true",
                     help="push the model to Documents/<file>; the test moves it into the app's model directory")
     ap.add_argument("--dry-run", action="store_true", help="print the plan and the gcloud command; run nothing")
@@ -902,21 +899,15 @@ def main(argv=None) -> int:
         ap.error("--device and --model-id are required (or --records-only <session dir>)")
     if RUNTIMES[args.runtime]["backends"] and not args.backend:
         ap.error(f"--backend is required for --runtime {args.runtime}")
-    if args.project is None:
-        try:
-            args.project = PROJECT_PLACEHOLDER if args.dry_run else gcloud("config", "get-value", "project").strip()
-        except GcloudError as e:
-            print(f"run_ddp_ios_lm.py: {e}", file=sys.stderr)
-            return EXIT_GCLOUD
-        if not args.project:
-            ap.error("--project: none named: pass it, set BENCH_DDP_PROJECT, or `gcloud config set project <id>`")
-    if args.bucket is None:
-        args.bucket = f"gs://{args.project}-devicerun"
-    args.bucket = args.bucket.rstrip("/")
-    if not re.fullmatch(r"gs://[^/\s]+(/\S+)?", args.bucket):
-        ap.error(f"--bucket {args.bucket!r}: gs://<bucket>[/<prefix>]")
-    if not args.project or re.search(r"[/\s]", args.project):
-        ap.error(f"--project {args.project!r}: a Cloud project id")
+    try:
+        print(billing.who_pays(args), flush=True)
+    except billing.NotNamed as why:
+        print(f"run_ddp_ios_lm.py: {why}", file=sys.stderr)
+        return EXIT_INPUT
+    if not args.dry_run:
+        billing.hide_names(args)
+    args.project = args.project or PROJECT_PLACEHOLDER
+    args.bucket = args.bucket or f"gs://{args.project}-devicerun"
     args.campaign = args.campaign or f"{datetime.date.today().isoformat()}-ddp-{args.device}-ios"
     args.raw_root = os.environ.get("BENCH_RAW_ROOT") or str(ROOT / "results" / "raw")
     try:

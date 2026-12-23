@@ -14,7 +14,7 @@ program it built itself: they are for people who change the harness.
 
   ./bench doctor                       # this computer: a Mac, a Linux computer or a Windows PC; what a phone needs is a hint only
   ./bench doctor --platform iphone     # device absence is then a failure
-  ./bench doctor --platform ddp        # DDP lab phones: gcloud, huggingface_hub, the pinned engine files
+  ./bench doctor --platform ddp        # DDP lab phones: gcloud, huggingface_hub, who pays, the pinned engine files
 
 Exit 1 if any required check fails.
 """
@@ -369,6 +369,11 @@ def check_ddp(required):
         check(lvl, "huggingface_hub", "python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && "
                                       "pip install huggingface_hub (the driver downloads the models on the host)")
     sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
+    import billing
+    try:
+        check(OK, "who pays", billing.pair()[2])
+    except billing.NotNamed as why:     # nobody named here is a warning only: a command can name the two as well
+        check(WARN if isinstance(why, billing.Missing) else lvl, "who pays", str(why))
     try:  # the driver's own check, the one it runs before any upload
         import run_ddp
         pins = run_ddp.run_cell.load_pins()

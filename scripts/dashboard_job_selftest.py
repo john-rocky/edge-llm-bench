@@ -208,6 +208,8 @@ if a[:1] == ["matrix"] and "--ddp" in a and "--dry-run" not in a:
                        job("j02", "2099-01-01T00:00:00Z", "2099-01-01T00:05:00.123456789Z")]}}, fh)
     with open(os.path.join(d, "app-path-android", "SKIPPED.txt"), "w") as fh:
         fh.write("CELL_SKIP litert-lm-cpu m/B short-chat exclude-on=s26 reason=x\\n")
+    print("Billed to Cloud project", os.environ.get("BENCH_CLOUD_PROJECT"), "Files go through", os.environ.get("BENCH_CLOUD_BUCKET"))
+    print("gcloud storage cp: exit 1: someone@example.com does not have access to", os.environ.get("BENCH_CLOUD_BUCKET"))
     sys.exit(int(os.environ.get("FAKE_BENCH_RC", "0")))
 '''
 
@@ -2070,13 +2072,20 @@ def choice_cases(tmp, dj, state):
            and not os.path.exists(os.path.join(os.path.dirname(ddir), "SESSION.json")),
            f"a second sitting into a dir that asked for a session ({name}): refused, nothing started (exit {code})")
     dj.load_rows = lambda path=None: []
-    os.environ["FAKE_BENCH_RC"] = "1"
+    paying = dict(BENCH_CLOUD_PROJECT="a-named-project", BENCH_CLOUD_BUCKET="gs://a-named-bucket/x")
+    kept = {name: os.environ.get(name) for name in paying}
+    os.environ.update(paying, FAKE_BENCH_RC="1")
     code, lines = job_ddp("unit", "--once", "--suffix", "r2")
     dj._unlock(".job.lock.unit")
-    os.environ.pop("FAKE_BENCH_RC")
+    for name in ("FAKE_BENCH_RC", *paying):
+        os.environ.pop(name)
+    os.environ.update({name: value for name, value in kept.items() if value is not None})
     s2 = json.load(open(os.path.join(froot, f"results/raw/{ucamp}-r2-android", "SESSION.json")))
     ok(code == dj.EXIT_DEVICE and s2.get("admitted") is False and s2["reason"].startswith("no record (bench matrix --ddp exit 1")
        and s2.get("runner_exit") == 1, f"no record written: admitted false, exit {code} (DEVICE), no post")
+    ok("Billed to Cloud project $PROJECT Files go through gs://$BUCKET/x | gcloud storage cp: exit 1: $ACCOUNT does not have" in s2["reason"]
+       and "a-named" not in json.dumps(s2) and "someone" not in json.dumps(s2),
+       f"SESSION.json is published: its reason names no Cloud project, bucket or account ({s2['reason']})")
     ok(open(os.path.join(state, "post-argv.txt")).read().count("\n") == 1, "no post after the sitting that wrote nothing")
     # two flags scripts/run_flags.py does not know: SESSION.json and the ledger line name both, each with its record
     frel = f"results/raw/{ucamp}-r3-android"

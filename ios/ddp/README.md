@@ -83,6 +83,7 @@ platform component installed (`xcodebuild -downloadPlatform iOS`). The service r
 ## What is submitted
 
 ```bash
+export BENCH_CLOUD_PROJECT=<your project> BENCH_CLOUD_BUCKET=<your bucket>      # or --project and --bucket; the project is billed
 ios/ddp/run_ddp_ios_lm.py --device iphone16pro-18-3 --model-id litert-community/Qwen3-1.7B --backend gpu --dry-run
 ios/ddp/run_ddp_ios_lm.py --device iphone16pro-18-3 --model-id litert-community/Qwen3-1.7B --backend gpu
 ```

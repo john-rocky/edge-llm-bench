@@ -9,7 +9,7 @@
    without the sign-in call, the plan and the job's `bench matrix` line, the post / table / red / requests
    lines and the command of the run; nothing written under logs/ or results/raw/. The engine files as
    android/ddp/selftest.py takes them (BENCH_ANDROID_BIN_DIR).
-2. `bench matrix --ddp --dry-run` takes --project / --bucket from BENCH_DDP_PROJECT / BENCH_DDP_BUCKET.
+2. `bench matrix --ddp --dry-run` takes --project / --bucket from the environment (android/ddp/billing.py).
 3. the lab unit: schedule.json's entry for m1q-36, one made here for akita-35 (its key, the identifier the
    summary gives its rows, matrices/ddp-first-run.cells by default), an unknown id (exit 2); --runs's copy.
 4. sittings against a fake `bench` in a temp git checkout (its own stub summary builder, table and red
@@ -35,6 +35,7 @@ import types
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 TRAPPED = ("gcloud", "adb", "xcrun", "curl")
+PAYING = ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET")
 ON_TASK = ("On-device AI means the model runs on your phone itself instead of a cloud server, so it "
            "works offline, answers quickly and keeps your private data local on the device.")
 
@@ -48,8 +49,8 @@ import hashlib, json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 a = sys.argv[1:]
 with open(os.path.join(HERE, "bench-calls.jsonl"), "a") as fh:
-    fh.write(json.dumps({"argv": a, "project": os.environ.get("BENCH_DDP_PROJECT"),
-                         "bucket": os.environ.get("BENCH_DDP_BUCKET")}) + "\n")
+    fh.write(json.dumps({"argv": a, "project": os.environ.get("BENCH_CLOUD_PROJECT"),
+                         "bucket": os.environ.get("BENCH_CLOUD_BUCKET")}) + "\n")
 if a[:1] != ["matrix"] or "--ddp" not in a:
     sys.exit(2)
 cells = a[1] if os.path.isabs(a[1]) else os.path.join(HERE, a[1])
@@ -66,8 +67,8 @@ if "--dry-run" in a:
     print(json.dumps({"uploadCandidates": [], "uploadBytes": 0, "uncached": []}))
     print(json.dumps({"summary": {"device": ddp_id, "jobs": len(rows), "sessions": 1, "skipped": 0,
                                   "deviceMinutes": 9.0, "engine": "v0.18.0",
-                                  "project": os.environ.get("BENCH_DDP_PROJECT"),
-                                  "bucket": os.environ.get("BENCH_DDP_BUCKET")}}))
+                                  "project": os.environ.get("BENCH_CLOUD_PROJECT"),
+                                  "bucket": os.environ.get("BENCH_CLOUD_BUCKET")}}))
     sys.exit(0)
 d = os.path.join(HERE, "results", "raw", camp + "-android")
 app = os.path.join(d, "app-path-android")
@@ -262,13 +263,18 @@ def main():
     with started_commands() as seen:
         code, lines = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project",
                                     "--bucket", "gs://selftest-bucket")
+    kept = os.environ.pop("BENCH_CLOUD_PROJECT", None), os.environ.pop("BENCH_CLOUD_BUCKET", None)
+    ok(kept == ("selftest-project", "gs://selftest-bucket"), f"the two options are in the environment for the job's bench matrix ({kept})")
     os.environ.update(BENCH_DDP_PROJECT="env-project", BENCH_DDP_BUCKET="gs://env-bucket")
     code_env, lines_env = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
-    kept = os.environ.pop("BENCH_DDP_PROJECT", None), os.environ.pop("BENCH_DDP_BUCKET", None)
-    ok(kept == ("env-project", "gs://env-bucket") and has(lines_env, "project env-project, bucket gs://env-bucket")
+    kept = [os.environ.pop(name, None) for name in PAYING]
+    ok(kept == ["env-project", "gs://env-bucket"] * 2 and has(lines_env, "Cloud project $PROJECT (BENCH_DDP_PROJECT). Files go through "
+                                                                          "gs://$BUCKET (BENCH_DDP_BUCKET).")
        and has(lines_env, "billed to env-project"),
-       f"no --project and no --bucket: BENCH_DDP_PROJECT and BENCH_DDP_BUCKET stay for the run and are named "
-       f"(exit {code_env}, after the call {kept})")
+       f"no --project and no --bucket: the exported two count for the run and are named (exit {code_env}, after the call {kept})")
+    code_none, lines_none = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
+    ok(code_none == 0 and has(lines_none, "Dry run. No Cloud project named yet: ") and has(lines_none, "billed to the Cloud project you name")
+       and "BENCH_CLOUD_PROJECT" not in os.environ, f"none named: the dry run says so and goes on ({code_none})")
     # as committed, with no switch.local.json: the plan is printed, and that the run would start nothing
     dj.SWITCH = os.path.join(tmp, "committed", "switch.json")
     with open(real_switch) as fh:
@@ -279,6 +285,8 @@ def main():
                        "nothing started (this checkout has no switch.local.json; ") and not os.path.exists(calls),
        f"the committed switch: the plan, then exit 2 and why nothing would start ({code0})")
     dj.SWITCH = real_switch
+    for name in PAYING:
+        os.environ.pop(name, None)
     os.environ["PATH"] = path0
     if stand_in is not None:
         del sys.modules["huggingface_hub"]
@@ -314,9 +322,9 @@ def main():
     after = listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
     ok(after == before, f"nothing written under logs/ or results/raw/ ({len(after ^ before)} files differ)")
 
-    print("--- 2. bench matrix --ddp --dry-run reads BENCH_DDP_PROJECT / BENCH_DDP_BUCKET")
-    env = dict(os.environ, PATH=traps + os.pathsep + path0, BENCH_DDP_PROJECT="env-project",
-               BENCH_DDP_BUCKET="gs://env-bucket")
+    print("--- 2. bench matrix --ddp --dry-run reads BENCH_CLOUD_PROJECT / BENCH_CLOUD_BUCKET")
+    env = dict(os.environ, PATH=traps + os.pathsep + path0, BENCH_CLOUD_PROJECT="env-project",
+               BENCH_CLOUD_BUCKET="gs://env-bucket")
     p = subprocess.run([os.path.join(ROOT, "bench"), "matrix", "matrices/ddp-first-run.cells", "--ddp", "akita-35",
                         "--dry-run"], cwd=ROOT, env=env, capture_output=True, text=True)
     summ = [json.loads(ln)["summary"] for ln in p.stdout.splitlines() if ln.startswith('{"summary"')]

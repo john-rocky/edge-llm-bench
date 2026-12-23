@@ -73,6 +73,15 @@ def limit_of(s, release=False):
     return limit["release" if release else "normal"] if isinstance(limit, dict) else limit
 
 
+def who_pays(s, path, dry_run=False, env=os.environ):
+    """The first line on a terminal: the project, the bucket and where each was read. No other line and no file names the two."""
+    if dry_run and s["project"] == "your-project":
+        return "Dry run. No Cloud project named yet"
+    project, bucket = (f"{s[key]} ({name if env.get(name) else os.path.basename(path)})" for key, name in FROM_ENV.items())
+    billed = "Dry run, nothing is billed. The run itself is billed" if dry_run else "A run that starts now is billed"
+    return f"{billed} to Cloud project {project}. Files go through {bucket}."
+
+
 def load(path, dry_run=False, env=os.environ):
     """The settings with the defaults filled in. A wrong key or value stops here with one line: nothing was billed.
     Without cloud-week.json every setting has its default, if the two variables name the project and the bucket; a file of
@@ -86,7 +95,7 @@ def load(path, dry_run=False, env=os.environ):
         lacks, given = [name for name in FROM_ENV.values() if not env.get(name)], {}
         if lacks and not dry_run:
             raise SystemExit(f"{' and '.join(lacks)} {'is' if len(lacks) == 1 else 'are'} not set, and there is no {path}. Set the Cloud project "
-                             f"and its bucket: export {' '.join(f'{name}=…' for name in lacks)}, or copy cloud-week.example.json to {path}")
+                             f"and its bucket (the bucket's name, with or without gs:// in front): export {' '.join(f'{name}=…' for name in lacks)}, or copy cloud-week.example.json to {path}")
     except ValueError as exc:
         raise SystemExit(f"{path}: not valid JSON: {exc}")
     if not isinstance(given, dict):
@@ -146,7 +155,7 @@ def load(path, dry_run=False, env=os.environ):
     if s["cloud"]:
         need(re.fullmatch(r"([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]", str(s["project"])), "project",
              f"the id of a Cloud project, here or in ${FROM_ENV['project']}")
-        need(str(s["bucket"]).startswith("gs://"), "bucket", f"gs://<bucket>, here or in ${FROM_ENV['bucket']}")
+        need(str(s["bucket"]).startswith("gs://"), "bucket", f"the bucket's name, with or without gs:// in front, here or in ${FROM_ENV['bucket']}")
         s["bucket"] = s["bucket"].rstrip("/")
     s["folder"] = os.path.dirname(os.path.abspath(path))
     s["results"] = os.path.join(s["folder"], os.path.expanduser(s["results"]))

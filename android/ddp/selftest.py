@@ -99,6 +99,7 @@ SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.21.0-cpu-qwen3-0.6b-short-cha
 LONG_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")
 PROJECT = "fake-project"
 BUCKET = "gs://fake-bucket"
+PAYING = [name for two in run_ddp.billing.PAIRS for name in two]    # a caller's own project and bucket stay out of every case
 # the request's field paths, from the SDK's devicerun v1alpha messages (SessionConfig, JobConfig,
 # JobAction, AndroidNativeBinary, InputFile, GcsPath, AllocationConfig, DeviceConfig,
 # DeviceRequirement, DeviceAction, AndroidPushFilesDeviceAction(+FileConfig),
@@ -423,9 +424,8 @@ def check_bench_dry_run(tmp, bin_dir):
     marker = os.path.join(tmp, "gcloud-was-called")
     write(os.path.join(trap, "gcloud"), f"#!/bin/sh\necho \"$@\" >> {marker}\nexit 1\n", 0o755)
     env = dict(os.environ, PATH=trap + os.pathsep + "/usr/bin:/bin", BENCH_ANDROID_BIN_DIR=bin_dir)
-    env.pop("BENCH_DDP_ALL_RUNTIMES", None)
-    env.pop("BENCH_DDP_PROJECT", None)
-    env.pop("BENCH_DDP_BUCKET", None)
+    for name in ("BENCH_DDP_ALL_RUNTIMES", *PAYING):
+        env.pop(name, None)
     summary_csv = os.path.join(ROOT, "results", "summary", "device-runs.csv")
     before = os.path.getmtime(summary_csv) if os.path.exists(summary_csv) else None
     r = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--ddp", "akita-35",
@@ -476,9 +476,9 @@ def check_bench_dry_run(tmp, bin_dir):
     r4 = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--project", "x"],
                         env=env, capture_output=True, text=True)
     r5 = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--ddp", "akita-35",
-                         "--dry-run", "--bucket", "other-team-bucket"], env=env, capture_output=True, text=True)
+                         "--dry-run", "--project", "x", "--bucket", "s3://other-team-bucket"], env=env, capture_output=True, text=True)
     ok(r4.returncode == 2 and "for --ddp only" in r4.stderr and r5.returncode != 0 and "gs://<bucket>" in r5.stderr,
-       f"--project without --ddp refuses (rc {r4.returncode}); a --bucket without gs:// refuses (rc {r5.returncode})")
+       f"--project without --ddp refuses (rc {r4.returncode}); a --bucket of another store refuses (rc {r5.returncode})")
     ok(not os.path.exists(marker), "none of the dry runs ran gcloud")
 
 
@@ -2293,6 +2293,7 @@ ROOT = %(bucket_root)r
 LOG = %(log)r
 a = sys.argv[1:]
 open(LOG, "a").write(" ".join(a) + "\\n")
+open(LOG + ".for", "a").write(os.environ.get("CLOUDSDK_CORE_PROJECT", "the-one-gcloud-is-set-to") + " " + " ".join(a) + "\\n")
 
 
 def local(url):
@@ -2448,6 +2449,7 @@ class FakeDeviceRun(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         st = self.server.st
+        st.setdefault("urls", []).append(self.path)
         st["auth"].append(self.headers.get("Authorization"))
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path != f"/projects/{PROJECT}/locations/global/sessions":
@@ -2472,6 +2474,7 @@ class FakeDeviceRun(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         st = self.server.st
+        st.setdefault("urls", []).append(self.path)
         st["auth"].append(self.headers.get("Authorization"))
         if st.get("down"):
             return self.send(503, {"error": {"code": 503}})
@@ -2778,28 +2781,47 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        and operation("again-older") == given,
        f"the same command in an older run's folder (no creates.json): nothing POSTed, the stored operation kept "
        f"(posts {second[1]}: {second[0]})")
-    # no --project, no --bucket, nothing in the environment: gcloud's active project and that project's
-    # devicerun bucket; no active project, or no gcloud: refused before any POST
+    # no --project, no --bucket: the exported project and its devicerun bucket, for every call, although gcloud is set to another one;
+    # nothing exported, or --resume of another project's session: refused before anything is asked
     bare = ["--device", "akita-35", "--endpoint", endpoint, "--poll-seconds", "0.05", "--bin-dir", bin_dir]
     os.symlink(os.path.join(bucket_root, "fake-bucket"), os.path.join(bucket_root, f"{PROJECT}-devicerun"))  # the fake writes under one name
-    n_posts = len(st["posts"])
+    env = dict(env, FAKE_GCLOUD_PROJECT="another-project")
+    gcloud_for = glog + ".for"
+
+    def asked(argv, **given):
+        """-> (exit code, what was printed, gcloud's calls with the project they were for, the paths asked of the service)."""
+        n_calls, n_urls = len(open(gcloud_for).read().splitlines()), len(st["urls"])
+        rc_, printed_ = run_driver([cells] + argv + bare, dict(env, **given))
+        return rc_, printed_, open(gcloud_for).read().splitlines()[n_calls:], st["urls"][n_urls:]
     with patch.dict(os.environ), patch.object(run_ddp, "model_file", fake_model):
-        os.environ.pop("BENCH_DDP_PROJECT", None)
-        os.environ.pop("BENCH_DDP_BUCKET", None)
-        rc5, _ = run_driver([cells, "--campaign", "selftest-ddp-gcloud-project-android"] + bare,
-                            dict(env, FAKE_GCLOUD_PROJECT=PROJECT))
-        posted5 = st["posts"][-1] if len(st["posts"]) == n_posts + 1 else {}
+        for name in PAYING:
+            os.environ.pop(name, None)
+        run_ddp._TOKEN_CACHE["token"] = None
         n_posts = len(st["posts"])
-        rc6, _ = run_driver([cells, "--campaign", "selftest-ddp-no-project-android"] + bare,
-                            dict(env, FAKE_GCLOUD_PROJECT=""))
-        rc7, _ = run_driver([cells, "--campaign", "selftest-ddp-no-gcloud-android"] + bare,
-                            dict(env, PATH=os.path.join(tmp, "no-gcloud-bin")))
+        rc5, said5, calls5, urls5 = asked(["--campaign", "selftest-ddp-exported-android"], BENCH_CLOUD_PROJECT=PROJECT)
+        posted5 = st["posts"][-1] if len(st["posts"]) == n_posts + 1 else {}
+        rc6, _, calls6, urls6 = asked(["--campaign", "selftest-ddp-no-project-android"])
+        rc7, _, calls7, urls7 = asked(["--campaign", "selftest-ddp-other-project-android", "--project", PROJECT, "--resume",
+                                       "projects/another-project/locations/global/operations/operation-test-1"])
+        n_posts = len(st["posts"])
+        rc8, _, _, urls8 = asked(["--campaign", "selftest-ddp-not-its-project-android", "--project", "another-project", "--resume",
+                                  "projects/$PROJECT/locations/global/operations/operation-test-1"])
     out5 = posted5.get("sessionConfig", {}).get("outputDirectoryConfig", {}).get("gcsOutputDirectory", {}).get("path")
-    ok(rc5 in (0, 1) and out5 == f"gs://{PROJECT}-devicerun/automation/sessions",
-       f"no --project, no --bucket: the session POSTed to gcloud's active project, in gs://<project>-devicerun (rc {rc5}, {out5})")
-    ok(getattr(rc6, "code", None) == 2 and getattr(rc7, "code", None) == 2 and len(st["posts"]) == n_posts
-       and not os.path.exists(os.path.join(raw_root, "selftest-ddp-no-project-android")),
-       f"no active project, or no gcloud: exit 2 before any POST or campaign dir ({rc6!r}, {rc7!r})")
+    ok(rc5 in (0, 1) and out5 == f"gs://{PROJECT}-devicerun/automation/sessions" and said5.splitlines()[0]
+       == "Billed to Cloud project $PROJECT (BENCH_CLOUD_PROJECT). Files go through gs://$BUCKET (the default, no bucket is named)."
+       and PROJECT not in said5,
+       f"BENCH_CLOUD_PROJECT alone: the first line says so, the session is POSTed to it, in gs://<project>-devicerun, and what is not "
+       f"printed on a terminal names neither (rc {rc5}, {out5}, {[x for x in said5.splitlines() if PROJECT in x][:3]})")
+    ok(any(" storage cp " in c for c in calls5) and all(c.startswith(PROJECT + " ") and " config " not in c for c in calls5)
+       and urls5 and all(u.startswith(f"/projects/{PROJECT}/") for u in urls5),
+       f"gcloud set to another project: each of its {len(calls5)} calls and of the {len(urls5)} questions to the service is for the named one "
+       f"({[c for c in calls5 if not c.startswith(PROJECT + ' ')]})")
+    ok(rc6 == 2 and not calls6 and not urls6 and not os.path.exists(os.path.join(raw_root, "selftest-ddp-no-project-android")),
+       f"no project named: exit 2 before gcloud, the service or a campaign dir ({rc6!r}, {calls6}, {urls6})")
+    ok(rc8 not in (0, 2) and "Was it started in another Cloud project? Name that one with --project" in str(rc8) and len(st["posts"]) == n_posts
+       and urls8, f"--resume of a stored name with another project given: the service does not know it, that is said, and no session is "
+                  f"started in its place ({rc8!r}, {len(st['posts']) - n_posts} new)")
+    ok(rc7 == 2 and not calls7 and not urls7, f"--resume of a session of another project: exit 2, nothing asked ({rc7!r}, {calls7}, {urls7})")
     # the witness of a changed sha: one .so, then the tool itself
     session = json.load(open(os.path.join(ddp, "session-1.json")))
     plan_s = json.load(open(os.path.join(ddp, "plan-1.json")))

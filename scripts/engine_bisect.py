@@ -851,10 +851,16 @@ def scrub_text(text):
     return re.sub(rf"(?<![A-Za-z0-9]){re.escape(USER)}(?![A-Za-z0-9])", "USER", text) if len(USER) > 2 else text
 
 
-def scrub_file(path):
+def nameless(text, project=None, bucket=None):
+    """scrub_text, and without the names of the account's Cloud project and bucket."""
+    import scrub
+    return scrub.nameless(scrub_text(text), project, bucket)
+
+
+def scrub_file(path, project=None, bucket=None):
     if os.path.isfile(path):
         text = read_text(path)
-        clean = scrub_text(text)
+        clean = nameless(text, project, bucket)
         if clean != text:
             with open(path, "w") as fh:
                 fh.write(clean)
@@ -1084,8 +1090,7 @@ class DdpRoute:
     def cancel(self, target):
         """target: a session's name from a stored operation, which has $PROJECT in the place of the project's name."""
         import run_ddp
-        project = self.project or os.environ.get("BENCH_DDP_PROJECT") or run_ddp.active_gcloud_project() or ""
-        target = target.replace(run_ddp.PROJECT_PLACEHOLDER, project)
+        target = target.replace(run_ddp.PROJECT_PLACEHOLDER, self.project or "")
         try:
             return run_ddp.rest("POST", f"{self.endpoint or 'https://devicerun.googleapis.com/v1alpha'}/{target}:cancel", {})
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — no answer is no cancel, and is said
@@ -1124,7 +1129,7 @@ class DdpRoute:
             t0 = time.time()
             with open(log_path, "a") as fh:
                 hold_log(fh)
-                fh.write(f"$ {' '.join(f'{k}={v}' for k, v in env.items())} {shlex.join(cmd)}\n")
+                fh.write(nameless(f"$ {' '.join(f'{k}={v}' for k, v in env.items())} {shlex.join(cmd)}\n", self.project, self.bucket))
                 fh.flush()
                 proc = subprocess.Popen(cmd, env=full, stdout=fh, stderr=subprocess.STDOUT, cwd=ROOT)
                 while proc.poll() is None:
@@ -1150,7 +1155,7 @@ class DdpRoute:
                             out["why"] = f"no session after {UPLOAD_LIMIT_S} s of uploads"
                         fh.write(f"\nengine_bisect: {out['why']}\n")
                 rc = proc.returncode
-            scrub_file(log_path)
+            scrub_file(log_path, self.project, self.bucket)
             out["seconds"] = out.get("seconds", 0) + round(time.time() - t0)
             out["created"] = out["created"] or os.path.isfile(op_create)
             info = self.session_info(probe_dir)
@@ -1826,8 +1831,8 @@ def parse_args(argv):
     ap.add_argument("--job-timeout", type=int, default=3600, help="ddp: run_ddp.py --job-timeout, s (default 3600)")
     ap.add_argument("--session-timeout", type=int, default=2700,
                     help="ddp: a session not done this long after its POST is cancelled, s (default 2700)")
-    ap.add_argument("--project", help="ddp: the Cloud project (default: run_ddp.py's)")
-    ap.add_argument("--bucket", help="ddp: gs://<bucket> (default: run_ddp.py's)")
+    ap.add_argument("--project", help="ddp: the Cloud project that pays (default: $BENCH_CLOUD_PROJECT)")
+    ap.add_argument("--bucket", help="ddp: gs://<bucket> (default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     ap.add_argument("--endpoint", help=argparse.SUPPRESS)
     sp = ap.add_argument_group("a slower speed")
     sp.add_argument("--metric", choices=("prefill", "decode"), help="prompt or reply speed (default: the alert's)")
@@ -1955,6 +1960,15 @@ def for_phone(row, kind, ident):
     return row.replace(m.group(0), "")
 
 
+def who_pays(args):
+    """The first line of a search on lab phones. One that names no Cloud project ends here, before a build or a session."""
+    import billing
+    try:
+        print(billing.who_pays(args), flush=True)
+    except billing.NotNamed as why:
+        raise Stop("usage", str(why))
+
+
 def walk_main(args, parts=None):
     """./bench bisect for a speed. parts = {"route", "builder", "registry", "sources"} in place of the real ones (tests)."""
     from engine_bisect_lib import builds, report, routes, sources, walk
@@ -1983,6 +1997,8 @@ def walk_main(args, parts=None):
         good, bad = (v + "-pregpu" if v + "-pregpu" in registry.pins else v for v in (good, bad))
     if not args.replay and not parts.get("route") and (kind not in ("ddp", "adb") or not ident):
         raise Stop("usage", "--route ddp:<id> or adb:<key>, or --replay <folder>")
+    if kind == "ddp" and not args.replay and not parts.get("route"):
+        who_pays(args)
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-bisect-{'replay' if args.replay else ident or 'walk'}-{good}-{bad}-{metric}"
     max_dollars = routes.MAX_DOLLARS if args.max_dollars is None else args.max_dollars
     if not 0 < max_dollars < math.inf:
@@ -2069,6 +2085,8 @@ def main(argv=None, builder=None, route=None, parts=None):
             raise Stop("usage", f"--runs {args.runs}: >= 1")
         if not 1 <= args.max_sessions:
             raise Stop("usage", "--max-sessions >= 1")
+        if route is None and args.route.startswith("ddp:"):
+            who_pays(args)
         route = route or make_route(args)
         route.check()
         if args.note and not os.path.isfile(args.note):
