@@ -636,8 +636,10 @@ def night_runs(schedule, key, dev, start, known, made):
     """[(Part, when it ends)]: the payload runs a firing of the phone at `start` makes, in the job's own order: the runs the
     week `start` falls in still lacks then, one sitting each, while they end by the release_by after `start` as the firing
     itself counts them (first_need and GATE_RESERVE_S; no send counted). `known`: known_now(); `made`: the cells files a
-    night before this one is taken to make. The phone is not asked: a side build it lacks is a finding of its own."""
-    at = start.astimezone()
+    night before this one is taken to make. The phone is not asked: a side build it lacks is a finding of its own.
+    schedule.json for_now counts by the time the night begins, as in the job."""
+    schedule = job.schedule_at(schedule, start)
+    at, dev = start.astimezone(), schedule["devices"][key]
     sessions = job.device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
     if job.week_state(schedule, dev, sessions, known["session_cells"], job.week_start(at), known["session_gate"])[0]:
         return []
@@ -663,8 +665,9 @@ class Forecast:
     """The rest of the week by the job's own planning. `known`: known_now(), whose deferred re-runs are left
     out (the job would write their list; the report names them itself)."""
 
-    def __init__(self, schedule, known, probes):
+    def __init__(self, schedule, known, probes, now):
         self.schedule, self.devices = schedule, schedule["devices"]
+        self.today = job.schedule_at(schedule, now)["devices"]      # the weeks as a sitting that begins now runs them
         self.known = dict(known, session_gate={})
         self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"])
         self.own = {k: v["loaded"] for k, v in job.own_firings(schedule, loaded=lambda label: bool(probes.loaded(label))).items()}
@@ -676,13 +679,19 @@ class Forecast:
             # every run of the device's week is asked for at once: the logs are read one time
             if key not in self.lengths:
                 self.lengths[key] = HISTORY(log_dir, key, before=before, n=n, deep=deep,
-                                            want=set(want or ()) | {f"matrix|{c}" for c in self.week_cells(key)})
+                                            want=set(want or ()) | {f"matrix|{c}" for c in self.tags(key)})
             return self.lengths[key]
         job.hold_eta.history = once
 
-    def week_cells(self, key):
+    def tags(self, key):
+        """{cells file: tag} of every list of the device: its week's as it is now, the standing one's, and those of a
+        change for some days (schedule.json for_now) whose nights are over."""
+        change = job.schedule_at(self.schedule, datetime.datetime.min)["devices"][key]
+        return {**self.week_cells(key, change), **self.week_cells(key, self.devices[key]), **self.week_cells(key)}
+
+    def week_cells(self, key, dev=None):
         """{cells file: tag} of the device's week, in its order."""
-        dev = self.devices[key]
+        dev = dev or self.today[key]
         parts = job.device_parts(dev)
         if parts:
             return {p["cells"]: p["tag"] for p in parts}
@@ -692,7 +701,7 @@ class Forecast:
 
     def left(self, key, monday):
         """{cells file: tag} of the runs with no admitted session since `monday`."""
-        dev, cells = self.devices[key], self.week_cells(key)
+        dev, cells = self.today[key], self.week_cells(key)
         parts = job.device_parts(dev)
         if parts:
             covered = job.part_sessions(parts, self.sessions[key], self.known["session_cells"], self.schedule.get("cells"))
@@ -761,8 +770,9 @@ class Forecast:
         ideal = self.forward(monday, clean, before)
         out = {}
         for k in self.phones:
-            left = self.left(k, monday.astimezone())
-            cells = self.week_cells(k)
+            cells, every = self.week_cells(k), self.tags(k)
+            # a list that rests today and runs again later this week is left too: the forecast has it
+            left = {**self.left(k, monday.astimezone()), **{f: every[f] for f in real[k]}}
             out[k] = {"left": left, "expected": {f: t for f, t in real[k].items() if f in left},
                       "missing": [f for f in left if f not in real[k]], "never": [f for f in cells if f not in ideal[k]]}
         return out
@@ -794,7 +804,8 @@ def run_tag(name, d):
 
 def weekly_files(schedule):
     out = {schedule.get("cells")}
-    for dev in schedule["devices"].values():
+    changed = job.schedule_at(schedule, datetime.datetime.min)["devices"]       # with the lists of a change for some days
+    for dev in [*schedule["devices"].values(), *changed.values()]:
         out.add(dev.get("cells"))
         for field in ("parts", "split", "extra_cells"):
             for e in dev.get(field) or []:
@@ -1207,10 +1218,10 @@ def build(schedule, now, probes, before=None):
             young[r["campaign"]] = max(filter(None, (young[r["campaign"]], job.parse_ts(r["timestamp"]))), default=None)
     young = {c for c, t in young.items() if t and now - naive(t) < datetime.timedelta(hours=12)}
     known["rows"] = [r for r in known["rows"] if r["campaign"] not in young]
-    week = Forecast(schedule, known, probes)
+    week = Forecast(schedule, known, probes, now)
     plan = week.compare(now)
     for k in plan:
-        plan[k]["tags"] = week.week_cells(k)
+        plan[k]["tags"] = week.tags(k)
 
     # 1. what should have run: the firings due and what the job's plan held for the night
     keys = [None, *week.own]

@@ -220,6 +220,26 @@ def week_cases(nr):
        "records of a sitting that still runs are not a done week")
 
 
+def for_now_case(nr):
+    """A change of the week for some days (schedule.json for_now) counts by the time a night begins."""
+    w = Week(nr, files=3)
+    dev = w.schedule["devices"]["p1"]
+    parts = dev.pop("parts")
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=3.5) for p in parts], extra_cells=[], cells="matrices/whole.cells")
+    w.write("matrices/dashboard-text-v1-android-n1.cells", "android litert-lm m/n1 short-chat backend=cpu file=n1.litertlm runs=36\n")
+    w.schedule["for_now"] = {"until": f"{at(3, '12:00'):%Y-%m-%dT%H:%M}", "devices": {"p1": {
+        "set": ["r1"], "first": [{"cells": "matrices/dashboard-text-v1-android-n1.cells", "tag": "n1", "expected_hours": 3.5, "instead_of": ["r3"]}]}}}
+    w.night(1, "r1")
+    said = w.verdict(at(1))[1]
+    ok("Wed 03-04 n1" in said and "Thu 03-05 r2" in said and "Fri 03-06 r3" in said,
+       "the list of a change stands in the nights before its end, the list that rested after it")
+    w.night(2, "n1")
+    head = w.facts(at(2))["head"]
+    ok(head == "the night made 1 of the 1 runs planned for it",
+       "the night's line counts the change's list as planned")
+    ok(w.verdict(at(3, "13:00"))[0] in ("to come", "behind"), "after its end the check still knows the tags of its lists")
+
+
 def firing_cases(nr):
     w = Week(nr, files=2)
     w.night(0, "r1")
@@ -1266,7 +1286,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

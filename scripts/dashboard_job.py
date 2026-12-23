@@ -1491,6 +1491,140 @@ def check_slots(schedule):
                          "firing is not loaded have no firing")
 
 
+# what schedule.json for_now may say of a phone
+FOR_NOW_KEYS = ("set", "first", "rests")
+
+
+def for_now_until(block):
+    """The moment (naive local) from which on a firing that begins runs the standing week again."""
+    return datetime.datetime.strptime(block["until"], "%Y-%m-%dT%H:%M")
+
+
+def tagged_lists(dev):
+    """{tag: entry} of a phone's standing lists: its set's storage halves, then its extra files."""
+    extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
+    return {run_tag(e["cells"], extras): e for e in (dev.get("split") or []) + list(extras.values())}
+
+
+def for_now_rests(change):
+    """{tag of a standing list that rests while the change holds: why, in words}: the lists whose rows entries of the
+    change have ("instead_of"), and those that need no run ("rests": {tag: why})."""
+    has = {}
+    for e in change.get("first") or []:
+        for tag in (e.get("instead_of") or []) if isinstance(e, dict) else []:
+            has.setdefault(tag, []).append(e["tag"])
+    return {**{tag: f"its rows are in {' and '.join(by)}" for tag, by in has.items()},
+            **(change.get("rests") or {})}
+
+
+def check_for_now(schedule):
+    """ValueError unless schedule.json `for_now`, where there is one, is {"until": "YYYY-MM-DDTHH:MM" (local), "devices":
+    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}}}} with nothing else but `_` notes.
+    A tag is that of a standing list; an entry is a list of its own, with a cells file that is there, a tag no standing
+    list has and its hours."""
+    block = schedule.get("for_now")
+    if block is None:
+        return
+
+    def need(ok, why):
+        if not ok:
+            raise ValueError(f"for_now: {why}")
+    need(isinstance(block, dict) and all(k in ("until", "devices") or k.startswith("_") for k in block),
+         f"an object with until and devices alone (got {sorted(block) if isinstance(block, dict) else block!r})")
+    try:
+        for_now_until(block)
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(f"for_now: until: \"YYYY-MM-DDTHH:MM\", local time, not {block.get('until')!r}") from None
+    need(isinstance(block.get("devices"), dict) and block["devices"], "devices: an object with one phone at least")
+    for key, change in block["devices"].items():
+        dev = (schedule.get("devices") or {}).get(key)
+        need(dev is not None and dev.get("platform") == "android" and not device_parts(dev),
+             f"devices.{key}: no Android phone of the schedule with a set in one piece")
+        need(isinstance(change, dict) and all(k in FOR_NOW_KEYS or k.startswith("_") for k in change),
+             f"devices.{key}: an object of {', '.join(FOR_NOW_KEYS)} (got {change!r:.120})")
+        standing, halves = tagged_lists(dev), [run_tag(e["cells"], {}) for e in dev.get("split") or []]
+        first, keep, rests = change.get("first", []), change.get("set", halves), change.get("rests", {})
+        need(isinstance(first, list) and isinstance(keep, list) and isinstance(rests, dict),
+             f"devices.{key}: first and set are lists, rests an object of tags and words")
+        need(all(t in halves for t in keep) and (keep or not halves),
+             f"devices.{key}.set: one at least of {', '.join(halves)}, and no other (got {keep!r})")
+        named = []
+        for e in first:
+            if isinstance(e, str):
+                need(e in standing and e not in keep, f"devices.{key}.first: {e!r} is no standing list outside the set")
+                named.append(e)
+                continue
+            cells, tag = (e.get("cells"), e.get("tag")) if isinstance(e, dict) else (None, None)
+            need(isinstance(cells, str) and os.path.exists(os.path.join(ROOT, cells)),
+                 f"devices.{key}.first: {cells!r} is no cells file here")
+            need(isinstance(tag, str) and re.fullmatch(r"[a-z][a-z0-9-]*", tag) and tag not in standing
+                 and cells not in [s["cells"] for s in standing.values()],
+                 f"devices.{key}.first: {cells} needs a tag and a file that no standing list has (got {tag!r})")
+            need(isinstance(e.get("expected_hours"), (int, float)) and e["expected_hours"] > 0,
+                 f"devices.{key}.first: {tag} needs its expected_hours")
+            need(isinstance(e.get("env", {}), dict) and all(isinstance(v, str) for v in e.get("env", {}).values()),
+                 f"devices.{key}.first: {tag}: env is an object of texts")
+            need(isinstance(e.get("instead_of", []), list), f"devices.{key}.first: {tag}: instead_of is a list of tags")
+            named.append(tag)
+        twice = sorted({t for t in named if named.count(t) > 1})
+        need(not twice, f"devices.{key}.first: twice: {', '.join(twice)}")
+        resting = for_now_rests(change)
+        wrong = sorted(str(t) for t in resting if t not in standing or t in keep or t in named)
+        need(not wrong and all(isinstance(w, str) and w for w in resting.values()),
+             f"devices.{key}: only a standing list outside the set and not in first can rest, each with a word why "
+             f"(got {', '.join(wrong) or rests!r})")
+
+
+def schedule_at(schedule, begins):
+    """The schedule for a firing that begins at `begins` (naive local): with the change of `for_now` while it holds, else
+    the standing one; without the block itself, so a second call changes nothing. The time the firing begins counts, not the
+    time of a step in it: a night under way is never cut. The evening step asks with the time of the night it sends for.
+
+    A changed phone keeps the halves named in `set` (all, when it is not there), then runs the lists of `first` in their
+    order, the other halves, and the standing extra files as ever; the lists that rest are out (`resting`: tag -> words)."""
+    block = schedule.get("for_now")
+    if not block:
+        return schedule
+    out = {k: v for k, v in schedule.items() if k != "for_now"}
+    if begins >= for_now_until(block):
+        return out
+    out["devices"] = dict(schedule["devices"])
+    until = f"{for_now_until(block):%m-%d %H:%M}"
+    for key, change in block["devices"].items():
+        dev = dict(out["devices"][key])
+        standing, resting = tagged_lists(dev), for_now_rests(change)
+        halves = [run_tag(e["cells"], {}) for e in dev.get("split") or []]
+        keep = change.get("set", halves)
+        first = {e if isinstance(e, str) else e["tag"]: standing[e] if isinstance(e, str) else e
+                 for e in change.get("first") or []}
+        for tag in halves:
+            if tag not in keep and tag not in resting:
+                first.setdefault(tag, standing[tag])
+        # every_week: plan_left takes these before the others, in this order
+        front = [dict(e, tag=tag, every_week=True) for tag, e in first.items()]
+        dev["split"] = [standing[t] for t in halves if t in keep]
+        dev["extra_cells"] = front + [e for tag, e in standing.items()
+                                      if tag not in halves and tag not in first and tag not in resting]
+        if resting:
+            dev["resting"] = {tag: (until, why) for tag, why in resting.items()}
+        out["devices"][key] = dev
+    return out
+
+
+def resting_words(dev):
+    """The phone's resting lists in words for the ledger line, or ""."""
+    return "; ".join(f"{tag} rests until {until}: {why}" for tag, (until, why) in (dev.get("resting") or {}).items())
+
+
+def later_words(schedule, key, now=None):
+    """Where a run this sitting did not start goes: to a later firing of this week, or, when the phone's next firing is in
+    another week, not into this week at all (its week begins anew then)."""
+    now = (now or datetime.datetime.now()).astimezone()
+    first = next_firing(slot_times(schedule, key) or slot_times(schedule), now)
+    return ("left for a later firing this week" if first is None or week_start(first) == week_start(now)
+            else "not this week")
+
+
 def slot_times(schedule, only=None):
     """The daily local times ("HH:MM", sorted) of the firing whose slots name `only` (None: the shared firing)."""
     return sorted({s["at"] for s in schedule.get("slots") or [] if s.get("only") == only})
@@ -3712,7 +3846,7 @@ def evening_short(d):
 
 
 def short_words(e):
-    """An entry of evening_short in words; its numbers can be parsed from the ledger line."""
+    """An entry of evening_short in words, for the ledger and the log: both numbers, and how many evenings in a row."""
     return f"{e['free']:.1f} GB free, needs {e['needs']:.1f} GB, evening {e['evenings']}"
 
 
@@ -4524,6 +4658,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"between parts (§13): no keeper waits in the phone's line; {tag} follows at once"
                     + (" [dry-run]" if dry else ""))
             run_env = dict(env)
+            if kind == EXTRA:
+                run_env.update(extras[cells_file].get("env") or {})
             catalog = entry_catalog(dev, cells_file)
             if catalog:
                 run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
@@ -4544,7 +4680,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     cut = [q.tag for q in plan[i:] if q.cells not in skip_tonight]
                     log(f"release_by {deadline:%F %H:%M}: {tag} (~{hold_eta.fmt_span(need)}) "
                         f"would end {end:%H:%M} — not started; the sitting closes with the runs it finished "
-                        f"and gives the hold back; left for a later firing this week: {', '.join(cut)}"
+                        f"and gives the hold back; {later_words(schedule, key)}: {', '.join(cut)}"
                         + (" [dry-run]" if dry else ""))
                     break
                 elif dry:
@@ -4696,7 +4832,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if errors:
             reason += f"; the runner ended with an error in {', '.join(errors)}"
         if cut:
-            why = f"release_by {deadline:%H:%M}: not started, left for a later firing this week: {', '.join(cut)}"
+            why = f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: {', '.join(cut)}"
             if last_rel is None:
                 # the anchor phase ran and no payload run fits after it (it overran its estimate):
                 # nothing measured, no post; the device is tried again at a later firing
@@ -4706,6 +4842,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += f"; one part per sitting: {', '.join(nextturn)} at the firing's next turn in the phone's line"
         if lost_hold:
             reason += f"; the phone's hold was lost: {lost_hold}"
+        if resting_words(dev):
+            reason += f"; {resting_words(dev)}"
         if last_rel is None:
             # the anchor phase ran and no payload run could start after it (the phone changed under the anchor phase):
             # nothing measured, no post
@@ -6297,6 +6435,8 @@ def evening_send(schedule, args):
     end = min(end, no_send_start(now) or end)
     first = next_firing(slot_times(schedule, key) or slot_times(schedule), now.astimezone())
     start = first.replace(tzinfo=None) if first is not None else now
+    schedule = schedule_at(schedule, start)
+    dev = schedule["devices"][key]
     poll = float(schedule.get("retry", {}).get("busy_poll_minutes", 15)) * 60
     other = None if dry else device_lock(key)
     while other:
@@ -6477,6 +6617,7 @@ def own_sittings(schedule, args):
     ready, after a sitting that made no payload run, and after one that ended otherwise than ok (an aborted sitting is
     followed by one more after the abort wait, a busy preflight by another after the busy poll, both bounded). While a
     sitting by hand runs on the phone it chooses again after the busy poll, within the busy window."""
+    schedule = schedule_at(schedule, getattr(args, "started_at", None) or datetime.datetime.now())
     key = args.only
     largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
     retry = schedule.get("retry", {})
@@ -6704,6 +6845,7 @@ def main():
         check_extra_catalogs(schedule)
         check_release_by(schedule)
         check_slots(schedule)
+        check_for_now(schedule)
         SEND_LIMIT = check_send_limit(schedule.get("pc_send_limit"))
         NO_SEND = check_no_send(schedule.get("no_send_window"))
     except (OSError, ValueError) as e:
@@ -6740,6 +6882,7 @@ def main():
                     "reason": f"evening send exit {code}", "exit": code, "attempt": 1,
                     "minutes": round((datetime.datetime.now() - args.started_at).total_seconds() / 60, 1)})
         return code
+    schedule = schedule_at(schedule, args.started_at)
     if args.retake_only and (auto or args.cells or args.no_retake or args.part is not None):
         ap.error("--retake-only runs one device's pending retakes: not with auto, --cells, --part or --no-retake")
     if args.part is not None and (auto or args.cells):

@@ -1813,3 +1813,25 @@ a person. A sitting measured with `--no-post` gets no note.
 **A length on record is the time the phone worked.** `hold_eta` takes the waits in a
 log (`phone host <step>: waited N s`) out of every length, also in logs written
 before this change.
+
+## 15. A change of the week for some days (2026-12-23)
+
+`for_now` in `schedule.json` changes the week of a phone until a moment and leaves the standing week as it is:
+
+- `until` (`"2026-12-27T12:00"`, local time) is compared with the time a firing **begins**. A night that has begun is never
+  cut by it; the evening step asks with the time of the night it sends for. From that moment on the job, the evening step and
+  the morning check read the schedule as if the block were not there. Nobody has to take it back; the block and its cells
+  files can go any time later.
+- `devices.<phone>.first`: the lists that run first, in this order. An entry with `cells`, `tag` and `expected_hours` is a list
+  that exists for these days alone; a tag alone is a list of the standing week.
+- `set`: the halves of the weekly set that stay its set. The set runs before every other list, so it keeps the halves that
+  have run this week; the others follow after `first`. Without `set` all of them stay.
+- `instead_of` in an entry: the standing lists whose rows the entry has. They rest meanwhile, and so do the lists in `rests`,
+  each with a word why. The ledger line of every sitting names them.
+- `env` in an entry: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs off, so that a list whose
+  engines take turns keeps the turns; its rows keep their scatter mark.
+
+`check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
+
+A run that the last night of a week does not start is said as "not this
+week" in its ledger line, any other as "left for a later firing this week" (`later_words`).

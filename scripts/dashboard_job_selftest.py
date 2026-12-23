@@ -3512,10 +3512,10 @@ def release_by_cases(tmp, dj):
         base = f"{datetime.date.today().isoformat()}-dashboard-v1-sx"
         cut_line = next((ln for ln in text.splitlines() if "x (~3h05m) would end" in ln), "")
         ok(code == dj.EXIT_OK and matrix(text, h1) and matrix(text, h2) and not matrix(text, xf)
-           and "not started; the sitting closes with the runs it finished and gives the hold back; left for a later "
-               "firing this week: x [dry-run]" in cut_line
+           and "not started; the sitting closes with the runs it finished and gives the hold back; "
+               + dj.later_words(sched, "sx") + ": x [dry-run]" in cut_line
            and dirs == [f"results/raw/{base}-{t}-android" for t in ("anchor", "h1", "h2")]
-           and reason.endswith("release_by " + by + ": not started, left for a later firing this week: x"),
+           and reason.endswith("release_by " + by + f": not started, {dj.later_words(sched, 'sx')}: x"),
            f"a dry run with release_by 5 h ahead: h1 and h2 run, x is not started (the cut line, the dirs, the reason: "
            f"{cut_line.strip()[:150]}; {reason})")
         eta_line = next((ln for ln in text.splitlines() if "the hold would read expected_release" in ln), "")
@@ -3619,7 +3619,7 @@ def release_by_cases(tmp, dj):
         made = [c.split()[0] for c in calls1 if c]
         ok(code1 == dj.EXIT_OK and made == ["matrices/anchors.cells", h1] and hold_gone and hold_calls == ["acquire", "release"]
            and led[2:5] == ["sx", f"results/raw/{base}-h1-android", "OK"]
-           and led[5].endswith("not started, left for a later firing this week: h2, x")
+           and led[5].endswith(f"not started, {dj.later_words(sched, 'sx')}: h2, x")
            and s1.get("release_by") and s1.get("cells") == h1
            and post.endswith(f" {dj.POST} results/raw/{base}-anchor-android results/raw/{base}-h1-android   "
                              "[--no-post: printed, not run; a person runs it after review]"),
@@ -7092,15 +7092,19 @@ class WeekBench(NightBench):
     """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the real schedule and cells
     files, the real file sizes and the run lengths of the phone's logs (scripts/testdata/phone-week.json). The phone is
     free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone.
-    `tree`: where the cells files are."""
+    `tree`: where the cells files are. `until`: the end of schedule.json for_now in the bench's own calendar; without it
+    the weeks are the standing ones."""
 
-    def __init__(self, tmp, dj, key, name, free, there, tree=ROOT):
+    def __init__(self, tmp, dj, key, name, free, there, tree=ROOT, until=None):
         super().__init__(tmp, dj, name)
         with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
             data = json.load(fh)
         self.sizes, self.key, self.red = {FakePhone.MODELS + n: v for n, v in data["sizes"].items()}, key, None
         with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
             schedule = json.load(fh)
+        block = schedule.pop("for_now", None)
+        if until is not None:
+            schedule["for_now"] = dict(block, until=until, devices={k: v for k, v in block["devices"].items() if k == key})
         dev = schedule["devices"][key]
         dev.update(serial="NB", hold=self.dev["hold"], hold_also_check=[])
         self.schedule, self.dev = dict(schedule, devices={key: dev}, hold_cli=self.schedule["hold_cli"]), dev
@@ -7108,8 +7112,10 @@ class WeekBench(NightBench):
             os.symlink(os.path.join(tree if d == "matrices" else ROOT, d), os.path.join(self.base, d))
         dj.register_devices(self.schedule)
         self.lengths = data["lengths"][key]
-        extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
-        self.tags = {f: dj.run_tag(f, extras) for f in [h["cells"] for h in dev["split"]] + list(extras)}
+        # the phone's lists: those of the standing week, and those of for_now while it holds
+        plans = [dj.schedule_at(self.schedule, at)["devices"][key] for at in (datetime.datetime.max, datetime.datetime.min)]
+        self.tags = {e["cells"]: tag for plan in plans for tag, e in dj.tagged_lists(plan).items()}
+        self.envs = {}          # tag -> the environment of its last run
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
@@ -7121,9 +7127,11 @@ class WeekBench(NightBench):
             for f in [self.schedule["anchors"], *(f for f, tag in self.tags.items() if tag in there)]:
                 self.held(f, released=False)
             self.phone.gb = free + self.used()
-            s = dj.planned_sitting(self.schedule, key, dev, args, {"window_halves": True}, send=False)
-            self.need = {self.schedule["anchors"]: s.start_length(s.stages[0])}
-            self.need.update({f: dj.first_need(s, f)[1] for f in self.tags})
+            self.need = {}
+            for plan in plans[1:] + plans[:1]:
+                s = dj.planned_sitting(self.schedule, key, plan, args, {"window_halves": True}, send=False)
+                self.need[self.schedule["anchors"]] = s.start_length(s.stages[0])
+                self.need.update({e["cells"]: dj.first_need(s, e["cells"])[1] for e in dj.tagged_lists(plan).values()})
 
     def told_once(self, name, real, copy):
         """`real` (part_rows, android_names) of a cells file of the week: read the first time it is asked. The files do not
@@ -7248,6 +7256,7 @@ class WeekBench(NightBench):
         self.low = min(self.low, self.phone.gb - self.used())
         os.makedirs(os.path.join(self.base, rel), exist_ok=True)
         if cells in self.tags:
+            self.envs[self.tags[cells]] = dict(env)
             # the job names a campaign by the real day (datetime.date); the week needs the day of its own clock
             self.done[re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)] = (cells, self.clock.now())
             self.took.setdefault(self.tags[cells], []).append((begin, self.clock.now(), len(missing)))
@@ -7349,6 +7358,87 @@ def released_tree(tmp, name):
     with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
         lengths = json.load(fh)["lengths"]
     return str(tree), version_trigger.queue_twins(tree, "litert-lm", tag, pin, "2099-01-04", tree, lengths)[-1]
+
+
+def for_now_cases(tmp, dj):
+    """schedule.json `for_now`: a change of a phone's week that ends by itself (docs section 15)."""
+    print("--- a change of the week for some days: what it may say, what it changes, and when it is over")
+    D = datetime.datetime
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        real = json.load(fh)
+    plain = {k: v for k, v in real.items() if k != "for_now"}
+    new = {"cells": "matrices/dashboard-llama-thinkoff-android.cells", "tag": "new", "expected_hours": 1.0}
+    week = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {
+        "set": ["t"], "first": [dict(new, instead_of=["native-b1"], env={"X": "1"}), "npu", "b2"], "rests": {"stress": "not now"}}}})
+    s26 = plain["devices"]["s26"]
+    dj.check_for_now(week)
+    dj.check_for_now(real)
+    during, after = dj.schedule_at(week, D(2099, 1, 11, 11, 59)), dj.schedule_at(week, D(2099, 1, 11, 12))
+    dev, tags = during["devices"]["s26"], list(dj.tagged_lists(s26))
+    others = [t for t in tags if t not in ("t", "a", "b1", "b2", "npu", "native-b1", "stress")]
+    ok(list(dj.tagged_lists(dev)) == ["t", "new", "npu", "b2", "a", "b1", *others]
+       and [e["tag"] for e in dev["extra_cells"] if e.get("every_week")][:5] == ["new", "npu", "b2", "a", "b1"]
+       and "for_now" not in during and during["devices"]["pixel8a"] == plain["devices"]["pixel8a"]
+       and after == plain and dj.schedule_at(plain, D.now()) is plain and dj.schedule_at(during, D.max) == during
+       and week["devices"] == plain["devices"],
+       f"for_now: a firing that begins before `until` has the lists of `first`, then the halves that left the set, then the "
+       f"others; one that begins at that minute has the standing week, word for word ({list(dj.tagged_lists(dev))})")
+    ok(dj.resting_words(dev) == "native-b1 rests until 01-11 12:00: its rows are in new; stress rests until 01-11 12:00: not now"
+       and dj.resting_words(s26) == "", f"the lists that rest are named with the reason ({dj.resting_words(dev)})")
+    sessions = [(D(2099, 1, 6, 5).astimezone(), "c1")]
+    left = dj.plan_left(during, dev, sessions, {"c1": s26["split"][0]["cells"]}, D(2099, 1, 5).astimezone())
+    ok(left["set"] is None and left["extras"][:3] == [new["cells"], *(dj.tagged_lists(s26)[t]["cells"] for t in ("npu", "b2"))],
+       "the plan of a night takes them in this order")
+
+    bad = []
+    phone = lambda **change: {"devices": {"s26": change}}
+    for what, change in (
+            ("until with a day alone", {"until": "2099-01-11"}), ("no until", {"until": None}),
+            ("until with a zone", {"until": "2099-01-11T12:00Z"}), ("a key nobody knows", {"untill": "x"}), ("no device", {"devices": {}}),
+            ("an unknown phone", {"devices": {"s27": {}}}), ("a phone in parts", {"devices": {"iphone18pro": {}}}),
+            ("a phone's key nobody knows", phone(extra=[])), ("a list the week does not have", phone(first=["zz"])),
+            ("a half that stays in the set", phone(first=["b1"])), ("a set of nothing", phone(set=[])), ("a set of an extra file", phone(set=["npu"])),
+            ("a cells file that is not there", phone(first=[dict(new, cells="matrices/none.cells")])),
+            ("a new list with no tag", phone(first=[{k: v for k, v in new.items() if k != "tag"}])),
+            ("a new list with no hours", phone(first=[{k: v for k, v in new.items() if k != "expected_hours"}])),
+            ("a tag the week has", phone(first=[dict(new, tag="npu")])), ("a file the week has", phone(first=[dict(new, cells=s26["split"][0]["cells"])])),
+            ("a list twice", phone(first=["npu", "npu"])), ("env with a number", phone(first=[dict(new, env={"GATE_RETRY": 0})])),
+            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
+            ("a rest with no word", phone(rests={"npu": ""}))):
+        try:
+            dj.check_for_now(dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {}}, **change}))
+            bad.append(f"{what}: passed")
+        except ValueError as e:
+            if not str(e).startswith("for_now: "):
+                bad.append(f"{what}: {e}")
+        except Exception as e:   # noqa: BLE001 — any other error is a crash of the check
+            bad.append(f"{what}: {type(e).__name__} {e}")
+    broken = os.path.join(tmp, "schedule-bad-for-now.json")
+    with open(broken, "w", encoding="utf-8") as fh:
+        json.dump(dict(plain, for_now={"until": "soon", "devices": {"s26": {}}}), fh)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_job.py"), "auto", "--only", "s26", "--dry-run",
+                        "--schedule", broken], capture_output=True, text=True, timeout=120)
+    ok(not bad and r.returncode == dj.EXIT_CONFIG and "for_now: until" in r.stderr,
+       f"for_now: whatever is wrong in it is refused with a word, by the job too (exit {r.returncode}); {bad}")
+
+    # the job itself, as far as its choice of the phone
+    got = {}
+    for name, until in (("held", "2099-01-11T12:00"), ("over", "2020-01-01T00:00")):
+        path = os.path.join(tmp, f"schedule-for-now-{name}.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(dict(week, for_now=dict(week["for_now"], until=until)), fh)
+        chose = mock.Mock(return_value=(None, None, []))
+        with mock.patch.object(dj, "resolve_device", chose), contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
+                sys, "argv", ["dashboard_job.py", "auto", "--only", "s26", "--dry-run", "--no-post", "--schedule", path]):
+            dj.main()
+        got[name] = list(dj.tagged_lists(chose.call_args_list[0].args[0]["devices"]["s26"]))
+    ok(got["held"] == list(dj.tagged_lists(dev)) and got["over"] == tags,
+       f"the job chooses with the change while it holds and with the standing week after it ({got['held'][:4]}, {got['over'][:4]})")
+
+    # where a run goes that a sitting did not start: the last firing of the week leaves nothing for "later this week"
+    words = [dj.later_words(real, "s26", D(2026, 12, d, h, 40)) for d, h in ((27, 3), (27, 5), (26, 5))]
+    ok(words == ["left for a later firing this week", "not this week", "left for a later firing this week"],
+       f"the last night of the week says that a list does not run this week, any other that a later firing takes it ({words})")
 
 
 def schedule_hours_case(tmp, dj):
@@ -8224,7 +8314,7 @@ GROUPS = {
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
-               night_cases),
+               night_cases, for_now_cases),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),
