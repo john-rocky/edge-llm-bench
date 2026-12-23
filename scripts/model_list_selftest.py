@@ -1015,6 +1015,11 @@ def week_cases(d: dict) -> None:
     eq([count("ios"), count("mac"), count("android", " litert-lm "), count("android", " llama.cpp ", " backend=gpu ", " long-context-"),
         count("android", " llama.cpp ", " native-benchmark-")], [{"4"}, {"4"}, {"4"}, {"4"}, {"3"}],
        "week: three starts of each side count, and one more where the first does not")
+    tasks = {j["model"]: {x.split()[3] for x in j["rows"] if " exclude=" not in x} for j in ml.week("android", d)["jobs"]}
+    eq(sorted(m for m in tasks if len(tasks[m]) > 1), ["lfm3-1.7b", "qwen3.5-0.8b"], "week: two models run three tasks on the cloud Android phones")
+    moved = {**d, "models": [{**m, "week": {**ml.week_plan(m), "order": -ml.week_plan(m)["order"]}} if "order" in ml.week_plan(m) else m for m in d["models"]]}
+    eq({j["model"]: {x.split()[3] for x in j["rows"] if " exclude=" not in x} for j in ml.week("android", moved)["jobs"]}, tasks,
+       "week: and they are the same two in another order")
     second = {(where, j["model"]): j["second"] for where in ml.WEEK for j in ml.week(where, d)["jobs"] if j["second"]}
     eq(sorted(second), [("android", "lfm3-1.7b"), ("android", "qwen3.5-0.8b")],
        "week: two models have a second job, on the cloud Android phones alone")
@@ -1042,6 +1047,7 @@ def week_cases(d: dict) -> None:
         eq(sum("cloud_sets" in e for e in ml.check(wrong)), 1, "check stops a set of cloud_sets that no cloud week runs")
     eq(ml.week_errors(d), [], "week: the list's own places are right")
     for bad, what in ((True, "true"), ({"skip": "x", "order": 99}, "skip beside a place"), ({"order": 0}, "place 0"),
+                      ({"order": 99, "all_tasks": False}, "all_tasks that is not true"),
                       ({"set": {"ios": "w5"}}, "a set of no list"), ({"files": {"mac": ["example/none"]}, "note": "x"}, "a file that is not listed"),
                       ({"order": 99, "own": {"files": ["example/none"], "note": "x"}}, "an own file that is not listed"),
                       ({"order": 99, "pair": one["week"]["pair"]}, "a pair without its second job"),

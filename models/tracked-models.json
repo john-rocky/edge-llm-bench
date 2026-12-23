@@ -2169,6 +2169,7 @@
    ],
    "week": {
     "order": 1,
+    "all_tasks": true,
     "own": {
      "files": [
       "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_mixed48_h1024.litertlm",
@@ -4552,6 +4553,7 @@
    "base_revision": "f72dfe953f534820b0cbbbff63b003fd2d43ced5",
    "week": {
     "order": 2,
+    "all_tasks": true,
     "own": {
      "files": [
       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",

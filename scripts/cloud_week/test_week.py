@@ -338,15 +338,22 @@ class WeekTest(unittest.TestCase):
             "30 dollars stays and pays for fewer models then. For the same rows, dollars_per_week has to be about 72."})
 
     def test_the_limit_cuts_a_model_on_every_phone(self):
-        parts = {}
+        parts, listed = {}, {}
         for phone, begins in (("m1q-36", "android "), ("iphone16pro-18-3", "ios ")):
             weekly = Path(settings.ROOT, settings.LISTS[settings.kind_of(phone)]).read_text().splitlines()
-            rows, _ = release.first_models([line for line in weekly if line.startswith(begins)], settings.DEFAULTS["models"])
+            every = [line for line in weekly if line.startswith(begins)]
+            listed[phone] = set(map(release.label_of, every))
+            rows, _ = release.first_models(every, settings.DEFAULTS["models"])
             parts[phone] = [{"rows": list(job)} for _, job in itertools.groupby(rows, lambda row: release.options(row)["turns"])]
         jobs = week.in_order(parts)
         models = [release.model_of(job["rows"]) for job in jobs if not release.is_second(job["rows"][0])]
         self.assertEqual(models, sorted(models, key=models.index), "the jobs of one model stand together")
-        self.assertEqual({models.count(model) for model in models}, {2}, "the first models of our two lists are the same")
+        # a model that one kind of phone has no file for stands in one list alone; the others stand in the same order
+        both = set.intersection(*listed.values())
+        first, other = ([name for name in dict.fromkeys(release.label_of(job["rows"][0]) for job in part) if name in both] for part in parts.values())
+        few = min(len(first), len(other))
+        self.assertEqual(first[:few], other[:few], "the first models of our two lists are the same")
+        self.assertGreaterEqual(few, settings.DEFAULTS["models"] - 1)
         self.assertTrue(all(release.is_second(job["rows"][0]) for job in jobs[len(models):]), "a model's second job stands behind all others")
 
     def test_the_texts_name_the_defaults(self):

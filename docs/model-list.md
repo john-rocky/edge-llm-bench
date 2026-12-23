@@ -139,6 +139,8 @@ from the end. `week` of a model is one of:
 
 - a number: its place;
 - `{"skip": "why"}`: it is not in the weekly run;
+- `{"order": 1, "all_tasks": true}`: on the cloud Android phones it runs the real text and the short prompt too, and not only
+  the 1,024 and 256 tokens of every model. Two models have it. It stays with the model when the order changes;
 - `{"order": 3, "set": {"mac": "w8"}}`: a set chosen by hand for a platform;
 - `{"order": 3, "files": {"android": [REF, REF]}, "note": "how their bits differ"}`: files that are no set, never ranked;
 - `{"order": 4, "also": {"android": [FILE]}}`: an ExecuTorch file that only the cloud phones run, and only with `"executorch": true` in the

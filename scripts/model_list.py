@@ -1048,7 +1048,6 @@ WEEK = {"android": ("ddp-weekly-v1", ("litert-lm", "llama.cpp")),
         "mac": ("mac-weekly-v1", model_files.RUNTIMES)}  # its text comes from scripts/cloud_week/mac_list.py
 WEEK_SETS = ("w4", "w4e8", "w4h8", "w8")  # the fewest bytes first: what a phone is given to run
 WEEK_FORCED, WEEK_TEXT, WEEK_SHORT = "native-benchmark-1024x256", "long-context-1024-gen256", "short-chat"
-WEEK_FULL = 2  # so many models, from the first, also have the real text and the short prompt on the cloud Android phones
 WEEK_LABEL = 23  # letters a turns= label may have
 WEEK_OWN = "-own"  # ends the label of a model's second job (scripts/cloud_week/release.py, OWN)
 WEEK_ROWS = 26  # rows one job in turns may have (android/ddp/turns.py)
@@ -1058,7 +1057,8 @@ ALSO = {"runtime", "set", "repo", "file", "revision", "sha256", "bytes", "backen
 
 
 def week_plan(m: dict) -> dict:
-    """`week` of a model as {order, set, files, also, own, pair, note, skip}: a number is its place, {"skip": why} keeps it out."""
+    """`week` of a model as {order, all_tasks, set, files, also, own, pair, note, skip}: a number is its place, {"skip": why} keeps
+    it out. all_tasks: on the cloud Android phones it also has the real text and the short prompt."""
     w = m.get("week")
     return {"order": w} if type(w) is int else dict(w or {})
 
@@ -1104,9 +1104,11 @@ def week_errors(d: dict, known: dict | None = None) -> list[str]:
         if w is None:
             continue
         p = week_plan(m) if type(w) in (int, dict) else {}
-        if isinstance(w, bool) or not p or set(p) - {"order", "set", "files", "also", "own", "pair", "note", "skip"}:
-            errors.append(f"{m['id']}: week is a number, or an object with order, set, files, also, own, pair, note or skip")
+        if isinstance(w, bool) or not p or set(p) - {"order", "all_tasks", "set", "files", "also", "own", "pair", "note", "skip"}:
+            errors.append(f"{m['id']}: week is a number, or an object with order, all_tasks, set, files, also, own, pair, note or skip")
             continue
+        if p.get("all_tasks", True) is not True:
+            errors.append(f"{m['id']}: week all_tasks is true, or is left out")
         if "skip" in p and (len(p) > 1 or not isinstance(p["skip"], str) or not p["skip"].strip()):
             errors.append(f"{m['id']}: week skip is the reason alone, as text")
         if "order" in p and (type(p["order"]) is not int or p["order"] < 1):
@@ -1393,7 +1395,7 @@ def week(where: str, d: dict | None = None) -> dict:
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):
             note = ('ExecuTorch, only with "executorch": true in the settings: made for this bench from the model\'s own weights, '
                     f"https://huggingface.co/{made['repo']}")
-        rows = functools.partial(week_rows, where, label, arms, missing, m["base"], len(jobs) < WEEK_FULL)
+        rows = functools.partial(week_rows, where, label, arms, missing, m["base"], bool(week_plan(m).get("all_tasks")))
         older = {ref: newer_files.aside(old, ref) for ref, old in older.items() if any(ref_of(f) == ref for f in arms.values())}
         room = not older or fits_together(d, rows(older), [*arms.values(), *older.values()])
         newer = [{"new": ref, "old": old, "room": room} for ref, old in older.items()]
