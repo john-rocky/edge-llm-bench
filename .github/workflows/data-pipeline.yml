@@ -212,6 +212,9 @@ jobs:
       - name: "what a stored reply says of its speed: a reply that repeats itself, one that stopped early, a lost prompt"
         if: ${{ !cancelled() }}
         run: python scripts/test_stored_reply.py
+      - name: "one row with and without a helper model that guesses the next tokens: the commands, the list check, and that no number mixes the two"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_drafter.py
       - name: comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_check_against.py

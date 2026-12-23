@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""drafter=on|off in a list: one text row with and without a helper model that guesses the next tokens (speculative decoding, MTP).
+
+    python3 scripts/test_drafter.py [-v]
+
+The two commands differ in the engine's own switch alone, the list check refuses a row that cannot run, a run whose log does not
+show what its row asks for counts nowhere, and no table, order or rank takes one kind of row for the other. No device, no network.
+"""
+import contextlib
+import difflib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, *p) for p in (("scripts",), ("android", "bench"), ("android", "ddp"), ("scripts", "history_page"))]
+import build_summary  # noqa: E402
+import dashboard_job  # noqa: E402
+import drafters  # noqa: E402
+import history  # noqa: E402
+import parsers  # noqa: E402
+import records  # noqa: E402
+import render_leaderboard as judge  # noqa: E402
+import run_campaign  # noqa: E402
+import run_cell  # noqa: E402
+import run_flags  # noqa: E402
+import standings  # noqa: E402
+import validate_cells  # noqa: E402
+
+TEXT = "long-context-1024-gen256"
+LITERT = "litert-lm litert-community/gemma-4-E2B-it-litert-lm"
+LITERT_ROW = f"android {LITERT} short-chat backend=gpu file=gemma-4-E2B-it.litertlm runs=1 drafter="
+HELPER = "mtp-gemma-4-E2B-it.gguf"
+LLAMA_ROW = (f"android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 file=gemma-4-E2B-it-Q4_K_M.gguf runs=1 "
+             f"context-tokens=2048 drafter-file={HELPER} drafter=")
+MAC_ROW = f"mac {LITERT} short-chat runs=2 drafter="
+
+# LiteRT-LM v0.21.0 runtime/engine/io_types.cc, PrintSummaryLine and the numbers of its own test (io_types_test.cc)
+BLOCK = """\
+BenchmarkInfo:
+  Init Phases (1):
+--------------------------------------------------
+  Speculative Decoding (MTP):
+    Rounds:            {rounds} (96.0% of decode steps)
+    Acceptance rate:   {pct}% ({accepted} of {guessed} drafted tokens)
+    Tokens per round:  {per_round} (64 emitted)
+    Time per round:    41.00 ms (draft 9.00 ms, verify 32.00 ms)
+    Plain decodes:     1 (incl. re-priming), 21.00 ms/step
+--------------------------------------------------
+"""
+# llama-cli b13642 -lv 4 on Linux, with the helper model and without one
+LLAMA_ON = ("1.21.741.356 I slot print_timing: id  0 | task 0 | draft acceptance = 0.58333 (   28 accepted /    48 generated), "
+            "mean len =  2.87\n")
+LLAMA_OFF = "0.26.137.043 I spec common_specu: no implementations specified for speculative decoding\n"
+
+
+def write(folder, *rows, name="x.cells"):
+    path = os.path.join(folder, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(rows) + "\n")
+    return path
+
+
+def differ(one, other):
+    """The words that two commands do not share."""
+    a, b = one.split(), other.split()
+    return [(a[i:j], b[k:m]) for what, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if what != "equal"]
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.dir = scratch.name
+
+
+class Commands(Fixture):
+    def android(self, *rows):
+        """The commands of a list by run_campaign.py --dry-run, and of each row by the run_cell.py call it makes."""
+        path = write(self.dir, *rows)
+        env = {**os.environ, "ROUNDS": "1"}
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "android/bench/run_campaign.py"), path, "--dry-run"],
+                              env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        planned = {line["cell"].split()[0]: line for line in map(json.loads, done.stdout.splitlines())}
+        for cell in run_campaign.parse_cells(path)[1]:
+            with unittest.mock.patch.object(run_campaign.subprocess, "call", return_value=0) as call, contextlib.redirect_stdout(io.StringIO()):
+                run_campaign.run_cell_once(cell, self.dir, 1, 1, 1)
+            alone = subprocess.run([*call.call_args.args[0], "--dry-run"], env={**env, "BENCH_ANDROID_SERIAL": "none"}, capture_output=True, text=True)
+            self.assertEqual(alone.returncode, 0, alone.stderr)
+            self.assertIn(planned[run_campaign.arm_of(cell)]["command"].split(" && ", 1)[1], json.loads(alone.stdout.splitlines()[-1])["command"])
+        return planned
+
+    def test_android_litert_lm(self):
+        off, on = self.android(LITERT_ROW + "off", LITERT_ROW + "on").values()
+        self.assertEqual(differ(off["command"], on["command"]), [(["--speculative_decoding=off"], ["--speculative_decoding=on"])])
+        for row in (off, on):       # the likeliest token in both, said in the command
+            self.assertEqual((row["command"].split().count("--sampler_top_k=1"), row["sampler"]), (1, "greedy"))
+
+    def test_android_llama_cpp(self):
+        off, on = self.android(LLAMA_ROW + "off", LLAMA_ROW + "on").values()
+        helper = f"{run_cell.DEV_DIR}/models/unsloth_gemma-4-E2B-it-GGUF_{HELPER}"
+        without, extra = [sum(side, []) for side in zip(*differ(off["command"], on["command"]))]
+        self.assertEqual((without, sorted(extra)), (["none"], sorted(["-md", helper, "draft-mtp"])))
+        for row in (off, on):       # its line on the helper model comes at verbosity 4
+            self.assertIn(" -lv 4 ", row["command"])
+
+    def test_the_mac(self):
+        with open(os.path.join(self.dir, "yardstick"), "w") as fh:
+            fh.write("#!/bin/sh\nexit 0\n")
+        os.chmod(fh.name, 0o755)
+        path = write(self.dir, MAC_ROW + "off", MAC_ROW + "on")
+        done = subprocess.run(["bash", os.path.join(ROOT, "scripts/bench_matrix_mac.sh"), "run", path, "--dry-run"], capture_output=True,
+                              text=True, env={**os.environ, "YS_BIN": fh.name, "CAMPAIGN": "test-drafter"})
+        off, on = [line.split() for line in done.stdout.splitlines() if line.startswith("DRY-RUN ")]
+        out, names = off.index("--output") + 1, [os.path.basename(x[-1]) for x in (off, on)]
+        self.assertEqual(differ(" ".join(off[:out]), " ".join(on[:out])), [(["off"], ["on"])])
+        self.assertIn("--litert-drafter off", " ".join(off))
+        cells = [{"runtime": "litert-lm", "model_id": LITERT.split()[1], "task": "short-chat", "opts": {"runs": "2", "drafter": half}} for half in ("off", "on")]
+        self.assertEqual(names, [dashboard_job.mac_capture_name(c) for c in cells])
+        self.assertEqual(len(set(names)), 2)
+
+    def test_a_row_without_the_word_is_as_before(self):
+        plain = run_cell.engine_command("litert-lm", "gpu", "/m", "short-chat", "/p", 128, None, None)
+        self.assertNotIn("--sampler_top_k", plain[0])
+        self.assertTrue(plain[0].endswith(" --speculative_decoding=off"))
+        self.assertEqual(run_cell.arm_name("litert-lm", "gpu"), "litert-lm-gpu")
+
+    def test_a_task_or_a_build_that_cannot_is_refused(self):
+        for runtime, task, build in (("litert-lm", "native-benchmark-1024x256", None), ("llama.cpp", "native-benchmark-1024x256", None),
+                                     ("litert-lm", "short-chat", "v0.18.1"), ("litert-lm", "short-chat", "own-build")):
+            with self.subTest(runtime=runtime, task=task, build=build), self.assertRaises(SystemExit):
+                run_cell.engine_command(runtime, "gpu" if runtime == "litert-lm" else None, "/m", task, "/p", 128, None, 2048, engine_build=build,
+                                        engine_dir=build and f"/e/{build}", drafter="on")
+
+    def test_the_helper_file_is_one_of_the_rows_files_on_the_phone(self):
+        path = write(self.dir, LLAMA_ROW + "off", LLAMA_ROW + "on")
+        name = f"unsloth_gemma-4-E2B-it-GGUF_{HELPER}"
+        self.assertIn(name, dashboard_job.android_names(path)[0])
+        self.assertIn(f"{run_cell.DEV_DIR}/models/{name}", [copy.path for copy in dashboard_job.part_copies(path)])
+        self.assertNotIn(name, " ".join(copy.path for copy in dashboard_job.part_copies(write(self.dir, LLAMA_ROW + "off"))))
+        self.assertIn(HELPER, dashboard_job.cells_files_wanted([path])["unsloth/gemma-4-E2B-it-GGUF"])
+
+
+class ListCheck(Fixture):
+    def errors(self, *rows):
+        return validate_cells.validate_file(write(self.dir, *rows))[0]
+
+    def test_a_pair_passes(self):
+        for row in (LITERT_ROW, LLAMA_ROW, MAC_ROW):
+            self.assertEqual(self.errors(row + "off", row + "on"), [])
+
+    def test_what_cannot_run_is_refused_with_the_reason(self):
+        gguf = LLAMA_ROW.replace(f" drafter-file={HELPER}", "")
+        for row, why in (
+                (LITERT_ROW.replace("short-chat", "native-benchmark-1024x256") + "on", "needs a real text"),
+                (LITERT_ROW.replace("gemma-4-E2B-it.litertlm", "gemma-4-E2B-it-gpu.litertlm") + "on", "holds no helper model"),
+                (LITERT_ROW.replace(" runs=1", " runs=1 engine-build=v0.18.1") + "on", "older than the engine's words"),
+                (gguf + "on", f"name the one beside it: drafter-file={HELPER}"),
+                (LLAMA_ROW.replace(HELPER, "gemma-4-E2B-it-Q4_K_M.gguf") + "on", "not a helper model in models/drafters.json"),
+                (LLAMA_ROW.replace(" drafter=", ""), "drafter-file= goes with drafter="),
+                (LITERT_ROW + "yes", "want on|off"),
+                (f"mac {LITERT.replace('gemma-4-E2B-it-litert-lm', 'Qwen3-0.6B')} short-chat runs=1 drafter=on", "holds no helper model"),
+                ("mac llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=1 drafter=on", "command line tools only"),
+                ("mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat runs=1 drafter=on", "mtpDrafter"),
+                ("mac core-ai x/y short-chat runs=1 drafter=on", "not possible with this version"),
+                (f"ios {LITERT} short-chat runs=1 drafter=on", "no runner here passes it on")):
+            with self.subTest(row=row):
+                self.assertTrue(any(why in e for e in self.errors(row)), self.errors(row))
+
+    def test_one_half_alone_is_refused(self):
+        for row in (LITERT_ROW, MAC_ROW):
+            for half in ("on", "off"):
+                self.assertTrue(any("stands alone" in e for e in self.errors(row + half)))
+        longer = LITERT_ROW.replace("short-chat", "long-context-1024-gen256").replace(" runs=1", " runs=1 context-tokens=2048")
+        self.assertEqual(sum("stands alone" in e for e in self.errors(LITERT_ROW + "on", longer + "off")), 2)
+
+    def test_the_table_is_read_from_the_files_headers(self):
+        def gguf(**values):
+            text = lambda s: len(s).to_bytes(8, "little") + s.encode()      # noqa: E731
+            pairs = b"".join(text(k) + ((8).to_bytes(4, "little") + text(v) if isinstance(v, str) else (4).to_bytes(4, "little") + v.to_bytes(4, "little"))
+                             for k, v in values.items())
+            data = b"GGUF" + (3).to_bytes(4, "little") + bytes(8) + len(values).to_bytes(8, "little") + pairs
+            return unittest.mock.Mock(read=lambda pos, size: data[pos:pos + size])
+        self.assertEqual(drafters.where(gguf(**{"general.architecture": "gemma4-assistant"})), "beside")
+        self.assertEqual(drafters.where(gguf(**{"general.architecture": "qwen35", "qwen35.nextn_predict_layers": 1})), "inside")
+        self.assertIsNone(drafters.where(gguf(**{"general.architecture": "gemma4", "gemma4.block_count": 30})))
+        with open(drafters.TABLE, encoding="utf-8") as fh:
+            for repos in json.load(fh).values():
+                for entry in (e for files in repos.values() for e in files.values()):
+                    self.assertRegex(entry["revision"] + " " + entry["sha256"], r"^[0-9a-f]{40} [0-9a-f]{64}$")
+                    self.assertIn(entry["where"], ("inside", "beside"))
+
+
+class Logs(unittest.TestCase):
+    def test_what_the_helper_did_is_read_from_the_engines_lines(self):
+        one = BLOCK.format(rounds=24, pct="55.6", accepted=40, guessed=72, per_round="2.67")
+        two = BLOCK.format(rounds=30, pct="37.8", accepted=34, guessed=90, per_round="2.13")
+        first = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+        self.assertEqual(parsers.drafted("reply\n" + one), [first])
+        self.assertEqual(parsers.drafted(one + two), [first, {"guessedTokens": 90, "acceptedTokens": 34, "acceptedPct": 37.8, "tokensPerRound": 2.13}])
+        self.assertEqual(parsers.drafted(one + "BenchmarkInfo:\n  Init Phases (1):\n"), [first, None])
+        self.assertEqual(parsers.drafted(LLAMA_ON), [{"guessedTokens": 48, "acceptedTokens": 28, "acceptedPct": 58.3, "tokensPerRound": 2.87}])
+        self.assertEqual(parsers.drafted(LLAMA_OFF), [None])
+
+    def test_each_server_pass_has_its_own_counts(self):
+        start = "===TWO_PASS pass 1 start 1===\n===TWO_PASS pass 2 start 2===\n===TWO_PASS server log===\n"
+        second = LLAMA_ON.replace("task 0", "task 9").replace("28 accepted", "19 accepted")
+        self.assertEqual([x["acceptedTokens"] for x in parsers.drafted(start + LLAMA_ON + second)], [28, 19])
+        idle = "I slot print_timing: id  0 | task 0 | prompt eval time = 20 ms\n"
+        self.assertEqual(parsers.drafted(start + idle + second), [None, parsers.drafted(second)[0]])
+        self.assertEqual(parsers.drafter_flags(parsers.drafted(start + second), "on"), ["drafter-did-not-run"])
+
+    def test_a_run_that_did_not_do_what_its_row_asks_is_flagged(self):
+        on, off = parsers.drafted(LLAMA_ON), parsers.drafted(LLAMA_OFF)
+        self.assertEqual([parsers.drafter_flags(on, "on"), parsers.drafter_flags(off, "off"), parsers.drafter_flags(off, None)], [[], [], []])
+        self.assertEqual([parsers.drafter_flags(off, "on"), parsers.drafter_flags(on + off, "on")], [["drafter-did-not-run"]] * 2)
+        self.assertEqual([parsers.drafter_flags(on, half) for half in ("off", None)], [["drafter-ran-unasked"]] * 2)
+
+    def test_the_record_says_which_half_it_is(self):
+        for runtime, backend, helper in (("litert-lm", "gpu", None), ("llama.cpp", None, "/m/h.gguf"), ("llama.cpp", None, None)):
+            for half, want in (("on", True), ("off", False), (None, False)):
+                command = run_cell.engine_command(runtime, backend, "/m", "short-chat", "/p", 128, None, None, drafter=half, drafter_dev=helper)[0]
+                self.assertEqual(run_cell.guessing_conditions(command), {"speculativeDecoding": want}, command)
+
+    def test_every_writers_record_is_held_to_it(self):
+        """A record of another program than the Android runners: the flag is read from its fields."""
+        did = {"guessedTokens": 9, "acceptedTokens": 3}
+        for conditions, want in (({}, []), ({"speculativeDecoding": False}, []), ({"speculativeDecoding": True, "drafter": did}, []),
+                                 ({"speculativeDecoding": True}, ["drafter-did-not-run"]),
+                                 ({"speculativeDecoding": True, "drafter": {"file": "h.gguf"}}, ["drafter-did-not-run"]),
+                                 ({"speculativeDecoding": False, "drafter": did}, ["drafter-ran-unasked"]), ({"drafter": did}, ["drafter-ran-unasked"])):
+            self.assertEqual(run_flags.flags_of({"conditions": conditions}), want)
+        self.assertFalse(any(map(run_flags.counts, ("drafter-did-not-run", "drafter-ran-unasked"))))
+
+
+class Apart(Fixture):
+    """Made-up runs of one sitting: LiteRT-LM on the GPU as ever, the two halves of a pair, the one with a helper 1.6 times as fast, and
+    two others on the GPU, one of them in the same state and with the same file, so that the plain rows have a best and a worst."""
+
+    def setUp(self):
+        super().setUp()
+        import test_history_page
+        self.results = test_history_page.Results(self.dir)
+        did = {"speculativeDecoding": True, "drafter": {"guessedTokens": 90, "acceptedTokens": 45, "acceptedPct": 50.0, "tokensPerRound": 2.5}}
+        rows = [("litert-lm-gpu", 50.0, {}), ("litert-lm-gpu-drafter-off", 51.0, {"speculativeDecoding": False}), ("litert-lm-gpu-drafter-on", 80.0, did),
+                ("litert-lm-webgpu", 40.0, {}), ("llama.cpp-gpu", 30.0, {})]
+        self.sitting = self.results.session("2026-12-20", [(arm, "v0.21.0" if arm.startswith("litert") else "b13368", tps, 1000.0,
+                                                            {"task": task, "cold": True, **conditions})
+                                                           for task in (TEXT, judge.HEADLINE_TASK) for arm, tps, conditions in rows], run="0001")
+        steps = unittest.mock.patch.object(judge, "_first_steps", lambda: judge.prompt_clock.FirstSteps([], judge.pass_state, judge.logical_model))
+        steps.start()
+        self.addCleanup(steps.stop)
+        self.rows = records.read(self.results.path).rows
+        self.arms = {arm: judge.arm_row([r for r in self.rows if (r["runtime"], r["task"]) == (arm, TEXT)]) for arm, *_ in rows}
+
+    def test_no_number_pools_the_two(self):
+        self.assertEqual({arm: (a["n"], round(a["cold_median"])) for arm, a in self.arms.items()},
+                         {"litert-lm-gpu": (3, 50), "litert-lm-gpu-drafter-off": (3, 51), "litert-lm-gpu-drafter-on": (3, 80),
+                          "litert-lm-webgpu": (3, 40), "llama.cpp-gpu": (3, 30)})
+
+    def test_a_record_with_a_helper_never_goes_by_the_plain_name(self):
+        """Whatever the program that wrote it calls itself."""
+        record = self.results.record("litert-lm-gpu", "v0.21.0", 80.0, 1000.0, "2026-12-20T10:00:00Z", speculativeDecoding=True)
+        self.assertEqual(build_summary.arm_of_record(record), "litert-lm-gpu-drafter-on")
+        self.assertEqual(build_summary.arm_of_record({**record, "runtime": "litert-lm-gpu-drafter-on"}), "litert-lm-gpu-drafter-on")
+        self.assertEqual(build_summary.arm_of_record({**record, "conditions": {"speculativeDecoding": False}}), "litert-lm-gpu")
+
+    def test_no_order_and_the_difference_is_named(self):
+        for one, other, why in (("litert-lm-gpu-drafter-on", "litert-lm-gpu", "helper model that guesses the next tokens"),
+                                ("litert-lm-gpu-drafter-on", "litert-lm-gpu-drafter-off", "helper model that guesses the next tokens"),
+                                ("litert-lm-gpu-drafter-on", "llama.cpp-gpu", "helper model that guesses the next tokens"),
+                                ("litert-lm-gpu-drafter-off", "litert-lm-gpu", "likeliest token each time")):
+            for x, y in ((one, other), (other, one)):
+                pair = [(arm, self.arms[arm]) for arm in (x, y)]
+                self.assertIsNone(judge.order("android", TEXT, *pair))
+                self.assertIn(why, judge.order_words("android", TEXT, *pair))
+
+    def test_the_plain_rows_keep_their_rank(self):
+        line = {arm: (arm, a) for arm, a in self.arms.items() if arm != "llama.cpp-gpu"}      # its start-up run is another state: no order
+        self.assertEqual(judge.ranks("android", TEXT, line), {"litert-lm-gpu": "best", "litert-lm-webgpu": "worst"})
+
+    def test_the_tables_show_the_pair_by_itself(self):
+        def tables(rows):
+            with unittest.mock.patch.object(judge, "load", lambda name: rows if name == "device-runs.csv" else []), \
+                    unittest.mock.patch.object(judge, "_raw_file", lambda source: self.raw(source)):
+                return judge.generate()
+        plain = [r for r in self.rows if "drafter" not in r["runtime"]]
+        with_pair, without = tables(self.rows), tables(plain)
+        head = "## With and without a helper model\n"
+        self.assertNotIn(head, without)
+        main, own = with_pair.split(head)
+        self.assertEqual(main.strip(), without.replace(judge.END, "").strip())
+        lines = [[c.strip() for c in x.strip("|").split("|")] for x in own.splitlines() if "| litert-lm-gpu |" in x]
+        self.assertEqual([(x[2], *x[5:10]) for x in lines], [(task, "51.0", "80.0", "1.57", "50 %", "2.5") for task in (TEXT, judge.HEADLINE_TASK)])
+
+    def raw(self, source):
+        with open(source if os.path.isabs(source) else os.path.join(ROOT, source), encoding="utf-8") as fh:
+            return {"": json.load(fh)}
+
+    def test_the_page_gives_the_pair_a_row_of_its_own(self):
+        folder = records.read(self.results.path)
+        rows = [row for table in standings.build_rows(standings.build_lines(folder), {self.sitting}).values() for row in table]
+        found = {row["label"].startswith("with and without a helper model"): sorted(c["arm"] for c in row["cells"].values()) for row in rows}
+        self.assertEqual(found[True], ["litert-lm-gpu-drafter-off", "litert-lm-gpu-drafter-on"])
+        self.assertNotIn("drafter", " ".join(found[False]))
+        out = os.path.join(self.dir, "page.html")
+        with contextlib.redirect_stdout(io.StringIO()):
+            history.main(["page", "--results", self.results.path, "--out", out])
+        with open(out, encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn("with a helper model that guesses ahead", page)
+        self.assertIn("with and without a helper model", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

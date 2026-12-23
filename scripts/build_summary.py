@@ -25,7 +25,7 @@ import argparse, csv, functools, glob, hashlib, io, json, os, re, subprocess, sy
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
+from bench_common import (GET_ALL_RECORDS, arm_of_record, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cpu_library  # noqa: E402
 import lab_pairs  # noqa: E402
@@ -870,7 +870,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "campaign": campaign,
         "platform": platform_of(d),
         "timestamp": d.get("timestamp"),
-        "runtime": d.get("runtime"),
+        "runtime": arm_of_record(d),
         "schema_version": d.get("schemaVersion"),
         "engine_version": corrected_engine(campaign, platform_of(d), d.get("runtime") or "", d.get("engineVersion"))[0],
         "engine_stamped": d.get("engineVersion"),

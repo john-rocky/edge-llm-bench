@@ -23,7 +23,7 @@ import changed
 import cpu_library
 import render_leaderboard as judge
 import run_flags
-from bench_common import launch_rows
+from bench_common import drafter_of, launch_rows
 from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone, reply_counted
@@ -417,8 +417,9 @@ def build_rows(lines, last, subject=None):
     tables = collections.defaultdict(list)
     slots = collections.defaultdict(lambda: collections.defaultdict(list))
     for line in lines:
-        slots[(line["platform"], line["device"], line["processor"], line["task"], line["model"])][line["runtime"]].append(line)
-    for (platform, device, processor, task, model), columns in slots.items():
+        pair = "with and without a helper model" if drafter_of(line["arm"]) else ""     # a row of its own, beside no other runtime
+        slots[(line["platform"], line["device"], line["processor"], line["task"], line["model"], pair)][line["runtime"]].append(line)
+    for (platform, device, processor, task, model, pair), columns in slots.items():
         live, older = {}, []
         for runtime, found in columns.items():
             found.sort(key=lambda x: x["current"]["time"], reverse=True)
@@ -428,7 +429,7 @@ def build_rows(lines, last, subject=None):
                 live[runtime] += [x for x in same if x["current"]["sitting"] in last] or same[:1]
             older += [x for x in found if not any(x is y for y in live[runtime])]
         for number, (label, cells, spare) in enumerate(_split(live, subject or PIVOT)):
-            row = {"model": model, "label": label, "cells": cells, "older": (spare + older) if number == 0 else spare,
+            row = {"model": model, "label": " ".join(filter(None, (pair, label))), "cells": cells, "older": (spare + older) if number == 0 else spare,
                    "platform": platform, "device": device, "processor": processor, "task": task, "subject": subject}
             row["against"] = reference(row)
             tables[(platform, device, processor, task)].append(row)

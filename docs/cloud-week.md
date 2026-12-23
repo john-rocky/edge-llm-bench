@@ -194,7 +194,7 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 | `raw/` | the records of every phone and run; in the bucket one `.tar.gz` each |
 | `summary/` | all records as one table (CSV) |
 
-No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
+No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off. A list can ask for both with `drafter=on` and `drafter=off` ([matrices/README.md](../matrices/README.md)): such rows are named `-drafter-on` and `-drafter-off` and stand in a table of their own.
 
 `./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged. With `--run` and the name of a folder in `raw/`, `digest` says what that run said when it was made, also after later runs.
 

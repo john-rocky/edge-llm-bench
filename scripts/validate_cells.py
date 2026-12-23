@@ -87,6 +87,67 @@ def beside_builds(runtime, backend, tag):
     return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
 
 
+# drafter=on and drafter=off: one text row twice, with and without a small helper model that guesses the next tokens for the large one
+# to check (speculative decoding). What each engine has in the version the lists run, by its own source and help text:
+#   litert-lm v0.21.0           --speculative_decoding=on, SpeculativeDecodingConfig in the Swift package; the helper lies in the model's file
+#   llama.cpp b13368            llama-cli --spec-type draft-mtp, with -md <file> where the helper is a file of its own
+# and the others, with why a row cannot have it:
+NO_DRAFTER = {
+    ("mac", "llama.cpp"): "the Mac program runs llama.cpp's library, and its guessing loop is in the command line tools only (b13368 common/speculative.cpp)",
+    "mlx-swift": "mlx-swift-lm 3.33.0 has it as a call of its own with a second model (mtpDrafter:), which the Mac program does not make",
+    "mlx-lm": "mlx-lm 0.32.2 takes a second whole model (--draft-model) and leaves out the helpers that come with a model",
+    "executorch": "not possible with this version: no runner of ExecuTorch v1.5.1 has it",
+    "onnxruntime-genai": "onnxruntime-genai 0.17 has it in another object (MtpGenerator) than the one the rows run",
+    "core-ai": "not possible with this version of coreai-models (bd3c539)"}
+DRAFTER_SINCE = {"litert-lm": ((0, 19), r"(\d+)\.(\d+)"), "llama.cpp": ((13368,), r"\bb(\d+)")}
+
+
+def drafter_build(runtime, build):
+    """Does an engine build take the words of drafter=? The pinned build (None) does; another by the release its label names."""
+    since, tag = DRAFTER_SINCE.get(runtime, ((), None))
+    release = re.search(tag, build or "") if tag else None
+    return bool(tag) and (not build or bool(release) and tuple(map(int, release.groups())) >= since)
+
+
+def drafter_files(runtime, repo, where):
+    """The files of a repository that hold a helper model "inside" the model's own file, or that are one "beside" it
+    (models/drafters.json, written by scripts/drafters.py from the files' headers)."""
+    with open(Path(__file__).resolve().parent.parent / "models/drafters.json", encoding="utf-8") as fh:
+        return sorted(name for name, entry in json.load(fh).get(runtime, {}).get(repo, {}).items() if entry["where"] == where)
+
+
+def catalog_file(model_id):
+    """The model file the Mac program loads for a catalog id: a Mac row names none."""
+    with open(Path(__file__).resolve().parent.parent / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift", encoding="utf-8") as fh:
+        entry = re.search(rf'id: "{re.escape(model_id)}",.*?primaryFile: "([^"]+)"', fh.read(), re.S)
+    return entry and entry[1]
+
+
+def drafter_error(plat, rt, mid, task, opts):
+    """Why a row with drafter= (or drafter-file=) cannot run, "" = it can."""
+    if "drafter" not in opts:
+        return "drafter-file= goes with drafter=on|off" if "drafter-file" in opts else ""
+    if (why := NO_DRAFTER.get((plat, rt)) or NO_DRAFTER.get(rt)) or (plat, rt) not in (("android", "litert-lm"), ("android", "llama.cpp"),
+                                                                                       ("mac", "litert-lm")):
+        return f"drafter= on {plat} {rt}: {why or 'no runner here passes it on'}"
+    if NATIVE_TASK.match(task) or not task.startswith(("short-chat", "long-context-")):
+        return "drafter= needs a real text: the forced token counts say nothing of a guess, and LiteRT-LM refuses them with it"
+    if not drafter_build(rt, opts.get("engine-build")):
+        return f"drafter=: engine-build={opts['engine-build']} is older than the engine's words for it, or names no release"
+    own, file = opts.get("drafter-file"), opts.get("file") or (catalog_file(mid) if plat == "mac" else None)
+    beside = drafter_files(rt, mid, "beside")
+    if rt == "litert-lm" and own:
+        return "drafter-file= is for llama.cpp: LiteRT-LM's helper model lies in the model's own file"
+    if own and own not in beside:
+        return f"drafter-file={own}: not a helper model in models/drafters.json (python3 scripts/drafters.py add {rt} {mid} {own})"
+    if not file:
+        return "drafter= needs file=: which model file it is says whether it holds a helper model"
+    if not own and file not in drafter_files(rt, mid, "inside"):
+        return (f"drafter=: {file} holds no helper model by models/drafters.json"
+                + (f"; name the one beside it: drafter-file={beside[0]}" if beside else f" (python3 scripts/drafters.py add {rt} {mid} {file} reads it)"))
+    return ""
+
+
 def stamped_release(version, tag):
     """The engineVersion a row with beside=<tag> stamps when its build is `version`: the release itself for that release's
     Snapdragon file too (conditions.engineBuild names the file), any other build's own name."""
@@ -107,7 +168,7 @@ INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "
             "ubatch", "battery-max"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
-            "engine-build", "revision",
+            "engine-build", "revision", "drafter", "drafter-file",
             # a competitor's release newer than the bench's pin, shown beside the pinned row: the cell's slot is
             # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
             # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
@@ -291,6 +352,8 @@ def cell_key(plat, rt, mid, task, opts):
             opts.get("ynnpack", ""), opts.get("adapter", ""),
             # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
             opts.get("regime", "cold"),
+            # the two halves of a pair with and without a helper model, and the row without the word (run_cell.arm_name)
+            opts.get("drafter", ""),
             # a beside= line is another slot of the same cell (the newer release's records)
             opts.get("beside", ""))
 
@@ -337,6 +400,8 @@ def parse_line(line):
                 raise ValueError(f"adapter={v!r} (want {'|'.join(sorted(ADAPTERS))})")
             if k == "regime" and v not in REGIMES:
                 raise ValueError(f"regime={v!r} (want {'|'.join(sorted(REGIMES))})")
+            if k == "drafter" and v not in ("on", "off"):
+                raise ValueError(f"drafter={v!r} (want on|off)")
             if k == "beside" and not BESIDE_TAG.match(v):
                 raise ValueError(f"beside={v!r} (want a release tag: v1.6.0, b13368)")
         else:
@@ -370,6 +435,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     anchors_by_platform = set()
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
+    halves = {}  # {(a row without its drafter=, its other options): {on or off: where}}
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
             line = raw.split("#", 1)[0].strip()
@@ -762,6 +828,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     errors.append(f"{where}: ynnpack= is read for android litert-lm rows and mac / ios / windows "
                                   "litert-lm backend=cpu rows only (android/bench/run_cell.py "
                                   "--ynnpack, yardstick --litert-ynnpack)")
+            if (why := drafter_error(plat, rt, mid, task, opts)):
+                errors.append(f"{where}: {why}")
+            elif "drafter" in opts and not opts.get("exclude"):
+                rest = tuple(sorted((k, v) for k, v in opts.items() if k not in ("drafter", "drafter-file")))
+                halves.setdefault((plat, rt, mid, task, rest), {})[opts["drafter"]] = where
             if opts.get("max-tokens") and plat == "mac":
                 errors.append(f"{where}: the Mac CLI has no --max-tokens flag "
                               "(BenchmarkRunner.Configuration carries no budget "
@@ -812,6 +883,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 if mid not in catalog.get(rt, []):
                     errors.append(f"{where}: model id {mid!r} not in the "
                                   f"{rt} catalog (side-loaded? add local=1)")
+    errors.extend(f"{where}: drafter={half} stands alone: the same row with drafter={'off' if half == 'on' else 'on'} belongs into this file"
+                  for found in halves.values() if len(found) == 1 for half, where in found.items())
     errors.extend(rest_errors(rests))
     if require_anchor:
         for plat in sorted(platforms_in_file - anchors_by_platform):

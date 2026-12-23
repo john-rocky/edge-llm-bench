@@ -1,0 +1,41 @@
+{
+ "litert-lm": {
+  "litert-community/gemma-4-E2B-it-litert-lm": {
+   "gemma-4-E2B-it.litertlm": {
+    "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
+    "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+    "where": "inside"
+   }
+  },
+  "litert-community/gemma-4-E4B-it-litert-lm": {
+   "gemma-4-E4B-it.litertlm": {
+    "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+    "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+    "where": "inside"
+   }
+  }
+ },
+ "llama.cpp": {
+  "unsloth/Qwen3.5-2B-MTP-GGUF": {
+   "Qwen3.5-2B-Q4_0.gguf": {
+    "revision": "e05864f8066d874d5f85aaff007ae57a2a7d1efe",
+    "sha256": "5865aef7b9983e463901ad0683c7f11cde89c86420d239c7fb5f051ded7b070e",
+    "where": "inside"
+   }
+  },
+  "unsloth/gemma-4-E2B-it-GGUF": {
+   "mtp-gemma-4-E2B-it.gguf": {
+    "revision": "0314792d7f1f7e229411f620751375812bb9faf2",
+    "sha256": "9eba819938efccfd6044f8af84e3bbfddc639a2bcf32ebc36420e6a649191919",
+    "where": "beside"
+   }
+  },
+  "unsloth/gemma-4-E4B-it-GGUF": {
+   "mtp-gemma-4-E4B-it.gguf": {
+    "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+    "sha256": "b6a723115efa510d3b3215db1e26790dae84cd08c2134a764f3d194f1f0c3376",
+    "where": "beside"
+   }
+  }
+ }
+}

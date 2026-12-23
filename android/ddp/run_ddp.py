@@ -478,7 +478,7 @@ def elapsed_basis(cell, stem, identifier, tag, expect, held=None):
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                                          cell["task"], opts.get("file"), ctx, round_mode=True,
-                                         ynnpack=run_campaign.ynnpack_option(opts))}
+                                         ynnpack=run_campaign.ynnpack_option(opts), drafter=opts.get("drafter"))}
     found = []
     for s in sorted(stems):
         for path in (os.path.join(folder, n) for folder, names in held.items() for n in names if n.startswith(s + "_")):
@@ -511,7 +511,7 @@ def capture_names(cells):
         return run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"], cell["task"],
                                      filename, ctx, round_mode=round_mode,
                                      ynnpack=run_campaign.ynnpack_option(opts), regime=opts.get("regime", "cold"),
-                                     beside=opts.get("beside"))
+                                     beside=opts.get("beside"), drafter=opts.get("drafter"))
 
     names, sets = [], {}
     for i, cell in enumerate(cells):
@@ -696,7 +696,7 @@ def plan(cells_file, device_id, campaign, args):
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
-        arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
+        arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack, opts.get("drafter"))
         if rt == "executorch":
             def here(path, of):
                 """Where a file is: on this computer, or, named by the list, on the Hub."""
@@ -729,6 +729,15 @@ def plan(cells_file, device_id, campaign, args):
                           **({"uncached": m["uncached"]} if m.get("uncached") else {}),
                           **({"hub": m["hub"]} if m.get("hub") else {})}
             push = job_engines + [model_push]
+            if run_campaign.drafter_dev(cell):      # llama.cpp's helper model, a second file of the repository
+                dkey = (cell["model_id"], opts["drafter-file"], None)
+                if dkey not in models:
+                    models[dkey] = named_file(getattr(args, "files", None), *dkey) or model_file(*dkey[:2], args.dry_run)
+                d = models[dkey]
+                push.append({"kind": "drafter", "name": opts["drafter-file"], "local": d["local"], "bytes": d["bytes"], "sha256": d["sha256"],
+                             "device": run_campaign.drafter_dev(cell),
+                             "object": f"{INPUTS}/models/{d['sha256'] or 'UNCACHED'}/{opts['drafter-file']}",
+                             **{key: d[key] for key in ("uncached", "hub") if d.get(key)}})
             # a native-benchmark row forces its token counts and reads no prompt file (run_cell.engine_command)
             if not cell["task"].startswith("native-benchmark-"):
                 prompt_local = os.path.join(ROOT, "prompts", "text", f"{cell['task']}.txt")
@@ -778,6 +787,7 @@ def plan(cells_file, device_id, campaign, args):
                                                     f"{cell['model_id'].split('/')[-1]}-{cell['task']}{warm_sfx}"),
             "cell": cell, "cellId": run_campaign.cell_id(cell, True), "stem": stem, "arm": arm,
             "runtime": rt, "backend": opts.get("backend"), "engineBuild": opts.get("engine-build"),
+            **({"drafter": opts["drafter"]} if opts.get("drafter") else {}),
             "recipe": opts.get("recipe"), "modelId": cell["model_id"], **({"listed": listed} if listed else {}),
             "file": filename, "task": cell["task"], "contextTokens": ctx, "ctxNote": ctx_note,
             "budget": budget, "maxTokens": max_tokens,

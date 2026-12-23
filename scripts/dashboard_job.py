@@ -1553,6 +1553,7 @@ def cells_files_wanted(cells_files, dev=None):
             known = catalog.get((runtime, model)) or (mac or {}).get((runtime, model)) or {}
             file = measured_files.hub_name(opts.get("file"), opts.get("revision"))
             patterns = [file, file + "/*"] if file else known.get("hfFilePatterns")
+            patterns = patterns and [*patterns, *filter(None, [opts.get("drafter-file")])]
             if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
                 model = known.get("hfRepoId", model)
             if "/" in model:
@@ -4296,7 +4297,10 @@ def part_rows(cells_file, dev=None, every=False):
 
 def row_copies(c, repo):
     """The model files one row (part_rows) needs on the phone: [run_cell.Copy]."""
-    return phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+    copies = phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+    if c["opts"].get("drafter") == "on" and c["opts"].get("drafter-file"):      # its helper model, a second file
+        copies += phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"]["drafter-file"], None, repo)
+    return copies
 
 
 def part_copies(cells_file, dev=None):
@@ -4346,6 +4350,8 @@ def android_names(cells_file, dev=None, every=False):
             files.add(name)
             if c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
                 cached.add(f"{name}@{c['opts'].get('engine-build', '')}")
+        if c["opts"].get("drafter-file"):
+            files.add(phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["drafter-file"]))
     return files, cached
 
 
@@ -4742,6 +4748,8 @@ def mac_capture_name(c):
         stem += "_" + opts["backend"]
     if opts.get("ynnpack") == "1":
         stem += "_ynnpack"
+    if opts.get("drafter"):
+        stem += "_drafter-" + opts["drafter"]
     if opts.get("context-tokens"):
         stem += "_ctx" + opts["context-tokens"]
     if opts.get("beside"):

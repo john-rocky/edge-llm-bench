@@ -135,11 +135,18 @@ public struct RunConditions: Codable, Sendable {
     /// Seconds the program waited before this pass (`--cool-wait`), as they were; `nil` (no key) = it did not wait.
     public let restBeforeSeconds: Int?
 
+    /// Was a helper model told to guess the next tokens? `nil` (no key) = nothing was said, and the engine's default held.
+    public let speculativeDecoding: Bool?
+    /// What it did in this pass; `nil` (no key) where it guessed nothing.
+    public let drafter: DrafterReport?
+
     public init(chatTemplate: String?, thinking: Thinking?, flashAttn: String? = nil,
                 promptVersion: String? = nil, contextTokensAllocated: Int? = nil,
                 mlxWiredLimitBytes: Int? = nil, passState: PassState? = nil, sampler: String? = nil,
-                restBeforeSeconds: Int? = nil) {
+                restBeforeSeconds: Int? = nil, speculativeDecoding: Bool? = nil, drafter: DrafterReport? = nil) {
         self.restBeforeSeconds = restBeforeSeconds
+        self.speculativeDecoding = speculativeDecoding
+        self.drafter = drafter
         self.passState = passState
         self.sampler = sampler
         self.mlxWiredLimitBytes = mlxWiredLimitBytes
@@ -161,7 +168,8 @@ public struct RunConditions: Codable, Sendable {
                              flashAttn: runtime?.flashAttn, promptVersion: promptVersion,
                              contextTokensAllocated: runtime?.contextTokensAllocated,
                              mlxWiredLimitBytes: runtime?.mlxWiredLimitBytes, passState: passState,
-                             sampler: runtime?.sampler, restBeforeSeconds: restBeforeSeconds)
+                             sampler: runtime?.sampler, restBeforeSeconds: restBeforeSeconds,
+                             speculativeDecoding: runtime?.speculativeDecoding, drafter: runtime?.drafter)
     }
 
     /// The thinking setting of a family every runtime runs the same way when the catalog entry
@@ -204,6 +212,26 @@ public struct RunConditions: Codable, Sendable {
             case .templateDefault: try c.encode("template-default")
             }
         }
+    }
+}
+
+/// What a helper model that guesses the next tokens did in one reply (`conditions.drafter`, schema/result.v1.json).
+public struct DrafterReport: Codable, Sendable {
+    public let guessedTokens: Int
+    public let acceptedTokens: Int
+    /// In percent, one decimal.
+    public let acceptedPct: Double
+    /// Tokens a round of guesses and their check added to the reply.
+    public let tokensPerRound: Double
+
+    /// From LiteRT-LM's counters of a turn; `nil` where no helper model guessed.
+    init?(_ counted: [String: Double]) {
+        guard let guessed = counted["mtp_num_draft_tokens"], guessed > 0, let rounds = counted["mtp_rounds"], rounds > 0 else { return nil }
+        let accepted = counted["mtp_num_accepted_tokens"] ?? 0
+        guessedTokens = Int(guessed)
+        acceptedTokens = Int(accepted)
+        acceptedPct = (accepted / guessed * 1000).rounded() / 10
+        tokensPerRound = ((counted["mtp_emitted_tokens"] ?? 0) / rounds * 100).rounded() / 100
     }
 }
 

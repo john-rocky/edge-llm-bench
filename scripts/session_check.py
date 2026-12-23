@@ -67,7 +67,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
-from bench_common import logical_model  # noqa: E402
+from bench_common import logical_model, plain_arm  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
@@ -626,7 +626,7 @@ def registry_pin(platform, runtime, pins, lock, day=None):
     since day on and its previous.tag before it (llama_before); Android, android_pins from that
     since day on and previous.tag before it. MLX: the Mac's and the iPhones' arms.mlx-swift-lm.mac /
     .ios revision when that block applies, else arms.mlx-swift-lm.revision."""
-    arms = (lock or {}).get("arms") or {}
+    arms, runtime = (lock or {}).get("arms") or {}, plain_arm(runtime)
     if platform == "android":
         ap = (pins or {}).get("android_pins") or {}
         if runtime in ("llama.cpp-npu", "llama.cpp-gpu", "litert-lm-npu"):
@@ -1125,7 +1125,7 @@ class Check:
         for row in rows:
             name, phone = os.path.basename(row.get("campaign") or ""), page["stand_in"].get(row.get("device"))
             if (admitted.get(name, True) and (page["page_campaigns_contain"] in name or row.get("platform") == "windows")
-                    and (not phone or row["runtime"] in CPU_CAP_EXEMPT_ARMS)):
+                    and (not phone or plain_arm(row["runtime"]) in CPU_CAP_EXEMPT_ARMS)):
                 yield dict(row, device=phone) if phone else row
 
     def check_stopped(self):
@@ -1736,7 +1736,7 @@ class Check:
         record without the field (written before 2026-11-03) is read from its raw log with the same
         parser (parsers.litert_gpu_accelerator); no log reads unknown. One finding per cell: the runs
         off, their values and the first line read for the first value off (none: no line in the log)."""
-        if plat != "android" or rt not in GPU_ACCELERATOR_ARMS:
+        if plat != "android" or plain_arm(rt) not in GPU_ACCELERATOR_ARMS:
             return
         items = self.without_crashed(items)
         values, lines, from_log = collections.Counter(), {}, 0
@@ -2155,7 +2155,7 @@ class Check:
         protocol cell read 25.9 tok/s decode on v0.16.0 and 44-47 on 0.18-era builds, same phone and
         file). One finding per platform and arm; a stamp that is no release tag is a note. An older
         release a cells row names (beside=) is a row of its own, on the page under its release only."""
-        arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if rt in LITERT_RUNTIMES
+        arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if plain_arm(rt) in LITERT_RUNTIMES
                 and not registry_pin(plat, rt, pins, lock, day)[1].startswith("side build")]
         if not arms:
             return

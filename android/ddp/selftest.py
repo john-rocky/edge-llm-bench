@@ -1888,6 +1888,19 @@ esac
     ok(j2["runs"] == 1 and budget - (2 * limit + j2["cooldown"] + 60) >= 240,
        f"a row that starts once: its two launches and the 60 s of the wrapper leave the unit minutes to get ready ({limit} of {budget} s a launch)")
 
+    # drafter=on|off: llama.cpp's helper model is a second file, pushed to the unit for the half that runs with it
+    helper_cells = os.path.join(tmp, "helper.cells")
+    write(helper_cells, "".join(f"android llama.cpp org/m short-chat engine-build={eng_tag} file=m2l.gguf runs=1 drafter-file=h.gguf drafter={half}\n"
+                                for half in ("off", "on")))
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)), \
+            patch.object(run_ddp, "model_file", fake_model):
+        off, on = run_ddp.plan(helper_cells, "m1q-36", "selftest-helper-android", args_2l)["jobs"]
+    helper = f"{run_cell.DEV_DIR}/models/org_m_h.gguf"
+    pushed = [[f["device"] for f in j["push"] if f["kind"] == "drafter"] for j in (off, on)]
+    ok(pushed == [[], [helper]] and off["command"].replace("--spec-type none", f"-md {helper} --spec-type draft-mtp") == on["command"]
+       and len({off["stem"], on["stem"], off["arm"], on["arm"]}) == 4,
+       f"drafter=: the two jobs differ in the switch alone, and only the one with the helper model gets its file ({pushed})")
+
     # a side build starts in its own folder (run_cell.start_dir): the plan of a row that is one launch, and the wrapper's shell
     one_cells = os.path.join(tmp, "one-launch.cells")
     write(one_cells, f"android llama.cpp org/m long-context-1024-gen256 engine-build={eng_tag} file=m2l.gguf runs=1\n")
@@ -2868,6 +2881,7 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        f"({[r['provenance'].get('ddpMissing') for r in r1]})")
     check_build_name(tmp, ddp, plan_s, session, recs)
     check_gpu_accelerator(tmp, ddp, plan_s, session)
+    check_drafter(tmp, ddp, plan_s, session)
     check_side_build_row(tmp, ddp, plan_s, session)
     server.shutdown()
     return out
@@ -2921,6 +2935,36 @@ def check_gpu_accelerator(tmp, ddp, plan_s, session):
     cpu = records("cpu", "cpu")
     ok(cpu and all("gpuAccelerator" not in r["conditions"] for r in cpu),
        f"DDP cpu: no gpuAccelerator ({len(cpu)} records)")
+
+
+def check_drafter(tmp, ddp, plan_s, session):
+    """A lab record of a row with drafter= says which half it is and what the helper model did, from the engine's own lines; a run
+    whose log does not show what the row asks for is flagged."""
+    job = next(j for j in plan_s["jobs"] if j.get("backend") == "gpu")
+    jr = next(r for r in session["sessionReport"]["jobReports"] if r["displayName"] == job["displayName"])
+    ex, rel = record.execution_dirs("session-test0001", jr)[0]
+    meta = {"sessionId": "session-test0001", "jobId": jr["id"], "jobDisplayName": jr["displayName"], "executionId": ex["id"],
+            "jobStartTime": jr["startTime"], "jobEndTime": jr["endTime"], "executionStartTime": ex["startTime"],
+            "executionEndTime": ex["endTime"], "resultType": "PASSED", "ddpSessionDir": f"ddp/{rel}"}
+    block = ("BenchmarkInfo:\n  Speculative Decoding (MTP):\n    Acceptance rate:   55.6% (40 of 72 drafted tokens)\n"
+             "    Tokens per round:  2.67 (64 emitted)\n")
+    did = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+    for name, half, helped, want in (("on", "on", True, (True, did, [])), ("idle", "on", False, (True, None, ["drafter-did-not-run"])),
+                                     ("off", "off", False, (False, None, [])), ("unasked", None, True, (False, did, ["drafter-ran-unasked"]))):
+        copy_dir, out = os.path.join(tmp, f"drafter-{name}"), os.path.join(tmp, f"drafter-out-{name}")
+        shutil.copytree(os.path.join(ddp, rel), copy_dir)
+        os.makedirs(out)
+        for log in glob.glob(os.path.join(copy_dir, "artifacts", "**", "run*.log"), recursive=True):
+            if helped:
+                write(log, open(log).read().replace("BenchmarkInfo:\n", block))
+        asked = dict(job, command=job["command"].replace("--speculative_decoding=off", f"--speculative_decoding={half or 'off'}"),
+                     **({"drafter": half, "arm": f"{job['arm']}-drafter-{half}"} if half else {}))
+        record.records_for_execution(asked, copy_dir, out, meta)
+        recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(out, "*.json")))]
+        got = [(r["conditions"].get("speculativeDecoding"), r["conditions"].get("drafter"),
+                [f for f in r["conditions"].get("protocolFlags", []) if f.startswith("drafter-")]) for r in recs]
+        ok(got and all(g == want for g in got) and {r["runtime"] for r in recs} == {asked["arm"]} and all(
+            r["conditions"].get("gpuAccelerator") for r in recs), f"DDP, {name}: {want} in every record of {asked['arm']} (got {got[:1]})")
 
 
 def check_build_name(tmp, ddp, plan_s, session, flat_recs):

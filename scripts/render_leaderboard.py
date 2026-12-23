@@ -47,8 +47,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write,  # noqa: E402
-                          bandwidth_utilization, corrected_quant, file_is, fmt_bw, launch_rows, logical_model, other_pass,
-                          KNOWN_WRONG, KNOWN_WRONG_HEAD)
+                          bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
+                          KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 from reasons import reason_text  # noqa: E402
 import fastest_forms  # noqa: E402
@@ -638,12 +638,20 @@ def reply_counted(rows):
     return any((r.get("gen_tokens_from") or "").startswith("counted") for r in rows)
 
 
+DRAFTER_WORDS = {"on": "with a helper model", "off": "without a helper model, the likeliest token each time", None: "without a helper model"}
+
+
 def unlike(plat, task, one, other, metric="decode_tps"):
     """What was not alike when two numbers were timed: [(why, the words of one, the words of the other)], [] = all alike."""
     (arm, a), (other_arm, b) = one, other
     out, states = [], [headline_state(plat, task, x) for x in (a, b)]
     if a["lab_phone"] != b["lab_phone"]:
         out.append(("one of the two phones is in a device lab: another phone", *("a phone in a device lab" if x["lab_phone"] else "" for x in (a, b))))
+    halves = [drafter_of(x) for x in (arm, other_arm)]
+    if halves[0] != halves[1]:
+        out.append(("one side had a helper model that guesses the next tokens (speculative decoding), the other had none"
+                    if "on" in halves else "one side took the likeliest token each time (the half without a helper model of a pair), the other as its file says",
+                    *(DRAFTER_WORDS[half] for half in halves)))
     told = ["" if x.get("every_reply") else headline_reply(plat, task, x, "told") for x in (a, b)]
     if any(told):
         out.append((run_flags.told_kind(told), *told))
@@ -812,7 +820,7 @@ def _whys(found):
 
 def _engine(arm):
     """The engine of an arm, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
-    return re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", arm.split(" ")[0])
+    return re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", plain_arm(arm.split(" ")[0]))
 
 
 def settled(plat, task, line):
@@ -1246,7 +1254,9 @@ def ranks(plat, task, line, metric="decode_tps", digits=2):
         return bool(got) and got[0] == 0 and (got[1] == SAME_BITS or RANK_AS_PUBLISHED)
     out = {}
     for key in line:
-        rest = [k for k in line if k != key and place(plat, line[k][0]) == place(plat, line[key][0])]
+        # a half of a pair with and without a helper model has no order with the others, and takes no rank from them
+        rest = [k for k in line if k != key and place(plat, line[k][0]) == place(plat, line[key][0])
+                and drafter_of(line[k][0]) == drafter_of(line[key][0])]
         if rest and all(leads(key, k) for k in rest):
             out[key] = "best"
         elif rest and all(leads(k, key) for k in rest):
@@ -1676,7 +1686,7 @@ def shallow_cap(r, arm=None, include_cpu_capped=False):
         return False
     if include_cpu_capped:
         return True
-    if (r.get("runtime") if arm is None else arm) in CPU_CAP_EXEMPT_ARMS:
+    if plain_arm((r.get("runtime") if arm is None else arm) or "") in CPU_CAP_EXEMPT_ARMS:
         return True
     if counts_at_any_fall(r):
         return True
@@ -2286,6 +2296,37 @@ HELPER_OFF = ("Speculative decoding, where a small helper model guesses the next
               "this page. That holds also for a model file that brings such a helper, as some Gemma 4 files for LiteRT-LM do (MTP).")
 
 
+def drafter_lines(device_rows):
+    """The rows with drafter= in their list, on every text task: each model with its helper model beside the same row without it, in no
+    other table. A ratio stands there only for two halves of one campaign."""
+    cells = {}
+    for r in device_rows:
+        if (half := drafter_of(r["runtime"])) and r["model_id"] and r["device"]:
+            key = r.get("platform") or "?", r["device"], logical_model(r["model_id"]), r["task"], plain_arm(r["runtime"]), r["model_id"]
+            cells.setdefault(key, {}).setdefault(half, []).append(r)
+    if not cells:
+        return []
+    out = ["## With and without a helper model", "",
+           "A small helper model guesses the next tokens and the large model checks them (speculative decoding, MTP). These rows are in no table "
+           "above. Both halves of a pair take the likeliest token each time; the replies can still differ. How much a helper gives hangs on the text.", "",
+           "| device | model | task | runtime | artifact | without tok/s | with tok/s | with ÷ without | guesses accepted | tokens a round | captured |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for (plat, device, model, task, arm, mid), halves in sorted(cells.items()):
+        read = {half: cell_row(rows) for half, rows in halves.items()}
+        value = {half: _headline(halves[half][0], a) for half, a in read.items()}
+        both = len(read) == 2 and all(value.values())
+        times = (f"{value['on'] / value['off']:.2f}" if read["on"]["campaign"] == read["off"]["campaign"] else "not one sitting") if both else "—"
+        did = [d["conditions"]["drafter"] for source, key in (read["on"]["records"] if "on" in read else []) if source
+               and (d := (_raw_file(source) or {}).get(key)) and (d.get("conditions") or {}).get("drafter", {}).get("guessedTokens")]
+        guessed = sum(d["guessedTokens"] for d in did)
+        out.append(f"| {device_name(device)} | {model} | {task} | {arm} | `{mid}` | "
+                   + " | ".join(fmt(value.get(half)) + (left_out_note(read[half]) if half in read else "") for half in ("off", "on"))
+                   + f" | {times} | " + (f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} % | "
+                                         f"{statistics.median(d['tokensPerRound'] for d in did):.1f}" if did else "— | —")
+                   + f" | {max(a['date'] for a in read.values())} |")
+    return out + [""]
+
+
 def generate():
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
@@ -2297,6 +2338,8 @@ def generate():
     tree = {}
     latest_stamp = ""
     for r in device_rows:
+        if drafter_of(r["runtime"]):
+            continue    # drafter_lines: a table of their own
         if r["task"] != HEADLINE_TASK or not r["model_id"] or not r["device"]:
             continue
         latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
@@ -2463,6 +2506,7 @@ def generate():
     lines += forms.lines()
     if said := fastest_forms.count_words(states):
         lines[head:head] = [said, ""]
+    lines += drafter_lines(device_rows)
     lines.append(END)
     return "\n".join(lines) + "\n"
 

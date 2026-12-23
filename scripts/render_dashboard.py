@@ -107,6 +107,11 @@ def rel(p):
 
 
 def arm_of(plat, runtime, opts):
+    """_arm_of, and behind it which half of a pair with and without a helper model a row with drafter= is (run_cell.arm_name)."""
+    return _arm_of(plat, runtime, opts) + (f"-drafter-{opts['drafter']}" if opts.get("drafter") else "")
+
+
+def _arm_of(plat, runtime, opts):
     """The arm id as device-runs.csv records it: Android litert carries its
     backend in the runtime string (litert-lm-cpu / litert-lm-gpu / litert-lm-npu),
     and so does an Android llama.cpp side build on its npu / gpu device

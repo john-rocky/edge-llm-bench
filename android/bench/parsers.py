@@ -246,6 +246,45 @@ def parse_litert_iterations(text):
             zip(RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:], litert_first_steps(text))]
 
 
+# What the engines print of a helper model that guesses the next tokens, after each reply and only where it guessed: LiteRT-LM a block of its
+# BenchmarkInfo (v0.21.0 runtime/engine/io_types.cc), llama.cpp a line at verbosity 4 (b13368 tools/server/server-context.cpp), whose
+# "mean len" is the tokens a round added to the reply, as LiteRT-LM's "Tokens per round" is
+RE_DRAFTED = re.compile(r"Speculative Decoding \(MTP\):.*?Acceptance rate:[^(\n]*\((?P<accepted>\d+) of (?P<guessed>\d+) drafted tokens\)"
+                        r".*?Tokens per round:\s*(?P<round>[\d.]+)"
+                        r"|draft acceptance = [\d.]+ \(\s*(?P<accepted2>\d+) accepted /\s*(?P<guessed2>\d+) generated\), mean len =\s*(?P<round2>[\d.]+)", re.S)
+
+
+def drafted(text):
+    """What a helper model did in each reply of a launch, None for a reply it had no part in."""
+    out = []
+    blocks = RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:] or [text]
+    if "===TWO_PASS server log===" in text:
+        # Keep each server task's timing lines with its own reply.
+        before, _, log = text.partition("===TWO_PASS server log===")
+        count = len(re.findall(r"^===TWO_PASS pass \d+ start ", before, re.M))
+        tasks = {}
+        for task, line in re.findall(r"slot print_timing:.*?\| task (\d+) \| (.*)", log):
+            tasks.setdefault(task, []).append(line)
+        blocks = ["\n".join(lines) for lines in tasks.values()]
+        if not blocks or len(blocks) != count:
+            # Unmatched guesses flag the launch without crediting any pass.
+            blocks = [""] * max(1, count) + [log]
+    for block in blocks:
+        m = RE_DRAFTED.search(block)
+        accepted, guessed, per_round = ((m["accepted"] or m["accepted2"], m["guessed"] or m["guessed2"], m["round"] or m["round2"])
+                                        if m else (0, 0, 0))
+        out.append({"guessedTokens": int(guessed), "acceptedTokens": int(accepted), "acceptedPct": round(100 * int(accepted) / int(guessed), 1),
+                    "tokensPerRound": float(per_round)} if int(guessed) else None)
+    return out
+
+
+def drafter_flags(drafts, drafter):
+    """drafts: drafted() of a launch; drafter: "on", or anything else for a row without a helper model."""
+    if drafter == "on":
+        return [] if all(drafts) else ["drafter-did-not-run"]
+    return ["drafter-ran-unasked"] if any(drafts) else []
+
+
 def pass_flags(n, metrics, context_tokens, budget):
     """What is missing or out of bounds in pass n of a prompt launch."""
     flags = []

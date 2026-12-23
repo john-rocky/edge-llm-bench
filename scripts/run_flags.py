@@ -82,6 +82,9 @@ TABLE = [
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
+    # the helper model that guesses the next tokens
+    (r"drafter-did-not-run", ENDS, RUN_ENDED, "the row asks for a helper model, and the engine's lines show none at work in a reply"),
+    (r"drafter-ran-unasked", ENDS, RUN_ENDED, "a helper model guessed tokens in a row without one"),
     # the state of the machine
     (r"login-while-running", ENDS, RUN_ENDED,
      "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
@@ -271,6 +274,9 @@ def flags_of(record):
         flags.append(LOGIN)
     if metrics.get("stopReason") not in (None, "", "stop", "length"):
         flags.append(f"stop-{metrics['stopReason']}")
+    guessed = (conditions.get("drafter") if isinstance(conditions.get("drafter"), dict) else {}).get("guessedTokens")
+    if bool(guessed) != (conditions.get("speculativeDecoding") is True):
+        flags.append("drafter-ran-unasked" if guessed else "drafter-did-not-run")
     asked = NATIVE_COUNTS.fullmatch(str(record.get("task") or ""))
     if asked:
         ran = metrics.get("promptTokenCount"), metrics.get("generatedTokenCount")

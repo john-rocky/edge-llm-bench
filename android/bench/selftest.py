@@ -322,6 +322,8 @@ def engine(cmd):
             print("0.01.288.347 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 19\\n"
                   "0.02.617.260 I slot print_timing: id  0 | task 0 | prompt eval time =      95.00 ms /    19 tokens (    5.00 ms per token,   200.00 tokens per second)\\n"
                   "0.02.617.268 I slot print_timing: id  0 | task 0 |        eval time =    1302.87 ms /   128 tokens (   10.26 ms per token,    97.48 tokens per second)")
+        if "--spec-type draft-mtp" in cmd and not os.path.exists(os.path.join(STATE, "idle_helper")):
+            print("3.10.865.650 I slot print_timing: id  0 | task 0 | draft acceptance = 0.33333 (   10 accepted /    30 generated), mean len =  1.77")
         print("[ Prompt: 200.0 t/s | Generation: %%s t/s ]" %% d)
     elif (side and "/litert_lm_advanced_main " in cmd and "--backend=npu" in cmd
           and re.search(r"--benchmark_prefill_tokens=[1-9]", cmd)):
@@ -471,6 +473,10 @@ def engine(cmd):
             print("[thought] " + ON_TASK + "[/thought]")
             print("I0000 00:00:2.000000 1 litert_lm_lib.cc:261] Captured model output: " + ON_TASK)
             print("BenchmarkInfo:")
+            if "--speculative_decoding=on" in cmd and not os.path.exists(os.path.join(STATE, "idle_helper")):
+                print("  Speculative Decoding (MTP):")
+                print("    Acceptance rate:   55.6%% (40 of 72 drafted tokens)")
+                print("    Tokens per round:  2.67 (64 emitted)")
         print("Prefill Turn 1: Processed 21 tokens in 100.00ms duration.")
         print("Decode Turn 1: Processed 128 tokens")
         print("Time to first token: 0.42 s")
@@ -1406,6 +1412,36 @@ def check_captures():
                    cand_dev, hashlib.sha256(open(cand, "rb").read()).hexdigest())]
        and os.path.exists(os.path.join(dev, "models", cand_dev)),
        f"candidate: one record with its id, its label, the pushed copy's name and sha256 (got {got_c6})")
+
+    # --- drafter=on|off: a row with and without the helper model that guesses the next tokens. LiteRT-LM's helper lies in the
+    # model's file, llama.cpp's is a second file that only the on row sends; a launch whose log shows none at work is flagged
+    print("--- campaign C7 (one row with and without a helper model)")
+    helper = os.path.join(tmp, "cand", "mtp-fake.gguf")
+    with open(helper, "w") as fh:
+        fh.write("weights of a helper model")
+    pair = [f"android litert-lm fake/lit short-chat backend=gpu local=1 runs=1 file={litert_model} drafter=",
+            f"android llama.cpp fake/gg short-chat local=1 runs=1 file={gguf_model} drafter-file={helper} drafter="]
+    helper_dev = "fake_gg_mtp-fake.gguf"
+    lit_did = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+    lla_did = {"guessedTokens": 30, "acceptedTokens": 10, "acceptedPct": 33.3, "tokensPerRound": 1.77}
+    helper_file = {"file": helper_dev, "sha256": hashlib.sha256(open(helper, "rb").read()).hexdigest()}
+    for name, idle in (("c7", False), ("c7-idle", True)):
+        cells_c7 = os.path.join(tmp, f"{name}.cells")
+        with open(cells_c7, "w") as fh:
+            fh.write("".join(f"{row}{half}\n" for half in ("off", "on") for row in pair))
+        if idle:
+            open(os.path.join(state, "idle_helper"), "w").close()
+        schedule([30.0, 31.0, 50.0, 51.0])
+        rc, said = run_campaign_out(dict(env, CAMPAIGN=f"selftest-{name}"), cells_c7)
+        got = {r["runtime"]: (r["conditions"].get("speculativeDecoding"), r["conditions"].get("drafter"), r["conditions"].get("protocolFlags", []))
+               for _, r in records(os.path.join(raw_root, f"selftest-{name}", "app-path-android"), "l")}
+        lost_it = ["drafter-did-not-run"] if idle else []
+        ok(got == {"litert-lm-gpu-drafter-off": (False, None, []), "llama.cpp-drafter-off": (False, None, []),
+                   "litert-lm-gpu-drafter-on": (True, None if idle else lit_did, lost_it),
+                   "llama.cpp-drafter-on": (True, helper_file if idle else {**helper_file, **lla_did}, lost_it)}
+           and ("drafter-did-not-run" in said) == idle and os.path.exists(os.path.join(dev, "models", helper_dev)),
+           f"{name}: each record says which half it is and what the helper did{', and an idle helper is flagged' if idle else ''} (exit {rc}; got {got})")
+    os.remove(os.path.join(state, "idle_helper"))
 
     # --- push_verified by sha256 (2026-10-15): a same-size copy whose bytes differ is pushed
     # again (the Hub's metadata-only updates of 2026-10-11 never reached the Pixel 8a under the

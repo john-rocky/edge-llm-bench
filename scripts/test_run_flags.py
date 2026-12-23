@@ -66,7 +66,7 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "prompt-tokens-differ-between-passes", "reply-tokens-differ-between-passes", "pass-3-not-counted",
           "rest-between-passes-not-kept", "login-while-running",
           "iteration-2-not-from-an-empty-cache", "iteration-1-empty-cache-witness-missing", "iteration-2-stats-line-count-0",
-          "iteration-2-stats-rate-mismatch", "iteration-1-echo-mismatch"]
+          "iteration-2-stats-rate-mismatch", "iteration-1-echo-mismatch", "drafter-did-not-run", "drafter-ran-unasked"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked",
             "reply-does-not-fit-its-input"]
@@ -258,7 +258,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):
