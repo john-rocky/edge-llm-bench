@@ -303,9 +303,10 @@ def table_step(dry, campaign):
     if dry:
         return "would render DASHBOARD.md and .dashboard/ (scripts/render_dashboard.py; local, gitignored)", []
     rc, out = dj.sh([sys.executable, script], timeout=300)
-    line = (out.strip().splitlines() or ["(no output)"])[-1]
+    lines = out.strip().splitlines() or ["(no output)"]
     if rc != 0:
-        return f"render_dashboard.py exit {rc}: {line}", []
+        return f"render_dashboard.py exit {rc}: {lines[-1]}", []
+    line = next((x for x in lines if x.startswith("wrote ")), lines[-1])  # the models without a row follow it
     cells = []
     try:
         with open(os.path.join(ROOT, ".dashboard", "dashboard-v1.csv"), newline="") as fh:

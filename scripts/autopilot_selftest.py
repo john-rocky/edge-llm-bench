@@ -134,6 +134,7 @@ with open(os.path.join(ROOT, ".dashboard", "dashboard-v1.csv"), "w", newline="")
         w.writerow(["android", dev, arm, mid.split("/")[-1], mid, task, "measured", "20.0", "2", camp])
 open(os.path.join(ROOT, "DASHBOARD.md"), "w").write("stub\n")
 print(f"wrote DASHBOARD.md and .dashboard/dashboard-v1.{{csv,json}}: {len(cells)} measured of {len(cells)} device-cells")
+print("No row on this page for 1 of the 2 models in models/tracked-models.json: Absent")
 '''
 # the temp checkout's red script (the post's red segment runs the commit tree's copy with --respond; step 4
 # runs this checkout's with --json --markdown): one red point of an attached phone; its argv in FAKE_RED_LOG
