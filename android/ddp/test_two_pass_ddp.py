@@ -82,6 +82,7 @@ class LabPhones(unittest.TestCase):
                                            for t in ("cli", "bench", "server")}
         self.pins["llama.cpp"][SIDE]["so_files"] = {
             "libllama-server-impl.so": sha[f"llama-{SIDE}/lib/libllama-server-impl.so"]}
+        self.pins["llama.cpp"][SIDE]["script_settings"] = {"threads": 4, "GGML_HEXAGON_OPPOLL": None}
 
     def plan(self, cells=CELLS):
         path = self.tmp / "two-pass.cells"

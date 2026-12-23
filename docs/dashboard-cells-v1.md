@@ -902,11 +902,25 @@ b11469 while the pin went to b12986 and b13368. `scripts/validate_cells.py
 --check-builds` (CI) stops a list that runs with another build and gives no
 reason, and `--check-builds --write` moves the rows when the pin moves.
 
-Settings. The side build runs with the official wrapper's defaults (b11469
-`scripts/snapdragon/run.py`: the settings the vendor intends), not the bare
-binaries': the chat tool `-ngl 99 -fa on -ub 1024 -t 6`; llama-bench `-t 6`,
-with `-ub 1024` on the NPU only and flash attention left at llama-bench's auto;
-`GGML_HEXAGON_OPPOLL=1` on every run and `GGML_HEXAGON_DEVICES=HTP0` on the NPU.
+Settings. A side build runs with the official wrapper's defaults
+(`scripts/snapdragon/run.py` of its own release: the settings the vendor
+intends), not the bare binaries': the chat tool `-ngl 99 -fa on -ub 1024`;
+llama-bench with `-ub 1024` on the NPU only and flash attention left at
+llama-bench's auto; `GGML_HEXAGON_DEVICES=HTP0` on the NPU. Two values changed
+between releases, so they stand beside each build in `android/engine-pins.json`
+(`script_settings`):
+
+| Release | `-t` | `GGML_HEXAGON_OPPOLL` (read by the NPU code only) |
+|---|---|---|
+| b11469 | 6 | 1: poll without a limit |
+| b12986, b13098, b13132 | 6 | not set |
+| b13368 | 4 | not set |
+
+Where it is not set, these engines poll for up to 50 ms and then sleep, if the
+phone's driver can read without blocking; else they sleep at once
+(`ggml-hexagon.cpp`, the same from b12986 to b13368). A build
+without this entry is not launched on the GPU or the NPU. `fetch_llama_android.sh`
+reads both values from the script of the release it fetches.
 Added here: `-ngl 99` on llama-bench too (every layer on the device, which is
 what the arm says), an OpenCL program cache per build
 (`GGML_OPENCL_KERNEL_CACHE_DIR=<build>/clcache`; left unset, b11469 keeps one
@@ -2013,7 +2027,7 @@ the decode launch, `llama-bench -m <model> -t 4 -p 0 -n 256 -d 1024 -o json`. Th
 before the row's launches (`run_campaign.launch_cooldown`): the row's `cooldown=`, else `COOLDOWN` (120 s), and
 `COOLDOWN` in round mode. With `-d 1024` llama-bench fills a 1024-token context before each repetition's timer starts,
 so the 256 tokens are timed on top of that context. The GPU / NPU side build (`b11469-snapdragon`) runs the same two
-launches with its own flags on both (`-t 6 -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
+launches with its own flags on both (`-t <its script's> -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
 launch, `-p 1024 -n 256`: llama-bench ran its prefill test and then its decode test in one process, and the decode test
 started from an empty context (`n_depth` 0). The protocol names LiteRT-LM's `benchmark()` entry
 (`methodology/protocol-gemma4.md`, "The spec"), which runs one conversation: the 1024-token prefill, then the 256-token

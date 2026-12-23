@@ -275,6 +275,7 @@ class Commands(unittest.TestCase):
                 self.assertNotIn("--sampler", command)
                 self.assertEqual(" --sleep_between_iterations=120s" in command, rest == 120)
 
+    @patch.object(cell, "script_settings", lambda _: {"threads": 6, "GGML_HEXAGON_OPPOLL": "1"})    # b1 is in no registry
     def test_the_server_gets_the_flags_llama_cli_had(self):
         model, prompt = "/m/unsloth_Qwen3-0.6B-GGUF_x.gguf", f"{cell.DEV_DIR}/prompts/{LONG}.txt"
         for kw in ({}, {"engine_dir": "/e/b1"}, {"engine_dir": "/e/b1", "backend": "gpu"}, {"engine_dir": "/e/b1", "backend": "npu"}):
@@ -732,6 +733,8 @@ class SideBuildTools(unittest.TestCase):
             names = cell.side_build_pins(cell.side_build(f"{cell.ENGINES_DIR}/{tag}/bin/llama-server"), pins)
             self.assertLessEqual({"bin/llama-server", "lib/libllama-server-impl.so"}, set(names))
 
+    # the lists also name builds of another harness, which this registry does not hold
+    @patch.object(cell, "script_settings", lambda _: {"threads": 6, "GGML_HEXAGON_OPPOLL": "1"})
     def test_the_command_of_a_side_build_names_every_path_in_full(self):
         # so that the folder a launch starts in decides only which libraries the engine finds beside it: a llama.cpp build's own
         rows, folders = 0, set()

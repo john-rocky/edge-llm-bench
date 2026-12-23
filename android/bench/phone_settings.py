@@ -14,7 +14,7 @@ SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 PLACES = {None: "cpu", "cpu": "cpu", "xnnpack": "cpu", "gpu": "gpu", "vulkan": "gpu", "npu": "npu", "qnn": "npu"}
 
 # CPU threads, the number each maker names for phones. llama.cpp: its own Android app takes at most 4 and its Snapdragon scripts
-# pass -t 4; without a flag it takes every core. ExecuTorch: "cores / 2, or just set to 4 on mobile CPUs"
+# pass -t 4 from b13368 on; without a flag it takes every core. ExecuTorch: "cores / 2, or just set to 4 on mobile CPUs"
 # (docs/source/using-executorch-faqs.md); without a flag it took all 9 cores of a Pixel 8a and all 8 of a Galaxy S26.
 # LiteRT-LM (4 by default) and ONNX Runtime (half the cores) get no flag.
 THREADS = {"llama.cpp": 4, "executorch": 4}

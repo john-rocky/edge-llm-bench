@@ -7,6 +7,8 @@
 #   The export is not on the Hub (litert-local id, local=1; models/litert/<file>).
 # - llama.cpp: CPU = the pinned flat build; GPU = src-ff5a23376725-snapdragon (OpenCL, a source
 #   build of b11721): unsloth/Qwen3.5-0.8B-GGUF Qwen3.5-0.8B-Q4_0.gguf
+#   Its entry in that registry needs "script_settings": {"threads": 6, "GGML_HEXAGON_OPPOLL": "1"},
+#   what b11721's scripts/snapdragon/run.py passes; without it these rows are not launched.
 # - executorch (CPU XNNPACK & GPU Vulkan; BENCH_EXECUTORCH_TAG=v1.5.1-rebuild-648bad71 for the
 #   2026-10-27 campaigns): 8da4w group 128, emb 8-bit, ctx 2048
 

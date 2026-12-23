@@ -578,11 +578,11 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             lines = (parsers.llama_bench_device_lines(tests) if bench
                      else parsers.llama_backend_lines(console))
             side_cond = {"engineBuild": engine_build, "ggmlDevice": device, "nGpuLayers": 99,
-                         "threads": run_cell.SIDE_THREADS,
+                         **run_cell.script_conditions(shown_cmd),
                          "flashAttn": "auto (llama-bench default)" if bench else "on",
                          "ubatch": run_cell.SIDE_UBATCH if not bench or job["backend"] == "npu"
                          else "512 (llama-bench default)",
-                         "hexagonOpPoll": 1, "engineCommand": shown_cmd,
+                         "engineCommand": shown_cmd,
                          "backendRegistered": lines}
             if not parsers.llama_backend_registered(lines, device, run_cell.LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):

@@ -238,6 +238,9 @@ jobs:
       - name: the order of a list's launches, round by round, and the rest before each (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_round_order.py
+      - name: a llama.cpp Snapdragon build runs with the threads and the poll value of its own release's script (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_script_settings.py
       - name: llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_snapdragon_cpu.py

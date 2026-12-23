@@ -36,6 +36,10 @@
     },
     "b11469-snapdragon": {
       "artifact": "llama-b11469-bin-android-arm64-snapdragon.tar.gz",
+      "script_settings": {
+        "threads": 6,
+        "GGML_HEXAGON_OPPOLL": "1"
+      },
       "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
       "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
       "llama_server_sha256": "93c2e29469d108a88db4b9b2075198e1be153e3fb2c7abc9a17c260226cf1821",
@@ -74,6 +78,10 @@
     },
     "b13098-snapdragon": {
       "artifact": "llama-b13098-bin-android-arm64-snapdragon.tar.gz",
+      "script_settings": {
+        "threads": 6,
+        "GGML_HEXAGON_OPPOLL": null
+      },
       "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
       "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
       "so_files": {
@@ -89,6 +97,10 @@
     "b13132-snapdragon": {
       "engine_version": "b13132-snapdragon",
       "artifact": "llama-b13132-bin-android-arm64-snapdragon.tar.gz",
+      "script_settings": {
+        "threads": 6,
+        "GGML_HEXAGON_OPPOLL": null
+      },
       "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
       "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
       "so_files": {
@@ -126,6 +138,10 @@
     "b12986-snapdragon": {
       "engine_version": "b12986-snapdragon",
       "artifact": "llama-b12986-bin-android-arm64-snapdragon.tar.gz",
+      "script_settings": {
+        "threads": 6,
+        "GGML_HEXAGON_OPPOLL": null
+      },
       "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
       "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
       "so_files": {
@@ -164,6 +180,10 @@
     "b13368-snapdragon": {
       "engine_version": "b13368-snapdragon",
       "artifact": "llama-b13368-bin-android-arm64-snapdragon.tar.gz",
+      "script_settings": {
+        "threads": 4,
+        "GGML_HEXAGON_OPPOLL": null
+      },
       "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
       "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
       "llama_server_sha256": "93c2e29469d108a88db4b9b2075198e1be153e3fb2c7abc9a17c260226cf1821",

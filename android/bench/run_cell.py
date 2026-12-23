@@ -186,14 +186,14 @@ ENGINES_DIR = f"{DEV_DIR}/engines"
 # backend= of an Android llama.cpp row -> the ggml device its layers run on (--device, with
 # -ngl 99): Hexagon HTP session 0, or the Adreno GPU through OpenCL
 LLAMA_DEVICES = {"npu": "HTP0", "gpu": "GPUOpenCL"}
-# A side build runs with the official Snapdragon wrapper's defaults (b11469
+# A side build runs with the official Snapdragon wrapper's defaults (its own release's
 # scripts/snapdragon/run.py — the vendor's intended settings), not the binaries' bare ones:
-# the chat tool -ngl 99 -fa on -ub 1024 -t 6; llama-bench -t 6, and -ub 1024 on an HTP device
-# only (no -fa: llama-bench's own default, flash attention auto); every run
-# GGML_HEXAGON_OPPOLL=1, an HTP run GGML_HEXAGON_DEVICES=<device>. Added here: llama-bench's
+# the chat tool -ngl 99 -fa on -ub 1024; llama-bench -ub 1024 on an HTP device only (no -fa:
+# llama-bench's own default, flash attention auto); an HTP run GGML_HEXAGON_DEVICES=<device>.
+# These are the same from b11469 to b13642. The threads (-t) and GGML_HEXAGON_OPPOLL are not: they
+# stand beside each build in the registry (script_settings). Added here: llama-bench's
 # -ngl 99 (every layer on the device, as the arm says) and a per-build OpenCL program cache.
 # The CPU arm keeps its -t 4.
-SIDE_THREADS = 6
 SIDE_UBATCH = 1024
 # the model buffer each device's weights land in (llama's "<name> model buffer size" line)
 LLAMA_DEVICE_BUFFERS = {"HTP0": "HTP0", "GPUOpenCL": "OpenCL"}
@@ -392,6 +392,32 @@ def load_pins(serial=None):
                                      f"{p} (the extra registry only adds labels)")
                 pins.setdefault(section, {})[label] = entry
     return pins
+
+
+class NoScriptSettings(SystemExit):
+    """A Snapdragon build of llama.cpp for which the registry does not say what its own start script passes."""
+
+
+def script_settings(engine_dir):
+    """What llama.cpp's own start script of this Snapdragon release (scripts/snapdragon/run.py at its tag) passes on every run, on
+    the GPU and on the NPU, to the chat tools and to llama-bench: {"threads": n, "GGML_HEXAGON_OPPOLL": "1", or None where the
+    script sets no value and the engine takes its own}. It stands in the build's entry in the registry; a build without it is not
+    launched, because another release's values are not its maker's."""
+    label = os.path.basename(engine_dir)
+    pins = load_pins("FAKESELF" if os.environ.get("BENCH_TEST_PINS") else None)
+    settings = pins.get("llama.cpp", {}).get(label, {}).get("script_settings") or {}
+    if not {"threads", "GGML_HEXAGON_OPPOLL"} <= set(settings):
+        raise NoScriptSettings(f"llama.cpp {label} is not launched: its entry in android/engine-pins.json (or in BENCH_EXTRA_PINS) has no "
+                               'script_settings, {"threads": n, "GGML_HEXAGON_OPPOLL": "1" or null}. Read both in '
+                               "scripts/snapdragon/run.py of that release.")
+    return settings
+
+
+def script_conditions(command):
+    """The same two values for the record, read from the command that ran (its environment in front): a lab job can be written
+    into records long after it was planned, when the registry may say something else."""
+    poll = re.search(r"(?:^| )GGML_HEXAGON_OPPOLL=(\d+) ", command)
+    return {"threads": int(re.search(r" -t (\d+) ", command)[1]), "hexagonOpPoll": int(poll[1]) if poll else "engine default"}
 
 
 # the launched tool -> (engine, the pins field of its sha256); any other tool is a llama.cpp one
@@ -1659,7 +1685,7 @@ def guessing_conditions(cmd):
 @guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False, ubatch=None):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -1671,7 +1697,8 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     command with --num_iterations=2 appended, one process, main() records iteration 2). two_pass =
     the text task twice in one process (counts_second_pass); without it llama-cli's one pass and
     LiteRT-LM's iterations as before. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
-    None = no flag, the engine's own 512."""
+    None = no flag, the engine's own 512. side_threads = the -t of a build that is no Snapdragon one (a Windows row, which
+    drops the flag); None = what the Snapdragon build's own script passes."""
     if ubatch and ubatch_problem(runtime, backend, engine_build):
         raise SystemExit(ubatch_problem(runtime, backend, engine_build))
     if regime not in ("cold", "warm"):
@@ -1788,7 +1815,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{stay}"), \
                 "llama-cli", "greedy", ctx
         if engine_dir:
-            # Side build, the wrapper's defaults (SIDE_THREADS above). -lv 4 comes before
+            # Side build, the wrapper's defaults (script_settings). -lv 4 comes before
             # --device: b11469's llama-cli logs errors only by default, ggml / llama INFO lines
             # sit at verbosity 4 in its logger (common_log_get_verbosity: INFO -> TRACE), and
             # it loads the backends while it parses --device, so the registry lines need the
@@ -1796,19 +1823,20 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # printed none of the device lines). llama-bench silences llama's log whatever
             # its flags: its records carry the JSON's devices / backends fields instead.
             tool_dir, device = f"{engine_dir}/bin", LLAMA_DEVICES[backend]
+            threads = side_threads or script_settings(engine_dir)["threads"]
             if task.startswith("native-benchmark-"):
                 ub = f" -ub {SIDE_UBATCH}" if backend == "npu" else ""
-                return (f"{tool_dir}/llama-bench -m {model_dev} -t {SIDE_THREADS} "
+                return (f"{tool_dir}/llama-bench -m {model_dev} -t {threads} "
                         f"{llama_bench_counts(task, bench_phase)} -o json -ngl 99{ub} --device {device}"), \
                     "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             flags = f" {SNAPDRAGON_CHAT_FLAGS}" if SNAPDRAGON_CHAT_FLAGS else ""
             if two_pass:
                 return llama_two_pass_command(
-                    tool_dir, f"-lv 4{flags} -m {model_dev} -t {SIDE_THREADS} -c {ctx} -n {max_tokens or budget} "
+                    tool_dir, f"-lv 4{flags} -m {model_dev} -t {threads} -c {ctx} -n {max_tokens or budget} "
                     f"{pick} -ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}",
                     prompt_dev, model_dev, backend), "llama-server", sampler, ctx
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
-            return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {SIDE_THREADS} "
+            return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
                     f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, "greedy", ctx
         if task.startswith("native-benchmark-"):
@@ -2089,7 +2117,8 @@ def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
     env = f"LD_LIBRARY_PATH={engine_dir}/lib ADSP_LIBRARY_PATH={engine_dir}/lib"
     if backend == "npu":
         env += f" GGML_HEXAGON_DEVICES={LLAMA_DEVICES[backend]}"
-    return env + f" GGML_HEXAGON_OPPOLL=1 GGML_OPENCL_KERNEL_CACHE_DIR={engine_dir}/clcache"
+    poll = script_settings(engine_dir)["GGML_HEXAGON_OPPOLL"]
+    return env + (f" GGML_HEXAGON_OPPOLL={poll}" if poll is not None else "") + f" GGML_OPENCL_KERNEL_CACHE_DIR={engine_dir}/clcache"
 
 
 def start_dir(env):
@@ -3035,11 +3064,11 @@ def main():
             lines = (parsers.llama_bench_device_lines(tests) if bench
                      else parsers.llama_backend_lines(console))
             side_cond = {"engineBuild": args.engine_build, "ggmlDevice": device, "nGpuLayers": 99,
-                         "threads": SIDE_THREADS,
+                         **script_conditions(shown_cmd),
                          "flashAttn": "auto (llama-bench default)" if bench else "on",
                          "ubatch": SIDE_UBATCH if not bench or args.backend == "npu"
                          else "512 (llama-bench default)",
-                         "hexagonOpPoll": 1, "engineCommand": shown_cmd,
+                         "engineCommand": shown_cmd,
                          "backendRegistered": lines}
             if not parsers.llama_backend_registered(lines, device, LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):

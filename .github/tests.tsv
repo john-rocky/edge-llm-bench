@@ -52,6 +52,7 @@ android-driver-selftest	84	python android/bench/selftest.py	Android driver, end 
 android-driver-selftest	2	python android/bench/test_longctx.py	long-context tasks (no phone; every device function is a stand-in)
 android-driver-selftest	1	python android/bench/test_longctx1024.py	the 1K text with 256 tokens of reply (the same)
 android-driver-selftest	1	python android/bench/test_round_order.py	the order of a list's launches, round by round, and the rest before each (no phone)
+android-driver-selftest	2	python android/bench/test_script_settings.py	a llama.cpp Snapdragon build runs with the threads and the poll value of its own release's script (no phone)
 android-driver-selftest	1	python android/bench/test_snapdragon_cpu.py	llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
 android-driver-selftest	1	python android/bench/test_guessing_off.py	every engine is told not to guess ahead with a second model
 android-driver-selftest	4	python android/bench/test_two_pass.py	two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)

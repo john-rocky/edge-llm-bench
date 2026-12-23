@@ -600,7 +600,12 @@ def plan(cells_file, device_id, campaign, args):
         own_link = (rt == "litert-lm" and engine_dir is not None
                     and bool(opts.get("turns") or opts.get("pair") in links))
         model_cmd = run_cell.side_model_path(engine_dir, model_dev) if own_link else model_dev
-        env = run_cell.launch_env(engine_dir, opts.get("backend"), rt)
+        try:
+            env = run_cell.launch_env(engine_dir, opts.get("backend"), rt)
+        except run_cell.NoScriptSettings as exc:
+            print(f"{run_campaign.cell_id(cell)}: {exc}", file=sys.stderr)
+            skips.append((cell, "engine-build-without-script-settings", None))
+            continue
         # as on an attached phone; the rows of a pair or of a turns= job run under one mask, which an engine that sets its own
         # cores leaves
         mask = (dev["cpuMask"] if opts.get("pair") or opts.get("turns")

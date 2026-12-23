@@ -80,6 +80,7 @@ LLAMA_DEVICE_PREFIX = {"gpu": "Vulkan", "cuda": "CUDA"}
 LLAMA_BENCH_EXE = "llama-bench.exe"
 LLAMA_BENCH_DEVICE = {"gpu": "Vulkan0", "cuda": "CUDA0"}
 ANDROID_FLAGS = ("-t", "-ub", "--device")
+CPU_THREADS_DROPPED = 1  # any number: the -t of a GPU row goes with the flags above
 # A llama.cpp text row's program (2026-12-23, methodology/fairness-rules.md cold-warm-split): the same request goes to one
 # llama-server for every pass. llama-cli cannot make a second pass, its next turn reads the text from the prompt cache; it
 # starts this same server code in its own process and sends it this same request.
@@ -401,6 +402,7 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
         None,
         row.ctx or None,
         engine_dir="E",
+        side_threads=CPU_THREADS_DROPPED,
         ynnpack=row.ynnpack or None,
         bench_phase=bench_phase,
         regime=row.regime,

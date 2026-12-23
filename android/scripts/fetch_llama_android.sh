@@ -19,7 +19,10 @@
 # registered in android/engine-pins.json as <tag>-snapdragon, with the shared
 # libs the witness checks on the device (so_files) — a side build for the
 # llama.cpp-npu / llama.cpp-gpu arms (cells engine-build=<tag>-snapdragon;
-# docs/dashboard-cells-v1.md "NPU and Android GPU rows"). The lock's pin does
+# docs/dashboard-cells-v1.md "NPU and Android GPU rows"). Its pin also says what the
+# release's own start script passes (script_settings: threads, GGML_HEXAGON_OPPOLL), read from
+# scripts/snapdragon/run.py at the tag, which the asset does not hold; a build without it is not
+# launched on the GPU or the NPU (run_cell.script_settings). The lock's pin does
 # not move. An already-unpacked dir is not fetched again: the script then only
 # hashes it, and writes its pin when that differs.
 #
@@ -82,14 +85,26 @@ else
   (cd "$OUT" && shasum -a 256 bin/llama-bench bin/llama-cli bin/llama-server lib/libggml-hexagon.so \
      lib/libggml-htp-v81.so lib/libggml-opencl.so lib/libggml-cpu.so lib/libllama.so \
      lib/libllama-cli-impl.so lib/libllama-server-impl.so lib/libllama-bench-impl.so | tee SHA256SUMS)
+  curl -fsSL --retry 3 --connect-timeout 30 --max-time 60 -o "$OUT/run.py" \
+    "https://raw.githubusercontent.com/ggml-org/llama.cpp/$TAG/scripts/snapdragon/run.py" || rm -f "$OUT/run.py"
 fi
 
 python3 - "$PINS_FILE" "$TAG" "$OUT" "$TAR" "$PIN" "$TOOLS" "$FLAVOR" <<'PY'
-import json, os, sys, hashlib, struct
+import json, os, re, sys, hashlib, struct
 pins_path, tag, out, tar, pin, tools, flavor = sys.argv[1:8]
 pins = json.load(open(pins_path)) if os.path.exists(pins_path) else {}
 def sha(p):
     return hashlib.sha256(open(p, "rb").read()).hexdigest()
+def script_settings(p):
+    # what the release's scripts/snapdragon/run.py passes on every run; None when it is not there or says it in another form
+    if not os.path.isfile(p):
+        return None
+    text = open(p, encoding="utf-8", errors="replace").read()
+    threads = re.findall(r'cmd_args \+= \["-t", "(\d+)"\]', text)
+    poll = re.findall(r'"--hex-oppoll", default=(?:None|"(\d+)")', text)
+    if len(threads) != 1 or len(poll) != 1 or 'set_env("GGML_HEXAGON_OPPOLL", args.hex_oppoll)' not in text:
+        return None
+    return {"threads": int(threads[0]), "GGML_HEXAGON_OPPOLL": poll[0] or None}
 def dt_needed(p):
     # the DT_NEEDED names of an ELF64 little-endian file (PT_DYNAMIC, its string table
     # mapped through the PT_LOAD segments)
@@ -125,6 +140,12 @@ entry = {
     "llama_server_sha256": sha(os.path.join(tools, "llama-server")),
 }
 if flavor == "snapdragon":
+    settings = script_settings(os.path.join(out, "run.py")) or pins.get("llama.cpp", {}).get(pin, {}).get("script_settings")
+    if settings:
+        entry["script_settings"] = settings
+    else:
+        print(f"NOTE: {pin} is not launched on the GPU or the NPU before its pin has script_settings: scripts/snapdragon/run.py "
+              f"at {tag} was not read")
     libs = ["libggml-hexagon.so", "libggml-htp-v81.so", "libggml-opencl.so", "libggml-cpu.so",
             "libllama.so", "libllama-cli-impl.so", "libllama-server-impl.so", "libllama-bench-impl.so"]
     entry["so_files"] = {name: sha(os.path.join(out, "lib", name)) for name in libs}

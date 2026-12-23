@@ -1453,6 +1453,8 @@ def check_turns(tmp):
         pins["llama.cpp"][tag] = {"llama_cli_sha256": run_cell.sha256_file(os.path.join(base, sub, "llama-cli")),
                                   "llama_bench_sha256": run_cell.sha256_file(os.path.join(base, sub, "llama-bench")),
                                   "so_files": {"libllama.so": run_cell.sha256_file(os.path.join(base, lib, "libllama.so"))}}
+    script = {"threads": 4, "GGML_HEXAGON_OPPOLL": None}
+    pins["llama.cpp"]["b13368-snapdragon"]["script_settings"] = script
     task = "long-context-1024-gen256"
     write(os.path.join(root, "prompts", "text", "budgets.tsv"), f"{task}\t256\n")
     write(os.path.join(root, "prompts", "text", "versions.tsv"), f"{task}\tv1\n")
@@ -1521,10 +1523,15 @@ def check_turns(tmp):
         ok(len(no_adreno["jobs"][0]["cells"]) == 6
            and [r for _, r, _ in no_adreno["skips"]] == ["llama.cpp-opencl-needs-an-adreno-gpu"],
            "on a phone without an Adreno GPU llama.cpp's OpenCL row is left out with its reason, the others run")
-        pins["llama.cpp"]["b1-snapdragon"] = {"llama_cli_sha256": "0", "llama_bench_sha256": "0"}
+        pins["llama.cpp"]["b1-snapdragon"] = {"llama_cli_sha256": "0", "llama_bench_sha256": "0", "script_settings": script}
         away = make_plan([r.replace("engine-build=b13368-snapdragon", "engine-build=b1-snapdragon") for r in rows])
         ok([r for _, r, _ in away["skips"]] == ["engine-build-not-on-this-host"] and len(away["jobs"][0]["cells"]) == 6,
            "a build that is not on this host leaves its row out with a reason")
+        del pins["llama.cpp"]["b13368-snapdragon"]["script_settings"]
+        silent = make_plan(rows)
+        pins["llama.cpp"]["b13368-snapdragon"]["script_settings"] = script
+        ok([r for _, r, _ in silent["skips"]] == ["engine-build-without-script-settings"] and len(silent["jobs"][0]["cells"]) == 6,
+           f"a Snapdragon build whose own script's settings are not stated leaves its row out with a reason ({silent['skips']})")
         ok("two jobs" in (refusal([*rows[:5], rows[5].replace(" turns=q35", "")]) or "") and "whole number" in (refusal(
             [rows[0], rows[1].replace("cooldown=1", "cooldown=x")]) or "") and "one name" in (refusal(
                 [rows[1], rows[1].replace("v0.21.0-pregpu", "v0.21.0")]) or ""),
@@ -1619,7 +1626,9 @@ def check_turns(tmp):
         bench = by_row["c"][0]
         ok(bench["metrics"].get("promptTokensPerSecond") == 61.5 and bench["metrics"].get("decodeTokensPerSecond") == 21.5
            and bench["engineVersion"] == "b13368"
-           and by_row["g"][0]["engineVersion"] == "b13368-snapdragon" and by_row["b"][0]["engineVersion"] == "v0.21.0"
+           and by_row["g"][0]["engineVersion"] == "b13368-snapdragon"
+           and by_row["g"][0]["conditions"]["threads"] == 4 and by_row["g"][0]["conditions"]["hexagonOpPoll"] == "engine default"
+           and by_row["b"][0]["engineVersion"] == "v0.21.0"
            and by_row["d"][0]["metrics"].get("decodeTokensPerSecond") == 22.0,
            "speeds and the engine that ran are read per row")
         ok(any("failed" in n and "run 3" in n for n in notes) and any("time limit" in n for n in notes),
@@ -1844,7 +1853,8 @@ esac
        f"a side build's one-launch row is planned: {j1['command'][:120]}")
     shells = {}
     for name, backend in ((eng_tag, None), (f"{eng_tag}-snapdragon", "gpu"), (f"{eng_tag}-snapdragon", "npu"), ("", None)):
-        env = run_cell.launch_env(name and f"{run_cell.ENGINES_DIR}/{name}", backend)
+        with patch.object(run_cell, "script_settings", lambda _: {"threads": 4, "GGML_HEXAGON_OPPOLL": None}):
+            env = run_cell.launch_env(name and f"{run_cell.ENGINES_DIR}/{name}", backend)
         shown = subprocess.run(["sh", run_ddp.WRAPPER, "--print_shell=1", "--mask=none", *(f"--env={tok}" for tok in env.split()),
                                 "--binname=llama-cli", f"--dir={run_cell.DEV_DIR}", "--timeout=20", "--command=llama-cli -h"],
                                capture_output=True, text=True).stdout.rstrip("\n")
