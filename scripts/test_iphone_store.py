@@ -2,7 +2,11 @@
 import hashlib
 import json
 import os
+import signal
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -108,6 +112,64 @@ class Fetch(unittest.TestCase):
                           ("Launched\nERROR: the tunnel closed\n\n" + end, "ERROR: the tunnel closed"), (end, "exit 7"), ("", "exit 7")):
             with mock.patch.object(st, "call", return_value=(7, out)):
                 self.assertEqual(st.fetch_model(DEV, A, 60), want)
+
+
+class NothingLivesOn(unittest.TestCase):
+    """The launch of the app is a child of a child (iphone_store -> iphone_screen.py launch -> xcrun): it has ended before the
+    phone goes back, also after the time limit and when this process is told to stop."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.pid_file = os.path.join(self.dir.name, "pid")
+
+    def tool(self, ignores=""):
+        """A folder whose xcrun stands for a launch that downloads for a minute."""
+        path = os.path.join(self.dir.name, "xcrun")
+        Path(path).write_text(f"#!{sys.executable}\nimport os, signal, time\n{ignores}\n"
+                              f"open({self.pid_file + '.new'!r}, 'w').write(str(os.getpid()))\n"
+                              f"os.replace({self.pid_file + '.new'!r}, {self.pid_file!r})\n"
+                              "print('YARDSTICK_BEGIN runtime=x', flush=True)\ntime.sleep(60)\n")
+        os.chmod(path, 0o755)
+        return dict(os.environ, PATH=self.dir.name + os.pathsep + os.environ["PATH"])
+
+    def launched(self):
+        end = time.monotonic() + 30
+        while not os.path.exists(self.pid_file):
+            self.assertLess(time.monotonic(), end, "the launch never began")
+            time.sleep(0.05)
+        return int(Path(self.pid_file).read_text())
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return bool(state) and not state.startswith("Z")
+
+    def test_a_download_past_its_time_limit(self):
+        for ignores in ("", "signal.signal(signal.SIGTERM, signal.SIG_IGN)"):
+            if os.path.exists(self.pid_file):
+                os.unlink(self.pid_file)
+            with mock.patch.dict(os.environ, self.tool(ignores)), mock.patch.object(st, "END_S", 2):
+                self.assertEqual(st.fetch_model(DEV, A, 6), "no answer in 6 s")
+            self.assertFalse(self.alive(self.launched()), f"the launch lives on ({ignores or 'a plain one'})")
+
+    def test_a_stop_during_the_download(self):
+        code = ("import signal, sys; import iphone_store as st\n"
+                "def stop(n, f): raise SystemExit(128 + n)\n"
+                "signal.signal(signal.SIGTERM, stop)\n"
+                f"st.fetch_model({DEV!r}, st.Item('mlx-swift', 'o/a', 1, 'o/a'), 50)\n")
+        p = subprocess.Popen([sys.executable, "-c", code], cwd=os.path.dirname(os.path.abspath(st.__file__)), env=self.tool())
+        launch = self.launched()
+        p.send_signal(signal.SIGTERM)
+        self.assertEqual(p.wait(40), 143)
+        self.assertFalse(self.alive(launch), "the launch lives on after the job has ended")
+
+    def test_a_tool_that_ends_by_itself(self):
+        self.assertEqual(st.call([sys.executable, "-c", "print('x'); raise SystemExit(7)"]), (7, "x\n"))
+        self.assertEqual(st.call(["/no/such/tool"]), (127, "/no/such/tool: No such file or directory"))
 
 
 class MayGo(unittest.TestCase):

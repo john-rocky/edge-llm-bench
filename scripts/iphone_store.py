@@ -20,9 +20,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -289,16 +291,40 @@ def largest_others(store, known, n=3):
 
 # ---------------------------------------------------------------- the phone
 
+END_S = 10              # what a tool has to end by itself after a TERM; devicectl hands the signal on to the app it started
+
+
 def call(cmd, timeout=CALL_S):
-    """(exit code, output) of one device tool; 127 without the tool, 124 after `timeout`."""
+    """(exit code, output) of one device tool; 127 without the tool, 124 after `timeout`. However it ends, also when this
+    process is told to stop, nothing the tool started lives on: the phone goes to the next program after it."""
+    p = None
     try:
-        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                           errors="replace", timeout=timeout)
-        return p.returncode, p.stdout
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             errors="replace", start_new_session=True)
+        out, _ = p.communicate(timeout=timeout)
+        return p.returncode, out
     except subprocess.TimeoutExpired:
         return 124, f"no answer in {timeout:.0f} s"
     except OSError as e:
         return 127, f"{cmd[0]}: {e.strerror}"
+    finally:
+        if p is not None:
+            end_group(p)
+            p.stdout.close()
+
+
+def end_group(p):
+    """End everything a tool started (its process group, `p` its first process): a TERM, after END_S a KILL."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        end = time.monotonic() + END_S
+        try:
+            os.killpg(p.pid, sig)
+            while time.monotonic() < end:
+                p.poll()        # an ended first process that nobody has read still counts as one of the group
+                os.killpg(p.pid, 0)
+                time.sleep(0.05)
+        except (ProcessLookupError, PermissionError):       # nobody left (macOS says EPERM of a group of ended ones)
+            return
 
 
 def usb_tool():
