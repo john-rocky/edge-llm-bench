@@ -23,6 +23,9 @@ changed task text never reads as a regression or queues a retake. The harness st
 harness_stamp; on the Apple LiteRT-LM rows since 2026-11-10 its suffix says where a run stops at its
 output budget and that the channel KV filter is off) cuts a series the same way (harness_changed,
 "harness <old> -> <new>: not compared"): a changed measurement contract is not the engine's change.
+A point is compared only with an earlier one that ran the same model file, by its name (the summary's model_file): the
+table of followed models runs another file of the same repo and task between two weekly sittings, and a fall read
+against that slower file looked like a rise and queued nothing. A point that names no file is compared as before.
 
 regression_rule classifies each drop past 5%. Red requires a different engine label or known
 artifact set and a drop greater than ordinary spread. Spread uses absolute percentages from
@@ -37,7 +40,9 @@ task, context, file, campaign, metric), percentages and point counts. Exit 0 req
 meta.regression_rule and matching results. Exit 1 reports a difference, an older rule or an
 unreadable page. The bench response runs independently of the comparison. A page whose points name
 their model file (model_file) compares a point only with an earlier one of the same file: the
-comparison follows those breaks (with_page_files) and works out everything else itself.
+comparison follows those breaks (with_page_files) and works out everything else itself. A page whose
+points name no file still compares across files; it is followed there too, so the two are equal while
+--respond keeps to one file.
 
 --respond <campaign dir>... is the post step's red segment (scripts/dashboard_post.py runs it on
 the commit's own tree after the page build). --device scopes the red list and the response.
@@ -290,6 +295,11 @@ def harness_of(crows):
                             for r in crows}))
 
 
+def files_of(crows, model_id):
+    """The names of the model files a point ran, without the repository the phone runner puts in front of them; [] = not named."""
+    return sorted({r["model_file"].removeprefix(model_id.replace("/", "_") + "_") for r in crows if r.get("model_file")})
+
+
 def prompt_word(v):
     """A prompt version as the marks write it: 'none' for the task's first text."""
     return v or "none"
@@ -300,6 +310,11 @@ def diff_pct(subject, other, higher):
     if higher:
         return (subject - other) / other * 100.0
     return (other - subject) / subject * 100.0
+
+
+def same_file(p, earlier):
+    """link_previous's `eligible` for the weekly series: another file of the repo is another speed, not a change of the engine."""
+    return [q for q in earlier if not q["files"] or not p["files"] or q["files"] == p["files"]]
 
 
 def link_previous(shown, metrics, better, eligible=None):
@@ -415,6 +430,7 @@ def build_series(defs, devices, rows, cfg):
                     # the point's records (the summary's source column): a retake's verdict reads their
                     # model.sha256 (point_files), which the summary does not carry
                     "sources": sorted({r["source"] for r in crows if r.get("source")}),
+                    "files": files_of(crows, d["model_id"]),
                     "vs_prev": dict.fromkeys(metrics)})
             points.sort(key=lambda p: (p["captured"], p["campaign"]))
             days = {}
@@ -428,7 +444,7 @@ def build_series(defs, devices, rows, cfg):
                     for p in same:
                         p["shown"], p["sittings_that_day"] = p["campaign"] == newest, len(same)
             shown = [p for p in points if p["shown"]]
-            link_previous(shown, metrics, cfg["better"])
+            link_previous(shown, metrics, cfg["better"], same_file)
             # the sitting the page's cell shows now (cells.json: arm_row over every row of the cell)
             current = os.path.basename(latest_session(sel)[0][0]["campaign"]) if sel else None
             series.append({"device": ident, "platform": plat, "model": model, "model_id": d["model_id"],
@@ -588,7 +604,8 @@ def with_page_files(doc, page_doc, cfg):
     more of a file published again under its name than the records say. So the earlier sitting is read from the page
     (vs_prev prev_campaign), and taken only where every nearer sitting this rule would have used is one that the page's own
     points give another file, or a file without a sha256. The values, percentages, spread and verdicts are worked out here
-    again, so a red point the page gets wrong still differs. A page whose points name no file changes nothing."""
+    again, so a red point the page gets wrong still differs. A page whose points name no file compares across files, and is
+    followed there as well."""
     pages = {series_key(s): {p["campaign"]: p for p in s["points"]} for s in page_doc["series"]}
 
     def file_words(a, b):
@@ -1361,7 +1378,7 @@ def main(argv=None):
     if cmp is not None:
         print(f"compare with {args.compare}: {compare_line(cmp)}")
         if cmp.get("file_breaks"):
-            print(f"  the page starts anew where the model file changed: {cmp['file_breaks']} comparisons follow it")
+            print(f"  the page takes another earlier sitting where the model file changed: {cmp['file_breaks']} comparisons follow it")
     if cmp is not None and not (cmp["older_rule"] or cmp.get("unreadable")):
         for side, rows in (("only in the bench", cmp["only_bench"]), ("only in the page", cmp["only_page"])):
             for x in rows:

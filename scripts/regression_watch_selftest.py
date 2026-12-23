@@ -56,7 +56,7 @@ from regression_rule import apply_verdicts, build_changed, change_verdict  # noq
 _fails = []
 
 COLUMNS = ["source", "campaign", "platform", "timestamp", "runtime", "schema_version", "engine_version",
-           "engine_artifact", "model_id", "quantization", "task", "prompt_version", "harness_stamp", "decode_tps",
+           "engine_artifact", "model_id", "model_file", "quantization", "task", "prompt_version", "harness_stamp", "decode_tps",
            "decode_tps_wall",
            "prefill_tps", "prompt_tokens", "gen_tokens", "ttft_ms", "mem_footprint_median_mb",
            "mem_resident_median_mb", "energy_j_per_tok", "thermal_initial", "thermal_final", "battery_state",
@@ -281,6 +281,47 @@ def two_version_cases():
        "no verdict without a comparison or before apply_verdicts")
 
 
+def file_cases(tmp, root, cfg):
+    """Two files of one repo in one series: the weekly one, and the followed one between two of its sittings."""
+    print("--- a point is compared with an earlier one of the same model file")
+    here = os.path.join(tmp, "bench-files")
+    for rel in ("matrices/st-text.cells", "matrices/st-protocol.cells", "matrices/anchors.cells", "ops/dashboard-v1/schedule.json"):
+        with open(os.path.join(root, rel)) as fh:
+            write(os.path.join(here, rel), fh.read())
+    summary, S, gpu = os.path.join(here, "results", "summary", "device-runs.csv"), "SM-S942Q", "litert-lm-gpu"
+    F1, F2, F3 = (f"2026-09-{d}-dashboard-v1-s26-{part}-android" for d, part in (("01", "a"), ("08", "tracked"), ("15", "a")))
+    weekly, followed = "gemma-4-E2B-it.litertlm", "gemma-4-E2B-it_int8.litertlm"
+    pushed = GEMMA.replace("/", "_") + "_"
+    for camp in (F1, F2, F3):
+        session(here, camp, "s26")
+
+    def read(files):
+        rows = []
+        for camp, day, engine, decode, name in zip((F1, F2, F3), (1, 8, 15), ("v0.16.0", "v0.16.0", "v0.18.0"), (20.0, 10.0, 17.0), files):
+            rows += [dict(r, model_file=name) for r in runs(camp, S, "android", gpu, GEMMA, "short-chat", day, 18, engine, decode, 200.0, 2100)]
+        write_summary(summary, rows)
+        doc = rw.compute(here, summary, cfg)
+        return doc, [point(series_of(doc, S, gpu, "short-chat"), c)["vs_prev"]["decode_tps"] for c in (F1, F2, F3)]
+
+    doc, (_, second, third) = read((pushed + weekly, pushed + followed, pushed + weekly))
+    ok(third["prev_campaign"] == F1 and round(third["pct"], 1) == -15.0, f"the fall on the weekly file is read against its own last sitting ({third['pct']})")
+    ok(second["pct"] is None and second["prev_campaign"] is None, f"the other file's sitting is compared with none ({second['pct']})")
+    for camp, want in ((F2, 0), (F3, 1)):
+        state = os.path.join(tmp, f"state-files-{want}")
+        got = rw.respond(doc, [camp], here, state, cfg)
+        ok(len(got["queued"]) == want == len(rw.load_state(state, rw.RETAKES)), f"{camp}: {len(got['queued'])} retake queued, {want} wanted")
+    old, (_, second, third) = read(("", "", ""))
+    ok(third["prev_campaign"] == F2 and second["prev_campaign"] == F1, "rows that name no file are compared as before")
+    named, (_, _, third) = read((weekly, "", pushed + weekly))
+    ok(third["prev_campaign"] == F2, "a sitting that names no file is not taken for another file")
+    named, (_, _, third) = read((weekly, pushed + followed, pushed + weekly))
+    ok(third["prev_campaign"] == F1, "a name with and without the repository in front is one file")
+    for what, page in (("the same rule", doc), ("a rule that knows no files", old)):
+        followed_doc, _ = rw.with_page_files(doc, page, cfg)
+        cmp = rw.compare(followed_doc, page)
+        ok(cmp["equal"], f"--compare with a page of {what}: {rw.compare_line(cmp)}")
+
+
 def main():
     rule_cases()
     false_stamp_cases()
@@ -459,6 +500,7 @@ def main():
                "one red point fewer on the page: the difference is named")
         else:
             ok(bool(cmp.get("unreadable")), f"{name}: unreadable in the JSON report")
+    file_cases(tmp, root, cfg)
     print("--- the page starts a new comparison where the model file changed")
     named = json.loads(json.dumps(page))
     files = {"old": {"names": ["m.litertlm"], "quant": ["int4"], "sha256": ["aa"]},

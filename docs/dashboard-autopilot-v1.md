@@ -414,7 +414,9 @@ the rows of the admitted weekly sittings (`SESSION.json`, a campaign name holdin
 unit's stand-in rows out); one point per sitting = `render_leaderboard.arm_row` of that campaign's
 rows, read by `render_dashboard.headline_regime`; one point a day (`latest_session` over the day's
 rows); per metric (decode, prefill, peak memory) a shown point with a finite value against the nearest
-earlier shown point with a finite value and the same prompt version and harness stamp. Decode also
+earlier shown point with a finite value, the same prompt version and harness stamp and the same model file
+(by name, since 2026-12-23: the table of followed models runs another file of the same repo between two weekly
+sittings; a point that names no file is compared as before). Decode also
 requires the same regime. The percentage uses `diff_pct`. The page's series definitions live in
 `ops/autopilot/regression-watch.json`.
 
