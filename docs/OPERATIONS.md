@@ -595,7 +595,10 @@ outputs under `automation/sessions/`).
   room leaves their `markers/*.cachebuilt` files behind: since 2026-09-07 the
   driver drops an artifact's markers whenever it actually (re)pushes it, so
   the rebuilt cache's run 1 is labelled `firstEver` again instead of pooling
-  as speed (`android/bench/run_cell.py`, selftest campaign B2).
+  as speed (`android/bench/run_cell.py`, selftest campaign B2). A CPU weight
+  cache (`*.xnnpack_cache`) deleted by hand while its bundle stays needs its
+  file's `markers/<file>.cpu*.cachebuilt` deleted too; the dashboard job does
+  that with every cache it deletes.
 - **Headless iPhone cells need the phone unlocked for every launch**
   (Auto-Lock Never): a locked phone refuses `devicectl process launch`
   ("device was not, or could not be, unlocked"), and a phone that goes

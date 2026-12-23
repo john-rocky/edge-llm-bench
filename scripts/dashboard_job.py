@@ -3302,18 +3302,44 @@ def android_sizes(serial):
     return sizes
 
 
+def cache_markers(cache, markers):
+    """Of `markers` (names under markers/), those that say the CPU weight cache `cache` (a name of android_sizes) is built:
+    its file's, of every CPU arm, for the same build (run_cell.litert_marker). They go with it, in the same command and
+    first: while the file stays nothing else removes them, and the run that builds the cache again would be recorded
+    firstEver false and count as speed. [] for an entry that is no weight cache."""
+    name, _, build = cache.partition("@")
+    file = re.fullmatch(r"(.+?)(_\d+_\d+)?[._]xnnpack_cache.*", name)
+    if not file:
+        return []
+    of_build = rf"\.{re.escape(build)}\.sidecache(\..+)?" if build else r"(?!.*\.sidecache)(\..+)?"
+    return [m for m in markers if re.fullmatch(rf"{re.escape(file[1])}\.cpu(-\w+)?{of_build}\.cachebuilt", m)]
+
+
+def phone_markers(serial):
+    """The names under markers/ on the phone; None when they cannot be read."""
+    rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/markers 2>/dev/null; echo DONE"), timeout=60)
+    lines = [ln.strip() for ln in out.splitlines()]
+    return [ln for ln in lines if ln.endswith(".cachebuilt")] if rc == 0 and "DONE" in lines else None
+
+
 def android_drop(serial, names, dry):
     """Delete entries of models/ (`names`: {name: GB}) with their firstEver markers (they go with the engine caches, or
-    the next run 1 rebuilds a cache unlabelled and pools as speed) and the program caches the side builds keep for them
-    in their own folders (named after the copy's time: the next copy would not find them). Raw records are never touched;
-    the host's copy is sent again when a cells file needs it."""
+    the next run 1 rebuilds a cache unlabelled and pools as speed; a weight cache that goes alone: cache_markers) and the
+    program caches the side builds keep for them in their own folders (named after the copy's time: the next copy would
+    not find them). A weight cache whose markers cannot be read stays. Raw records are never touched; the host's copy is
+    sent again when a cells file needs it."""
+    markers = phone_markers(serial) if any("xnnpack_cache" in n for n in names) else []
     for name, gb in names.items():
-        cmd = (f"rm -rf {ANDROID_DEV_DIR}/models/{shlex.quote(name)} "
+        if markers is None and "xnnpack_cache" in name:
+            log(f"WARN {name}: not deleted, the phone's firstEver markers could not be read")
+            continue
+        built = "".join(f"{ANDROID_DEV_DIR}/markers/{shlex.quote(m)} " for m in cache_markers(name, markers or []))
+        cmd = (f"rm -rf {built}{ANDROID_DEV_DIR}/models/{shlex.quote(name)} "
                f"{ANDROID_DEV_DIR}/markers/{shlex.quote(name)}.*.cachebuilt "
                f"{ANDROID_DEV_DIR}/engines/*/models/{shlex.quote(name)}_*cache*")
         if "@" in name:     # the weight cache of a side build (android_sizes)
             cache, _, build = name.rpartition("@")
-            cmd = f"rm -rf {ANDROID_DEV_DIR}/engines/{shlex.quote(build)}/models/{shlex.quote(cache)}"
+            cmd = f"rm -rf {built}{ANDROID_DEV_DIR}/engines/{shlex.quote(build)}/models/{shlex.quote(cache)}"
         log(("[dry-run] " if dry else "") + f"adb shell {cmd} ({gb:.2f} GB)")
         if not dry:
             sh(adb_cmd(serial, "shell", cmd), timeout=120)
@@ -3417,6 +3443,8 @@ def _android_prune_files(serial, keep, dry, hold=None):
         if rc != 0 or (out and not out.endswith("\0")):
             log(f"WARN android prune: could not list model files ({rc})")
             return
+        at = f"{ANDROID_DEV_DIR}/markers/"
+        markers = [p[len(at):] for p in sorted(out.split("\0")) if p.startswith(at)]
         for path in sorted(out.split("\0")):
             if not path.startswith(ANDROID_DEV_DIR + "/"):
                 continue
@@ -3436,19 +3464,21 @@ def _android_prune_files(serial, keep, dry, hold=None):
                 continue
             if "@" not in name and kept(name):
                 continue
-            quoted = shlex.quote(path)
+            # a build's cache goes while its file stays: its markers with it (those of a file that goes are paths of their own)
+            built = [at + m for m in cache_markers(name, markers) if kept(m)] if "@" in name else []
+            quoted, also = shlex.quote(path), f", with {', '.join(built)}" if built else ""
             rc, size = sh(adb_cmd(serial, "shell", f"stat -c %s {quoted}"))
             if rc != 0 or not size.strip().isdigit():
                 log(f"WARN android prune: could not stat {path} ({rc})")
                 continue
             if dry:
-                log(f"{prefix}android prune: delete {path} ({size.strip()} bytes)")
+                log(f"{prefix}android prune: delete {path} ({size.strip()} bytes){also}")
                 continue
             if not android_prune_has_hold(hold):
                 return
-            rc, out_rm = sh(adb_cmd(serial, "shell", f"rm -f {quoted}"), timeout=120)
+            rc, out_rm = sh(adb_cmd(serial, "shell", " ".join(["rm -f", *map(shlex.quote, built), quoted])), timeout=120)
             if rc == 0:
-                log(f"android prune: deleted {path} ({size.strip()} bytes)")
+                log(f"android prune: deleted {path} ({size.strip()} bytes){also}")
             else:
                 log(f"WARN android prune: deletion failed for {path} ({rc}): {out_rm.strip()}")
     finally:

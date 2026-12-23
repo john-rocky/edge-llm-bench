@@ -1863,6 +1863,7 @@ def main():
     comparison_sitting_cases(tmp, dj)
     comparison_twice_case(tmp, dj)
     beside_night_cases(tmp, dj)
+    cache_marker_cases(tmp, dj)
     unknown_flag_cases(tmp, dj)
     hold_estimate_cases(tmp, dj)
     release_by_cases(tmp, dj)
@@ -4692,10 +4693,14 @@ class FakePhone:
         elif "du -sk ./*" in cmd:
             sizes = {}
             for path, f in self.files.items():
+                if "/markers/" in path:
+                    continue
                 name = "./" + path[len(self.MODELS):].split("/")[0] if path.startswith(self.MODELS) else (
                     path[path.index("engines/"):])
                 sizes[name] = sizes.get(name, 0) + f[0]
             out += [f"{n // 1024}\t{name}" for name, n in sizes.items()] + ["DONE"]
+        elif cmd.startswith("ls ") and "/markers" in cmd:
+            out += [os.path.basename(p) for p in self.files if "/markers/" in p] + ["DONE"]
         elif cmd.startswith("df -k"):
             out.append(f"/dev 1 1 {int(self.gb * 1e6) - sum(f[0] for f in self.files.values()) // 1024} 1% /data")
         elif cmd.startswith("rm "):
@@ -5473,6 +5478,63 @@ class BuildPhone(FakePhone):
         top = os.path.join(self.dir, "engines", label)
         return {os.path.relpath(os.path.join(d, f), top): open(os.path.join(d, f), "rb").read()
                 for d, _, names in os.walk(top) for f in names}
+
+
+def cache_marker_cases(tmp, dj):
+    """A CPU weight cache that is deleted while its model file stays takes the markers that say it is built with it
+    (android_drop, the cleanup at a sitting's end): the run that builds it again is firstEver in its records."""
+    print("--- a weight cache goes alone: so do its firstEver markers, and no others")
+    rc, base = dj.phone_runner(), os.path.join(tmp, "cache-markers")
+    file, cache = "m_A_a.litertlm", "m_A_a.litertlm_1_2.xnnpack_cache"
+
+    def mark(arm, build=None, paired="", of=file):
+        """The marker's name as the runner makes it, `paired` for a row with a context length."""
+        return os.path.basename(rc.litert_marker(of, "litert-lm-" + arm, build)).replace(".cachebuilt", paired + ".cachebuilt")
+    flat = {mark("cpu"), mark("cpu-xnnpack"), mark("cpu", paired=".v1.0.0.ctx2048")}
+    side = {mark("cpu", "v2.0.0"), mark("cpu-ynnpack", "v2.0.0"), mark("cpu", "v2.0.0", ".v2.0.0.ctx2048")}
+    others = {mark("gpu"), mark("gpu", "v2.0.0"), mark("cpu", "v2.0.0-pregpu"), mark("cpu", of="m_A_a.litertlm2"),
+              mark("cpu", "v2.0.0", of="m_A_b.litertlm")}
+    files = {f"models/{file}", f"models/{cache}", f"engines/v2.0.0/models/{cache}", "models/m_A_a.litertlm2",
+             "models/m_A_b.litertlm"} | {"markers/" + m for m in flat | side | others}
+    unread = []
+
+    def shell(cmd, timeout=60, **k):
+        """The phone's shell over the folder `base`."""
+        if cmd[-1].startswith("stat -c %s "):       # not every host's stat knows -c
+            return 0, str(os.path.getsize(shlex.split(cmd[-1])[-1]))
+        if unread and cmd[-1].startswith("ls "):
+            return 1, "error: closed"
+        done = subprocess.run(["sh", "-c", cmd[-1]], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        return done.returncode, done.stdout
+
+    def gone(act):
+        """What `act` deletes of a phone with all of it -> (the names, its log)."""
+        shutil.rmtree(base, ignore_errors=True)
+        for f in files:
+            os.makedirs(os.path.dirname(os.path.join(base, f)), exist_ok=True)
+            open(os.path.join(base, f), "w").close()
+        with mock.patch.object(dj, "ANDROID_DEV_DIR", base), mock.patch.object(dj, "sh", shell), \
+                mock.patch.object(dj, "android_prune_has_hold", lambda hold: True), \
+                contextlib.redirect_stdout(io.StringIO()) as said:
+            act()
+        left = {os.path.relpath(os.path.join(at, n), base) for at, _, names in os.walk(base) for n in names}
+        return files - left, said.getvalue()
+    keep = {file, file + "@", "m_A_a.litertlm2", "m_A_b.litertlm"}
+    got = [gone(act) for act in (lambda: dj.android_drop("X", {cache: 1.0}, False),
+                                 lambda: dj.android_drop("X", {cache + "@v2.0.0": 1.0}, False),
+                                 lambda: dj._android_prune_files("X", keep, False),
+                                 lambda: dj.android_drop("X", {cache: 1.0, cache + "@v2.0.0": 1.0}, True),
+                                 lambda: dj._android_prune_files("X", keep, True))]
+    unread.append(True)
+    got.append(gone(lambda: dj.android_drop("X", {cache: 1.0, "m_A_b.litertlm": 1.0}, False)))
+    of = [{f"models/{cache}"} | {"markers/" + m for m in flat}, {f"engines/v2.0.0/models/{cache}"} | {"markers/" + m for m in side}]
+    ok([g for g, _ in got] == [of[0], of[1], of[1], set(), set(), {"models/m_A_b.litertlm", "markers/" + mark("cpu", "v2.0.0",
+                                                                                                    of="m_A_b.litertlm")}]
+       and all(all(m in said for m in ms) for (_, said), ms in zip(got[1:5], (side, side, flat | side, side)))
+       and "not deleted" in got[5][1],
+       f"markers: a weight cache of the pinned build, or of a side build, goes with the markers of its file's CPU rows on "
+       f"that build, for room and at a sitting's end; the GPU's, another build's and another file's stay; a dry run names "
+       f"them; with the markers unread the cache stays ({[sorted(g) for g, _ in got]})")
 
 
 def side_build_cases(tmp, dj):
@@ -6362,6 +6424,7 @@ class WeekBench(NightBench):
         extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
         self.tags = {f: dj.run_tag(f, extras) for f in [h["cells"] for h in dev["split"]] + list(extras)}
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
+        self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.real_copies = self.rc.cell_copies
         args = argparse.Namespace(cells=None, part_entry=None, week_left=None, rerun_files={}, skip_tonight=set(),
                                   profile=False, one_part=True)
@@ -6403,9 +6466,16 @@ class WeekBench(NightBench):
         room = float(entry.get("min_free_gb") or 1e9) * 1e9 - sum(self.sizes[p] for p in files)
         share = min(1.0, max(0.0, room / max(1, sum(self.sizes[p] for p in cached))))
         for p in cached:
-            self.phone.files[p + "_1_2.xnnpack_cache"] = (int(self.sizes[p] * share), 1, "0")
+            self.cache(cells, p + "_1_2.xnnpack_cache", int(self.sizes[p] * share), self.rc.litert_marker(p, "litert-lm-cpu", None))
             if p in beside:     # the release beside it writes its own (run_cell.side_model_path)
-                self.phone.files[self.rc.side_model_path(beside[p], p) + "_1_2.xnnpack_cache"] = (self.sizes[p], 1, "0")
+                self.cache(cells, self.rc.side_model_path(beside[p], p) + "_1_2.xnnpack_cache", self.sizes[p],
+                           self.rc.litert_marker(p, "litert-lm-cpu", os.path.basename(beside[p])))
+
+    def cache(self, cells, path, size, marker):
+        """A CPU run has its weight cache at `path`, and the marker the runner leaves for it (the file's own time)."""
+        if path not in self.phone.files and marker in self.phone.files:
+            self.unlabelled.append((os.path.basename(cells), os.path.basename(marker)))
+        self.phone.files[path], self.phone.files[marker] = (size, 1, "0"), (0, 1, "0")
 
     def used(self):
         return sum(f[0] for f in self.phone.files.values()) / 1024 / 1e6
@@ -6617,9 +6687,10 @@ def whole_weeks(tmp, dj):
         ok(all(left == never for _, left in got) and all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
            and not any(lacked for runs in w.took.values() for _, _, lacked in runs)
            and all(f"{b:%H:%M}" <= w.dev["release_by"] for runs in w.took.values() for _, b, _ in runs)
-           and (not released or released[1][key]["lines"] > 0),
+           and (not released or released[1][key]["lines"] > 0) and not w.unlabelled,
            f"week: {name}: {len(got)} in a row, every run once but {never or 'none'}, each with its files there and over by "
-           f"{w.dev['release_by']}, the phone never under its floor ({got}; {w.low:.1f} GB)")
+           f"{w.dev['release_by']}, the phone never under its floor, every weight cache built again labelled so ({got}; "
+           f"{w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))})")
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
