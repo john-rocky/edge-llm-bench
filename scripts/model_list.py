@@ -375,10 +375,15 @@ def published(d: dict | None = None) -> tuple[dict, dict]:
     return hub, base_of, text
 
 
+def litert_cards(packages) -> dict[str, list[str]]:
+    """{repo: its tags} of the repos of the two accounts whose card names one of these packages as a base."""
+    return {x["id"]: x.get("tags", []) for author in model_files.LITERT_ORGS for package in packages
+            for x in model_bits.hub_pages(f"models?author={author}&filter=base_model:{urllib.parse.quote(package)}&limit=1000")}
+
+
 def litert_repos_of(packages) -> list[str]:
     """The repos of the two accounts whose card names one of these packages as its base."""
-    return sorted({x["id"] for author in model_files.LITERT_ORGS for package in packages
-                   for x in model_bits.hub_pages(f"models?author={author}&filter=base_model:{urllib.parse.quote(package)}&limit=1000")})
+    return sorted(litert_cards(packages))
 
 
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:

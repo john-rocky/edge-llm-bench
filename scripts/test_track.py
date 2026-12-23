@@ -194,6 +194,115 @@ class Answers(Case):
             track.ask(f, 1)
 
 
+class Measured(Case):
+    """A person asks first: is this model, or this very file, measured?"""
+    def about(self, name: str, *cards: dict) -> tuple[list[str], str]:
+        with hub([*cards, *(card(f["repo"], m["base"]) for m in self.d["models"] for f in m["files"])]):
+            return track.about(self.d, name)
+
+    def test_every_generated_row_runs_a_file_of_its_model(self):
+        ids = track.ids_of(self.d)
+        for m in self.d["models"]:
+            files = {track.key_of(f) for f in track.files_of(m)}
+            for where in model_list.PLATFORMS:
+                for line in model_list.row_lines("\n".join(model_list.platform_rows({**self.d, "models": [m]}, where)[0])):
+                    x = line.split()
+                    self.assertIn(track.file_run(ids, x[2], next((w[5:] for w in x if w.startswith("file=")), "")), files, line)
+
+    def test_a_file_is_answered_first_by_every_way_to_name_it_also_where_a_person_wrote_its_rows(self):
+        """unsloth's Q4_K_M is in no model list: its rows stand in lists written by hand, on Android by the file's name, elsewhere by the app's id."""
+        repo, file = "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf"
+        text = "\n".join((track.ROOT / x).read_text() for x in track.validate_cells.lists_that_run(model_list.SCHEDULE, track.ROOT)) + "\n"
+        rows = [x for x in text.splitlines() if not x.startswith("#") and (f" {repo} " in x and f"file={file}" in x or f" {repo}/Q4_K_M " in x)]
+        self.assertTrue(rows)
+        for name in (f"{repo}/{file}", f"https://huggingface.co/{repo}/blob/main/{file}?download=true", f"huggingface.co/{repo}/resolve/main/{file}"):
+            said, without = self.about(name, card(repo, "Qwen/Qwen3-0.6B"))
+            self.assertEqual((said[0], without), (f"{repo}/{file}", ""))
+            self.assertRegex(said[1], r"^  stored: [\d,]+ runs, newest 20\d\d-\d\d-\d\d, on .*Galaxy S26")
+            self.assertTrue(said[2].startswith(f"  planned: {len(rows)} rows (Android phones "), said[2])
+            self.assertEqual(said[3], "Qwen3-0.6B, every file")
+            self.assertTrue(all(x.startswith("    ") and " row" in x for x in said[6:]) and any(repo in x for x in said[6:]), said)
+        # an MLX folder of a base that the list does not have, and a folder of ONNX files whose publisher is nobody the list reads
+        optiq, onnx = "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit", "onnx-community/Qwen3-0.6B-ONNX"
+        for name, base in ((optiq, "google/gemma-4-E2B-it-qat-q4_0-unquantized"), (onnx, "Qwen/Qwen3-0.6B"),
+                           (onnx + "/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/model.onnx", "Qwen/Qwen3-0.6B")):
+            said, without = self.about(name, card("/".join(name.split("/")[:2]), base))
+            self.assertRegex("\n".join(said[:3]), rf"^{track.re.escape(name)}\n  stored: \d+ runs, .*\n  planned: \d+ rows ", "it has runs and rows")
+            self.assertRegex(said[4], r"^  stored: [\d,]+ runs", "and they are its model's")
+            self.assertEqual(without, "")
+
+    def test_a_model_gets_three_lines_and_no_file(self):
+        for name in ("LFM3-1.7B", self.m["base"], f"https://huggingface.co/{self.m['base']}"):
+            said, without = self.about(name)
+            self.assertEqual((said[0], len(said), without), (self.m["name"], 3, ""))
+            self.assertRegex(said[1], r"^  stored: [\d,]+ runs, newest 20")
+            self.assertRegex(said[2], r"^  planned: \d+ rows \(Android phones \d+, iPhones \d+, Macs \d+\) in the lists that run$")
+        said, without = self.about("maker/New-1B", {"id": "maker/New-1B", "tags": []})
+        self.assertEqual((said, without), (["maker/New-1B", "  stored: no run", "  planned: in no list that runs; ./bench track maker/New-1B puts it into the "
+                                            "weekly lists, when it finds its files on the Hub"], "model"))
+
+    def test_rows_behind_the_models_that_a_cloud_week_measures_are_said_to_wait(self):
+        jobs = [{"model": f"m{n}"} for n in range(19)] + [{"model": self.m["id"]}]
+        rows = [("android", "a/b", "", f"matrices/{model_list.WEEK['android'][0]}.cells")] * 3 + [("android", "a/b", "", "matrices/x.cells")]
+        with mock.patch.object(model_list, "week", lambda where, d: {"jobs": jobs}):
+            self.assertEqual(track.far_down(self.d, self.m, rows), "; 3 of them wait: the week on cloud Android phones measures the first 5 models of its list, "
+                                                                   "and this is number 20")
+            self.assertEqual(track.far_down(self.d, self.m, rows[3:]), "")
+            jobs[4] = jobs.pop()
+            self.assertEqual(track.far_down(self.d, self.m, rows), "")
+
+    def test_the_stored_runs_in_one_line(self):
+        runs = [("a/b", "x.gguf", "1" * 64, "2026-12-01", "SM-S942Q"), ("a/b", "x.gguf", "", "2026-12-20", "SM-S942Q"), ("a/b", "x.gguf", "2" * 64, "2026-11-01", "Pixel 8a")]
+        self.assertEqual(track.stored(runs, "1" * 64), "stored: 3 runs, newest 2026-12-20, on Galaxy S26, Pixel 8a; 1 of them with another version of the file under the same name")
+        self.assertEqual(track.stored(runs[:1]), "stored: 1 run, newest 2026-12-01, on Galaxy S26")
+        self.assertEqual(track.stored([]), "stored: no run")
+
+    def test_a_file_without_a_row_says_why(self):
+        f = next(f for f in self.m["files"] if f["runtime"] == "litert-lm" and f["set"] == "w8" and f["answers"])
+        better = {**f, "file": "better.litertlm", "answers": {}}
+        why = lambda now=False, **change: track.why_no_row(self.d, self.m, {**f, **change}, lambda _: now)  # noqa: E731
+        away = f"{self.m['name']} is not in the weekly lists: ./bench track {self.m['base']} puts it there"
+        rows = lambda *files, lines=(): mock.patch.multiple(model_list, pick=lambda *_: None, platform_rows=lambda *_: (lines, files))  # noqa: E731
+        with rows():
+            self.assertIn("its bits (", why(set=None))
+            self.assertEqual(why(answers={}), "its answer check has not run yet")
+            with mock.patch.object(model_list, "set_state", lambda *_: "no file: mlx-swift"):
+                self.assertEqual(why(), "at these bits (w8) there is no file: mlx-swift")
+            self.assertEqual(why(), "the lists do not say why")
+        with rows(lines=[f"# --- {self.m['name']} w8: no rows, the licence is not read yet", f"# --- {self.m['name']} w4: no rows, another reason"]):
+            self.assertEqual(why(), "no rows, the licence is not read yet", "the lists' own words")
+        with rows(better):
+            self.assertEqual(why(True), f"at these bits (w8) the lists run {better['repo']}/better.litertlm")
+            self.assertEqual(why(), f"at these bits (w8) the lists would take {better['repo']}/better.litertlm")
+            self.m["weekly_round"] = False
+            self.assertEqual(why(), f"at these bits (w8) the lists would take {better['repo']}/better.litertlm, and {away}")
+        with rows(f, better):
+            self.assertEqual(why(), f"the model list has it, but {away}")
+        with mock.patch.object(model_list, "passed", lambda _: False), mock.patch.object(track, "may_run", lambda _: "this file stays out of the lists, with 3 of 4 right"):
+            self.assertEqual(why(), "this file stays out of the lists, with 3 of 4 right", "the sentence of the answer check, with its count")
+        repo, base = f["repo"], self.m["base"]
+        for name, words in ((f"{repo}/x-web.litertlm", 'its name holds "web": files made for one chip, '), ("someone/x-GGUF/x-Q4_0.gguf", "for llama.cpp the search reads the accounts "),
+                            ("unsloth/x-GGUF/LFM3-1.7B-Q5_K_M.gguf", "of the GGUF files the list takes those with Q4_0, Q8_0 or Q4_K "),
+                            (f"{repo}/new.litertlm", f"scripts/model_list.py add {base} reads the Hub again"), (f"{repo}/a.bin", "it is no .litertlm or .gguf file")):
+            said, without = self.about(name, card("someone/x-GGUF", base), card("unsloth/x-GGUF", base))
+            self.assertEqual((said[0], without), (name, "file"))
+            self.assertTrue(said[2].startswith("  planned: no row; the model list does not have it; ") and words in said[2], said[2])
+        said, without = self.about("litert-community/New-1B/a.litertlm", card("litert-community/New-1B", "maker/New-1B-Instruct"))
+        self.assertEqual((said[2], without), ("  planned: no row; its model, maker/New-1B-Instruct, is not in the model list", "file"))
+
+    def test_a_repo_that_spells_the_name_in_its_own_way_is_found_by_its_card(self):
+        """litert-community/OLMo-2-1B-Instruct holds allenai/OLMo-2-0425-1B-Instruct. A model trained from this one, or made from two, is another."""
+        cards = [card("litert-community/OLMo-2-1B-Instruct", "allenai/OLMo-2-0425-1B-Instruct"), card("litert-community/Mix", "allenai/OLMo-2-0425-1B-Instruct", "x/y"),
+                 {"id": "litert-community/Tuned", "tags": ["base_model:allenai/OLMo-2-0425-1B-Instruct", "base_model:finetune:allenai/OLMo-2-0425-1B-Instruct"]}]
+        with mock.patch.object(track.model_bits, "hub_pages", lambda path: cards if "author=litert-community&" in path else []):
+            self.assertEqual(track.named_by_card("allenai/OLMo-2-0425-1B-Instruct"), (["litert-community/OLMo-2-1B-Instruct"], ["litert-community/Tuned"]))
+            asked = {}
+            with mock.patch.object(model_list, "add", lambda *_, **more: asked.update(more) or {**copy.deepcopy(self.m), "files": []}), \
+                    mock.patch.object(track, "find", return_value="allenai/OLMo-2-0425-1B-Instruct"), contextlib.redirect_stdout(io.StringIO()):
+                track.follow(self.d, "OLMo", None, {}, track.argparse.Namespace(licence_read=None, dry_run=True, no_answers=True, again=False, threads=1))
+        self.assertEqual(asked["litert_repos"], ["litert-community/OLMo-2-1B-Instruct"])
+
+
 class Command(Case):
     def main(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
@@ -208,6 +317,17 @@ class Command(Case):
         self.assertEqual(code, 0)
         for words in ("Galaxy S26: 6 rows", "cloud Android phones: place 2 of", "cloud iPhones: place 2 of", "a Mac's own week: place 2 of"):
             self.assertIn(words, out)
+
+    def test_a_file_without_a_row_ends_with_the_way_to_ask_for_it(self):
+        base = next(m["base"] for m in model_list.load()["models"] if m["name"] == "LFM3-1.7B")
+        for file, asks in (("LFM3-1.7B-Q5_K_M.gguf", True), (None, False)):
+            with mock.patch.object(model_list, "write") as write, hub([card("unsloth/LFM3-1.7B-GGUF", base)]):
+                code, out, _ = self.main(f"unsloth/LFM3-1.7B-GGUF/{file}" if file else "LFM3-1.7B", "--dry-run")
+            write.assert_not_called()
+            self.assertEqual(code, 0)
+            self.assertEqual("To ask for this file to be measured: open an issue with its Hugging Face link, https://github.com/" in out, asks, out)
+            self.assertEqual(out.startswith("unsloth/LFM3-1.7B-GGUF/LFM3-1.7B-Q5_K_M.gguf\n  stored: no run\n  planned: no row; "), asks, out)
+            self.assertEqual(out.startswith("LFM3-1.7B\n  stored: "), not asks, out)
 
     def test_a_clone_without_the_stored_answers_asks_nothing(self):
         """Without results/answer-check no file has an answer: the command would download them all, and then refuse to write the lists."""
@@ -270,7 +390,7 @@ class Command(Case):
                 (Path(t) / "results" / "answer-check" / "2026-01-01").mkdir(parents=True)
                 (Path(t) / "results" / "answer-check" / "2026-01-01" / "a.json").write_text("{}")
                 raise ConnectionError("HTTP 504")
-            with mock.patch.object(track, "ROOT", Path(t)), mock.patch.object(track, "follow", follow), mock.patch.object(model_list, "write") as write:
+            with mock.patch.multiple(track, ROOT=Path(t), follow=follow, about=lambda *_: ([], "")), mock.patch.object(model_list, "write") as write:
                 code, out, _ = self.main("New-1B")
         write.assert_not_called()
         self.assertEqual((code, out), (1, "no list was changed. The answers of 1 file stay in results/answer-check and are not asked for again\n"))
@@ -283,7 +403,7 @@ class Command(Case):
                                "; the Hub has 2 that this command could not read, for example litert-community/New-1B/a.litertlm")):
             m = {**copy.deepcopy(self.m), "base": "example/New-1B", "files": [], "unread": unread}
             args = track.argparse.Namespace(licence_read=None, dry_run=True, no_answers=True, again=False, threads=1)
-            with mock.patch.object(model_list, "add", return_value=m), mock.patch.object(track, "find", return_value="example/New-1B"), \
+            with mock.patch.multiple(model_list, add=lambda *_, **__: m, litert_cards=lambda _: {}), mock.patch.object(track, "find", return_value="example/New-1B"), \
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 waits = track.follow(self.d, "New-1B", None, {}, args)
             self.assertIn(track.NO_FILE + words, waits)

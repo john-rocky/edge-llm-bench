@@ -24,8 +24,12 @@ such a machine. Text: docs/model-list.md, "Adding a model".
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from collections.abc import Callable
 import copy
+import csv
 import datetime
+import functools
 import http.client
 import json
 import os
@@ -42,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
 import bench_common  # noqa: E402
+import bench_setup  # noqa: E402
 import hold_eta  # noqa: E402
 import linux_engines  # noqa: E402
 import measured_files  # noqa: E402
@@ -108,7 +113,8 @@ def find(name: str, d: dict) -> str:
     if "/" in text:
         info = hub_model(text)
         made_from = bases_of(info)
-        if text.split("/")[0].lower() in CONVERTERS and made_from:   # a converted file's repo: the model it was made from
+        converted = any(t.startswith("base_model:quantized:") for t in info.get("tags", []))
+        if made_from and (converted or text.split("/")[0].lower() in CONVERTERS):   # a converted file's repo: the model it was made from
             if len(made_from) > 1:
                 raise Stop(f"{text} is made from {', '.join(made_from)}: name one of them")
             return made_from[0]
@@ -126,6 +132,216 @@ def find(name: str, d: dict) -> str:
     if len(fits) > 1:
         raise Stop(f"several models are named {text}: say which one, {', '.join(list(fits)[:6])}")
     return next(iter(fits))
+
+
+# ---------------------------------------------------------------- is it measured? What is stored, and what the lists run
+def file_named(name: str) -> str:
+    """The file of a repo that a person named, behind ORG/NAME or in a link to it; "" when only a repo or a model is named."""
+    text = re.sub(r"^(https?://)?(www\.)?huggingface\.co/", "", name.strip()).split("?")[0].strip("/")
+    return re.sub(r"^(blob|resolve|tree|raw)/[^/]+/?", "", "/".join(text.split("/")[2:]))
+
+
+def files_of(m: dict) -> list[dict]:
+    """The files of a model, and behind them the ones that are only followed: those have a row each week, whatever their bits."""
+    have = {model_list.ref_of(f) for f in m["files"]}
+    return [*m["files"], *({"runtime": "litert-lm", "repo": x["ref"].rsplit("/", 1)[0], "file": x["ref"].rsplit("/", 1)[1], "sha256": None, "set": None, "answers": {}}
+                           for x in m.get("follow", []) if x["ref"] not in have)]
+
+
+def stem(path: str) -> str:
+    """A file's path in its repo as one word without its ending, for a row names it by the path, by its last part or without the ending."""
+    return re.sub(r"(-\d{5}-of-\d{5})?\.(gguf|litertlm|pte|onnx|tflite)$", "", path, flags=re.I).replace("/", "_").lower()
+
+
+def key_of(f: dict) -> tuple[str, str]:
+    return f["repo"].lower(), stem(f["file"])
+
+
+def ids_of(d: dict) -> dict[str, tuple[str, str]]:
+    """{the app's id: (repo, file)} of its compiled list and of the files of the model list."""
+    compiled = model_list.compiled_ids()
+    out = {i: ref for ref, i in compiled.items()}
+    for m in d["models"]:
+        for f in files_of(m):
+            out.setdefault(model_list.catalog_id(f, compiled), (f["repo"], f["file"]))
+    return out
+
+
+def file_run(ids: dict, model_id: str, file: str) -> tuple[str, str]:
+    """(repo, stem) of the file that a row of a list or a stored run names by its id and, on some platforms, by the file's name. The stem is
+    "" for a folder of MLX weights."""
+    repo = "/".join(model_id.split("/")[:2])
+    rest, known = model_id[len(repo) + 1:], ids.get(model_id)
+    if known and (not file or stem(known[1]) == stem(file) or stem(known[1]).endswith("_" + stem(file))):
+        repo, file = known
+    elif "/" in rest and stem(rest).endswith("_" + stem(file)):     # the files made here: a folder for each model
+        file = rest
+    return repo.lower(), stem(file or rest)
+
+
+def lines_that_run() -> list[tuple[str, str, str, str]]:
+    """(platform, id, file, list) of the rows of every list that runs, those written by hand too."""
+    rows = [(name, x.split()) for name in validate_cells.lists_that_run(model_list.SCHEDULE, ROOT)
+            for x in (ROOT / name).read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]
+    return [(x[0], x[2], next((w[len("file="):] for w in x if w.startswith("file=")), ""), name) for name, x in rows if len(x) > 3]
+
+
+STORED = ROOT / "results" / "summary" / "device-runs.csv"    # one line for each stored run
+
+
+def stored_runs() -> list[tuple[str, str, str, str, str]]:
+    """(id, file, sha256, day, device) of every stored run."""
+    from names import file_name
+    with open(STORED, encoding="utf-8", newline="") as fh:
+        rows = csv.reader(fh)
+        head = next(rows)
+        at = [head.index(x) for x in ("model_id", "model_file", "model_sha256", "timestamp", "device")]
+        cut = [[x[i] for i in at] for x in rows]
+    return [(i, file_name({"model_id": i, "model_file": file}) if file else "", sha, day[:10], device) for i, file, sha, day, device in cut]
+
+
+def is_named(repo: str, file: str) -> Callable[[tuple[str, str]], bool]:
+    """Whether a (repo, stem) of file_run() is the file that a person named, or a file of the repo they named."""
+    parts = file.split("/")
+    fits = {stem(x) for n in range(len(parts), 0, -1) for x in ("/".join(parts[:n]), parts[n - 1])}   # a file inside a folder that a row runs
+    fits |= {""} if file.endswith((".safetensors", ".json")) else set()
+    return lambda key: key[0] == repo.lower() and (not file or key[1] in fits)
+
+
+def is_model(base: str, m: dict | None, ids: dict) -> Callable[[str, str], bool]:
+    """Whether a row or a stored run, by its id and file, is of this model, whoever converted the file: by the files of the list, by the name
+    that the pages give it (history_page/names.py), or by the repo's name without its words for a format. A name of the pages that stands
+    for several models (LFM2.5 1.2B, of which there are four) is not used."""
+    from names import _without_format, model_name
+    org, name = base.split("/")
+    ours, shown = {key_of(f) for f in files_of(m)} if m else set(), model_name(base)
+    exact = model_files.norm(name).removeprefix(model_files.norm(shown)) in ("", "it", "instruct")
+    called = {model_files.norm(x) for x in (name, f"{org}_{name}")}
+    return functools.lru_cache(None)(lambda i, file: file_run(ids, i, file) in ours or exact and model_name(i, file) == shown
+                                     or model_files.norm(_without_format((i.split("/") + [""])[1])) in called)
+
+
+PLATFORMS = {"android": "Android phones", "ios": "iPhones", "mac": "Macs", "linux": "Linux", "windows": "Windows"}
+
+
+def planned(rows: list[tuple[str, str, str, str]]) -> str:
+    """11 rows (Android phones 4, iPhones 3, Macs 4)"""
+    by = Counter(x[0] for x in rows)
+    return f"{len(rows)} row{'s' * (len(rows) > 1)} ({', '.join(f'{PLATFORMS.get(p, p)} {n}' for p, n in sorted(by.items()))})"
+
+
+def far_down(d: dict, m: dict | None, rows: list[tuple[str, str, str, str]]) -> str:
+    """What to add where a model's rows stand in a cloud week's list behind the models that a week measures."""
+    out = ""
+    for where in CLOUD:
+        n = sum(x[3] == f"matrices/{model_list.WEEK[where][0]}.cells" for x in rows)
+        place = next((k for k, j in enumerate(model_list.week(where, d)["jobs"], 1) if m and j["model"] == m["id"]), 0) if n else 0
+        if place > MEASURED:
+            out += f"; {n} of them wait: the week on {WEEKS[where]} measures the first {MEASURED} models of its list, and this is number {place}"
+    return out
+
+
+def stored(runs: list[tuple[str, str, str, str, str]], sha256: str | None = None) -> str:
+    """How many runs, the newest day and the devices, those with the most runs first."""
+    from names import device_name
+    if not runs:
+        return "stored: no run"
+    devices = list(dict.fromkeys(device_name(x, [])[0] for x, _ in Counter(r[4] for r in runs).most_common()))
+    more = f" and {len(devices) - 6} more" if len(devices) > 6 else ""
+    other = sum(bool(r[2] and sha256) and measured_files.model_sha256(r[2]) != measured_files.model_sha256(sha256) for r in runs)
+    return (f"stored: {len(runs):,} run{'s' * (len(runs) > 1)}, newest {max(r[3] for r in runs)}, on {', '.join(devices[:6])}{more}"
+            + (f"; {other:,} of them with another version of the file under the same name" if other else ""))
+
+
+def why_no_row(d: dict, m: dict, f: dict, runs_now: Callable[[dict], bool]) -> str:
+    """Why no list has a row with this file of the model list, by the rules that write the lists."""
+    if m.get("retired"):
+        return left_on(m)
+    if f["answers"] and not model_list.passed(f):
+        return may_run(f)
+    if f["set"] is None:
+        known = json.loads(model_files.BITS_FILE.read_text(encoding="utf-8")).get(f["sha256"])
+        return "its bits" + (f" ({model_files.describe(known)})" if known else "") + " and its number of weights fit no set that the tables compare"
+    # what the generator writes for this model once it is in the weekly lists: the files it takes, or its reason for no rows
+    would = [model_list.platform_rows({**d, "models": [{**m, "weekly_round": True}]}, p, True) for p in model_list.PLATFORMS]
+    takes = [g for _, used in would for g in used if (g["set"], g["runtime"]) == (f["set"], f["runtime"])]
+    bits, away = f"at these bits ({f['set']})", f"{model_list.shown(m)} is not in the weekly lists: ./bench track {m['base']} puts it there"
+    for g in (*takes, model_list.pick(m, f["set"], f["runtime"])):
+        if g and key_of(g) != key_of(f) and runs_now(g):
+            return f"{bits} the lists run {model_list.ref_of(g)}"
+    if any(key_of(g) == key_of(f) for g in takes) and not m["weekly_round"]:
+        return f"the model list has it, but {away}"
+    if takes and key_of(takes[0]) != key_of(f):
+        return f"{bits} the lists would take {model_list.ref_of(takes[0])}" + ("" if m["weekly_round"] else f", and {away}")
+    if not f["answers"]:
+        return "its answer check has not run yet"
+    if (state := model_list.set_state(m, f["set"])) != "complete":
+        return f"{bits} there is {state}"
+    head = f"# --- {m['name']} {f['set']}: "
+    return "; ".join(dict.fromkeys(x.removeprefix(head) for lines, _ in would for x in lines if x.startswith(head))) or "the lists do not say why"
+
+
+def why_not_listed(m: dict, repo: str, file: str) -> str:
+    """Why the model list does not have this file of a listed model, as far as its name or the list says it."""
+    if gone := next((u for u in m.get("unread") or [] if u["ref"] == f"{repo}/{file}".rstrip("/")), None):
+        return f"it could not be read: {gone['error']}"
+    if mark := model_files.TARGETED.search(file):
+        return f'its name holds "{mark[0]}": files made for one chip, for the browser, for pictures or as a draft model are left out'
+    owner = repo.split("/")[0]
+    for end, runtime, orgs in ((".litertlm", "LiteRT-LM", model_files.LITERT_ORGS), (".gguf", "llama.cpp", (m["base"].split("/")[0], *model_files.GGUF_ORGS))):
+        if file.endswith(end):
+            if owner not in orgs:
+                return f"for {runtime} the search reads the accounts {', '.join(dict.fromkeys(orgs))}"
+            if end == ".gguf" and not model_files.gguf_name(file, m["base"]):
+                return "of the GGUF files the list takes those with Q4_0, Q8_0 or Q4_K behind the model's name"
+            return f"nobody has read it since it was published, or its card names another model: python3 scripts/model_list.py add {m['base']} reads the Hub again"
+    return "it is no .litertlm or .gguf file and no MLX folder" if file else "it is not among the repositories that the search of this model reads"
+
+
+def about(d: dict, name: str) -> tuple[list[str], str]:
+    """What a person asks first: is this measured? For a file, or a repo of converted files, that very file comes first, then its model:
+    the stored runs, and the rows in the lists that run. -> (the lines, "file" or "model" when no list has a row of what was named, else "")."""
+    sys.path.insert(0, str(ROOT / "scripts" / "history_page"))
+    repo, file, ids = plain(name), file_named(name), ids_of(d)
+    lines, runs = lines_that_run(), stored_runs()
+    named = is_named(repo, file)
+    mine = [x for x in lines if named(file_run(ids, x[1], x[2]))]
+    ran = [x for x in runs if named(file_run(ids, x[0], x[1]))]
+    try:
+        base = listed(d, name)["base"] if listed(d, name) and not file else find(repo, d)
+    except Stop:
+        if not (mine or ran):
+            raise
+        base = None      # a row's own name, as core-ai/qwen3-4b-gpu: no repo of the Hub
+    m = next((x for x in d["models"] if base and x["base"].lower() == base.lower()), None)
+    out, without = [], ""
+    if file or base is None or "/" in repo and base.lower() != repo.lower():
+        known = [f for f in files_of(m) if named(key_of(f))] if m else []
+        one = known[0] if len(known) == 1 else None
+        running = {file_run(ids, x[1], x[2]) for x in lines}
+        why = [] if mine else [f"{model_list.ref_of(f)}: {why_no_row(d, m, f, lambda g: key_of(g) in running)}" for f in known] or [
+            f"the model list does not have it; {why_not_listed(m, repo, file)}" if m else f"its model, {base}, is not in the model list"]
+        out = [f"{repo}/{file}".rstrip("/") + (f" (sha256 {one['sha256'][:12]})" if one and one["sha256"] else ""),
+               "  " + stored(ran, one and one["sha256"]),
+               "  planned: " + (f"{planned(mine)} in the lists that run{far_down(d, m, mine)}" if mine else f"no row; {why[0].removeprefix(f'{model_list.ref_of(one)}: ') if one else why[0]}"),
+               *(f"    {x}" for x in why[1:])]
+        without = "" if mine else "file"
+    if base is None:
+        return out, without
+    of = is_model(base, m, ids)
+    rows = [x for x in lines if of(x[1], x[2]) or out and named(file_run(ids, x[1], x[2]))]     # what was named is a file of this model
+    all_runs = [x for x in runs if of(x[0], x[1]) or out and named(file_run(ids, x[0], x[1]))]
+    how = left_on(m) if m and m.get("retired") else f"./bench track {base} puts it into the weekly lists" + (
+        "" if m else ", when it finds its files on the Hub")
+    out += [f"{model_list.shown(m) if m else base}" + ", every file" * bool(out), "  " + stored(all_runs),
+            "  planned: " + (f"{planned(rows)} in the lists that run{far_down(d, m, rows)}" if rows else f"in no list that runs; {how}")]
+    if len(out) > 3 and rows:      # a file was named: which ones does the model run?
+        by: dict[tuple[str, str], list] = {}
+        for x in rows:
+            by.setdefault(file_run(ids, x[1], x[2]), []).append(x)
+        shown = {key_of(f): model_list.ref_of(f) for f in files_of(m)} if m else {}
+        out += [f"    {shown.get(k) or f'{x[0][1]}/{x[0][2]}'.rstrip('/')}: {planned(x)}" for k, x in sorted(by.items(), key=lambda i: -len(i[1]))]
+    return out, without or ("" if rows else "model")
 
 
 # ---------------------------------------------------------------- the answers
@@ -372,6 +588,18 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
     return out
 
 
+def named_by_card(base: str) -> tuple[list[str], list[str]]:
+    """(the LiteRT-LM repos that hold this model under another spelling of its name, those that may hold a model trained from it). The card
+    names the base of both. The Hub marks a plain conversion as "finetune" too when its card does not say how it was made, so such a repo is
+    this model only by its name, which the search by name has read."""
+    others, tuned = [], []
+    for repo, tags in sorted(model_list.litert_cards([base]).items()):
+        if model_files.own_name("litert-lm", repo, base) or len([t for t in tags if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]) != 1:
+            continue
+        (tuned if any(re.match(r"base_model:(finetune|adapter|merge):", t) for t in tags) else others).append(repo)
+    return others, tuned
+
+
 def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     """Take one model in -> the lines that say what still waits for a person."""
     base = find(name, d)
@@ -385,7 +613,8 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     if new := m is None:
         print("  reading its files on the Hub: about a hundred questions, minutes when the Hub is slow", flush=True)
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True)
+        others, tuned = named_by_card(base)
+        m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True, litert_repos=others or None)
         for r in model_files.RUNTIMES:
             print(f"  {model_list.RUNTIME_NAMES[r]}: {sum(f['runtime'] == r for f in m['files'])} files")
     if a.licence_read:
@@ -412,7 +641,8 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     if not any(f["runtime"] == "litert-lm" for f in m["files"]):
         shut = [u["ref"] for u in m.get("unread") or [] if u["runtime"] == "litert-lm"]
         waits.append(NO_FILE + (f"; the Hub has {len(shut)} that this command could not read, for example {shut[0]}" if shut else
-                                "; the search of the Hub just now found none" if new else ""))
+                                "; the search of the Hub just now found none" + (f", only {', '.join(tuned[:3])}: made from this model, and called a fine-tune "
+                                                                                 "or marked as one by the Hub" if tuned else "") if new else ""))
     return waits
 
 
@@ -665,6 +895,9 @@ def main(argv=None) -> int:
     for name, place in asked:
         before = copy.deepcopy(d)
         try:
+            said, without = about(d, name) if a.model else ([], "")
+            for line in said:
+                print(line, flush=True)
             waits = follow(d, name, place, known, a)
             for m in d["models"]:
                 model_list.prune_extras(m)
@@ -682,13 +915,16 @@ def main(argv=None) -> int:
         shown = if_all_passed(d, m)[1] if a.dry_run else m
         if a.dry_run:
             d = {**d, "models": [shown if x is m else x for x in d["models"]]}
-            print("  once its files have passed the answer check and its licence is read:")
+            weekly = any(x["base"].lower() == base.lower() and x["weekly_round"] for x in before["models"])
+            print("  " + "in the weekly lists it would have, " * (not weekly) + "once its files have passed the answer check and its licence is read:")
         else:
             model_list.write(d, known)
         for line in standing(d, shown, not a.dry_run, before):
             print(f"  {line}")
         for line in waits + ([] if a.dry_run else too_long(d, m)):
             print(f"  WAITS for {line}" if not line.startswith(NO_FILE) else f"  {line}")
+        if a.dry_run and without:
+            print(f"  To ask for this {without} to be measured: open an issue with its Hugging Face link, {bench_setup.ISSUES}")
         if not a.dry_run and (away := not_here(d, m)):
             print(f"  then, on the computer the phones hang on: ./bench track {m['base']} --fetch ({len(away)} files are not on this one)")
         code = code or bool(waits or not a.dry_run and too_long(d, m))

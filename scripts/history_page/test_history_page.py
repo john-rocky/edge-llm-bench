@@ -2983,6 +2983,7 @@ class HistoryPage(unittest.TestCase):
         self.assertTrue(heads and all(memory in head for head in heads), heads[:3])
         self.assertIn("do not compare two programs by it", page)
         self.assertIn('/blob/main/docs/what-the-numbers-mean.md">What the numbers mean</a>', page[page.index("<footer>"):])
+        self.assertIn("Is your file missing? <code>./bench track ORG/REPOSITORY --dry-run</code> says ", page[page.index("<footer>"):])
         for name in ("methodology/memory.md", "docs/what-the-numbers-mean.md"):   # the two pages linked to are in the repository
             self.assertTrue(os.path.isfile(os.path.join(records.ROOT, *name.split("/"))), name)
         with open(os.path.join(records.ROOT, "methodology", "memory.md"), encoding="utf-8") as fh:

@@ -1462,6 +1462,7 @@ def foot(data):
         first = min(p["captured"] for line in data["lines"] for p in line["points"])
         out.append(f"<p>{plural(len(folder.rows), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day."
                    f"{esc(first_runs(folder.rows))}</p>")
+    out.append("<p>Is your file missing? <code>./bench track ORG/REPOSITORY --dry-run</code> says whether the weekly lists have it, and if not, why.</p>")
     out.append(f'<p>Made with <a href="{REPOSITORY}">edge-llm-bench</a>, <code>./bench page</code>, '
                f'{esc(day(datetime.date.today().isoformat()))}. <a href="{WORDS_PAGE}">What the numbers mean</a>.</p></footer>')
     return "\n".join(out)

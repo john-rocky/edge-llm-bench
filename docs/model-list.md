@@ -261,8 +261,11 @@ One command takes a model from its name to its rows in every weekly list:
 
     ./bench track LFM3-1.7B
 
-The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names. A name that fits
-several models is not guessed: the command lists them. Or write the name on a line of `models/wanted.txt` and run
+The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names. The
+first lines say whether it is measured: how many runs are stored, the newest day and the devices, and which rows the lists
+that run have, or why there is none. For a file (`./bench track ORG/REPO/FILE --dry-run`, or a link to it) they speak of this
+very file first, then of its model. With `--dry-run` nothing is written. A name that fits several models is not guessed: the
+command lists them. Or write the name on a line of `models/wanted.txt` and run
 `./bench track`: it takes in every line that is not followed yet. The command
 
 1. finds the model's files on the Hub and reads their bits and the licence (`add`, below);
