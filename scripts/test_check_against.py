@@ -152,11 +152,13 @@ class Numbers(unittest.TestCase):
                 ca.decimal_mark(texts, "f")
         self.assertEqual([ca.number(x, ",") for x in ("2.384,6", "2.384", "48,3", "2 384,6")], [2384.6, 2384, 48.3, 2384.6])
         self.assertEqual([ca.number(x) for x in ("2,384.6", "OOM", "", None, True, "nan")], [2384.6] + [None] * 5)
+        self.assertEqual([ca.number(x) for x in ("30 31", "1 20", "2 384 1", "2 384", "12'384.5", " 20 ", "1 234 567")], [None] * 3 + [2384, 12384.5, 20, 1234567])
 
     def test_headers(self):
         for header, want in (("TTFT (s)", ("ttft", "s")), ("ttft_ms", ("ttft", "ms")), ("decode_tps", ("decode", "tok/s")),
                              ("Prefill [tok/s]", ("prefill", "tok/s")), ("Peak memory GB", ("peak memory", "GB")),
-                             ("Prompt tokens", ("prompt tokens", None)), ("TTFT (median)", ("ttft", None))):
+                             ("Prompt tokens", ("prompt tokens", None)), ("TTFT (median)", ("ttft", None)), ("Decode (tokens / s)", ("decode", "tok/s")),
+                             ("Prefill tokens/second", ("prefill", "tok/s")), ("First token (second)", ("first token", "s")), ("Run second", ("run second", None))):
             self.assertEqual(ca.split_header(header), want)
 
 
@@ -1452,6 +1454,100 @@ class Closeness(Case):
         lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if "no proof of agreement" in x] for more in ((), ("--tolerance", "20"))]
         self.assertEqual(lines[0], lines[1])
         self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
+
+
+class AnotherShape(Case):
+    """Sheets as other people write them. Each is either read, or the report says what to write instead."""
+    HEAD = "Phone,Network,Engine,Backend,{}\n"
+    ROW = "Pixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,{}\n"
+
+    def ask(self, text, *more, name="t.csv", ours=None):
+        return self.bench(self.file(name, text), "--ours", self.file("o.csv", SHEET + (ours or line())), *more)
+
+    def sheet(self, columns, cells, *more, **kw):
+        return self.ask(self.HEAD.replace("Network", "Model").format(columns) + self.ROW.format(cells), *more, *GIVEN, **kw)
+
+    def test_speeds_under_other_names(self):
+        for columns in ("Decode (tokens / s),Prefill (tokens/second)", "Output tokens/sec,Input tokens/sec", "Output (tok/s),Prompt (tok/s)", "Generated tokens/s,PP t/s"):
+            code, text, rows = self.sheet(columns + ",Prompt,Output", "20,100,1024,256")
+            self.assertEqual((code, [(r["number"], r["theirs"], r["result"]) for r in rows]), (0, [("decode", "20.0", "agree"), ("prompt speed", "100.0", "agree")]), text)
+        for column in ("tokens/sec", "TPS", "tok / s"):
+            _, text, rows = self.sheet(f"{column},Prefill (tok/s),Prompt", "20,100,1024")
+            self.assertIn(f"The column {column!r} looks like a speed and is not read: call it Decode (tok/s).", text)
+            self.assertEqual([r["number"] for r in rows], ["prompt speed"])
+            self.assertIn("looks like a speed and is not read: call it Decode (tok/s) or Prefill (tok/s)", self.sheet(f"{column},Prompt", "20,1024")[1])
+        self.assertNotIn("looks like a speed", self.sheet("Decode (tok/s),Decode p90 (tok/s),Prefill (tok/s),Prompt", "20,19,100,1024")[1])
+        m = self.file("m.json", {"columns": {"device": "Phone", "model": "Model", "runtime": "Engine", "accelerator": "Backend", "prompt_tokens": "Prompt", "decode": "TPS"}})
+        self.assertIn("The column 'Prefill (tok/s)' looks like a speed and is not read: add it to the map as \"prefill\".", self.sheet("TPS,Prefill (tok/s),Prompt", "20,100,1024", "--map", m)[1])
+
+    def test_a_cell_with_its_unit(self):
+        for decode, ttft in (("20 tok/s", "1.0 s"), ("20.0 tokens/sec", "1.0 sec"), ("20 T/s", "1")):
+            code, text, rows = self.sheet("Decode (tok/s),TTFT (s),Prompt", f"{decode},{ttft},1024")
+            self.assertEqual((code, [(r["number"], r["theirs"]) for r in rows]), (0, [("decode", "20.0"), ("first token", "1000.0")]), text)
+        self.assertEqual(self.sheet("Decode (tok/s),Prompt", '"20,5 tok/s",1024')[2][0]["theirs"], "20.5")
+        # the unit that a map gives is the column's, whatever its name says
+        for unit, cell, want in (("ms/tok", "50 ms/tok", "20.0"), ("ms/tok", "20 tok/s", None), ("tok/s", "20 tok/s", "20.0"), ("tok/s", "50 ms/tok", None)):
+            _, text, rows = self.sheet("Decode,Prefill (tok/s),Prompt", f"{cell},100,1024", "--map", self.file("m.json", {"columns": {
+                "device": "Phone", "model": "Model", "runtime": "Engine", "accelerator": "Backend", "prompt_tokens": "Prompt", "decode": {"column": "Decode", "unit": unit}, "prefill": "Prefill (tok/s)"}}))
+            self.assertEqual([r["theirs"] for r in rows if r["number"] == "decode"], [want] if want else [], text)
+            self.assertEqual(f"theirs says {cell!r}; write one number there" in text, not want, text)
+        # another unit than the column's, a guess, a range or a spread is no number that can be compared
+        for cell in ("1000 ms", "~1", "1-2", "1 2", "1.0 ± 0.1", ">1", "1 (first)"):
+            _, text, rows = self.sheet("Decode (tok/s),TTFT (s),Prompt", f"20,{cell},1024")
+            self.assertIn(f"first token: theirs says {cell!r}; write one number there and nothing else", text)
+            self.assertEqual([r["number"] for r in rows], ["decode"])
+        self.assertRegex(self.sheet("Decode (tok/s),TTFT (s),Prompt", "20,OOM,1024")[1], r"first token: theirs says 'OOM'\n")
+
+    def test_a_sheet_that_is_no_list_of_measurements(self):
+        ready = "Device,Model,Runtime,Accelerator,Decode (tok/s),Prompt tokens\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,20,1024\n"
+        for text, said in ((self.HEAD.format("Decode") + self.ROW.format(20), 'no column for the model. Call it "Model", or give it for all rows with --set model="…". Each measurement needs a row of its own'),
+                           ("Model,CPU speed\nQwen3 0.6B,20\n", 'Call it "Device"'), (",Pixel 8a,Pixel 9\nQwen3 0.6B,20,30\n", "Each measurement needs a row of its own under these names. Its columns: , Pixel 8a, Pixel 9\n"),
+                           ("| Device | Model |\n|---|---|\n| Pixel 8a | Qwen3 0.6B |\n", "It is a Markdown table: put it into a spreadsheet and save that as CSV"),
+                           ("Week 51,made up,,,,\n" + ready, 'seem to stand in line 2: delete the lines above it, or write "skip_lines": 1 in a map'),
+                           ("Pixel 8a runs Qwen3 0.6B at 20 tok/s\n", "holds one line of text. It needs a line with the names of the columns"),
+                           (ready.replace("Prompt tokens", "Decode (tok/s)"), "two columns are called 'Decode (tok/s)'; give each a name of its own"),
+                           (ready.replace("Decode (tok/s)", "CPU speed"), "The names are Decode (tok/s), Prefill (tok/s), TTFT (ms), Peak RSS (MB). Each measurement needs a row of its own"),
+                           (ready.replace("Decode (tok/s)", "TPS"), "The column 'TPS' looks like a speed and is not read"),
+                           (ready.replace("Decode (tok/s)", "TTFT (parsec)"), "the unit of 'TTFT (parsec)' is 'parsec', which is not known here: write one of ms, s"),
+                           (ready.replace(",CPU,", ",,"), "fill in 'Accelerator', or --set accelerator=gpu")):
+            code, out, _ = self.ask(text)
+            self.assertEqual(code, 2, out)
+            self.assertIn(said, out)
+        # titles with one filled cell are passed over, and the lines keep their numbers
+        code, out, _ = self.ask("Results,,,,,\nmade up,,,,,\n,,,,,\n" + ready + ",,,GPU,30,1024\n", *GIVEN)
+        self.assertEqual(code, 0, out)
+        self.assertIn("theirs: line 5", out)
+        self.assertIn("line 6 has nothing under 'Device': fill it in on every line", out)
+
+    def test_the_map_that_the_message_shows(self):
+        wide = "Device,Model,Runtime,Prompt tokens,CPU speed,GPU speed\nPixel 8a,Qwen3 0.6B,LiteRT-LM,1024,20,40\n"
+        shown = re.search(r"such as (\{.*\})", self.ask(wide)[1])[1]
+        code, text, rows = self.ask(wide, "--map", self.file("m.json", shown), *GIVEN, ours=line() + line(accelerator="GPU", decode=40))
+        self.assertEqual((code, [(r["runtime"], r["theirs"], r["result"]) for r in rows]), (0, [("litert-lm cpu", "20.0", "agree"), ("litert-lm gpu", "40.0", "agree")]), text)
+
+    def test_what_a_row_still_needs(self):
+        text = self.ask("Device,Model,Runtime,Accelerator,Decode (tok/s),Prompt tokens,Threads\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,20,1024,big cores\n")[1]
+        want = "Version (1), SHA256 (1), Threads (1), Run (1), Output tokens (1), Bits (1), Context size (1), Clock limit (1)"
+        self.assertIn(f"Their sheet leaves out what a row needs to be compared: {want}. docs/check-against.md says how to write each.", text)
+        self.assertIn("threads ('big cores' is no number, theirs)", text)
+        for name in want.replace(" (1)", "").split(", "):  # each name is one that a sheet is read by
+            self.assertIn(ca.split_header(name)[0], [n for names in ca.load_map("sheet")["columns"].values() for n in names if isinstance(n, str)])
+        self.assertNotIn("leaves out what a row needs", self.pair(line() + line(version="0.20"), line())[1])
+        # what ours does not say either would not help
+        self.assertIn("Their sheet leaves out what a row needs to be compared: Run (1). docs", self.pair(line(clock="", run=""), line(clock=""))[1])
+
+    def test_which_lengths_and_names_we_have(self):
+        head = "Device,Model,Runtime,Accelerator,Decode (tok/s),Prompt\n{},{},LiteRT-LM,CPU,20,{}\n"
+        self.assertIn("theirs gives no prompt length ('1K' is no number of tokens). Ours has 1,024 in, 256 out. Write ",
+                      self.ask(head.format("Pixel 8a", "Qwen3 0.6B", "1K"))[1])
+        self.assertIn("ours has no Llama 3.2 1B on this device. It has: Qwen3-0.6B\n", self.ask(head.format("Pixel 8a", "Llama 3.2 1B", 1024), ours=line(model="acme/Qwen3-0.6B/int8"))[1])
+        self.assertIn("ours has no M4 Max. It has: Mac16,9 (Mac Studio, M4 Max), Pixel 8a, SM-S942Q (Galaxy S26)\n",
+                      self.ask(head.format("M4 Max", "Qwen3 0.6B", 1024), ours="".join(line(device=d) for d in ('"Mac16,9"', "SM-S942Q", "Pixel 8a (DDP akita-35)")))[1])
+
+    def test_a_version_with_a_word_before_it(self):
+        for a, b, family in (("build 13368", "b13368", "llama.cpp"), ("Build: b13368", "b13368", "llama.cpp"), ("version 0.21", "v0.21.0", "litert-lm"), ("release v0.21.0", "0.21.0", "litert-lm")):
+            self.assertTrue(ca._same_version(a, b, family), (a, b))
+        self.assertFalse(ca._same_version("build 13369", "b13368", "llama.cpp"))
 
 
 class OwnRunsApart(Case):

@@ -197,8 +197,8 @@ _BACKENDS = {"mtl": "metal", "mtl0": "metal", "gpuopencl": "opencl", "vulkan0": 
 
 
 def _which(field, text, *words):
-    """The line of a map that says what a cell means, with every word it can be: which one is right, only they know."""
-    return f'say which in a map (--map), "words": {{"{field}": {{{json.dumps(text)}: {" or ".join(map(json.dumps, words))}}}}} (for every row of the sheet)'
+    """What to write in place of a cell, or the line of a map that says it for every row: which word is right, only they know."""
+    return f'write {" or ".join(words)} there, or say which in a map (--map), "words": {{"{field}": {{{json.dumps(text)}: {" or ".join(map(json.dumps, words))}}}}} (for every row of the sheet)'
 
 
 @functools.lru_cache(maxsize=None)
@@ -239,7 +239,8 @@ def run_of(text):
         return "first-ever"
     if first != later and not left_out:
         return "first" if first else "later"
-    raise CannotCompare(f"has the run {text!r}, which is not clearly a first or a later one: {_which('run', str(text), 'first', 'later')}")
+    raise CannotCompare(f"has the run {text!r}, which is not clearly a first or a later one: {_which('run', str(text), 'first', 'later')}. "
+                        "A mean over both is neither: leave the cell empty, and the row is shown and not compared")
 
 
 # ------------------------------------------------------------------------------------------------ numbers
@@ -272,7 +273,10 @@ def number(value, mark=".", name="the number", percent=False):
         return None
     if isinstance(value, (int, float)):
         return float(value) if math.isfinite(value) else None
-    text = re.sub(r"[\s\u00a0\u202f']", "", str(value))
+    text = str(value).strip()
+    if re.search(r"\d[\s\u00a0\u202f']+\d", text) and not re.fullmatch(r"[+-]?\d{1,3}([\s\u00a0\u202f']\d{3})+([.,]\d*)?(e[+-]?\d+)?", text, re.I):
+        return None  # "30 31" is two numbers
+    text = re.sub(r"[\s\u00a0\u202f']", "", text)
     other = "." if mark == "," else ","
     if other in text and re.fullmatch(r"[+-]?[\d.,]+(e[+-]?\d+)?", text, re.I) and (percent or not re.fullmatch(
             rf"[+-]?\d{{1,3}}([{other}]\d{{3}})+([{mark}]\d*)?(e[+-]?\d+)?", text, re.I)):
@@ -294,25 +298,34 @@ _UNITS = {
     "memory": {"MB": lambda v: v, "GB": lambda v: v * 1024, "KB": lambda v: v / 1024, "B": lambda v: v / 2 ** 20,
                "MB10": lambda v: v * 1e6 / 2 ** 20, "GB10": lambda v: v * 1e9 / 2 ** 20}}
 _UNIT_WORDS = {"tok/s": "tok/s", "tokens/s": "tok/s", "token/s": "tok/s", "t/s": "tok/s", "tps": "tok/s",
-               "tok/sec": "tok/s", "tokens/sec": "tok/s", "tokens per second": "tok/s", "toks/s": "tok/s",
+               "tok/sec": "tok/s", "tokens/sec": "tok/s", "tok/second": "tok/s", "tokens/second": "tok/s", "t/sec": "tok/s", "tokens per second": "tok/s", "toks/s": "tok/s",
                "ms/tok": "ms/tok", "ms/token": "ms/tok", "s/tok": "s/tok", "s/token": "s/tok",
-               "ms": "ms", "msec": "ms", "milliseconds": "ms", "s": "s", "sec": "s", "seconds": "s", "us": "us", "ns": "ns",
+               "ms": "ms", "msec": "ms", "msecs": "ms", "milliseconds": "ms", "s": "s", "sec": "s", "secs": "s", "second": "s", "seconds": "s", "us": "us", "ns": "ns",
                "mb": "MB", "mib": "MB", "gb": "GB", "gib": "GB", "kb": "KB", "kib": "KB", "bytes": "B", "b": "B",
                "mb10": "MB10", "gb10": "GB10"}
+_IN_BRACKETS_ONLY = ("b", "second")  # "Run second" is no time
 
 
 @functools.lru_cache(maxsize=None)
 def split_header(name):
     """"TTFT (s)" -> ("ttft", "s"), "decode_tps" -> ("decode", "tok/s"), "Phone" -> ("phone", None)."""
-    low = re.sub(r"\s+", " ", str(name).strip().lower())
+    low = re.sub(r"\s*/\s*", "/", re.sub(r"\s+", " ", str(name).strip().lower()))
     m = re.fullmatch(r"(.+?)\s*[(\[]\s*([^)\]]+?)\s*[)\]]", low)
     if m:
         name, unit = split_header(m.group(1))
         return name, _UNIT_WORDS.get(m.group(2), unit)
     for word in sorted(_UNIT_WORDS, key=len, reverse=True):
-        if re.search(r"[ _\-,]" + re.escape(word) + "$", low) and word != "b":
+        if re.search(r"[ _\-,]" + re.escape(word) + "$", low) and word not in _IN_BRACKETS_ONLY:
             return re.sub(r"[_\-,]+", " ", low[:-len(word)]).strip(), _UNIT_WORDS[word]
     return re.sub(r"[_\-]+", " ", low).strip(), None
+
+
+def without_unit(cell, column, kind, said=None):
+    """A cell such as "13.1 tok/s" without its unit, when that is the unit of its column; any other cell as it is. said: the unit a map gives."""
+    m = re.fullmatch(r"\s*([+-]?\d[\d.,' \u00a0\u202f]*?)\s*([a-z][a-z/ ]*)\s*", str(cell or ""), re.I)
+    unit = _UNIT_WORDS.get(re.sub(r"\s*/\s*", "/", m[2].strip().lower())) if m else None
+    of_column = _UNIT_WORDS.get(str(said).lower(), said) if said else split_header(column)[1] or ("tok/s" if kind == "speed" else None)
+    return m[1] if unit in _UNITS[kind] and unit == of_column else cell
 
 
 # ------------------------------------------------------------------------------------------------ reading a file
@@ -347,11 +360,13 @@ def read_file(path, m):
     for cells in reader:
         if not any(c.strip() for c in cells):
             continue
+        if header is None and len(cells) > 1 and sum(bool(c.strip()) for c in cells) == 1:
+            continue  # a title above the names of the columns
         if header is None:
             header, header_line = [c.strip() for c in cells], reader.line_num + skipped
             twice = [n for n, k in Counter(h for h in header if h).items() if k > 1]
             if twice:
-                raise CannotCompare(f"{path}: two columns are called {twice[0]!r}")
+                raise CannotCompare(f"{path}: two columns are called {twice[0]!r}; give each a name of its own")
             continue
         if len(cells) > len(header) and any(c.strip() for c in cells[len(header):]):
             raise CannotCompare(f"{path}: line {header_line} has {len(header)} cells and line {reader.line_num + skipped} has {len(cells)}. "
@@ -361,7 +376,7 @@ def read_file(path, m):
         record[None] = reader.line_num + skipped
         records.append(record)
     if not records:
-        raise CannotCompare(f"{path} has a header and no rows")
+        raise CannotCompare(f"{path} holds one line of text. It needs a line with the names of the columns and below it one line per measurement")
     return records, header, delimiter == ";"
 
 
@@ -438,6 +453,7 @@ def resolve(m, header, path):
     by_split = {}
     for h in header:
         by_split.setdefault(split_header(h)[0], h)
+        by_split.setdefault(split_header(h), h)  # "output tok/s" is a speed, "output" a length
     out, taken = [], set()
     for field, specs in (m.get("columns") or {}).items():
         for spec in specs if isinstance(specs, list) and specs and isinstance(specs[0], dict) else [specs]:
@@ -446,7 +462,7 @@ def resolve(m, header, path):
             choice = isinstance(names, list)
             hit = None
             for name in names if choice else [names]:
-                hit = by_name.get(str(name).lower()) or (by_split.get(split_header(name)[0]) if choice else None)
+                hit = by_name.get(str(name).lower()) or (by_split.get(split_header(name) if split_header(name)[1] else split_header(name)[0]) if choice else None)
                 # "Prompt (tok/s)" is a speed, not the column "prompt" that holds a length
                 if hit and not (choice and (hit in taken or (field not in NUMBERS and split_header(hit)[1]))):
                     break
@@ -460,13 +476,18 @@ def resolve(m, header, path):
     return out
 
 
+def _kind(field):
+    return "speed" if field in ("decode", "prefill") else field
+
+
 def unit_of(field, column, spec):
     """The function that turns a cell of `column` into this program's unit."""
-    kind = "speed" if field in ("decode", "prefill") else field
+    kind = _kind(field)
     said = spec.get("unit") or split_header(column)[1]
     unit = _UNIT_WORDS.get(str(said).lower(), said) if said else ("tok/s" if kind == "speed" else None)
     if unit not in _UNITS[kind]:
-        raise CannotCompare(f"the unit of {column!r} is {'not said' if unit is None else repr(said)}: write one of "
+        said = said or (re.search(r"[(\[]\s*(.*?)\s*[)\]]\s*$", str(column)) or [None, None])[1]
+        raise CannotCompare(f"the unit of {column!r} is {'not said' if said is None else repr(said) + ', which is not known here'}: write one of "
                             f"{', '.join(_UNITS[kind])} behind the column's name, or as \"unit\" in the map")
     return _UNITS[kind][unit]
 
@@ -492,7 +513,7 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False):
         records, header, semicolons = read_file(path, {})
         map_name = guess_map(header)
         m = load_map(map_name)
-    if not {"columns", "per_row", "reader"} & set(m):  # it adds to the ready map
+    if not {"columns", "reader"} & set(m):  # it adds to the ready map
         m = {**load_map(guess_map(header)), **m}
     for column, want in where or []:
         if column not in header:
@@ -502,7 +523,7 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False):
         raise CannotCompare(f"{path}: no row is left after " + ", ".join(f"{c}={w}" for c, w in where))
     if m.get("counting") == "bench":
         records = launch_rows(records)  # of a launch that names its passes the row that stands for it, as on the page
-    read_as = {}
+    read_as, hints = {}, []
     if m.get("reader") == "llama-bench":
         singles, unread = list(_llama_bench(records)), []
         taken = sorted({s["counted"] for s in singles if s.get("counted") and "mean" not in s["counted"]})
@@ -511,12 +532,12 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False):
                                   f"mean in avg_ts ({' / '.join(taken[:3])})")
     else:
         unread = [h for h in header if h]
-        singles = list(_table(records, header, m, path, fixed or {}, unread, read_as, semicolons))
+        singles = list(_table(records, header, m, path, fixed or {}, unread, read_as, semicolons, hints))
         if m.get("counting") == "bench":
             unread = []
     out = SimpleNamespace(path=path, map=map_name, side=side, singles=[], left_out=[], rows=[], older=0, uncounted=[],
                           read_as=read_as)
-    out.unread = unread
+    out.unread, out.hints = unread, hints
     for s in singles:
         _name(s, m, fixed or {}, out)
     if not out.singles and out.left_out:
@@ -542,7 +563,7 @@ def joined(sets):
     """Several sets of one side as one. Each row stays with the set it was read from, and so does the way it is counted."""
     if len(sets) == 1:
         return sets[0]
-    every = {k: [x for s in sets for x in getattr(s, k)] for k in ("singles", "left_out", "without")}
+    every = {k: [x for s in sets for x in getattr(s, k)] for k in ("singles", "left_out", "without", "hints")}
     return SimpleNamespace(parts=sets, side=sets[0].side, rows=[], uncounted=[], unread=list(dict.fromkeys(c for s in sets for c in s.unread)),
                            read_as={x: x for s in sets for x in s.read_as.values()}, counting=any(s.counting for s in sets),
                            capped=any(s.capped for s in sets), capped_in=set().union(*(s.capped_in for s in sets)), **every)
@@ -588,7 +609,35 @@ def _raw_records(folder):
     return rows
 
 
-def _table(records, header, m, path, fixed, unread, read_as, semicolons=False):
+_CALLED = {"device": "Device", "model": "Model", "runtime": "Runtime", "decode": "Decode (tok/s)", "prefill": "Prefill (tok/s)", "first_token": "TTFT (ms)",
+           "memory": "Peak RSS (MB)", "version": "Version", "file": "SHA256", "chip": "Chip", "threads": "Threads", "run": "Run", "bits": "Bits",
+           "context": "Context size", "clock": "Clock limit", "prompt_tokens": "Prompt tokens", "output_tokens": "Output tokens",
+           "depth": "Tokens before the reply", "counted": "Which repetition counts", "settings": "Settings"}  # a name that sheet.json reads for each
+
+_BLOCKS = ('A sheet with a block of columns for each processor needs a map (--map) such as {"per_row": [{"columns": {"decode": "CPU speed"}, '
+           '"fixed": {"accelerator": "cpu"}}, {"columns": {"decode": "GPU speed"}, "fixed": {"accelerator": "gpu"}}]}')
+
+
+def _shape(records, header):
+    """What to do with a sheet whose columns are not those of one row per measurement."""
+    if str(header[0]).startswith("|"):
+        return "It is a Markdown table: put it into a spreadsheet and save that as CSV"
+    names = {split_header(n)[0] for f in ("device", "model", "runtime") for n in load_map("sheet")["columns"][f]}
+    for record in records[:20]:
+        if sum(split_header(v)[0] in names for v in record.values() if isinstance(v, str)) > 1:
+            return (f"The names of the columns seem to stand in line {record[None]}: delete the lines above it, or write "
+                    f'"skip_lines": {record[None] - 1} in a map (--map)')
+    return (f"Each measurement needs a row of its own under these names. Its columns: {', '.join(map(str, header))}")
+
+
+def _speeds_not_read(unread, have, own_map):
+    """A line for each column that holds a speed by its unit and is not read, when a speed is missing."""
+    names = [f'"{f}"' if own_map else _CALLED[f] for f in ("decode", "prefill") if f not in have]
+    return [f"The column {c!r} looks like a speed and is not read: {'add it to the map as' if own_map else 'call it'} {' or '.join(names)}" for c in unread
+            if names and "tok/s" in (split_header(c)[1], _UNIT_WORDS.get(re.sub(r"\s*/\s*", "/", str(c).strip().lower())))]
+
+
+def _table(records, header, m, path, fixed, unread, read_as, semicolons=False, hints=None):
     """The single rows; takes the columns it reads off the list `unread`, and notes in `read_as` what it took for granted."""
     blocks = m.get("per_row") or [{}]
     texts, plans = [], []
@@ -603,23 +652,26 @@ def _table(records, header, m, path, fixed, unread, read_as, semicolons=False):
         have = {p[0] for p in plan} | set(plans[-1][1]) | set(fixed)
         for need in ("device", "model", "runtime"):
             if need not in have and not (need == "model" and "file" in have):
-                raise CannotCompare(f"{path} has no column for the {need}. Name it in a map (--map), or give it for all "
-                                    f'rows with --set {need}="…". Its columns: {", ".join(map(str, header))}')
+                raise CannotCompare(f'{path} has no column for the {need}. Call it "{_CALLED[need]}", or give it for all rows with '
+                                    f'--set {need}="…". {_shape(records, header)}')
+        speeds = _speeds_not_read(unread, have, m.get("columns") != load_map("sheet")["columns"])
         if not have & set(NUMBERS):
-            raise CannotCompare(f"{path} has no column for {', '.join(n for n, _ in NUMBERS.values())}. Its columns: "
-                                + ", ".join(map(str, header)))
-        texts += [str(r.get(c) or "").strip() for f, c, _, _ in plan if f in NUMBERS for r in records]
+            raise CannotCompare(f"{path} has no column for {', '.join(n for n, _ in NUMBERS.values())}. "
+                                + (". ".join(speeds) or f"The names are {', '.join(_CALLED[f] for f in NUMBERS)}. {_shape(records, header)}. {_BLOCKS}"))
+        if hints is not None and len(blocks) == 1:
+            hints += speeds
+        texts += [str(without_unit(r.get(c), c, _kind(f), spec.get("unit")) or "").strip() for f, c, spec, _ in plan if f in NUMBERS for r in records]
     mark = m.get("decimal") or decimal_mark(texts, path, semicolons)
     for record in records:
         for plan, always in plans:
             row = {"line": record[None], "source": record, "numbers": {}, "words": {}, "mark": mark, **always,
-                   "measured": {p[1] for p in plan if p[3]}}
+                   "measured": {p[1] for p in plan if p[3]}, "columns": {f: c for f, c, _, _ in plan}}
             for field, column, spec, convert in plan:
                 raw = record.get(column)
                 if convert:
-                    value = number(raw, mark, f"the column {column!r}, line {record[None]}:")
+                    value = number(without_unit(raw, column, _kind(field), spec.get("unit")), mark, f"the column {column!r}, line {record[None]}:")
                     if value is None and not _NO_NUMBER.fullmatch(str("" if raw is None else raw)):
-                        row["words"][field] = f"says {str(raw)!r}"
+                        row["words"][field] = f"says {str(raw)!r}" + ("; write one number there and nothing else" if re.search(r"\d", str(raw)) else "")
                     elif value is not None and value <= 0:
                         row["words"][field] = f"says {raw}, and nobody can measure that"
                     elif value:
@@ -784,12 +836,15 @@ def _key(s, m, fixed, out):
     s["model"] = s["model"] or s["file"]
     missing = [k for k in ("device", "model", "runtime") if not s[k]]
     if missing:
-        raise CannotCompare(f'has no {missing[0]}: add a column, or --set {missing[0]}="…"')
+        column = (s.get("columns") or {}).get(missing[0])
+        raise CannotCompare(f"has nothing under {column!r}: fill it in on every line (a merged cell is saved on its first line only)" if column else
+                            f'has no {missing[0]}: add a column, or --set {missing[0]}="…"')
     family, accel, backend = engine_of(str(s["runtime"]), str(s["accelerator"]) if s["accelerator"] else None)
     accel = accel or (m.get("accelerator_by_platform") or {}).get(s["platform"])
     if accel is None:
-        raise CannotCompare(f"does not say whether {s['runtime']} ran on the cpu, the gpu or the npu: add a column, or "
-                            "--set accelerator=gpu")
+        raise CannotCompare(f"does not say whether {s['runtime']} ran on the cpu, the gpu or the npu: "
+                            + (f"fill in {s['columns']['accelerator']!r}" if "accelerator" in (s.get("columns") or {}) else "add a column")
+                            + ", or --set accelerator=gpu")
     s["backend"] = s["backend"] or backend
     if re.fullmatch(r"\s*\d+(\s+(launches|runs))?\s*", str(s["launches"]), re.I):
         s["launches"] = None  # how many they made, not which of them count
@@ -811,8 +866,10 @@ def _key(s, m, fixed, out):
         if field == "context" and re.fullmatch(r"((the )?(file|bundle|model)('s)?[- ])?default", str(value).strip().lower()):
             s[field] = FILE_DEFAULT
             continue
-        value = number(value, mark, WORDS[field])
-        s[field] = int(value) if value is not None else None
+        count = number(value, mark, WORDS[field])
+        if count is None and value is not None:
+            s["odd"] = {**s.get("odd", {}), field: str(s[field])}  # "1K", "a short story", "4 big cores"
+        s[field] = int(count) if count is not None else None
     s["bits"] = s["bits"] if s["bits"] not in (None, "") else bits_in_name(s["file"], s["model"])
     s["file"] = os.path.basename(str(s["file"])) if s["file"] else None
     for field, size in (("file_sha256", 64), ("revision", 40)):
@@ -1094,7 +1151,7 @@ def _version(text, family):
     for pat, name in _FAMILIES:
         if name == family:
             low = re.sub(pat, "", low)
-    low = re.sub(r"^[^a-z0-9]*(?:[vb](?=\d))?", "", low.strip())
+    low = re.sub(r"^[^a-z0-9]*(?:(?:build|version|release|tag)[^a-z0-9]*)?(?:[vb](?=\d))?", "", low.strip())
     return re.sub(r"(\.0)+$", "", low) if re.fullmatch(r"[\d.]+", low) else low
 
 
@@ -1459,6 +1516,13 @@ def said_why(t, data):
     return None
 
 
+def _known_as(device):
+    """A device as people call it beside its identifier: "SM-S942Q (Galaxy S26)"."""
+    bare = re.sub(r"\s*\(DDP [^)]*\)", "", str(device))
+    name = {_squash(n): n for n in device_names().values()}.get(device_key(device))
+    return bare if not name or _squash(name) == _squash(bare) else f"{bare} ({name.replace(' (', ', ').replace(')', '')})"
+
+
 def missing(t, data):
     """Why a row of theirs has no row of ours, in words that say what to change."""
     said = said_why(t, data)
@@ -1472,20 +1536,27 @@ def missing(t, data):
         named.setdefault(s["key"], s)
     here = [k for k in named if k[0] == dev]
     if not here:
-        have = sorted({str(s["device"]) for s in named.values()})
+        have = sorted({_known_as(s["device"]) for s in named.values()})
         return f"ours has no {t.device}. It has: {', '.join(have[:12])}" + (" …" if len(have) > 12 else "")
-    models = {k[1]: str(named[k]["model"]) for k in here}
+    models = {}
+    for s in data.singles:  # each by its shortest name, without the owner
+        if s["key"][0] == dev:
+            name = "/".join(str(s["model"]).split("/")[1:2]) or str(s["model"])
+            models[s["key"][1]] = min(models.get(s["key"][1], name), name, key=lambda n: (len(n), n))
     t.ask = "Same model?"
     if model not in models:
         like = difflib.get_close_matches(model, models, n=3, cutoff=0.6)
         return (f"ours has no {t.model} on this device"
-                + (f". Similar names: {', '.join(models[x] for x in like)}" if like else ""))
+                + (f". Similar names: {', '.join(models[x] for x in like)}" if like else
+                   f". It has: {', '.join(sorted(models.values())[:20])}" + (" …" if len(models) > 20 else "")))
     engines = sorted({f"{k[2]} {k[3]}" for k in here if k[1] == model})
     t.ask = "Same runtime and accelerator?"
     if f"{family} {accel}" not in engines:
         return f"ours has this model on this device with {', '.join(engines)}, not with {family} {accel}"
 
     def lengths(r):
+        if r.task and not r.prompt_tokens and not r.output_tokens:
+            return r.task
         size = f"{show('n', r.prompt_tokens)} in, {show('n', r.output_tokens)} out"
         return f"{r.task} ({size})" if r.task else size
     empty = [r for r in data.uncounted if r.key == t.key and lengths_match(t, r)]
@@ -1495,10 +1566,15 @@ def missing(t, data):
         return f"ours has this row ({last.day}), but none of its runs counts: {last.why}"
     t.ask = "Same prompt and output length?"
     have = {r.task or lengths(r): lengths(r) for r in data.rows + data.uncounted if r.key == t.key}
+    ours = "; ".join(sorted(have.values())[:6])
     if not t.prompt_tokens:
-        return ("theirs gives no prompt length" + (f", and ours has no task {t.task!r}" if t.task else "") + ". Ours has "
-                + "; ".join(sorted(have.values())[:6]))
-    return f"other lengths: theirs is {lengths(t)}; ours has {'; '.join(sorted(have.values())[:6])}"
+        odd = t.singles[0].get("odd", {}).get("prompt_tokens")
+        return ("theirs gives no prompt length" + (f" ({odd!r} is no number of tokens)" if odd else "") + (f", and ours has no task {t.task!r}" if t.task else "")
+                + f". Ours has {ours}. " + ('Write the numbers as "Prompt tokens" and "Output tokens"' if t.task else
+                                             'Write "Prompt tokens" and "Output tokens", or as "Task" one of our tasks whose text you ran'))
+    return (f"other lengths: theirs is {lengths(t)}; ours has {ours}"
+            + ('. If you ran the text of one of our tasks, write its name as "Task" and the tokens your runtime counted'
+               if not t.task and any(r.task for r in data.rows + data.uncounted if r.key == t.key) else ""))
 
 
 # ------------------------------------------------------------------------------------------------ known disagreements
@@ -1681,6 +1757,9 @@ def not_known(pair):
         who = same_name(pair) if field == "file" and same_name(pair) else same_build(pair) if field == "version" and same_build(pair) else \
             "not clear: " + sides(pair, field).split(": ", 1)[1] if a and b or field == "chip" else (
             "neither side" if not a and not b else "not in theirs" if b else "not in ours")
+        odd = pair.theirs.singles[0].get("odd", {}).get(field)
+        if odd:
+            who = f"{odd!r} is no number, theirs"
         if field == "settings" and a != b:
             who = f"{pair.theirs.settings or pair.ours.settings} {'theirs' if a else 'ours'}, {who}"
         out.append(f"{WORDS[field]} ({who})")
@@ -1752,6 +1831,7 @@ def summary(result):
         differ = sum(bool(p.differs) for p in apart)
         lines.append(f"Not compared: {_n(len(apart), 'row')}, {differ} because a condition differs and {len(apart) - differ} because one is not "
                      "known. Their numbers say nothing about agreement.")
+        lines += to_add(result)
     if result.older:
         lines.append(f"Left out: {_n(result.older, 'earlier row')} of theirs that {'was' if result.older == 1 else 'were'} "
                      "measured again under the same conditions.")
@@ -1772,6 +1852,15 @@ def _lacks(row, other, field):
 def _column(pair, field):
     """What a column would be called that says a condition nobody can compare yet."""
     return "file sha256" if field == "file" else "kind of release file" if field == "version" and same_build(pair) else WORDS[field]
+
+
+def to_add(result):
+    """The columns their sheet lacks and ours has, each with the number of rows that need it. A file of llama-bench is told with --set, and ours has its own."""
+    if result.theirs.map in ("device-runs", "llama-bench"):
+        return []
+    lacks = Counter(_CALLED[f] for p in result.pairs for f in p.out if f in _CALLED and _lacks(p.theirs, p.ours, f) and not _lacks(p.ours, p.theirs, f))
+    return [f"Their sheet leaves out what a row needs to be compared: {', '.join(f'{c} ({n})' for c, n in lacks.most_common())}. "
+            "docs/check-against.md says how to write each."] if lacks else []
 
 
 def group(pair):
@@ -1833,7 +1922,7 @@ def left_out(result):
 
 def taken_as(result):
     """What this program took for granted while it read the two files, and what it did not read."""
-    out = left_out(result) + [f"Read as: {x}." for x in result.theirs.read_as.values()] + [f"Read as (ours): {x}." for x in result.ours.read_as.values()]
+    out = left_out(result) + [f"{x}." for x in result.theirs.hints + result.ours.hints] + [f"Read as: {x}." for x in result.theirs.read_as.values()] + [f"Read as (ours): {x}." for x in result.ours.read_as.values()]
     return out + [f"Columns of {side.side} that are not read: {', '.join(side.unread)}." for side in (result.theirs, result.ours)
                   if side.unread]
 

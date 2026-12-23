@@ -24,8 +24,8 @@
   "settings": ["settings", "speculative decoding"],
   "date": ["date", "timestamp", "time", "measured"],
   "session": ["session", "sitting"],
-  "decode": ["decode", "decode speed", "generation", "generation speed", "reply speed", "tg"],
-  "prefill": ["prefill", "prefill speed", "prompt speed", "prompt processing", "pp"],
+  "decode": ["decode", "decode speed", "generation", "generation speed", "reply speed", "tg", "output tok/s", "generated tok/s", "gen tok/s", "eval tok/s"],
+  "prefill": ["prefill", "prefill speed", "prompt speed", "prompt processing", "pp", "prompt tok/s", "input tok/s", "prompt eval tok/s"],
   "first_token": ["first token", "ttft", "time to first token", "first token latency"],
   "memory": [
    {"column": ["peak memory", "memory peak", "max memory", "memory max"], "kind": "peak"},
