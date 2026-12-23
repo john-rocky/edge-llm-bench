@@ -1129,9 +1129,15 @@ class Forecast:
         last = {k: next((naive(t) for t, _ in s if naive(t) < start), None) for k, s in self.sessions.items()}
         return {k: list(v) for k, v in self.forward(start, known, last, until=now).items()}
 
+    def too_long(self, key, f, monday, known):
+        """Whether a run fits into no firing of the phone in a whole week, though it is the only one left."""
+        times = slot_times(self.schedule, key if self.own.get(key) else None, monday - datetime.timedelta(minutes=1), monday + datetime.timedelta(days=7, minutes=-1))
+        rest = {x for x in self.week_cells(key) if x != f}
+        return bool(times) and not any(f == x for t in {t.time(): t for t in times}.values() for x, _, _ in self.night(key, t, rest, known))
+
     def compare(self, now, running=None):
-        """{key: {"left": {file: tag}, "expected": {file: night}, "missing": [tags], "never": [tags]}}: the week from now
-        (`running`: under_way), and what a week with nothing lost would have left out all the same (`never`)."""
+        """{key: {"left": {file: tag}, "expected": {file: night}, "missing": [tags], "never": [tags], "long": [tags]}}: the week from now
+        (`running`: under_way), and what a week with nothing lost would have left out all the same (`never`; `long`: those that no week has room for)."""
         monday = job.week_start(now)
         self.new = self.probes.new_lists(monday) if self.probes else set()
         last = {k: naive(s[0][0]) if s else None for k, s in self.sessions.items()}
@@ -1147,6 +1153,7 @@ class Forecast:
             left = {**self.left(k, monday.astimezone()), **{f: every[f] for f in real[k]}}
             out[k] = {"left": left, "expected": {f: t for f, t in real[k].items() if f in left},
                       "missing": [f for f in left if f not in real[k]], "never": [f for f in cells if f not in ideal[k]]}
+            out[k]["long"] = [f for f in out[k]["never"] if f in out[k]["missing"] and self.too_long(k, f, monday, clean)]
         return out
 
 
@@ -2033,6 +2040,12 @@ def build(schedule, now, probes, before=None, earlier=None):
         findings.append(Finding("plan", bool(more), f"the week has no room for: {text} (also when no night is lost)"
                                 + (f"; the week before had room for {', '.join(more)}, with the same lists and the same hours" if more else ""),
                                 look("ops/dashboard-v1/schedule.json"), "; ".join(more), "the runs take longer than they did: shorten the lists or give the phones more hours there"))
+
+    for k in plan:
+        tags = [plan[k]["tags"][f] for f in plan[k]["long"]]
+        if tags:
+            findings.append(Finding(f"long:{k}", True, f"{k}: {', '.join(tags)} can never start: no firing of {k} has as much time as it takes, also when nothing else is left",
+                                    look("ops/dashboard-v1/schedule.json"), "; ".join(tags), "split the list into two there, or give the firing more time before release_by"))
 
     # the verdicts
     person = {f.id.split(":")[1] for f in findings if f.person and f.id.startswith(("build:", "person:", "config:", "ddp:", "held:"))}

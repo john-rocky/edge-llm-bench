@@ -118,7 +118,8 @@ phone loses in a week are told at the first one, and again when they have grown 
 lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
 neither is an old run it leaves no room for: both stand in the sheet. What the week never had room for, also when no night is
 lost, is a line as well: it is known from the schedule. A person is called when that grows against the week before while the
-schedule and the lists are the same.
+schedule and the lists are the same. A list that takes longer than any firing of its phone has never starts, in no week: that
+is a call.
 
 A question to a phone that got no answer in time says nothing about the phone: the sheet says so in one line and nobody is
 called, unless the night's own firing did not find it either. A phone under its free-space floor is a person's when the room

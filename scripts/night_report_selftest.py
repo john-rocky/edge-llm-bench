@@ -778,6 +778,25 @@ def own_turns(nr):
     ok(w.verdict(at(6, "12:00"), "c1")[0] == "done" and not mine(w, at(7)), "measured on Friday, whatever came on Sunday: done")
 
 
+def too_long_cases(nr):
+    """A list that takes longer than any firing of its phone has."""
+    long = lambda w, now: {i: x for i, x in w.calls(now).items() if i.startswith("long")}       # noqa: E731
+    w = Week(nr, files=3)
+    ok(not long(w, at(0)), "every list fits a night: nothing")
+    ok(not long(Week(nr, files=9), at(0)), "more lists than nights, and each of them fits one: a line of the sheet, no call")
+    w = Week(nr, files=3)
+    w.write("matrices/dashboard-text-v1-android-r2.cells", "android litert-lm m/r2 short-chat backend=cpu file=r2.litertlm runs=72\n")       # twice as long: over the six hours
+    c = long(w, at(0))
+    ok(list(c) == ["long:p1"] and c["long:p1"].what.startswith("p1: r2 can never start: ") and c["long:p1"].print == "r2", "one that takes longer than 02:00 to 08:00: a person, on the first morning")
+    first, state = nr.to_call(list(c.values()), {}, at(0))
+    ok(first and not nr.to_call(list(long(w, at(1)).values()), state, at(1))[0], "told once")
+    w.session("p1", "r2", at(1, "10:00"), at(1, "17:00"))
+    ok(not long(w, at(2)), "measured by hand this week: nothing")
+    w = Week(nr, files=3, slots=("00:30",))
+    w.write("matrices/dashboard-text-v1-android-r2.cells", "android litert-lm m/r2 short-chat backend=cpu file=r2.litertlm runs=72\n")
+    ok(not long(w, at(0)), "a firing that begins earlier has the time: nothing")
+
+
 def standing_cases(nr):
     """Something a person was called for, and nobody takes it up: last.json says so, by its first day."""
     def finding(what, i="sign:p1:x", names=(), person=True):
@@ -2154,7 +2173,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, standing_cases, no_room_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
