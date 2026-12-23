@@ -610,16 +610,19 @@ def not_run(data):
 
 
 def cut_line(data, most=4):
-    """What the cost limit left out of the last run, each once with its devices; `most` names, the page has them all."""
-    found = collections.defaultdict(dict)
-    cut = [m for m in data["missing"] if m["cut"] and not own_build(m["version"])]
-    for m in cut:
-        found[cut_name(m)][device(data, m["device"])] = None
-    if not found:
-        return ""
-    names = [f"{what} on the {listing(devices)}" for what, devices in found.items()]
-    rest = f", and {len(names) - most} more" if len(names) > most else ""
-    return f"Not measured in the last run, {cut[0]['why'].removesuffix(' by the estimate')}: {', '.join(names[:most])}{rest}."
+    """What a limit left out of the last run, a sentence for each limit, each thing once with its devices; `most` names, the page has them all.
+    The limits of a week on a Mac are of that Mac alone, so it stands once, before them."""
+    limits = collections.defaultdict(lambda: collections.defaultdict(dict))
+    for m in data["missing"]:
+        if m["cut"] and not own_build(m["version"]):
+            where = device(data, m["device"])
+            limits[m["cut"], where if m["cut"].endswith(" a week") else ""][cut_name(m)][where] = None
+    said = []
+    for (limit, where), found in limits.items():
+        names = list(found) if where else [f"{what} on the {listing(devices)}" for what, devices in found.items()]
+        rest = f", and {len(names) - most} more" if len(names) > most else ""
+        said.append(f"Not measured in the last run{' on the ' + where if where else ''}, {limit}: {', '.join(names[:most])}{rest}.")
+    return " ".join(said)
 
 
 def lost_line(data, missing):

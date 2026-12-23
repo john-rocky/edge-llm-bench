@@ -126,6 +126,15 @@ def with_version(m):
     return f"{m['runtime']} {version_name(m['version'])}" if m["version"] else m["runtime"]
 
 
+def limit_of(why):
+    """The limit that left a row out, as a reader names it, else "": the money of a cloud week (scripts/cloud_week/cloud.py, OVER), the files or the hours
+    of a week on a Mac of one's own (this_mac.py, cut)."""
+    if why.startswith("over the limit"):
+        return why.removesuffix(" by the estimate")
+    found = re.match(r"left out: .* do not fit into what is left of the (\S+) (GB|hours) of a week", why)
+    return f"over the limit of {found[1]} {'GB of files' if found[2] == 'GB' else 'hours'} a week" if found else ""
+
+
 def cut_name(m):
     """What the limit left out, as a reader names it: a model, a version of a runtime with it, or the model with other files (its second job).
     The model has the bits or the name of its file behind it where the run has a number of it from another file (label)."""

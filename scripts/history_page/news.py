@@ -28,7 +28,7 @@ from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, me
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, why_empty
-from words import number, shorter
+from words import limit_of, number, shorter
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -819,9 +819,6 @@ QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the dev
 NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
 
 
-CUT = "over the limit"      # so begins the reason of a row that the cost limit left out (scripts/cloud_week/cloud.py, OVER)
-
-
 def less(folder, last):
     """What the last run says it did not do although it was asked to, in whole sentences: "less" of its SESSION.json files, each once."""
     said = [folder.sessions.get(sitting, {}).get("less") for sitting in sorted(last)]
@@ -841,7 +838,7 @@ def missing(folder, lines, last):
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
     device cannot run it at all, or its list leaves the row out and says why (exclude=), the same every week; where such a row names no file
     and no processor, it speaks of the runtime alone and so of every task (listed). A row that failed stands before such a note. cut: the
-    cost limit left it out. skipped: it was not started, for its model file is not there for example. second: it belongs to a model's second
+    limit that left it out, of money or of a Mac's week, else "". skipped: it was not started, for its model file is not there for example. second: it belongs to a model's second
     job, with each runtime's own file. label: "4-bit", or "(name of the file)", where the model has a number from another file in this run,
     or another file of the same job gave none, either."""
     seen, asked, counted, files, fell = {}, {}, collections.defaultdict(list), collections.defaultdict(dict), collections.defaultdict(dict)
@@ -878,7 +875,7 @@ def missing(folder, lines, last):
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
                 if key not in seen or seen[key]["never"] and not (never or listed or why in NEVER):      # a failure stands before a note
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
-                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file),
+                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=limit_of(why), file=os.path.basename(file),
                                      skipped=line == "SKIPPED.txt")
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
@@ -926,7 +923,7 @@ def missing(folder, lines, last):
                 or (row in known and known[row]["version"] in ("", p["engine"]))):
             continue
         known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"], label="", file=p["file"],
-                          why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut=False, skipped=False)
+                          why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut="", skipped=False)
         seen[(*row, p["engine"], "records")] = known[row]
     return list(seen.values())
 

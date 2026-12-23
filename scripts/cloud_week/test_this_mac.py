@@ -495,11 +495,15 @@ class WeekTest(unittest.TestCase):
         self.size("LFM3-1.7B-Q8_0.gguf", 5)
         result, folder = self.go(disk_gb=6)  # the first model takes 4 GB, the second would take 7
         self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
-        self.assertIn("left out: 7 GB of files do not fit into what is left of the 6 GB of a week (disk_gb)",
-                      self.session(folder)["jobs"][1]["reason"])
+        reasons = [self.session(folder)["jobs"][1]["reason"]]
+        self.assertIn("left out: 7 GB of files do not fit into what is left of the 6 GB of a week (disk_gb)", reasons[0])
         result, folder = self.go(run="0002", hours=0.05)
         self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
-        self.assertIn("do not fit into what is left of the 0.05 hours of a week (hours)", self.session(folder)["jobs"][1]["reason"])
+        reasons.append(self.session(folder)["jobs"][1]["reason"])
+        self.assertIn("do not fit into what is left of the 0.05 hours of a week (hours)", reasons[1])
+        with patch.object(sys, "path", [*sys.path, str(HERE.parent / "history_page")]):
+            import words    # the page knows these sentences and names the model at its top
+        self.assertEqual([words.limit_of(reason) for reason in reasons], ["over the limit of 6 GB of files a week", "over the limit of 0.05 hours a week"])
 
     def test_a_slow_mac_measures_less_from_its_second_week_on(self):
         line = {"state": "measured", "seconds": 303, "seconds_estimated": 100}

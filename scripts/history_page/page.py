@@ -931,7 +931,7 @@ def step_words(step):
 def why_missing(data, row, rt):
     for m in data["missing"]:
         if (m["device"], m["processor"], m["model"], m["task"], m["runtime"]) == (row["device"], row["processor"], row["model"], row["task"], rt):
-            return f"{rt}: {'not measured in the last run, ' if m['cut'] else ''}{m['why']}."
+            return f"{rt}: {'not measured in the last run, ' if m['cut'] else ''}{m['why'].removeprefix('left out: ')}."
     for m in data["missing"]:       # the list names the runtime once for the model, with the reason
         if m["listed"] and (m["device"], m["model"]) == (row["device"], row["model"]) and rt.startswith(m["family"]):
             return f"{rt}: {m['why']}."
@@ -1324,7 +1324,7 @@ def not_measured(data):
     own = ", with each runtime's own file"
     rows = "".join(f'<tr><td>{esc((of[0]["model"] + " " + ("" if of[0]["second"] else of[0]["label"])).strip())}<small>{esc(device_words(data, device))}{own if of[0]["second"] else ""}</small></td>'
                    f'<td>{esc(listing(dict.fromkeys(map(with_version, of))))}<small>{plural(len(of), "row")}</small></td>'
-                   f'<td>Not measured in the last run: {esc(why)}.</td></tr>' for (device, _, why), of in cut.items())
+                   f'<td>Not measured in the last run: {esc(why.removeprefix("left out: "))}.</td></tr>' for (device, _, why), of in cut.items())
     return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}{_rows(data, "Why", [(m, m["why"]) for m in data["missing"] if not m["cut"]], rows)}</section>'
 
 

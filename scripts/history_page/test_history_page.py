@@ -2723,6 +2723,28 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("Model3-1B on the Galaxy S26 (cloud), and 2 more.", self.digest()[0])
         self.assertIn("Model5-1B", self.page())
 
+    def test_what_the_limits_of_a_mac_left_out_is_named(self):
+        """The disk and the hours of a week on a Mac of one's own (this_mac.py, cut), beside a phone that the money left out."""
+        disk = "left out: {} GB of files do not fit into what is left of the 200 GB of a week (disk_gb)"
+        rows = [{"row": f"mac {runtime} {repo} native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048", "reason": why} for runtime, repo, why in (
+            ("litert-lm", "litert-community/Big-7B/Big-7B_int8", disk.format(19)), ("llama.cpp", "ggml-org/Big-7B-GGUF/Big-7B-Q8_0", disk.format(19)),
+            ("litert-lm", "litert-community/Slow-4B/Slow-4B_int4", "left out: 41 minutes do not fit into what is left of the 6 hours of a week (hours)"),
+            ("litert-lm", "litert-community/Huge-30B/Huge-30B_int4", "too large for this Mac: 32.9 GB file, 48 GB memory"))]
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001", rows_without_number=[
+            {"row": "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=gpu file=x.litertlm", "reason": "over the limit of 35 dollars"}])
+        self.results.session("2026-12-23", [], run="0001", tag="mac", at="10:00", device="this-mac", device_name="Mac16,5 (Apple M4 Max, 128 GB)", platform="mac",
+                             device_identifier="Mac16,5", rows_without_number=rows)
+        text, page = self.digest()[0], self.page()
+        top, table = page.split('<section id="changed">')[0], page.split('<section id="not-measured">')[1]
+        mac = " on the Mac16,5 (Apple M4 Max, 128 GB)"
+        for where, limit, model, words in (("", "35 dollars", "Other-1B on the Galaxy S26 (cloud)", "over the limit of 35 dollars"),
+                                           (mac, "200 GB of files a week", "Big-7B", "19 GB of files do not fit into what is left of the 200 GB of a week"),
+                                           (mac, "6 hours a week", "Slow-4B", "41 minutes do not fit into what is left of the 6 hours of a week")):
+            said = f"Not measured in the last run{where}, over the limit of {limit}: {model}."
+            self.assertEqual((said in text, said in top), (True, True), (said, text))
+            self.assertIn(f"<td>Not measured in the last run: {words}.</td>", table)
+        self.assertEqual((text.count("Big-7B"), top.count("Huge-30B"), text.count("left out: ")), (1, 0, 0), "once, not for each row; what is too large for the Mac is no limit")
+
     def where(self, page):
         """The device as the table of the rows without a number writes it."""
         return re.search(r"<small>(Galaxy S26 [^<,]*)", page.split('<section id="not-measured">')[1])[1]
