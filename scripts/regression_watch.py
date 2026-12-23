@@ -66,6 +66,8 @@ State files under --state-dir:
                         run, the note names the command to start by hand.
                         scripts/dashboard_job.py runs pending retakes as one
                         sitting before its weekly set (retake_cells_text) and marks them done.
+                        One whose sitting the post step held, or that brought no number to decide
+                        by, is pending again and runs once more, then no more (measure_again).
   bisect-requests.json  a retake sitting's point still below the original comparison's previous
                         point by more than 5% and any saved spread, on another engine label than that
                         point's and on the same model file (the two points' records' model.sha256;
@@ -1042,6 +1044,43 @@ def finish_retakes(state_dir, ids, code, reason, campaign, cells_file=None, suff
         save_state(state_dir, RETAKES, entries)
 
 
+def measure_again(e, payload, why, now=None):
+    """A retake whose session (`payload`, its folder's name) ended well and gave nothing to decide by, because of `why`: pending again, or
+    abandoned once RETAKE_MAX_ATTEMPTS sessions have run. The same entry goes on, so the drop is not queued a second time. -> the words for
+    the note, "" where another session of it has the word now (a post can look at one sitting twice)."""
+    if e.get("status") != "done" or os.path.basename(e.get("retake_campaign") or "") != payload:
+        return ""
+    tries = [a for a in e.get("attempts") or [] if a.get("exit") != RETAKE_BUSY_EXIT]
+    if tries:       # none where the job ended before it could note its session
+        tries[-1]["reason"] = why       # the morning report tells the last one of a retake that was given up
+    if len(tries) >= RETAKE_MAX_ATTEMPTS:
+        e.update(status="abandoned", ended=now_text(now))
+        return f"given up after {len(tries)} sessions"
+    e["status"] = "pending"
+    return AGAIN_NEXT
+
+
+def judged_since(e):
+    """Were the numbers of a retake's last session read already? Its next session (finish_retakes) has to be read again."""
+    return bool(e.get("judged_at")) and e["judged_at"] >= (e.get("ended") or "")
+
+
+def held_retakes(state_dir, names, why, now=None):
+    """The post step holds the sitting of these folders, so nobody reads its numbers: its retakes are measured again -> the notes. A retake
+    that was judged since its session ended stays as it is."""
+    out = []
+    with state_lock(state_dir):
+        entries = load_state(state_dir, RETAKES)
+        for e in entries:
+            payload = os.path.basename(e.get("retake_campaign") or "")
+            words = measure_again(e, payload, why, now) if payload in names and not judged_since(e) else ""
+            if words:
+                out.append(f"retake {e['id']}: {why}, {words}")
+        if out:
+            save_state(state_dir, RETAKES, entries)
+    return out
+
+
 def profile_plan(platform, entries):
     """(profile?, why) for a retake sitting on a job platform (android / iphone / mac): the per-op
     pair of `./bench profile` where a retake row is an android LiteRT-LM CPU or GPU native-benchmark
@@ -1210,9 +1249,9 @@ def judge(entry, s, retake_name, cfg, root=None):
         if s is None:
             row["why"] = "the cells files define this cell no more (its row changed after the retake was queued)"
         elif p is None:
-            row["why"] = "the retake sitting left no point of this cell"
+            row.update(why="the retake sitting left no point of this cell", empty=True)
         elif v is None:
-            row["why"] = f"the retake has no {VERDICT_WORD[key]} value ({p['status'].split(':', 1)[0]})"
+            row.update(why=f"the retake has no {VERDICT_WORD[key]} value ({p['status'].split(':', 1)[0]})", empty=True)
         elif pv is None:
             row["why"] = f"the previous point {m['prev_campaign']} has no value"
         elif p["prompt"] != prev["prompt"]:
@@ -1338,8 +1377,8 @@ def by_hand(entry, older, newer, metrics):
 WHERE_PAIR = "the answer stands in ./bench digest and on the history page, as measured side by side, and in no series of the dashboard page"
 
 
-def judge_pair(e, s, payload, ask):
-    """What ./bench digest says of the two versions of a pair, in e["judged"] -> its note."""
+def judge_pair(e, s, payload, ask, now=None):
+    """What ./bench digest says of the two versions of a pair, in e["judged"] -> its note. Without a number of one of them it is measured again."""
     older, newer = e["pair"]["older"], e["engine"]
     point = next((p for p in s["points"] if p["campaign"] == payload), None) if s else None
     found = []
@@ -1351,7 +1390,11 @@ def judge_pair(e, s, payload, ask):
     e["judged"] = found
     hand = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]])
     if not found:
-        return f"retake {e['id']}: no pair of {older} and {newer} on one file came of it" + (f", {hand}" if hand else "")
+        left = newer if all(regression_value(point, m["metric"]) is None for m in e["metrics"]) else older
+        why = f"{left} left no number in its session" if ask else "./bench digest gave no answer"
+        again = measure_again(e, payload, why, now) if ask else ""
+        return (f"retake {e['id']}: no pair of {older} and {newer} on one file came of it: {why}" + (f", {again}" if again else "")
+                + (f", {hand}" if hand else ""))
     more = f", {hand}" if hand and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found) else ""
     return (f"retake {e['id']}: {newer} beside {older} on one file: " + ", ".join(f"{VERDICT_WORD[f['metric']]} {f['said']['words']}" for f in found)
             + f" (./bench digest, measured side by side){more}")
@@ -1404,10 +1447,14 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             if not retake_ids and reds:
                 out["notes"].append(f"{len(reds)} drops in a retake sitting without a queued retake (by hand): logged")
             for e in targets:
+                last = os.path.basename(e.get("retake_campaign") or "")
+                if last not in ("", payload) and judged_since(e):       # this sitting was held, and is posted after its second one
+                    out["notes"].append(f"retake {e['id']}: its later session {last} is judged already, this one changes nothing")
+                    continue
                 s = by_key.get(tuple(e["series"]))
                 if e.get("pair"):
-                    out["notes"].append(judge_pair(e, s, payload, ask))
-                    e.update(result="pair", judged_at=now_text(now))
+                    out["notes"].append(judge_pair(e, s, payload, ask, now))
+                    e.update(result="pair", judged_at=now_text(now), **({"status": "done"} if e["judged"] else {}))
                     out["judged"].append({"id": e["id"], "result": "pair", "metrics": e["judged"]})
                     continue
                 result, judged = judge(e, s, payload, cfg, root=root)
@@ -1418,8 +1465,12 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     if "pct" in r and ask:
                         r["said"] = ask(s, payload, r["engine"], r["metric"], r["value"], r["prev_engine"])
                 text = ", ".join(drop_words(r) if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
+                empty = [f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged if r.get("empty")] if result == "unjudged" else []
+                again = measure_again(e, payload, ", ".join(empty), now) if empty else ""
+                if not empty:       # judged now, also where its sitting was held before
+                    e["status"] = "done"
                 out["judged"].append({"id": e["id"], "result": result, "metrics": judged})
-                out["notes"].append(f"retake {e['id']}: {RESULT_WORDS[result]}: {text}")
+                out["notes"].append(f"retake {e['id']}: {RESULT_WORDS[result]}: {text}" + (f", {again}" if again else ""))
                 if result != "red-stays":
                     continue
                 # the model file first: a red that stays across a change of the file's bytes (the records'

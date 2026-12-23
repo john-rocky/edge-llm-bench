@@ -522,7 +522,10 @@ since `validate_cells.py` refuses a cell twice in one file; an identical row is 
 is model, backend and task, or `<n>cells`). Exit 0 marks the retakes `done` with the payload
 campaign; a busy exit (3: the device or the Mac measurement window was not free, nothing ran) is
 logged and not counted (2026-10-20: two busy windows had abandoned a Mac retake that never ran);
-another exit counts an attempt, and two counted attempts mark them `abandoned`; a pending retake older
+another exit counts an attempt, and two counted attempts mark them `abandoned`. A retake is not `done` for
+good before its numbers were read: where the post holds its sitting, or the sitting left no number of the row
+(for a pair: of one of the two versions), the same entry is `pending` again, says so in the ledger, and runs once
+more within those two attempts. A pending retake older
 than seven days is `expired` (the weekly set has re-measured the cell by then), and one whose row has
 left the cells file it was queued from is `superseded` and not run (the page's cell is another row
 now; 2026-10-20: a retake re-ran the S26 Qwen3 0.6B protocol row on the file the page had left an

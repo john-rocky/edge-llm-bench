@@ -1475,6 +1475,15 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
     return note, equal
 
 
+def held_retakes(top, names, rules):
+    """Tells the watch that the sitting of these folders is held: its retakes, done for the job, are measured again -> the notes."""
+    import regression_watch as watch
+    try:
+        return watch.held_retakes(os.path.join(top, LOG_REL), names, f"its sitting is held ({', '.join(rules)})")
+    except (watch.Config, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        return [f"its retakes stay as they are: {short(str(e), 160)}"]
+
+
 # ---------------------------------------------------------------- what the pre-push hook stops
 
 STEPS_NAME = "held-rows-steps.json"      # what the commits that origin does not have yet changed in the rows' state
@@ -3145,8 +3154,9 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
                + ("a sitting is committed whole or not at all" if not sw[ROWS_KEY] or the_plan is None else
                   "the whole sitting stays: " + "; ".join(the_plan.whole)))
         step = flag_step(results, held_dirs, dirs)      # the ledger line ends with it
+        told = [] if args.dry_run or again or set(rules) <= WAITS else held_retakes(top, names, rules)
         would = rows_would(the_plan, dirs_of) if the_plan is not None and not sw[ROWS_KEY] else ""
-        notes.append("held: " + why + (f"; {would}" if would else "") + step)
+        notes.append("held: " + "; ".join([why, *filter(None, [would]), *told]) + step)
         why += step
         if would:
             log(would)

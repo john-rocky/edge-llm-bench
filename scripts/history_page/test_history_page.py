@@ -253,7 +253,7 @@ class NoticeTest(unittest.TestCase):
             self.write(f"results/raw/{name}/app-path-android/{record}", json.dumps(held))
         lines, notes, out = self.notice(name)
         self.assertEqual((lines, out["respond"]["queued"], len(notes)), ([], [], 1))
-        self.assertIn("no pair of v1.4.0 and v1.5.0 on one file came of it, started by hand: ./bench bisect", notes[0])
+        self.assertIn("no pair of v1.4.0 and v1.5.0 on one file came of it: v1.4.0 left no number in its session, started by hand: ./bench bisect", notes[0])
 
     def test_no_pair_for_a_number_that_nobody_judges(self):
         self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))

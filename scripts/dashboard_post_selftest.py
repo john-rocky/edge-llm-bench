@@ -2069,8 +2069,15 @@ def main():
     print("--- (vi) a HOLD sitting: nothing committed")
     h = head()
     h1 = sitting(raw, 6, failures=True)
+    retakes = os.path.join(bench, "logs", "dashboard-job", "retakes.json")
+    kept = open(retakes).read() if os.path.exists(retakes) else None
+    write(retakes, json.dumps({"retakes": [{"id": "r1", "status": "done", "retake_campaign": h1[1], "ended": "2026-09-16 10:00:00", "attempts": [{"exit": 0, "reason": "ok"}]}]}))
     rc, out = post(h1, "off")
     row = ledger()[-1]
+    entry = json.load(open(retakes))["retakes"][0]
+    ok(entry["status"] == "pending" and "failures" in entry["attempts"][0]["reason"] and "; retake r1: its sitting is held (" in row["note"]
+       and "measured again in the device's next session" in row["note"], f"a retake of that sitting is pending again, and the ledger line says so ({entry['status']}; {row['note'][-260:]})")
+    write(retakes, kept) if kept is not None else os.remove(retakes)
     reviews = [os.path.join(bench, d, "REVIEW.md") for d in h1]
     ok(rc == 1 and head() == h and not row["bench_commit"] and "=HOLD" in row["check"] and row["note"].startswith("held:"),
        f"exit {rc}, HEAD unchanged, the ledger line says held ({row['check']})")
