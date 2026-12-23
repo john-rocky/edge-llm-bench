@@ -1854,7 +1854,7 @@ whether it is due again (`again`), as `scripts/not_run.py` has them. The week, t
 | `no-file` | did not start: its model file is not on this host (`CELL_NO_FILE` in `SKIPPED.txt`) | `week` on a phone; `no` on the Mac | excused |
 | `no-tool` | did not start: its engine is not on the phone | `week`: until a session has it | excused |
 | `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
-| `gate-deferred` | its gate re-run did not fit before release_by (§11) | `week` | excused |
+| `gate-deferred` | its gate re-run did not fit before release_by (§11), or the list was cut before it (an Android phone's rows are judged after the last round) | `week` | excused; counted when its runs are on record |
 | `no-number` | nothing says why it has none | `once`: one more try | missing |
 | `few-runs` | has a number from fewer runs than its line asks for: a launch failed, or the phone went away between two rounds | `once` | counted; what lost the run holds the session |
 

@@ -10021,6 +10021,31 @@ def short_list_cases(tmp, dj):
                "mac": ([(1, "no-file", "no"), (2, "no-file", "no")], 2, [])} and said == "m/gone gone.gguf (cut short: 1 of 5 GB)",
        f"rows that did not run: one whose model file is not on this host has a reason of its own, on a phone it is due until a session has it, "
        f"on the Mac with the next week's list ({got}; {said})")
+    # --- a list that was cut before the gate had asked for its re-runs: the runner judges a row after the last round of all
+    rows = {m: f"android llama.cpp m/{m} short-chat file={m}.gguf" for m in ("even", "torn", "again", "two")}
+    rel, stem = "results/raw/2099-01-05-dashboard-v1-nb-c-android", "llama.cpp_m_{}_short-chat_2099-01-05T0{}-00-00.000000_run1.json"
+    folder = os.path.join(nb.base, rel, "app-path-android")
+    os.makedirs(folder)
+    with open(os.path.join(nb.base, "cut.cells"), "w") as fh:
+        fh.write("\n".join(rows.values()) + "\n")
+    have = []
+    for m, speeds in {"even": (18.0, 18.2, 18.1), "torn": (18.0, 5.0, 18.1), "again": (18.0, 5.0, 18.1), "two": (18.0, 5.0)}.items():
+        for i, tps in enumerate(speeds):
+            with open(os.path.join(folder, stem.format(m, i + 1)), "w") as fh:
+                json.dump({"metrics": {"decodeTokensPerSecond": tps, "coldRun": True, "firstEver": False, "initialThermalState": "nominal"},
+                           "runtime": "llama.cpp", "conditions": {}}, fh)
+            have.append({"campaign": rel, "device": "NB", "runtime": "llama.cpp", "model_id": f"m/{m}", "task": "short-chat", "decode_tps": str(tps),
+                         "source": ""})
+    with open(os.path.join(folder, "session_provenance.txt"), "w") as fh:
+        fh.write(f"gate retry {dj.phone_campaign().cell_id(dj.load_cells(os.path.join(nb.base, 'cut.cells'))[2])} verdict=COLLAPSE 28 (block re-run, not interleaved)\n")
+    with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
+        got = {ended: dj.rows_not_run(rel, "cut.cells", "android", "NB", "nb", None, True, ended=ended) for ended in (False, True)}
+    names = {text: m for m, text in rows.items()}
+    ok({e: [(names[d["row"]], d["why"], d["again"]) for d in g] for e, g in got.items()}
+       == {False: [("torn", "gate-deferred", "week"), ("two", "few-runs", "once")], True: [("two", "few-runs", "once")]}
+       and got[False][0]["recorded"] and got[False][0]["said"].endswith("the list ended before its re-run") and not dj.not_run.excused({"not_run": got[False]}),
+       f"rows that did not run: in a list that was cut, a row with all its runs whose gate re-run was still to come is due as a deferred one; one that had\n"
+       f"its re-run is not, nor any row of a list that came to its end ({got})")
     twins = [f"android litert-lm m/x short-chat backend={b} file=x.litertlm" for b in ("cpu", "gpu")]
     got = {why: [dj.not_run.entry(t, "litert-lm m/x short-chat", why, "said") for t in twins] for why in dj.not_run.REASONS}
     before = {"rows_out": [{"cell": "litert-lm m/x short-chat", "why": "not there"}] * 2}

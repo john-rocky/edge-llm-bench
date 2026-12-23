@@ -4528,12 +4528,28 @@ def per_launch(cell, platform):
     return 1 + (platform == "android" and phone_runner().context_prompt(cell["runtime"], cell["task"], int(ctx) if ctx else None))
 
 
-def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open_rows=False):
+def phone_campaign():
+    """android/bench/run_campaign.py, the runner of a phone's list: it knows a row's captures and when its gate asks for a re-run."""
+    phone_runner()      # its folder is on the path from here on
+    import run_campaign
+    return run_campaign
+
+
+def gate_owed(rel_path, cells):
+    """[(row, the gate's verdict)] of those of `cells` ([(row, its cell)], with all their runs) that an Android list which was cut still owed
+    a re-run: the runner judges a row after the last round of all rows. One that had its re-run stands in session_provenance.txt."""
+    runner, folder = phone_campaign(), os.path.join(ROOT, rel_path, "app-path-android")
+    had = {ln[len("gate retry "):].split(" verdict=")[0] for ln in read_lines(os.path.join(folder, "session_provenance.txt")) if ln.startswith("gate retry ")}
+    said = [(r, runner.gate_verdict(c, folder, int(c["opts"].get("runs", RUNS_OF_A_ROW["android"])))) for r, c in cells if runner.cell_id(c) not in had]
+    return [(r, v) for r, v in said if v.split()[0] in runner.RETRY_VERDICTS]
+
+
+def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open_rows=False, ended=True):
     """The rows a payload run left without a number or with too few runs, each once with the reason (scripts/not_run.py), from the
     runner's GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
     iphone_start). `open_rows`: also those without a number and without a reason, and those that lost a run (a launch that
     failed, a phone that went away, a list its limit stopped); they are due again, once (week_rerun). The Mac's runner names those
-    whose model file is not here, and no others."""
+    whose model file is not here, and no others. `ended`: the runner came to its end; else gate_owed is asked too."""
     path = os.path.join(ROOT, rel_path)
     lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
@@ -4544,7 +4560,7 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     _, numbers = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
     with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
         text = [ln.split("#", 1)[0].strip() for ln in fh]
-    rows = []
+    rows, cells = [], sorted(want.values(), key=lambda c: c["line"])
     for k, c in sorted(want.items(), key=lambda kc: kc[1]["line"]):
         beside, regime = c["opts"].get("beside"), c["opts"].get("regime")
         rows.append({"row": text[c["line"] - 1], "names": (c["runtime"], c.get("base_arm") or c["arm"], c["arm"]),
@@ -4552,7 +4568,10 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
                      "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded,
                      "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform))})
-    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file, not_run.skip_lines(lines["SKIPPED.txt"]),
+    owed = [] if ended or platform != "android" else [
+        not_run.entry(r["row"], r["cell"], not_run.DEFERRED, f"verdict {v}, the list ended before its re-run")
+        for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]])]
+    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
 
 
@@ -5420,12 +5439,17 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if platform == "iphone" and rc != 124:
                 iphone_model_files(dev, rel_path, cells_file, env)
             lacking = rows_not_run(rel_path, cells_file, platform, dev["identifier"], key, rows_out,
-                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells)
+                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells, not rc)
             no_tool = [d["cell"] for d in lacking if d["why"] == not_run.NO_TOOL]
             if no_tool:
                 log(f"{tag}: {len(no_tool)} of {expected} rows not run, their engine is not on the phone; left for a later "
                     f"firing this week (the rerun run): {'; '.join(no_tool)}")
             deferred = [d for d in lacking if d["why"] == not_run.DEFERRED]
+            owed = [d for d in deferred if d.get("recorded")]
+            if owed:
+                deferred = [d for d in deferred if d not in owed]
+                log(f"gate: the list ended before {len(owed)} re-run{'s' if len(owed) > 1 else ''} ({'; '.join(d['cell'] for d in owed)}): left for a later "
+                    "firing this week (the rerun run)")
             if deferred:
                 log(f"gate: {len(deferred)} re-run{'s' if len(deferred) > 1 else ''} deferred at release_by "
                     f"({'; '.join(d['cell'] for d in deferred)}): quarantined, the cell"

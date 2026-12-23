@@ -8,7 +8,8 @@
     no-file           did not start: its model file is not on this host                   week     excused
     no-tool           did not start: the engine it starts is not on the phone             week     excused
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
-    gate-deferred     ran; its gate re-run did not fit before release_by                  week     excused
+    gate-deferred     ran; its gate re-run was not made: no room before release_by, or    week     excused, counted
+                      the list was cut before it (then its runs are on record)                     when recorded
     no-number         has no number, and nothing says why                                 once     missing
     few-runs          has a number, from fewer runs than its line asks for                once     counted
 
