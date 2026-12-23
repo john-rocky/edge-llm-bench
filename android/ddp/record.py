@@ -637,6 +637,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                        "ddp": ddp_device},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {job['mask']}" if job["mask"] else "none",
+                           "cpuSetupForm": run_cell.CPU_SETUP_FORM,
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),  # as run_cell
                            **cpu_cond,
                            "contextTokens": job["ctxNote"],

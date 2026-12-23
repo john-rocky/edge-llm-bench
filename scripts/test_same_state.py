@@ -498,10 +498,10 @@ class SameState(unittest.TestCase):
         when llama.cpp was held on the small cores (taskset 0f) or ran with -t 1. Both stood in its records."""
         INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
 
-        def side(arm, value, minutes, mask="none", threads=None, day="2026-12-23", plat="android"):
+        def side(arm, value, minutes, mask="none", threads=None, plat="android"):
             threads = threads if threads is not None else "4" if arm.startswith(("llama", "exec")) else "default"
             return arm, board.arm_row([
-                row(plat, arm, NATIVE, False, value + i, timestamp=f"{day}T01:{m:02d}:00Z", model_id=FOUR["model_id"], campaign="one",
+                row(plat, arm, NATIVE, False, value + i, timestamp=f"2026-12-23T01:{m:02d}:00Z", model_id=FOUR["model_id"], campaign="one",
                     model_file=INT4 if arm.startswith("litert") else Q4, cpu_capped="true", cpu_cap_drop_pct="12", cpu_cap_start_drop_pct="0",
                     harness_stamp="cli+llama-bench-d1024", device="SM-S942Q", cpu_mask=mask, cpu_threads=threads)
                 for i, m in enumerate(minutes)])
@@ -532,11 +532,11 @@ class SameState(unittest.TestCase):
         self.assertEqual(why({"threads": "9"}, {}, ("executorch-xnnpack", "llama.cpp")), [(threads, "9 threads", "")])
         self.assertEqual(why({}, {}, ("onnxruntime-genai-cpu", "llama.cpp")), [])
         self.assertEqual(why({"threads": "4"}, {}, ("onnxruntime-genai-cpu", "llama.cpp")), [(threads, "4 threads", "")])
-        # not recorded: nothing is held against an older row, and from 24 December on there is no order
-        for day, silent in (("2026-12-23", False), ("2026-12-24", True)):
-            for ours, rival, want in (({"threads": ""}, {}, ("the number of threads was not recorded", "threads not recorded", "")),
-                                      ({}, {"mask": ""}, ("the cores were not recorded", "", "cores not recorded"))):
-                self.assertEqual(why({"day": day, **ours}, {"day": day, **rival}), [want] if silent else [])
+        # an older row that does not say is not held to it; one of a runner that names both is, on whatever day
+        for silent in ("", "not recorded"):
+            for ours, rival, want in (({"threads": silent}, {}, ("the number of threads was not recorded", "threads not recorded", "")),
+                                      ({}, {"mask": silent}, ("the cores were not recorded", "", "cores not recorded"))):
+                self.assertEqual(why(ours, rival), [want] if silent else [])
         # a processor of another kind, or a phone whose programs cannot bind a core, is not asked
         self.assertEqual([w for w, *_ in board.unlike("android", NATIVE, side("litert-lm-gpu", 40, (0, 10)), side("llama.cpp-gpu", 20, (5, 9), "f", "6"))], [])
 
@@ -559,6 +559,8 @@ class SameState(unittest.TestCase):
         self.assertEqual(said("executorch-xnnpack", cpuAffinity="taskset f0", cpusAllowedList="4-7", cpuThreads=9,
                               engineCommand="./llama_main --model_path=m.pte"), ("f0", "9"))
         self.assertEqual(said(), ("", ""))
+        self.assertEqual(said(cpuSetupForm=1), ("not recorded", "not recorded"))
+        self.assertEqual(said(cpuSetupForm=1, cpuAffinity="none", engineCommand=cli), ("none", "4"))
         self.assertEqual(said(system="macOS", cpuAffinity="none", engineCommand=cli), ("", ""))
 
     def test_a_phones_cpu_needs_five_things(self):

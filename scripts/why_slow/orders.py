@@ -48,7 +48,7 @@ def rows(side, launches, device, lab):
         known = "" if None in fell else max(fell)
         mask = legs[0].get("mask") or ""
         cores, threads = build_summary.cpu_setup_of({"runtime": side["arm"], "device": {"systemName": "Android"}, "conditions": {
-            "cpuAffinity": mask if mask in ("", "none") else f"taskset {mask}", "launches": [{"engineCommand": leg.get("command")} for leg in legs]}})
+            "cpuSetupForm": 1, "cpuAffinity": mask if mask in ("", "none") else f"taskset {mask}", "launches": [{"engineCommand": leg.get("command")} for leg in legs]}})
         out.append({"platform": "android", "runtime": side["arm"], "engine_version": side["engine"], "model_id": side["modelId"],
                     "model_file": side["file"], "quantization": "", "task": side["task"], "campaign": "this profile", "cold_run": "True",
                     "context_tokens": str(side.get("context") or ""),

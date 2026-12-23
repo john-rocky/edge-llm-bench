@@ -634,8 +634,11 @@ between them.
   mask of ours, or none, on both sides (`cpu_mask`), and each with the number of threads its maker names for phones
   (`cpu_threads`: LiteRT-LM, llama.cpp and ExecuTorch 4, ONNX Runtime no number; LiteRT-LM without a number takes 4). The cores
   an engine picks by itself are its maker's setting and take no order away. An engine that never picks its cores and yet ran
-  on others than its mask gives was bound by somebody else: no order. From 24 December 2026 on a run that does not say either
-  has no order; an older one is not held to it. How far the ceilings fall during the launch (§13) is shown
+  on others than its mask gives was bound by somebody else: no order. A record whose runner names both
+  (`conditions.cpuSetupForm`) and that lacks one of them has no order; an older record is not held to it. Without a number
+  ExecuTorch takes every core: 9 threads on the Pixel 8a, 8 on the Galaxy S26. Such a number stays, with its date, and has no
+  order. Beside a number of ExecuTorch with 4 threads it is another setting, so a difference between the two says nothing
+  about a version of ExecuTorch. How far the ceilings fall during the launch (§13) is shown
   and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
   always open there: Q4_0 may be faster.
 - An iPhone's launch that starts in another heat state than `nominal` has no order on its GPU and Neural Engine either.

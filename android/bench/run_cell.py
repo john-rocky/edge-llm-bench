@@ -285,6 +285,9 @@ ANDROID_BIN_DIR = os.environ.get("BENCH_ANDROID_BIN_DIR", os.path.join(ROOT, "an
 EXECUTORCH_STDERR = f"{DEV_DIR}/run_err.txt"
 # harnessStamp suffix: run_cell's launch protocol, the runner's own stats read by parsers
 EXECUTORCH_STAMP = "+executorch-runner-stats"
+# conditions.cpuSetupForm: a record with it was written by a runner that names the core mask and the command, and with the command the
+# number of threads. A record without it may lack them and is not held to them (scripts/build_summary.py cpu_setup_of).
+CPU_SETUP_FORM = 1
 # harnessStamp suffix of a llama.cpp native-benchmark-<P>x<D> run (two launches, main): its decode
 # rate is timed at depth P, after the row's prefill (in one process, -p P -n D, it was timed at depth 0)
 LLAMA_BENCH_STAMP = "+llama-bench-d{depth}"
@@ -2702,6 +2705,7 @@ def main():
                           if args.serial else {})},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {CPU_MASK}" if CPU_MASK else "none",
+                           "cpuSetupForm": CPU_SETUP_FORM,
                            # the number of threads stands in it, which an order on the CPU asks for; a run of two launches
                            # names its commands per launch
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),

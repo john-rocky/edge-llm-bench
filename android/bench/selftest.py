@@ -871,14 +871,14 @@ NPU_REGISTERED = [
 # a round-mode launch. The side-build wiring must not move a key of the CPU arm. Keys
 # added on purpose: provenance.modelShaSource at the end (2026-10-15, push_verified),
 # conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family),
-# conditions.engineCommand after conditions.cpuAffinity in every record (2026-12-23, the threads), and
+# conditions.cpuSetupForm and engineCommand after conditions.cpuAffinity in every record (2026-12-23, the threads), and
 # the pair witnesses model.bytes and metrics.firstEver (device.serialSha256, present only
 # under --serial, is left out by key_layout).
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
               "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
-              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.engineCommand conditions.cpusAllowedList "
+              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
               "conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
@@ -889,7 +889,7 @@ CPU_LLAMA_KEYS = {
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
-             "device.batteryState conditions.sampler conditions.cpuAffinity conditions.engineCommand conditions.cpusAllowedList "
+             "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
              "conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.roundIndex "

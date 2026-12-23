@@ -340,7 +340,8 @@ def cpu_setup_of(d):
     itself (all but PICKS_ITS_CORES) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
     the cores follow: "none, ran on 0-3".
     cpu_threads: the number in the command, or in each launch's; else what the engine said it took (cpuThreads); "default" when a
-    command names none; "" when the record has neither. Two launches that differ give both: "1 / 4"."""
+    command names none; "" when the record has neither. Two launches that differ give both: "1 / 4".
+    "not recorded" in place of "": the runner that wrote the record names both (conditions.cpuSetupForm), and here it is missing."""
     c = d.get("conditions")
     if platform_of(d) != "android" or not isinstance(c, dict):
         return "", ""
@@ -361,7 +362,8 @@ def cpu_setup_of(d):
     named = {m[1] if (m := THREAD_FLAG.search(one)) else "default" for text in commands for one in text.split(" ; ")}
     if c.get("cpuThreads") and named <= {"default"}:
         named = {str(c["cpuThreads"])}
-    return mask, " / ".join(sorted(named))
+    silent = "not recorded" if c.get("cpuSetupForm") else ""
+    return mask or silent, " / ".join(sorted(named)) or silent
 
 
 def backend_registered_of(d):
