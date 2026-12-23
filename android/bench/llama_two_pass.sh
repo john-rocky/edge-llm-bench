@@ -7,7 +7,7 @@
 # --passes     more than two passes, for a trial: the second one still counts (run_cell.PASSES)
 # <request>    the whole HTTP request, headers and body (parsers.llama_server_http, made on the host, pushed beside the prompt)
 # <rest_s>     seconds of rest before every pass but the first
-# <limit_s>    the longest wait for the start, and for each pass
+# <limit_s>    the longest wait for each pass, and for the start where it is below $START
 # <server_dir> the folder that holds llama-server (its name is appended here, so that `pgrep -f llama-server`, which the
 #              launch's memory sampler uses, matches the engine and never this script)
 #
@@ -145,7 +145,11 @@ else
 fi
 SERVER_PID=$!
 
-# The server says "listening on" after the model is loaded and its own warm-up run has ended.
+# The server says "listening on" after the model is loaded and its own warm-up run has ended. b13368 names its address there,
+# b13642 says localhost where that name leads to it. A build that says something else is told apart from a slow start: at once
+# when it names another address, and after $START s, far longer than a model takes to load, when the line does not come at all.
+START=300
+[ "$START" -lt "$LIMIT" ] || START=$LIMIT
 PORT= LINE= T0=$SECONDS
 until [ -r $LOG ]; do sleep 0.1; done
 exec 4<$LOG
@@ -153,19 +157,21 @@ while [ -z "$PORT" ]; do
   while IFS= read -r l <&4; do
     LINE=$LINE$l
     case $LINE in
-      *"listening on http://127.0.0.1:"*)
-        PORT=${LINE##*"listening on http://127.0.0.1:"}
+      *"listening on http://127.0.0.1:"[0-9]* | *"listening on http://localhost:"[0-9]*)
+        PORT=${LINE##*"listening on http://"}
+        PORT=${PORT#*:}
         PORT=${PORT%%[!0-9]*}
         READY=$EPOCHREALTIME
         break
         ;;
+      *": listening on "*) fail "the server gives an address that this script does not know: ${LINE##*": listening on "}" ;;
     esac
     LINE=
   done
   [ -n "$PORT" ] && break
   LINE=$LINE$l  # a line still being written
   kill -0 $SERVER_PID 2>/dev/null || fail "the server ended before it was ready"
-  [ $((SECONDS - T0)) -lt "$LIMIT" ] || fail "the server was not ready after $LIMIT s"
+  [ $((SECONDS - T0)) -lt "$START" ] || fail "the server did not say where it listens within $START s"
   sleep 0.1
 done
 exec 4<&-

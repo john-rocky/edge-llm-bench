@@ -582,7 +582,8 @@ class Gate(unittest.TestCase):
 # ------------------------------------------------------------------ llama_two_pass.sh
 
 TOOLS = os.environ.get("TWO_PASS_PHONE_TOOLS")
-# answers as llama-server does, and like it takes a client that closed its sending side for one that left
+# answers as llama-server does, and like it takes a client that closed its sending side for one that left. It says that it is ready
+# in b13368's words, or in those that STAND_IN gives (PORT: its port, |: the line is written in pieces)
 SERVER = '''#!%s
 import json, os, select, signal, socket, sys, time
 mode = os.environ["STAND_IN"]
@@ -591,8 +592,14 @@ if mode == "no-start":
 signal.signal(signal.SIGTERM, signal.SIG_IGN if mode == "deaf" else lambda *a: sys.exit(0))
 s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(1)
 time.sleep(0.3)
+print("0.1 I a text in the model's file that has the words listening on in it", flush=True)
 if mode != "never-ready":
-    print("0.1 I srv: listening on http://127.0.0.1:%%d" %% s.getsockname()[1], flush=True)
+    port = str(s.getsockname()[1])
+    said = mode if mode.startswith("listening") else "listening on http://127.0.0.1:PORT"
+    said = said.replace("PO|RT", port[:2] + "|" + port[2:]).replace("PORT", port)
+    for part in f"0.2 I srv  server_on_li: {said}\\n".split("|"):
+        print(part, end="", flush=True)
+        if "|" in said: time.sleep(0.4)
 n = 0
 while True:
     c, _ = s.accept(); n += 1
@@ -659,6 +666,23 @@ class Script(unittest.TestCase):
         self.assertEqual(out.count("===TWO_PASS pass 1 word "), 1)
         self.assertAlmostEqual(launch["firstWordAt"] - passes[0]["startedAt"], 0.3, delta=0.15)
 
+    def test_a_server_is_found_by_either_name_it_gives_itself(self):
+        # b13368 says 127.0.0.1, b13642 says localhost where that name leads there. In pieces: read while it is being written
+        for said in ("listening on http://127.0.0.1:PORT", "listening on http://localhost:PORT", "listening on http://loc|alhost:PO|RT"):
+            with self.subTest(said):
+                code, out, (passes, launch) = self.finish(*self.start(said, limit=10))
+                self.assertEqual((code, launch["why"], len(passes), out.count("data: [DONE]")), (0, "ok", 2, 2), out)
+
+    def test_a_server_that_gives_another_address_is_told_at_once(self):
+        for where in ("http://0.0.0.0:40001", "http://[::1]:40001", "http://ip6-localhost:40001", "https://localhost:40001", "port 40001",
+                      "http://localhost", "http://localhost:"):
+            with self.subTest(where):
+                t0 = time.time()
+                code, _, (passes, launch) = self.finish(*self.start(f"listening on {where}", limit=50))
+                self.assertEqual((code, passes, launch["why"]),
+                                 (1, [], f"the server gives an address that this script does not know: {where}"))
+                self.assertLess(time.time() - t0, 25)
+
     def test_the_script_sleeps_through_both_passes(self):
         """It runs on the engine's own cores, where a loop without a pause takes the time of one of four threads."""
         folder, process = self.start("long", rest=1)
@@ -708,7 +732,7 @@ class Script(unittest.TestCase):
 
     def test_every_way_to_fail_says_why_and_leaves_nothing(self):
         for mode, limit, why in (("no-start", 20, "the server ended before it was ready"),
-                                 ("never-ready", 2, "the server was not ready after 2 s"),
+                                 ("never-ready", 2, "the server did not say where it listens within 2 s"),
                                  ("slow", 2, "pass 1 was not complete after 2 s"),
                                  ("die", 20, "the server ended in pass 2"),
                                  ("refuse", 20, "pass 1 was refused: HTTP/1.1 400 Bad Request")):
