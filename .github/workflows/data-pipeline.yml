@@ -382,6 +382,12 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the content of every model file of the lists is on record (no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/model_files_ahead.py check
+      - name: the daily step that fetches them (a made-up Hub in a temp folder; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_model_files_ahead.py
       - name: a row above the size limit this bench sets for a phone needs an exception, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_rows_too_large.py

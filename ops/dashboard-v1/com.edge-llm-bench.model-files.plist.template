@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd LaunchAgent for the daily step that has the lists' model files here before the night
+  (scripts/model_files_ahead.py; docs/dashboard-recurring-job-v1.md). Reserve a measurement-free
+  window before installing this template.
+
+  To render it, replace __REPO__ and __REPO_SH__ (the checkout's path, the second one quoted for the shell),
+  save it as ~/Library/LaunchAgents/com.edge-llm-bench.model-files.plist and load it with
+  launchctl bootstrap gui/$(id -u) <that file>.
+
+  ops/local-paths.json of the checkout must name "mac_timing_lock": without it the step fetches nothing,
+  because it could not see a measurement. It starts at 14:15 and ends a download that still runs at 17:45,
+  before the evening's sittings and sends.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.edge-llm-bench.model-files</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-lc</string>
+		<string>export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; cd __REPO_SH__ &amp;&amp; python3 scripts/model_files_ahead.py --until 17:45</string>
+	</array>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>14</integer>
+		<key>Minute</key>
+		<integer>15</integer>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>__REPO__/logs/dashboard-job/model-files.out</string>
+	<key>StandardErrorPath</key>
+	<string>__REPO__/logs/dashboard-job/model-files.err</string>
+	<key>RunAtLoad</key>
+	<false/>
+</dict>
+</plist>

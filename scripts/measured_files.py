@@ -271,9 +271,10 @@ def hub_name(name, revision=None):
     return m[1] + m[3] if m and (revision or "").startswith(m[2]) else name
 
 
-def find(repo, name, revision=None, sha256=None, size=None, hub=None):
+def find(repo, name, revision=None, sha256=None, size=None, hub=None, read_bytes=True):
     """Where this computer has the file `name` of `repo` that is measured -> Found.
 
+    With read_bytes=False the caller checks unnamed copies later, outside timing runs.
     Which content that is, first that applies: `sha256` (and `size`) of the caller; the content at `revision` (a commit,
     for a row that names one), under whatever commit it is here, or that commit's own snapshot when no list of ours has
     its content; the record's entry; with none of them, the snapshot the cache's own refs/main names (_unrecorded)."""
@@ -302,7 +303,7 @@ def find(repo, name, revision=None, sha256=None, size=None, hub=None):
         have = size_of(path)
         if have is None or want.get("bytes") not in (None, have):
             continue
-        if have > SMALL:
+        if not read_bytes or have > SMALL:
             return Found(UNREAD, path, None, want, "its name in the cache does not tell its sha256", path)
         if sha256_of(path) == want["sha256"]:
             return Found(HERE, path, want["sha256"], want, "", path)

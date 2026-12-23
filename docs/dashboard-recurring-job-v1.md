@@ -3220,3 +3220,65 @@ weekly list waits for a person.
 
 `python3 scripts/test_release_morning.py` drives both machines through weeks
 with a release on each weekday.
+
+## 24. Model files before a sitting
+
+`models/measured-files.json` records the SHA-256, byte count and source commit of
+each file. Keep the history when changing a file. Append a line with a later
+`since` and update `models/artifact-bytes.json`. A small file can also have a
+Git blob ID. The ONNX recipes and the tracked model list supply content for
+rows pinned to a commit.
+
+```bash
+python3 scripts/measured_files.py find litert-community/Qwen3-0.6B Qwen3-0.6B.litertlm
+python3 scripts/model_files_ahead.py check
+python3 scripts/model_files_ahead.py --dry-run
+```
+
+The plan, launcher and comparison use the same lookup. A copy at another
+commit counts if it has the measured content. A row without a known hash uses
+its pinned snapshot or the cache's `refs/main`. The Apple app loads the Hub's
+current branch. The prefetch in `scripts/weekly_mac/part.sh` prints
+`NOT THE RECORDED FILE` when it detects different content. Resolve that
+warning before comparing runs.
+
+The daily step covers the standing week and active temporary phone lists.
+It includes separate anchors and rungs. The iPhone, Windows and Linux fetch
+their own inputs. The host supplies its own runs, attached Android phones
+and Android lab runs. CI checks the lists against the record.
+
+### Before enabling the daily step
+
+- Reserve a window in the timing queue with no measurements. Polling alone
+  permits overlap until the next poll. Set `mac_timing_lock` in
+  `ops/local-paths.json` to the readable timing file described in §13.
+  The step waits for a quiet minute before transfers. A write between
+  polls restarts that wait. An interruption discards private scratch data
+  and a later attempt starts the file again.
+- Set `BENCH_PREFETCH_MIN_FREE` in bytes (default 50 GB). A higher volume
+  floor in `volume_floors_gb` also applies. Allow space for the remaining
+  files and an extra copy of the largest file, with room for other writers.
+  The step checks free space before and during a download. It cannot reserve
+  space against other processes.
+- Check that the cache supports hard links on the blob volume and symlinks
+  in snapshots. A download uses a private directory on the blob volume.
+  The step checks size and hash before publishing through exclusive links.
+  A conflicting path stays in place and needs inspection. Existing cache
+  hits are read and hashed during quiet time too.
+- The launchd template in `ops/dashboard-v1` is inactive until installed.
+  `--until` stops work at the local cutoff that day. Without it the default
+  window is four hours. The step also limits each download by file size.
+
+### Reading a firing
+
+Under `logs/dashboard-job`, `model-files-keep.tsv` lists the paths to retain
+for two weeks. `model-files-proposed.json` lists changes on the Hub for review.
+Proposals never change the record. After three failures the file waits for
+`--again` or a change of content or source commit. A pause or lack of space
+costs no attempt.
+
+The `model-files` line in `ledger.tsv` reports OK, BUSY or PERSON. BUSY
+covers a concurrent firing, interruption or unavailable service. PERSON
+includes unresolved files and incomplete comparisons. Repeated failures
+retain a nonzero exit even when the ledger gives only their count. Consult
+`model-files-state.json` for the reasons for exhausted tries.
