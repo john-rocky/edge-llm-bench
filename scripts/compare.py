@@ -821,7 +821,9 @@ def speed_problems(manifest, records):
         elif not ran[cell]:
             why = UNFINISHED
         elif cell in refused:
-            why = ("the engine ran another number of tokens than the benchmark asks for"
+            ended = {flag for row, _ in records if (row["runtime"], row["model_id"], row["task"]) == cell for flag in render_leaderboard.run_ended_flags(row)}
+            why = ("the system's Low Power Mode was on" if refused[cell].startswith("no number: every run") and ended == {"low-power-mode"} else
+                   "the engine ran another number of tokens than the benchmark asks for"
                    if refused[cell].startswith("no number: ran") else "its answers to the long text were not checked")
         else:
             why = compare_screen.NOT_COUNTED

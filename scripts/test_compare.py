@@ -960,8 +960,9 @@ class CompareTest(unittest.TestCase):
         for who, true, says, busy, low, named, words in (
                 ("litert-lm", 2, 1, (), (), 4, ()), ("litert-lm", 1.12, 1, ("Browser:5%", "WindowServer:20%"), (), 4, ()),
                 ("litert-lm", 1, 2, (), (), 0, (unfit,)), ("llama.cpp", 1, 1.5, (), (), 0, (unfit, " by the engine's clock, ")),
-                ("litert-lm", 2, 1, (), ("llama.cpp",), 0, ("low-power-mode",)), ("litert-lm", 2, 1, (), both, 0, ("low-power-mode",)),
-                ("litert-lm", 2, 1, (), ("litert-lm",), 0, ("low-power-mode",)),
+                ("litert-lm", 2, 1, (), ("llama.cpp",), 0, ("llama.cpp has no speed below: the system's Low Power Mode was on.",)),
+                ("litert-lm", 2, 1, (), both, 0, ("LiteRT-LM has no speed below: the system's Low Power Mode was on.",)),
+                ("litert-lm", 2, 1, (), ("litert-lm",), 0, ("LiteRT-LM has no speed below: the system's Low Power Mode was on.",)),
                 ("litert-lm", 2, 1, ("compiler:780%",), (), 0, ("other programs ran beside a launch (7.8 cores)",))):
             def record(runtime, model, task, i, _speed, revision=""):
                 out, mine = self.mac_record(runtime, model, task, i, 1, revision), runtime == who  # noqa: B023
