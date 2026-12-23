@@ -19,7 +19,7 @@ import render_leaderboard as judge
 from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
-from names import COLOURS, OTHER_COLOUR, device_name, version_key, version_name
+from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
@@ -1286,7 +1286,10 @@ def run_block(data, rt, line, older=False):
         facts.append(f"Program: build <code>{esc(p['build'])}</code>.")
     if p["cpu_library"]:
         facts.append(esc(f"The library that does the arithmetic on the CPU: {cpu_library.words(p['cpu_library'])}."))
-    facts += [esc(pass_words(text)) for text in dict.fromkeys(r.get("bench_pass") for r in p["rows"]) if text]
+    for text in dict.fromkeys(r.get("bench_pass") for r in p["rows"]):
+        if text:
+            of_it = [r.get("_means", ()) for r in p["rows"] if r.get("bench_pass") == text]
+            facts.append(esc(pass_words(text, [speed for speed in ("prefill", "decode") if all(speed in means for means in of_it)])))
     if S.cap_text(p):
         facts.append(esc(S.cap_text(p)))
     if p["status"] != "measured":
@@ -1386,6 +1389,12 @@ def _rows(data, head, found, first=""):
             f'<th>Runtime and task</th><th>{head}</th></tr></thead><tbody>{rows}</tbody></table></div>')
 
 
+def first_runs(rows):
+    """Whose first run after an install is left out: the programs with such a run in these records. The others' first runs count."""
+    whose = sorted({f"{runtime_of(r['platform'], r['runtime'])[0]} on {SYSTEMS.get(r['platform'], r['platform'].capitalize())}" for r in rows if r["first_ever"] == "True"})
+    return f" The first run of {listing(whose)} after an install is left out: the program writes its cache in it." if whose else ""
+
+
 def foot(data):
     folder = data["folder"]
     out = ["<footer>"]
@@ -1401,8 +1410,8 @@ def foot(data):
                    f"are not shown: {esc(', '.join(sorted(folder.other_tasks)))}.</p>")
     if data["lines"]:
         first = min(p["captured"] for line in data["lines"] for p in line["points"])
-        out.append(f"<p>{plural(len(folder.rows), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day. "
-                   "The first run after an install is left out.</p>")
+        out.append(f"<p>{plural(len(folder.rows), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day."
+                   f"{esc(first_runs(folder.rows))}</p>")
     out.append(f'<p>Made with <a href="{REPOSITORY}">edge-llm-bench</a>, <code>./bench page</code>, '
                f'{esc(day(datetime.date.today().isoformat()))}. <a href="{WORDS_PAGE}">What the numbers mean</a>.</p></footer>')
     return "\n".join(out)

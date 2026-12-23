@@ -5,6 +5,7 @@
 """
 import contextlib
 import datetime
+import glob
 import html
 import importlib.machinery
 import importlib.util
@@ -2672,8 +2673,51 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_repetition_of_a_programs_own_test_is_named(self):
         import words
-        self.assertIn("The prompt speed here is repetition 1 of 5, decode is repetition 2 of 5;", words.pass_words("prefill 1 of 5; decode 2 of 5 after 5 prompt passes"))
+        self.assertIn("The prompt speed here is repetition 1 of 5, decode is repetition 2 of 5.", words.pass_words("prefill 1 of 5; decode 2 of 5 after 5 prompt passes"))
         self.assertIn("read here: prompt speed 1 of 5; decode mean, no log.", words.pass_words("prefill 1 of 5; decode mean, no log"))
+
+    def test_the_record_holds_the_mean_only_where_it_does(self):
+        """Until 2026-12-23 a record of llama.cpp's own test held the mean of the repetitions; since then it holds the one that the page shows."""
+        import parsers
+        prompt, reply = [50.0, 60.0, 60.0, 60.0, 70.0], [24.0, 25.0, 30.0, 30.0, 31.0]      # the first and the second count; means 60 and 28
+        launches = [{"llamaBenchTests": [{"n_prompt": n, "n_gen": g, "avg_ts": sum(speeds) / 5, "samples_ts": speeds}]} for n, g, speeds in ((1024, 0, prompt), (0, 256, reply))]
+        said = "The prompt speed here is repetition 1 of 5, decode is repetition 2 of 5"
+        for run, decode, speed, words_of_it in (("0001", 28.0, 60.0, "; the two speeds in the record are the means of all of them."), ("0002", 25.0, 50.0, "."),
+                                                ("0003", 28.0, 50.0, "; decode in the record is the mean of all of them.")):
+            self.results.session(f"2026-12-{20 + int(run)}", [("llama.cpp", "b13500", decode, speed, {"spread": 0, "sampler": parsers.LLAMA_BENCH_SAMPLER, "launches": launches})], run=run)
+            page = self.page()
+            self.assertIn(said + words_of_it, page)
+            self.assertIn("<td>25.0", page)
+
+    def change_record(self, name, change):
+        """The one record whose file has this name, changed in place."""
+        path, = glob.glob(os.path.join(self.results.path, "raw", "*", "*", name))
+        with open(path) as fh:
+            record = json.load(fh)
+        change(record["conditions"])
+        with open(path, "w") as fh:
+            json.dump(record, fh)
+
+    def test_a_clock_held_down_is_counted_against_the_runs_that_count(self):
+        """Four runs, all under a lowered clock, and the first one is left out: three of three, not three of four."""
+        held = {"start_mhz": 2600.0, "protocolFlags": ["cpu-capped", "cpu-capped-at-start"], "cpusAllowedList": "0-5"}
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100, held)], run="0001", runs=4)
+        self.change_record("*_run1.json", lambda conditions: conditions.update(launchFirstEver=True))
+        page = self.page()
+        self.assertIn("3\u00a0runs counted of 4.", page)
+        self.assertIn("below its maximum from the start in 3 of 3 counted runs.", page)
+        self.change_record("*_run2.json", lambda conditions: conditions.update(protocolFlags=[], cpuMaxFreqMHz={"policy0": {"start": 3600.0, "min": 3600.0, "hw": 3600.0, "cpus": "0-5"}}))
+        self.assertIn("below its maximum from the start in 2 of 3 counted runs.", self.page())
+
+    def test_the_first_run_left_out_has_an_owner(self):
+        """Only LiteRT-LM writes a cache in its first run after an install; the first runs of llama.cpp count."""
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)], run="0001", runs=4)
+        self.assertNotIn("after an install", self.page())
+        self.change_record("*_litert-lm-gpu_run1.json", lambda conditions: conditions.update(launchFirstEver=True))
+        page = self.page()
+        self.assertIn("The first run of LiteRT-LM on Android after an install is left out: the program writes its cache in it.</p>", page)
+        self.assertIn("3\u00a0runs counted of 4.", page)
+        self.assertIn("4\u00a0runs counted of 4.", page)
 
     def test_the_subject_is_marked(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)], run="0001")

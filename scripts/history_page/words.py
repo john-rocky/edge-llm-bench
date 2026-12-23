@@ -194,14 +194,17 @@ def rule_sentences():
             "clock; there the phone has to be cool at every start.")
 
 
-def pass_words(text):
+def pass_words(text, means=()):
     """bench_pass of a record in a sentence: a program's own speed test repeats itself within one run, and one repetition
-    is the number (build_summary). The record itself holds the means, so a reader who opens it finds other values."""
+    is the number (build_summary). means: the speeds ("prefill", "decode") of which the record itself holds the mean, so that a
+    reader who opens it finds other values (records.means_held)."""
     found = dict(re.findall(r"(prefill|decode) (\d+ of \d+)", text))
     if len(found) < 2:
         return f"The program repeats its test within a run; read here: {text.replace('prefill', 'prompt speed')}."
+    other = "" if not means else "; the two speeds in the record are the means of all of them" if len(means) == 2 else (
+        f"; {'the prompt speed' if 'prefill' in means else 'decode'} in the record is the mean of all of them")
     return (f"The program repeats its test within a run. The prompt speed here is repetition {found['prefill']}, decode is repetition "
-            f"{found['decode']}; the two speeds in the record are the means of all of them.")
+            f"{found['decode']}{other}.")
 
 
 # ---------------------------------------------------------------- why two numbers have no order

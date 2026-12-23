@@ -121,6 +121,7 @@ def _runs(rows, regime, later=False):
         if one["n"] and (same or one["mem_peak"]):
             out.append({"decode_tps": decode if same else None, "prefill_tps": one["prefill"] if same else None,
                         "ttft_ms": one["ttft"] if same else None, "mem_peak_mb": one["mem_peak"], "record": row["_record"],
+                        "capped": bool(one["cpu_capped_counted_n"]),
                         "gpu": (row["gpu_mem_counter"], peak, gpu_inside(row))
                         if row.get("gpu_mem_counter") and (peak := judge.fnum(row["gpu_mem_peak_mb"])) is not None else None,
                         "time": row["timestamp"]})
@@ -525,7 +526,8 @@ def cap_text(point):
     count, drop, static = point["capped"]
     if not count:
         return ""
+    held = sum(run["capped"] for run in point["runs"])      # 0: only runs that gave no speed were held down
     how = f"up to {drop:.0f} % below its maximum" if drop is not None else "below its maximum"
     side = " The model ran on another processor; the CPU only feeds it." if point["arm"] in CPU_CAP_EXEMPT_ARMS else ""
     return (f"The phone held its CPU clock {how}" + (" from the start" if static else "")
-            + f" in {count} of {len(point['rows'])} runs.{side}")
+            + (f" in {held} of {len(point['runs'])} counted run{'s' * (len(point['runs']) != 1)}." if held else ".") + side)

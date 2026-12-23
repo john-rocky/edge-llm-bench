@@ -7,6 +7,7 @@ results/summary/device-runs.csv. Stdlib only, no network.
 import collections
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -73,7 +74,7 @@ def read(results):
             row.update(_details(folder, path, record, key))
             # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
             # a device lab and the whole reply stand in no column
-            row.update(source=path, source_record=key)
+            row.update(source=path, source_record=key, _means=means_held(row, record.get("metrics") or {}))
         except (AttributeError, TypeError, ValueError, LookupError) as error:
             folder.unusable.append((_rel(folder, path), f"its fields do not have the expected form ({error})"))
             continue
@@ -107,6 +108,18 @@ def read_json(path):
             return json.load(fh)
     except (OSError, ValueError):
         return None
+
+
+def means_held(row, metrics):
+    """The speeds of which a record holds the mean of the program's repetitions, while its row shows one of them: the records of
+    llama.cpp's own test until 2026-12-23. The later ones hold the repetition itself."""
+    held = []
+    for speed, name in (("prefill", "promptTokensPerSecond"), ("decode", "decodeTokensPerSecond")):
+        mean, shown = row[f"{speed}_tps_mean"], row[f"{speed}_tps"]
+        if metrics.get(name) and mean and shown and math.isclose(metrics[name], float(mean), rel_tol=1e-4) \
+                and not math.isclose(float(mean), float(shown), rel_tol=1e-4):
+            held.append(speed)
+    return tuple(held)
 
 
 def _details(folder, path, record, key):
