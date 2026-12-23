@@ -180,7 +180,5 @@ Stored numbers known to read wrong until they are measured again:
 beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:
 the programs at 20 % of a core or more). Empty: not on record, which is not zero.
 
-Release-regression diffing over this layer: `scripts/regression_diff.py`
-(quality joins on tag; device cells join on device/runtime/model/task/cold-warm
-with budget-mode-rule/spread-rule/cross-session guardrails). The capture+diff loop is
-`./reproduce <platform> <table> --regress` (continuous-bench condition 3).
+What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K
+scores (joined on tag).
