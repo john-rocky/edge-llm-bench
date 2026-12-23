@@ -54,7 +54,7 @@ def in_words(metric, step, engine):
         return said("no change")
     same = same_version(step["prev_engine"], engine)
     than = f"than in its run of {day(step['prev']['captured'], short=True)}" if same and step.get("prev") else f"than with {version_name(step['prev_engine'])}"
-    beside = step.get("beside") or same
+    beside = step.get("beside")
     worse = verdict == "slower"
     word = (("more memory" if worse else "less memory") if metric == "mem_peak_mb" else
             (("slower" if beside else "lower") if worse else "faster" if beside else "higher"))

@@ -2172,13 +2172,13 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(self.told(), "")
 
     def test_a_fall_of_the_same_version_is_told(self):
-        """Half the prompt speed and no new version: told in the first run as not decided yet, and as slower in the second."""
+        """Half the prompt speed and no new version: told in the first run as not decided yet, and as lower in the second."""
         self.settings(devices=["m1q-36"])
         self.write_list([f"{row} turns=a".replace("runs=1", "runs=4") for row in (LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny"))])
         self.week()
         self.fake.litert("v0.21.0", 200.5, 31.75)
         for said in ("", r"Not decided yet: 50 % lower in one session; the next session is \d+ \w+ \d{4}\. LiteRT-LM v0\.21\.0 prompt speed with .* read 200 tokens per "
-                         r"second, the run before \(\d+ \w+\) 401\.", r"(?m)^Slower: LiteRT-LM v0\.21\.0 prompt speed with .* 50 % slower with the same version in 2 runs in a row\."):
+                         r"second, the run before \(\d+ \w+\) 401\.", r"(?m)^Lower: LiteRT-LM v0\.21\.0 prompt speed with .* 50 % lower with the same version in 2 runs in a row\."):
             told = self.told()
             self.assertRegex(told, said) if said else self.assertEqual(told, "")
             self.fake.ahead += 7 * DAY

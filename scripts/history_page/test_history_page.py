@@ -721,9 +721,9 @@ class HistoryPage(unittest.TestCase):
                          (False, True, True, "lower", "one version, run after run", "v0.21.0", "v0.21.0"))
         self.assertIn("<h3>Not decided yet, a second night is missing: 1</h3>", self.page())
         text, changes = self.again(201)
-        self.assertTrue(text.startswith("Slower: LiteRT-LM v0.21.0 prompt speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 400 on 8 Oct, 201 tokens per second now, "
-                                        "50 % slower with the same version in 2 runs in a row.\nLiteRT-LM v0.21.0 on "), text)
-        self.assertEqual([(c["direction"], c["times"], c["before"]["value"], c["now"]["value"]) for c in changes["cells"]], [("slower", 2, 400, 201)])
+        self.assertTrue(text.startswith("Lower: LiteRT-LM v0.21.0 prompt speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 400 on 8 Oct, 201 tokens per second now, "
+                                        "50 % lower with the same version in 2 runs in a row.\nLiteRT-LM v0.21.0 on "), text)
+        self.assertEqual([(c["direction"], c["times"], c["before"]["value"], c["now"]["value"]) for c in changes["cells"]], [("lower", 2, 400, 201)])
         self.assertEqual((changes["tell"], changes["open"]), (False, []))
         page = self.page()
         self.assertIn("<h3>Slower than before with the same version: 1</h3>", page)
@@ -732,8 +732,8 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("by this much. Same version: its own number of that day.", page)
         text, changes = self.again(200)
         self.assertEqual((changes["cells"], changes["open"], changes["tell"], len(text.splitlines())), ([], [], False, 1), "an alarm once")
-        self.assertIn(" 29 October 2026: nothing new (2 comparisons with earlier runs of the same version). Still slower: LiteRT-LM v0.21.0 prompt "
-                      "speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 400 on 8 Oct, 200 tokens per second now, 50 % slower with the same version in 3 runs in a row.", text)
+        self.assertIn(" 29 October 2026: nothing new (2 comparisons with earlier runs of the same version). Still lower: LiteRT-LM v0.21.0 prompt "
+                      "speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 400 on 8 Oct, 200 tokens per second now, 50 % lower with the same version in 3 runs in a row.", text)
 
     def test_a_week_beside_other_programs_is_not_called_slower_than_a_quiet_one(self):
         """Nor the other way round: of the two weeks only one had the load."""
@@ -753,8 +753,8 @@ class HistoryPage(unittest.TestCase):
         """Both weeks had it, so it moves neither against the other: the fall is called, and the load is named with it."""
         for prompt, cores in ((400, 3.0), (400, 2.6), (200, 2.8), (200, 2.7)):
             text, changes = self.again(prompt, busyCoresBeforeLaunch=cores)
-        self.assertEqual([c["direction"] for c in changes["cells"]], ["slower"], text)
-        self.assertRegex(text, r"50 % slower with the same version in 2 runs in a row \(other programs kept up to [23]\.\d processor cores busy meanwhile\)\.")
+        self.assertEqual([c["direction"] for c in changes["cells"]], ["lower"], text)
+        self.assertRegex(text, r"50 % lower with the same version in 2 runs in a row \(other programs kept up to [23]\.\d processor cores busy meanwhile\)\.")
         page = self.page()
         self.assertEqual(page.count("<small>beside other programs: 2.7 cores busy</small>"), 4)     # both speeds, the wide table, the narrow one
         self.assertIn("Other programs kept up to 2.7 processor cores busy beside these runs.", page)
@@ -1476,7 +1476,7 @@ class HistoryPage(unittest.TestCase):
                                          ("2026-12-23", ours("v1.4.0", 65)), ("2026-12-24", ours("v1.4.0", 66)))):
             self.results.session(day, [side, self.theirs], run=f"000{n}")
         text, changes = self.digest()
-        self.assertTrue(text.startswith("Slower: LiteRT-LM v1.4.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 101 on 10 Dec, 66.0 tokens per second now"), text)
+        self.assertTrue(text.startswith("Lower: LiteRT-LM v1.4.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 101 on 10 Dec, 66.0 tokens per second now"), text)
         self.assertNotIn("could be compared", text)
         self.assertEqual(len(changes["cells"]), 1)
         self.assertIn("35\xa0% slower", self.page().split('<section id="changed">')[1])
@@ -1797,11 +1797,11 @@ class HistoryPage(unittest.TestCase):
         """As a new one: told, and confirmed by the session after it."""
         for speeds, want in (((60.0, 100.0, 60.0, 60.0, 60.0, 100.0, 100.0), ["Slower (told)", "Not confirmed (told)", "Slower (told)", "Confirmed (told)", "Still slower", "No longer slower (told)", ""]),
                              # with a level week between, the version fell below its own earlier runs
-                             ((60.0, 100.0, 100.0, 60.0, 60.0), ["Slower (told)", "Not confirmed (told)", "", "Not decided yet (told)", "Slower (told)"])):
+                             ((60.0, 100.0, 100.0, 60.0, 60.0), ["Slower (told)", "Not confirmed (told)", "", "Not decided yet (told)", "Lower (told)"])):
             self.results, self.week, got = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0, []
             for speed in speeds:
                 text, changes = self.weeks_of_two((speed,))
-                got.append(next((words for words in ("Not confirmed", "No longer slower", "Confirmed", "Not decided yet", "Slower", "Still slower") if words in text), "")
+                got.append(next((words for words in ("Not confirmed", "No longer slower", "Confirmed", "Not decided yet", "Slower", "Lower", "Still slower") if words in text), "")
                            + (" (told)" if changes["changed"] or changes["tell"] else ""))
             self.assertEqual(got, want)
 
@@ -1828,13 +1828,13 @@ class HistoryPage(unittest.TestCase):
         """However the older version was measured, and with one level week between the two falls. A speed that only stays low, or comes
         half way back, is told and confirmed once."""
         level = [("v1.4.0", 100.0 + n % 3) for n in range(6)]
-        first, told, sure = "Slower*", "Not decided yet*+", "Slower*+"
+        first, told, sure = "Slower*", "Not decided yet*+", "Lower*+"
         for name, how, again, stays, half in (
-                ("beside it every week", {"beside": 9}, [first, "Not confirmed*", sure, "Confirmed*", "No longer*"], [first, "Confirmed*", "Still"], None),
+                ("beside it every week", {"beside": 9}, [first, "Not confirmed*", "Slower*+", "Confirmed*", "No longer*"], [first, "Confirmed*", "Still"], None),
                 ("beside it in two weeks", {"beside": 2}, [first, "Not confirmed*", told, sure, "No longer*"], [first, "Confirmed*", "When last measured"], None),
                 ("on days before it", {"before": level}, ["Lower*", "Not confirmed*", told, sure, "No longer*"], ["Lower*", "Still", "Still"], None),
                 ("never, two weeks of its own before", {"before": [("v1.5.0", 100.0), ("v1.5.0", 101.0)]},
-                 ["Not decided yet*", "Not confirmed*", told, sure, "No longer*"], ["Not decided yet*", first, "Still"], None)):
+                 ["Not decided yet*", "Not confirmed*", told, sure, "No longer*"], ["Not decided yet*", "Lower*", "Still"], None)):
             with self.subTest(name):
                 self.assertEqual(self.course((60.0, 100.0, 60.0, 60.5, 100.0), **how), again)
                 self.assertEqual(self.course((60.0, 60.5, 60.0), **how), stays)
@@ -1957,12 +1957,12 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("Not confirmed: the 40 % fall of 9 Dec did not come back.", self.weeks_of_two((100.0,))[0])
         for day, said in (("2026-12-23", "Not decided yet: 40 % lower in one session; no session is planned. LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy "
                                          "S26 (cloud), GPU read 60.0 tokens per second, the run before (16 Dec) 100. It had recovered on 16 Dec."),
-                          ("2026-12-30", "Slower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
-                                         "per second now, 40 % slower with the same version in 2 runs in a row. It had recovered on 16 Dec."),
-                          ("2027-01-06", "Still slower: ")):
+                          ("2026-12-30", "Lower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
+                                         "per second now, 40 % lower with the same version in 2 runs in a row. It had recovered on 16 Dec."),
+                          ("2027-01-06", "Still lower: ")):
             self.results.session(day, [("litert-lm-gpu", "v1.5.0", 60, 1000)], run=f"{day[5:7]}{day[8:]}".replace("0106", "1306"))
             text, changes = self.digest()
-            self.assertEqual((changes["changed"], changes["tell"]), (said.startswith("Slower"), said.startswith("Not decided yet")), text)
+            self.assertEqual((changes["changed"], changes["tell"]), (said.startswith("Lower"), said.startswith("Not decided yet")), text)
             self.assertIn(said, text)
 
     def test_one_high_session_at_the_start_is_no_fall_of_the_later_ones(self):
@@ -1975,8 +1975,8 @@ class HistoryPage(unittest.TestCase):
 
     def test_a_same_version_that_was_called_slower_and_is_back(self):
         self.again(400, 200, 200)
-        self.assertIn("No longer slower: LiteRT-LM v0.21.0 prompt speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU read 401 tokens per second; on 22 Oct it was "
-                      "50 % slower.", self.again(401)[0])
+        self.assertIn("No longer lower: LiteRT-LM v0.21.0 prompt speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU read 401 tokens per second; on 22 Oct it was "
+                      "50 % lower.", self.again(401)[0])
 
     def test_a_higher_number_that_does_not_hold_is_taken_back(self):
         """Two versions of different days: what an earlier run called higher reads as before in this one."""
@@ -2942,7 +2942,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(weeks(*days), ([("on different days", "lower")], False, []))
         self.assertEqual(weeks(*days, **unknown), ([], False, [words]))
         after = [("v1.4.0", 300), ("v1.4.0", 200)]
-        self.assertEqual((weeks(*after)[:2], weeks(*after, after[-1])[:2]), (([], True), ([("one version, run after run", "slower")], False)))
+        self.assertEqual((weeks(*after)[:2], weeks(*after, after[-1])[:2]), (([], True), ([("one version, run after run", "lower")], False)))
         self.assertEqual((weeks(*after, **unknown), weeks(*after, after[-1], **unknown)), (([], False, [words]), ([], False, [words])))
 
     def test_between_two_days_a_first_answer_decides_nothing(self):

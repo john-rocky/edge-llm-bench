@@ -1,6 +1,7 @@
 """The short text for a chat (at most five lines) and changes.json, the same content for a program.
 
-Only changed.py says "slower" or "faster" of two versions. Every other number is "lower" or "higher", with what is missing."""
+Only changed.py says "slower" or "faster", of two versions that ran side by side. Every other number is "lower" or "higher", also one
+that fell from run to run with the same version, with what is missing."""
 import collections
 
 import cpu_library
@@ -395,7 +396,7 @@ def change_line(data, items, word):
     if not items:
         return ""
     c = max(items, key=lambda c: weight(data, c))
-    kinds = {"worse": ("Slower" if c["beside"] or c["same"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
+    kinds = {"worse": ("Slower" if c["beside"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
     more = others(items, [c])
     days_ = numbers([x for x in more if not x["beside"] and not x["same"]]) if c["beside"] or c["same"] else 0
     return (f"{kinds[word][c['metric'] == 'mem_peak_mb']}: {change_sentence(data, c, fell_again(c))}"
@@ -448,7 +449,7 @@ def change_sentence(data, c, then_=""):
     where = _row_where(data, row, label)
     before, now = number(metric, c["prev_value"]), number(metric, c["value"])
     if c["same"] and c["verdict"] in CALLED:
-        what = change_words(metric, c["prev_value"], c["value"])
+        what = change_words(metric, c["prev_value"], c["value"], beside=False)
         return (f"{c['runtime']}{'' if own else ' ' + new} {name.lower()} {where}: {before} on {day(c['prev']['captured'], short=True)}, {now} {unit} "
                 f"now, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row{load_words(c['prev'], c['point'])}.{then_}")
     if not sure:
@@ -548,7 +549,7 @@ def was_words(c):
         if holds_first(c):
             return f"{fall} is confirmed for the first answer after the start only"
         return f"of {fall} {abs(now):.0f} % is left" if (now > 0) == (pct > 0) and round(abs(now)) else f"{fall} did not come back"
-    said = change_words(c["metric"], c["back"]["prev_value"], c["back"]["value"], beside=(c["beside"] or c["same"]) and c["back"]["called"])
+    said = change_words(c["metric"], c["back"]["prev_value"], c["back"]["value"], beside=c["beside"] and c["back"]["called"])
     where = f" in {ANSWERS[c['back']['answer']]}" if c["back"]["answer"] and c["back"]["answer"] != c["answer"] else ""
     return f"on {day(c['back']['day'], short=True)} it {'needed' if c['metric'] == 'mem_peak_mb' else 'was'} {said}{where}"
 
@@ -563,7 +564,7 @@ def back_line(data):
                                  abs(natural_change(c["back"]["prev_value"], c["back"]["value"]))))
     name, unit, row, own = speed_name(c), METRIC[c["metric"]][1], c["row"], c["line"]["own"]
     new = "the own build" if own else version_name(c["point"]["engine"])
-    up, called = c["back"]["value"] > c["back"]["prev_value"], (c["beside"] or c["same"]) and c["back"]["called"]
+    up, called = c["back"]["value"] > c["back"]["prev_value"], c["beside"] and c["back"]["called"]
     head = ("more memory" if up else "less memory") if c["metric"] == "mem_peak_mb" else ("faster" if up else "slower") if called else "higher" if up else "lower"
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
     before, now = number(c["metric"], c["prev_value"]), number(c["metric"], c["value"])
@@ -628,7 +629,7 @@ def _still_line(data, items, short):
     if short:
         return f"Still worse, as an earlier run said: {plural(numbers(items), 'number')} ({by_runtime(data, items)})."
     c = _largest(data, items)
-    head, more = "more memory" if c["metric"] == "mem_peak_mb" else "slower" if c["beside"] or c["same"] else "lower", others(items, [c])
+    head, more = "more memory" if c["metric"] == "mem_peak_mb" else "slower" if c["beside"] else "lower", others(items, [c])
     return (f"Still {head}: {change_sentence(data, c)}"
             + (f" {plural(numbers(more), 'more number')} {'is' if numbers(more) == 1 else 'are'} still worse ({by_runtime(data, more)})." if more else ""))
 
@@ -954,7 +955,7 @@ def _cell(data, c):
                 "sitting": point["sitting"], "runs": runs, **({"file": point["file"], "sha256": point["of"]} if "of" in point else {})}
     apart = "on different days" if c["prev"]["captured"] != c["point"]["captured"] else "on one day, not side by side"
     words = ("more memory", "less memory") if c["metric"] == "mem_peak_mb" else (
-        ("slower", "faster") if (c["beside"] or c["same"]) and c["verdict"] in CALLED else ("lower", "higher"))
+        ("slower", "faster") if c["beside"] and c["verdict"] in CALLED else ("lower", "higher"))
     return {**_where(data, c["row"]), "runtime": c["runtime"], "metric": c["metric"], "direction": words[c["pct"] > 0],
             "worse": c["worse"], "before": side(c["prev"], c["runs"][0]), "now": side(c["point"], c["runs"][1]),
             "change_pct": round((c["value"] / c["prev_value"] - 1) * 100, 1),
