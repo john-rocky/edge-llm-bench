@@ -104,6 +104,7 @@ from build_summary import cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT  # noqa: E402
 from session_check import load_records, parse_time, read_session, short  # noqa: E402
 import switches  # noqa: E402
+from running_script import script_words  # noqa: E402
 
 CHECKER = os.path.join(ROOT, "scripts", "session_check.py")
 SWITCH_REL = "ops/autopilot/switch.json"
@@ -1526,37 +1527,24 @@ def recover_page(repo, sha, require_divergent=False):
 DRIVER_SCRIPTS = ("dashboard_job.py", "autopilot.py", "bench_matrix_mac.sh", "bench_matrix_iphone.sh",
                   "run_campaign.py", "run_cell.py", "run_profile.py", "run_ddp.py")
 DRIVER_BENCH = ("matrix", "dashboard-job", "autopilot", "profile", "regress")
-INTERPRETER = re.compile(r"^(?:python[0-9.]*|Python|bash|sh|zsh|env)$")
 
 
 def driver_script(args):
     """The script of a process that is a sitting or a campaign driver, read from its argv text (ps
-    args): its program, or the first operand behind its interpreters and their flags (and env's
-    assignments), when that is one of DRIVER_SCRIPTS or `bench` followed by one of DRIVER_BENCH; else
-    None. A process whose program is anything else is none, whatever its arguments name (an agent
-    CLI whose prompt names dashboard_job.py; a gtimeout or a shell -c, whose child has its own line)."""
-    toks = args.split()
-    i = 0
-    while i < len(toks) and INTERPRETER.match(os.path.basename(toks[i])):
-        i += 1
-        while i < len(toks) and (toks[i].startswith("-") or "=" in toks[i]):
-            i += 1
-    if i >= len(toks):
-        return None
-    base = os.path.basename(toks[i])
+    args): the script it runs (running_script.script_words, the job's rule too), when that is one of
+    DRIVER_SCRIPTS or `bench` followed by one of DRIVER_BENCH; else None."""
+    script, *rest = script_words(args) or [""]
     # a dry run measures nothing and writes no campaign: it is no sitting to keep main still for (2026-12-21 09:42:
     # a stacker's `dashboard_job.py m4max --dry-run` held the fast-forward, and the post's push was refused)
-    if "--dry-run" in toks[i + 1:]:
+    if "--dry-run" in rest:
         return None
-    if base in DRIVER_SCRIPTS or (base == "bench" and i + 1 < len(toks) and toks[i + 1] in DRIVER_BENCH):
-        return toks[i]
-    return None
+    base = os.path.basename(script)
+    return script if base in DRIVER_SCRIPTS or (base == "bench" and rest and rest[0] in DRIVER_BENCH) else None
 
 
 def is_post(args):
     """Whether a process (its argv text) is a post: `python3 …/dashboard_post.py …`."""
-    toks = args.split()
-    return len(toks) > 1 and bool(INTERPRETER.match(os.path.basename(toks[0]))) and os.path.basename(toks[1]) == "dashboard_post.py"
+    return os.path.basename((script_words(args) or [""])[0]) == "dashboard_post.py"
 
 
 def process_cwd(pid):

@@ -588,20 +588,70 @@ def main():
 
     entry_catalog_test(dj, tmp)
 
-    # the busy check reads a process, not text that names one: a shell given its program with -c, or an agent
-    # wrapper, whose argv names the capture script is not a capture (2026-12-21 06:53: five Mac sittings BUSY)
-    fake_l = ("101 /bin/zsh -c source x; bash pc_run.sh dir -- 'read scripts/bench_matrix_mac.sh'\n"
-              "102 /bin/bash /x/pc_run.sh dir -- prompt naming bench_matrix_mac.sh\n"
-              "103 /bin/bash /x/scripts/bench_matrix_mac.sh run m.cells\n"
-              "104 /usr/local/bin/codex exec prompt naming bench_matrix_mac.sh\n")
+    # the busy check reads the script a process runs, not text that names one: a shell given its program with -c, a
+    # wrapper, an ssh client, an editor
+    ps_text = """  101 /bin/zsh -c source x; bash wrapper.sh dir -- 'read scripts/bench_matrix_mac.sh'
+  102 /bin/bash /x/wrapper.sh dir -- text naming bench_matrix_mac.sh
+  103 /bin/bash /x/scripts/bench_matrix_mac.sh run m.cells
+  104 /usr/local/bin/tool new text naming bench_matrix_mac.sh, yardstick run and scripts/ortgenai_mac.py
+  105 bash -eo pipefail /x/scripts/bench_matrix_mac.sh run m.cells
+  106 ssh build-host cd /x && python3 edit_run_cell.py tree/android/bench/run_cell.py
+  107 ssh build-host cat > /x/android/bench/run_cell.py
+  108 python3 edit_run_cell.py tree/android/bench/run_cell.py
+  109 vim android/bench/run_cell.py
+  110 grep -n serial android/bench/run_cell.py android/bench/run_campaign.py
+  111 scp android/bench/run_cell.py build-host:/x/
+  112 /x/Python.app/Contents/MacOS/Python /x/android/bench/run_cell.py --serial A --model m
+  113 python3 -X dev android/bench/run_cell.py --serial A
+  114 python3 -uW ignore -Xutf8 -B android/bench/run_campaign.py m.cells
+  115 python3 -m pytest android/bench/run_cell.py
+  116 python3 -c import time; time.sleep(9) android/bench/run_cell.py
+  117 python3 - android/bench/run_cell.py
+  118 env -u HOME BENCH_ANDROID_SERIAL=A python3 android/bench/run_campaign.py m.cells
+  119 gtimeout 600 /x/Release/yardstick run --runtime mlx-swift
+  120 /x/Release/yardstick run --runtime mlx-swift
+  121 /x/Release/yardstick version
+  122 /x/venv/bin/python /x/scripts/ortgenai_mac.py --output o.jsonl
+  123 python3 scripts/test_ortgenai_mac.py
+  124 bash scripts/bench_matrix_iphone.sh run m.cells
+  125 /x/venv/bin/python -X dev -m ortgenai_mac scripts/ortgenai_mac.py
+"""
     real_sh = dj.sh
-    dj.sh = lambda cmd, **kw: (0, fake_l if "-fl" in cmd else "101\n102\n103\n104\n")
+    dj.sh = lambda cmd, **kw: (0, ps_text) if cmd[0] == "ps" else (1, "")
     try:
-        seen = [ln.split()[0] for ln in REAL_PGREP("bench_matrix_mac.sh")]
+        for name, want in (("bench_matrix_mac.sh", ["103", "105"]), ("run_campaign.py|run_cell.py", ["112", "113", "114", "118"]),
+                           ("yardstick run", ["120"]), ("scripts/ortgenai_mac.py", ["122"]), ("bench_matrix_iphone.sh", ["124"])):
+            seen = REAL_PGREP(name)
+            ok([ln.split()[0] for ln in seen] == want and all("\n  " + ln + "\n" in "\n" + ps_text for ln in seen),
+               f"busy check: {name}: only the processes that run it count ({[ln.split()[0] for ln in seen]})")
+        dj.sh = lambda cmd, **kw: (1, "")
+        try:
+            got = REAL_PGREP("run_cell.py")
+        except dj.Busy as e:
+            got = f"busy: {e}"
+        ok(str(got).startswith("busy: the process list could not be read"), f"busy check: no process list: busy ({got})")
     finally:
         dj.sh = real_sh
-    ok(seen == ["103"], f"busy check: only the running capture script counts, not a -c shell, a pc_run wrapper or "
-                        f"an agent whose text names it ({seen})")
+    # and on this computer's own list: a driver started as the bench starts it, and a process that only names one
+    probe = os.path.join(tmp, "probe", "run_cell.py")
+    os.makedirs(os.path.dirname(probe))
+    with open(probe, "w") as fh:
+        fh.write("import time\ntime.sleep(60)\n")
+    procs = [subprocess.Popen(cmd) for cmd in ([sys.executable, probe, "--serial", "A"], [sys.executable, "-X", "dev", probe],
+                                               [sys.executable, "-c", "import time; time.sleep(60)", probe])]
+    try:
+        end = time.monotonic() + 20
+        while True:         # a child is this test's own copy until its program starts
+            seen = {ln.split()[0] for ln in REAL_PGREP("run_campaign.py|run_cell.py")}
+            if {str(p.pid) for p in procs[:2]} <= seen or time.monotonic() > end:
+                break
+            time.sleep(0.1)
+        ok([str(p.pid) in seen for p in procs] == [True, True, False],
+           "busy check, on the real process list: run_cell.py counts, with a flag that takes a value too; a process that names it does not")
+    finally:
+        for p in procs:
+            p.kill()
+            p.wait()
 
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
     # its held lock inside the temp dir, never under logs/dashboard-job
@@ -1466,36 +1516,29 @@ def main():
     finally:
         child.kill(); plain.kill(); child.wait(); plain.wait()
     ok(dj.driver_serial(child.pid) is None, "driver_serial of a process that is gone: None")
-    # pgrep(): one record per matched pid; a multi-line prompt argument whose later
-    # line starts with a number is not a process ("3 asset ..." is not pid 3)
-    real_sh = dj.sh
-    fake_fl = ("82049 /Users/USER/.local/bin/claude --session-id x --dangerously-skip-permissions run text\n"
-               "## stop\n3 asset lines, bench matrix smoke / run_campaign.py named here\n"
-               "91288 python3 android/bench/run_campaign.py matrices/x.cells\n")
-    dj.sh = lambda cmd, **kw: ((0, fake_fl) if cmd[:2] == ["pgrep", "-fl"] else (0, "82049\n91288\n")
-                               if cmd[:2] == ["pgrep", "-f"] else real_sh(cmd, **kw))
-    try:
-        got = REAL_PGREP("run_campaign.py")
-        ok(got == ["91288 python3 android/bench/run_campaign.py matrices/x.cells"],
-           f"pgrep: the agent CLI's prompt lines are not drivers, even one that starts with a number ({got})")
-    finally:
-        dj.sh = real_sh
     real_driver_serial = dj.driver_serial
     drv = "91288 python3 android/bench/run_campaign.py matrices/x.cells"
+    ssh_line = "91288 ssh build-host cd /x && python3 edit_run_cell.py tree/android/bench/run_cell.py"
+    fake_pgrep, real_sh = dj.pgrep, dj.sh
     for line, env_serial, busy, what in [
             (drv, "OTHER-PHONE", False, "the job's own campaign driver on another phone"),
             (drv, "FAKE-S", True, "a campaign driver on this phone"),
             (drv, None, True, "a campaign driver that names no phone"),
             ("91288 python3 android/bench/run_cell.py --serial OTHER-PHONE x", "FAKE-S", False,
              "run_cell.py on another phone (argv wins)"),
-            ("91288 python3 android/bench/run_cell.py --serial FAKE-S x", None, True, "run_cell.py on this phone")]:
-        dj.pgrep = lambda pattern, _l=(line,): list(_l)
+            ("91288 python3 android/bench/run_cell.py --serial FAKE-S x", None, True, "run_cell.py on this phone"),
+            ("91288 python3 -X dev android/bench/run_cell.py --serial FAKE-S x", None, True, "run_cell.py on this phone, python3 -X dev"),
+            (ssh_line, None, False, "an ssh client whose remote command names run_cell.py (2026-12-23)"),
+            (ssh_line + " --serial FAKE-S", "FAKE-S", False, "the same with this phone's serial in its text")]:
+        dj.pgrep = REAL_PGREP
+        dj.sh = lambda cmd, _l=line, **kw: (0, _l + "\n") if cmd == ["ps", "-Awwo", "pid=,args="] else real_sh(cmd, **kw)
         dj.driver_serial = lambda pid, _s=env_serial: _s if pid == 91288 else None
         try:
             dj.preflight_android(s26, True, [half])
             ok(not busy, f"host driver, {what}: the phone is not busy")
         except dj.Busy as e:
-            ok(busy, f"host driver, {what}: busy ({e})")
+            ok(busy and "host driver running: 91288 " in str(e), f"host driver, {what}: busy ({e})")
+    dj.pgrep, dj.sh = fake_pgrep, real_sh
     dj.driver_serial = real_driver_serial
 
     print("--- a phone of another model than its entry: stopped before anything runs on it")

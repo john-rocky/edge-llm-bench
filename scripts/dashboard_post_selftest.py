@@ -434,9 +434,17 @@ def ff_cases(tmp):
             ("gtimeout --kill-after=60 3600 /x/bench matrix m.cells", None),
             ("python3 /x/scripts/dashboard_post_selftest.py", None),
             ("/x/Python.app/Contents/MacOS/Python scripts/dashboard_job.py m4max --dry-run --no-retake", None),
-            ("python3 ./bench matrix m.cells --platform mac --dry-run", None)):
+            ("python3 ./bench matrix m.cells --platform mac --dry-run", None),
+            ("python3 -X dev scripts/dashboard_job.py s26", "scripts/dashboard_job.py"),
+            ("bash -eo pipefail scripts/bench_matrix_mac.sh run m.cells", "scripts/bench_matrix_mac.sh"),
+            ("ssh build-host cd /x && python3 edit_run_cell.py tree/android/bench/run_cell.py", None),
+            ("python3 -c pass scripts/dashboard_job.py", None),
+            ("", None)):
         got = dp.driver_script(args)
         ok(got == want, f"driver_script({args[:70]}…) = {got}")
+    posts = [dp.is_post(a) for a in ("python3 /x/scripts/dashboard_post.py d", "python3 -X dev scripts/dashboard_post.py d", "vim scripts/dashboard_post.py",
+                                     "python3 scripts/dashboard_post_selftest.py", "ssh build-host python3 scripts/dashboard_post.py d", "")]
+    ok(posts == [True, True, False, False, False, False], f"is_post: only a process that runs dashboard_post.py ({posts})")
 
     print("--- (ix) a: origin/main 2 commits ahead, the disk summary the sitting's rebuild: fast-forward, commit, push")
     b, r, w, raw = repo("ff-a")

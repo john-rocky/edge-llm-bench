@@ -166,6 +166,7 @@ import regression_watch  # noqa: E402
 import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
+import running_script  # noqa: E402
 from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
@@ -346,34 +347,20 @@ def read_hold(path):
 
 
 def pgrep(pattern):
-    """Live processes whose command line matches pattern. A line that does not
-    start with a pid is the continuation of a multi-line argv and is skipped;
-    so is the agent CLI itself (its argv carries the prompt text, and a prompt
-    that names run_cell.py is not run_cell.py running)."""
-    rc, out = sh(["pgrep", "-fl", pattern])
-    rc2, ids = sh(["pgrep", "-f", pattern])
-    # the pids pgrep matched: a record of the -fl output starts with one of them, once; any other
-    # line that starts with a number is argv text (a prompt argument
-    # with a line "3 asset ..." is not pid 3's command)
-    pids = {p for p in ids.split() if p.isdigit()}
+    """The live processes that run one of these scripts ("run_campaign.py|run_cell.py"; "yardstick run" = the program and
+    its first word), a line each: the pid and the argv text. Only the script a process runs counts (running_script.runs),
+    never a name elsewhere in its line. An ssh client whose remote command names
+    run_cell.py is no driver, nor is a shell that has the name in its -c text. `ps` and not `pgrep -fl`, which prints no
+    argv on Linux; `ps` writes one line a process."""
+    rc, out = sh(["ps", "-Awwo", "pid=,args="])
+    if rc != 0 or not out.strip():
+        raise Busy("the process list could not be read (ps): a running driver cannot be ruled out")
     mine = {os.getpid(), os.getppid()}
     lines = []
     for ln in out.splitlines():
-        parts = ln.split(None, 2)
-        if len(parts) < 2 or not parts[0].isdigit() or parts[0] not in pids:
-            continue
-        pids.discard(parts[0])
-        if int(parts[0]) in mine or "dashboard_job.py" in ln:
-            continue
-        if os.path.basename(parts[1]) in ("claude", "codex"):
-            continue
-        # an agent CLI's wrapper whose prompt argument names the pattern is not the capture
-        # A shell given its program with -c is a wrapper whose text names the pattern, never the capture: the
-        # capture it starts is a process of its own, matched on its own line
-        first = parts[2].split(None, 1)[0] if len(parts) > 2 else ""
-        if os.path.basename(parts[1]) in ("bash", "sh", "zsh") and (first == "-c" or os.path.basename(first) == "pc_run.sh"):
-            continue
-        lines.append(ln)
+        pid, _, args = ln.strip().partition(" ")
+        if pid.isdigit() and int(pid) not in mine and any(running_script.runs(args, name) for name in pattern.split("|")):
+            lines.append(ln.strip())
     return lines
 
 
@@ -429,7 +416,7 @@ def iphone_runner_busy(udid, dev):
     left over may be this phone's and is busy."""
     mine = device_key_of(dev) or KNOWN_DEVICES.get(udid.lower())
     unnamed = []
-    for ln in pgrep("bench_matrix_iphone"):
+    for ln in pgrep("bench_matrix_iphone.sh"):
         pid = ln.split(None, 1)[0]
         try:
             named = driver_env(int(pid), "BENCH_UDID") or driver_env(int(pid), "DEV")

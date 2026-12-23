@@ -157,7 +157,9 @@ the hold came or one minute into it. The job's own preflight line (a ceiling und
 hardware maximum: busy, exit 3 under `--once`) still applies, and the preflight reads a host
 `run_campaign.py` as a driver on this phone unless it names another one (`--serial` in
 `run_cell.py`'s argv, or `BENCH_ANDROID_SERIAL` in the driver's environment, read since
-2026-10-15): a by-hand driver without the variable makes every phone busy. On 2026-10-15 five such
+2026-10-15): a by-hand driver without the variable makes every phone busy. A driver is a process that
+runs the script (`scripts/running_script.py`); one that only names it in its command line, such as an
+ssh client, is none (since 2026-12-23). On 2026-10-15 five such
 holds took 27 to 40 minutes each (anchors phase 11.5–16.9 min, payload 15.2–25.8 min), and all
 ten sessions were admitted.
 
