@@ -11,6 +11,13 @@ with the ones here.
 ./bench check-against their.csv
 ```
 
+A short sheet is enough: `Model`, `Repository` and `File` on the Hugging Face Hub, `Phone` and `Decode (tok/s)`. What is the same for all its rows is said once:
+
+```bash
+./bench check-against their.csv --their-runtime LiteRT-LM --their-version v0.21.0 --their-accelerator gpu --their-run second \
+  --their-context 2048 --their-prompt-tokens 1024 --their-output-tokens 256
+```
+
 ## The other set
 
 A CSV, TSV or JSON file. A sheet with one row per measurement works as it is:
@@ -54,8 +61,7 @@ Give one row per number, for example the median of your runs. When two rows have
 taken from them, and the report names both. Of two dates the newer counts. Without a column for the bits, they are read from
 the file's or the model's name (`Q4_K_M`, `int8`, `4bit`).
 
-What is the same for every row can be said once: `--their-version v0.21.0 --their-run second --their-context 2048`. A cell that says something else wins.
-`./bench check-against --help` lists these options. `--set` also gives one value to every row, and wins over the cells. llama-bench needs it: its files name no device, no hash and no clock limit. These two
+A cell that says something else than such an option wins. `./bench check-against --help` lists the options. `--set` also gives one value to every row, and wins over the cells. llama-bench needs it: its files name no device, no hash and no clock limit. These two
 commands measure what our llama.cpp rows measure (`native-benchmark-1024x256`):
 
 ```bash

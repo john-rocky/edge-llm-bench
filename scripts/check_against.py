@@ -1978,6 +1978,21 @@ def _column(pair, field):
     return "file sha256" if field == "file" else "kind of release file" if field == "version" and same_build(pair) else WORDS[field]
 
 
+def _option_says(pair, field):
+    """Whether an option --their-… would say this condition: theirs leaves it out and ours has it."""
+    if field in ("file", "bits"):  # the date may settle which file it was, and the file says its bits
+        return "file" in pair.out and pair.theirs.settles == "Date"
+    return field in SAID_ONCE and _lacks(pair.theirs, pair.ours, field) and not _lacks(pair.ours, pair.theirs, field)
+
+
+def to_type(result):
+    """The options that would be enough for some rows, and for how many. Without our values: a person says what they ran, not what we ran."""
+    more = [p for p in result.pairs if p.numbers and p.out and not p.differs and all(_option_says(p, f) for f in p.out)]
+    need = {"date" if f == "file" else f for p in more for f in p.out} - {"bits"}
+    any_yet = any(p.comparable and p.numbers for p in result.pairs)
+    return [f"What to type next: {' '.join(f'{_option(f)}…' for f in SAID_ONCE if f in need)} could bring {_n(len(more), 'more row' if any_yet else 'row')} beside ours."] if more else []
+
+
 def to_add(result):
     """The columns their sheet lacks and ours has, each with the number of rows that need it. A file of llama-bench is told with --set, and ours has its own."""
     if result.theirs.map in ("device-runs", "llama-bench"):
@@ -1988,9 +2003,10 @@ def to_add(result):
         return "File" if not t.file else "Repository" if not repository(t) else t.settles or "SHA256"
     lacks = [(f, column(p.theirs, f)) for p in result.pairs for f in p.out if f in _CALLED and _lacks(p.theirs, p.ours, f) and not _lacks(p.ours, p.theirs, f)
              and not (f == "bits" and "file" in p.out)]  # the file says its bits
-    once = [_option(f).strip() for f in SAID_ONCE if any(f == x or f == "date" and c == "Date" for x, c in lacks)]
+    then = to_type(result)
+    once = [_option(f).strip() for f in SAID_ONCE if not then and any(f == x or f == "date" and c == "Date" for x, c in lacks)]
     return [f"Their sheet leaves out what a row needs to be compared: {', '.join(f'{c} ({n})' for c, n in Counter(c for _, c in lacks).most_common())}. "
-            "docs/check-against.md says how to write each." + (f" What is the same for every row can be said once: {', '.join(once)}." if once else "")] if lacks else []
+            "docs/check-against.md says how to write each." + (f" What is the same for every row can be said once: {', '.join(once)}." if once else ""), *then] if lacks else []
 
 
 def said_once(side):

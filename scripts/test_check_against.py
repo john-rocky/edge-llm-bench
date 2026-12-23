@@ -1590,7 +1590,7 @@ class NamedFile(FakeHub):
         code, text, rows = self.ask()
         self.assertEqual((code, rows[0]["result"]), (3, "not compared"))
         self.assertIn("file (2 files were public under this name, from 2026-02-01 and 2026-03-01: give the date of the measurement or the revision)", text)
-        self.assertIn("a row needs to be compared: Date (1). docs/check-against.md says how to write each. What is the same for every row can be said once: --their-date.", text)
+        self.assertIn("a row needs to be compared: Date (1). docs/check-against.md says how to write each.\nWhat to type next: --their-date … could bring 1 row beside ours.\n", text)
         self.assertIn("Same file? 2 files were public under this name", self.ask("Fan", "", "--table")[1])
         for how in (("Date", "2026-04-01"), ("Fan", "", "--their-date", "2026-04-01"), ("Model revision", second)):
             code, text, rows = self.ask(*how)
@@ -1671,8 +1671,17 @@ class SaidOnce(FakeHub):
         self.assertIn("--their-version and --set version= say the same thing; give one of them", text)
 
     def test_each_option_is_named_where_it_helps(self):
-        text = self.pair(line(version="", run="", context=""), line())[1]
-        self.assertIn("What is the same for every row can be said once: --their-version, --their-run, --their-context.", text)
+        alone = line(version="", run="", context="")
+        for theirs, said in ((alone, "What to type next: --their-version … --their-run … --their-context … could bring 1 row beside ours."),
+                             (alone + line(device="Pixel 9", run="") + line(device="Pixel 11 Pro"), "What to type next: --their-version … --their-run … --their-context … could bring 2 more rows beside ours."),
+                             # the file is open too: then the options alone are not enough
+                             (line(version="", run="", sha="", file=""), "What is the same for every row can be said once: --their-version, --their-run.")):
+            text = self.pair(theirs, line() + line(device="Pixel 9") + line(device="Pixel 11 Pro"))[1]
+            self.assertIn(said, text)
+        self.assertNotIn("What to type next", text)
+        self.assertNotIn("What to type next", self.pair(line(version="0.20", run=""), line())[1])   # another version stays another version
+        # what the line promises comes
+        self.assertEqual(self.pair(alone, line(), "--their-version", "0.21.0", "--their-run", "first", "--their-context", "2048")[2][0]["result"], "agree")
 
 
 class AnotherShape(Case):
