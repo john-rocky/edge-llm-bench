@@ -35,6 +35,8 @@ import quiet_mac  # noqa: E402
 import schedule  # noqa: E402
 import this_mac  # noqa: E402
 
+os.environ.pop("CI", None)       # on GitHub the log names no program of the owner; the test that is about this sets it itself
+
 GB = 10 ** 9
 ANCHOR = "mlx-community/Qwen3-0.6B-4bit"
 MODELS = {  # two models of the real list, so that the runner's own check of the rows knows their names
