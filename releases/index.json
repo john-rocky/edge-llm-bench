@@ -1601,5 +1601,61 @@
       "tag": "android-litert-lm-v0.16.0"
     }
   ],
-  "schema": 1
+  "schema": 1,
+  "upstream": {
+    "llama.cpp": "b13368"
+  },
+  "upstream_releases": {
+    "llama.cpp": {
+      "b13368": {
+        "archives": [
+          {
+            "bytes": 87372765,
+            "checked": "ran",
+            "name": "llama-b13368-bin-android-arm64.tar.gz",
+            "platform": "android-arm64",
+            "ran_on": [
+              {
+                "date": "2026-12-21",
+                "device": "Galaxy S26"
+              },
+              {
+                "date": "2026-12-21",
+                "device": "Pixel 11 Pro"
+              },
+              {
+                "date": "2026-12-21",
+                "device": "Pixel 8a"
+              }
+            ],
+            "sha256": "a0c7515f835dcc79ee53e67d4153fe90c7737539ef4d77ecacbe7ed3233f8c84"
+          },
+          {
+            "bytes": 24501903,
+            "checked": "hash",
+            "name": "llama-b13368-bin-ubuntu-x64.tar.gz",
+            "platform": "linux-x64",
+            "sha256": "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83"
+          },
+          {
+            "bytes": 17629551,
+            "checked": "hash",
+            "name": "llama-b13368-bin-macos-arm64.tar.gz",
+            "platform": "macos-arm64",
+            "sha256": "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c"
+          },
+          {
+            "bytes": 27446602,
+            "checked": "hash",
+            "name": "llama-b13368-bin-win-cpu-x64.zip",
+            "platform": "windows-x64",
+            "sha256": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f"
+          }
+        ],
+        "checked": "2026-12-23",
+        "published": "2026-12-16",
+        "release": "v1.2.0"
+      }
+    }
+  }
 }
