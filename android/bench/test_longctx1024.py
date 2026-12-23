@@ -263,6 +263,28 @@ class AndroidLaunchContract(unittest.TestCase):
         self.assertEqual(cell.litert_chat_conditions(on), {"thinking": False})
         self.assertEqual(cell.litert_chat_conditions(old), {})
 
+    def test_minicpm5_runs_with_thinking_off_on_both_engines(self):
+        """The same-bits table compares LiteRT-LM and llama.cpp on one model: both sides answer directly, and
+        the records of both say so (without the rule llama-cli's MiniCPM5 reply opens with "<think>")."""
+        for name in ("dashboard-samebits-v1-android.cells", "dashboard-tracked-onchange-v1-android.cells"):
+            seen = set()
+            for line, plat, rt, mid, task, opts in rows(ROOT / "matrices" / name):
+                if plat != "android" or "minicpm5" not in (mid + opts.get("file", "")).lower():
+                    continue
+                command, binary, _ = campaign.planned_command(android_cell(line))
+                model = f"{cell.DEV_DIR}/models/{mid.replace('/', '_')}_{os.path.basename(opts['file'])}"
+                if rt == "llama.cpp":
+                    self.assertTrue(command.endswith(" -st " + cell.LLAMA_THINKING_OFF_FLAGS), command)
+                    self.assertIs(cell.llama_chat_conditions(model)["thinking"], False)
+                else:
+                    self.assertTrue(command.endswith(" " + cell.LITERT_THINKING_OFF_FLAG), command)
+                    self.assertEqual(cell.litert_chat_conditions(command), {"thinking": False})
+                seen.add(rt)
+            self.assertEqual(seen, {"litert-lm", "llama.cpp"}, name)
+        # a MiniCPM model of another family keeps its template's default
+        for other in ("litert-community/MiniCPM-V-4.7-1B", "litert-community/MiniCPM-OCR-1.0", "unsloth/Qwen3-0.6B-GGUF"):
+            self.assertFalse(cell.llama_thinking_off(other) or cell.litert_thinking_off(other), other)
+
     def test_short_chat_rows_run_one_advanced_iteration(self):
         for line, plat, rt, mid, task, opts in rows(WEEKLY):
             if plat != "android" or rt != "litert-lm" or task != "short-chat":

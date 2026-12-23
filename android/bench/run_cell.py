@@ -1243,9 +1243,14 @@ DEFAULT_LLAMA_CTX = 4096  # llama-cli otherwise defaults to the model's TRAINING
 # Qwen3.5 (2026-12-19): the Hub template MLX and llama.cpp render on the Mac does not think, the
 # .litertlm file's own template does: every Qwen3.5 prompt row hands enable_thinking = false,
 # llama-cli through its template kwargs and LiteRT-LM through advanced_main --enable_thinking.
+# MiniCPM5 (2026-12-23, 1B and 2B): the .litertlm files' template writes the empty think block unless
+# told to think, llama-cli's default starts one: the same file pair read 1,623 prompt tokens and a direct
+# answer against 1,619 and a "<think>" reply (Mac, 2026-12-21). With enable_thinking = false both
+# templates render the same prompt; LiteRT-LM's own does not change by it, its record then says so.
 LLAMA_THINKING_OFF_FLAGS = "--chat-template-kwargs " + shlex.quote('{"enable_thinking":false}')
 LITERT_THINKING_OFF_FLAG = "--enable_thinking=false"
-THINKING_OFF_FAMILIES = ("gemma-4", "qwen3.5")
+THINKING_OFF_FAMILIES = ("gemma-4", "qwen3.5", "minicpm5")
+LITERT_THINKING_OFF_FAMILIES = ("qwen3.5", "minicpm5")   # LiteRT-LM's Gemma 4 command passes nothing
 
 
 def thinking_off(model):
@@ -1257,14 +1262,15 @@ def thinking_off(model):
 
 
 def llama_thinking_off(model):
-    """True for a Gemma 4 or Qwen3.5 GGUF (thinking_off)."""
+    """True for a GGUF of THINKING_OFF_FAMILIES (thinking_off)."""
     return thinking_off(model)
 
 
 def litert_thinking_off(model):
-    """True for a Qwen3.5 .litertlm (thinking_off; LiteRT-LM's Gemma 4 files do not think by
-    default, and their command stays as it was)."""
-    return "qwen3.5" in os.path.basename(model).lower()
+    """True for a .litertlm of LITERT_THINKING_OFF_FAMILIES (thinking_off; LiteRT-LM's Gemma 4 files
+    do not think by default, and their command stays as it was)."""
+    name = os.path.basename(model).lower()
+    return any(f in name for f in LITERT_THINKING_OFF_FAMILIES)
 
 
 def litert_thinking_flag_ok(engine_build):
