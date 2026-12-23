@@ -162,6 +162,18 @@ class ArmRow(unittest.TestCase):
         self.assertEqual(a["cold_median"], 30.5)
 
 
+class ModelsWithoutARow(unittest.TestCase):
+    def test_one_line_names_every_listed_model_that_has_no_row(self):
+        import model_list
+        listed = {"models": [{"name": "Shown", "files": [{"repo": "org/shown"}]},
+                             {"name": "Absent", "files": [{"repo": "org/absent"}]},
+                             {"name": "Gone", "files": [{"repo": "org/gone"}], "retired": "2026-01-01"}]}
+        with patch.object(model_list, "load", return_value=listed):
+            self.assertEqual(render_dashboard.no_row_line([{"model_id": "org/shown/Q4_K_M"}]),
+                             "No row on this page for 1 of the 2 models in models/tracked-models.json: Absent")
+            self.assertIsNone(render_dashboard.no_row_line([{"model_id": "org/shown"}, {"model_id": "org/absent"}]))
+
+
 class LeaderboardColumns(unittest.TestCase):
     """Every speed, time and memory column of LEADERBOARD.md is the median of its session's runs, never one launch."""
     def rows(self, platform, runtime, model_id):

@@ -911,6 +911,18 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
         json.dump(payload, fh, indent=1)
 
 
+def no_row_line(out_cells):
+    """The models of the model list that have no row on this page, in one line; None when each has one."""
+    import model_list
+    models = [m for m in model_list.load()["models"] if not m.get("retired")]
+    ids = {c["model_id"] for c in out_cells}
+    absent = [m["name"] for m in models if not any(model_list.covers(m, i) for i in ids)]
+    if not absent:
+        return None
+    return (f"No row on this page for {len(absent)} of the {len(models)} models in models/tracked-models.json: "
+            f"{', '.join(absent)}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -960,6 +972,9 @@ def main(argv=None):
     print(f"wrote {rel(args.md)} and {rel(args.out_dir)}/dashboard-v1.{{csv,json}}: "
           f"{n_meas} measured of {len(out_cells)} device-cells"
           f"{f', {n_stale} stale' if n_stale else ''}")
+    line = None if args.cells else no_row_line(out_cells)
+    if line:
+        print(line)
     return 0
 
 
