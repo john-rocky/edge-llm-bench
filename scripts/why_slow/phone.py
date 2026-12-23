@@ -37,9 +37,17 @@ def names_of(device):
     return [plain] + sorted({re.sub(r"\s*\(DDP [^)]*\)$", "", name) for name in shown} | ({catalog[pool[1]]["display"]} if pool and pool[1] in catalog else set()))
 
 
+def lab_phone(name):
+    """The catalog's entry of a lab phone, or CannotProfile with the ones there are."""
+    try:
+        return run_ddp.device_entry(name)
+    except SystemExit as e:
+        raise legs_mod.CannotProfile(str(e).replace("--device", "--ddp", 1)) from None
+
+
 def same_phone(record, args):
     """The page is about the row's phone: a run on another one is refused. A lab phone is what the catalog says, an attached one what it says."""
-    here = [run_ddp.device_entry(args.ddp)["display"]] if args.ddp else names_of(adb(["shell", "getprop ro.product.model"], args.serial).strip())
+    here = [lab_phone(args.ddp)["display"]] if args.ddp else names_of(adb(["shell", "getprop ro.product.model"], args.serial).strip())
     row = names_of(record["device"]["modelIdentifier"])
     if not set(here) & set(row):
         raise legs_mod.CannotProfile(f"this row was measured on a {row[-1]}, and {'lab phone ' + args.ddp if args.ddp else 'the attached phone'} is a {here[-1]}. "

@@ -1261,6 +1261,11 @@ class ABilledSession(unittest.TestCase):
         self.assertEqual(self.main(self.row, "--serial", "s", *given), 0)
         self.assertEqual(self.started, ["attached"])
 
+    def test_a_lab_phone_that_is_not_in_the_catalog(self):
+        self.assertEqual(self.main(self.row, "--ddp", "akita-99", "--project", "p", "--out", self.out), 2)
+        self.assertRegex(self.wrong.getvalue(), r"--ddp akita-99: not in .*akita-35")
+        self.assertFalse(os.path.exists(self.out))
+
     def test_the_names_of_one_phone(self):
         import phone
         self.addCleanup(setattr, phone, "adb", phone.adb)
@@ -1509,6 +1514,14 @@ class OnThisComputer(unittest.TestCase):
         with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual([why.main([row, "--out", out]) for _ in range(2)], [2, 2])
             self.assertEqual(why.main(["--page", out]), 2)
+            self.patch(self.host, "perf_allowed", lambda: None)
+            import run_linux_cpu
+
+            def other_machine():
+                raise ValueError("the pinned binaries require Linux x86-64")
+            self.patch(run_linux_cpu, "machine", other_machine)
+            self.assertEqual(why.main([row, "--out", out]), 2)
+        self.assertIn("error: the pinned binaries require Linux x86-64", said.getvalue())
         self.assertEqual(said.getvalue().count("this machine lets no user record"), 2, said.getvalue())
         self.assertNotIn("exists", said.getvalue())
 

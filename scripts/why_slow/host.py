@@ -284,7 +284,10 @@ def linux(sides, args, keep):
         raise CannotProfile(refused)
     given = dict(zip((s["key"] for s in sides), args.model_file or []))
     releases = runner.engines.releases()
-    _, conditions = runner.machine()
+    try:
+        _, conditions = runner.machine()
+    except ValueError as e:
+        raise CannotProfile(str(e)) from None
     threads, cpus = str(conditions["cpuThreads"]), conditions["cpusAllowedList"]
     pinned = ["taskset", "-c", cpus]
 
