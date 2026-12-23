@@ -3,17 +3,19 @@
 `scripts/build_summary.py` makes this page from `device-runs.csv`; it overwrites an edit by hand. A cell says on which processors of the
 device a runtime was measured and, for each of them, how many models have a stored run that counts
 ([which runs count](../../methodology/fairness-rules.md)): "GPU 24" = 24 models on the GPU. Several files of one model count once, and a
-phone of a device lab is in the same line as our own phone of that name. The runs are text tasks: a short chat, long inputs and the
-engines' own speed tests. "–": no such run is stored, which does not mean that the runtime cannot run there. A device without a line has
-no stored run that counts. "Newest run" is the day of the newest run that counts. The columns `model_id` and `model_file` of
-`device-runs.csv` name the models and their files.
+phone of a device lab is in the same line as our own phone of that name. On a lab phone a run on the CPU counts even where the phone held
+the limit of its clock more than 15 % below the maximum; the rules say when such a run of our own phones counts. A build without a
+release number, a nightly build for example, counts only where no release ran the same file in the same test. The runs are text tasks:
+a short chat, long inputs and the engines' own speed tests. "–": no such run is stored, which does not mean that the runtime cannot run
+there. A device without a line has no stored run that counts. "Newest run" is the day of the newest run that counts. The columns
+`model_id` and `model_file` of `device-runs.csv` name the models and their files.
 
 | Device | LiteRT-LM | llama.cpp | MLX (Swift package) | ExecuTorch | ONNX Runtime | Core AI | Newest run |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Galaxy S25 Ultra | CPU 4, GPU 5 | – | – | – | – | – | 2026-10-28 |
+| Galaxy S25 Ultra | CPU 5, GPU 5 | – | – | – | – | – | 2026-10-28 |
 | Galaxy S26 | CPU 21, GPU 24, NPU 1 | CPU 8, GPU 12, NPU 5 | – | CPU 3 | CPU 3 | – | 2026-12-23 |
 | Pixel 8a | CPU 15, GPU 17 | CPU 11 | – | CPU 3 | CPU 2 | – | 2026-12-23 |
-| Pixel 9 | CPU 5, GPU 5 | – | – | – | – | – | 2026-10-23 |
+| Pixel 9 | CPU 4, GPU 5 | – | – | – | – | – | 2026-10-23 |
 | Pixel 11 Pro | CPU 14, GPU 15 | CPU 7 | – | – | – | – | 2026-12-23 |
 | iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | 2026-10-16 |
 | iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | GPU 3, NPU 3 | 2026-12-10 |
