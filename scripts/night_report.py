@@ -108,6 +108,7 @@ CHOICE = re.compile(r"^auto(?: --only (\S+))? @ \d{4}-\d\d-\d\d \d\d:\d\d \(week
 STATE_LINE = re.compile(r"^  (\S+)\s+(done|by-hand|ddp|candidate|busy|not-ready|waiting|queue)\s+(?:\[[^\]]*\] )?(.*)$")
 SKIPPED = re.compile(r"skipped, side build not on the phone: ([^;]+)")
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
+NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
 Finding = collections.namedtuple("Finding", "id person what step print")
 Choice = collections.namedtuple("Choice", "at only states chosen")
 ARGS = argparse.Namespace(cells=None, part=None, release_by=None, profile=False, no_retake=True)
@@ -285,6 +286,8 @@ def no_sitting(r, evening):
     """Whether a ledger line is no sitting: a firing's that had nothing to measure, or the evening step's (it starts at
     `evening` and measures nothing, whatever its verdict)."""
     if r["verdict"] in ("EVENING", "NOTHING"):
+        return True
+    if r["words"].startswith("evening step"):
         return True
     late = r["started"] - datetime.datetime.combine(r["started"].date(), evening or datetime.time())
     return bool(evening and not r["campaign"] and r["device"] != "auto"
@@ -1087,13 +1090,14 @@ def build(schedule, now, probes, before=None):
                                 f"git -C {ROOT} log -3; move it to a commit the job starts with, tonight's firings do not start before", NO_START))
     stopped += [f"{r['device']}: the firing of {r['started']:%m-%d %H:%M} measured nothing: {job.one_line(r['words'], 200)}"
                 for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused]
-    for k in devices:       # a list the phone has no room for, said by the evening step with the GB it lacks
-        short = [r for r in evening if r["device"] == k and r["verdict"] not in ("OK", "EVENING") and re.search(r"\bGB\b", r["words"])]
-        days = {r["started"].date() for r in short}
-        if short and short[-1]["ended"] >= cut and max(days) - datetime.timedelta(days=1) in days:
-            m = BY_PERSON.search(short[-1]["words"])
-            findings.append(Finding(f"room:{k}", True, f"{k}, two evenings in a row: {job.one_line(short[-1]['words'], 300)}",
-                                    m.group(1).strip() if m else f"make room on {k}", "no room"))
+    for k in devices:       # the lists the phone had no room for, whatever else goes: the evening step asks again every evening
+        r = next((r for r in reversed(evening) if r["device"] == k and r["ended"] >= cut and NO_ROOM.search(r["words"])), None)
+        short = [(tag, float(free), float(needs), int(n)) for tag, free, needs, n in NO_ROOM.findall(r["words"]) if int(n) > 1] if r else []
+        if short:
+            findings.append(Finding(f"room:{k}", True, f"{k} has no room for " + ", ".join(
+                f"{tag} ({free:.1f} GB free, {needs:.1f} GB needed, {n} evenings in a row)" for tag, free, needs, n in short),
+                f"free {', '.join(f'{needs - free:.1f} GB for {tag}' for tag, free, needs, n in short)} on {k}; it then runs by itself the next night",
+                "; ".join(tag for tag, *_ in short)))
     if old and old[-1]["ended"] >= cut:
         why = job.one_line(old[-1]["words"].split(STAYED, 1)[1].lstrip(": "), 200)
         stopped.append(f"the checkout {STAYED} at the firing of {old[-1]['started']:%m-%d %H:%M}, so it measured the lists it had: {why}")
@@ -1145,7 +1149,7 @@ def build(schedule, now, probes, before=None):
         known_at = {r["started"]: r["ended"] for r in rows if r["device"] in (k, "auto")}
         stopped += [f"{k}, night of {day(t)}: {text}" for t, _, text in lost[k] if known_at.get(t, t) >= cut]
         ago = [x for x in lost[k] if x[1] == CROWDED]
-        if len(ago) >= SAME_CAUSE and ago[-1][0] >= cut:
+        if len(ago) >= SAME_CAUSE and ago[-1][0] >= cut and k not in start:     # one that has timers of its own by now is helped
             findings.append(Finding(f"crowded:{k}", True, f"{k}: on {len(ago)} of the last 7 nights its firing time went by while the firing before it was "
                                     "still at work (launchd starts no second one and leaves no line)",
                                     f"give {k} a firing of its own: python3 scripts/dashboard_plists.py --out <folder>", CROWDED))

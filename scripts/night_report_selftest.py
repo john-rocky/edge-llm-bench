@@ -283,6 +283,11 @@ def firing_cases(nr):
     c = w.calls(at(2))
     ok("crowded:p2" in c and "3 of the last 7" in c["crowded:p2"].what,
        "a phone whose only firing time went by three times while another phone's sitting ran: a person")
+    w.schedule["slots"].append({"at": "05:30", "device": "auto", "only": "p2"})
+    w.launchd[LABEL + ".p2"], w.given = True, {"installed": {LABEL + ".p2": at(2, "08:00").timestamp()}}
+    c = w.calls(at(2))
+    ok(not [i for i in c if i.startswith("crowded")], "... and none once the phone has a timer of its own")
+    ok("firing:p2" not in c, "a timer put in place at 08:00 was not due at 05:30")
     w = Week(nr, files=5, iphone=True, slots=("02:00", "05:30"))
     for d in range(3):
         w.night(d, f"r{d + 1}", hours=5)
@@ -801,14 +806,18 @@ def join_cases(nr):
     ok(len(said(at(1))) == 1 and "2 files sent ahead for 2026-03-03; stopped: the phone is busy (21:10)" in said(at(1))[0], "its last word stands in the sheet")
     # a phone that has no room for a list: the evening step's own ledger line, with the GB it lacks
     w.night(1, "r2", only="p1")
-    room = "no room for r3: 18.0 GB needed, 16.4 free; r4 runs instead"
-    w.row("p1", at(1, "20:30"), at(1, "20:41"), "DEVICE", room, campaign="")
+    room = ("evening step: no room on the phone for r3: 16.4 GB free, needs 18.0 GB, evening {} (the copies of the other weekly runs taken as gone); "
+            "expected tonight: r4; asked again every evening; by a person: free the difference on the phone")
+    w.row("p1", at(1, "20:30"), at(1, "20:41"), "DEVICE", room.format(1), campaign="")
     f = w.facts(at(2))
-    ok(any(room in x for x in f["ran"]) and not [x for x in f["findings"] if x.id == "room:p1"] and not any("by hand" in x for x in f["ran"])
+    ok(any("no room on the phone for r3" in x for x in f["ran"]) and not [x for x in f["findings"] if x.id == "room:p1"] and not any("by hand" in x for x in f["ran"])
        and "Phone 1 2 of 3" in f["first"].split("; last")[0], "one evening without room: in the sheet, no sitting, no hand on the night")
-    w.row("p1", at(2, "20:30"), at(2, "20:41"), "DEVICE", room, campaign="")
+    w.row("p1", at(2, "20:30"), at(2, "20:41"), "DEVICE", room.format(2).replace(" (the copies", "; r2: 16.4 GB free, needs 47.4 GB, evening 1 (the copies"), campaign="")
     c = w.calls(at(3))
-    ok("room:p1" in c and room in c["room:p1"].what, "two evenings in a row: a person")
+    ok("room:p1" in c and "p1 has no room for r3 (16.4 GB free, 18.0 GB needed, 2 evenings in a row)" == c["room:p1"].what
+       and c["room:p1"].step.startswith("free 1.6 GB for r3 on p1") and not starts(c, "person"), "two evenings in a row: a person, for that list alone")
+    w.row("p1", at(2, "15:00"), at(2, "15:09"), "DEVICE", room.format(1), campaign="")
+    ok(not [x for x in w.facts(at(3))["ran"] if "by hand" in x], "an evening step at another hour is known by its words")
     w.schedule.pop("evening_send")
     ok(not said(at(1)) and not said(at(1), "stopped"), "no evening step in the schedule: nothing about it")
 
@@ -832,6 +841,13 @@ def join_cases(nr):
     w.row("p1", t, t + 2 * H, "BUSY", "device held by pid 5 (other)", campaign="")
     f = w.facts(at(4))
     ok(any(x.startswith("p1: no run: BUSY") and "by hand" not in x for x in f["ran"]) and "Phone 1 3 of 5" in f["first"], "its own timer found the phone taken: a lost night, nobody's hand")
+
+    w = Week(nr, files=5, own=True)
+    w.given = {"installed": {LABEL + ".p1": at(1, "15:00").timestamp()}}
+    w.night(1, "r1")
+    w.night(2, "r2", only="p1")
+    w.choice(at(2, "02:00"), None)
+    ok("Phone 1 2 of 3" in w.facts(at(2))["first"].split("; last")[0], "a night the shared firing never came, before the timers: lost for the phone")
 
     w = Week(nr, files=3, own=True)
     w.night(0, "r1", only="p1")
