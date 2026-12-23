@@ -45,11 +45,13 @@ def size(path):
 
 
 def reason(said):
-    """The error of a program that did not load, in one line: its last line, and the place in a file it names last."""
+    """The error of a program that did not load, in one line: its last line, and the place in a file it names last. A line that is too
+    long, with the names of two deep folders, keeps its end: what is wrong stands there."""
     lines = [ln.strip() for ln in said.splitlines() if ln.strip()]
     place = next((m for m in map(re.compile(r'File "([^"]+)", line (\d+)').match, reversed(lines)) if m), None)
     where = f" ({os.path.relpath(place.group(1), ROOT) if place.group(1).startswith(ROOT + os.sep) else place.group(1)}, line {place.group(2)})" if place else ""
-    return (lines[-1][:300] if lines else "it said nothing") + where
+    last = lines[-1] if lines else "it said nothing"
+    return (last if len(last) <= 300 else f"{last[:80]} ... {last[-215:]}") + where
 
 
 def call(why, now):

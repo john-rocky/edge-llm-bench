@@ -2668,6 +2668,10 @@ def guard_cases(nr):
     ok(rc == 1 and "(scripts/dashboard_job.py, line " in called and "tonight's firings do not start either" in called, "one in the nightly job, which the check imports: named, with what it costs")
     rc, _, called = morning("night_report.py", text="")
     ok(rc == 2 and "No such file" in called, "the check is not there at all: a person")
+    deep = f"/{'d' * 170}"
+    said = nr.importlib.import_module("night_report_guard").reason(f"{deep}/bin/python3: can't open file '{deep}/scripts/night_report.py': [Errno 2] No such file or directory\n")
+    ok(len(said) == 300 and said.startswith("/ddd") and said.endswith("/scripts/night_report.py': [Errno 2] No such file or directory"),
+       "... and what is wrong is said in a folder with a long name too")
     ok(morning("night_report.py", call="exit 3")[0] == 1 and morning("night_report.py", fresh=False)[2].count("a person is needed") == 1, "a call that failed is made again")
     morning("night_report.py", call="exit 3")
     ok(json.load(open(broken))["sent"] is False, "broken.json says that the call reached nobody")
