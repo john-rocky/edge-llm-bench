@@ -76,6 +76,12 @@ empty where they were not read. `render_leaderboard.arm_row` keeps a `cpu_capped
 `true` run out of every number when it is above `CPU_CAP_MAX_DROP_PCT` (15) and pools
 it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule).
 
+`run_flags` (before `source_record`, 2026-12-23) is the run's flags, comma-separated: the record's
+`conditions.protocolFlags`, and what other fields say about how it ended (`engine-exit-<n>`, `stop-<reason>`,
+`status-failed`, `endurance-<status>`, a `native-benchmark-<P>x<D>` run's other token counts). The table in
+`scripts/run_flags.py` says which of them end the run: such a run stays a row here and in raw but pools into no number (`render_leaderboard.arm_row`;
+`methodology/fairness-rules.md` run-ended-rule). So does a run with a flag the table does not know.
+
 Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,
 MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =
 `memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +
