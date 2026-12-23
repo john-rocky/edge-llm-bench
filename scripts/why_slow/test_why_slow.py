@@ -695,7 +695,7 @@ class WhereTheRowStands(unittest.TestCase):
         import rows
         import time
         rows_ =[{"timestamp": f"2026-12-{at}", "campaign": f"c{at[:2]}", "platform": "", "source": "x.json", "decode_tps": "10", "prefill_tps": "",
-                  **{k: "" for k in rows.CONFIG if k != "platform"}} for at in ("13T17:30:00Z", "20T17:30:00Z", "02T17:30:00.5+00:00")]
+                  **{k: "" for k in rows.CONFIG if k != "platform"}} for at in ("13T17:30:00Z", "20T17:30:00Z", "02T17:30:00.500000+00:00")]
         self.addCleanup(time.tzset)
         with unittest.mock.patch.dict(os.environ, TZ="Asia/Tokyo"):
             time.tzset()
