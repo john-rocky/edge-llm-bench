@@ -365,14 +365,19 @@ def open_line(data, short=False):
     return " ".join(out)
 
 
+def holds_first(c):
+    """The fall that an earlier run told of the first answers is there again, and the later ones, which speak now, have not fallen."""
+    return bool(c.get("first_only")) and c["back"]["answer"] == "first"
+
+
 def was_words(c):
     """What an earlier run said and this one takes back: 'the 20 % fall of 9 Dec did not come back' where one session said it, else
     'on 9 Dec it was 20 % slower'."""
     if c["back"]["times"] == 1:
         pct, now = (natural_change(x["prev_value"], x["value"]) for x in (c["back"], c))
         fall = f"the {abs(pct):.0f} % {'rise' if pct > 0 else 'fall'} of {day(c['back']['day'], short=True)}"
-        if c.get("first_only") and c["back"]["answer"] == "first":
-            return f"{fall} is there again, in the first answer after the start only"
+        if holds_first(c):
+            return f"{fall} is confirmed for the first answer after the start only"
         return f"of {fall} {abs(now):.0f} % is left" if (now > 0) == (pct > 0) and round(abs(now)) else f"{fall} did not come back"
     said = change_words(c["metric"], c["back"]["prev_value"], c["back"]["value"], beside=(c["beside"] or c["same"]) and c["back"]["called"])
     where = f" in {ANSWERS[c['back']['answer']]}" if c["back"]["answer"] and c["back"]["answer"] != c["answer"] else ""
@@ -402,7 +407,7 @@ def back_line(data):
     if c["verdict"] == "open":
         values += f"; {'; '.join(c['why'])}"
     number_ = f"{who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
-    return (f"Not confirmed: {was_words(c)}. {number_}." if once else f"No longer {head}: {number_}; {was_words(c)}.") + (
+    return (f"{sentence(was_words(c)) if holds_first(c) else f'Not confirmed: {was_words(c)}.'} {number_}." if once else f"No longer {head}: {number_}; {was_words(c)}.") + (
         f" {plural(numbers(more), 'more number')} like this." if more else "") + (
         f" The same goes for {plural(numbers(turned), 'number')} that had moved the other way ({by_runtime(data, turned)})." if turned else "")
 
@@ -441,8 +446,10 @@ def _gone_line(data, items, short):
     if short:
         return f"Worse when last measured side by side: {plural(numbers(items), 'number')} ({by_runtime(data, items)})."
     c = _largest(data, items)
-    more = others(items, [c])
-    return (f"When last measured side by side, on {day(c['point']['captured'])}: {change_sentence(data, c)}"
+    more, now = others(items, [c]), c["line"]["current"]
+    value = S.regression_value(S.later_answers(now) if c["answer"] == "later" else now, c["metric"])
+    alone = f" Alone it read {number(c['metric'], value)} on {day(now['captured'], short=True)}." if value else ""
+    return (f"When last measured side by side, on {day(c['point']['captured'])}: {change_sentence(data, c)}{alone}"
             + (f" {plural(numbers(more), 'more number')} {'was' if numbers(more) == 1 else 'were'} worse when last measured so ({by_runtime(data, more)})." if more else ""))
 
 

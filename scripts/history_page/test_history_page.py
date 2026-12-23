@@ -923,7 +923,8 @@ class HistoryPage(unittest.TestCase):
             self.results.session(str(day), [("litert-lm-gpu", "v1.5.0", speed, 1000)], run=f"{self.week:04d}")
             text, changes = self.digest()
             self.assertIn(": nothing new (2 comparisons with earlier runs of the same version). When last measured side by side, on 16 December 2026: LiteRT-LM v1.5.0 "
-                          "was 40 % slower in decode than v1.4.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 to 60.0 tokens per second, on 2 nights.\n", text)
+                          "was 40 % slower in decode than v1.4.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 to 60.0 tokens per second, on 2 nights. "
+                          f"Alone it read {'60.0' if speed == 60 else '101'} on {day.day} Dec.\n", text)
             self.assertNotRegex(text, "[Ss]till|[Nn]o longer|confirmed")
             self.assertEqual((changes["changed"], changes["tell"], changes["back"], [(c["metric"], c["now"]["day"], c["in_this_run"]) for c in changes["still"]]),
                              (False, False, [], [("decode_tps", "2026-12-16", False)]))
@@ -937,6 +938,15 @@ class HistoryPage(unittest.TestCase):
         text, changes = self.weeks_of_two((60.0,))      # a later run has both again
         self.assertIn("Still slower: LiteRT-LM v1.5.0 is 40 % slower in decode than v1.4.0 ", text)
         self.assertEqual([c["in_this_run"] for c in changes["still"]], [True])
+
+    def test_what_the_release_reads_alone_comes_from_the_same_answer(self):
+        self.beside((300, 300), (300, 300), old={"later": 400}, new={"later": 280})
+        for day, later, said in (("2026-12-09", 281, True), ("2026-12-16", None, False)):
+            self.results.session(day, [("litert-lm-cpu", "v1.4.0", 20, speed, {"task": LONG, "cold": speed == 300}) for speed in (300, later) if speed], run=f"12{day[8:]}")
+            text = self.digest()[0]
+            self.assertIn("LiteRT-LM v1.4.0 was 30 % slower in prompt speed of the later answers than v1.3.0 with ", text)
+            self.assertEqual("on 2 nights. Alone it read 281 on 9 Dec." in text, said, text)
+            self.assertEqual("Alone" in text, said, "the first answer is another number")
 
     def test_what_a_pair_that_has_left_the_run_leaves_behind(self):
         """A gain and a fall that one session showed: no run will decide them, so nothing is awaited."""
@@ -972,7 +982,9 @@ class HistoryPage(unittest.TestCase):
         """Two weeks with the older version beside it: 40 % slower, then level. Alone, the new one is down for good."""
         self.weeks_of_two((60.0,))
         self.assertIn("Not confirmed: the 40 % fall of 9 Dec did not come back.", self.weeks_of_two((100.0,))[0])
-        for day, said in (("2026-12-23", ""), ("2026-12-30", "Slower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
+        for day, said in (("2026-12-23", "no change is certain (2 comparisons with earlier runs of the same version). Not decided: LiteRT-LM decode with Qwen 3 0.6B on "
+                                         "the Galaxy S26 (cloud), GPU: 100 with v1.5.0 (16 Dec), 60.0 tokens per second with v1.5.0 (23 Dec), 40 % lower; 1 session so far; "
+                                         "1 of 2 earlier sessions read about as low."), ("2026-12-30", "Slower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
                                                              "per second now, 40 % slower with the same version in 2 runs in a row."), ("2027-01-06", "Still slower: ")):
             self.results.session(day, [("litert-lm-gpu", "v1.5.0", 60, 1000)], run=f"{day[5:7]}{day[8:]}".replace("0106", "1306"))
             text, changes = self.digest()
@@ -1760,7 +1772,7 @@ class HistoryPage(unittest.TestCase):
         later = {"old": {"later": 240}, "new": {"later": 241}}
         self.assertTrue(self.beside((300, 210))[1]["tell"])
         text, changes = self.beside((300, 210), **later)
-        self.assertIn("Not confirmed: the 30 % fall of 1 Dec is there again, in the first answer after the start only. LiteRT-LM prompt speed of the later answers with ", text)
+        self.assertIn(" The 30 % fall of 1 Dec is confirmed for the first answer after the start only. LiteRT-LM prompt speed of the later answers with ", text)
         self.assertIn(" The first answer after the start is 30 % slower than before, in both sessions; the later ones are not. ", text)
         self.assertEqual((changes["tell"], changes["changed"], len(changes["first_answer_only"])), (True, False, 1))
         text, changes = self.beside((300, 210), **later)
