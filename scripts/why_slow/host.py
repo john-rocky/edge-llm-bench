@@ -46,7 +46,7 @@ def sides_for(record, beside, all_rows):
         out.append({"key": "abcdefgh"[n], "label": f"{rec['runtime']} {rec['engineVersion'][:12]}", "arm": rec["runtime"], "runtime": runtime,
                     "backend": backend or "cpu", "engine": rec["engineVersion"], "modelId": model["id"],
                     "file": os.path.basename(model.get("file") or model.get("primaryFile") or model["id"]), "task": rec["task"], "record": rec})
-    return out
+    return rows_mod.say_models(out)
 
 
 def metrics_speeds(metrics):
@@ -250,7 +250,7 @@ def mac(sides, args, keep):
             ran = record.get("engineVersion")
             if kind == "control" and ran and ran != side["engine"]:
                 side["note"] = f"this Mac's build has {ran}, the row ran {side['engine']}"
-                side["label"] = f"{side['arm']} {ran[:12]}"
+                side["label"] = side["label"].replace(side["engine"][:12], ran[:12], 1)
             keep.add(kind, side, shlex.join(side["argv"]), output, code, metrics_speeds(record.get("metrics", {})),
                      (suffix, stacks) if stacks else None, why)
     keep.save(sides, {"model": platform.machine(), "macOS": platform.mac_ver()[0], "sampler": "xctrace Time Profiler" if has_xcode else "sample"})

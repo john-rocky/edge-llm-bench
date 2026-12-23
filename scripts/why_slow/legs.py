@@ -74,7 +74,7 @@ def sides_for(record, beside, all_rows, pins):
         out.append(side_of(other))
     for n, side in enumerate(out):
         side["key"] = "abcdefgh"[n]
-    return out
+    return rows_mod.say_models(out)
 
 
 def how_to_get(runtime, tag, bin_dir):

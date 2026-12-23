@@ -169,6 +169,8 @@ def on_phone(record, stored, name, args, all_rows, out):
     mask = phone.mask_of(record, legs.run_ddp.device_entry(args.ddp)["cpuMask"] if args.ddp else legs.run_cell.CPU_MASK)
     push, launches = phone.prepare(sides, args, pins, mask)
     seconds = int(args.max_minutes * 60)
+    if len(sides) > 1:
+        print(" beside ".join(s["label"] for s in sides))
     print(phone.describe(push, launches), flush=True)
     if args.dry_run:
         print(f"{len(launches)} launches; at most {args.max_minutes:g} device minutes; would be kept in {out}")

@@ -199,25 +199,34 @@ def stored(runs):
 
 def in_same_folder(name, record, runtime):
     """The record file of `runtime` that lies in the folder of the record file `name`, for the same task and device: a comparison
-    keeps its sides together. The newest one of the same model; of another name only when the folder has one model of that runtime."""
+    keeps its sides together. The newest one of the same model. One of another name only in a folder of `./bench compare`, which
+    runs one model (each runtime's file lies in a repository with a name of its own); a campaign's folder has many models."""
+    from build_summary import comparison_campaign_of
     path = os.path.expanduser(name)
     if not (os.path.isfile(path) and path.endswith((".json", ".jsonl"))):
         return None
-    found = []
-    for other in sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(path))), "*.json*"))):
+    found, folder = [], os.path.dirname(os.path.abspath(path))
+    for other in sorted(os.path.join(folder, f) for f in os.listdir(folder) if f.endswith((".json", ".jsonl"))):
         try:
             rec = record_of(other, [])[0]
             same = (rec["runtime"] == runtime and rec["task"] == record["task"] and not rec.get("conditions", {}).get("profiling")
                     and rec["device"]["modelIdentifier"] == record["device"]["modelIdentifier"])
-        except (CannotProfile, OSError, KeyError, TypeError, AttributeError):   # compare.json, a table, a cut-off file
+        except (NoRow, CannotProfile, OSError, KeyError, TypeError, AttributeError):   # compare.json, a table, a cut-off file
             continue
         if same and not os.path.samefile(other, path):
             found.append((logical_model(rec["model"]["id"]), rec.get("timestamp", ""), other))
     mine = [f for f in found if f[0] == logical_model(record["model"]["id"])]
-    if not mine and len({f[0] for f in found}) == 1:
+    if not mine and len({f[0] for f in found}) == 1 and comparison_campaign_of(path, {}):
         mine = found
     return max(mine, key=lambda f: f[1])[2] if mine else None
 
+
+def say_models(sides):
+    """Sides of models with different names carry the name in their label, so that the page and the dry run say it."""
+    if len({logical_model(s["modelId"]) for s in sides}) > 1:
+        for side in sides:
+            side["label"] += f" ({os.path.basename(side['modelId'])})"
+    return sides
 
 def beside_runtime(record, runtime, rows):
     """The newest row of another runtime for the same model, device and task."""

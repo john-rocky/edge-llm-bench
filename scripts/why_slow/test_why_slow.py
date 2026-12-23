@@ -553,11 +553,41 @@ class SameFolder(unittest.TestCase):
         self.assertIsNone(self.find("executorch-xnnpack"))
 
     def test_a_model_the_repository_has_no_name_for(self):
-        self.mine = self.put("litert.jsonl", dict(record(), model={"id": "me/tiny-litert"}))
+        mine = dict(record(), model={"id": "me/tiny-litert"})
+        self.mine = self.put("litert.jsonl", mine)
         want = self.put("d.jsonl", dict(self.rival(), model={"id": "me/tiny-GGUF"}))
-        self.assertEqual(rows_mod.in_same_folder(self.mine, dict(record(), model={"id": "me/tiny-litert"}), "llama.cpp"), want)
+        self.assertIsNone(rows_mod.in_same_folder(self.mine, mine, "llama.cpp"))         # a campaign's folder: it is some other model
+        OnThePhone.write(os.path.join(self.tmp, "compare.json"), '{"files": []}')
+        self.assertEqual(rows_mod.in_same_folder(self.mine, mine, "llama.cpp"), want)    # ./bench compare ran one model
         self.put("e.jsonl", dict(self.rival(), model={"id": "me/other-GGUF"}))
-        self.assertIsNone(rows_mod.in_same_folder(self.mine, dict(record(), model={"id": "me/tiny-litert"}), "llama.cpp"))   # which one is not known
+        self.assertIsNone(rows_mod.in_same_folder(self.mine, mine, "llama.cpp"))         # which one is not known
+
+    def test_a_file_that_is_no_record_is_passed_over(self):
+        want = self.put("d.jsonl", self.rival())
+        for name in ("d.json.attempt1", "x.json.gz", "d.jsonl.tmp"):
+            OnThePhone.write(os.path.join(self.tmp, name), json.dumps(self.rival()))
+        self.assertEqual(self.find(), want)
+        old = rows_mod.record_of
+        self.addCleanup(setattr, rows_mod, "record_of", old)
+
+        def no_row(path, rows=None):
+            if path.endswith("e.json"):
+                raise rows_mod.NoRow("not found")
+            return old(path, rows)
+        rows_mod.record_of = no_row
+        OnThePhone.write(os.path.join(self.tmp, "e.json"), "{}")
+        self.assertEqual(self.find(), want)
+
+    def test_two_models_are_named(self):
+        import host
+        other = self.put("d.json", dict(record("llama.cpp", "b13368", "unsloth/Qwen3-1.7B-GGUF", "q.gguf")))
+        with open(other, encoding="utf-8") as fh:
+            one = json.loads(fh.readline())
+        OnThePhone.write(other, json.dumps(one))
+        for sides in (legs_mod.sides_for(record(), [other], [], {}), host.sides_for(record(), [other], [])):
+            self.assertRegex(sides[0]["label"], r"^litert-lm-cpu v0\.21\.0 \(Qwen3-0\.6B\)$")
+            self.assertRegex(sides[1]["label"], r"^llama\.cpp b13368 \(Qwen3-1\.7B-GGUF\)$")
+        self.assertNotIn("(", legs_mod.sides_for(record(), [self.put("e.jsonl", self.rival())], [], {})[1]["label"])
 
     def test_the_command_takes_it(self):
         import why
