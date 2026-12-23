@@ -22,7 +22,7 @@ import run_cell as cell  # noqa: E402
 import run_ddp  # noqa: E402
 from test_two_pass import REPLY, answer, litert_console, llama_console  # noqa: E402
 
-LITERT, LLAMA, SIDE = "v0.21.0-fixture", "b99999", "b99999-side"
+LITERT, LLAMA, SIDE = "v0.21.0-fixture", "b99999", "b99999-snapdragon"
 CELLS = f"""android litert-lm org/m short-chat backend=cpu file=m.litertlm context-tokens=2048 runs=2
 android litert-lm org/m short-chat backend=gpu file=m.litertlm context-tokens=2048 runs=1
 android llama.cpp org/Qwen3-GGUF short-chat file=q.gguf context-tokens=2048 runs=2
@@ -58,6 +58,9 @@ PROPS = ("ro.product.model: SM-S942U1\nro.product.device: m1q\nro.build.fingerpr
 
 class LabPhones(unittest.TestCase):
     def setUp(self):
+        plain = patch.dict(cell.phone_settings.LLAMA_CPU, clear=True)     # but for the case that has a table of its own
+        plain.start()
+        self.addCleanup(plain.stop)
         tmp = tempfile.TemporaryDirectory(prefix="two-pass-ddp-")
         self.addCleanup(tmp.cleanup)
         self.tmp = pathlib.Path(tmp.name)
@@ -140,6 +143,16 @@ class LabPhones(unittest.TestCase):
         # a llama-bench row runs no server and gets none
         self.assertFalse([f for f in jobs[4]["push"] if "llama-server" == os.path.basename(f["device"])
                           or f["name"].endswith((".http", ".sh"))])
+
+    def test_a_phone_with_a_llama_file_of_its_own_gets_it_in_the_lab(self):
+        with patch.dict(cell.phone_settings.LLAMA_CPU, {"SM-S942Q": {"file": "snapdragon", "ubatch": None}}, clear=True):
+            jobs = [j for j in self.plan() if j["runtime"] == "llama.cpp" and not j["backend"]]
+        self.assertEqual([j["engineBuild"] for j in jobs], [SIDE] * 2)
+        for j in jobs:
+            command = next(a for a in j["args"] if a.startswith("--command="))
+            self.assertIn(f"/engines/{SIDE}/bin", command)
+            self.assertIn(" -ngl 0 --device none", command)
+            self.assertFalse([f["device"] for f in j["push"] if f["kind"] == "engine" and "/engines/" not in f["device"]])
 
     def test_a_build_whose_server_is_not_pinned_stops_the_plan(self):
         del self.pins["llama.cpp"][LLAMA]["llama_server_sha256"]

@@ -546,6 +546,8 @@ def plan(cells_file, device_id, campaign, args):
         raise SystemExit("android/engine-pins.json android_pins has no litert-lm tag")
     all_runtimes = not getattr(args, "litert_only", False) and os.environ.get("BENCH_DDP_ALL_RUNTIMES") != "0"
     kept, skips = select_cells(cells_file, device_id, key, all_runtimes=all_runtimes, gpu=dev.get("gpu"))
+    # which llama.cpp file and which step a CPU row gets on this phone, as on an attached one
+    kept = run_cell.phone_settings.on_phone(kept, dev["identifier"], pins["android_pins"].get("llama.cpp"))
     with open(os.path.join(ROOT, "prompts", "text", "budgets.tsv")) as fh:
         budgets = dict(line.strip().split("\t") for line in fh if line.strip())
     wrapper = {"kind": "wrapper", "name": "ddp_cell.sh", "local": WRAPPER, "bytes": os.path.getsize(WRAPPER),
@@ -587,7 +589,7 @@ def plan(cells_file, device_id, campaign, args):
             continue
         cell_etag, job_engines = engine_cache[ekey]
         release = pins.get(rt, {}).get(cell_etag, {}).get("engine_version", cell_etag)
-        if opts.get("beside") and release != opts["beside"]:
+        if opts.get("beside") and run_cell.stamped_release(release, opts["beside"]) != opts["beside"]:
             raise SystemExit(f"{run_campaign.cell_id(cell)}: engine-build={cell_etag} is release {release} in "
                              f"android/engine-pins.json, not beside={opts['beside']}")
         raw_file = opts["file"]

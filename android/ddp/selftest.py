@@ -3401,6 +3401,8 @@ def check_lab_requests():
 def main():
     short_waits.shorten(run_ddp)       # and a wait that stays long ends this suite, it is not waited
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
+    # no phone of these checks has a llama.cpp file of its own (android/ddp/test_two_pass_ddp.py has that case)
+    run_cell.phone_settings.LLAMA_CPU.clear()
     check_lab_requests()
     check_pair(tmp)
     check_pair_two_launch(tmp)
