@@ -2017,7 +2017,7 @@ def walk_main(args, parts=None):
         result = w.run()
     except walk.Halt as h:
         raise Stop(h.key, h.words)
-    except builds.BuildError as exc:
+    except (builds.BuildError, sources.Unknown) as exc:
         raise Stop("usage", str(exc))
     report.write(w.state, folder)
     code = {"commit": 0, "merge": 0, "stopped": EXIT.get(result.get("stop"), 6)}.get(

@@ -55,7 +55,8 @@ class Sources:
         if (name, *args) in self.said:
             return self.said[(name, *args)]
         if name not in self.clones:
-            raise Unknown(f"no local clone of {REPOS.get(name, name)}")
+            option = "--src <folder>" if name == "litert_lm" else f"--clone {name}=<folder>"
+            raise Unknown(f"no local clone of {REPOS.get(name, name)} ({option} names one)")
         r = subprocess.run(["git", "-C", self.clones[name], *args], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
         if r.returncode:

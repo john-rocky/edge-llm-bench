@@ -1173,6 +1173,16 @@ def test_command(world, root):
         check(f"usage: {os.path.basename(argv[0])} -> exit 2 with the reason", code == 2 and words in out, out[-300:])
     code, out = run(f"{cells}:2", "--good", "v1.3.0", "--bad", "v1.3.0", "--metric", "prefill", phone=Phone(world, slow))
     check("the same version twice: refused before any session", code == 2 and "no change between them" in out, out[-300:])
+    for more in ([], ["--dry-run"]):
+        phone, out = Phone(world, slow, files=True), io.StringIO()
+        with redirect_stdout(out):
+            try:
+                code = eb.main([f"{cells}:2", "--good", "a" * 40, "--bad", "b" * 40, "--metric", "prefill", "--go", *more],
+                               parts={"registry": world.registry(root), "sources": sources.Sources(), "route": phone, "builder": Maker(world)})
+            except sources.Unknown as exc:
+                code = f"traceback: {exc}"
+        check(f"two commits and no clone to read them from{' (--dry-run)' if more else ''}: the reason, and the option that names the clone", code == (6 if more else 2)
+              and phone.count == 0 and "--src" in out.getvalue(), f"{code} {out.getvalue()[-300:]}")
     code, out = run(f"{cells}:2", "--good", "v1.0.0", "--bad", "v9.9.0", "--metric", "prefill", "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
     check("--dry-run with a version that is not there: the reason, and an exit code that says so", code not in (0, None) and "v9.9.0" in out, f"{code} {out[-300:]}")
     world.tag["v1.3.1"] = world.tag["v1.3.0"]
