@@ -9,6 +9,8 @@ import io
 import json
 import os
 from pathlib import Path
+import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -1111,6 +1113,8 @@ if '--beside' in sys.argv:
         on_move = """grep -q '"tag": "v0.21.0"' environment.lock.json"""
         # Each tree is the one its name says: only the beside tree holds the twins, only the move tree
         # the new pin; the second job does not see the first job's marker (a fresh checkout per job).
+        slowest = {tree: checks.pop("slowest") for tree, checks in req["checks"].items()}
+        assert all(len(rows) == 3 and rows[0]["seconds"] >= rows[2]["seconds"] for rows in slowest.values()), slowest
         assert req["checks"]["base"] == dict(passed=4, failed=2, total=6, log="checks-base.txt",
                                              failed_steps=[on_beside, on_move])
         assert req["checks"]["beside"] == dict(passed=5, failed=1, total=6, log="checks-beside.txt",
@@ -1218,6 +1222,7 @@ if '--beside' in sys.argv:
           echo run >> "$MARKS/$tree"; n=$(grep -c run "$MARKS/$tree")
           grep -qw "$tree$n" "$MARKS/red" || exit 0
           touch "$TMPDIR/left"
+          ! grep -qx "$tree$n killed" "$MARKS/red" || { echo "  FAIL half of 1"; kill -TERM $$; }
           for one in $(sed -n "s/^$tree$n //p" "$MARKS/red"); do echo "  FAIL $one of 7 in $TMPDIR/x (got $RANDOM)"; done
           seq 20; exit 1
 """
@@ -1225,7 +1230,7 @@ if '--beside' in sys.argv:
         git(temp, "clone", "-q", str(root), str(now))
         put(now, ".github/workflows/data-pipeline.yml", now_and_then)
         commit(now, "A step that is red now and then")
-        F, P = "FAIL(1)", "PASS"
+        F, P, K = "FAIL(1)", "PASS", "FAIL(signal 15)"
         always, name_b = "beside1 a;beside2 a;beside3 a", f"{step}: b of # in <path>"
         # name, the red runs, what stays against the part, what was not red every time (with the part, without it), runs on main and beside
         for name, red, new, unsteady, runs in (
@@ -1240,7 +1245,12 @@ if '--beside' in sys.argv:
                 ("case-once", "main1 a;main2 a;beside1 a b;beside2 a", [], ([F, F], [F, F]), (2, 2)),
                 ("case-moves", "main1 a;main2 a;beside1 a b;beside2 a c;beside3 a d", [f"{step}: d of # in <path>"], None, (2, 3)),
                 ("case-main-once", "main1 a b;main2 a;beside1 a b;beside2 a b;beside3 a b", [name_b], None, (2, 3)),
-                ("no-case", "main1;main2;beside1", [], None, (2, 1))):
+                ("no-case", "main1;main2;beside1", [], None, (2, 1)),
+                # a signal from outside: that run says nothing, in either tree, and the next one takes its place
+                ("killed", "beside1 killed", [], ([K, P], [P]), (1, 2)),
+                ("killed-breaks", "main1 a;main2 a;beside1 killed;beside2 a b;beside3 a b;beside4 a b", [name_b], None, (2, 4)),
+                ("killed-main", "main1 killed;main2 a;main3 a;beside1 a b;beside2 a b;beside3 a b", [name_b], None, (3, 3)),
+                ("killed-main-later", "main1 a;main2 killed;main3 a;beside1 a", [], None, (3, 1))):
             marks = temp / f"marks-{name}"
             marks.mkdir()
             put(marks, "red", red.replace(";", "\n") + "\n")
@@ -1249,12 +1259,16 @@ if '--beside' in sys.argv:
             checks = read(request / "REQUEST.json")["checks"]
             got, main = checks["beside"], checks["base"]
             assert tuple((marks / tree).read_text().count("run") for tree in ("main", "beside", "move")) == (*runs, 1), name
-            assert got["new_failures"] == new and got["failed"] == 1, (name, got)
+            assert got["new_failures"] == new and got["failed"] == (name != "killed"), (name, got)
             row = unsteady and {"step": step, "with it": unsteady[0], "without it": unsteady[1],
                                 **({"cases": ["b of # in <path>"]} if name == "case-once" else {})}
+            if name == "killed":
+                row.pop("without it")       # green in the end, so main did not run again
+            assert "unfinished" not in got, (name, got)
             assert got.get("unsteady") == ([row] if row else None), (name, got)
             assert got.get("untold") == ([step] if name == "no-case" else None), (name, got)
-            assert (main["failed"], "unsteady" in main) == (("main1" in red and "main2" in red), "main1" in red and "main2" not in red), main
+            twice = name != "both-once" and name != "main-early" and "main1" in red
+            assert (main["failed"], "unsteady" in main) == (twice, "main1" in red and not twice), (name, main)
             report = (request / "checks-beside.txt").read_text()
             assert "      FAIL " in report or name == "no-case", report     # twenty lines before the end
             assert ("again without it: FAIL(1)" in report) == (name == "main-late")
@@ -1274,19 +1288,44 @@ if '--beside' in sys.argv:
             "week: s26-75: at #:#, # of # in <path>": 1, "test_a (m.Case)": 1}
         crash = b"  FAIL a (1)\nTraceback (most recent call last):\n  File x\n    ok(1)\nValueError: x\n"
         assert named(F, crash) is None and named(F, crash + b"  ok  b\n") == {"a": 1}
-        assert named("FAIL(timeout)", b"FAIL a\n") is None and named(F, b"-a\n+b\n") is None
+        assert named("FAIL(timeout: 3 h)", b"FAIL a\n") is None and named(K, b"FAIL a\n") is None and named(F, b"-a\n+b\n") is None
         case("what a failing case is called has no values, paths and counts; a run that was cut off names none")
+        case("a check that a signal ended runs again at once, on main and with the change, and what it then says is compared")
         whole = dict(passed=3, failed=0, total=3, failed_steps=[], new_failures=[])
-        late = [{"step": "slow", "with it": ["FAIL(timeout)", "PASS"], "without it": ["PASS"]}]
+        late = [{"step": "slow", "with it": ["FAIL(timeout: 3 h)", "PASS"], "without it": ["PASS"]}]
         for checks, said in ((dict(whole, passed=2, failed=1, failed_steps=["slow"], unfinished=["slow"], unsteady=late), []),
                              (dict(whole, passed=2, failed=1, failed_steps=["slow"], unfinished=["slow"]), ["did not finish: slow"]),
                              (dict(whole, passed=2, total=2), ["1 of 3 checks did not run"]), (None, ["no check of the beside part ran"]),
                              (dict(whole, passed=0, total=0), ["no check of the beside part ran"]), (whole, []), ("skipped", [])):
             before = dict(whole, passed=2, failed=1, failed_steps=["slow"]) if checks and "unfinished" in checks else whole
             assert version_trigger.red_checks({"checks": {"base": before, "beside": checks}}, "beside") == said, checks
+        Limits, env = version_trigger.Limits, dict(os.environ)
+        wide = Limits(idle=600, busy=600, wall=600, look=0.1)
         workflow = put(temp, "slow.yml", "jobs:\n  one:\n    steps:\n      - run: sleep 30\n      - run: true\n")
-        slow = version_trigger.run_checks(root, workflow, 1)
+        slow = version_trigger.run_checks(root, workflow, wide._replace(idle=5))
         assert (slow["failed"], slow["unfinished"]) == (1, ["sleep 30"])
+        assert [row["step"] for row in slow["slowest"]] == ["sleep 30", "true"], slow
+        # a step that gets little of the computer: a hundredth of a second of work, then a wait shorter than the limit, for longer than it
+        little = f"""{shlex.quote(sys.executable)} -c '
+import time
+for _ in range(12):
+    until = time.process_time() + 0.03
+    while time.process_time() < until: pass
+    time.sleep(0.25)'"""
+        many = f"for i in 1 2 3 4 5 6 7 8; do {shlex.quote(sys.executable)} -c 'sum(range(3000000))'; done; sleep 0.3"
+        for step, limits, said, least in (
+                ("sleep 30", wide._replace(idle=5), "FAIL(timeout: no processor time for 0.00833 min)", 0),
+                ("sleep 30 & sleep 30", wide._replace(idle=5), "FAIL(timeout: no processor time for 0.00833 min)", 0),
+                ("while :; do :; done", wide._replace(busy=1), r"FAIL\(timeout: \d+ s of processor time\)", 1),
+                ("while :; do sleep 0.05; done", wide._replace(idle=50, wall=1.8), "FAIL(timeout: 0.0005 h)", 0),
+                (little, wide._replace(idle=8), P, 0), (many, wide, P, 0.2),
+                ("kill -TERM $$", wide, K, 0), ("bash -c 'kill -KILL $$'; echo", wide, "FAIL(signal 9)", 0),
+                ("kill -SEGV $$", wide, "FAIL(signal 11)", 0), ("exit 200", wide, "FAIL(200)", 0)):
+            used = []
+            got = version_trigger.run_step(step, temp, env, limits, used)[0]
+            assert (got == said or re.fullmatch(said, got)) and used[0] >= round(least), (step, got, used)
+        assert list(map(version_trigger.seconds_of, ("0:01.50", "12:03", "1:00:00", "2-01:00:00"))) == [1.5, 723, 3600, 176400]
+        case("a check is ended when it hangs or runs wild, not when the computer gives it little; what a limit or a signal ended says so")
         case("a check that did not finish, or that did not run, stops it too")
         class Slow(version_trigger.Tree):
             """A tree with one step whose runs end as SAID says, one after the other."""
@@ -1294,10 +1333,10 @@ if '--beside' in sys.argv:
                 self.steps, self.known, self.next = [("one", "sleep 30")], {}, iter(said)
                 self.done, self.said = [(next(self.next), b"")], [[said[0]]]
 
-            def run(self, number, timeout, suffix=""):
+            def run(self, number, limits, suffix=""):
                 self.said[number].append(next(self.next))
                 return self.said[number][-1], b""
-        cut = "FAIL(timeout)"
+        cut = "FAIL(timeout: 3 h)"
         for said, stays, runs in (((cut, cut, P), True, 2), ((cut, F, cut, P), True, 3), ((cut, F, P), False, 3), ((cut, P), False, 2)):
             tree = Slow(*said)
             assert tree.run_again(0, Slow(P, P), 1)[0] is stays and len(tree.said[0]) == runs, (said, tree.said)
@@ -1337,26 +1376,29 @@ if '--beside' in sys.argv:
             said = prepare(output=temp / f"requests-writes-{code}", target=wide, checks=True, expected=code)
             assert ("a step of the checks wrote into a raw record, which all checkouts share: results/raw/one/a b.json" in said) == (code == 2), said
         case("a step that writes into a raw record, which every checkout shares, stops the run; one that adds a file does not")
-        put(wide, ".github/workflows/data-pipeline.yml",
-            "jobs:\n  one:\n    steps:\n" + '      - run: echo > "$MARKS/$$" && exec sleep 600\n' * 3)
-        commit(wide, "Steps that take long")
-        marks = temp / "marks-stopped"
-        marks.mkdir()
-        work = temp / "work-stopped"
-        child = subprocess.Popen([sys.executable, "-B", str(TRIGGER), "run", "--root", str(wide), "--index", str(index), "--out",
-                                  str(temp / "requests-stopped"), "--date", DAY, "--pin-bump", str(fake), "--work", str(work), "--at-once", "5"],
-                                 cwd=temp, env=dict(os.environ, MARKS=str(marks)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        end = time.monotonic() + 120
-        while len(list(marks.iterdir())) < 5 and time.monotonic() < end:
-            time.sleep(0.1)
-        child.send_signal(signal.SIGTERM)
-        assert child.wait(timeout=60) == 2 and len(list(marks.iterdir())) == 5 and not list(work.iterdir())
-        for mark in marks.iterdir():
-            try:
-                os.kill(int(mark.name), 0)
-            except ProcessLookupError:
-                continue
-            raise AssertionError(f"step {mark.name} still runs")
+        # told to end while five steps run side by side; and while main's red step runs again by itself, behind the three trees
+        for name, step, count in (("stopped", 'echo > "$MARKS/$$" && exec sleep 600', 5),
+                                  ("stopped-again", 'n=$(ls "$MARKS" | wc -l); echo > "$MARKS/$$"; [ $n -lt 3 ] || exec sleep 600; exit 1', 4)):
+            put(wide, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n" + f"      - run: {step}\n" * (3 if count == 5 else 1))
+            commit(wide, "Steps that take long")
+            marks, work = temp / f"marks-{name}", temp / f"work-{name}"
+            marks.mkdir()
+            child = subprocess.Popen([sys.executable, "-B", str(TRIGGER), "run", "--root", str(wide), "--index", str(index), "--out",
+                                      str(temp / f"requests-{name}"), "--date", DAY, "--pin-bump", str(fake), "--work", str(work),
+                                      "--at-once", "5" if count == 5 else "1"],
+                                     cwd=temp, env=dict(os.environ, MARKS=str(marks)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            end = time.monotonic() + 120
+            while len(list(marks.iterdir())) < count and time.monotonic() < end:
+                time.sleep(0.1)
+            time.sleep(0.5)
+            child.send_signal(signal.SIGTERM)
+            assert child.wait(timeout=60) == 2 and len(list(marks.iterdir())) == count and not list(work.iterdir()), name
+            for mark in marks.iterdir():
+                try:
+                    os.kill(int(mark.name), 0)
+                except ProcessLookupError:
+                    continue
+                raise AssertionError(f"step {mark.name} still runs")
         case("a run that is told to end during its checks ends the steps that run and begins no other")
         put(apply_root, "matrices/page.cells", "# dirty\n")
         apply(expected=2)

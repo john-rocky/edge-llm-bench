@@ -173,7 +173,7 @@ class ThisRepository(unittest.TestCase):
             path.write_text("jobs:\n  one:\n    timeout-minutes: 15\n    steps:\n      - name: red\n        run: exit 3\n"
                             "      - name: next\n        if: ${{ !cancelled() }}\n        run: touch ran\n", encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
-                result = version_trigger.run_checks(Path(tmp), path, 60)
+                result = version_trigger.run_checks(Path(tmp), path, version_trigger.STEP_LIMITS)
             self.assertEqual((result["passed"], result["failed_steps"], (Path(tmp) / "ran").exists()), (1, ["exit 3"], True))
 
 

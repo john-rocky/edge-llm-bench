@@ -2,7 +2,7 @@
 """Prepare release review requests and apply their approved patches."""
 
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 import hashlib
@@ -64,7 +64,13 @@ LOCAL_GIT_VARIABLES = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CO
                        "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
                        "GIT_SHALLOW_FILE", "GIT_COMMON_DIR")
 RED = 3     # apply's exit code when the checks do not carry the part
-STEP_TIMEOUT = 3600     # seconds a step of the checks may take: some take minutes alone and many times that on a full computer
+# When a step of the checks is ended. A full computer makes a step slow, not wrong, so time by the clock alone says little:
+#   idle: its processes used no processor time for so many readings in a row, LOOK seconds apart: it hangs
+#   busy: they used so many seconds of processor time, some times what the longest step needs (every request names its three longest)
+#   wall: seconds by the clock, so that nothing stands for ever
+Limits = namedtuple("Limits", "idle busy wall look")
+STEP_LIMITS = Limits(idle=20, busy=3600, wall=3 * 3600, look=30)
+FROM_OUTSIDE = (signal.SIGHUP, signal.SIGINT, signal.SIGKILL, signal.SIGTERM)     # what ends a step that did nothing wrong
 AGAIN = 2   # how often a check that is red with a part alone is run again before it counts against the part
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError,
           subprocess.SubprocessError)
@@ -615,8 +621,55 @@ def end_step(process):
         pass
 
 
-def run_step(step, cwd, env, timeout):
-    """One step as CI starts it -> (PASS, FAIL(its exit code) or FAIL(timeout), its output)."""
+def processor_times():
+    """{process: (its parent, its group, the seconds of processor time that it and its ended children used)} of this computer"""
+    if os.path.exists("/proc/self/stat"):
+        found, ticks = {}, os.sysconf("SC_CLK_TCK")
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+                    fields = f.read().rpartition(")")[2].split()
+            except OSError:
+                continue        # it ended in the meantime
+            found[int(pid)] = int(fields[1]), int(fields[2]), sum(map(int, fields[11:15])) / ticks
+        return found
+    rows = subprocess.run(["ps", "-S", "-Ao", "pid=,ppid=,pgid=,time="], capture_output=True, text=True).stdout
+    return {int(pid): (int(parent), int(group), seconds_of(used))
+            for pid, parent, group, used in (row.split() for row in rows.splitlines() if len(row.split()) == 4)}
+
+
+def seconds_of(used):
+    """ps's [[days-]hours:]minutes:seconds in seconds"""
+    days, _, rest = used.rpartition("-")
+    total = 0
+    for part in rest.split(":"):
+        total = 60 * total + float(part)
+    return total + 86400 * int(days or 0)
+
+
+def used_by(leader):
+    """The processes of the step that LEADER began, with their processor time: its group, and what descends from it."""
+    times = processor_times()
+    children = defaultdict(list)
+    for pid, (parent, _, _) in times.items():
+        children[parent].append(pid)
+    todo, tree = [leader, *(pid for pid, (_, group, _) in times.items() if group == leader)], {}
+    while todo:
+        pid = todo.pop()
+        if pid in times and pid not in tree:
+            tree[pid] = times[pid][2]
+            todo += children[pid]
+    return tree
+
+
+def unended(status):
+    """Whether a limit or a signal ended the step: what it did not come to is not known then."""
+    return status.startswith(("FAIL(timeout", "FAIL(signal"))
+
+
+def run_step(step, cwd, env, limits, used=None):
+    """One step as CI starts it -> (PASS, FAIL(its exit code), FAIL(timeout: which limit ended it) or FAIL(signal N), its output). The
+    list USED gets the seconds of processor time of its last reading."""
     # A job started in the background (nohup) inherits SIGINT ignored, which bash
     # cannot undo and which fails the release tests' interrupt case; CI steps start with the default.
     with subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step],
@@ -624,15 +677,37 @@ def run_step(step, cwd, env, timeout):
                           start_new_session=True,
                           preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)) as process:
         RUNNING.add(process)
+        began, before, idle, busy, why = time.monotonic(), None, 0, 0, None
         try:
-            output, _ = process.communicate(timeout=timeout)
-            return "PASS" if process.returncode == 0 else f"FAIL({process.returncode})", output
-        except subprocess.TimeoutExpired:
+            while True:
+                try:
+                    output, _ = process.communicate(timeout=limits.look)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+                now = used_by(process.pid)
+                idle = idle + 1 if now == before else 0      # counted in readings: a computer that stood still made none
+                before, busy = now, max(busy, sum(now.values()))
+                why = (f"no processor time for {idle * limits.look / 60:.3g} min" if idle >= limits.idle else
+                       f"{busy:.0f} s of processor time" if busy > limits.busy else
+                       f"{limits.wall / 3600:.3g} h" if time.monotonic() - began > limits.wall else None)
+                if why:
+                    end_step(process)
+                    output, _ = process.communicate()
+                    break
+        except BaseException:       # this run was told to end
             end_step(process)
-            output, _ = process.communicate()
-            return "FAIL(timeout)", output
+            raise
         finally:
             RUNNING.discard(process)
+        if used is not None:
+            used.append(round(busy))
+        if why:
+            return f"FAIL(timeout: {why})", output
+        code = process.returncode
+        # bash says 128 + N when a signal N ended the program it ran, and ends by it when it had become that program
+        by = -code if code < 0 else code - 128
+        return ("PASS" if code == 0 else f"FAIL(signal {by})" if code < 0 or by in FROM_OUTSIDE else f"FAIL({code})"), output
 
 
 def red_lines(output):
@@ -645,13 +720,13 @@ def red_lines(output):
 
 def cases(status, output):
     """The cases that a red step names, counted: what stands behind FAIL, FAILED or ERROR at the start of a line, without what differs
-    from run to run (the values in brackets, paths, numbers that stand alone). None when it names none, or when a time limit or an
-    exception ended it: what it did not come to is not known then."""
+    from run to run (the values in brackets, paths, numbers that stand alone). None when it names none, or when a limit, a signal or
+    an exception ended it: what it did not come to is not known then."""
     lines = output.decode(errors="replace").splitlines()
     crash = max((n for n, line in enumerate(lines) if line.startswith("Traceback (most recent call last):")), default=len(lines))
     ended = crash == len(lines) or any(re.match(r" {0,2}(\d+ )?(ok\b|pass|fail|ran \d)", line, re.I) for line in lines[crash:])
     found = Counter()
-    for line in lines if ended and status != "FAIL(timeout)" else []:
+    for line in lines if ended and not unended(status) else []:
         said = re.match(r"\s*(?:FAIL(?:ED)?|ERROR)\b:?\s+(.+)", line)
         test = said and re.match(r"\w+ \([A-Za-z_]\w*(\.\w+)+\)", said[1])      # unittest: the test and its class
         if test:
@@ -739,6 +814,8 @@ class Tree:
         self.steps = list(workflow_steps(workflow))
         self.lists, self.places, self.done = in_order(self.steps), {}, {}
         self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
+        self.took = {}      # the seconds of a step's longest run: by the clock, of processor time
+        self.ended = threading.Event()      # the run was told to end (run_trees): no step begins any more
         self.known = {}     # main: the cases of a step that is red without the part each time (cases)
         self.bin = self.temp / "bin"
         self.bin.mkdir()
@@ -760,34 +837,50 @@ class Tree:
         self.places[job] = cwd, dict(os.environ, RUNNER_TEMP=str(folder / "runner"),
                                      PATH=str(self.bin) + os.pathsep + os.environ.get("PATH", ""))
 
-    def run(self, number, timeout, name=""):
-        """Run one step, with a temporary folder of its own -> its result, which is also kept in what the step said."""
+    def run(self, number, limits, name=""):
+        """Run one step, with a temporary folder of its own -> its result, which is also kept in what the step said. A step that a
+        signal ended runs again at once, at most AGAIN times: nobody knows what it would have said."""
         job, step = self.steps[number]
         cwd, env = self.places[job]
-        own = self.temp / f"tmp-{number}{name}"
-        own.mkdir()
-        began = time.monotonic()
-        status, output = run_step(step, cwd, dict(env, TMPDIR=str(own)), timeout)
-        self.said[number].append(status)
-        if self.name:       # several trees: what has ended is said at once, the reports come at the end
-            print(f"{self.name}: {status} in {time.monotonic() - began:.0f} s: {title(step)}", flush=True)
+        for i in range(1 + AGAIN):
+            own = self.temp / f"tmp-{number}{name}{f'-{i}' if i else ''}"
+            own.mkdir()
+            began, used = time.monotonic(), []
+            status, output = run_step(step, cwd, dict(env, TMPDIR=str(own)), limits, used)
+            took = round(time.monotonic() - began), used[0]
+            self.took[number] = max(self.took.get(number, took), took)
+            self.said[number].append(status)
+            if self.name:       # several trees: what has ended is said at once, the reports come at the end
+                print(f"{self.name}: {status} in {took[0]} s ({took[1]} s of processor time): {title(step)}", flush=True)
+            if status == "PASS":
+                shutil.rmtree(own, ignore_errors=True)      # a later step takes what it needs from RUNNER_TEMP
+            if not status.startswith("FAIL(signal") or self.ended.is_set():
+                break
+            self.lines[number] += [f"ended from outside: {status} {title(step)}", *red_lines(output)]
         return status, output
 
-    def once_more(self, number, timeout):
+    def once_more(self, number, limits):
         """Main: a step that is red here and with a part runs again by itself, where it ran, before the part is compared with it. Green
-        now, it counts as green here: a time limit met on a busy computer must not hide what the part breaks. Red again, it is red
-        without the part, with the cases that both runs name."""
-        first = self.done[number]
-        again = self.run(number, timeout, "-again")
-        self.lines[number] += [f"again: {again[0]} {title(self.steps[number][1])}",
-                               *red_lines(first[1] if again[0] == "PASS" else again[1])]
-        if again[0] == "PASS":
-            self.done[number] = again
-        else:
-            before, now = cases(*first), cases(*again)
-            self.known[number] = before & now if before and now else None
+        now, it counts as green here: a busy computer must not hide what the part breaks. Red again, it is red without the part, with
+        the cases that two runs name which came to their end."""
+        first, runs = self.done[number], [self.done[number]]
+        for i in range(AGAIN):
+            again = self.run(number, limits, f"-again-{i}")
+            self.lines[number] += [f"again: {again[0]} {title(self.steps[number][1])}",
+                                   *red_lines(first[1] if again[0] == "PASS" else again[1])]
+            if again[0] == "PASS":
+                self.done[number] = again
+                return
+            runs.append(again)
+            ended = [cases(*run) for run in runs if not unended(run[0])]
+            if len(ended) == 2:
+                self.done[number] = again if unended(first[0]) else first
+                break
+            if again[0].startswith("FAIL(timeout") and unended(first[0]):
+                break       # by itself, and cut off all the same: one more run would only take as long again
+        self.known[number] = ended[0] & ended[1] if len(ended) == 2 and all(ended) else None
 
-    def run_again(self, number, main, timeout):
+    def run_again(self, number, main, limits):
         """What is red with a part and not on MAIN, a step or, in a step that is red there too, cases that main does not name, runs
         again by itself where it ran, with what the steps before it made there, at most AGAIN times. Only a run with the part that
         is green, or red in no other case than main, takes it off: a case may have another name in every run. When it stays,
@@ -796,22 +889,22 @@ class Tree:
         step, known, lines = title(self.steps[number][1]), main.known.get(number), []
         left = new = cases(*self.done[number]) - known if known else Counter([step])
         for i in range(AGAIN):
-            status, output = self.run(number, timeout, f"-again-{i}")
+            status, output = self.run(number, limits, f"-again-{i}")
             lines += [f"again with it: {status} {step}", *(red_lines(output) if status != "PASS" else [])]
             named = cases(status, output) if known and status != "PASS" else None
             if status == "PASS" or named and not named - known:
                 left = Counter()
                 break
             left = left & (named - known) or named - known if named else left
-            if status == "FAIL(timeout)":
+            if unended(status):
                 break       # by itself, and cut off all the same: one more run would only take as long again
         if left and len(main.said[number]) == 1:
-            status, output = main.run(number, timeout, "-after")
+            status, output = main.run(number, limits, "-after")
             lines += [f"again without it: {status} {step}", *(red_lines(output) if status != "PASS" else [])]
         said = {"with it": self.said[number], "without it": list(main.said[number])}
         return bool(left), dict(step=step, **({"cases": sorted((left or new).elements())} if known else {}), **said), lines
 
-    def report(self, timeout, log=None, main=None):
+    def report(self, limits, log=None, main=None):
         """What the steps said, in the workflow's order. With MAIN (the checks of the tree without the part, once_more behind it) what
         is red here alone runs again (run_again): what stays stands under "new_failures", what was not red every time under
         "unsteady", and a step that is red on main too and whose cases cannot be compared under "untold"."""
@@ -819,8 +912,8 @@ class Tree:
         for number, (_, step) in enumerate(self.steps):
             status, output = self.done[number]
             there = main.done[number][0] if main and number < len(main.steps) and main.steps[number] == self.steps[number] else None
-            if status == "FAIL(timeout)" and there not in (None, "PASS"):      # the time limit hid its cases
-                status, output = self.done[number] = self.run(number, timeout, "-again")
+            if status.startswith("FAIL(timeout") and there not in (None, "PASS"):      # the limit hid its cases
+                status, output = self.done[number] = self.run(number, limits, "-again")
             lines.append(f"{status} {title(step)}")
             if status == "PASS":
                 lines.extend(self.lines[number])
@@ -828,7 +921,7 @@ class Tree:
                     unsteady.append({"step": title(step), "with it" if main else "without it": self.said[number]})
                 continue
             failed.append(title(step))
-            if status == "FAIL(timeout)":
+            if unended(status):
                 unfinished.append(title(step))
             lines.extend(red_lines(output) + self.lines[number])
             if main and there is None:
@@ -836,19 +929,23 @@ class Tree:
             elif main and there != "PASS" and not (main.known[number] and cases(status, output)):
                 untold.append(title(step))
             elif main and (there == "PASS" or cases(status, output) - main.known[number]):
-                counts, row, more = self.run_again(number, main, timeout)
+                counts, row, more = self.run_again(number, main, limits)
                 lines.extend(more)
                 if counts:
                     new += [f"{row['step']}: {case}" for case in row["cases"]] if "cases" in row else [row["step"]]
                 else:
                     unsteady.append(row)
         total = len(self.steps)
+        slowest = sorted(self.took, key=self.took.get, reverse=True)[:3]
+        slowest = [{"step": title(self.steps[n][1]), "seconds": self.took[n][0], "processor_seconds": self.took[n][1]} for n in slowest]
+        lines += [f"took {row['seconds']} s, {row['processor_seconds']} s of processor time: {row['step']}" for row in slowest]
         lines.append(f"checks: {total - len(failed)} passed, {len(failed)} failed, {total} total")
         text = "\n".join(lines) + "\n"
         print(text, end="", flush=True)
         if log:
             log.write_text(text, encoding="utf-8")
         return dict(passed=total - len(failed), failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
+                    slowest=slowest,
                     **({"new_failures": new} if main else {}),
                     **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold)) if rows})
 
@@ -857,16 +954,18 @@ def title(step):
     return (step.splitlines() or [''])[0][:110]
 
 
-def run_trees(trees, timeout, at_once=1):
+def run_trees(trees, limits, at_once=1):
     """Run the checks of all TREES, AT_ONCE steps at a time over all of them. However it ends, no step is left running."""
     ended, waiting = threading.Event(), []
+    for tree in trees:
+        tree.ended = ended
 
     def one_after_the_other(tree, numbers, place):
         place.result()
         for number in numbers:
             if ended.is_set():
                 return
-            tree.done[number] = tree.run(number, timeout)
+            tree.done[number] = tree.run(number, limits)
     pool = ThreadPoolExecutor(at_once)
     try:
         # the clones stand in the line before every step, so that a step never waits for a clone that waits for a step
@@ -884,16 +983,17 @@ def run_trees(trees, timeout, at_once=1):
             for process in list(RUNNING):
                 end_step(process)
             time.sleep(0.05)
+        ended.clear()
 
 
-def run_checks(root, workflow, timeout, log=None):
+def run_checks(root, workflow, limits, log=None):
     """Run the workflow's steps in ROOT, one after the other."""
-    require(timeout > 0, "step timeout must be positive")
+    require(limits.wall > 0, "step timeout must be positive")
     with tempfile.TemporaryDirectory(prefix="version-trigger-checks-") as temp:
         tree = Tree("", workflow, temp, root=root)
         tree.lists = [list(range(len(tree.steps)))]
-        run_trees([tree], timeout)
-        return tree.report(timeout, log)
+        run_trees([tree], limits)
+        return tree.report(limits, log)
 
 
 def check_trees(scratch, refs, directory, folder, at_once=1):
@@ -906,7 +1006,7 @@ def check_trees(scratch, refs, directory, folder, at_once=1):
         workflow = temp / "workflow.yml"
         workflow.write_bytes(git(scratch, "show", f"{ref}:.github/workflows/data-pipeline.yml"))
         trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)))
-    run_trees(list(trees.values()), STEP_TIMEOUT, at_once)
+    run_trees(list(trees.values()), STEP_LIMITS, at_once)
     written = written_records(directory)
     require(not written, f"a step of the checks wrote into a raw record, which all checkouts share: {', '.join(written[:3])}")
     # nothing else runs any more: first main's red steps run again, then what is red with a part alone
@@ -914,8 +1014,8 @@ def check_trees(scratch, refs, directory, folder, at_once=1):
         if trees["base"].done[number][0] != "PASS" and any(
                 number < len(tree.steps) and tree.steps[number] == step and tree.done[number][0] != "PASS"
                 for name, tree in trees.items() if name != "base"):
-            trees["base"].once_more(number, STEP_TIMEOUT)
-    return {name: tree.report(STEP_TIMEOUT, folder / f"checks-{name}.txt", main=trees["base"] if name != "base" else None)
+            trees["base"].once_more(number, STEP_LIMITS)
+    return {name: tree.report(STEP_LIMITS, folder / f"checks-{name}.txt", main=trees["base"] if name != "base" else None)
             for name, tree in trees.items()}
 
 
@@ -1387,7 +1487,8 @@ def main(argv=None):
     checker.add_argument("checkout", type=Path)
     checker.add_argument("--workflow", type=Path)
     checker.add_argument("--log", type=Path)
-    checker.add_argument("--step-timeout", type=float, default=STEP_TIMEOUT)
+    checker.add_argument("--step-timeout", type=float, default=STEP_LIMITS.wall,
+                         help="seconds by the clock after which a step is ended (it is ended before when it hangs)")
     approver = sub.add_parser("approve", help="record a person's approval of the request")
     approver.add_argument("folder", type=Path)
     approver.add_argument("--by", required=True)
@@ -1431,7 +1532,7 @@ def main(argv=None):
         if args.command == "checks":
             root = args.checkout.resolve()
             result = run_checks(root, (args.workflow or root / ".github/workflows/data-pipeline.yml").resolve(),
-                                args.step_timeout, args.log.resolve() if args.log else None)
+                                STEP_LIMITS._replace(wall=args.step_timeout), args.log.resolve() if args.log else None)
             return int(result["failed"] > 0)
         if args.command == "approve":
             approve(args)
