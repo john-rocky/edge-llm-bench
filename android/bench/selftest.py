@@ -3908,7 +3908,7 @@ def main():
        and on_cpu.returncode == 2 and "--beside <tag> runs a side build of that release" in on_cpu.stderr,
        f"beside: a GPU build of another release does not launch, and a CPU row takes no GPU build (rc {wrong.returncode}, "
        f"{(wrong.stdout + wrong.stderr).strip()[-160:]!r}; rc {on_cpu.returncode}, {on_cpu.stderr.strip()[-160:]!r})")
-    # llama.cpp's GPU line: the release's Snapdragon build runs beside the one the line names; its records say its own name
+    # llama.cpp's GPU line: the release's Snapdragon build runs beside the one the line names; its records say the release and the build
     new_side, gp_pins = "b99999-snapdragon", json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
     gp_sha = {}
     for path in ("bin/llama-cli", "bin/llama-bench", *(f"lib/{lib}" for lib in pin["so_files"])):
@@ -3929,7 +3929,7 @@ def main():
     rc = run_campaign(dict(env, CAMPAIGN="selftest-gpu-beside", BENCH_RAW_ROOT=side_raw, BENCH_TEST_PINS=gp_path), cells_gp)
     got = sorted((r["engineVersion"], r["conditions"].get("engineBuild"), "__besideb99999_" in os.path.basename(p))
                  for p, r in records(os.path.join(side_raw, "selftest-gpu-beside", "app-path-android"), "llama.cpp-gpu_"))
-    ok(not errors and rc == 0 and got == [("b11469-snapdragon", "b11469-snapdragon", False), (new_side, new_side, True)],
+    ok(not errors and rc == 0 and got == [("b11469-snapdragon", "b11469-snapdragon", False), ("b99999", new_side, True)],
        f"beside: a llama.cpp GPU line's release runs by its Snapdragon build, in a capture of its own (rc {rc}, got {got}, {errors})")
     # the marker counts only while the program cache is there: a later sitting reads warm (marker
     # and cache), and a removed side dir (the marker left behind) reads firstEver again
