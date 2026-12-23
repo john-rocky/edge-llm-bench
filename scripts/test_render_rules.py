@@ -80,6 +80,8 @@ FIRST_STEP_FIELDS = ["first_step_ms", "first_step_warm_ms", "first_step_max_ms",
 PASS_FIELDS = ["counted_pass", "launch_pass", "launch_index"]
 # appended on 2026-12-23 (scripts/test_one_engine.py)
 STATE_FIELDS = ["pass_state", "ttft_clock"]
+# appended on 2026-12-23: other programs beside a launch on Windows
+BESIDE_FIELDS = ["beside_cores"]
 
 
 def setUpModule():
@@ -253,7 +255,7 @@ class SummaryColumn(unittest.TestCase):
         # then the llama-bench repetition, the times of single steps and the place of the launch)
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
-                         + PASS_FIELDS + STATE_FIELDS + ["source_record"])
+                         + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + ["source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",

@@ -11,8 +11,9 @@ does, and unknown() names the flag and the record for a person. scripts/test_run
 reasons from the runners' code and fails on one TABLE lacks, so a new one is added here with the runner that writes it.
 
 Some runners say it without a flag: an exit code other than 0, a stop reason, a record or endurance session marked as
-failed, other token counts than a native-benchmark task names. flags_of reads those as flags too (engine-exit-<n>,
-stop-<reason>, status-<status>, endurance-<status>, prompt- and decode-token-count-mismatch).
+failed, other token counts than a native-benchmark task names, a login on the PC while the launch ran. flags_of reads
+those as flags too (engine-exit-<n>, stop-<reason>, status-<status>, endurance-<status>, prompt- and
+decode-token-count-mismatch, login-while-running).
 
 One flag says what no runner knew: prompt-clock-early, an error of the app's clock that was found later (below). Its run
 counts, its prompt rate is in no number.
@@ -75,6 +76,9 @@ TABLE = [
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
+    # the machine
+    (r"login-while-running", ENDS, RUN_ENDED,
+     "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
@@ -115,6 +119,7 @@ SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is e
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
         NO_ANSWER: "the reply does not answer the question"}
+LOGIN = "login-while-running"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
 # Until commit fffa0d85e the Mac and iPhone app stopped llama.cpp's prompt clock when llama_decode() returned
@@ -172,6 +177,10 @@ def flags_of(record):
     if not any(flag.startswith("engine-exit-") for flag in flags):
         flags += [f"engine-exit-{code}" for code in (conditions.get("exitCode"), *(
             launch.get("exitCode") for launch in launches if isinstance(launch, dict))) if code not in (None, 0)]
+    # Windows: the logins between the launch's start and its end, from the PC's own OpenSSH log (windows/run_job.ps1
+    # Get-SshAccepted). A record that could not read the log, or a PC without an SSH server, says nothing here
+    if any((c.get("sshConnections") or {}).get("accepted") for c in (conditions, *launches) if isinstance(c, dict)):
+        flags.append(LOGIN)
     if metrics.get("stopReason") not in (None, "", "stop", "length"):
         flags.append(f"stop-{metrics['stopReason']}")
     asked = NATIVE_COUNTS.fullmatch(str(record.get("task") or ""))

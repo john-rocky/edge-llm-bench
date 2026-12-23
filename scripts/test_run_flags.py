@@ -61,7 +61,7 @@ ENDING = ["engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout
           "allocation-witness-missing", "allocation-witness-mismatch",
           "two-pass-launch-failed", "iteration-1-server-error", "iteration-2-server-answer-missing",
           "iteration-2-server-answer-incomplete", "iteration-2-prompt-cache-used", "iteration-1-prompt-truncated",
-          "prompt-tokens-differ-between-passes"]
+          "prompt-tokens-differ-between-passes", "login-while-running"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer"]
@@ -82,6 +82,15 @@ def record(minute=0, decode=20.0, flags=(), runtime="llama.cpp-gpu", **over):
             "conditions": {"contextTokens": 2048, **({"protocolFlags": list(flags)} if flags else {})},
             "metrics": {"decodeTokensPerSecond": decode, "promptTokensPerSecond": 100.0, "coldRun": True,
                         "initialThermalState": "nominal"}, **over}
+
+
+def windows(minute, decode, conditions, **metrics):
+    """One record of a Windows launch, or of one of its passes."""
+    rec = record(minute, decode, runtime="litert-lm-gpu", engineVersion="v0.21.0",
+                 device={"systemName": "Windows", "modelIdentifier": "FIXTURE-PC"})
+    rec["conditions"].update(conditions)
+    rec["metrics"].update(metrics)
+    return rec
 
 
 def rows_of(records):
@@ -225,7 +234,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", run_flags.PROMPT_CLOCK_EARLY)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):
@@ -282,6 +291,12 @@ class Table(unittest.TestCase):
                 ({"task": "native-benchmark-1024x256", "metrics": {"promptTokenCount": 9, "generatedTokenCount": 256}},
                  ["prompt-token-count-mismatch"]),
                 ({"task": "native-benchmark-1024x256"}, []),
+                # a login on the PC while the launch ran; none, a log that was not read and no log at all say nothing
+                ({"conditions": {"sshConnections": {"accepted": 1, "atSeconds": [8.2]}}}, ["login-while-running"]),
+                ({"conditions": {"sshConnections": {"accepted": 0, "atSeconds": []}}}, []),
+                ({"conditions": {"sshConnections": {"accepted": None, "reason": "the log was not read"}}}, []),
+                ({"conditions": {"launches": [{"sshConnections": {"accepted": 0}}, {"sshConnections": {"accepted": 2}}]}},
+                 ["login-while-running"]),
                 ({"task": "short-chat", "metrics": {"promptTokenCount": 20, "generatedTokenCount": 100}}, []),
                 ({"conditions": {"protocolFlags": ["run raised: ValueError: a, b: c"]}}, ["run raised"])):
             with self.subTest(rec):
@@ -319,6 +334,35 @@ class Pool(unittest.TestCase):
                 a = arm_row(rows_of([record(0, 20.0), record(1, 90.0, [flag]), record(2, 22.0)]))
                 self.assertEqual((a["cold_median"], a["cold_n"], a["text_fail_n"], a["text_fail_flags"]),
                                  (21.0, 2, 1, run_flags.said(flag)))
+
+    def test_a_launch_with_a_login_is_in_no_number_with_any_pass(self):
+        def launch(n, speed, accepted):
+            return [windows(n, speed, {"countedPass": 5, "iterationIndex": i, "launchID": f"launch-{n}",
+                                               "sshConnections": {"accepted": accepted, "atSeconds": [3.0] * accepted}},
+                            coldRun=i == 1) for i in range(1, 6)]
+        quiet, a = (arm_row([build_summary.as_csv_row(build_summary.device_row(f"{CAMPAIGN}/one.jsonl", r, {}, campaign=CAMPAIGN))
+                             for r in launch(0, 20.0, 0) + launch(1, *second) + launch(2, 24.0, 0)]) for second in ((23.0, 0), (90.0, 1)))
+        self.assertEqual((quiet["warm"], quiet["warm_n"], quiet["cold_n"]), (23.0, 3, 3))
+        self.assertEqual((a["warm"], a["warm_n"], a["cold_n"]), (22.0, 2, 2))
+        self.assertIn("login-while-running", a["run_ended_flags"])
+
+    def test_the_cores_of_other_programs_beside_a_launch(self):
+        def host(before, after, processors=16):
+            return {**({} if before is None else {"hostBefore": {"quietGate": "quiet", "cpuBusyPercent": before}}),
+                    **({} if after is None else {"hostAfter": {"cpuBusyPercent": after}}),
+                    "hostCpu": {"busyPercent": {**{f"0,{i}": 50.0 for i in range(processors)}, "_Total": 50.0}} if processors else
+                               {"reason": "Processor Information not read: x"}}
+        for conditions, want in ((host(1.2, 6.9), "1.104"), (host(10.0, 0), "1.6"), (host(3.1, 0.4), "0.496"), (host(0, 0), "0.0"), (host(12.5, 1, 8), "1.0"),
+                                 # not on record is not zero
+                                 ({}, ""), (host(None, 6.9), ""), (host(9.0, None), ""), (host(9.0, 9.0, 0), ""),
+                                 ({"launches": [host(1.0, 2.0), host(5.0, 1.0)]}, "0.8"),
+                                 ({"launches": [host(1.0, 2.0), host(5.0, None)]}, ""),
+                                 # a phone's launches carry no such read
+                                 ({"launches": [{"exitCode": 0}]}, "")):
+            with self.subTest(conditions):
+                got = rows_of([windows(0, 20.0, conditions), record(1)])
+                self.assertEqual([r["beside_cores"] for r in got], [want, ""])
+                self.assertEqual(got[0]["run_flags"], "reply-not-kept-whole")     # the fixture keeps no reply; the cores are no flag
 
     def test_a_run_whose_flag_tells_something_counts(self):
         for flag in TELLING:

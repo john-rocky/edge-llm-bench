@@ -343,6 +343,25 @@ def backend_registered_of(d):
     return "false" if "backend-not-registered" in flags else "true"
 
 
+def beside_cores_of(d):
+    """How many cores other programs kept busy beside a launch on Windows: the larger of two reads of one second, just before the
+    engine started and just after it had ended (conditions.hostBefore and hostAfter, cpuBusyPercent, windows/run_job.ps1), times
+    the PC's logical processors (the ones conditions.hostCpu lists). What ran during the launch cannot be told from the
+    engine's own work. A run of two engine launches (conditions.launches) takes the largest of all its reads. None where a
+    read or the number of processors is not on record: that is not a quiet PC."""
+    c = d.get("conditions") if isinstance(d.get("conditions"), dict) else {}
+    launches = [x for x in c.get("launches") or [] if isinstance(x, dict) and "hostBefore" in x] if isinstance(c.get("launches"), list) else []
+    cores = []
+    for one in launches or [c]:
+        processors = [k for k in (one.get("hostCpu") or {}).get("busyPercent") or {} if k != "_Total"]
+        for when in ("hostBefore", "hostAfter"):
+            share = (one.get(when) or {}).get("cpuBusyPercent")
+            if share is None or not processors:
+                return None
+            cores.append(share / 100 * len(processors))
+    return round(max(cores), 3)      # one step of the read is 0.016 on 16 processors: two decimals would lift 0.496 to half a core
+
+
 def llama_bench_rates_of(f, d):
     """parsers.llama_bench_counted of the record d stored at f (same-pass-rule), with the log
     provenance.rawLog names beside the record; {} for a record of any other tool."""
@@ -390,7 +409,7 @@ DEVICE_FIELDS = [
     "cpu_cap_start_drop_pct", "run_flags", "bench_pass", "prefill_tps_mean", "decode_tps_mean",
     "model_sha256", "model_disk_mb",
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
-    "pass_state", "ttft_clock", "source_record",
+    "pass_state", "ttft_clock", "beside_cores", "source_record",
 ]
 
 
@@ -739,6 +758,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "pass_state": (d.get("conditions") or {}).get("passState"),
         # what ttft_ms spans on a text task of the Mac and the iPhone (2026-12-23); empty on every other row
         "ttft_clock": first_token_clock(d, platform_of(d)),
+        # other programs beside the launch, in cores (2026-12-23, Windows): a number of the row, never a reason to leave it out
+        "beside_cores": beside_cores_of(d),
     }
 
 
@@ -1000,6 +1021,8 @@ def main(argv=None):
             "`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,\n"
             "where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.\n\n"
             f"{KNOWN_WRONG_HEAD}\n\n" + "".join(f"- {line}\n" for line in KNOWN_WRONG) + "\n"
+            "`beside_cores` (before `source_record`, 2026-12-23), Windows rows only: how many cores other programs kept busy beside\n"
+            "the launch, the larger of one second before it and one second after it. Empty: not on record, which is not zero.\n\n"
 
             "Release-regression diffing over this layer: `scripts/regression_diff.py`\n"
             "(quality joins on tag; device cells join on device/runtime/model/task/cold-warm\n"
