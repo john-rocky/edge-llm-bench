@@ -11,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "history_page"), HERE]
 import names  # noqa: E402
 from records import PLATFORMS, SPEED_TASK  # noqa: E402
-from render_leaderboard import place, why_not_counted  # noqa: E402
+from render_leaderboard import on_lab_phone, place, why_not_counted  # noqa: E402
 
 PROCESSORS = ("CPU", "GPU", "integrated GPU", "NPU")
 # the tasks that have a page of their own: how a task id begins, what the task is, its page
@@ -25,10 +25,12 @@ HEAD = """# Which runtime is measured on which device
 `scripts/build_summary.py` makes this page from `device-runs.csv`; it overwrites an edit by hand. A cell says on which processors of the
 device a runtime was measured and, for each of them, how many models have a stored run that counts
 ([which runs count](../../methodology/fairness-rules.md)): "GPU 24" = 24 models on the GPU. Several files of one model count once, and a
-phone of a device lab is in the same line as our own phone of that name. The runs are text tasks: a short chat, long inputs and the
-engines' own speed tests. "–": no such run is stored, which does not mean that the runtime cannot run there. A device without a line has
-no stored run that counts. "Newest run" is the day of the newest run that counts. The columns `model_id` and `model_file` of
-`device-runs.csv` name the models and their files.
+phone of a device lab is in the same line as our own phone of that name. On a lab phone a run on the CPU counts even where the phone held
+the limit of its clock more than 15 % below the maximum; the rules say when such a run of our own phones counts. A build without a
+release number, a nightly build for example, counts only where no release ran the same file in the same test. The runs are text tasks:
+a short chat, long inputs and the engines' own speed tests. "–": no such run is stored, which does not mean that the runtime cannot run
+there. A device without a line has no stored run that counts. "Newest run" is the day of the newest run that counts. The columns
+`model_id` and `model_file` of `device-runs.csv` name the models and their files.
 """
 
 OTHER_HEAD = """
@@ -48,6 +50,12 @@ def _runtime(row):
     return "LiteRT" if re.match(r"litert(-(?!lm)|$)", row["runtime"]) else names.runtime_of(row["platform"], row["runtime"])[0]
 
 
+def _line(row):
+    """What stands in one line of the week's page (standings.build_lines): one file of one runtime on one device, one task."""
+    return (row["platform"], row["device"], row["runtime"], names.repo_of(row["model_id"]), names.file_name(row), row["task"],
+            names.own_build(row["engine_version"]), row["task"] != "short-chat" and row.get("context_tokens"))
+
+
 def _table(head, rows):
     return "\n" + "".join("| " + " | ".join(line) + " |\n" for line in (head, ["---"] * len(head), *rows))
 
@@ -57,7 +65,11 @@ def _by_device(devices):
 
 
 def page(rows):
-    """The page, from the rows of device-runs.csv. A lab phone and an own phone of the same name are one device."""
+    """The page, from the rows of device-runs.csv. A lab phone and an own phone of the same name are one device. A run counts here
+    where it counts on the week's page: a capped run of a lab phone does, a build without a release number does not where a release ran
+    the same file in the same test. A build of one's own has a line of its own there, so it counts."""
+    rows = list(rows)
+    released = {_line(row) for row in rows if names.version_key(row["engine_version"])}
     models, newest, other = collections.defaultdict(set), {}, collections.defaultdict(lambda: collections.defaultdict(set))
     for row in rows:
         platform = PLATFORMS.index(row["platform"]) if row["platform"] in PLATFORMS else len(PLATFORMS)
@@ -68,7 +80,9 @@ def page(rows):
             other[task, runtime][device].add(where)
             continue
         cell, model, day = models[device, runtime, where], names.model_name(row["model_id"], row["model_file"]), row["timestamp"][:10]
-        if model in cell and day <= newest[device] or not (row["decode_tps"] or row["prefill_tps"]) or why_not_counted(row):
+        if model in cell and day <= newest[device] or not (row["decode_tps"] or row["prefill_tps"]):
+            continue
+        if not names.version_key(row["engine_version"]) and _line(row) in released or why_not_counted(row, on_lab_phone(row)):
             continue
         cell.add(model)
         newest[device] = max(newest.get(device, ""), day)

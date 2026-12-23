@@ -1237,6 +1237,22 @@ class CoverageTable(unittest.TestCase):
                 ["Mac Studio (M4 Max)", "–", "GPU 1", "GPU 1", "2026-10-06"],
                 ["A laptop", "GPU 1, integrated GPU 1", "–", "–", "2026-10-06"]])
 
+    def test_a_capped_run_of_a_lab_phone_counts(self):
+        run, more = self.run_of, {"task": "native-benchmark-1024x256", "cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}
+        self.assertEqual(self.lines(
+            run("litert-lm-cpu", device="SM-S938U1 (DDP pa3q-35)", **more),
+            run("litert-lm-cpu", **more), run("litert-lm-cpu", "beta")), [      # our own phone, this test, an older release: only beta counts
+                ["Device", "LiteRT-LM", "Newest run"], ["Galaxy S25 Ultra", "CPU 1", "2026-10-06"], ["Galaxy S26", "CPU 1", "2026-10-06"]])
+
+    def test_a_build_without_a_release_number_counts_only_where_no_release_ran_the_file_in_that_test(self):
+        run, nightly = self.run_of, {"engine_version": "main-25016d6ef", "timestamp": "2026-10-07T06:00:00Z"}
+        built = dict(run("litert-lm-cpu"), first_ever="True")       # the release ran it, and no run of it counts
+        self.assertEqual(self.lines(built, run("litert-lm-cpu", **nightly), run("litert-lm-gpu", "beta")), [
+            ["Device", "LiteRT-LM", "Newest run"], ["Galaxy S26", "GPU 1", "2026-10-06"]])
+        for more in ({"model": "beta"}, {"task": "short-chat"}):        # another file, another test
+            self.assertEqual(self.lines(built, run("litert-lm-cpu", **{**nightly, **more}), run("litert-lm-gpu", **nightly)), [
+                ["Device", "LiteRT-LM", "Newest run"], ["Galaxy S26", "CPU 1, GPU 1", "2026-10-07"]])
+
     def test_tasks_without_a_text_speed_have_a_table_of_their_own(self):
         run, none = self.run_of, {"decode_tps": "", "prefill_tps": ""}
         self.assertEqual(self.lines(
