@@ -51,7 +51,9 @@ push by hand, a line in `ops/session-check/allow-list.tsv` that names the sessio
 `logs/dashboard-job/manual-fixes.tsv` of that time. A planned night on which the phone was held, was gone, got no turn, was
 chosen too late for any run, left out a run planned for it, or ended with fewer runs than were planned is lost and stays in
 the total. The line a phone's own firing ends with when it finds no time or nothing to start any more (`no room left`, `no part
-left to run now`) is no loss by itself: planned is what the job's own plan held at the time the firing began. What the records do not show is said as "not
+left to run now`) is no loss by itself: planned is what the job's own plan held at the time the firing began,
+without the lists that came into the checkout later. A sitting begun by hand that had the phone when the firing came, so that
+the firing measured nothing, makes it a hand's night. What the records do not show is said as "not
 known" and never counted as good. A file copied by hand leaves no record but `manual-fixes.tsv`, so without that line the
 count is too high.
 

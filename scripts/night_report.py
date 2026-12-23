@@ -295,6 +295,7 @@ class Probes:
 
     def __init__(self, given=None):
         self.given, self.tree, self.lists, self.spent, self.silent = given, None, {}, 0, []
+        self.came = None        # new_lists
         self.unknown = set()        # the phones that were asked for and got no answer
         self.refused, self.unread, self.signed_out = "", {}, (given or {}).get("signed_out")       # why a command failed; a release that was not read; gh's own words
 
@@ -393,11 +394,20 @@ class Probes:
         return None if missing is None or own is None else {"missing": missing, "own": own, "moved": int(moved.group(1)) if moved else None}
 
     def new_lists(self, since):
-        """The files of matrices/ that came into this checkout by a commit since `since`."""
-        if self.given is not None:
-            return set(self.given.get("new_lists") or [])
-        out = self.run(["git", "log", f"--since={int(since.timestamp())}", "--diff-filter=A", "--no-renames", "--name-only", "--format=", "HEAD", "--", "matrices"])
-        return set((out or "").split("\n")) - {""}
+        """The files of matrices/ that came into this checkout by a commit since `since` (within the last three weeks)."""
+        if self.came is None:       # asked once: every night of two weeks wants it
+            self.came = {}
+            if self.given is not None:      # names, or {name: when it came}
+                got = self.given.get("new_lists") or []
+                self.came = {f: when(got[f]) if isinstance(got, dict) else datetime.datetime.max for f in got}
+            else:
+                at = None
+                for ln in (self.run(["git", "log", "--since=21.days", "--diff-filter=A", "--no-renames", "--name-only", "--format=@%ct", "HEAD", "--", "matrices"]) or "").split("\n"):
+                    if ln.startswith("@"):
+                        at = datetime.datetime.fromtimestamp(int(ln[1:]))
+                    elif ln:
+                        self.came.setdefault(ln, at)
+        return {f for f, at in self.came.items() if at >= since}
 
     def main_at(self):
         if self.given is not None:
@@ -916,16 +926,19 @@ def lost_nights(schedule, key, since, seen, rows, fires, week=None):
     late for every run left, or
     every firing time it may be taken at went by while the firing before was still at work (CROWDED; only while the
     device had runs left, as the choice before says)."""
+    def taken(r):       # a firing chose the phone for it
+        return any(key in c.chosen and r["started"] - datetime.timedelta(seconds=30) <= c.at <= r["ended"] for c in seen)
     out, dev = {}, schedule["devices"][key]
     for r in rows:
         if r["started"] >= since and NO_START in r["words"] and r["device"] in (key, "auto"):
             out.setdefault(r["started"].date(), (r["started"], NO_START, begin(r["words"], 160)))
         if r["started"] < since or r["verdict"] == "OK":
             continue
-        chosen = any(key in c.chosen and r["started"] - datetime.timedelta(seconds=30) <= c.at <= r["ended"] for c in seen)
+        chosen = taken(r)
         if r["device"] == key and chosen and closes(r):
             begun = min([r["started"], *(c.at for c in seen if key in c.chosen and c.at.date() == r["started"].date())])
-            less = week.short(key, begun, r["ended"]) if week else []
+            ends = max(o["ended"] for o in rows if o["device"] == key and o["started"].date() == r["started"].date() and taken(o))
+            less = week.short(key, begun, ends) if week else []
             some = any(o["device"] == key and o["verdict"] == "OK" and o["started"].date() == r["started"].date() for o in rows)
             if less:
                 out.setdefault(r["started"].date(), (r["started"], SHORT if some else cause_of(r["words"]),
@@ -1211,7 +1224,8 @@ class Forecast:
         """{cells file: tag}: what the job's plan held for the firing of the phone at `start`, as things stood then."""
         if (key, start) not in self.plans:
             known = dict(self.known, rows=[r for r in self.known["rows"] if (job.parse_ts(r["timestamp"]) or start.astimezone()) < start.astimezone()])
-            self.plans[key, start] = {f: t for f, t, _ in self.night(key, start, set(), known)}
+            late = self.probes.new_lists(start) if self.probes else set()       # not in the schedule that night
+            self.plans[key, start] = {f: t for f, t, _ in self.night(key, start, late, known)}
         return self.plans[key, start]
 
     def short(self, key, start, end):
@@ -2407,6 +2421,14 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
                 continue
             if gone and (not tonight or not any(rs for _, _, rs in tonight)):
                 nights[d] = (UNKNOWN if gone[1] == NO_LINE else LOST, gone[2])
+                continue
+            theirs = next((r for r in rows if r["device"] == k and not closes(r) and tonight and r["started"] < tonight[0][0] - near < r["ended"] - near
+                           and not any(k in c.chosen and abs(c.at - r["started"]) <= near for c in seen)), None)
+            if theirs and not any(r["verdict"] == "OK" for _, _, rs in tonight for r in rs if r["started"] >= tonight[0][0] - near):
+                nights[d] = (HAND, f"a sitting begun before the firing, at {theirs['started']:%H:%M}, had the phone")
+                continue
+            if gone and gone[1] == SHORT:
+                nights[d] = (LOST, gone[2])
                 continue
             told = [r for _, _, rs in tonight for r in rs]
             less = week.short(k, tonight[0][0], max(r["ended"] for r in told)) if week and told else []

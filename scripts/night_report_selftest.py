@@ -1125,6 +1125,7 @@ def closing_cases(nr):
     w.row("p1", at(2, "02:00"), at(2, "02:00"), "BUSY", "retake: " + room.format(1), campaign="")
     w.night(2, "r3", only="p1")
     ok(not w.calls(at(2)) and count(w, 2) == "Phone 1 3 of 3", "a second run finds no room and waits, the night makes its own: a whole night")
+    ok(not any("not measured" in x for x in w.facts(at(2))["stopped"]), "... and nothing of it is named as not measured")
     w = week(["r1", "r2"])
     w.choice(at(2, "02:00"), None, p1=("done", "its own firing takes it"))
     w.choice(at(2, "02:00"), "p1", only="p1")
@@ -1138,6 +1139,44 @@ def closing_cases(nr):
     ok(count(w, 2) == "Phone 1 0 of 3" and starts(w.calls(at(2)), "repeat"), "nothing was measured on three nights, and the line is all there is: a person")
     w = week(["r1", "r2", None], files=2)
     ok(not w.calls(at(2)) and count(w, 2) == "Phone 1 2 of 2", "the week is done, and a firing finds nothing to start: no night of it")
+    # a list that came later was in no plan of that night
+    w, f = week(["r1", "r2"]), "matrices/dashboard-text-v1-android-x.cells"
+    w.write(f, "android litert-lm m/x short-chat backend=cpu file=x.litertlm runs=10\n")
+    w.schedule["devices"]["p1"]["parts"].insert(0, {"tag": "x", "cells": f, "expected_hours": 1.0})
+    ok(count(w, 1) == "Phone 1 0 of 2", "a list of an hour in front of the others, there all week: each night was short of it")
+    w.given["new_lists"] = {f: f"{at(1, '08:10'):%F %T}"}
+    ok(count(w, 1) == "Phone 1 2 of 2", "... it came on Tuesday morning: the two nights before are whole, as they were")
+    w.choice(at(2), None, p1=("done", "its own firing takes it"))
+    w.night(2, "r3", only="p1")
+    close(w, 2, "05:31", room.format("4"))
+    ok(count(w, 2) == "Phone 1 2 of 3", "... and Wednesday's night was short of it")
+    # a sitting by hand has the phone when the firing comes
+    for verdict in ("OK", "TIMEOUT"):
+        w = week([])
+        w.choice(at(0, "02:00"), None, p1=("done", "its own firing takes it"))
+        w.choice(at(0, "02:00"), "p1", only="p1")
+        w.row("p1", at(0, "01:30"), at(0, "05:05"), verdict, "ok")
+        w.post(at(0, "05:06"), [w.session("p1", "r1", at(0, "01:30"), at(0, "05:00"))])
+        w.row("p1", at(0, "02:00"), at(0, "05:10"), "BUSY", room.format(2), campaign="")
+        ok(count(w, 0) == "Phone 1 0 of 1" and any("night of" in x and "hand, a sitting begun before the firing, at 01:30" in x for x in w.facts(at(0))["ran"]), f"a sitting by hand has the phone all night, {verdict}, and measures the list: no night without a hand")
+    w = week(["r1"])
+    w.row("p1", at(0, "00:40"), at(0, "02:25"), "OK", "ok")
+    ok(count(w, 0) == "Phone 1 1 of 1", "... it had ended before the firing's own run began, which measured the list: a whole night")
+    w = week([])
+    w.choice(at(0, "02:00") - 3 * H, "p1")
+    w.row("p1", at(0, "02:00") - 3 * H, at(0, "05:05"), "TIMEOUT", "timeout")
+    w.choice(at(0, "02:00"), None, p1=("done", "its own firing takes it"))
+    w.choice(at(0, "02:00"), "p1", only="p1")
+    w.row("p1", at(0, "02:00"), at(0, "05:10"), "BUSY", room.format(2), campaign="")
+    ok("a sitting begun before" not in "".join(w.facts(at(0))["ran"]) and count(w, 0).startswith("Phone 1 0 of"), "a firing of the evening before had the phone: lost, and nobody's hand")
+    # the line comes after the post of the night's last run
+    w = week(["r1"])
+    w.choice(at(1), None, p1=("done", "its own firing takes it"))
+    w.night(1, "r2", only="p1", hours=2, words="ok")
+    w.session("p1", "r1", at(1, "02:10"), at(1, "03:00"), admitted=False)
+    w.write("matrices/dashboard-text-v1-android-r3.cells", "android litert-lm m/r3 short-chat backend=cpu file=r3.litertlm runs=10\n")
+    close(w, 1, "05:50", room.format(3))
+    ok(count(w, 1) == "Phone 1 1 of 2" and any("planned and not measured: r3" in x for x in w.facts(at(1))["stopped"]), "the closing line comes long after the post: the count and the list of what stopped say the same")
 
 
 def own_lists_cases(nr):
