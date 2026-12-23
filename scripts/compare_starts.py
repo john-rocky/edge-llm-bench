@@ -62,7 +62,8 @@ def check_clock(metrics, seconds):
 # ---------------------------------------------------------------- which engine is faster
 # The starts of one row of a table that count, one row each. known: whether the computer was busy could be told. places: which
 # start each one was, in the order all starts of the comparison ran
-Side = namedtuple("Side", "runtime runs gpu file known places")
+# name: what the words call it where the engine's name does not do (two files of one engine).
+Side = namedtuple("Side", "runtime runs gpu file known places name", defaults=("",))
 
 
 # Under the sentences on who is faster, and under the tables.
@@ -72,7 +73,7 @@ WORDS = "In the tables, prefill is reading the prompt and decode is writing the 
 
 
 def side_name(side):
-    return "LiteRT-LM" if side.runtime.startswith("litert") else side.runtime
+    return side.name or ("LiteRT-LM" if side.runtime.startswith("litert") else side.runtime)
 
 
 def first_token_ms(side):
@@ -92,10 +93,11 @@ def speeds(side, reading):
     return [1000 * float(row["prompt_tokens"]) / ms for row, ms in zip(side.runs, first_token_ms(side))]
 
 
-def took_turns(one, other):
-    """Whether the starts that count ran in pairs, one of each engine side by side, and not always the same one first."""
+def took_turns(one, other, sides=2):
+    """Whether the starts that count ran in rounds, one of each side in every round, and not always the same one first. sides: of a round.
+    Side by side with two of them; with three, the first and the last of a round have the other one between them."""
     pairs = list(zip(sorted(one.places), sorted(other.places)))
-    return all(abs(a - b) == 1 for a, b in pairs) and len({a < b for a, b in pairs}) == 2
+    return all(0 < abs(a - b) < sides for a, b in pairs) and len({a < b for a, b in pairs}) == 2
 
 
 def short_reply(name, tokens):
@@ -103,11 +105,11 @@ def short_reply(name, tokens):
     return f"a reply of {name} is only {tokens:.0f} tokens long" if tokens < REPLY_TOKENS else None
 
 
-def no_order(one, other, computer="PC"):
-    """Why neither engine may be called faster, whatever the numbers say; None when the numbers may."""
+def no_order(one, other, computer="PC", sides=2):
+    """Why neither engine may be called faster, whatever the numbers say; None when the numbers may. sides: took_turns."""
     if min(len(side.runs) for side in (one, other)) < STARTS:
         return compare_screen.too_few({side_name(side): len(side.runs) for side in (one, other)}, STARTS)
-    if not took_turns(one, other):
+    if not took_turns(one, other, sides):
         return "the starts that count did not take turns"
     if not (one.known and other.known):
         return f"nobody could tell whether the {computer} was busy"
@@ -198,11 +200,11 @@ def answer_lines(kept, wrong):
                        "keeps its speed.")
 
 
-def foot(rounds):
-    """What the words of the tables mean, under them."""
+def foot(rounds, what="engine"):
+    """What the words of the tables mean, under them. what: the sides of the comparison are engines, or files."""
     if rounds < STARTS:
         return f"{WORDS}\nWarm: {NUMBER[0].lower()}{NUMBER[1:]}"
-    return (f"{WORDS}\nWarm: each engine started {STARTS} times for a task, the engines in turns. {NUMBER} The speeds are the medians "
+    return (f"{WORDS}\nWarm: each {what} started {STARTS} times for a task, the {what}s in turns. {NUMBER} The speeds are the medians "
             "of the starts.")
 
 

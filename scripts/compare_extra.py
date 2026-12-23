@@ -68,7 +68,7 @@ def select(model, known, target_set, local, others, limit):
             if model_files.set_of(bits) != target_set or bits["format"] != model_files.FORMATS[runtime]:
                 raise ValueError(f"{model_list.ref_of(file)}: stored read bits do not match {target_set}/{runtime}")
             found.append({**file, "ref": model_list.ref_of(file), "bits": bits})
-    found += [local[runtime] for runtime in model_files.EXTRA_RUNTIMES if runtime in local]
+    found += [file for runtime in model_files.EXTRA_RUNTIMES for file in local.get(runtime, ())]
     kept, not_here = [], []
     for file in found:
         for other in others + found:

@@ -13,7 +13,7 @@ import copy
 import io
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PurePath
 import re
 import signal
 import subprocess
@@ -144,9 +144,10 @@ def this_mac():
 
 
 class Measurement:
-    """One row of the plan: one file on one task."""
+    """One row of the plan: one file on one task. file: what the comparison knows of the file; only a name of its own is read (name_sides)."""
 
-    def __init__(self, row):
+    def __init__(self, row, file=None):
+        self.file = file
         _, self.runtime, self.model_id, self.task, *options = row.split()
         options = dict(option.split("=", 1) for option in options)
         self.reference = options.get("anchor") == "1"
@@ -177,7 +178,7 @@ class Measurement:
 
     def what(self):
         native = NATIVE.match(self.task)
-        name = NAMES.get(self.runtime, self.runtime)
+        name = with_file(NAMES.get(self.runtime, self.runtime), self.file)
         if self.reference:
             return ("Reference: a small model that is the same in every comparison, "
                     "to show how fast this Mac is right now")
@@ -189,7 +190,7 @@ class Measurement:
 
     def subject(self):
         """The measurement in the middle of a sentence."""
-        return "the reference" if self.reference else subject(self.runtime, self.task)
+        return "the reference" if self.reference else subject(self.runtime, self.task, self.file)
 
 
 def trouble(kind, value, runs):
@@ -218,16 +219,55 @@ def named(runtime):
     return f"{called(runtime)} ({place})" if place and runtime not in NAMES else called(runtime)
 
 
+def file_names(paths):
+    """A name for each of these files, as short as tells them apart: the file's own, with as many of the folders above it as it takes. Nothing
+    but the paths is looked at."""
+    parts = [PurePath(path).parts for path in paths]
+    for depth in range(1, max(map(len, parts)) + 1):
+        names = [str(PurePath(*part[-depth:])) for part in parts]
+        if len(set(names)) == len(names):
+            break
+    return names
+
+
+def name_sides(files):
+    """Where a comparison has two files of one runtime, each gets a name and a number: the runtime alone does not say which one is meant."""
+    for runtime in dict.fromkeys(file["runtime"] for file in files):
+        same = [file for file in files if file["runtime"] == runtime]
+        if len(same) > 1:
+            for number, (file, name) in enumerate(zip(same, file_names([file["local"] for file in same])), 1):
+                file.update(name=name, number=number)
+    return files
+
+
+def side(file):
+    """What a comparison's own files and ids call this side of it: the runtime, with a number where it has two files (name_sides)."""
+    return f"{file['runtime']}-{file['number']}" if file.get("number") else file["runtime"]
+
+
+def with_file(name, file):
+    """An engine's name in a sentence, with its file's where the comparison has two of them: "LiteRT-LM with new.litertlm"."""
+    return f"{name} with {file['name']}" if (file or {}).get("name") else name
+
+
+def column(file):
+    """The same in the first column of a table."""
+    return f"{file['runtime']}, {file['name']}" if file.get("name") else file["runtime"]
+
+
 def too_few(starts, needed):
     """Why there is no order yet, and how many more starts it takes: the one text for every device. starts: {the engine: how many count}."""
     more = [f"{needed - count} more of {name}" for name, count in starts.items() if count < needed]
     return f"too few starts. An order needs {needed} of each engine that count: {listing(more)}"
 
 
-def subject(runtime, task):
+def on_task(task):
+    return "its own benchmark" if NATIVE.match(task) else "the long text" if task.startswith("long-context-") else task
+
+
+def subject(runtime, task, file=None):
     """A runtime's number on a task, in the middle of a sentence."""
-    return (f"{named(runtime)} on "
-            + ("its own benchmark" if NATIVE.match(task) else "the long text" if task.startswith("long-context-") else task))
+    return f"{with_file(named(runtime), file)} on {on_task(task)}"
 
 
 class Screen:
@@ -278,7 +318,8 @@ class Screen:
         comparison will not decide (no_winner.py)."""
         self.planned = True
         self.threads, self.seconds, self.at_once = threads, seconds, at_once
-        self.rows = [Measurement(row) for row in cells.splitlines()]
+        known = {(file["runtime"], file.get("model_id")): file for file in files}
+        self.rows = [Measurement(row, known.get(tuple(row.split()[1:3]))) for row in cells.splitlines()]
         sizes = {(file["runtime"], file["model_id"]): file["bytes"] / 1e9 for file in files if file.get("bytes")}
         for row in self.rows:
             row.expect(sizes.get((row.runtime, row.model_id), 0.4))  # the reference model's size
@@ -314,12 +355,13 @@ class Screen:
         runs = max(row.runs for row in self.rows)
         if limit is None:
             starts = max(row.start for row in self.rows)
-            how = (f"For its own benchmark each engine starts {starts} times, and the engines take turns." if starts > 1 else
-                   "Each engine starts once for a task.")
+            what = "file" if any((row.file or {}).get("name") for row in self.rows) else "engine"
+            how = (f"For its own benchmark each {what} starts {starts} times, and the {what}s take turns." if starts > 1 else
+                   f"Each {what} starts once for a task.")
             self.say(f"{len(self.rows)} measurements. {how}\nEach measurement runs its file {runs} times. The first run is a warm-up "
                      f"and does not count.\nOn a quiet machine this takes roughly {minutes(self.seconds)}: a guess from the size "
                      f"of the files{f' and the {self.threads} threads' if self.threads else ''}.\nBefore the first one, each "
-                     "engine answers four short questions. A file that cannot answer them is not measured.")
+                     f"{what} answers four short questions. A file that cannot answer them is not measured.")
             self.say("With --now nothing waits. When the machine is busy, the numbers are marked: "
                      f"{NOT_A_RESULT}." if self.at_once else
                      "Each measurement first waits until the machine is quiet, for up to 60 minutes.")
@@ -699,35 +741,36 @@ def rough_phrase(subject, rough):
     return f"{subject}, {' and '.join(DOING[metric] for metric in rough)}, {' and '.join([first, *more])}"
 
 
-def reply_lines(runtime, task, arm, regime="warm"):
+def reply_lines(runtime, task, arm, regime="warm", file=None):
     """(what the checks of the replies say against a number, what they only remark). The number stays in the table with its note."""
     wrong, told = [], arm.get(f"{regime}_told")
     if arm["text_fail_n"]:
-        wrong.append(f"{arm['text_fail_n']} of the {arm['text_checked_n']} answers of {subject(runtime, task)} failed the text check. "
+        wrong.append(f"{arm['text_fail_n']} of the {arm['text_checked_n']} answers of {subject(runtime, task, file)} failed the text check. "
                      "Those runs are not counted.")
     if not told or arm.get("every_reply"):
         return wrong, []
-    line = f"{named(runtime)}: {told}. Its speeds are as measured but are not ranked."
+    line = f"{with_file(named(runtime), file)}: {told}. Its speeds are as measured but are not ranked."
     # an answer in other words than the question can be a good one: its number may be used, and it is in no order
     faulty = any(said in told for flag, said in run_flags.SAID.items() if flag != run_flags.OTHER_WORDS)
     return (wrong + [line], []) if faulty else (wrong, [line])
 
 
-def doubt_lines(cell, words):
+def doubt_lines(cell, words, file=None):
     """(what makes a number false by its own records, what only sets it apart from an earlier one), from compare.doubts: the first of each,
     in the words of the last line. Such a number stays in the table and is in no order."""
-    told = [f"{subject(cell[0], cell[2])[:1].upper()}{subject(cell[0], cell[2])[1:]}: {line.removeprefix(' '.join(cell)).strip(' :.')}." for line in words]
+    of = subject(cell[0], cell[2], file)
+    told = [f"{of[:1].upper()}{of[1:]}: {line.removeprefix(' '.join(cell)).strip(' :.')}." for line in words]
     moved = [EARLIER in line for line in words]
     return ([f"{line} That speed is not a result." for line, late in zip(told, moved) if not late][:1],
             [f"{line} It is in no order." for line, late in zip(told, moved) if late][:1])
 
 
-def clock_lines(runtime, task, arm):
+def clock_lines(runtime, task, arm, file=None):
     """What the clock of the program around an engine says against its speeds; [] when they fit, and when no record has that clock. The
     leaderboard's own rule: such a number is in no order, and it must not be used alone either."""
     unfit, _ = render_leaderboard._second_clock(task, tuple(arm["records"]))
     doing = [words for metric, words in DOING.items() if metric in unfit]
-    return [f"{subject(runtime, task)}: its speed at {' and at '.join(doing)} does not fit the time its runs took, so it is not a result."
+    return [f"{subject(runtime, task, file)}: its speed at {' and at '.join(doing)} does not fit the time its runs took, so it is not a result."
             ] if doing else []
 
 
@@ -741,15 +784,15 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
     wrong.extend(more)
     rough, notes = [], []
     compared = [row for row in rows if not row.reference]
-    for runtime in dict.fromkeys(row.runtime for row in compared):
-        why = dict.fromkeys(problems[row.key] for row in compared if row.runtime == runtime and row.key in problems)
+    for runtime, model_id in dict.fromkeys((row.runtime, row.model_id) for row in compared):
+        mine = [row for row in compared if (row.runtime, row.model_id) == (runtime, model_id)]
+        lost = [row for row in mine if row.key in problems]
+        why = dict.fromkeys(problems[row.key] for row in lost)
         if not why:
             continue
-        name = named(runtime)
-        whole = all(row.key in problems for row in compared if row.runtime == runtime)
-        where = "" if whole else " on " + " and ".join(row.subject().split(" on ", 1)[1] for row in compared
-                                                      if row.runtime == runtime and row.key in problems)
-        got = [arms.get(row.key) or {} for row in compared if row.runtime == runtime and row.key in problems]
+        name = with_file(named(runtime), mine[0].file)
+        where = "" if lost == mine else " on " + " and ".join(on_task(row.task) for row in lost)
+        got = [arms.get(row.key) or {} for row in lost]
         half = next((word for word, gone, other in (("prompt", "prefill", "warm"), ("writing", "warm", "prefill"))
                      if all(arm.get(other) and not arm.get(gone) for arm in got)), "")
         if half and list(why) == [NOT_COUNTED]:     # the table shows the other speed
@@ -771,12 +814,12 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
         if arm:
             if unlike := rough_speeds(arm, passes):
                 rough.append(rough_phrase(row.subject(), unlike))
-            told, remarks = reply_lines(row.runtime, row.task, arm)
+            told, remarks = reply_lines(row.runtime, row.task, arm, file=row.file)
             notes.extend(remarks)
             kind, why = flagged.get(row.key, ("", ""))
             if kind == "DEAD" or kind == "DEGENERATE" and not told:
                 told = [*told, f"For {row.subject()}, {why}{'' if kind == 'DEGENERATE' else ', in the repeat too'}: that speed is not a result."]
-            wrong.extend([*told, *clock_lines(row.runtime, row.task, arm)])
+            wrong.extend([*told, *clock_lines(row.runtime, row.task, arm, row.file)])
     return Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(notes)))     # a reply says the same of both tasks
 
 

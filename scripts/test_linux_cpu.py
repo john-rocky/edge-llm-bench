@@ -344,8 +344,8 @@ class LinuxTest(unittest.TestCase):
         for speeds, word in (((12, 18, 24, 30), "faster"), ((30, 28, 24, 20), "slower"), ((12, 30, 12, 12), "slower"),
                              ((12, 30, 29, 30.5), None)):
             words = word and f"llama.cpp still gets {word} from run to run at writing the answer, in each of its starts"
-            self.assertEqual(cpu.unsteady([start(*speeds)] * 3), words)
-            self.assertIsNone(cpu.unsteady([start(*speeds), start(30, 30, 30, 30), start(*speeds)]))
+            self.assertEqual(cpu.unsteady([start(*speeds)] * 3, "llama.cpp"), words)
+            self.assertIsNone(cpu.unsteady([start(*speeds), start(30, 30, 30, 30), start(*speeds)], "llama.cpp"))
 
     def test_the_programs_behind_the_load(self):
         """From /proc: the time that each program got while it looked, added up by name."""

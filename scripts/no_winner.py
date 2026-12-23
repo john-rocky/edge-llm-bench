@@ -70,7 +70,7 @@ def beforehand(platform, files=(), *, starts=compare_starts.STARTS, program=None
                             "does not", "The report shows both speeds.")]
     mine = next((file for file in files if file["runtime"] == LITERT), None)
     others = [file for file in files if file["runtime"] != LITERT]
-    if files and platform == "mac" and mine is None:
+    if files and platform == "mac" and mine is None and not any(file.get("name") for file in files):    # two files of one engine are a pair
         return [Unnamed("", "the report sets LiteRT-LM against each other engine, and it has no file with these bits")]
     if mine and (fixed := mine.get("fixed_context")) and fixed < NEEDED and platform == "linux-cpu":
         return [Unnamed("", f"LiteRT-LM's file is made for {fixed:,} tokens and the benchmark needs {NEEDED:,}")]

@@ -73,10 +73,12 @@ EXAMPLES = """examples:
   ./bench compare Qwen/Qwen3-0.6B --set w4 --fetch       download what is missing
   ./bench compare Qwen/Qwen3-0.6B --set w4               measure, then print the comparison
   ./bench compare myteam/MyModel --set w4 --file litert-lm=my.litertlm --file llama.cpp=my.gguf
+  ./bench compare Qwen/Qwen3-0.6B --file litert-lm=new.litertlm --file litert-lm=old.litertlm
 
 docs/compare.md explains the report."""
 ROOT = model_list.ROOT
 TASKS = model_list.TASKS["mac"]
+CONTEXT = 2048      # tokens: what the engines are asked for on a Mac; the long text and its reply fit into it
 DEFAULT_RUN_SECONDS = {
     "litert-lm": 60,
     "llama.cpp": 30,
@@ -211,13 +213,13 @@ def own_model(name):
 
 def resolve_model(base, own=()):
     """The model of a name: a listed one (short name or ORG/NAME), one whose files are all the reader's `own` (the values
-    of --file, for two runtimes or more), or what the Hugging Face Hub says of ORG/NAME."""
+    of --file, two or more), or what the Hugging Face Hub says of ORG/NAME."""
     data = model_list.load()
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
     model = model_list.find(data, base)
     if model is None and not re.fullmatch(r"[\w.-]+(/[\w.-]+)?", base):
         raise unknown_model(data, base, "a model's name has the form ORG/NAME")
-    if model is None and len({value.partition("=")[0] for value in own}) > 1:
+    if model is None and len(own) > 1:
         return data, own_model(base), known
     if model is None:
         if "/" not in base:
@@ -365,8 +367,12 @@ def bit_label(bits):
     return f"{widths}; {bits['bpw']} bits/weight"
 
 
+PAIRED = "litert-lm", "llama.cpp", "mlx-swift"     # the engines of which a comparison takes two files, an old one and a new one
+
+
 def overrides(values, target_set, runtimes=model_files.RUNTIMES):
-    """The reader's own files. `runtimes`: those that this device measures."""
+    """{runtime: the reader's own files of it, one or two}. `runtimes`: those that this device measures. Of two files one has to be of the set,
+    and the other may have any bits: whoever makes a model faster often changes just them."""
     found = {}
     *others, last = runtimes
     use = f"use {', '.join(others)} or {last}" if others else f"use {last}"
@@ -379,10 +385,9 @@ def overrides(values, target_set, runtimes=model_files.RUNTIMES):
             raise ValueError(f"{compare_screen.NAMES[runtime]} is not measured here: {use}")
         if runtime not in runtimes:
             raise ValueError(f'unknown runtime "{runtime}": {use}')
-        if runtime in found:
-            raise ValueError(f"--file names two files for {compare_screen.NAMES[runtime]}, and a comparison takes one file for each engine. "
-                             "To compare the two, run the command once for each, one right after the other. Between two runs, trust only "
-                             f"a difference of more than {render_leaderboard.APART_SITTINGS} %")
+        if len(before := found.setdefault(runtime, [])) > (runtime in PAIRED):
+            raise ValueError(f"--file names {'three' if runtime in PAIRED else 'two'} files for {compare_screen.NAMES[runtime]}, and a "
+                             f"comparison takes {'two files of an engine at most' if runtime in PAIRED else 'one file of this engine'}")
         path = Path(name).expanduser().absolute()
         if not path.exists():
             raise ValueError(f"local file not found: {path}")
@@ -397,14 +402,12 @@ def overrides(values, target_set, runtimes=model_files.RUNTIMES):
         except model_files.UNREADABLE as exc:
             raise ValueError(f"{path}: cannot read bits: {exc}") from exc
         actual = model_files.set_of(bits)
-        if actual != target_set:
-            raise ValueError(f"{compare_screen.NAMES[runtime]}: {path} holds {bit_label(bits)}. " + (
-                f"Those are the bits of --set {actual}, and this comparison is --set {target_set}. Use --set {actual} for this file."
-                if actual else f"No comparison takes such a file: it has to be one of --set {', '.join(model_files.SETS)}."))
         if bits["format"] != model_files.FORMATS[runtime]:
             raise ValueError(f"{runtime}: expected {model_files.FORMATS[runtime]}, read {bits['format']}")
         if runtime in model_files.EXTRA_RUNTIMES:
-            found[runtime] = compare_extra.local_file(runtime, path, bits)
+            if actual != target_set:
+                raise ValueError(wrong_bits(runtime, [{"local": str(path), "bits": bits, "set": actual}], target_set))
+            before.append(compare_extra.local_file(runtime, path, bits))
             continue
         if path.is_dir():
             if not mlx_complete(path):
@@ -416,19 +419,48 @@ def overrides(values, target_set, runtimes=model_files.RUNTIMES):
             primary = files[0].name
         else:
             files, primary = [path], path.name
-        found[runtime] = {"runtime": runtime, "local": str(path), "file": primary,
-                          "bytes": sum(p.stat().st_size for p in files), "shards": len(files),
-                          "set": actual, "bits": bits, "ref": str(path),
-                          "parts": [p.name for p in files],
-                          "sha256": answer_check.content_key(path)}
+        before.append({"runtime": runtime, "local": str(path), "file": primary,
+                       "bytes": sum(p.stat().st_size for p in files), "shards": len(files),
+                       "set": actual, "bits": bits, "ref": str(path),
+                       "parts": [p.name for p in files]})
+    for runtime, files in found.items():    # whole files are read only when nothing speaks against them
+        if target_set not in {file["set"] for file in files}:
+            raise ValueError(wrong_bits(runtime, files, target_set))
+        for file in files:
+            file["sha256"] = file.get("sha256") or answer_check.content_key(Path(file["local"]))
+        if len({file["sha256"] for file in files}) < len(files):
+            raise ValueError(f"the two files for {compare_screen.NAMES[runtime]} have the same content, so there is nothing to compare: "
+                             f"{' and '.join(file['local'] for file in files)}")
+        compare_screen.name_sides(files)
     return found
+
+
+def one_length(files):
+    """The context length for which one of the reader's two LiteRT-LM files was exported ("fixed_context"), None where both take the length
+    they are asked for. Two different ones are no comparison."""
+    made = {file["name"]: file["fixed_context"] for file in files if file.get("name") and file.get("fixed_context")}
+    if len(set(made.values())) > 1:
+        raise ValueError(f"{' and '.join(f'{name} was exported for {length:,} tokens of context' for name, length in made.items())}. With different "
+                         "lengths the two cannot be set against each other. Export both files for the same length")
+    return next(iter(made.values()), None)
+
+
+def wrong_bits(runtime, files, target_set):
+    """The refusal of the reader's own files of a runtime, when none of them has the bits of the comparison's set."""
+    held = " and ".join(f"{file['local']} holds {bit_label(file['bits'])}" for file in files)
+    sets = [name for name in dict.fromkeys(file["set"] for file in files) if name]
+    many = len(files) > 1
+    return f"{compare_screen.NAMES[runtime]}: {held}. " + (
+        (f"One of the two has to have the bits of --set {target_set}. Use --set {' or --set '.join(sets)} for them." if many else
+         f"Those are the bits of --set {sets[0]}, and this comparison is --set {target_set}. Use --set {sets[0]} for this file.") if sets else
+        f"No comparison takes {'two such files: one of them' if many else 'such a file: it'} has to be one of --set {', '.join(model_files.SETS)}.")
 
 
 def select_files(model, known, target_set, local, platform="mac"):
     selected = []
     for runtime in model_files.RUNTIMES:
         if runtime in local:
-            selected.append(local[runtime])
+            selected.extend(local[runtime])
             continue
         slot = model["sets"].get(target_set, {}).get(runtime, {})
         if isinstance(slot, list) and slot:
@@ -464,7 +496,10 @@ def select_files(model, known, target_set, local, platform="mac"):
 
 def tracked_cells(model, selected):
     """Read the tracked same-bits blocks, matching their annotated file references."""
-    header = f"# --- {model['name']} {selected[0]['set']} ---"
+    listed = [file for file in selected if "local" not in file]     # a file of the reader's own may have other bits than the set
+    if not listed:
+        return {}
+    header = f"# --- {model['name']} {listed[0]['set']} ---"
     tracked = {}
     for name in ("dashboard-tracked-v1-mac.cells", "dashboard-tracked-onchange-v1-mac.cells"):
         path = ROOT / "matrices" / name
@@ -487,13 +522,18 @@ def tracked_cells(model, selected):
 
 
 def make_cells(model, selected, campaign):
-    tracked = tracked_cells(model, selected)
+    # A LiteRT-LM file keeps the length it was exported for, so of two such files the other one, and the other engines, get the same.
+    context = one_length(selected) or CONTEXT
+    if context < CONTEXT:
+        name = next(file["name"] for file in selected if file.get("fixed_context") == context)
+        raise ValueError(f"{name} was exported for {context:,} tokens of context, and a comparison on a Mac needs {CONTEXT:,}")
+    tracked = tracked_cells(model, selected) if context == CONTEXT else {}
     compiled = None
     catalog = {}
     for file in selected:
         runtime = file["runtime"]
         if "local" in file:
-            file["repo"] = f"local/{campaign}-{runtime}"
+            file["repo"] = f"local/{campaign}-{compare_screen.side(file)}"
             mid = compare_extra.model_id(file, model) if runtime in model_files.EXTRA_RUNTIMES else file["repo"]
         elif all((runtime, task) in tracked for task in TASKS):
             mid = tracked[runtime, TASKS[0]].split()[2]
@@ -509,7 +549,7 @@ def make_cells(model, selected, campaign):
         patterns = ["*"]
         if file["file"]:
             patterns = file["parts"] if "local" in file else model_list.shards(file)
-        fields = {"id": mid, "displayName": f"{model['name']} ({file['set']})",
+        fields = {"id": mid, "displayName": f"{model['name']} ({file.get('name') or file['set']})",
                   "hfRepoId": file["repo"], "primaryFile": file["file"],
                   "hfFilePatterns": patterns,
                   "quantization": bit_label(file["bits"]),
@@ -531,7 +571,7 @@ def make_cells(model, selected, campaign):
             options = ["runs=4", *(file["options"] if extra else [])]
             if file["bytes"] > model_list.HEAVY_BYTES:
                 options.append("cooldown=60")
-            options.append("context-tokens=2048")
+            options.append(f"context-tokens={CONTEXT if extra else context}")
             if "local" in file and not extra:
                 options.append("local=1")
             rows.append(" ".join(["mac", file["runtime"], file["model_id"], task, *options]))
@@ -733,7 +773,7 @@ def mac_checks(directory, manifest, records):
     for arm, model_id, task in requested_cells(manifest):
         file = names[arm, model_id]
         rows.append(compare_screen.Measurement(" ".join(["mac", file["runtime"], model_id, task, "runs=4", *(
-            [f"backend={file['backend']}"] if file.get("backend") else [])])))
+            [f"backend={file['backend']}"] if file.get("backend") else [])]), file))
     flagged, problems = flagged_cells(directory, manifest), speed_problems(manifest, records)
     problems.update({key: f"{why}, in the repeat too" for key, (kind, why) in flagged.items()  # hot runs are recorded, not compared
                      if kind == "HOT" and problems.get(key) == UNFINISHED})
@@ -747,7 +787,7 @@ def mac_checks(directory, manifest, records):
     checks = compare_screen.checked(
         rows, arms, problems, {row.key: speed[0] for row in rows if (speed := read_speed(directory, row))},
         {row.key for row in rows if row.cell in ended}, flagged)
-    said = [compare_screen.doubt_lines(key, words) for key, words in doubts(records).items() if key not in problems]
+    said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in doubts(records).items() if key not in problems]
     return checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
                            notes=[*checks.notes, *(line for _, moved in said for line in moved)]), arms
 
@@ -834,9 +874,11 @@ def told_apart(pair, told, every):
     return next(((cell, told[cell[:2]]) for cell in pair if cell[:2] in told), None)
 
 
-def prefill_ratio(left, right):
-    """The prefill part of a ratio line for two (runtime, arm): none when the runs of either do not agree."""
-    apart = [f"{compare_screen.NAMES.get(runtime, runtime)}'s are {arm['prefill_spread']:.1f} % apart" for runtime, arm in (left, right)
+def prefill_ratio(left, right, names=()):
+    """The prefill part of a ratio line for two (runtime, arm): none when the runs of either do not agree. names: of the two, where the
+    engines' own do not tell them apart."""
+    names = names or [compare_screen.NAMES.get(runtime, runtime) for runtime, _ in (left, right)]
+    apart = [f"{name}'s are {arm['prefill_spread']:.1f} % apart" for name, (_, arm) in zip(names, (left, right))
              if arm["prefill_spread"] > render_leaderboard.SPREAD_FLAG]
     if apart:
         return f"no prefill ratio (of the prefill speeds, {' and '.join(apart)})"
@@ -1689,6 +1731,9 @@ def prepare(args):
         extra, not_extra = compare_extra.select(model, known, args.set, local, files, size_limit(device, queue))
         files += extra
         for file in files:
+            if file.get("name") and file["runtime"] == "litert-lm":
+                file["fixed_context"] = litertlm_context.fixed(file["local"])
+        for file in files:
             print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
         if len(files) < 2:
             raise too_few(model, args.set, model_files.RUNTIMES, device["platform"])
@@ -1867,9 +1912,10 @@ def comparison_rows(directory, manifest, hashes):
             continue
         if row["task"].startswith(render_leaderboard.LONG_CONTEXT_TASK_PREFIX) and not row["text_check"]:
             continue
-        if (model_files.set_of(file["bits"]) != target_set
-                or (observed_set is not None and observed_set != target_set)
-                or (record.get("model", {}).get("bits") is not None and observed_set is None)):
+        file_set = model_files.set_of(file["bits"])     # of two files of one runtime, one may have other bits than the set
+        if (file_set != target_set and not file.get("name")
+                or (observed_set is not None and observed_set != file_set)
+                or (record.get("model", {}).get("bits") is not None and observed_set is None and file_set is not None)):
             continue
         if "local" in file and not row.get("model_sha256"):
             # The Mac's program does not name the content it ran, and no list has this file's name. The hash was compared just above.
@@ -2052,15 +2098,63 @@ def starts_first(words, pair, names=()):
     return "no order: " + "; ".join([*rest, compare_screen.too_few(starts, needed)])
 
 
-def print_orders(platform, task, one, another, passes="runs", regime="warm", doubted=()):
+NEAR = "too near each other"  # what render_leaderboard.order_words says when only the numbers stand against an order
+
+
+def faster_line(where, platform, task, sides, metric, names, passes="starts"):
+    """The sentence that names the faster side, or says why neither is (faster). sides: (runtime, the aggregate of all its passes, the one
+    that tells how far its numbers lie apart) of each. names: what the sentence calls the two."""
+    doing, pair = compare_screen.DOING[metric], [side[:2] for side in sides]
+    rough = any(metric in compare_screen.rough_speeds(arm, passes) for _, _, arm in sides)
+    who, times, words = faster(platform, task, *pair, metric, rough, names)
+    if who is None:
+        words = words.removeprefix("no order: ")
+        if words == NEAR:
+            words += " ({} tok/s)".format(", ".join("{} {:.0f} to {:.0f}".format(name, *arm["ranges"][metric][:2])
+                                                    for name, (_, arm) in zip(names, pair)))
+        return f"{where}, no order at {doing}: {words}."
+    name, slower = names[who], names[1 - who]
+    kind, _, held = words.partition(")")     # behind the kind of the order: what held the faster one back
+    if kind.endswith(f"({render_leaderboard.SAME_BITS}"):
+        return f"{where}, {name} is {times} times as fast as {slower} at {doing}{held}."
+    if pair[0][0] == pair[1][0]:    # two files of one engine: which file is faster is just what was asked
+        return f"{where}, {name} is {times} times as fast as {slower} at {doing}, each with its own bits{held}."
+    return f"{where}, {name} gives {times} times the tok/s of {slower} at {doing}, {render_leaderboard.AS_PUBLISHED}{held}."
+
+
+def small_gain(asked):
+    """How large a gain has to be to show where two files of one engine are too near each other: APART, or as much as the passes of one of
+    them or the two medians lie apart, if that is more. asked: what faster_line was asked of the two, each speed once."""
+    sizes = {}
+    for where, _, _, sides, metric, *_ in (near := [one for one in asked if NEAR in faster_line(*one)]):
+        speed, apart = ("prefill", "prefill_spread") if metric == "prefill_tps" else ("warm", "spread")
+        one, other = (side[-1] for side in sides)
+        if one.get("unsteady") or other.get("unsteady"):     # how much that did to the speed is not known
+            return []
+        distance = 100 * (max(one[speed], other[speed]) / min(one[speed], other[speed]) - 1)
+        sizes[where, metric] = math.ceil(round(max(render_leaderboard.APART, one[apart], other[apart], distance), 1))
+    if len(set(sizes.values())) == 1 and (len(near) == len(asked) or set(sizes.values()) == {render_leaderboard.APART}):
+        return [f"A gain of less than {next(iter(sizes.values()))} % is not told apart from chance here."]
+    return [f"{where}, a gain of less than {size} % at {compare_screen.DOING[metric]} is not told apart from chance."
+            for (where, metric), size in sizes.items()]
+
+
+def print_named(files):
+    """Of two files of one engine, which ones they were: a file's name says nothing a week later."""
+    for file in files:
+        if file.get("name"):
+            print(f"{file['name']}: {bit_label(file['bits'])}, sha256 {file['sha256']}.")
+
+
+def print_orders(platform, task, one, another, passes="runs", regime="warm", doubted=(), names=()):
     """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply. `doubted`: what
-    speaks against one of the two numbers (doubts)."""
+    speaks against one of the two numbers (doubts). names: faster's."""
     if doubted:
         print(f"  no order: {doubted[0]}")
         return
     for word, metric in (("prompt", "prefill_tps"), ("reply", "decode_tps")):
         rough = any(metric in compare_screen.rough_speeds(arm, passes, regime) for _, arm in (one, another))
-        who, times, words = faster(platform, task, one, another, metric, rough)
+        who, times, words = faster(platform, task, one, another, metric, rough, names)
         print(f"  {word}: {words}{f', {times} times' if rough and who is not None else ''}")
 
 
@@ -2251,7 +2345,7 @@ def report_campaign(directory):
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
     refused, told, doubted = refused_cells(requested_cells(manifest), records), reply_words(records), doubts(records)
     flagged = flagged_cells(directory, manifest)
-    groups = defaultdict(lambda: defaultdict(list))
+    groups, asked = defaultdict(lambda: defaultdict(list)), []
     for row, record in records:
         identity = row["runtime"], row["model_id"]
         group = (row["campaign"], row["platform"], row["device"], row["task"],
@@ -2271,40 +2365,48 @@ def report_campaign(directory):
             arm = with_check(with_replies(warm_arm(rows), (runtime, mid, task), told), (runtime, mid, task), flagged)
             read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
-            bits = bit_label(file["bits"])
-            ref = file["ref"]
+            bits, ref = bit_label(file["bits"]), file["ref"]
+            name = compare_screen.column(file) if file.get("name") else runtime     # which names an engine's backend too
             text = text_label(arm, flags=True)
             why = refused.get((runtime, mid, task))
             if why:
                 own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
-                print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
+                print(f"| {name} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
             words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
             prefill, decode = marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm))
-            print(f"| {runtime} | {prefill} | {decode}{words} | {arm['warm_n']} | "
+            print(f"| {name} | {prefill} | {decode}{words} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
-            results.append((runtime, ref, arm, doubted.get((runtime, mid, task), [])))
+            results.append((file, (runtime, arm), doubted.get((runtime, mid, task), [])))
         print_left_out(read)
-        judged = render_leaderboard.settled(platform, task, {runtime: (runtime, arm) for runtime, _, arm, _ in results})
-        results = [(runtime, ref, judged[runtime][1], why) for runtime, ref, _, why in results]
-        for runtime, ref, arm, why_one in results:
-            if runtime != "litert-lm":
-                continue
-            for other, other_ref, theirs, why_other in results:
-                if other == runtime:
+        judged = render_leaderboard.settled(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
+        results = [(file, judged[n], why) for n, (file, _, why) in enumerate(results)]
+        for file, one, why_one in results:
+            for their, other, why_other in results:
+                own = one[0] == other[0]        # the two files of one engine, each pair once
+                if not (file.get("name") and file["number"] < their["number"] if own else one[0] == "litert-lm"):
                     continue
-                print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
-                      f"{prefill_ratio((runtime, arm), (other, theirs))}, "
-                      f"decode {ratio(arm['warm'], theirs['warm'], 'decode_tps', (runtime, arm), (other, theirs))}"
-                      + render_leaderboard.pair_mark(platform, task, (runtime, arm), (other, theirs)))
-                print_orders(platform, task, (runtime, arm), (other, theirs), doubted=why_one + why_other)
+                names = (file["name"], their["name"]) if own else [compare_screen.with_file(compare_screen.called(side[0]), side_file)
+                                                                   for side_file, side in ((file, one), (their, other))]
+                heads = names if own else (compare_screen.with_file("LiteRT-LM", file), compare_screen.with_file(other[0], their))
+                print(f"{' / '.join(heads)} ({file['ref']} / {their['ref']}): {prefill_ratio(one, other, names if own else ())}, "
+                      f"decode {ratio(one[1]['warm'], other[1]['warm'], 'decode_tps', one, other)}"
+                      + render_leaderboard.pair_mark(platform, task, one, other))
+                print_orders(platform, task, one, other, doubted=why_one + why_other,
+                             names=names if file.get("name") or their.get("name") else ())
+                if own and not (why_one or why_other):
+                    asked += [(f"On {compare_screen.on_task(task)}", platform, task, [(*side, side[1]) for side in (one, other)],
+                               metric, names, "runs") for metric in ("prefill_tps", "decode_tps")]
+    answer, gain = [faster_line(*one) for one in asked], small_gain(asked)
+    print("".join(f"{line}\n" for line in gain), end="")
+    print_named(files.values())
     print_failures(directory)
     print_mac_engines(records)
     compare_extra.print_notes("mac", records)
     for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory)):
         print(line)
-    return mac_checks(directory, manifest, records)[0]
+    return mac_checks(directory, manifest, records)[0]._replace(found=(*answer, *gain))
 
 
 def record_folder(path):
@@ -2354,7 +2456,8 @@ def main(argv=None):
                              "with an 8-bit output head too (default: %(default)s)")
     parser.add_argument("--device", help="another device than this computer: a phone, by the names in docs/compare.md")
     parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH",
-                        help="a file of your own for one runtime: litert-lm, llama.cpp or mlx-swift; on a Mac executorch or core-ai too")
+                        help="a file of your own for one runtime: litert-lm, llama.cpp or mlx-swift; on a Mac executorch or core-ai too. "
+                             "Twice for the same runtime of the first three: the two files are compared with each other")
     parser.add_argument("--private", action="store_true", help="on a Mac: keep the records out of this checkout")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="say what would run, how long it takes and what is missing; measure "

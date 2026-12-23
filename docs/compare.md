@@ -50,6 +50,26 @@ model whose output layer is not its embedding: where one table does both, the fi
 To set numbers that you have already beside the ones measured here, use `./bench check-against`
 ([check-against.md](check-against.md)).
 
+### An old and a new file
+
+Is your new file faster than the old one? Name the same runtime twice:
+
+```bash
+./bench compare Qwen/Qwen3-0.6B --set w8 --file litert-lm=/path/to/new.litertlm --file litert-lm=/path/to/old.litertlm
+```
+
+The report calls the two by their file names and says which one is faster, by the same rules as for two runtimes. The files
+that the model list has for the other runtimes are measured beside them. This works for LiteRT-LM, llama.cpp and MLX, with
+two files at most, on a Mac and on Linux. It does not work yet for a phone or on a Windows PC.
+
+- One of the two files has to have the bits of `--set`. The other one may have any bits; the report names those of both.
+- A LiteRT-LM file that was exported for one context length keeps it. When only one of the two is such a file, all engines run
+  with its length.
+- When the two are too near each other, the report calls neither one faster. There can still be a difference: a gain of less
+  than 5 % is never told apart from chance, and on a computer that is not quiet a larger one is not either. The report says
+  how large a gain has to be in your measurement.
+- The report has the sha256 of both files, so you can tell later which ones they were.
+
 ## On a Mac
 
 You need a Mac with Apple silicon and macOS 27 or newer, and the benchmark program: `./bench setup` downloads it
@@ -93,6 +113,9 @@ a rough one, and why. The last line says it again.
 On a Mac the report also names, above that last line, the other programs that ran beside the measurements: those that were
 there the whole time, and those beside single ones. The command looks once, just before each start, and names what takes 20 % of
 a core or more. A program that starts later is not in it.
+
+With [two files of one runtime](#an-old-and-a-new-file), each file is measured like a runtime of its own, in the order in which
+you name them. The last line says for both tasks which file is faster.
 
 Under each table stands which engine is faster, or why none is called so. Two of these reasons come from the Mac or from a clock:
 
@@ -206,6 +229,9 @@ The report names a faster engine only when all of this holds:
 - no reply is shorter than 32 tokens;
 - no engine was still getting faster, or slower, in all three of its starts (its last run more than 5 % away from the first
   one that counts).
+
+With [two files of one runtime](#an-old-and-a-new-file), each file starts three times, in turns with the other files. Each one
+answers the four short questions first.
 
 Other programs are also watched while an engine runs. When they take more than 10 % of its cores in one of the runs that
 count, that start does not count, and its round runs once more at the end, with both engines. When a row still lacks a
@@ -350,8 +376,10 @@ Compare numbers inside one report only. The same device can differ by 16 to 25 %
 
 Before it measures:
 
-- Fewer than two runtimes have a file at these bits. There is nothing to compare.
-- A `--file` stores other bits than `--set` names. The bits are read from the file, not from its name.
+- Fewer than two files have these bits. There is nothing to compare.
+- A `--file` stores other bits than `--set` names. The bits are read from the file, not from its name. Of two files for one
+  runtime, one may have other bits.
+- Two files for one runtime have the same content. Or they are LiteRT-LM files that were exported for different context lengths.
 - A model file is missing. The message has the `--fetch` command to run.
 - The name is not in the list, and the Hugging Face Hub has no such model or it is gated. The message has the names that
   look most like it.

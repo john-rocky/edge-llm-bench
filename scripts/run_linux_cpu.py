@@ -132,7 +132,7 @@ def make_cells(model, files, campaign):
     compiled = None
     for file in files:
         if "local" in file:
-            file["repo"] = f"local/{campaign}-{file['runtime']}"
+            file["repo"] = f"local/{campaign}-{compare_screen.side(file)}"
             file["model_id"] = file["repo"]
             continue
         if compiled is None:
@@ -183,12 +183,12 @@ def plan_starts(tasks, rounds):
             + [(place, number) for number in range(1, rounds + 1) for place in compare_starts.in_turns(native, number)])
 
 
-def usual_seconds(files, runtimes, threads):
-    """Roughly how long a comparison takes on a quiet machine. runtimes: of each start."""
-    size = {file["runtime"]: file["bytes"] / 1e9 for file in files}
+def usual_seconds(files, sides, threads):
+    """Roughly how long a comparison takes on a quiet machine. sides: of each start."""
+    size = {compare_screen.side(file): file["bytes"] / 1e9 for file in files}
     pause = 60 if max(size.values()) * 1e9 > model_list.HEAVY_BYTES else PAUSE
     return len(files) * QUESTION_SECONDS + sum(
-        pause + LOAD_SECONDS + RUNS * (RUN_SECONDS + THREAD_SECONDS_PER_GB * size[runtime] / threads) for runtime in runtimes)
+        pause + LOAD_SECONDS + RUNS * (RUN_SECONDS + THREAD_SECONDS_PER_GB * size[one] / threads) for one in sides)
 
 
 def threads_line(device, conditions):
@@ -250,6 +250,7 @@ def plan_and_run(args, model, known, screen):
     for file in files:
         if file["runtime"] == engines.LITERT and (length := fixed_context(file)):
             file["fixed_context"] = length
+    compare.one_length(files)
     slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
     label = f"compare-{slug}-{args.set}"
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-{PLATFORM}"
@@ -259,12 +260,13 @@ def plan_and_run(args, model, known, screen):
     starts = plan_starts([task for _, _, task in requested], rounds)
     host, conditions = machine() if on_linux() else (None, {})
     threads = conditions.get("cpuThreads")
+    sides = {(file["runtime"], file["model_id"]): compare_screen.side(file) for file in files}
     nobody = compare.no_winner_lines(args, model, known, PLATFORM, runtimes, files, starts=rounds)
     print("\n".join(nobody))
     screen.plan(model, args.set, files, left_out, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files},
                 "".join(f"{lines[place]} start={number}\n" for place, number in starts),
                 f"on this CPU: {cpu_name()}" if on_linux() else "", threads and threads_line(host, conditions), threads,
-                usual_seconds(files, [requested[place][0] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody)
+                usual_seconds(files, [sides[tuple(requested[place][:2])] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody)
     for file in files:
         if file.get("fixed_context", CONTEXT) < no_winner.NEEDED:
             raise ValueError(f"{file['ref']} is made for {file['fixed_context']:,} tokens, and the benchmark needs {no_winner.NEEDED:,}. "
@@ -275,9 +277,10 @@ def plan_and_run(args, model, known, screen):
         if engines.LITERT in {file["runtime"] for file in files}:
             engines.require_python(compare.bench_command(args, *(["--fetch"] if args.fetch else [])))
         compare.require_memory(files)
-    used = [releases[file["runtime"]] for file in files]
+    programs = list(dict.fromkeys(file["runtime"] for file in files))
+    used = [releases[runtime] for runtime in programs]
     if args.fetch:  # the programs first: they are small, and one that does not start here is known before the models come
-        engines.fetch([file["runtime"] for file in files], compare.bench_command(args, "--fetch"), screen.say)
+        engines.fetch(programs, compare.bench_command(args, "--fetch"), screen.say)
         compare.fetch_missing(files, args, screen)
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}")
@@ -731,31 +734,35 @@ def litert_answers(argv, env, log):
     return json.loads(line[len(ANSWERS_MARK):])
 
 
-def too_long(directory, cells):
+def files_by_cell(manifest):
+    return {(file["runtime"], file["model_id"]): file for file in manifest["files"]}
+
+
+def too_long(directory, files, cells):
     """{cell: why it is not measured}: the long text, where the model's own tokenizer makes more tokens of it than the reply leaves of
-    the context. It is counted after the short questions (ask), and stands beside the answers."""
+    the context. It is counted after the short questions (ask), and stands beside the answers. files: files_by_cell."""
     counted = {path.name.removesuffix(".answers.json"): json.loads(path.read_text(encoding="utf-8")).get("textTokens")
                for path in directory.glob("*.answers.json")}
     most = CONTEXT - BUDGET
-    return {cell: f"this model's tokenizer makes {counted[cell[0]]:,} tokens of it, and only {most:,} leave room for the reply"
-            for cell in cells if cell[2] == TEXT and (counted.get(cell[0]) or 0) > most}
+    return {cell: f"this model's tokenizer makes {tokens:,} tokens of it, and only {most:,} leave room for the reply"
+            for cell in cells if cell[2] == TEXT and (tokens := counted.get(compare_screen.side(files[cell[:2]])) or 0) > most}
 
 
 def ask(directory, file, program, path, conditions, thinking):
     """Four short questions to one engine, before anything is measured -> why its file cannot be used, or None. The report
     reads the answers again."""
     runtime = file["runtime"]
-    name = compare_screen.NAMES[runtime]
+    name = compare_screen.with_file(compare_screen.NAMES[runtime], file)
     print(f"=== QUESTIONS {name} ===", flush=True)
     argv, env = engine_command(runtime, program, path, conditions, ASKS)
-    log = directory / f"{runtime}-questions.log"
+    log = directory / f"{compare_screen.side(file)}-questions.log"
     try:
         texts, length = llama_answers(argv, env, log, thinking) if runtime == engines.LLAMA else (litert_answers(argv, env, log), None)
     except NoAnswer as exc:
         print(f"answers: none: {exc}", flush=True)
-        return f"{name} with {file['ref']}: {exc}"
+        return f"{compare_screen.NAMES[runtime]} with {file['ref']}: {exc}"
     answers = compare_starts.judged_answers(texts)
-    with (directory / f"{runtime}.answers.json").open("x") as stream:
+    with (directory / f"{compare_screen.side(file)}.answers.json").open("x") as stream:
         json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, **({"textTokens": length} if length else {})},
                   stream, indent=2)
     wrong = "".join(f' Wrong: {compare_starts.said(answer)} to "{answer["question"]}"' for answer in answers if not answer["right"])
@@ -763,7 +770,7 @@ def ask(directory, file, program, path, conditions, thinking):
         wrong = f" All {len(answers)} are the same: {compare_starts.said(answers[0])}"
     print(f"answers: {sum(answer['right'] for answer in answers)} of {len(answers)} are right.{wrong}", flush=True)
     why = compare_starts.wrong_answer({answer["question"]: answer for answer in answers}, {})
-    return why and f"{name} with {file['ref']}: {why}"
+    return why and f"{compare_screen.NAMES[runtime]} with {file['ref']}: {why}"
 
 
 def cpu_libraries(output):
@@ -956,7 +963,7 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
     conditions = dict(conditions, speculativeDecoding=False, **start)
     runtime = file["runtime"]
     path = matrix.artifact_path(plan / "models", file)
-    log = directory / f"{runtime}-{task}-{start['start']}{'-again' if start['repeated'] else ''}.log"
+    log = directory / f"{compare_screen.side(file)}-{task}-{start['start']}{'-again' if start['repeated'] else ''}.log"
     cpus = conditions["cpusAllowedList"]
     wait = functools.partial(gate, max_wait, now, conditions["cpuThreads"], start["startPlace"] == 1, patience)
     cmd, env = engine_command(runtime, program, path, conditions)
@@ -1066,7 +1073,7 @@ def measure(args, directory, plan, manifest, files, rows):
                  for (rt, _), file in sorted(files.items())]
         if any(asked):
             raise ValueError(f"no usable answers: {' '.join(filter(None, asked))}")
-        left_out = too_long(directory, cells)
+        left_out = too_long(directory, files, cells)
         for cell, why in left_out.items():
             print(f"=== LEFT OUT {' / '.join(cell)}: {why} ===", flush=True)
         starts = [(place, number) for place, number in plan_starts(tasks, manifest["starts"]) if cells[place] not in left_out]
@@ -1084,7 +1091,7 @@ def measure(args, directory, plan, manifest, files, rows):
             except StartDied as exc:
                 print(f"start failed: {exc}", flush=True)
                 with (directory / "FAILURES.txt").open("a") as stream:  # the report prints its lines (compare.print_failures)
-                    print(f"{rt} {task}, start {number}{', the repeat' if again else ''}: {exc}.", file=stream)
+                    print(f"{compare_screen.column(files[rt, mid])} {task}, start {number}{', the repeat' if again else ''}: {exc}.", file=stream)
                 if not args.now:
                     busy.append((place, number))
                 continue
@@ -1111,7 +1118,8 @@ Start = namedtuple("Start", "cell number again place runs row why apart", defaul
 # What a comparison's records say. counts: {cell: its starts that count}. planned: {cell: how many starts it was to have}.
 # marked: --now measured on a busy machine, so every start is shown and none is a result. answers: each engine's answers to the
 # short questions (compare_starts.answers_kept). left_out: {cell: why it was not measured} (too_long); the manifest here is without them.
-Results = namedtuple("Results", "manifest records requested refused starts counts planned marked answers left_out")
+# files: files_by_cell.
+Results = namedtuple("Results", "manifest records requested refused starts counts planned marked answers left_out files")
 
 
 def read_starts(records):
@@ -1135,7 +1143,8 @@ def read_results(directory, manifest):
                for row, record in compare.comparison_rows(directory, manifest, matrix.captured_hashes(directory))]
     requested, starts = compare.requested_cells(manifest), read_starts(records)
     # Without the long text a file's answers are checked by the short questions alone, like LiteRT-LM's here.
-    left_out = too_long(directory, requested)
+    files = files_by_cell(manifest)
+    left_out = too_long(directory, files, requested)
     manifest = dict(manifest, requested_cells=[cell for cell in requested if cell not in left_out])
     refused = compare.refused_cells(compare.requested_cells(manifest), records)  # a file whose answers all failed has no number on any task
     marked = bool(manifest.get("now")) and any(start.why for start in starts.values())
@@ -1149,7 +1158,7 @@ def read_results(directory, manifest):
                        and cell not in refused and not start.apart and (marked or not start.why)] for again in (False, True)]
             for start in max(passes, key=len):
                 counts[start.cell].append(start)
-    return Results(manifest, records, requested, refused, starts, counts, planned, marked, compare_starts.answers_kept(directory), left_out)
+    return Results(manifest, records, requested, refused, starts, counts, planned, marked, compare_starts.answers_kept(directory), left_out, files)
 
 
 def lacking_cells(found):
@@ -1157,24 +1166,22 @@ def lacking_cells(found):
     return [cell for cell in found.requested if len(found.counts[cell]) < found.planned[cell]]
 
 
-def unsteady(starts):
+def unsteady(starts, name):
     """Why an engine's starts give no steady speed, or None: in every one of them the last run is far above the first one that
     counts, or far below it."""
-    for doing, name in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
-        apart = [float(start.runs[RUNS][name]) / float(start.runs[compare_starts.COUNTED[0]][name]) - 1 for start in starts]
+    for doing, metric in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
+        apart = [float(start.runs[RUNS][metric]) / float(start.runs[compare_starts.COUNTED[0]][metric]) - 1 for start in starts]
         for sign, word in ((1, "faster"), (-1, "slower")):
             if all(sign * share > compare_starts.MEDIANS_APART for share in apart):
-                return (f"{compare_screen.NAMES[starts[0].cell[0]]} still gets {word} from run to run at {doing}, in each of its "
-                        "starts")
+                return f"{name} still gets {word} from run to run at {doing}, in each of its starts"
     return None
 
 
-def unanswered(runtime, answers):
+def unanswered(file, answers, name):
     """Why nobody knows that an engine's file answers as it should, or None."""
-    name = compare_screen.NAMES[runtime]
-    if runtime not in answers:
+    if (mine := compare_screen.side(file)) not in answers:
         return f"{name} was not asked the four short questions"
-    why = compare_starts.wrong_answer(answers[runtime], {})
+    why = compare_starts.wrong_answer(answers[mine], {})
     return why and f"{name}: {why}"
 
 
@@ -1183,7 +1190,7 @@ def short_text_reply(found):
     for (cell, _, _), start in found.starts.items():
         for number, row in start.runs.items():
             if cell[2] == TEXT and number in compare_starts.COUNTED:
-                if why := compare_starts.short_reply(compare_screen.NAMES[cell[0]], float(row["gen_tokens"])):
+                if why := compare_starts.short_reply(engine_name(found, cell), float(row["gen_tokens"])):
                     return why
     return None
 
@@ -1191,21 +1198,25 @@ def short_text_reply(found):
 def told_reply(pair, cells, found):
     """What the replies to the long text say against an order of these two of the table's cells (compare.told_apart), in words."""
     apart = compare.told_apart(pair, compare.reply_words(found.records), cells)
-    return apart and f"{compare_screen.NAMES[apart[0][0]]}: {apart[1]}"
+    return apart and f"{engine_name(found, apart[0])}: {apart[1]}"
 
 
-def slower_and_slower(starts):
+def engine_name(found, cell):
+    """What a sentence calls a side of the comparison: the engine, with its file where it has two."""
+    return compare_screen.with_file(compare_screen.NAMES[cell[0]], found.files[cell[:2]])
+
+
+def slower_and_slower(starts, name):
     """A line when an engine wrote or read slower from each start to the next, by more than the limit in all."""
     starts = sorted(starts, key=lambda start: start.place)
-    for doing, name in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
-        read = [float(start.row[name]) for start in starts]
+    for doing, metric in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
+        read = [float(start.row[metric]) for start in starts]
         if len(read) >= STARTS and read == sorted(set(read), reverse=True) and read[-1] < read[0] * (1 - compare_starts.MEDIANS_APART):
-            yield (f"{compare_screen.NAMES[starts[0].cell[0]]} got slower from start to start at {doing}: "
+            yield (f"{name} got slower from start to start at {doing}: "
                    f"{', '.join(f'{speed:.0f}' for speed in read)} tok/s. A processor that gets warm lowers its clock. Let the "
                    "computer cool down, then measure again.")
 
 
-NEAR = "too near each other"  # what render_leaderboard.order_words says when only the numbers stand against an order
 NOT_KNOWN = "not known"  # in place of a context length that LiteRT-LM's log does not name
 
 
@@ -1219,58 +1230,49 @@ def contexts(rows):
     return ", ".join(f"{' and '.join(sorted(lengths))} ({runtime})" for runtime, lengths in sorted(made.items()))
 
 
-def faster_line(sides, metric):
-    """The sentence that names the faster engine, or says why neither is (compare.faster). sides: (runtime, the aggregate of all passes
-    of its starts, that of the starts' own numbers) of each."""
-    doing, pair = compare_screen.DOING[metric], [side[:2] for side in sides]
-    rough = any(metric in compare_screen.rough_speeds(arm, "starts") for _, _, arm in sides)
-    who, times, words = compare.faster(RECORD_PLATFORM, NATIVE, *pair, metric, rough, [compare_screen.called(runtime) for runtime, _ in pair])
-    if who is None:
-        words = words.removeprefix("no order: ")
-        if words == NEAR:
-            words += " ({} tok/s)".format(", ".join("{} {:.0f} to {:.0f}".format(compare_screen.called(runtime), *arm["ranges"][metric][:2])
-                                                    for runtime, arm in pair))
-        return f"On the CPU, no order at {doing}: {words}."
-    name, slower = (compare_screen.called(pair[n][0]) for n in (who, 1 - who))
-    kind, _, held = words.partition(")")     # behind the kind of the order: what held the faster one back
-    if kind.endswith(f"({render_leaderboard.SAME_BITS}"):
-        return f"On the CPU, {name} is {times} times as fast as {slower} at {doing}{held}."
-    return f"On the CPU, {name} gives {times} times the tok/s of {slower} at {doing}, {render_leaderboard.AS_PUBLISHED}{held}."
+def order_of(found, one, other, cells):
+    """(may these two be ranked, the lines that say which is faster or why neither is), on the engines' own benchmark. cells: every side
+    that ran it. Two files of one engine are called by their names, two engines by theirs."""
+    pair = one, other
+    names = [found.files[cell[:2]]["name"] if one[0] == other[0] else engine_name(found, cell) for cell in pair]
+    if found.marked:
+        return False, [f"{' / '.join(names)}: {compare_screen.NOT_A_RESULT}"]
+    a, b = (compare_starts.Side(cell[0], [start.row for start in found.counts[cell]], "", found.files[cell[:2]], True,
+                                [start.place for start in found.counts[cell]], name) for cell, name in zip(pair, names))
+    # Under these the numbers cannot be set against each other, however often an engine starts.
+    made, once = contexts(a.runs + b.runs), found.manifest.get("starts", 1) < STARTS
+    apart = short_text_reply(found) or told_reply(pair, cells, found) or (
+        compare_starts.NO_CONTEXT if NOT_KNOWN in made else None if made.isdigit() else f"their context lengths are {made}")
+    if once and not apart:
+        first, wrote = (statistics.median(compare_starts.speeds(a, reading) or [math.nan]) / statistics.median(
+            compare_starts.speeds(b, reading)) for reading in (True, False))
+        return False, [f"{' / '.join(names)}: {first:.2f}x up to the first token, decode {wrote:.2f}x", compare_starts.ONE_START]
+    why = apart if once else (
+        next(filter(None, (unanswered(found.files[cell[:2]], found.answers, name) for cell, name in zip(pair, names))), None)
+        or compare_starts.no_order(a, b, "machine", len([cell for cell in found.requested if cell[2] == NATIVE])) or apart
+        or next(filter(None, (unsteady(found.counts[cell], name) for cell, name in zip(pair, names))), None))
+    if why:
+        return False, [f"On the CPU, no order between {' and '.join(names)}: {why}."]
+    sides = [(cell[0], render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]),
+              compare.warm_arm([start.row for start in found.counts[cell]])) for cell in pair]
+    asked = [("On the CPU", RECORD_PLATFORM, NATIVE, sides, metric, names) for metric in ("prefill_tps", "decode_tps")]
+    lines = [compare.faster_line(*speed) for speed in asked]
+    if one[0] == other[0]:
+        lines += compare.small_gain(asked)
+    if apart := model_bits.differences(a.file["bits"], b.file["bits"]):
+        which = f"The files of {' and '.join(names)}" if len(cells) > 2 else "The two files"
+        lines.append(f"{which} do not store all weights with the same bits: {'; '.join(apart)}.")
+    return True, lines
 
 
 def orders(found):
-    """(may the two engines be ranked, the lines that say who is faster or why nobody is), on the engines' own benchmark."""
-    files = {(file["runtime"], file["model_id"]): file for file in found.manifest["files"]}
+    """(may the sides be ranked, for each two of them the lines that say which is faster or why neither is): the two files of one engine
+    first, then LiteRT-LM against llama.cpp."""
     cells = [cell for cell in found.requested if cell[2] == NATIVE and found.counts[cell]]
-    lines = []
-    for one in cells:
-        for other in cells:
-            if (one[0], other[0]) != (engines.LITERT, engines.LLAMA):
-                continue
-            if found.marked:
-                return False, [f"LiteRT-LM / {other[0]}: {compare_screen.NOT_A_RESULT}"]
-            a, b = (compare_starts.Side(cell[0], [start.row for start in found.counts[cell]], "", files[cell[:2]], True,
-                                        [start.place for start in found.counts[cell]]) for cell in (one, other))
-            # Under these the numbers cannot be set against each other, however often an engine starts.
-            made, once = contexts(a.runs + b.runs), found.manifest.get("starts", 1) < STARTS
-            apart = short_text_reply(found) or told_reply((one, other), cells, found) or (
-                compare_starts.NO_CONTEXT if NOT_KNOWN in made else None if made.isdigit() else f"their context lengths are {made}")
-            if once and not apart:
-                first, wrote = (statistics.median(compare_starts.speeds(a, reading) or [math.nan]) / statistics.median(
-                    compare_starts.speeds(b, reading)) for reading in (True, False))
-                return False, [f"LiteRT-LM / {other[0]}: {first:.2f}x up to the first token, decode {wrote:.2f}x",
-                               compare_starts.ONE_START]
-            why = apart if once else (
-                unanswered(one[0], found.answers) or unanswered(other[0], found.answers) or compare_starts.no_order(a, b, "machine")
-                or apart or unsteady(found.counts[one]) or unsteady(found.counts[other]))
-            if why:
-                return False, [f"On the CPU, no order between LiteRT-LM and {other[0]}: {why}."]
-            lines = [faster_line([(cell[0], render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]),
-                                   compare.warm_arm([start.row for start in found.counts[cell]])) for cell in (one, other)], metric)
-                     for metric in ("prefill_tps", "decode_tps")]
-            if apart := model_bits.differences(a.file["bits"], b.file["bits"]):
-                lines.append(f"The two files do not store all weights with the same bits: {'; '.join(apart)}.")
-    return bool(lines), lines
+    pairs = [(one, other) for n, one in enumerate(cells) for other in cells[n + 1:] if one[0] == other[0]]
+    pairs += [(one, other) for one in cells for other in cells if (one[0], other[0]) == (engines.LITERT, engines.LLAMA)]
+    said = [order_of(found, *pair, cells) for pair in pairs]
+    return bool(said) and all(ranked for ranked, _ in said), [lines for _, lines in said]
 
 
 def engines_line(found):
@@ -1296,9 +1298,9 @@ def report(directory, manifest):
     if why := stopped(directory, manifest):
         raise ValueError(why)
     found = read_results(directory, manifest)
-    files = {(file["runtime"], file["model_id"]): file for file in manifest["files"]}
+    files = found.files
     mark = f" ({compare_screen.NOT_A_RESULT})" if found.marked else ""
-    told, said = compare.reply_words(found.records), []
+    told, answer = compare.reply_words(found.records), ()
     checks = checked(found)
     print("\n" + "\n".join(compare_screen.verdict(planned_rows(found), checks, sum(again for _, _, again in found.starts), orders(found)[0], "table",
                                                   "starts", found.manifest.get("starts", 1) < STARTS)))
@@ -1320,37 +1322,40 @@ def report(directory, manifest):
             file, arm = files[cell[:2]], compare.warm_arm(ran)
             whole[" ".join(cell[:2])] = arm
             text, tail = compare.text_label(arm, flags=True), f"{file['ref']} | {compare.bit_label(file['bits'])} |"
+            name = compare_screen.column(file)
             if cell in found.refused:
                 own = task == TEXT and compare.only_text_failed(arm)
-                print(f"| {cell[0]} | — | — | — | — | — | 0 | {text if own else found.refused[cell]} | {tail}")
+                print(f"| {name} | — | — | — | — | — | 0 | {text if own else found.refused[cell]} | {tail}")
                 continue
             counts = found.counts[cell]
             if not counts:
                 lost = "busy" if any(start.why for start in found.starts.values() if start.cell == cell) else "—"
-                print(f"| {cell[0]} | {lost} | — | {lost} | {lost} | — | 0 | {text} | {tail}")
+                print(f"| {name} | {lost} | — | {lost} | {lost} | — | 0 | {text} | {tail}")
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told), "warm"))
             arm = compare.warm_arm([start.row for start in counts])
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
             first = compare_starts.first_token_ms(compare_starts.Side(cell[0], [start.row for start in counts], "", file, True, ()))
-            print(f"| {cell[0]}{mark} | {prefill} | {spreads[0]} | "
+            print(f"| {name}{mark} | {prefill} | {spreads[0]} | "
                   f"{compare.number(statistics.median(first) if first else None)} | {decode}{words} | {spreads[1]} | "
                   f"{len(counts)} | {text} | {tail}")
         compare.print_left_out(whole)
         if task == NATIVE:
-            said = orders(found)[1]
+            pairs = orders(found)[1]
+            said = list(dict.fromkeys(line for lines in pairs for line in lines))
+            answer = tuple(pairs[0]) if pairs else ()     # the last line says no more than what was asked: which of the two files is faster
             print("\n".join(said))
             if any(compare_screen.DOING["prefill_tps"] in line and "no order" not in line for line in said):
                 print(compare_starts.TO_THE_FIRST_TOKEN)
     print()
     notes(directory, found)
-    return checks._replace(found=tuple(said))
+    return checks._replace(found=answer)
 
 
 def planned_rows(found):
     """The comparison's measurements, one for each file and task."""
-    return [compare_screen.Measurement(f"linux {' '.join(cell)} runs={RUNS}") for cell in found.requested]
+    return [compare_screen.Measurement(f"linux {' '.join(cell)} runs={RUNS}", found.files[cell[:2]]) for cell in found.requested]
 
 
 def checked(found):
@@ -1369,38 +1374,44 @@ def checked(found):
 
 def notes(directory, found):
     """The lines under the tables."""
+    column = {cell: compare_screen.column(found.files[cell[:2]]) for cell in found.requested}
     for (cell, number, again), start in found.starts.items():
         if start.apart or start.why and not found.marked:
-            words = (f"Not counted: {cell[0]}, {cell[2]}, start {number}: {start.apart}." if start.apart else
-                     compare_starts.not_counted(cell[0], cell[2], number, start.why, "machine"))
+            words = (f"Not counted: {column[cell]}, {cell[2]}, start {number}: {start.apart}." if start.apart else
+                     compare_starts.not_counted(column[cell], cell[2], number, start.why, "machine"))
             print(words + (" This start is a repeat." if again else " It ran once more." if (cell, number, True) in found.starts else ""))
     compare.print_failures(directory)
     if not found.marked:
         for (cell, number, again), start in found.starts.items():
             if not start.row:
                 failed = any((row["text_check"] or "").startswith("FAIL") for row in start.runs.values())
-                print(f"Not counted: {cell[0]}, {cell[2]}, start {number}. "
+                print(f"Not counted: {column[cell]}, {cell[2]}, start {number}. "
                       f"{'An answer failed the text check' if failed else 'A run is missing or ended badly'}.")
-        for starts in found.counts.values():
-            for line in slower_and_slower(starts):
+        for cell, starts in found.counts.items():
+            for line in slower_and_slower(starts, engine_name(found, cell)):
                 print(line)
-    print(compare_starts.foot(found.manifest.get("starts", 1)))
+    compare.print_named(found.files.values())
+    print(compare_starts.foot(found.manifest.get("starts", 1), "file" if any(file.get("name") for file in found.files.values()) else "engine"))
     if found.manifest.get("starts", 1) >= STARTS and any(cell[2] == TEXT and cell not in found.left_out for cell in found.requested):
         print(f"{TEXT} ran in one start: only one engine reads a text on Linux, so there is nobody to take turns with.")
-    how = {}
+    how, ran = {}, {}      # the conditions of each engine, and of each of LiteRT-LM's files, in the benchmark where it ran
     for row, record in found.records:
         how.setdefault(row["runtime"], record["conditions"])
         if row["task"] == NATIVE:
             how[row["runtime"]] = record["conditions"]
+            if row["runtime"] == engines.LITERT:
+                ran[row["runtime"], row["model_id"]] = record["conditions"]
     if how and all(one.get("cpuThreads") for one in how.values()):
         print("CPU threads: " + ", ".join(f"{runtime} {one['cpuThreads']}" for runtime, one in sorted(how.items())) + ".")
-    for line in compare_starts.answer_lines(found.answers, {runtime: unanswered(runtime, found.answers) for runtime in found.answers}):
+    asked = {compare_screen.column(file): file for file in found.files.values() if compare_screen.side(file) in found.answers}
+    for line in compare_starts.answer_lines({name: found.answers[compare_screen.side(file)] for name, file in asked.items()},
+                                            {name: unanswered(file, found.answers, name) for name, file in asked.items()}):
         print(line)
     for runtime in sorted({cell[0] for cell in found.requested} - {cell[0] for cell in found.requested if cell[2] == TEXT}):
         print(f"{runtime}: on Linux it runs the benchmark task only, so nothing else of its answers is checked.")
     for runtime in sorted(cell[0] for cell in found.left_out):
         print(f"{runtime}: it did not get the long text, so nothing else of its answers is checked.")
-    replies = {row["runtime"]: record for row, record in found.records
+    replies = {compare_screen.column(found.files[row["runtime"], row["model_id"]]): record for row, record in found.records
                if row["task"] == TEXT and record["conditions"]["run"] == compare_starts.COUNTED[0]}
     for line in compare_starts.answer_starts({runtime: record.get("outputSample") or "" for runtime, record in replies.items()}):
         print(line)
@@ -1410,11 +1421,11 @@ def notes(directory, found):
     samplers = {runtime: one["nativeSampler"] for runtime, one in how.items() if one.get("nativeSampler")}
     if samplers:
         print("Sampler of the benchmark task: " + ", ".join(f"{runtime} {name}" for runtime, name in sorted(samplers.items())) + ".")
-    litert = how.get(engines.LITERT, {})
-    if taken := (litert.get("cpuLibraries") or {}).get("decode"):
-        (first, (took, of)), *rest = taken.items()
-        counts = [f"{first} took {took} of the {of} operations", *(f"{name} {n} of the rest" for name, (n, _) in rest)]
-        print(f"LiteRT-LM on the CPU ran {' and '.join(taken)}. In the log's count for writing the answer, {', '.join(counts)}.")
+    for cell, litert in sorted(ran.items()):
+        if taken := (litert.get("cpuLibraries") or {}).get("decode"):
+            (first, (took, of)), *rest = taken.items()
+            counts = [f"{first} took {took} of the {of} operations", *(f"{name} {n} of the rest" for name, (n, _) in rest)]
+            print(f"{engine_name(found, cell)} on the CPU ran {' and '.join(taken)}. In the log's count for writing the answer, {', '.join(counts)}.")
     print(engines_line(found))
 
 
