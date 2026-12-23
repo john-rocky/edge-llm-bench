@@ -1439,7 +1439,11 @@ def _of_hub(t, history):
 def name_files(rows, ours, offline=False):
     """Gives the rows that name a repository and a file, and no hash, the hash of that file, or says why it stays open. The history of the
     file on the Hub answers; without a network the files this repository knows do. A name alone is never enough."""
-    rows = [t for t in rows if t.file and not t.file_sha256 and repository(t)]
+    for t in rows:
+        several = "an MLX model is a folder" if t.family == "mlx" else "the file is one part of its model" if _SHARD.search(str(t.file)) else None
+        if several and not t.file_sha256 and not t.revision:
+            t.file_open, t.settles = f"{several}: give the commit on the Hub, with all 40 digits", "Model revision"
+    rows = [t for t in rows if t.file and not t.file_sha256 and repository(t) and t.family != "mlx" and not _SHARD.search(t.file)]
     histories = {repository(t): hub_history.Repository(repository(t, as_written=True)) for t in rows}
     silent = {repo: "the Hub was not asked (--offline)" for repo in histories if offline}
 
@@ -2170,6 +2174,8 @@ def same_name(pair):
         return pair.theirs.file_open
     lacks = [who for who, r in (("theirs", pair.theirs), ("ours", pair.ours)) if not r.file_sha256]
     if "file" in pair.out and _name_status(pair.theirs, pair.ours) == SAME:
+        if not lacks:  # ours is one hash of all files of the model
+            return "same name, but the sha256 of theirs is that of one part or of other files"
         return f"same name, no sha256 on {'either side' if len(lacks) > 1 else lacks[0]}"
     return None
 
@@ -2344,6 +2350,8 @@ def to_add(result):
     def column(t, field):
         if field != "file":
             return _CALLED[field]
+        if t.family == "mlx":
+            return "Model revision" if repository(t) else "Repository"
         return "File" if not t.file else "Repository" if not repository(t) else t.settles or "SHA256"
     lacks = [(f, column(p.theirs, f)) for p in result.pairs for f in p.out if f in _CALLED and _lacks(p.theirs, p.ours, f) and not _lacks(p.ours, p.theirs, f)
              and not (f == "bits" and "file" in p.out)]  # the file says its bits

@@ -1819,6 +1819,27 @@ class NamedFile(FakeHub):
                 _, text, rows = self.bench(self.file("t.csv", sheet), "--ours", self.file("o.csv", SHEET + "".join(line(device=f"Pixel {i}", sha=self.A, file="m.litertlm") for i in (5, 6, 7))))
             self.assertEqual((len(self.asked), sum(r["result"] == "agree" for r in rows)), (asked, agree), text)
 
+    def test_a_folder_and_a_file_in_parts(self):
+        """Ours is one hash of all files of such a model. The hash of one of them says neither that it is the same nor that it is another."""
+        both = dict(runtime="MLX", accelerator="GPU", threads="", clock="", model="acme/Qwen3-0.6B")
+        self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"model.safetensors": self.A, "m-00001-of-00002.gguf": self.B}))
+        for file in ("", "model.safetensors", "Qwen3-0.6B"):
+            _, text, rows = self.pair(line(file=file, sha="", **both), line(file="", sha=self.C, **both))
+            self.assertEqual((rows[0]["result"], self.asked), ("not compared", []), text)
+            self.assertIn("file (an MLX model is a folder: give the commit on the Hub, with all 40 digits)", text)
+            self.assertIn("needs to be compared: Model revision (1)", text)
+        part = dict(file="m-00001-of-00002.gguf", model="acme/Qwen3-0.6B", runtime="llama.cpp")
+        for sha, said in (("", "the file is one part of its model: give the commit on the Hub, with all 40 digits"),
+                          (self.B, "same name, but the sha256 of theirs is that of one part or of other files")):
+            _, text, rows = self.pair(line(sha=sha, **part), line(sha=self.C, **part))
+            self.assertEqual((rows[0]["result"], self.asked), ("not compared", []), text)
+            self.assertIn(f"file ({said})", text)
+            self.assertNotIn("first condition that differs: file", text)
+        sheet = lambda name, sha, commit: self.file(name, f"{SHEET.strip()},Model revision\n{line(sha=sha, **part).strip()},{commit}\n")
+        for commit, compared in (("a" * 40, True), ("b" * 40, False)):
+            _, text, rows = self.bench(sheet("t.csv", "", commit), "--ours", sheet("o.csv", self.C, "a" * 40))
+            self.assertEqual((rows[0]["result"] != "not compared", self.asked), (compared, []), text)
+
     def test_what_is_not_asked(self):
         self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.A}))
         self.ask("SHA256", self.A)                                   # the sheet says it
