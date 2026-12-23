@@ -58,6 +58,8 @@ URL="https://github.com/ggml-org/llama.cpp/releases/download/$TAG/$TAR"
 
 mkdir -p "$OUT"
 if [[ ! -x "$TOOLS/llama-bench" ]]; then
+  command -v curl >/dev/null || {
+    echo "ERROR: curl is not installed: install its package curl (Ubuntu, Debian: sudo apt install curl), then run the command again" >&2; exit 1; }
   echo "== fetching $URL"
   curl -fL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time "${LLAMA_STALL_S:-60}" -o "$OUT/$TAR" "$URL"
   if [[ -n "${LLAMA_SHA256:-}" ]] && ! echo "$LLAMA_SHA256  $OUT/$TAR" | shasum -a 256 -c - >/dev/null 2>&1; then

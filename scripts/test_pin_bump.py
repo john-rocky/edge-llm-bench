@@ -442,7 +442,16 @@ class PinBumpTest(unittest.TestCase):
 
 
 class LlamaPin(unittest.TestCase):
-    """android/scripts/fetch_llama_android.sh on a build that is unpacked already, so nothing is downloaded."""
+    """android/scripts/fetch_llama_android.sh. Nothing is downloaded: the build is unpacked already, or there is no curl."""
+
+    def test_without_curl_it_says_what_to_install(self):
+        with TemporaryDirectory() as work:
+            for tool in ("dirname", "mkdir"):
+                (Path(work) / tool).symlink_to(shutil.which(tool))
+            done = subprocess.run([shutil.which("bash"), str(ROOT / "android/scripts/fetch_llama_android.sh")], capture_output=True, text=True,
+                                  env=dict(os.environ, PATH=work, BENCH_BIN_ROOT=work, LLAMA_TAG="b1", LLAMA_FLAVOR=""))
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("curl is not installed: install its package curl (Ubuntu, Debian: sudo apt install curl)", done.stderr)
 
     def test_the_pins_file_changes_only_with_the_build(self):
         with TemporaryDirectory() as work:

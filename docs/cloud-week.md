@@ -8,7 +8,7 @@ For a first result you set up four things, for the weekly run on GitHub eleven. 
 
 ## The first result
 
-You need [`gcloud`](https://docs.cloud.google.com/sdk/docs/install), `python3` (tested with 3.12) and a Cloud project with billing.
+You need [`gcloud`](https://docs.cloud.google.com/sdk/docs/install), `python3` (tested with 3.12), `curl` and a Cloud project with billing.
 
 1. Sign in: `gcloud auth login`.
 2. Turn on Device Run: `gcloud services enable devicerun.googleapis.com --project=<Cloud project>`.
