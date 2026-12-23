@@ -24,6 +24,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import check_against as ca  # noqa: E402
 from bench_common import get_records, left_out_records  # noqa: E402
+import render_leaderboard  # noqa: E402
 from render_leaderboard import agreement, arm_row, ceilings_alike, why_not_counted  # noqa: E402
 
 RUNS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
@@ -1451,6 +1452,66 @@ class Closeness(Case):
         lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if "no proof of agreement" in x] for more in ((), ("--tolerance", "20"))]
         self.assertEqual(lines[0], lines[1])
         self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
+
+
+class OwnRunsApart(Case):
+    """How far two sets of our own runs have been apart on the machine (devices/sittings-differ.json), beside a difference that is smaller."""
+    SAID = "on our SM-S942Q two sets of runs under the same conditions have differed by up to 12 % (at least 36 pairs counted); this difference is smaller"
+
+    def note(self, theirs, ours=100, metric="decode_tps", table=None, one=None, other=None, **change):
+        """The notes of a number of theirs beside one of ours, each out of a set of runs of its own."""
+        row = dict(next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["decode_tps"] and r["cold_run"] == "True" and r["task"] == "long-context-1024-gen256"),
+                   **{"decode_tps": 50, "prefill_tps": 500, "ttft_ms": "", "run_flags": "", **change})
+        sides = [self.table(f"{name}.csv", [{**row, metric: v, "campaign": name, "source": f"results/raw/{name}/a.json", "timestamp": f"2026-12-{day}T00:00:00Z", **more}])
+                 for name, v, day, more in (("t", theirs, 20, one or {}), ("o", ours, 22, other or {}))]
+        key = ("SM-S942Q", "GPU", "long-context-1024-gen256", "first")
+        with mock.patch.object(render_leaderboard, "_sittings_differ", lambda: {key: {"decode_tps": 12, "prefill_tps": 9, "pairs": 36}} if table is None else table):
+            _, text, rows = self.bench(sides[0], "--ours", sides[1])
+        self.assertTrue(rows, text)
+        name = {"decode_tps": "decode", "prefill_tps": "prompt speed"}[metric]
+        return next(r["note"] for r in rows if r["number"] in (name, {"prompt speed": "prefill"}.get(name)))
+
+    def test_only_a_difference_that_is_smaller(self):
+        for theirs, decode, prefill in ((93, True, True), (90, True, False), (108.9, True, True), (109.1, True, False), (111.9, True, False), (112.1, False, False),
+                                        (89.2, False, False), (80, False, False), (130, False, False), (96, False, False), (104.9, False, False), (100, False, False)):
+            self.assertEqual(self.SAID in self.note(theirs), decode, theirs)
+            self.assertEqual(self.SAID.replace("12 %", "9 %") in self.note(theirs, metric="prefill_tps"), prefill, theirs)
+        self.assertIn(self.SAID, self.note(90, other=dict(engine_version="v9.9.9")))   # two builds side by side
+        for apart, pairs in ((15, 5), (12, 5)):
+            table = {("SM-S942Q", "GPU", "long-context-1024-gen256", "first"): {"decode_tps": apart, "pairs": pairs}}
+            self.assertIn(f"up to {apart} % (at least {pairs} pairs counted)", self.note(90, table=table))
+
+    def test_nothing_where_nobody_counted_it(self):
+        for change in (dict(table={}), dict(device="Pixel 99"), dict(runtime="litert-lm-cpu"), dict(task="short-chat"), dict(cold_run="False"),
+                       dict(table={("SM-S942Q", "GPU", "long-context-1024-gen256", "first"): {"prefill_tps": 12, "pairs": 36}}),
+                       dict(table={("SM-S942Q", "GPU", "long-context-1024-gen256", "first"): {"decode_tps": 15.1, "pairs": 36}}),   # too far apart to say anything
+                       dict(table={("SM-S942Q", "GPU", "long-context-1024-gen256", "first"): {"decode_tps": 12, "pairs": 4}})):   # too few pairs
+            self.assertNotIn("have differed by up to", self.note(90, **change), change)
+        self.assertNotIn("have differed by up to", self.note(90, one=dict(device="SM-S942B")))     # not known to be the same chip
+        self.assertNotIn("have differed by up to", self.note(90, one=dict(device="Galaxy S26")))
+        self.assertNotIn("have differed by up to", self.note(90, cold_run=""))   # not known whether a first or a later run
+        self.assertNotIn("have differed by up to", self.note(90, one=dict(model_file="b-int8.litertlm", model_sha256="b" * 64)))   # another file: a difference with a reason
+        self.assertNotIn("have differed by up to", self.note(90, one=dict(campaign="o", engine_version="v9.9.9", timestamp="2026-12-22T01:00:00Z")))   # one set of runs
+
+    def test_a_sheet_of_ones_own_on_our_side(self):
+        """Its columns may be called as ours are, and its rows still get the numbers of the processor they ran on."""
+        cells = {"device": "Mac16,9", "model": "Qwen3 0.6B", "accelerator": "gpu", "task": "long-context-1024-gen256", "version": "0.21.0", "run": "second", "file": "a.litertlm"}
+        key = ("Mac16,9", "GPU", "long-context-1024-gen256", "counted")
+        table = {key: {"decode_tps": 9, "pairs": 36}, (key[0], "CPU", *key[2:]): {"decode_tps": 14, "pairs": 87}}
+        for column in ("runtime", "Runtime", "engine"):
+            for theirs, said in ((93, True), (89, False)):
+                sides = [self.table(f"{name}.csv", [{**cells, column: "litert-lm", "decode (tok/s)": v, "date": day}]) for name, v, day in (("t", theirs, "2026-12-20"), ("o", 100, "2026-12-22"))]
+                with mock.patch.object(render_leaderboard, "_sittings_differ", lambda: table):
+                    text = self.bench(sides[0], "--ours", sides[1])[1]
+                self.assertEqual("on our Mac16,9 two sets of runs under the same conditions have differed by up to 9 % (at least 36 pairs counted)" in text, said, text)
+                self.assertNotIn("14 %", text)
+
+    def test_the_table_itself(self):
+        rows = render_leaderboard._sittings_differ()
+        (device, where, task, state), row = next((k, r) for k, r in rows.items() if "decode_tps" in r)
+        self.assertEqual(render_leaderboard.sets_apart(device, where, task, state == "first", "decode_tps"), (row["decode_tps"], row["pairs"]))
+        self.assertIsNone(render_leaderboard.sets_apart(device, where, task, state == "first", "no such number"))
+        self.assertIsNone(render_leaderboard.sets_apart("no such machine", where, task, True, "decode_tps"))
 
 
 class OneTable(Case):

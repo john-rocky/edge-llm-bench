@@ -810,6 +810,13 @@ def _sittings_differ():
         return {(r["device"], r["place"], r["task"], r["state"]): r for r in json.load(fh)["rows"]}
 
 
+def sets_apart(device, where, task, first, metric):
+    """(the largest difference between two sets of runs of one row on this device, in % of the smaller number, how many pairs of sets
+    were counted at least): devices/sittings-differ.json. None where nobody counted it. first: of the first pass of a process, or of a later one."""
+    row = _sittings_differ().get((device, where, task, "first" if first else "counted"), {})
+    return (row[metric], row["pairs"]) if metric in row else None
+
+
 def _needs(plat, task, one, other, metric):
     """(how many counted passes a side, how many % between the medians) an order between two numbers takes, the second
     infinite = no distance is enough. On a phone's CPU _phone_cpu_unlike asks for one sitting."""

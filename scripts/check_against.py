@@ -49,7 +49,7 @@ from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows,
 from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
 from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
-                                ceilings_alike, fnum, why_not_counted)
+                                ceilings_alike, fnum, why_not_counted, place, sets_apart)
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 
@@ -1387,6 +1387,21 @@ def show(field, value):
     return f"{value:,}" if isinstance(value, int) else str(value)
 
 
+PAIRS_COUNTED = 5  # the largest of a few differences says little: it grows with how many were counted
+
+
+def own_runs_apart(t, o, number):
+    """(how many % two sets of our own runs of one row have been apart at most on the machine of this pair, in how many pairs), or None: where too few
+    were counted, and where they lie so far apart that anything would be smaller. Not for two rows of one set of runs, which lie closer, nor
+    where the chip is another one or not known."""
+    if _chip_status(t, o) != SAME or o.run is None or t.origin and t.sitting == o.sitting:
+        return None
+    # a column "runtime" of a sheet of their own holds no name that place() knows
+    where = place(o.platform, (o.side.counting and o.singles[0]["source"].get("runtime")) or f"{o.family}-{o.accel}")
+    apart = sets_apart(o.device, where, o.task, o.run == "first", {"decode": "decode_tps", "prefill": "prefill_tps", "first_token": "ttft_ms"}.get(number))
+    return apart if apart and apart[0] <= REPEATS_APART_PCT and apart[1] >= PAIRS_COUNTED else None
+
+
 def compare(t, o, rows, tolerance, max_spread):
     """One pair: its conditions and, where they are all the same, a verdict for each number both sides have."""
     rows = [r for r, why in (as_they_count(t, r) for r in rows if r is not o) if not why]
@@ -1416,6 +1431,9 @@ def compare(t, o, rows, tolerance, max_spread):
         rest = o.rest[0].get(field, ()) if o.rest and not t.launches and not same_tool and runs > 2 else ()
         if rest and value_text(statistics.median(rest)) != value_text(b):
             notes.append(f"ours is the median of {runs} launches; without the first it is {value_text(statistics.median(rest))}")
+        if abs(diff) > tolerance[name] and not set(differs) - {"version"} and (apart := own_runs_apart(t, o, field[0])) and abs(a - b) / min(a, b) * 100 < apart[0]:
+            notes.append(f"on our {o.device} two sets of runs under the same conditions have differed by up to {apart[0]:g} % (at least {apart[1]} pairs counted); "
+                         "this difference is smaller")
         if width > max_spread:
             notes.append(f"our own repeated runs lie {width:.0f} % apart: measure ours again")
         theirs = t.values[field]
