@@ -1197,6 +1197,9 @@ class Cells(Case):
             self.assertRegex(text, rf"{named} '[\d,]+' has a comma.*; write [\d.]+\n")
             self.assertNotIn("agree", text)
         self.assertEqual(self.pair(line(prompt='"1,024"', context='"2,048"'), line())[0], 0)
+        with self.assertRaises(ca.TwoReadings):
+            ca.number("1,5e3")
+        self.assertEqual([ca.number("1.5e3"), ca.number("1,5E3", ","), ca.number("1,024.5e1")], [1500, 1500, 10245])
 
     def test_a_file_with_decimal_commas_has_them_everywhere(self):
         text = (SHEET + line(clock="2,5C", decode="20,5C", prefill="100,0C")).replace("2,5C", "2|5").replace("20,5C", "20|5").replace("100,0C", "100|0")
@@ -1231,6 +1234,9 @@ class Cells(Case):
                         self.assertEqual(fh.read(), x)
             code, said, _ = self.bench(t, "--ours", o, "--html", os.path.join(self.dir, "none", "p.html"))
             self.assertEqual((code, "there is no folder" in said, "Traceback" in said), (2, True, False), said)
+            os.makedirs(os.path.join(self.dir, "there"), exist_ok=True)
+            code, said, _ = self.bench(t, "--ours", o, "--html", os.path.join(self.dir, "there"))
+            self.assertEqual((code, "is a folder; name a file" in said), (2, True), said)
 
     def test_words_for_a_run_that_can_be_read_both_ways(self):
         for word in ("warm, first run discarded", "warm (first 3 dropped)", "not the first", "2nd (1st excluded)", "after the first", "first run left out", "not warm"):
@@ -1249,7 +1255,7 @@ class Cells(Case):
         ours = self.file("o.csv", SHEET + line(decode=10) + line(run="second", decode=20))
         theirs = self.file("t.csv", SHEET + line(run=f'"{word}"', decode=20))
         code, text, _ = self.bench(theirs, "--ours", ours)
-        self.assertEqual((code, '"words": {"run": {"' + word + '": "first" or "later"}}' in text), (2, True), text)
+        self.assertEqual((code, '"words": {"run": {"' + word + '": "first" or "later"}} (for every row of the sheet)' in text), (2, True), text)
         for said, want in (("later", 0), ("first", 1)):
             code, text, _ = self.bench(theirs, "--ours", ours, "--map", self.file("m.json", {"words": {"run": {word: said}}}))
             self.assertEqual(code, want, text)

@@ -197,7 +197,7 @@ _BACKENDS = {"mtl": "metal", "mtl0": "metal", "gpuopencl": "opencl", "vulkan0": 
 
 def _which(field, text, *words):
     """The line of a map that says what a cell means, with every word it can be: which one is right, only they know."""
-    return f'say which in a map (--map), "words": {{"{field}": {{{json.dumps(text)}: {" or ".join(map(json.dumps, words))}}}}}'
+    return f'say which in a map (--map), "words": {{"{field}": {{{json.dumps(text)}: {" or ".join(map(json.dumps, words))}}}}} (for every row of the sheet)'
 
 
 @functools.lru_cache(maxsize=None)
@@ -273,8 +273,8 @@ def number(value, mark=".", name="the number", percent=False):
         return float(value) if math.isfinite(value) else None
     text = re.sub(r"[\s\u00a0\u202f']", "", str(value))
     other = "." if mark == "," else ","
-    if other in text and re.fullmatch(r"[+-]?[\d.,]+", text) and (percent or not re.fullmatch(
-            rf"[+-]?\d{{1,3}}([{other}]\d{{3}})+([{mark}]\d*)?", text)):
+    if other in text and re.fullmatch(r"[+-]?[\d.,]+(e[+-]?\d+)?", text, re.I) and (percent or not re.fullmatch(
+            rf"[+-]?\d{{1,3}}([{other}]\d{{3}})+([{mark}]\d*)?(e[+-]?\d+)?", text, re.I)):
         kind = "comma" if other == "," else "point"
         where = "" if percent else " that does not stand before three digits"
         raise TwoReadings(f"{name} {str(value)!r} has a {kind}{where}; write {text.replace(other, mark)}")
@@ -2200,6 +2200,8 @@ def run(argv):
         read = [args.theirs, *args.ours] + [p for p in (args.map, args.ours_map, args.known if option != "--write-known" else None) if p]
         if path and not os.path.isdir(os.path.dirname(os.path.abspath(path))):
             raise CannotCompare(f"{option}: there is no folder {os.path.dirname(os.path.abspath(path))}")
+        if path and os.path.isdir(path):
+            raise CannotCompare(f"{option}: {path} is a folder; name a file in it")
         if path and os.path.exists(path) and any(os.path.exists(p) and os.path.samefile(p, path) for p in read):
             raise CannotCompare(f"{option} would write over {path}, which is read here; give another name")
     theirs = load_set(args.theirs, args.map, "theirs", fixed, _pairs(args.where, "--where"), capped)
