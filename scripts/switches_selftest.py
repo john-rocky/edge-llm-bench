@@ -148,7 +148,7 @@ class World:
                 "cells": "matrices/ddp-first-run.cells"}
         schedule = json.loads(read(os.path.join(src, "ops", "dashboard-v1", "schedule.json")))
         schedule["devices"] = {"pix-ddp": unit}
-        for key in ("slots", "evening_send"):
+        for key in ("slots", "evening_send", "for_now"):       # for_now names the real phones
             schedule.pop(key, None)
         write(os.path.join(src, "ops", "dashboard-v1", "schedule.json"), json.dumps(schedule))
         self.sh(src, sys.executable, "scripts/build_summary.py")
