@@ -6103,6 +6103,9 @@ def week_cases(tmp, dj):
                     **sessions(nb.a, at=saturday - datetime.timedelta(days=2)))
     p_done = planned(evening - datetime.timedelta(days=1), sunday.replace(hour=2),
                      **sessions(nb.a, nb.b, nb.x, at=saturday - datetime.timedelta(days=1)))
+    asked, begins = [], sunday + datetime.timedelta(days=1, hours=2)
+    planned(evening, begins, retake_groups=lambda key, dev, **how: asked.append(how) or {})
+    ok([h.get("due") for h in asked] == [begins], f"evening plan: it asks for the retakes that are due when the night begins, not at the evening ({asked})")
     # of the halves b comes first, which was never measured (week_order)
     ok(p_new == ["b", "a", "x"] and p_old == ["b", "x"] and p_done == [],
        f"evening plan: a Sunday evening sends for Monday's week, all of it; in the week what is left; a week that is done "

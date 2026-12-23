@@ -887,19 +887,26 @@ def row_gone(root, e):
     return None if (e.get("row") or "").split("#", 1)[0].strip() in rows else f"its row is no longer in {rel}"
 
 
-def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None):
+def waits(e, due=None):
+    """Is `due` (now, without it) too early for this retake? The second night of a pair is another one than the first (second_night)."""
+    due = due or datetime.datetime.now()
+    return (parse_now(e.get("not_before")) or due) > due
+
+
+def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None, due=None):
     """The device's pending retakes, oldest first. A pending one older than RETAKE_MAX_AGE_DAYS is
     marked expired (when `write`): the weekly set has re-measured the cell by then. With `root`, one
     whose row has left its cells file is marked superseded (row_gone; `gone` collects (id, why)): a
-    retake of the old row would measure a cell the page no longer shows."""
+    retake of the old row would measure a cell the page no longer shows. `due`: when the session begins that
+    could take them, for who plans it earlier; one that has to wait longer than that stays out and pending (waits)."""
     now = now or datetime.datetime.now()
     with state_lock(state_dir):
         entries = load_state(state_dir, RETAKES)
         out, changed = [], False
         for e in entries:
-            if e.get("device") != key or e.get("status") != "pending":
+            if e.get("device") != key or e.get("status") != "pending" or waits(e, due or now):
                 continue
-            made = parse_now(e.get("created"))
+            made = parse_now(e.get("not_before") or e.get("created"))
             if made and (now - made).days >= RETAKE_MAX_AGE_DAYS:
                 e.update(status="expired", ended=now_text(now))
                 changed = True
@@ -924,7 +931,7 @@ def pending_counts(state_dir, root=None):
         entries = load_state(state_dir, RETAKES)
     except Config:
         return {}
-    return dict(collections.Counter(e.get("device") for e in entries if e.get("status") == "pending"
+    return dict(collections.Counter(e.get("device") for e in entries if e.get("status") == "pending" and not waits(e)
                                     and not (root and (row_gone(root, e) or missing_build(root, e)))))
 
 
@@ -1406,6 +1413,26 @@ def judge_pair(e, s, payload, ask, now=None):
 PLAIN = {"decode_tps": "reply speed", "prefill_tps": "prompt speed", "mem_peak_mb": "memory"}
 
 
+PAIR_NIGHTS = 2         # nights of a pair at most: what one night leaves open a second one can decide, and then the answer stands
+NIGHT_APART = datetime.timedelta(hours=12)      # two sessions nearer than this are one night (changed.nights)
+
+
+def second_night(e, payload, now=None):
+    """A judged pair that ./bench digest leaves open runs once more, on another night -> the words for the note, "" where its answer stands.
+    A session that gave an answer is no failed attempt: it moves with its attempts into e["pair"]["nights"], so the next night has all of
+    its tries. The same session looked at twice counts once."""
+    if not any(f["said"]["word"] == "not decided yet" for f in e["judged"]):
+        return ""
+    now, nights = now or datetime.datetime.now(), e["pair"].setdefault("nights", [])
+    if payload not in [n["session"] for n in nights]:
+        nights.append({"session": payload, "at": now_text(now), "judged": e["judged"], "attempts": e.pop("attempts", [])})
+        e["not_before"] = now_text((parse_now(e.get("ended")) or now) + NIGHT_APART)      # its end: a sitting can be judged by hand hours later
+    if len(nights) >= PAIR_NIGHTS or os.path.basename(e.get("retake_campaign") or payload) != payload:      # the second one has run already
+        return ""
+    e["status"] = "pending"
+    return "measured once more on another night"
+
+
 def open_pairs(entries, root, now=None):
     """The pairs of versions among `entries` (retakes.json) that wait for their session, and those that found the newer version worse, or nothing
     yet, in the last RETAKE_MAX_AGE_DAYS -> [{"id", "words", "command", "then"}], for who reads ./bench digest or the morning report. "command"
@@ -1421,7 +1448,8 @@ def open_pairs(entries, root, now=None):
             label, since = missing_build(root, e), parse_now(e.get("created")) or now
             fell = " and ".join(f"{PLAIN[m['metric']]} {'fell' if m['value'] < m['prev_value'] else 'rose'} by {abs(m['value'] / m['prev_value'] - 1) * 100:.0f} %"
                                 for m in e["metrics"])
-            words = (f"{where} {older} and {newer} run side by side on one model file in its next session" + (f", so far: {said}" if said else
+            when = "once more, on another night" if e["pair"].get("nights") else "in its next session"
+            words = (f"{where} {older} and {newer} run side by side on one model file {when}" + (f", so far: {said}" if said else
                      f"; {fell} between them, and the model file was another one"))
             if label:
                 words += f". The build {label} is not on this computer; the evening step fetches it"
@@ -1493,6 +1521,8 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 if e.get("pair"):
                     out["notes"].append(judge_pair(e, s, payload, ask, now))
                     e.update(result="pair", judged_at=now_text(now), **({"status": "done"} if e["judged"] else {}))
+                    if again := second_night(e, payload, now):
+                        out["notes"][-1] += f", {again}"
                     out["judged"].append({"id": e["id"], "result": "pair", "metrics": e["judged"]})
                     continue
                 result, judged = judge(e, s, payload, cfg, root=root)
