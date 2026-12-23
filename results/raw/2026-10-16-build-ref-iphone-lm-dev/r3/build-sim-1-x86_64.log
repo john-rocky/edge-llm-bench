@@ -1,10 +1,10 @@
 # key lines of the xcodebuild log (trimmed; home -> ~, user, signing-identity and phone names -> USER, UDIDs -> <udid>; the full log is not committed)
 quiet_hold: window taken after 0 s wait: d2d1-r3-xcodebuild-sim timing pid 17526 since 2026-10-16T18:31:27+0900
 Command line invocation:
-    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project ~/code/edge-llm-bench-wt-buildref/ios/BenchmarkApp/BenchmarkApp-ddp.xcodeproj -scheme BenchmarkAppDDP -destination "generic/platform=iOS Simulator" -derivedDataPath ~/code/edge-llm-bench-wt-buildref/ios/ddp/out/build-sim DEVELOPMENT_TEAM=MFN25KNUGJ DDP_BUNDLE_ID=com.example.CoreMLLLMChat
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project ~/code/edge-llm-bench-wt-buildref/ios/BenchmarkApp/BenchmarkApp-ddp.xcodeproj -scheme BenchmarkAppDDP -destination "generic/platform=iOS Simulator" -derivedDataPath ~/code/edge-llm-bench-wt-buildref/ios/ddp/out/build-sim DEVELOPMENT_TEAM=TEAM_ID DDP_BUNDLE_ID=com.example.CoreMLLLMChat
 Build settings from command line:
     DDP_BUNDLE_ID = com.example.CoreMLLLMChat
-    DEVELOPMENT_TEAM = MFN25KNUGJ
+    DEVELOPMENT_TEAM = TEAM_ID
 Checking out 1.7.3 of package ‘swift-asn1’
 Checking out 4.5.2 of package ‘swift-crypto’
 Checking out 0.13.0 of package ‘swift-huggingface’

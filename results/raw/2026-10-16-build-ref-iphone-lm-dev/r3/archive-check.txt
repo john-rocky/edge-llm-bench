@@ -53,18 +53,18 @@ BenchmarkAppDDPTests.xctest.dSYM
 }
 ## codesign -d --entitlements - (app)
 {
-  "application-identifier" => "MFN25KNUGJ.com.example.CoreMLLLMChat"
+  "application-identifier" => "TEAM_ID.com.example.CoreMLLLMChat"
   "com.apple.developer.kernel.extended-virtual-addressing" => true
   "com.apple.developer.kernel.increased-memory-limit" => true
-  "com.apple.developer.team-identifier" => "MFN25KNUGJ"
+  "com.apple.developer.team-identifier" => "TEAM_ID"
   "get-task-allow" => true
 }
 ## embedded.mobileprovision
 Name = iOS Team Provisioning Profile: com.example.CoreMLLLMChat
 UUID = ed451d4d-1f84-43cc-9ebd-c8db07e4dad5
-TeamIdentifier.0 = MFN25KNUGJ
+TeamIdentifier.0 = TEAM_ID
 ExpirationDate = 2027-09-25T08:50:08Z
-Entitlements.application-identifier = MFN25KNUGJ.com.example.CoreMLLLMChat
+Entitlements.application-identifier = TEAM_ID.com.example.CoreMLLLMChat
 Entitlements.com\.apple\.developer\.kernel\.increased-memory-limit = true
 Entitlements.com\.apple\.developer\.kernel\.extended-virtual-addressing = true
 Entitlements.get-task-allow = true
@@ -76,7 +76,7 @@ Entitlements.get-task-allow = true
 ## test bundle signature
 Identifier=com.example.CoreMLLLMChat.tests
 Format=bundle with Mach-O thin (arm64)
-TeamIdentifier=MFN25KNUGJ
+TeamIdentifier=TEAM_ID
 ## CLiteRTLM: the embedded binary against the v0.18.0 xcframework (code signatures removed from copies)
 xcframework slices: Info.plist ios-arm64 ios-arm64-simulator 
 artifact ios-arm64 binary bytes: 61591392

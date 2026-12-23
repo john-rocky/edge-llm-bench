@@ -62,7 +62,7 @@ echo "mac build rc=\$? \$(date '+%T')"
 echo "ios build start \$(date '+%T')"
 gtimeout 1800 xcodebuild build -project BenchmarkApp.xcodeproj -scheme BenchmarkApp -configuration Release -destination generic/platform=iOS \
   -derivedDataPath "$D" -allowProvisioningUpdates -allowProvisioningDeviceRegistration -skipPackagePluginValidation -skipMacroValidation \
-  DEVELOPMENT_TEAM=MFN25KNUGJ PRODUCT_BUNDLE_IDENTIFIER=com.example.CoreMLLLMChat > "$L/ios-build.log" 2>&1
+  DEVELOPMENT_TEAM=TEAM_ID PRODUCT_BUNDLE_IDENTIFIER=com.example.CoreMLLLMChat > "$L/ios-build.log" 2>&1
 echo "ios build rc=\$? \$(date '+%T')"
 EOF
 log "quiet_hold r18-q06cand-build start"

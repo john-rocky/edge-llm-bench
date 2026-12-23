@@ -1,10 +1,10 @@
 quiet_hold: window taken after 0 s wait: d2d1-r6-xcodebuild timing pid 39981 since 2026-10-16T20:36:59+0900
 # key lines of the xcodebuild log (trimmed; home -> ~, the signing identity's name -> USER; the full log is not committed)
 Command line invocation:
-    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project ~/code/edge-llm-bench-wt-buildref/ios/BenchmarkApp/BenchmarkApp-ddp.xcodeproj -scheme BenchmarkAppDDP -destination generic/platform=iOS -derivedDataPath ~/code/edge-llm-bench-wt-buildref/ios/ddp/out/build -allowProvisioningUpdates DEVELOPMENT_TEAM=MFN25KNUGJ DDP_BUNDLE_ID=com.example.CoreMLLLMChat
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project ~/code/edge-llm-bench-wt-buildref/ios/BenchmarkApp/BenchmarkApp-ddp.xcodeproj -scheme BenchmarkAppDDP -destination generic/platform=iOS -derivedDataPath ~/code/edge-llm-bench-wt-buildref/ios/ddp/out/build -allowProvisioningUpdates DEVELOPMENT_TEAM=TEAM_ID DDP_BUNDLE_ID=com.example.CoreMLLLMChat
 Build settings from command line:
     DDP_BUNDLE_ID = com.example.CoreMLLLMChat
-    DEVELOPMENT_TEAM = MFN25KNUGJ
+    DEVELOPMENT_TEAM = TEAM_ID
 Checking out 1.5.1 of package ‘EventSource’
 Checking out 0.13.0 of package ‘swift-huggingface’
 Checking out 1.7.3 of package ‘swift-asn1’
@@ -16,7 +16,7 @@ Resolved source packages:
   swift-huggingface: https://github.com/huggingface/swift-huggingface @ 0.13.0
   swift-crypto: https://github.com/apple/swift-crypto.git @ 4.5.2
   swift-asn1: https://github.com/apple/swift-asn1.git @ 1.7.3
-    Signing Identity:     "Apple Development: USER (66XWT643D8)"
+    Signing Identity:     "Apple Development: USER (CERTIFICATE_ID)"
     Provisioning Profile: "iOS Team Provisioning Profile: com.example.CoreMLLLMChat"
 ** TEST BUILD SUCCEEDED **
 litert_lm=v0.18.0

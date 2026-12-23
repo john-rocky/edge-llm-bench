@@ -57,7 +57,7 @@ BenchmarkAppDDPTests.xctest
 ## codesign -d --entitlements - (app)
 	[Key] application-identifier
 	[Value]
-		[String] MFN25KNUGJ.com.example.CoreMLLLMChat
+		[String] TEAM_ID.com.example.CoreMLLLMChat
 	[Key] com.apple.developer.kernel.extended-virtual-addressing
 	[Value]
 		[Bool] true
@@ -66,16 +66,16 @@ BenchmarkAppDDPTests.xctest
 		[Bool] true
 	[Key] com.apple.developer.team-identifier
 	[Value]
-		[String] MFN25KNUGJ
+		[String] TEAM_ID
 	[Key] get-task-allow
 	[Value]
 		[Bool] true
 ## embedded.mobileprovision
 Name = iOS Team Provisioning Profile: com.example.CoreMLLLMChat
 UUID = ed451d4d-1f84-43cc-9ebd-c8db07e4dad5
-TeamIdentifier.0 = MFN25KNUGJ
+TeamIdentifier.0 = TEAM_ID
 ExpirationDate = 2027-09-25T08:50:08Z
-Entitlements.application-identifier = MFN25KNUGJ.com.example.CoreMLLLMChat
+Entitlements.application-identifier = TEAM_ID.com.example.CoreMLLLMChat
 Entitlements.com\.apple\.developer\.kernel\.increased-memory-limit = true
 Entitlements.com\.apple\.developer\.kernel\.extended-virtual-addressing = true
 Entitlements.get-task-allow = true
@@ -87,7 +87,7 @@ Entitlements.get-task-allow = true
 ## test bundle signature
 Identifier=com.example.CoreMLLLMChat.tests
 Format=bundle with Mach-O thin (arm64)
-TeamIdentifier=MFN25KNUGJ
+TeamIdentifier=TEAM_ID
 ## the harness's thermal gate in the app binary (strings)
 thermal_gate.txt
 YARDSTICK_NOTE thermal_gate state=
