@@ -97,8 +97,7 @@ campaign dirs locally when every one passes scripts/session_check.py, rebuilds
 results/summary from the git index into the same commit and the dashboard page from
 that commit, and pushes or publishes only what this checkout's switches turn on
 (ops/autopilot/switch.json, all off, and its own switch.local.json: scripts/switches.py);
-its exit code never changes the sitting's. When a part was cut, its whole parts go without it
-(whole_parts, --allow-subset). A dry run prints that command only, and so does
+its exit code never changes the sitting's. A dry run prints that command only, and so does
 --no-post (a sitting by hand whose commit and push wait for a person's review: the person runs
 the printed command after it).
 
@@ -4399,48 +4398,46 @@ def post_args(args, dirs):
 
 def came_whole(rel_path):
     """Whether a payload run came home whole, by its SESSION.json: admitted, the runner at its end without an error, the
-    phone there to the last, a record for every row."""
+    phone there to the last, a number or a known reason for every row (rows_missing)."""
     s = read_session_json(rel_path)
-    return (s.get("admitted") is True and s.get("verdict") == "COMPLETED" and s.get("runner_exit") == 0
-            and not s.get("device_lost") and bool(s.get("cells_expected"))
-            and s.get("cells_with_records") == s["cells_expected"])
+    return not (s.get("admitted") is False or s.get("verdict") in ("TIMEOUT", "DEVICE") or s.get("runner_exit")
+                or s.get("device_lost") or s.get("rows_missing"))
 
 
-def whole_parts(dirs):
-    """A sitting's campaign dirs without the parts that did not come home whole; [] when none did."""
-    parts = payload_dirs(dirs)
-    whole = [d for d in parts if came_whole(d)]
-    return [d for d in dirs if d in whole or d not in parts] if whole else []
+def sitting_posts(args, code, dirs):
+    """[(campaign dirs, the post's options)]: the posts of a sitting that ended with `code`. One takes it whole when every
+    part did (came_whole) or none. Else the anchor phase goes with the whole parts and each other part by itself: the check
+    holds together what it is given together, and a part that was cut would hold the others' numbers. After another exit
+    than 0 only the whole parts go; the others stay for a person."""
+    short = [d for d in payload_dirs(dirs) if not came_whole(d)]
+    whole = [d for d in dirs if d not in short]
+    if not payload_dirs(whole):
+        lots = [list(dirs)] if code == EXIT_OK and dirs else []
+    else:
+        lots = [whole] + ([[d] for d in short] if code == EXIT_OK else [])
+    return [(lot, post_args(args, lot) + (["--allow-subset"] if short and lot is whole else [])) for lot in lots]
 
 
 def leave_post(key, dev, args, code, dirs):
-    """The post of a sitting (post_sitting): a phone's is left for after_phone, behind the summary. After another exit
-    code than 0 there is one when a part came home whole."""
-    if not dirs or (code != EXIT_OK and not whole_parts(dirs)):
-        return
-    if args.dry_run or NO_POST:
-        post_sitting(code, dirs, args.dry_run, post_args(args, dirs))
-    elif dev["platform"] not in FIRING_PLATFORMS:
-        post_noted(key, dirs, post_args(args, dirs))
-    else:
-        _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
-                       functools.partial(post_noted, key, dirs, post_args(args, dirs), code)))
+    """The posts of a sitting (sitting_posts): a phone's are left for after_phone, behind the summary."""
+    for lot, extra in sitting_posts(args, code, dirs):
+        if args.dry_run or NO_POST:
+            post_sitting(EXIT_OK, lot, args.dry_run, extra)
+        elif dev["platform"] not in FIRING_PLATFORMS:
+            post_noted(key, lot, extra)
+        else:
+            _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
+                           functools.partial(post_noted, key, lot, extra)))
 
 
-def post_sitting(code, dirs, dry, extra=(), *, whole_only=False):
-    """Hand a sitting to scripts/dashboard_post.py over the campaign dirs it wrote SESSION.json in
-    (docs/dashboard-autopilot-v1.md) -> the command, or None when there is nothing to hand over.
-    A sitting that exited 0 goes as one. After another exit code, and when the check holds the
-    sitting while one of its parts came home short, the anchor phase and the whole parts go
-    without the others (whole_parts), which stay for a person. A dry run prints the command and runs
+def post_sitting(code, dirs, dry, extra=()):
+    """Hand a sitting that exited 0 to scripts/dashboard_post.py over the campaign dirs it wrote
+    SESSION.json in (docs/dashboard-autopilot-v1.md) -> the command, or None when there is
+    nothing to hand over (another exit code, no dir). A dry run prints the command and runs
     nothing. The post's output goes to this job log; its exit code, a HOLD or a failure is one
     line here and its own ledger line (logs/dashboard-job/autopilot-ledger.tsv), never the
     sitting's exit code or ledger line. `extra`: post_args."""
-    given, whole_only = dirs, whole_only or code != EXIT_OK
-    if whole_only:
-        dirs = whole_parts(given)
-        extra = [*extra, *(["--allow-subset"] if len(dirs) < len(given) else [])]
-    if not dirs:
+    if code != EXIT_OK or not dirs:
         return None
     cmd = [PY, POST] + list(extra) + list(dirs)
     log("post: $ " + " ".join(cmd) + ("   [dry-run: printed, not run]" if dry else
@@ -4460,18 +4457,14 @@ def post_sitting(code, dirs, dry, extra=(), *, whole_only=False):
             124: f"killed after {POST_TIMEOUT_S} s"}.get(rc, "?")
     log(f"post exit {rc} ({what}; logs/dashboard-job/autopilot-ledger.tsv) — the sitting's exit "
         f"{code} stands")
-    if rc == 1 and not whole_only:
-        short = [d for d in dirs if d not in whole_parts(dirs)]
-        if len(short) < len(dirs) and any(os.path.exists(os.path.join(ROOT, d, "REVIEW.md")) for d in short):
-            log(f"held with a part that came home short ({', '.join(map(os.path.basename, short))}): the whole ones go without it")
-            post_sitting(code, dirs, dry, extra, whole_only=True)
     return cmd
 
 
 # What still owes its post. A sitting is measured once a week, so one whose firing ended before its post did (a restart or a
 # kill while the post waited for this machine's timing, a post that gave up behind another one) would never become public. A
 # post that gives up is not made to wait longer: a phone's firing stands still behind its post, and the next firing posts. The
-# note is written before anything says that the sitting is done, and goes when a commit holds it or a post gave it to a person
+# note is written before anything says that the sitting is done, after each of its parts too: the week counts a part from its
+# SESSION.json on, and the sitting may be killed in the next one. It goes when a commit holds it or a post gave it to a person
 # (REVIEW.md). A sitting measured with --no-post gets no note: whoever ran it posts it by hand.
 POST_TRIES = 3      # firings that try one sitting's post before a person has to
 
@@ -4501,19 +4494,20 @@ def owed_posts(key):
         return []
 
 
-def owe_post(key, dirs, extra=()):
-    """Note that the post of these campaign dirs is still to come; they may still be on their way to results/raw."""
-    if dirs and not NO_POST:
-        _write_owed(key, [o for o in owed_posts(key) if o["dirs"] != list(dirs)]
-                    + [{"dirs": list(dirs), "extra": list(extra), "tries": 0}])
+def owe_post(key, args, code, dirs):
+    """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
+    if NO_POST or args.dry_run or not dirs:
+        return
+    _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= set(dirs)]
+                + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in sitting_posts(args, code, dirs)])
 
 
-def post_noted(key, dirs, extra=(), code=EXIT_OK):
+def post_noted(key, dirs, extra=()):
     """The post of a sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
     gives the sitting to a person, in a line of its own, once."""
     t0, started = time.time(), time.strftime("%F %T")
     _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
-    post_sitting(code, dirs, False, extra)
+    post_sitting(EXIT_OK, dirs, False, extra)
     owed = owed_posts(key)
     _write_owed(key, owed)
     if any(o["dirs"] == list(dirs) and o["tries"] >= POST_TRIES for o in owed):
@@ -4558,8 +4552,7 @@ def attempt(schedule, key, dev, attempt_no, args):
     with stoppable(dev["platform"] in FIRING_PLATFORMS and not args.dry_run):
         try:
             got = sitting_of(schedule, key, dev, attempt_no, args, desk)
-            if got[0] == EXIT_OK and not args.dry_run:
-                owe_post(key, got[3], post_args(args, got[3]))      # before the ledger says that it is done
+            owe_post(key, args, got[0], got[3])      # before the ledger says that it is done
             return got
         finally:
             hold_release(desk.hold)
@@ -5017,6 +5010,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 worst = max(worst, EXIT_DEVICE)
             elif not own_ok:
                 worst = max(worst, EXIT_ABORTED)
+            owe_post(key, args, EXIT_ABORTED, sitting_dirs())     # what is whole so far, should this process end here
         if not dry and platform not in FIRING_PLATFORMS:
             rc = sh([PY, os.path.join(ROOT, "scripts", "render_dashboard.py")], timeout=300)[0]
             log(f"render_dashboard exit {rc}")
@@ -5519,8 +5513,7 @@ def ddp_slot(schedule, key, dev, args, cells=None, suffix=None):
         code, reason = EXIT_CONFIG, str(e)
         log(f"CONFIG: {e}")
     if not args.dry_run:
-        if code == EXIT_OK:
-            owe_post(key, sitting, post_args(args, sitting))      # before the ledger says that it is done
+        owe_post(key, args, code, sitting)      # before the ledger says that it is done
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": camp or "",
                 "verdict": VERDICT_NAME.get(code, str(code)), "exit": code,
                 # room for unknown run flags: each names a record by its path
@@ -7187,14 +7180,6 @@ def main():
     t0 = time.time()
     attempt_no, code, reason, camp = 1, EXIT_CONFIG, "", ""
     sitting = []      # the campaign dirs of the last attempt (its SESSION.json dirs), for the post step
-
-    def post_cut():
-        """The whole parts of an attempt that another one follows go to the post before it starts."""
-        nonlocal sitting
-        leave_post(key, dev, args, code, sitting)
-        after_phone(more=True)
-        sitting = []
-
     started = time.strftime("%F %T")
     tried = {}        # auto: key -> (state, detail) for devices passed over this firing
     pinned = False    # auto: an abort retry stays on the device it aborted on
@@ -7324,7 +7309,7 @@ def main():
         if auto and not pinned and code in (EXIT_BUSY, EXIT_DEVICE):
             # pass over this device now; a busy one is reconsidered after the poll
             tried[key] = ("busy" if code == EXIT_BUSY else "not-ready", reason)
-            post_cut()
+            sitting = []      # its whole parts are noted (owe_post) and go with what the phones owe
             _unlock(f".job.lock.{key}")
             open_log("auto")
             continue
@@ -7342,7 +7327,6 @@ def main():
                 log("max attempts reached — giving up this slot")
                 break
             wait = float(abort_wait.get(reason, 30)) * 60
-            post_cut()
             log(f"aborted ({reason}) — retrying once in {wait/60:.0f} min")
             time.sleep(wait)
             attempt_no += 1

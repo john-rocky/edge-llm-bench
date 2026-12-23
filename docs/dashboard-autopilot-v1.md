@@ -26,8 +26,7 @@ python3 scripts/dashboard_post.py results/raw/<campaign>... [--dry-run] [--switc
 ```
 
 The dirs' checkout is the repo it commits to. `scripts/dashboard_job.py` runs it by itself after
-a sitting that exits 0, and over the whole parts of one that was cut (§2); a person runs it the same way
-over any sitting's dirs.
+a sitting that exits 0; a person runs it the same way over any sitting's dirs.
 
 ## 1. The flow
 
@@ -35,7 +34,7 @@ over any sitting's dirs.
 dashboard_job.py main()
   attempt(): preflight, hold, phase A, admission, phase B, close (SESSION.json), hold released
   ledger line (logs/dashboard-job/ledger.tsv), "=== done" line
-  post_sitting(): dirs with SESSION.json, after another exit than 0 the whole parts?  -- no -->  nothing more
+  post_sitting(): exit 0 and dirs with SESSION.json?  -- no -->  nothing more
         | yes: python3 scripts/dashboard_post.py <dirs>       (its output in the job log)
         v
 dashboard_post.py main()                       one at a time (logs/dashboard-job/.post.lock)
@@ -95,13 +94,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   (a HOLD payload beside PASS ones). It lets through exactly two links to a left-out dir of the
   same sitting (`<date>-dashboard-v1-<device key>-…`): an anchor phase's other payloads, and an
   admission reference. The message names each left-out dir and what it is. A payload without its
-  anchor phase still holds; so does every other finding. The job passes it for a sitting that was cut:
-- **A part that was cut does not hold the parts before it.** Whole is a part whose SESSION.json says admitted,
-  COMPLETED, runner exit 0, no lost phone and a record for every row. When a sitting ends with another exit code
-  than 0, the job posts its anchor phase and its whole parts with `--allow-subset`; the others stay on disk
-  for a person, and with no whole part nothing goes. A sitting that exits 0 goes as one; when the check holds it
-  and one of its parts is not whole, the whole ones go once more without it. A sitting whose process was ended
-  posts nothing.
+  anchor phase still holds; so does every other finding. The job passes it when a part came home short: the whole
+  parts go out together without it (docs/dashboard-recurring-job-v1.md).
 - **`--page-again`** (by hand): the bench commit stands and the page failed one of its checks. After the
   fix, posting the same dirs with this flag builds the page from HEAD, checks, pushes and publishes it as the switch
   says. Without it a post with nothing to commit ends before the page, unless `push_bench` is on and

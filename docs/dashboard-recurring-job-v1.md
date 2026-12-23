@@ -57,8 +57,7 @@ The job never edits a cells file and never deletes a raw record. Since
 (`scripts/dashboard_post.py`, `docs/dashboard-autopilot-v1.md`) when every one
 of its campaign dirs passes the session checker: one local commit of those dirs
 and `results/summary` rebuilt from the git index, by path (other staged
-and untracked files stay as they are). When a part was cut, the parts that came home whole go
-without it (the same doc, §2). Pushing the bench, pushing the dashboard
+and untracked files stay as they are). Pushing the bench, pushing the dashboard
 page and publishing it are off until the checkout's own
 `ops/autopilot/switch.local.json` turns them on (`docs/dashboard-autopilot-v1.md`
 §3; the page is published only after every page check passed; with the bench push on, `main` is first fast-forwarded to
@@ -1836,9 +1835,19 @@ person, as one that was not admitted does.
 come. The note goes when a commit holds the sitting's dirs, or a post gave them to a
 person (`REVIEW.md`). When the firing ends before its post did (a kill, a restart),
 or the post gave up after 30 minutes behind other posts,
+or the sitting was cut in a later part,
 the next firing of that device posts the sitting, also when it finds nothing to
 measure; the shared firing does it for a phone without a firing of its own. After three posts that left no commit one ledger line names the command for
 a person. A sitting measured with `--no-post` gets no note.
+
+**A part is posted for itself.** The week counts a part as soon as it has its
+`SESSION.json`, so its post is owed from then on. When every part of a sitting came
+home whole, one post takes them all. When one did not (rows without a number, an
+error, a phone that went away, the time limit), the anchor phase and the whole parts
+go out together (`--allow-subset` names the part left out), and the other part gets a
+post of its own, so what the check finds in it holds no other part. After a sitting
+that did not exit 0 the parts that are not whole are not posted: a person looks at
+them. `sitting_posts` in `scripts/dashboard_job.py` says which posts a sitting has.
 
 **A length on record is the time the phone worked.** `hold_eta` takes the waits in a
 log (`phone host <step>: waited N s`) out of every length, also in logs written
