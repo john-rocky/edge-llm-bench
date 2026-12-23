@@ -90,10 +90,7 @@ def make_cells(model, files, campaign):
 
 def stage(root, files):
     """Stage the verified inputs under the plan, published in one rename (no model home: no Mac loader)."""
-    if root.exists() or root.is_symlink():
-        raise FileExistsError(root)
-    with tempfile.TemporaryDirectory(prefix=f".{root.name}-", dir=root.parent) as temp:
-        staged_root = Path(temp)
+    with compare.staging(root) as staged_root:
         for file in files:
             if "local" in file:
                 compare.stage_local(file, staged_root)
@@ -101,7 +98,6 @@ def stage(root, files):
                 compare.stage_published(file, staged_root)
             if answer_check.content_key(matrix.artifact_path(staged_root, file)) != file["sha256"]:
                 raise ValueError(f"{file['ref']}: staged artifact does not match selected content")
-        staged_root.rename(root)
     for file in files:
         file["capture_sha256"] = file["sha256"]
 
@@ -481,6 +477,15 @@ def run(args):
         raise ValueError("the cells do not match the campaign manifest")
     if any(directory.glob("*.jsonl")) or any(directory.glob("*.log")):
         raise ValueError("campaign already contains records")
+    try:
+        measure(args, directory, plan, manifest, files, rows)
+    finally:
+        matrix.remove_staged(plan / "models")
+    print("Report: " + shlex.join([sys.executable, str(Path(compare.__file__).resolve()), "--report", str(directory)]))
+
+
+def measure(args, directory, plan, manifest, files, rows):
+    cells = [(rt, mid, task) for _, rt, mid, task, _ in rows]
     verified = verify_staged(manifest, plan)
     runtimes = sorted({rt for rt, _, _ in cells})
     releases = engines.releases()
@@ -503,7 +508,6 @@ def run(args):
         raise ValueError("comparison artifacts changed during capture")
     with (directory / "artifact_hashes.json").open("x") as stream:
         json.dump(hashes, stream, indent=2)
-    print("Report: " + shlex.join([sys.executable, str(Path(compare.__file__).resolve()), "--report", str(directory)]))
 
 
 def main(argv=None):

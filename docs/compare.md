@@ -22,6 +22,10 @@ step's exit code.
 `--set` names the bits: `w4`, `w8` (the default), `w4e8` or `w4h8` ([model-list.md](model-list.md) has the table).
 `--file llama.cpp=/path/to/model.gguf` measures a file of your own in place of the listed one.
 
+A run links the model files, also across volumes, and never copies them. The links are removed when it ends. On a Mac,
+LiteRT-LM also writes caches while it runs, about as large as its file. `--dry-run` and `--fetch` say how much space to
+expect.
+
 The records are in `results/raw/<date>-compare-<model>-<set>-<id>-mac/`. To print the report again:
 
 ```bash
@@ -111,6 +115,7 @@ Before it measures:
 - A model file is missing. The message has the `--fetch` command to run.
 - The Hugging Face Hub has no model of that name, or the model is gated.
 - A file is larger than 60 % of the Mac's memory, or an Android phone has no line in the size table.
+- The Mac's disk would have less than 5 GB left beside LiteRT-LM's caches.
 - The phone is busy, or an engine is not on it. The message or the log file names what is missing.
 
 In the report:

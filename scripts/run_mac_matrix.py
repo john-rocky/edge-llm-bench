@@ -28,8 +28,10 @@ path given, relative to the current directory.
 """
 
 import argparse
+import contextlib
 import csv
 import datetime
+import fcntl
 import json
 import os
 import shutil
@@ -84,6 +86,16 @@ def comparison_summary_target(path, root, campaign):
     if not target.is_relative_to(comparison_root(campaign)):
         raise ValueError(f"comparison summary must be in the campaign's own folder: {path}")
     return target
+
+
+def remove_staged(models):
+    """Remove the folder of model links a comparison made for itself. rmtree takes a link away and never goes through
+    it, so the files of the Hub cache, or a caller's own, stay as they are."""
+    if models.is_symlink() or models.resolve() != models:
+        raise ValueError(f"not removed, it leads elsewhere: {models}")
+    while models.exists():
+        with contextlib.suppress(FileNotFoundError):  # after Ctrl-C the runner and compare.py both remove it
+            shutil.rmtree(models)
 
 
 def artifact_directory(models, file):
@@ -376,7 +388,7 @@ def main(argv=None):
             print("run_mac_matrix: comparison capture requires BENCH_RAW_ROOT and --summary-dir", file=sys.stderr)
             return 2
         return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
-    cleanup = None
+    cleanup = running = None
     try:
         root = private_root(campaign)
         if args.dry_run:
@@ -389,6 +401,14 @@ def main(argv=None):
             if (Path(os.environ["BENCH_MODELS_DIR"]) != models or models.resolve() != models
                     or Path(os.environ["BENCH_EXTRA_CATALOG"]) != plan / "catalog.json"):
                 raise ValueError("cleanup requires this campaign's own staged model directory")
+            running = (plan / ".run.lock").open("w")
+            try:
+                fcntl.flock(running, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise ValueError(f"{campaign}: another run of this comparison is going on") from None
+            # From here on the models are this run's, and every ending removes them. A launch that the queue tries
+            # again stages them anew.
+            cleanup = models
         manifest_path = campaign_dir / "compare.json"
         manifest = None
         if manifest_path.is_file():
@@ -416,8 +436,8 @@ def main(argv=None):
                 if target.exists() and not target.is_file():
                     raise ValueError(f"comparison output is not a file: {target}")
             if models is not None and not models.exists():
-                # The queue can retry a launch that produced no records. Use the
-                # original sources recorded by the planner, outside the staging dir.
+                # The queue can retry a launch that produced no records, and each launch removes its models.
+                # Use the original sources recorded by the planner, outside the staging dir.
                 from compare import stage_models
                 stage_models(models, capture_files(manifest))
             verified = verify_artifacts(manifest)
@@ -429,8 +449,6 @@ def main(argv=None):
                     json.dump(manifest, stream, indent=2)
                     stream.write("\n")
         rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
-        # A rejected preflight or a launch exception leaves prepared inputs intact.
-        cleanup = models
         if rc:
             return rc
         if manifest is not None:
@@ -472,8 +490,10 @@ def main(argv=None):
         print(f"run_mac_matrix: {exc}", file=sys.stderr)
         return 2
     finally:
-        if cleanup is not None and cleanup.exists():
-            shutil.rmtree(cleanup)
+        if cleanup is not None:
+            remove_staged(cleanup)
+        if running is not None:
+            running.close()
 
 
 def terminate(signum, _frame):
@@ -483,5 +503,6 @@ def terminate(signum, _frame):
 
 if __name__ == "__main__":
     if "--cleanup-staged" in sys.argv:
-        signal.signal(signal.SIGTERM, terminate)
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, terminate)
     sys.exit(main())

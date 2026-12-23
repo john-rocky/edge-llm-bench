@@ -303,8 +303,11 @@ drop_big_caches(){
   # then builds it again (load time only, before the timed runs). The CPU path's XNNPACK weight cache is as large
   # (Qwen3.6-27B int8: 25.7 GB on 2026-12-22, which took the internal disk below its floor) and goes the same way.
   [ "$rt" = "litert-lm" ] || return 0
-  local f r o
-  find "${BENCH_LITERT_CACHE_DIR:-${TMPDIR:-/tmp}}" -maxdepth 1 -type f \
+  local f r o folder="${BENCH_LITERT_CACHE_DIR:-}"
+  # Without that name the program takes macOS's own folder for this user, whatever TMPDIR says. Under another TMPDIR the
+  # caches stayed there, and a launch with another context size doubled them (2026-12-23: 298 MB, then 596).
+  [ -n "$folder" ] || folder="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)" || folder="${TMPDIR:-/tmp}"
+  find "$folder" -maxdepth 1 -type f \
     \( -name '*_mldrift_weight_cache.bin' -o -name '*.xnnpack_cache' \) \
     -newer "$OUT/session_provenance.txt" -print0 2>/dev/null | while IFS= read -r -d '' f; do
     # lsof with status 1 and nothing printed = nobody has the file open; anything else keeps the file

@@ -14,6 +14,7 @@ BENCH_ENGINE_PINS_FILE, when set, names the file for any program.
 
   python3 scripts/mac_program.py     # two lines for the shell runner: the program, its engine-pins.json (or empty)
 """
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -115,6 +116,21 @@ def find(root=ROOT, env=None):
     path = path.resolve()
     named = env.get("BENCH_ENGINE_PINS_FILE")
     return Program(path, Path(named) if named else pins_of(path), source)
+
+
+def released(program):
+    """A program out of a published archive, wherever it lies. It puts LiteRT-LM's caches into $BENCH_LITERT_CACHE_DIR;
+    an own build does not read that name (MediaPipeRuntime.swift, YARDSTICK_MAC_RELEASE)."""
+    return (program.path.parent / "BUNDLE.sha256").is_file()
+
+
+def temporary_folder():
+    """Where a Mac program writes without another word: macOS's folder for this user, whatever $TMPDIR says."""
+    with contextlib.suppress(OSError):  # not a Mac
+        folder = os.confstr(65537)      # _CS_DARWIN_USER_TEMP_DIR, which Python has no name for
+        if folder:
+            return folder
+    return os.environ.get("TMPDIR") or "/tmp"
 
 
 def runner_env(program):

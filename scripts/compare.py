@@ -25,6 +25,7 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -58,6 +59,9 @@ DEFAULT_RUN_SECONDS = {
 TEXT_TASKS = ("short-chat", render_leaderboard.LONG_CONTEXT_TASK_PREFIX)
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
 MEMORY_SHARE = 0.6  # of the Mac's memory, the largest file the direct form starts
+CACHE_SHARE = 1.3   # of a file's size, the most one launch of LiteRT-LM caches (prefetch_models.py runtime_cache)
+CACHES = ".litert-cache"
+SPARE_BYTES = 5_000_000_000  # what the direct form leaves free beside those caches
 HOLD_MARGIN = 1.25
 HOLD_SETUP_SECONDS = 180
 
@@ -345,6 +349,7 @@ def run_command(campaign, plan, raw, summary):
     hf_home = home / ".cache/huggingface"
     cache = hf_home / "hub"
     return ["env", *mac_program.runner_env(mac_program.find(ROOT)),
+            *([f"BENCH_LITERT_CACHE_DIR={plan / 'models' / CACHES}"] if caches_with_the_models() else []),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
             f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
@@ -366,6 +371,50 @@ def require_memory(files):
         if file["bytes"] > MEMORY_SHARE * memory:
             raise ValueError(f"{file['ref']} is {file['bytes'] / 1e9:.1f} GB, more than {MEMORY_SHARE:.0%} of this "
                              f"Mac's memory ({memory / 1e9:.1f} GB)")
+
+
+def caches_with_the_models():
+    """Whether LiteRT-LM's caches go into the run's own folder, beside the model links, and are removed with them. A
+    released program takes that folder, unless the user names another one."""
+    program = mac_program.find(ROOT)
+    return not os.environ.get("BENCH_LITERT_CACHE_DIR") and program is not None and mac_program.released(program)
+
+
+def cache_need(files):
+    """(folder, bytes) of the caches LiteRT-LM writes while it runs: the weights in the GPU's layout and the GPU
+    programs. The runner removes the weights after each launch (bench_matrix_mac.sh drop_big_caches). llama.cpp and MLX
+    write none."""
+    folder = (Path.home() if caches_with_the_models() else
+              Path(os.environ.get("BENCH_LITERT_CACHE_DIR") or mac_program.temporary_folder()))
+    return folder, int(CACHE_SHARE * max((file["bytes"] for file in files if file["runtime"] == "litert-lm"), default=0))
+
+
+def disk_line(files):
+    folder, need = cache_need(files)
+    where = "the run's own folder" if caches_with_the_models() else folder
+    return ("Disk: the model files are linked, not copied." +
+            (f" LiteRT-LM writes up to about {need / 1e9:.1f} GB of caches to {where} while it runs." if need else ""))
+
+
+def require_disk(files):
+    """Refuse a run whose caches would fill the disk. A run in the queue starts later, on another free space."""
+    folder, need = cache_need(files)
+    free = shutil.disk_usage(folder).free
+    if need and free < need + SPARE_BYTES:
+        raise ValueError(f"The disk has {free / 1e9:.1f} GB free. LiteRT-LM writes up to about {need / 1e9:.1f} GB of "
+                         f"caches while it runs, and {SPARE_BYTES / 1e9:.0f} GB should stay free: free some space, then "
+                         "run the command again.")
+
+
+@contextlib.contextmanager
+def ended_by_signals():
+    """A closed terminal and a plain `kill` end the run the way Ctrl-C does, through every `finally`."""
+    before = {number: signal.signal(number, run_mac_matrix.terminate) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
 
 
 @contextlib.contextmanager
@@ -443,12 +492,14 @@ def submit_queue(command):
     return subprocess.check_output(command, text=True, cwd=ROOT).strip()
 
 
-def link_or_copy(source, target):
-    """Use the bytes behind snapshot symlinks, with a copy across volumes."""
+def link_file(source, target):
+    """A staged model file is a link to the bytes behind the snapshot's own symlinks, never a copy: a hard link, or a
+    symbolic link when the two lie on different volumes. LiteRT-LM, llama.cpp and MLX all load through either."""
+    source = Path(source).resolve(strict=True)
     try:
-        os.link(Path(source).resolve(strict=True), target)
+        os.link(source, target)
     except OSError:
-        return shutil.copy2(source, target)
+        os.symlink(source, target)
     return target
 
 
@@ -456,11 +507,11 @@ def stage_local(file, root):
     path = Path(file["local"])
     dest = root / file["runtime"] / file["repo"].replace("/", "__")
     if path.is_dir():
-        shutil.copytree(path, dest, copy_function=link_or_copy)
+        shutil.copytree(path, dest, copy_function=link_file)
     else:
         dest.mkdir(parents=True)
         for name in file["parts"]:
-            link_or_copy(path.parent / name, dest / name)
+            link_file(path.parent / name, dest / name)
     # Verify the staged artifact, since the caller may still be converting it.
     staged = dest / file["file"] if file["file"] else dest
     bits = model_bits.read_model(str(staged))
@@ -610,9 +661,9 @@ def stage_published(file, root):
         for name in model_list.shards(file):
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            link_or_copy(source / name, target)
+            link_file(source / name, target)
     else:
-        shutil.copytree(source, dest, copy_function=link_or_copy)
+        shutil.copytree(source, dest, copy_function=link_file)
 
 
 def fetch_published(file):
@@ -700,14 +751,24 @@ def fetch_missing(files, args):
             raise ValueError(bench_setup.network_reason(exc, file["ref"], again)) from exc
 
 
-def stage_models(root, files):
-    """Publish the complete, verified staging directory in one rename."""
+@contextlib.contextmanager
+def staging(root):
+    """A new folder that becomes `root` in one rename when the block ends well, and is removed otherwise."""
     if root.exists() or root.is_symlink():
         raise FileExistsError(root)
-    with tempfile.TemporaryDirectory(prefix=f".{root.name}-", dir=root.parent) as temp:
-        staged_root = Path(temp)
-        populate_models(staged_root, files)
-        staged_root.rename(root)
+    folder = Path(tempfile.mkdtemp(prefix=f".{root.name}-", dir=root.parent))
+    try:
+        yield folder
+        folder.rename(root)
+    except BaseException:
+        run_mac_matrix.remove_staged(folder)
+        raise
+
+
+def stage_models(root, files):
+    """Publish the complete, verified staging directory."""
+    with staging(root) as folder:
+        populate_models(folder, files)
     for file in files:
         file["capture_sha256"] = file["sha256"]
 
@@ -727,6 +788,7 @@ def populate_models(root, files):
     # The binary's Foundation Documents lookup and HubClient's default cache
     # lookup both derive from its home directory. Only the child process gets
     # this home; the Python runner keeps the real home and raw/summary paths.
+    (root / CACHES).mkdir()
     home = root / ".home"
     cache = home / ".cache/huggingface/hub"
     for file in files:
@@ -785,12 +847,16 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
                 raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
             file["source_directory"] = str(source.resolve())
     stage_models(plan / "models", files)
-    campaign_dir = raw / campaign
-    campaign_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
-    manifest = {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
-                "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped}
-    manifest["requested_cells"] = run_mac_matrix.validate_capture_manifest(manifest, [plan / "compare.cells"])
-    (campaign_dir / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    try:
+        campaign_dir = raw / campaign
+        campaign_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+        manifest = {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
+                    "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped}
+        manifest["requested_cells"] = run_mac_matrix.validate_capture_manifest(manifest, [plan / "compare.cells"])
+        (campaign_dir / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    except BaseException:
+        run_mac_matrix.remove_staged(plan / "models")
+        raise
 
 
 PHONE_PLATFORMS = ("android", "ios")
@@ -1031,7 +1097,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
         if args.fetch:
             if missing:
                 raise ValueError("model inputs remain incomplete after fetching")
-            print("All model inputs are local.")
+            print(f"All model inputs are local.\n{disk_line(files)}")
             return
         if missing:
             names = "\n".join(f"  {file['runtime']} {file['model_id']} ({file['ref']})" for file in missing)
@@ -1042,6 +1108,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
                             released=not any(file.get("local") for file in files)) if queue else body
     print(f"{'Queue' if queue else 'Run'}: {shlex.join(command)}")
     if args.dry_run:
+        print(disk_line(files))
         if mac_program.find(ROOT) is None:
             print(f"There is no benchmark program here yet: run {mac_program.SETUP} before the measurement.")
         return
@@ -1050,10 +1117,19 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
     if not queue and sys.platform != "darwin":
         raise ValueError("a Mac comparison runs on macOS; use --dry-run here")
     yardstick()  # refuse before staging, not seconds into the sitting
-    write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped)
     if not queue:
-        return run_direct(body, hold, raw / campaign)
-    print(f"Queue ID: {submit_queue(command)}")
+        require_disk(files)
+    with contextlib.nullcontext() if queue else ended_by_signals():
+        write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped)
+        queue_id = None
+        try:
+            if not queue:
+                return run_direct(body, hold, raw / campaign)
+            queue_id = submit_queue(command)
+        finally:
+            if queue_id is None:  # the run has ended, or there will be none; a queued one removes them itself
+                run_mac_matrix.remove_staged(plan / "models")
+    print(f"Queue ID: {queue_id}")
 
 
 def number(value):

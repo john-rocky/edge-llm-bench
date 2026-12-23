@@ -1,6 +1,7 @@
 """Offline comparison CLI tests, using real model-bit and leaderboard readers."""
 import contextlib
 import csv
+import errno
 import fcntl
 import hashlib
 import io
@@ -10,9 +11,11 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import tempfile
 import subprocess
 import sys
+import time
 import unittest
 import urllib.error
 from unittest.mock import Mock, patch
@@ -357,6 +360,7 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(info.call_count, 2)
             self.assertEqual(get.call_count, 2)
             self.assertIn("All model inputs are local", out)
+            self.assertIn("Disk: the model files are linked, not copied. LiteRT-LM writes up to", out)
             submit.assert_not_called()
             self.assertFalse(self.private.exists())
         self.assertTrue(compare.mlx_complete(folder))
@@ -597,16 +601,15 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(file["sha256"], model_bits.content_key(hashes))
 
     def test_staged_bits_are_verified(self):
-        actual_copy = compare.shutil.copy2
+        actual_link = compare.link_file
 
-        def changed_copy(src, dst):
-            result = actual_copy(src, dst)
+        def written_meanwhile(src, dst):  # the caller's converter still writes the file
+            result = actual_link(src, dst)
             if Path(src) == self.path:
-                gguf(Path(dst), [(name, dims, 2) for name, dims, _ in self.tensors])
+                gguf(self.path, [(name, dims, 2) for name, dims, _ in self.tensors])
             return result
 
-        with patch.object(compare.os, "link", side_effect=OSError("cross-volume")), \
-                patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
+        with patch.object(compare, "link_file", side_effect=written_meanwhile), \
                 patch.object(compare, "submit_queue") as submit:
             rc, _, error = self.cli("test/toy", "--private",
                                     "--file", f"llama.cpp={self.path}")
@@ -616,17 +619,17 @@ class CompareTest(unittest.TestCase):
 
     def test_staged_second_part_content_is_verified(self):
         paths = self.split_gguf()
-        actual_copy = compare.shutil.copy2
+        actual_link = compare.link_file
 
-        def changed_copy(src, dst):
-            result = actual_copy(src, dst)
+        def written_meanwhile(src, dst):
+            result = actual_link(src, dst)
             if Path(src) == paths[1]:
-                with Path(dst).open("ab") as stream:
+                with paths[1].open("ab") as stream:
                     stream.write(b"changed tensor data")
             return result
 
-        with patch.object(compare.os, "link", side_effect=OSError("cross-volume")), \
-                patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
+        with patch.object(compare.os, "link", side_effect=self.OTHER_VOLUME), \
+                patch.object(compare, "link_file", side_effect=written_meanwhile), \
                 patch.object(compare, "submit_queue") as submit:
             rc, _, error = self.cli("test/toy", "--private",
                                     "--file", f"llama.cpp={paths[0]}")
@@ -1024,14 +1027,243 @@ class CompareTest(unittest.TestCase):
         self.assertIn("fixture_model", compare.mlx_types())
         self.assertIn("fixture_alias", compare.mlx_types())
 
-    def test_hardlink_and_copy_fallback(self):
-        linked, copied = self.work / "linked", self.work / "copied"
-        compare.link_or_copy(self.path, linked)
-        self.assertTrue(linked.samefile(self.path))
-        with patch.object(compare.os, "link", side_effect=OSError("cross-volume")):
-            compare.link_or_copy(self.path, copied)
-        self.assertFalse(copied.samefile(self.path))
-        self.assertEqual(copied.read_bytes(), self.path.read_bytes())
+    OTHER_VOLUME = OSError(errno.EXDEV, "Cross-device link")
+
+    def test_a_staged_file_is_a_link_and_never_a_copy(self):
+        snapshot = self.work / "snapshot"  # a Hub snapshot's name for the file
+        snapshot.symlink_to(self.path)
+        hard, symbolic = self.work / "hard", self.work / "symbolic"
+        compare.link_file(snapshot, hard)
+        self.assertEqual(hard.lstat().st_ino, self.path.stat().st_ino)
+        with patch.object(compare.os, "link", side_effect=self.OTHER_VOLUME):
+            compare.link_file(snapshot, symbolic)
+            self.assertEqual(os.readlink(symbolic), str(self.path.resolve()))
+            with self.assertRaises(FileNotFoundError):
+                compare.link_file(self.work / "nothing", self.work / "dangling")
+
+    def tree(self, folder):
+        """Every name below a folder with its own mode, time and content; links are not followed."""
+        found = {}
+        for path in [folder, *sorted(folder.rglob("*"))]:
+            stat = path.lstat()
+            content = (os.readlink(path) if path.is_symlink() else path.read_bytes() if path.is_file() else
+                       sorted(p.name for p in path.iterdir()))
+            found[str(path)] = stat.st_ino, stat.st_mode, stat.st_mtime_ns, content
+        return found
+
+    def models_elsewhere(self):
+        """A queued comparison whose files all lie on another volume -> env, args, the staged folder, its sources."""
+        folder = Path(tempfile.mkdtemp(dir=self.second_volume() or self.work))
+        self.addCleanup(shutil.rmtree, folder)
+        own = folder / self.path.name
+        shutil.copyfile(self.path, own)
+        with patch.object(compare.os, "link", side_effect=self.OTHER_VOLUME):
+            env, args = self.queued_capture("--file", f"llama.cpp={own}")
+        return env, args, Path(env["BENCH_MODELS_DIR"]), [folder, self.home / ".cache/huggingface"]
+
+    def second_volume(self):
+        """A folder on another volume than this test's own, where the machine has one."""
+        for place in ("/dev/shm", "/tmp", "/var/tmp", str(Path.cwd())):
+            if os.access(place, os.W_OK) and os.stat(place).st_dev != self.work.stat().st_dev:
+                return place
+        return None
+
+    def test_models_of_another_volume_are_symbolic_links(self):
+        env, args, models, sources = self.models_elsewhere()
+        files = [path for path in models.rglob("*.*") if path.suffix in (".gguf", ".litertlm", ".safetensors")
+                 and ".home" not in path.parts]
+        self.assertEqual({path.suffix for path in files}, {".gguf", ".litertlm", ".safetensors"})
+        for path in files:
+            self.assertTrue(path.is_symlink(), path)
+            self.assertTrue(path.stat().st_size, path)
+        if self.second_volume():
+            local = next(path for path in files if path.suffix == ".gguf")
+            self.assertNotEqual(local.stat().st_dev, models.stat().st_dev)
+        manifest = json.loads((self.private_record_dir() / "compare.json").read_text())
+        with patch.dict(os.environ, env):  # the check before and after a capture reads through the links
+            self.assertEqual(len(run_mac_matrix.verify_artifacts(manifest)), 3)
+
+    def test_every_ending_of_a_run_removes_its_model_links_and_nothing_else(self):
+        env, args, models, sources = self.models_elsewhere()
+        before = [self.tree(folder) for folder in sources]
+
+        def ends(how):
+            def execute(*unused):
+                # What an engine may leave there, and a link into the Hub cache on top of the staged ones.
+                (models / "litert-lm" / "engine_cache.bin").write_bytes(b"cache")
+                (models / "hub").symlink_to(sources[1], target_is_directory=True)
+                self.assertTrue(any(path.is_symlink() for path in models.rglob("*.gguf")))
+                if isinstance(how, int):
+                    return how
+                raise how
+            return execute
+
+        with patch.dict(os.environ, env):
+            for how, expected in ((7, 7), (OSError("no launch"), 2), (KeyboardInterrupt(), KeyboardInterrupt),
+                                  (SystemExit(143), SystemExit)):
+                with self.subTest(how=how), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": ends(how)}), \
+                        patch.object(compare.os, "link", side_effect=self.OTHER_VOLUME), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    if isinstance(expected, int):
+                        self.assertEqual(run_mac_matrix.main(args), expected)
+                    else:
+                        with self.assertRaises(expected):
+                            run_mac_matrix.main(args)
+                    self.assertFalse(models.exists())
+                    self.assertEqual([self.tree(folder) for folder in sources], before)
+            # a run that is refused before its first launch
+            execute = Mock()
+            with patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                    contextlib.redirect_stderr(io.StringIO()) as error:
+                Path(env["BENCH_EXTRA_CATALOG"]).write_text("{}")
+                self.assertEqual(run_mac_matrix.main(args), 2)
+            self.assertIn("comparison catalog changed", error.getvalue())
+            execute.assert_not_called()
+            self.assertFalse(models.exists())
+        self.assertEqual([self.tree(folder) for folder in sources], before)
+
+    def test_a_folder_that_leads_elsewhere_is_not_removed(self):
+        hub, models = self.work / "hub", self.work / "models"
+        hub.mkdir()
+        (hub / "weights").write_text("weights")
+        models.symlink_to(hub, target_is_directory=True)
+        for path in (models, models / "below"):
+            with self.assertRaisesRegex(ValueError, "leads elsewhere"):
+                run_mac_matrix.remove_staged(path)
+        self.assertEqual((hub / "weights").read_text(), "weights")
+        run_mac_matrix.remove_staged(self.work / "nothing-there")
+
+    def test_a_second_launch_leaves_the_models_of_the_running_one(self):
+        env, args = self.queued_capture()
+        models = Path(env["BENCH_MODELS_DIR"])
+        again = []
+
+        def execute(*unused):
+            again.append(run_mac_matrix.main(args))
+            self.assertTrue(models.is_dir())
+            return 7
+
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 7)
+        self.assertEqual(again, [2])
+        self.assertIn("another run of this comparison is going on", error.getvalue())
+        self.assertFalse(models.exists())
+
+    def test_direct_form_removes_its_models_in_every_ending(self):
+        self.no_local_tools()
+        hub = self.home / ".cache/huggingface"
+        before = self.tree(hub)
+        handlers = [signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)]
+
+        def models():
+            return [path for campaign in self.private.iterdir() for path in campaign.rglob("models")]
+
+        def interrupted():
+            raise KeyboardInterrupt
+
+        def killed(number):
+            return lambda: (os.kill(os.getpid(), number), time.sleep(5))
+
+        for how, codes, during, expected in (
+                ("the end", (0, 0), lambda: self.assertTrue(models()), 0),
+                ("a dry run that fails", (3,), lambda: self.assertTrue(models()), 3),
+                ("Ctrl-C", (0, 0), interrupted, KeyboardInterrupt),
+                ("kill", (0, 0), killed(signal.SIGTERM), SystemExit),
+                ("a closed terminal", (0, 0), killed(signal.SIGHUP), SystemExit)):
+            with self.subTest(how=how):
+                if isinstance(expected, int):
+                    self.assertEqual(self.direct(codes=codes, during=during)[0], expected)
+                else:
+                    with self.assertRaises(expected):
+                        self.direct(codes=codes, during=during)
+                self.assertEqual(models(), [])
+                self.assertEqual(self.tree(hub), before)
+        self.assertEqual([signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)], handlers)
+
+    def test_caches_of_a_released_program_go_with_the_models(self):
+        """An own build does not read the variable, so its caches stay where the runner looks for them."""
+        env, _ = self.queued_capture()
+        self.assertNotIn("BENCH_LITERT_CACHE_DIR", env)
+        shutil.rmtree(self.private)
+        (self.stand_in.parent / "BUNDLE.sha256").write_text("")
+        with patch.dict(os.environ, {"BENCH_LITERT_CACHE_DIR": str(self.work)}):  # the user's own choice stays
+            env, _ = self.queued_capture()
+        self.assertNotIn("BENCH_LITERT_CACHE_DIR", env)
+        shutil.rmtree(self.private)
+        env, args = self.queued_capture()
+        folder, models = Path(env["BENCH_LITERT_CACHE_DIR"]), Path(env["BENCH_MODELS_DIR"])
+        self.assertEqual((folder.parent, folder.is_dir()), (models, True))
+        self.assertIn("to the run's own folder while it runs", self.cli("test/toy", "--dry-run")[1])
+
+        def execute(*unused):
+            (folder / "toy.litertlm_1_2_mldrift_weight_cache.bin").write_bytes(b"weights")
+            raise KeyboardInterrupt
+
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                self.assertRaises(KeyboardInterrupt):
+            run_mac_matrix.main(args)
+        self.assertFalse(models.exists())
+
+    def test_the_runner_drops_weight_caches_where_the_program_writes_them(self):
+        runner = (Path(compare.__file__).with_name("bench_matrix_mac.sh")).read_text()
+        function = runner[runner.index("drop_big_caches(){"):]
+        function = function[:function.index("\n}\n") + 3]
+        tools, asked, named, out = (self.work / name for name in ("bin", "darwin", "named", "out"))
+        for folder in (tools, asked, named, out):
+            folder.mkdir()
+        (tools / "getconf").write_text(f'#!/bin/sh\n[ "$1" = DARWIN_USER_TEMP_DIR ] && echo {asked}\n')
+        (tools / "lsof").write_text("#!/bin/sh\nexit 1\n")
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        (out / "session_provenance.txt").write_text("")
+        os.utime(out / "session_provenance.txt", (1, 1))
+        for env, used, other in (({}, asked, named), ({"BENCH_LITERT_CACHE_DIR": str(named)}, named, asked)):
+            for folder in (asked, named):
+                (folder / "toy_mldrift_weight_cache.bin").write_text("weights")
+                (folder / "toy_mldrift_program_cache.bin").write_text("programs")
+            subprocess.run(["bash", "-euo", "pipefail", "-c", f"{function}\nrt=litert-lm\ndrop_big_caches"], check=True,
+                           stdout=subprocess.PIPE, env={"PATH": f"{tools}:{os.environ['PATH']}", "OUT": str(out),
+                                                        "TMPDIR": str(self.work), **env})
+            self.assertEqual([p.name for p in used.iterdir()], ["toy_mldrift_program_cache.bin"])
+            self.assertEqual(len(list(other.iterdir())), 2)
+
+    def test_no_queue_entry_leaves_no_models(self):
+        with patch.object(compare, "submit_queue", side_effect=subprocess.CalledProcessError(1, "band_queue")):
+            rc, _, error = self.cli("test/toy")
+        self.assertEqual(rc, 2, error)
+        self.assertEqual([path for path in self.private_campaign().rglob("*") if "models" in path.name], [])
+
+    def test_disk_that_the_engine_caches_need(self):
+        litert = {"runtime": "litert-lm", "bytes": 2_000_000_000}
+        files = [litert, {"runtime": "llama.cpp", "bytes": 9_000_000_000}]
+        need = int(2_000_000_000 * compare.CACHE_SHARE)
+        with patch.object(compare.mac_program, "temporary_folder", return_value=str(self.work)):
+            self.assertEqual(compare.cache_need(files), (self.work, need))
+            self.assertIn(f"up to about 2.6 GB of caches to {self.work}", compare.disk_line(files))
+            self.assertEqual(compare.disk_line(files[1:]), "Disk: the model files are linked, not copied.")
+            with patch.dict(os.environ, {"BENCH_LITERT_CACHE_DIR": str(self.home)}):
+                self.assertEqual(compare.cache_need(files)[0], self.home)
+            for free, fits in ((need + compare.SPARE_BYTES, True), (need + compare.SPARE_BYTES - 1, False)):
+                with patch.object(compare.shutil, "disk_usage", return_value=Mock(free=free)):
+                    compare.require_disk(files[1:])
+                    if fits:
+                        compare.require_disk(files)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "^The disk has .* free some space, then run the command"):
+                            compare.require_disk(files)
+        # Stopped before anything is staged; the queue's run comes later and is not judged by today's free space.
+        with patch.object(compare.shutil, "disk_usage", return_value=Mock(free=1)):
+            with patch.object(compare, "submit_queue", return_value="queued"):
+                self.assertEqual(self.cli("test/toy")[0], 0)
+            shutil.rmtree(self.private)
+            self.no_local_tools()
+            rc, _, error, steps = self.direct()
+            self.assertEqual((rc, steps, self.private.exists()), (2, [], False))
+            self.assertEqual(len(error.strip().splitlines()), 1)
+            rc, output, _ = self.cli("test/toy", "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertIn("Disk: the model files are linked, not copied. LiteRT-LM writes up to", output)
 
     def test_cleanup_failed_sitting_and_retry(self):
         env, args = self.queued_capture("--file", f"llama.cpp={self.path}")
@@ -1908,39 +2140,38 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertNotIn("--cleanup-staged", result.stderr)
 
-    def test_rejected_capture_keeps_staging(self):
+    def test_rejected_capture_removes_its_models_and_the_next_one_stages_them(self):
         env, args = self.queued_capture()
         directory = self.private_record_dir()
         models = Path(env["BENCH_MODELS_DIR"])
         manifest = directory / "compare.json"
         original = manifest.read_text()
-        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 0}), \
+        execute = Mock(side_effect=lambda *unused: 7 if models.is_dir() else self.fail("no staged models"))
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
                 contextlib.redirect_stderr(io.StringIO()):
-            manifest.unlink()
-            self.assertEqual(run_mac_matrix.main(args), 2)
-            self.assertTrue(models.is_dir())
-            manifest.write_text("null")
-            self.assertEqual(run_mac_matrix.main(args), 2)
-            self.assertTrue(models.is_dir())
-            manifest.write_text(json.dumps({**json.loads(original), "files": []}))
-            self.assertEqual(run_mac_matrix.main(args), 2)
-            self.assertTrue(models.is_dir())
+            for text in (None, "null", json.dumps({**json.loads(original), "files": []})):
+                manifest.unlink() if text is None else manifest.write_text(text)
+                self.assertEqual(run_mac_matrix.main(args), 2)
+                self.assertFalse(models.exists())
             manifest.write_text(original)
             no_summary = args[:args.index("--summary-dir")] + args[args.index("--summary-dir") + 2:]
             self.assertEqual(run_mac_matrix.main(no_summary), 2)
-            self.assertTrue(models.is_dir())
             summary_file = self.private_campaign() / "not-a-directory"
             summary_file.write_text("file")
             invalid_summary = args.copy()
             invalid_summary[args.index("--summary-dir") + 1] = str(summary_file)
             self.assertEqual(run_mac_matrix.main(invalid_summary), 2)
-            self.assertTrue(models.is_dir())
+            self.assertFalse(models.exists())
+            execute.assert_not_called()
+            self.assertEqual(run_mac_matrix.main(args), 7)
+            execute.assert_called_once()
+            self.assertFalse(models.exists())
             with Path(env["BENCH_EXTRA_CATALOG"]).open("a") as stream:
                 stream.write(" ")
             self.assertEqual(run_mac_matrix.main(args), 2)
-            self.assertTrue(models.is_dir())
+            self.assertFalse(models.exists())
 
-    def test_capture_launch_exception_keeps_staging(self):
+    def test_capture_launch_exception_removes_its_models(self):
         env, args = self.queued_capture()
 
         def executor(*unused):
@@ -1950,7 +2181,7 @@ class CompareTest(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()) as error:
             self.assertEqual(run_mac_matrix.main(args), 2)
         self.assertIn("could not launch", error.getvalue())
-        self.assertTrue(Path(env["BENCH_MODELS_DIR"]).is_dir())
+        self.assertFalse(Path(env["BENCH_MODELS_DIR"]).exists())
 
     def test_capture_requires_pinned_home(self):
         env, args = self.queued_capture()
@@ -1961,7 +2192,7 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(run_mac_matrix.main(args), 2)
         self.assertIn("BENCH_MODEL_HOME", error.getvalue())
         self.assertEqual(calls, [])
-        self.assertTrue(Path(env["BENCH_MODELS_DIR"]).is_dir())
+        self.assertFalse(Path(env["BENCH_MODELS_DIR"]).exists())
 
     def test_fetch_preserves_ordinary_file(self):
         file = {**self.model["files"][0], "model_id": "test/toy-litert", "ref": "fixture"}
@@ -2221,7 +2452,11 @@ class CompareTest(unittest.TestCase):
                 patch.object(linux.time, "sleep") as pause, \
                 patch.object(linux, "Popen") as launch:
             launch.return_value.poll.return_value = None
+            models = root / "plans/models"
+            self.assertTrue(models.is_dir())
             self.assertEqual(linux.main(args), 0)
+            self.assertFalse(models.exists())
+            self.assertTrue(self.path.is_file())
             for call in launch.call_args_list:
                 self.assertEqual(call.args[0][:3], ["taskset", "-c", "1,3,5"])
             self.assertEqual((launch.call_count, len(launches), gate.call_count), (2, 1, 3))
