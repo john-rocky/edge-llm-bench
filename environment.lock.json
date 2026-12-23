@@ -591,9 +591,9 @@
       "note": "the macOS-27-era re-export of the 4-bit dynamic recipe; Mac runs its h16c AOT compile, the phone an h18p compile of the same .aimodel. The macos-26-export/ bundle behind the retired id core-ai/qwen3-0.6b-gpu (main.hash 17cfae91…) decodes garbage on this engine — ModelCatalog.swift note, 2026-09-08"
     },
     "core-ai/qwen3-1.7b-gpu": {
-      "source": "local export qwen3_17b_gpu_dyn (2026-08-18), not published; the phone bundle is mlboydaisuke/qwen3-1.7b-CoreAI-official ios-gpu/ (h18p compile) at 545a7a48a2d308d0af93d8d91b8e3e3723747398",
+      "source": "local export qwen3_17b_gpu_dyn (2026-08-18), not published; the phone needs an h18p compile of the same .aimodel: the published mlboydaisuke/qwen3-1.7b-CoreAI-official ios-gpu/ (545a7a48a2d308d0af93d8d91b8e3e3723747398) did not load as coreai-pipelined on an iPhone 17 Pro (2026-09-09)",
       "file": "qwen3_17b_gpu_dyn.aimodel (main.mlirb 968,606,951 B, main.hash 5f58dce72acf96f503cf010a6d40b6dfd60fe6cc57746f6db18ee1068d858032)",
-      "note": "Mac row only; identity also in each session's session_provenance.txt"
+      "note": "each Mac session names its compiled bundle in session_provenance.txt"
     },
     "core-ai/qwen3-4b-gpu": {
       "source": "mlboydaisuke/qwen3-4b-CoreAI-official",
