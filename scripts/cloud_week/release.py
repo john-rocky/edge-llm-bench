@@ -441,7 +441,7 @@ def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, 
             # llama.cpp's build for Snapdragon is a release of its own name: its records say b13368-snapdragon
             kind = "-snapdragon" if opts.get("engine-build", "").endswith("-snapdragon") else ""
             pinned = {**pins, "android_pins": {name: tag + kind for name, tag in pins["android_pins"].items()}}
-            more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {})
+            more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {}, (phone,))
             if more and (same_row(line)[0], more["beside"]) in measured:
                 group[0] = twin_of(line, run_cell.phone_settings.row_options(runtime, {**opts, **more}, phone))
             elif more:

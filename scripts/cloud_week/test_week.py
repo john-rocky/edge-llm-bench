@@ -1598,6 +1598,12 @@ class WeekTest(unittest.TestCase):
                 self.assertEqual(release.build_of(cpu, pins, phone), ("llama.cpp", build), "the build that is fetched for it")
                 self.assertEqual(release.same_row(cpu), release.same_row(row), "the same row to the week")
             self.assertEqual([release.build_of(row, pins, phone)[1] for phone in ("one", "two", None)], ["b13368-snapdragon", "b13368", "b13368"])
+            # a row that names the plain file: beside it the first phone would run the new release's other file
+            named, said = LLAMA.format("engine-build=b13368", "tiny") + " turns=cpu", []
+            for phone, n in (("one", 1), ("two", 2), (None, 2)):
+                out, _, left = release.with_twins([named], {"llama.cpp": "b20000"}, [], pins, said.append, phone=phone)
+                self.assertEqual((len(out), len(left)), (n, 2 - n), phone)
+            self.assertIn("the other file of a newer release", said[0])
 
     def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
         """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
