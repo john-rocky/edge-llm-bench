@@ -503,7 +503,9 @@ def main():
 
     sub.add_parser("cloud-week", help="LiteRT-LM, llama.cpp and MLX on cloud phones every week, in your own Cloud project")
     if forwarded[:1] == ["cloud-week"]:
-        return call([PY, os.path.join(ROOT, "scripts", "cloud_week", "week.py"), *forwarded[1:]])
+        # This process becomes week.py, as for compare. call() leaves a Ctrl-C to the program; the SIGTERM of a scheduler would end
+        # bench alone, and the run would go on with its engine.
+        os.execv(PY, [PY, os.path.join(ROOT, "scripts", "cloud_week", "week.py"), *forwarded[1:]])
 
     sub.add_parser("bisect", help="from an alert to the change behind it: release, library, commit (scripts/engine_bisect.py)")
     if forwarded[:1] == ["bisect"]:

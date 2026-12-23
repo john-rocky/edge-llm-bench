@@ -1097,7 +1097,7 @@ def main(argv=None):
     while True:
         lease = None
         try:
-            if not (seen or args.dry_run or args.stop) and (disk := measured_files.missing_volume(s["results"])):
+            if not (seen or args.dry_run or args.stop and s["cloud"]) and (disk := measured_files.missing_volume(s["results"])):
                 log(f"not connected: the disk {os.path.basename(disk)}")
                 raise OSError("the results folder lies on a disk that is not connected")
             if args.dry_run:

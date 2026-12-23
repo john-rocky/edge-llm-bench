@@ -6,6 +6,8 @@ The Mac runner, the staging of the model files, the gate and the reply check are
 import contextlib
 import datetime
 import errno
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -967,6 +969,22 @@ class CommandTest(WeekTest):
         code, line = self.command()
         self.assertEqual((code, len(self.calls())), (0, calls), line)
         self.assertIn("nothing due", line)
+
+    def test_bench_becomes_the_run(self):
+        """As a child of bench it would go on alone, with its engine, when a signal ends bench."""
+        loader = importlib.machinery.SourceFileLoader("bench_command", str(this_mac.ROOT / "bench"))
+        bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_command", loader))
+        loader.exec_module(bench)
+        with patch.object(os, "execv", side_effect=SystemExit) as become, patch.object(sys, "argv", ["bench", "cloud-week", "--stop"]), \
+                self.assertRaises(SystemExit):
+            bench.main()
+        become.assert_called_once_with(bench.PY, [bench.PY, str(this_mac.ROOT / "scripts/cloud_week/week.py"), "--stop"])
+
+    def test_a_stop_while_the_disk_of_the_results_is_away(self):
+        """What runs there cannot be read, so it does not say that nothing runs."""
+        self.write(results="/Volumes/Jo Example SSD/results")
+        code, line = self.command("--stop")
+        self.assertEqual((code, line), (2, "cloud-week: nothing was billed: the results folder lies on a disk that is not connected"))
 
     def test_a_signal_during_a_finalizer_ends_the_start(self):
         """Python drops the exception of the handler there, and the week would go on to its end."""
