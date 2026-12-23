@@ -20,6 +20,7 @@ SKIPPED.txt. Everybody else reads it here: which rows are due again (dashboard_j
 excuses (session_check.py `partial`), what the ledger says of them. "recorded": true marks a row that has a record all the
 same (its launch ended without a number, or its release was left out after a launch): it counts among the cells with records.
 """
+import collections
 import re
 
 NO_MODEL, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER = REASONS = (
@@ -97,7 +98,9 @@ def made(rows, gate, skips, out, open_rows):
 
 def of(session, *why):
     """The entries of a SESSION.json, of these reasons only when some are given. A session from before the list has them
-    under gate_deferred, rows_out and rows_missing. A row that two entries name is one row: the first entry counts."""
+    under gate_deferred, rows_out and rows_missing. A row that two entries name is one row: the first entry counts. Two rows can
+    have one name (a model's CPU and GPU row, two files of one model), so the row itself tells them apart; an entry without
+    it (rows_out) is the same row as an earlier one of its name."""
     got = session.get("not_run")
     if not isinstance(got, list):
         old = {k: [d for d in session.get(k) or [] if isinstance(d, kind)] for k, kind in
@@ -106,12 +109,17 @@ def of(session, *why):
                           f"verdict {d.get('verdict')}") for d in old["gate_deferred"]]
         got = (deferred + [entry(None, d.get("cell"), NO_MODEL, d.get("why")) for d in old["rows_out"]]
                + [entry(r, r, NO_NUMBER, "no number") for r in old["rows_missing"]])
-    rows, seen = [], set()
+    rows, seen, named = [], set(), collections.Counter()
     for d in got:
-        names = {str(d[k]) for k in ("row", "cell") if d.get(k)} if isinstance(d, dict) else set()
-        if names and not names & seen:
+        row, cell = (d.get("row"), d.get("cell")) if isinstance(d, dict) else (None, None)
+        if row and str(row) not in seen:
+            seen.add(str(row))
+            named[str(cell)] += 1
             rows.append(d)
-        seen |= names
+        elif not row and cell and named[str(cell)]:
+            named[str(cell)] -= 1
+        elif not row and cell:
+            rows.append(d)
     return [d for d in rows if not why or d.get("why") in why]
 
 

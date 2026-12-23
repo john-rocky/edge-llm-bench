@@ -9915,6 +9915,12 @@ def short_list_cases(tmp, dj):
     two = dj.not_run.made([r], gate, {}, {}, True), dj.not_run.made([r], gate[:1], {}, {"a m": "not there"}, True)
     ok([[(d["why"], d["again"]) for d in got] for got in two] == [[("no-tool", "week")], [("no-model", "week")]],
        f"rows that did not run: a row with two reasons is one row, with the first of the table, and due when one says so ({two})")
+    twins = [f"android litert-lm m/x short-chat backend={b} file=x.litertlm" for b in ("cpu", "gpu")]
+    got = {why: [dj.not_run.entry(t, "litert-lm m/x short-chat", why, "said") for t in twins] for why in dj.not_run.REASONS}
+    before = {"rows_out": [{"cell": "litert-lm m/x short-chat", "why": "not there"}] * 2}
+    ok(all(dj.not_run.of({"not_run": 2 * two}) == two for two in got.values()) and dj.not_run.due({"not_run": got["gate-deferred"]}) == twins
+       and len(dj.not_run.excused({"not_run": got["no-tool"]})) == len(dj.not_run.excused(before)) == 2,
+       "rows that did not run: a model's CPU and GPU row have one name and are two rows, in a session from before the list too")
     old = {"gate_deferred": [{"cell": "c", "verdict": "SPREAD", "row": row["deferred"]}], "rows_missing": [row["nothing"]],
            "rows_out": [{"cell": "x", "why": "not there"}]}
     ok([d["why"] for d in dj.not_run.of(old)] == ["gate-deferred", "no-model", "no-number"]
