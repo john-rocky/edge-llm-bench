@@ -42,6 +42,7 @@ QUESTIONS = (
     ("What day comes after Monday? Answer with one word.", r"\btuesday\b"),
     ("What is the chemical formula of water? Answer with the formula only.", r"\bh(2|₂)o\b"),
 )
+EXPECTED = "Paris", "42", "Tuesday", "H2O"  # the same four for a reader
 # The four are what the unquantized (BF16) Qwen3-0.6B, the smallest model of the list, answers right out of a pool of ten:
 # a wrong answer then points at the file, not at the size of the model.
 LIMIT = 1024  # tokens of one reply, a thought included
@@ -231,6 +232,19 @@ def verdict(record: dict) -> str:
 def right(record: dict) -> int:
     """How many of the questions the stored texts answer rightly."""
     return sum(judge(x.get("text") or "", want) for x, (_, want) in zip(record.get("answers") or [], QUESTIONS))
+
+
+def wrong(record: dict) -> dict[str, tuple[str, str]]:
+    """{question: (what was expected, what came)} of the answers that keep the record from a pass."""
+    out = {}
+    for x, (question, want), word in zip(record.get("answers") or [], QUESTIONS, EXPECTED):
+        text = x.get("text") or ""
+        if was_cut(record, x, want):
+            out[question] = word, f"no end within {record.get('token_limit', LIMIT)} tokens"
+        elif not judge(text, want):
+            said = " ".join(re.split(THOUGHT_END, unmarked(text))[-1].split())
+            out[question] = word, said[:80] + "..." * (len(said) > 80) or "nothing"
+    return out
 
 
 def usable(record: dict) -> bool:

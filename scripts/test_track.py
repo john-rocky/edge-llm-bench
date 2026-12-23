@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answer_check  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import track  # noqa: E402
@@ -110,7 +111,7 @@ class Answers(Case):
             asked.append(model_list.ref_of(f))
             given[f["sha256"]] = verdict(f)
             return "pass" if given[f["sha256"]] is PASS else "fail"
-        with mock.patch.object(track, "ask", ask), contextlib.redirect_stdout(io.StringIO()), \
+        with mock.patch.multiple(track, ask=ask, record_of=lambda f: {}), contextlib.redirect_stdout(io.StringIO()), \
                 mock.patch.object(model_list, "stored_answers", lambda f: given.get(f["sha256"], {})):
             track.ask_all(self.d, self.m, 1)
         return asked
@@ -126,6 +127,58 @@ class Answers(Case):
         for s in model_files.SETS:
             refs = [f for f in self.m["files"] if model_list.ref_of(f) in asked and (f["runtime"], f["set"]) == ("llama.cpp", s)]
             self.assertLessEqual(len(refs), track.TRIES)
+
+    def test_a_wrong_answer_is_told_with_its_question_and_what_it_means(self):
+        """Wrong in both files, in LiteRT-LM's alone, in llama.cpp's alone: the question, what was expected, what came, and what the rule of the
+        lists makes of it."""
+        day, sums = (answer_check.QUESTIONS[n][0] for n in (2, 1))
+        true = ["Paris.", "42", "Tuesday", "H2O"]
+        lite, other = "litert-lm", "llama.cpp"
+        may = "      this file may run in the lists, and the model list notes its 3 of 4 right"
+        for said, lines in (
+                ({lite: ["Paris.", "42", "Mon.", "H2O"], other: ["Paris.", "42", "Monday", "H2O"]},
+                 [f"      wrong: {day} Expected: Tuesday. Came: Mon.", f"      wrong: {day} Expected: Tuesday. Came: Monday",
+                  f'  "{day}" is wrong in LiteRT-LM and llama.cpp: that points to the model, not to one file', may]),
+                ({lite: ["Rome", "50", "", "H2O"], other: true},
+                 [f"      wrong: {sums} Expected: 42. Came: 50", f"      wrong: {day} Expected: Tuesday. Came: nothing",
+                  f'  "{day}" is wrong in LiteRT-LM and right in llama.cpp: that points to the file or the engine of LiteRT-LM, not to the model',
+                  "      this file stays out of the lists, with 1 of 4 right: a file needs half of them, and answers that end and do not repeat themselves"]),
+                ({lite: true, other: ["Paris.", "50", "Tuesday", "H2O"]},
+                 [f"      wrong: {sums} Expected: 42. Came: 50",
+                  f'  "{sums}" is wrong in llama.cpp and right in LiteRT-LM: that points to the file or the engine of llama.cpp, not to the model', may])):
+            d = {"models": [], "devices": self.d["devices"]}
+            files = [{"runtime": r, "repo": "o/r", "file": f"{r}.bin", "bytes": 10 ** 9, "set": "w8", "sha256": r, "answers": {}} for r in said]
+            with tempfile.TemporaryDirectory() as t:
+                def ask(f, threads):
+                    r = {"runtime": f["runtime"], "answers": [{"question": q, "text": text, "tokens": 3, "hit_the_limit": False}
+                                                              for (q, _), text in zip(answer_check.QUESTIONS, said[f["runtime"]])]}
+                    path = Path(t) / f"{f['runtime']}.json"
+                    path.write_text(json.dumps(r))
+                    f["answers"] = {"cpu": {"result": answer_check.verdict(r), "right": answer_check.right(r), "usable": answer_check.usable(r), "record": str(path)}}
+                    return f["answers"]["cpu"]["result"]
+                with mock.patch.multiple(track, ask=ask, refresh=lambda d: None, files_to_ask=lambda d, m: [f for f in files if not f["answers"]]), \
+                        mock.patch.object(model_list, "pick", lambda m, s, r: next((f for f in files if f["runtime"] == r and model_list.passed(f)), None)), \
+                        contextlib.redirect_stdout(io.StringIO()) as out:
+                    track.ask_all(d, {"files": files}, 1)
+            told = out.getvalue().splitlines()
+            for line in lines:
+                self.assertIn(line, told, out.getvalue())
+            self.assertEqual(sum("is wrong in" in line for line in told), len({q for q, _ in answer_check.QUESTIONS if any(q in line for line in told if "wrong: " in line)}))
+        with mock.patch.object(track, "record_of", lambda f: {"error": "OSError: no"}):
+            self.assertEqual(track.may_run(files[0]), "this file did not run, so it stays out of the lists")
+
+    def test_a_question_that_another_file_of_the_model_answers(self):
+        """Both files of a set are wrong and one at other bits is right: then it is not the model. Alone and with nothing beside it, a file
+        proves neither."""
+        got = {"litert-lm": "50", "llama.cpp": "50", "mlx-swift": "42"}
+        files = [{"runtime": r, "repo": "o/r", "file": r, "answers": {"cpu": {"result": "fail", "right": 3, "usable": True}}} for r in got]
+        with mock.patch.object(track, "record_of", lambda f: {"runtime": f["runtime"], "answers": [
+                {"question": q, "text": text, "tokens": 3, "hit_the_limit": False}
+                for (q, _), text in zip(answer_check.QUESTIONS, ("Paris.", got[f["runtime"]], "Tuesday", "H2O"))]}):
+            said = {n: track.what_it_means({"files": files[:n]}, files[:min(n, 2)])[0].partition("only.\"")[2] for n in (1, 2, 3)}
+        self.assertEqual(said, {1: " is wrong in LiteRT-LM; no other runtime's file has answered it",
+                                2: " is wrong in LiteRT-LM and llama.cpp: that points to the model, not to one file",
+                                3: " is wrong in LiteRT-LM and llama.cpp and right in o/r/mlx-swift: that points to the files, not to the model"})
 
     def test_a_broken_check_is_no_verdict_on_the_file(self):
         f = self.m["files"][0]

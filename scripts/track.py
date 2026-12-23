@@ -211,16 +211,66 @@ def refresh(d: dict) -> None:
             f["answers"] = model_list.stored_answers(f)
 
 
+def record_of(f: dict) -> dict:
+    """The record that counts for this file: one that is no pass before one that is."""
+    answers = sorted(f["answers"].values(), key=lambda a: (a["usable"], a["result"] == "pass"))
+    return json.loads((ROOT / answers[0]["record"]).read_text(encoding="utf-8")) if answers else {}
+
+
+def in_words(names: list[str]) -> str:
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
+def may_run(f: dict) -> str:
+    """May the lists run a file with a wrong answer? That is model_list.passed(), as for every row; "" for a file without one."""
+    record, all_of = record_of(f), len(answer_check.QUESTIONS)
+    if record.get("error"):
+        return "this file did not run, so it stays out of the lists"
+    right = f"{all_of - len(answer_check.wrong(record))} of {all_of} right"
+    if not model_list.passed(f):
+        return f"this file stays out of the lists, with {right}: a file needs half of them, and answers that end and do not repeat themselves"
+    return f"this file may run in the lists, and the model list notes its {right}" if answer_check.wrong(record) else ""
+
+
+def what_it_means(m: dict, files: list[dict]) -> list[str]:
+    """One sentence for each question that a file of these got wrong, a file of each runtime at the same bits."""
+    said = {model_list.RUNTIME_NAMES[f["runtime"]]: record_of(f) for f in files}
+    out, wrong = [], {name: answer_check.wrong(r) for name, r in said.items() if r.get("answers")}
+    beside = [(f, answer_check.wrong(r)) for f in m["files"] if f not in files and (r := record_of(f)).get("answers")]
+    for question, _ in answer_check.QUESTIONS:
+        bad = [name for name in wrong if question in wrong[name]]
+        good = [name for name in wrong if name not in bad]
+        if not bad:
+            continue
+        other = next((f for f, its in beside if question not in its), None)
+        everywhere = len(bad) > 1 or any(model_list.RUNTIME_NAMES[f["runtime"]] not in bad for f, _ in beside)
+        out.append(f'"{question}" is wrong in {in_words(bad)}' + (
+            f" and right in {in_words(good)}: that points to the file or the engine of {in_words(bad)}, not to the model" if good else
+            f" and right in {model_list.ref_of(other)}: that points to the file{'s' * (len(bad) > 1)}, not to the model" if other else
+            ": that points to the model, not to one file" if everywhere else "; no other runtime's file has answered it"))
+    return out
+
+
 def ask_all(d: dict, m: dict, threads: int) -> None:
     """Ask until every row has its files. A runtime whose file fails gets its next one, up to TRIES in a set."""
     failed: dict[tuple, int] = {}
+    asked = []
     while left := [f for f in files_to_ask(d, m) if failed.get((f["runtime"], f["set"]), 0) < TRIES]:
         f = left[0]
         print(f"  asking {model_list.ref_of(f)} ({f['bytes'] / 1e9:.1f} GB; {len(left)} left)", flush=True)
         print(f"    {ask(f, threads)}", flush=True)
         refresh(d)
+        asked.append(f)
+        for question, (expected, came) in answer_check.wrong(record_of(f)).items():
+            print(f"      wrong: {question} Expected: {expected}. Came: {came}", flush=True)
+        if line := may_run(f):
+            print(f"      {line}", flush=True)
         if not model_list.passed(f):
             failed[f["runtime"], f["set"]] = failed.get((f["runtime"], f["set"]), 0) + 1
+    for s in dict.fromkeys(f["set"] for f in asked):
+        files = [model_list.pick(m, s, r) or next((f for f in reversed(asked) if (f["runtime"], f["set"]) == (r, s)), None) for r in model_files.RUNTIMES]
+        for line in what_it_means(m, [f for f in files if f]):
+            print(f"  {line}", flush=True)
 
 
 # ---------------------------------------------------------------- the files on the computer that measures

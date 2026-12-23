@@ -205,6 +205,8 @@ several models is not guessed: the command lists them. Or write the name on a li
 1. finds the model's files on the Hub and reads their bits and the licence (`add`, below);
 2. asks one file of each runtime the four questions of the answer check. This runs on Linux on x86-64 only, installs the
    pinned engines by itself, and fetches the files one at a time (it prints their size first) and deletes them afterwards.
+   Under a wrong answer stand the question, what was expected and what came, and after the last file whether the other
+   runtimes' files got it wrong too, and whether the lists may run the file.
    On another computer the model is listed, and the last lines say what to run where;
 3. writes every file that is made from the list: the tables, the phones' parts with their hours in `schedule.json`, the cloud
    lists, the app's catalog;
