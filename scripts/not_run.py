@@ -153,6 +153,12 @@ def excused(session):
     return [d for d in of(session) if d.get("why") != NO_NUMBER and not d.get("recorded")]
 
 
+def unsaid(session):
+    """How many rows of a SESSION.json have no record and no reason: those the session check holds the session for (partial)."""
+    expected, have = session.get("cells_expected"), session.get("cells_with_records")
+    return max(expected - have - len(excused(session)), 0) if isinstance(expected, int) and isinstance(have, int) else 0
+
+
 WORDS = {NO_MODEL: "{n} did not start",
          NO_FILE: "{n} did not start, the model file is not on this host",
          NO_TOOL: "{n} not run, the engine was not on the phone (a pinned row is left for a later sitting this week)",

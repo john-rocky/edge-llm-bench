@@ -9827,6 +9827,20 @@ def owed_cases(tmp, dj):
            for n in ("limit", "refused")),
        f"owed post: beside a part that ran into its limit or was refused, the whole one is posted and that one is not "
        f"({seen['limit'][:3]}; {seen['refused'][:3]})")
+    nb = bench("rerun-short")
+    again = os.path.join(os.path.dirname(nb.a), "rerun-2099-01-05-nb.cells")
+    shutil.copy(nb.a, again)
+    nb.records[again] = (2, 1)      # of two rows one came home; a rerun run has no list of those that did not
+    got = fire(nb, commits, week_reruns=lambda *a: {again: ["r"]})[0]
+    ok(got == [["anchor", "a", "b", "x"], ["rerun"]], f"owed post: a rerun run that came home short again does not hold the lists beside it ({got})")
+    counts = {}
+    for name, more in {"every row": {"cells_with_records": 3}, "one without a word": {}, "one with a reason": {"not_run": [dj.not_run.entry("r", "r", "no-tool", "x")]},
+                       "one, and a reason for another": {"not_run": [dict(dj.not_run.entry("r", "r", "gate-deferred", "x"), recorded=True)]},
+                       "no count": {"cells_expected": None}}.items():
+        with mock.patch.object(dj, "read_session_json", lambda rel, s={"admitted": True, "cells_expected": 3, "cells_with_records": 2, **more}: s):
+            counts[name] = dj.came_whole("results/raw/none")
+    ok(counts == {"every row": True, "one without a word": False, "one with a reason": True, "one, and a reason for another": False, "no count": True},
+       f"whole: a part is whole when the check would count its rows so ({counts})")
     three = {"devices": {"p1": {}, "p2": {}, "mac": {}}}
     asked = [dj.owing_phones(three, *x) for x in (("p1", None), (None, {"p1": {"loaded": True}, "p2": {"loaded": False}}), (None, None))]
     ok(asked == [["p1"], ["p2", "mac"], []],

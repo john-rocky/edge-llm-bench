@@ -4851,11 +4851,12 @@ def post_args(args, dirs):
 
 def came_whole(rel_path):
     """Whether a payload run came home whole, by its SESSION.json: admitted, the runner at its end without an error, the
-    phone there to the last, a number or a known reason for every row (not_run.ONCE); and no launch lost on the way (the
-    runner's FAILURES.txt), which the check holds a session for."""
+    phone there to the last, a number or a known reason for every row (not_run.ONCE; not_run.unsaid counts them too for a run
+    whose rows are in no list, a rerun run's); and no launch lost on the way (the runner's FAILURES.txt), which the check
+    holds a session for."""
     s = read_session_json(rel_path)
     return not (s.get("admitted") is False or s.get("verdict") in ("TIMEOUT", "DEVICE") or s.get("runner_exit")
-                or s.get("device_lost") or not_run.due(s, not_run.ONCE)
+                or s.get("device_lost") or not_run.due(s, not_run.ONCE) or not_run.unsaid(s)
                 or any(read_lines(os.path.join(ROOT, rel_path, sub, "FAILURES.txt")) for sub in ("app-path-android", "")))
 
 
