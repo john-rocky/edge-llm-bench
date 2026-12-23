@@ -1254,7 +1254,8 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None):
             x.update(why="its post did not end", person=False, next="nothing, the next firing posts it by itself")
         elif post is None:
             ended = f": its sitting ended {row['verdict']}" if row and row["verdict"] != "OK" else ""
-            fit = [n for n in dirs.split() if n not in sessions or sessions[n].get("admitted")]       # one that was not admitted would hold them all
+            fit = [n for n in dirs.split() if n not in sessions or sessions[n].get("admitted")       # one that was not admitted, or was cut, would hold them all
+                   and (sessions[n].get("phase") != "payload" or whole(n, sessions[n], None, None))]
             x.update(why=f"never handed to the post{ended}", step=here(f"python3 scripts/dashboard_post.py {raw(' '.join(fit))} --allow-subset", top))
         elif re.search(r"=(HOLD|FAIL)\b", post.get("check") or ""):
             if name in listed:
@@ -1856,7 +1857,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                     (k, r["started"].date()) in told for k in r["words"][6:].split("; ")[0].split(", ")))]
     waiting, by_hand = held_now(schedule, now, sessions, rows, posts, probes, seen)
     for x in waiting or []:
-        k, d, broke = x["device"], sessions.get(x["what"]) or {}, x["why"].startswith("held by the session check")
+        k, d, broke = x["device"], sessions.get(x["what"]) or {}, x["why"].startswith(("held by the session check", "never handed to the post"))
         if broke and k in plan and (d.get("runner_exit") or d.get("failures") or not whole(x["what"], d, None, None)):
             words, cause = cut_words(sitting_of(rows, d), sessions, x["what"], d)
             x["why"] = f"{words}; {x['why']}"

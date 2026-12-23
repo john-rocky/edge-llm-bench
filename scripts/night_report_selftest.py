@@ -52,8 +52,9 @@ class Week:
 
     def __init__(self, nr, files=3, iphone=False, own=False, slots=("02:00",), **p1):
         self.nr, self.root = nr, nr.ROOT
-        for d in ("logs", "results", "ops", "matrices"):
-            shutil.rmtree(os.path.join(self.root, d), ignore_errors=True)
+        for name in set(os.listdir(self.root)) - {"scripts", "android", "models"}:      # nothing of the case before
+            path = os.path.join(self.root, name)
+            shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
         for d in ("logs/dashboard-job", "results/raw", "results/summary", "ops/dashboard-v1", "ops/autopilot", "matrices"):
             os.makedirs(os.path.join(self.root, d))
         self.tags = [f"r{i}" for i in range(1, files + 1)]
@@ -1483,6 +1484,14 @@ def cut_night_cases(nr):
        "what was not begun for want of time; the job's words from their beginning")
     x = next(x for x in calls.values() if x.id.startswith("unposted:"))
     ok(f"results/raw/{one}" in x.step and two not in x.step, "the command that posts the whole part leaves out the one that was not admitted")
+    # the same, and the part ended by its own time limit: the job writes it down as admitted, and the session check holds it
+    w, one, two = night(warm * 40, {"cells_with_records": 3, "runner_exit": 124, "verdict": "TIMEOUT", "failures": []}, "timeout", "TIMEOUT", post=False)
+    parts, calls, f = sheet(w)
+    posting = [x for i, x in calls.items() if i.startswith("unposted:never handed")]
+    ok(len(posting) == 1 and f"results/raw/{one}" in posting[0].step and two not in posting[0].step + posting[0].what and "1 captured session " in posting[0].what,
+       "a part cut by its own time limit: the command that posts the whole part leaves it out")
+    ok(f"unposted:{two}" in calls and calls[f"unposted:{two}"].step == again and "3 of 18 rows have a record" in parts[1] and parts[1].endswith(f"next: a person, `{again}`"),
+       "and the cut one is measured again, by a person: the job counts it as measured")
     w, one, two = night(warm * 3, {}, copies)
     ok("why is not on record, its log is logs/dashboard-job/2026-03-02-p1.log" in sheet(w)[0][1], "a few waits for the clock are no cause; a cause that nobody wrote down is not made up")
     w, one, two = night("OSError: [Errno 28] No space left on device\n", {}, copies)
