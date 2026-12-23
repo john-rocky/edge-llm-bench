@@ -612,14 +612,6 @@
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
           "min_free_gb": 13.1
-        },
-        {
-          "cells": "matrices/dashboard-text-v1-android-b1.cells",
-          "min_free_gb": 0.4
-        },
-        {
-          "cells": "matrices/dashboard-text-v1-android-b2.cells",
-          "min_free_gb": 0.4
         }
       ],
       "extra_cells": [
@@ -699,7 +691,7 @@
           "_doc": "the same-bits table of models/tracked-models.json, part 6 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23: the whole table is longer than a night). expected_hours: its launches at their lengths in this phone's logs; a launch with none at the phone's typical one, plus its cooldown over 120 s, and a llama-bench row at two launches a run. A log's own length takes its place."
         }
       ],
-      "window": "any firing; USB attached, screen on or off (read and stamped per launch); storage-limited, so the set runs as four sessions with pushed models rotated out between them",
+      "window": "any firing; USB attached, screen on or off (read and stamped per launch); storage-limited, so the set runs as two sessions (t and a; b1 and b2 hold no row for this phone) with pushed models rotated out between them",
       "expected_hours": 16.8,
       "_beside_doc": "14.3 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 47.6 min (estimate, see its split), a 102.6 (2026-12-15); b1 and b2 twin only 4B-class lines this phone skips (exclude-on) = 2.5 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
       "timeout_hours": 24,

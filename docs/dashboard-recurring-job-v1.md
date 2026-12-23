@@ -1858,9 +1858,21 @@ list has in this task.
 No row runs twice in the three nights, except the GPU row of an `npu1k-` list: there it is the NPU row's partner in the same
 session.
 
-On the Pixel 8a the text list `t` stands first and in `again`: when lines of a newer release come into it, its first night
-after that measures them beside the pinned rows, though the list may have run in the night of 12-24. The other nights hold
-the 1,024 / 256 lists and the list `a`.
+The text list `t` has run on all three phones this week and is in `again`: when lines of a newer release come into it, it runs once
+more. On the Pixel 11 Pro and the Pixel 8a it is the first list of the first night after that, on the S26 it stands behind
+`native-gpu-2`, in the third night: before `native-gpu-1` it would push two of the four lists out of these nights.
+
+On the Pixel 11 Pro the first night holds `t` and `native-qwen4b`, the second the text list `a`, the third `native-b2`,
+`native-gemma2b`, `text-4b` and `native-qwen06`. `text-4b` has four CPU rows of the text lists `b1` and `b2`: Qwen3 4B and Gemma 4
+E4B after a 1,024-token prompt, LiteRT-LM and llama.cpp. As a whole those two lists find no room here. With llama.cpp b11721
+the reply after such a prompt fell on this phone to between 0.4 and 1.2 tokens a second in all six recorded launches of
+Gemma 4 E4B, and in some of Qwen3 4B's; these are the first ones on b13368.
+
+The Pixel 8a's week has no `b1` and `b2` since 2026-12-24: all their rows are too large for it (`exclude-on=`), so each of them
+measured the anchor row alone.
+
+On the S26 the five `npu1k` lists rest: their llama.cpp GPU rows name an older build, and one that ran behind `native-gpu-1`
+would put its number in the place of the newer build's.
 
 Not every list of the week fits into these nights: the S26 leaves the tracked table to the next week, and at most one of
 `b1`, `b2` and `npu` runs behind `native-gpu-2`. A run that the last night of a week does not start is said as "not this

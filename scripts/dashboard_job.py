@@ -1863,8 +1863,14 @@ def parts_problem(schedule, dev):
     each part is a session of its own, re-judged on its own anchor records, §4), each part's other rows
     are rows of the set in the set's order, and together they are the set's rows but that anchor, each
     once. Rows compare as written, comments and blank lines aside. A row added to the set and to no part
-    would never run in the weekly job: scripts/dashboard_job_selftest.py holds schedule.json to this."""
+    would never run in the weekly job: scripts/dashboard_job_selftest.py holds schedule.json to this. A row that exclude-on=
+    keeps off this device need not be in a part: a part with no other row would measure its anchor alone."""
     token = PLATFORM_TOKEN[dev["platform"]]
+    key = next((k for k, d in schedule.get("devices", {}).items() if d.get("display") == dev.get("display")), None)
+
+    def runs(row):
+        off = re.search(r"\bexclude-on=(\S+)", row)
+        return not off or key not in {k for group in off.group(1).split(";") for k in group.partition(":")[0].split(",")}
 
     def rows(path):
         with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
@@ -1891,7 +1897,7 @@ def parts_problem(schedule, dev):
             bodies += own[1:]
     except (OSError, StopIteration, KeyError) as e:
         return f"parts unreadable: {type(e).__name__}: {e}"
-    want = [r for r in whole if r != anchor]
+    want, bodies = [r for r in whole if r != anchor and runs(r)], [r for r in bodies if runs(r)]
     if sorted(bodies) == sorted(want):
         return None
     missing = [r for r in want if r not in bodies]

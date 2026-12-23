@@ -3174,6 +3174,7 @@ def parts_cases(tmp, dj):
         tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
         expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"],
                     "ios": ["t", "b1", "b2", "a"]}[platform]
+        expected = ["t", "a"] if key == "pixel8a" else expected       # it runs no row of b1 and b2
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
@@ -3438,6 +3439,10 @@ def release_by_cases(tmp, dj):
     halves = {k: dj.parts_problem(real, dict(d, parts=[{"tag": dj.run_tag(h["cells"], {}), "cells": h["cells"]}
                                                        for h in d["split"]]))
               for k, d in real["devices"].items() if d.get("split")}
+    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 twelve
+    two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in "ta"]))
+           for k in ("pixel8a", "s26")}
+    ok(two["pixel8a"] is None and "and 11 more" in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
     ok(halves and all(v is None for v in halves.values()),
        f"schedule.json: each device's storage halves hold its rows of {real['cells']}, each once, the session anchor "
        f"row first in every half ({halves})")
