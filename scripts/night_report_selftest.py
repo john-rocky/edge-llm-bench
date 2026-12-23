@@ -718,6 +718,8 @@ def for_ever_cases(nr):
     w = Week(nr, files=2)
     w.schedule["devices"]["mac"] = {"platform": "mac", "display": "Mac", "identifier": "M", "queue": {"lane": "x", "mem_gb": 1}, "expected_hours": 1,
                                     "parts": [{"tag": t, "cells": f"matrices/mac-{t}.cells", "expected_hours": 1} for t in "ab"]}
+    for t in "ab":
+        w.write(f"matrices/mac-{t}.cells", "mac litert-lm m/a short-chat\n")
     w.night(0, "r1")
     w.night(1, "r2")
     for d in range(2, 8):
@@ -1083,6 +1085,78 @@ def unread_cases(nr):
     f = [nr.Finding("unread:releases", False, "the newest release of a/b could not be read: x", "gh api repos/a/b/releases/latest", "")]
     days = nr.first_days({}, nr.unread_findings(f, {}, at(0))[1], at(0))
     ok([nr.unread_findings(f, days, at(d))[0][-1].person for d in range(4)] == [False, False, True, True], "the releases: the same")
+
+
+def closing_cases(nr):
+    """A phone's own firing asks once more after its last run, and ends with a line that is no OK."""
+    room = "line: no room left: release_by 08:00 less the anchor phase ~12m and r{} ~3h30m: the latest start 04:17 has passed; the line not joined"
+    none = "no part left to run now: r{}: no-send window until 07:00: model copies not on the phone: a.litertlm: the line not joined"
+
+    def close(w, d, clock, words):
+        w.choice(at(d, clock), "p1", only="p1")
+        w.row("p1", at(d, clock), at(d, clock), "BUSY", words, campaign="")
+
+    def week(nights, words=room, short=(), **more):
+        w = Week(nr, own=True, **{"files": 7, **more})
+        for t in short:
+            w.write(f"matrices/dashboard-text-v1-android-{t}.cells", f"android litert-lm m/{t} short-chat backend=cpu file={t}.litertlm runs=10\n")
+        for d, tag in enumerate(nights):
+            for clock in more.get("slots", ("02:00",)):
+                w.choice(at(d, clock), None, p1=("done", "its own firing takes it"))
+            if tag:
+                w.night(d, tag, only="p1")
+            close(w, d, "05:31" if tag else "02:00", words.format(d + 2))
+        return w
+
+    def count(w, d):
+        return w.facts(at(d))["first"].split("Nights without a hand, this week: ")[1].split(", all phones")[0]
+    for words in (room, none):
+        w = week(["r1", "r2", "r3", "r4"], words)
+        ok(not w.calls(at(3)) and count(w, 3) == "Phone 1 4 of 4", f"four whole nights, each with the line {words[:22]!r} at its end: nobody, and four of four")
+        ok(not any("night of" in x for x in w.facts(at(3))["stopped"]), "... and nothing stopped")
+    w = week(["r1", "r2"], slots=("02:00", "05:30"))
+    close(w, 1, "05:45", none.format(3))
+    ok(not w.calls(at(1)) and count(w, 1) == "Phone 1 2 of 2", "the night's second firing finds nothing to start either: a whole night")
+    w = week(["r2", "r1", "r3"])
+    ok(not w.calls(at(2)) and count(w, 2) == "Phone 1 3 of 3", "another run than the planned one came: as many as planned, a whole night")
+    w = week(["r1", "r2"])
+    w.choice(at(2), None, p1=("done", "its own firing takes it"))
+    w.choice(at(2, "02:00"), "p1", only="p1")
+    w.row("p1", at(2, "02:00"), at(2, "02:00"), "BUSY", "retake: " + room.format(1), campaign="")
+    w.night(2, "r3", only="p1")
+    ok(not w.calls(at(2)) and count(w, 2) == "Phone 1 3 of 3", "a second run finds no room and waits, the night makes its own: a whole night")
+    w = week(["r1", "r2"])
+    w.choice(at(2, "02:00"), None, p1=("done", "its own firing takes it"))
+    w.choice(at(2, "02:00"), "p1", only="p1")
+    ok(count(w, 2) == "Phone 1 2 of 3 (1 not known)", "a firing that chose the phone and left no line: not known, and no whole night")
+    # fewer than planned
+    w = week(["r1", "r3", "r5"], short=("r1", "r2", "r3", "r4", "r5", "r6"))
+    f = w.facts(at(2))
+    ok(count(w, 2) == "Phone 1 0 of 3" and any("planned and not measured: r2" in x for x in f["stopped"]) and not w.calls(at(2)), "more were planned than came, three nights running: lost, named, and the week still has room: nobody")
+    # nothing came at all
+    w = week([None, None, None], none, files=3)
+    ok(count(w, 2) == "Phone 1 0 of 3" and starts(w.calls(at(2)), "repeat"), "nothing was measured on three nights, and the line is all there is: a person")
+    w = week(["r1", "r2", None], files=2)
+    ok(not w.calls(at(2)) and count(w, 2) == "Phone 1 2 of 2", "the week is done, and a firing finds nothing to start: no night of it")
+
+
+def own_lists_cases(nr):
+    """Nights for which the schedule holds lists of their own (for_now), until Wednesday noon."""
+    w = Week(nr, files=3)
+    dev, own = w.schedule["devices"]["p1"], lambda t: f"matrices/dashboard-text-v1-android-{t}.cells"
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=3.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
+    for t in ("x1", "x2"):
+        w.write(own(t), f"android litert-lm m/{t} short-chat backend=cpu file={t}.litertlm runs=36\n")
+    w.schedule["for_now"] = {"until": f"{at(2, '12:00'):%Y-%m-%dT%H:%M}", "devices": {"p1": {
+        "set": ["r3"], "first": [{"cells": own(f"x{n}"), "tag": f"x{n}", "expected_hours": 3.5, "instead_of": [f"r{n}"]} for n in (1, 2)]}}}
+    for d, t in enumerate(("r3", "x1", "x2")):
+        w.night(d, t)
+        f = w.facts(at(d))
+        ok("made 1 of the 1 run" in f["head"] and "besides" not in f["head"] and not [x for x in f["findings"] if x.person], f"night {d + 1} made the list it had of its own: as planned, and nobody")
+    ok(any("r1" in x and "Thu" in x for x in w.verdict(at(2))), "from the next night on the standing lists are expected")
+    w.night(3, "r1")
+    w.night(4, "r2")
+    ok("made 1 of the 1 run" in w.facts(at(4))["head"] and not w.calls(at(4)), "after them the week goes on as ever")
 
 
 def left_out_cases(nr):
@@ -1810,14 +1884,23 @@ def passed_cases(nr):
        "on two nights: a person, though every line says ok and the week is no shorter than its plan")
     w.night(3, "r2")
     ok(not [i for i in w.calls(at(3)) if i.startswith("passed")], "measured since: no more said")
-    for words, step in (("ok; skipped, too little free space on the phone (needs a human look): r2", "no command: look at "),
-                        ("ok; not started, model copies not on the phone in the no-send window: r2 (2 copies, 7.1 GB)", "./bench dashboard-job p1")):
+    copies = "ok; not started, model copies not on the phone in the no-send window: r2 (2 copies, 7.1 GB)"
+    for words, step in (("ok; skipped, too little free space on the phone (needs a human look): r2", "no command: look at "), (copies, "./bench dashboard-job p1")):
         w = Week(nr, files=8)
-        w.night(0, "r1", words=words)
-        first = [i for i in w.calls(at(0)) if i.startswith("passed")]
-        w.night(1, "r3", words=words)
-        x = next((x for i, x in w.calls(at(1)).items() if i.startswith("passed")), None)
-        ok(bool(first) == ("human" in words) and x and "r2 (2 nights)" in x.what and step in x.step, f"{words[4:40]}: a person on night {1 if first else 2}, with what to do")
+        first = None
+        for d, tag in enumerate(("r1", "r3", "r4")):
+            w.night(d, tag, words=words)
+            x = next((x for i, x in w.calls(at(d)).items() if i.startswith("passed")), None)
+            first = d if x and first is None else first
+        ok(first == (0 if "human" in words else 2) and x and "r2 (3 nights)" in x.what and step in x.step,
+           f"{words[4:40]}: a person on night {1 if 'human' in words else 3}, the second it was planned for, with what to do")
+    # copies come for one night at a time: a run that waits for its turn is not on the phone, night after night
+    w = Week(nr, files=7)
+    for d in range(4):
+        w.night(d, f"r{d + 1}", words=copies.replace("r2 (", "r6, r7 ("))
+        ok(not w.calls(at(d)), f"night {d + 1}, two runs further back are not on the phone: nobody")
+    f = w.facts(at(3))
+    ok("Phone 1 4 of 4" in f["first"].split("; last")[0] and any("p1 left out r6 (4 nights), r7 (4 nights)" in x for x in f["stopped"]), "... each night is a whole one, and the sheet says what waits")
     w = Week(nr, files=7)
     w.night(0, "r1", words=floor)
     for n, tag in enumerate(("r3", "r4", "r5", "r6", "r7"), 1):
@@ -2389,7 +2472,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

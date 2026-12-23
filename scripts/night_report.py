@@ -156,6 +156,9 @@ DAILY = {"llama.cpp": "ggml-org/llama.cpp"}      # builds every day beside its n
 PIN_OLD_DAYS, APART_DAYS, WORD_DAYS, HAND_DAYS = 21, 7, 3, 10      # a pin of DAILY; one engine at two versions; a word given and no pin that names it; a release taken up and no request
 HELD, CROWDED, NO_FIRING = "held by other work", "no turn, the firing before was still at work", "no firing"
 NO_LINE = "the firing ended without a line"
+SHORT = "the night ended before all that was planned"
+# a phone's own firing asks once more after its last run, and ends with this line: no time before the phone is given back, or no run that can start
+CLOSES = re.compile(r"(retake: )?(line: no room left|no part left to run now)\b")
 TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
 SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
@@ -901,10 +904,16 @@ def passed_over(words):
     return out
 
 
-def lost_nights(schedule, key, since, seen, rows, fires):
+def closes(r):
+    """Whether a ledger line only tells how a firing ended that had nothing more to start: no sitting, and no failure by itself."""
+    return r["verdict"] == "BUSY" and bool(CLOSES.match(r["words"]))
+
+
+def lost_nights(schedule, key, since, seen, rows, fires, week=None):
     """[(time, cause, words)]: what kept the device from its runs since `since`, one entry a night: a sitting of a firing
-    that ended otherwise than ok, a firing that found it held or not there, a firing that died with it or never came, a choice
-    that came too late for every run left, or
+    that ended otherwise than ok, a firing that ended (closes) with fewer runs than were planned for its night (`week`:
+    Forecast), a firing that found it held or not there, a firing that died with it or never came, a choice that came too
+    late for every run left, or
     every firing time it may be taken at went by while the firing before was still at work (CROWDED; only while the
     device had runs left, as the choice before says)."""
     out, dev = {}, schedule["devices"][key]
@@ -914,7 +923,14 @@ def lost_nights(schedule, key, since, seen, rows, fires):
         if r["started"] < since or r["verdict"] == "OK":
             continue
         chosen = any(key in c.chosen and r["started"] - datetime.timedelta(seconds=30) <= c.at <= r["ended"] for c in seen)
-        if r["device"] == key and chosen:
+        if r["device"] == key and chosen and closes(r):
+            begun = min([r["started"], *(c.at for c in seen if key in c.chosen and c.at.date() == r["started"].date())])
+            less = week.short(key, begun, r["ended"]) if week else []
+            some = any(o["device"] == key and o["verdict"] == "OK" and o["started"].date() == r["started"].date() for o in rows)
+            if less:
+                out.setdefault(r["started"].date(), (r["started"], SHORT if some else cause_of(r["words"]),
+                                                     f"planned and not measured: {', '.join(less)}: {begin(r['words'], 160)}"))
+        elif r["device"] == key and chosen:
             said = "; ".join(w for w, _ in signs_in(r))
             out.setdefault(r["started"].date(), (r["started"], said or cause_of(r["words"]),
                                                  f"{r['verdict']}: {begin(r['words'], 160)}" + (f" ({said})" if said else "")))
@@ -1081,7 +1097,7 @@ class Forecast:
 
     def __init__(self, schedule, known, probes, now, own=None):
         self.schedule, self.devices = schedule, schedule["devices"]
-        self.today = job.schedule_at(schedule, now)["devices"]      # the weeks as a sitting that begins now runs them
+        self.now = now
         self.known = dict(known, session_gate={})
         self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"])
         self.own = own if own is not None else {
@@ -1090,7 +1106,7 @@ class Forecast:
         self.since = {}     # when a phone's own firing was put in place: before that the shared one took it
         self.phones = [k for k, d in self.devices.items()
                        if d.get("platform") in job.FIRING_PLATFORMS and d.get("auto") is not False]
-        self.lengths = {}
+        self.lengths, self.plans = {}, {}
 
         def once(log_dir, key, before=None, n=hold_eta.HISTORY_LOGS, want=None, deep=hold_eta.HISTORY_DEEP):
             # every run of the device's week is asked for at once: the logs are read one time
@@ -1103,12 +1119,11 @@ class Forecast:
     def tags(self, key):
         """{cells file: tag} of every list of the device: its week's as it is now, the standing one's, and those of a
         change for some days (schedule.json for_now) whose nights are over."""
-        change = job.schedule_at(self.schedule, datetime.datetime.min)["devices"][key]
-        return {**self.week_cells(key, change), **self.week_cells(key, self.devices[key]), **self.week_cells(key)}
+        return {f: t for at in (datetime.datetime.min, datetime.datetime.max, self.now) for f, t in self.week_cells(key, at).items()}
 
-    def week_cells(self, key, dev=None):
-        """{cells file: tag} of the device's week, in its order."""
-        dev = dev or self.today[key]
+    def week_cells(self, key, at):
+        """{cells file: tag} of the device's week for a firing at `at`, in its order."""
+        dev = job.schedule_at(self.schedule, at)["devices"][key]
         parts = job.device_parts(dev)
         if parts:
             return {p["cells"]: p["tag"] for p in parts}
@@ -1116,15 +1131,16 @@ class Forecast:
         files = [h["cells"] for h in dev.get("split") or []] or [dev.get("cells") or self.schedule["cells"]]
         return {f: job.run_tag(f, extras) if dev.get("split") or f in extras else "set" for f in [*files, *extras]}
 
-    def left(self, key, monday):
-        """{cells file: tag} of the runs with no admitted session since `monday`."""
-        dev, cells = self.today[key], self.week_cells(key)
+    def left(self, key, monday, at):
+        """{cells file: tag} of the runs with no admitted session since `monday`, of those the week holds at `at`."""
+        schedule, cells = job.schedule_at(self.schedule, at), self.week_cells(key, at)
+        dev = schedule["devices"][key]
         parts = job.device_parts(dev)
         if parts:
-            covered = job.part_sessions(parts, self.sessions[key], self.known["session_cells"], self.schedule.get("cells"))
+            covered = job.part_sessions(parts, self.sessions[key], self.known["session_cells"], schedule.get("cells"))
             todo = job.parts_pending(parts, covered, monday)
             return {f: t for f, t in cells.items() if t in todo}
-        left = job.plan_left(self.schedule, dev, self.sessions[key], self.known["session_cells"], monday)
+        left = job.plan_left(schedule, dev, self.sessions[key], self.known["session_cells"], monday)
         split = [h["cells"] for h in dev.get("split") or []]
         whole = split or [f for f in cells if cells[f] == "set"]
         rest = whole if left["set"] == "whole" else left["set"] or []
@@ -1132,11 +1148,12 @@ class Forecast:
 
     def night(self, key, start, made, known):
         """[(cells file, tag, end)] one firing of the device makes from `start`."""
-        dev, out, at = self.devices[key], [], start
+        schedule, out, at = job.schedule_at(self.schedule, start), [], start      # the time the firing begins counts, for all of the night
+        dev = schedule["devices"][key]
         if job.outside_window(dev, start):
             return out
         while True:
-            runs = night_runs(self.schedule, key, dev, at, known, made | {f for f, _, _ in out})
+            runs = night_runs(schedule, key, dev, at, known, made | {f for f, _, _ in out})
             out += [(p.cells, p.tag, end) for p, end in runs]
             if not runs or not job.device_parts(dev):
                 return out
@@ -1156,7 +1173,7 @@ class Forecast:
                 continue
             at = max([c.at] + [naive(t) for t, _ in self.sessions[k] if c.at <= naive(t) <= now])
             runs = self.night(k, at, set(), self.known)
-            files = {f: t for f, t in self.tags(k).items() if any(f"-{k}-{t}-" in name for name in young)}
+            files = {f: t for f, t in self.week_cells(k, c.at).items() if any(f"-{k}-{t}-" in name for name in young)}
             out[k] = (c.only, {**files, **{f: t for f, t, _ in runs}}, max([now] + [end for _, _, end in runs]))
         return out
 
@@ -1190,6 +1207,19 @@ class Forecast:
                     break
         return made
 
+    def due(self, key, start):
+        """{cells file: tag}: what the job's plan held for the firing of the phone at `start`, as things stood then."""
+        if (key, start) not in self.plans:
+            known = dict(self.known, rows=[r for r in self.known["rows"] if (job.parse_ts(r["timestamp"]) or start.astimezone()) < start.astimezone()])
+            self.plans[key, start] = {f: t for f, t, _ in self.night(key, start, set(), known)}
+        return self.plans[key, start]
+
+    def short(self, key, start, end):
+        """[tags] of due() that were not measured until `end`. None when as many others came in their place: the night was full,
+        and the week takes the rest up."""
+        plan, made = self.due(key, start), {self.known["session_cells"].get(c, c) for t, c in self.sessions[key] if start <= naive(t) <= end}
+        return [t for f, t in plan.items() if f not in made] if len(made) < len(plan) else []
+
     def cost(self, plan):
         """[(name, [phones])], one entry a firing whose phones share its nights, and in plan[k]["lost"] the runs lost nights cost.
         A list that is new this week is none of them: the nights before it came could not have measured it."""
@@ -1211,7 +1241,7 @@ class Forecast:
     def too_long(self, key, f, monday, known):
         """Whether a run fits into no firing of the phone in a whole week, though it is the only one left."""
         times = slot_times(self.schedule, key if self.own.get(key) else None, monday - datetime.timedelta(minutes=1), monday + datetime.timedelta(days=7, minutes=-1))
-        rest = {x for x in self.week_cells(key) if x != f}
+        rest = {x for t in times for x in self.week_cells(key, t) if x != f}
         return bool(times) and not any(f == x for t in {t.time(): t for t in times}.values() for x, _, _ in self.night(key, t, rest, known))
 
     def compare(self, now, running=None):
@@ -1227,9 +1257,9 @@ class Forecast:
         ideal = self.forward(monday, clean, before)
         out = {}
         for k in self.phones:
-            cells, every = self.week_cells(k), self.tags(k)
+            cells, every = self.week_cells(k, now), self.tags(k)
             # a list that rests today and runs again later this week is left too: the forecast has it
-            left = {**self.left(k, monday.astimezone()), **{f: every[f] for f in real[k]}}
+            left = {**self.left(k, monday.astimezone(), now), **{f: every[f] for f in real[k]}}
             out[k] = {"left": left, "expected": {f: t for f, t in real[k].items() if f in left},
                       "missing": [f for f in left if f not in real[k]], "never": [f for f in cells if f not in ideal[k]]}
             out[k]["long"] = [f for f in out[k]["never"] if f in out[k]["missing"] and self.too_long(k, f, monday, clean)]
@@ -1813,7 +1843,7 @@ def ended_short(week, monday, known):
     old.cost(plan)
     out = [f"{k} {', '.join(old.tags(k)[f] for f in p['lost'])}" for k, p in plan.items() if p["lost"]]
     for k in (k for k, d in old.devices.items() if d.get("queue")):
-        left = old.left(k, (monday - datetime.timedelta(days=7)).astimezone())
+        left = old.left(k, (monday - datetime.timedelta(days=7)).astimezone(), last)
         out += [f"{k} {', '.join(left.values())}"] if left else []
     return "; ".join(out)
 
@@ -1860,6 +1890,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     young = {c for c, t in young.items() if t and now - naive(t) < datetime.timedelta(hours=12)}
     known["rows"] = [r for r in known["rows"] if r["campaign"] not in young]
     week = Forecast(schedule, known, probes, now)
+    with_change, schedule = schedule, job.schedule_at(schedule, now)        # `with_change`: the lists for some days in it too
+    devices = schedule["devices"]
 
     # 1. what should have run: the firings due and what the job's plan held for the night
     keys = [None, *week.own]
@@ -1997,7 +2029,7 @@ def build(schedule, now, probes, before=None, earlier=None):
 
     # 4. what stopped: each device's nights, then what is held back
     attempts = sorted(rows + [r for r in refused if r not in rows], key=lambda r: r["started"])
-    lost = {k: lost_nights(schedule, k, now - datetime.timedelta(days=7), seen, attempts, took(k)) for k in plan}
+    lost = {k: lost_nights(schedule, k, now - datetime.timedelta(days=7), seen, attempts, took(k), week) for k in plan}
     for k in plan:
         # what became known since the last report: a sitting that began before it may have ended after it
         known_at = {r["started"]: r["ended"] for r in rows if r["device"] in (k, "auto")}
@@ -2051,22 +2083,29 @@ def build(schedule, now, probes, before=None, earlier=None):
     for k in plan:
         nights, tags = collections.defaultdict(set), {plan[k]["tags"][f] for f in plan[k]["left"]}
         room = " ".join(f.what for f in findings if f.id == f"room:{k}")
+        due, ends = collections.defaultdict(set), {plan[k]["tags"][f] for f in plan[k]["missing"] if f not in plan[k]["never"]}
+        told = {plan[k]["tags"][f] for f in plan[k]["lost"]}       # `behind` names them, with this cause
         for r in (r for r in rows if r["device"] == k and r["started"] >= monday):
             for tag, why in ({} if went_away(r) else passed_over(r["words"])).items():
                 if tag in tags:
                     nights[(tag, *why)].add(r["started"].date())
+                    if tag in week.due(k, r["started"]).values():
+                        due[tag].add(r["started"].date())
         over[k] = {tag: why for tag, why, _ in nights}
         for why, need in sorted({x[1:] for x in nights}):
             n = {x[0]: len(got) for x, got in nights.items() if x[1] == why and not re.search(rf"\b{re.escape(x[0])}\b", room)}
             words = ", ".join(f"{tag} ({x} night{'s' if x > 1 else ''})" for tag, x in sorted(n.items()))
-            if n and max(n.values()) >= need:
+            # a night sends only what it can measure: one that waits for its turn is not left out
+            call = {t: x for t, x in n.items() if t not in told and (need < 2 or t in ends or len(due[t]) >= need)}
+            if call:
+                n, words = call, ", ".join(f"{tag} ({x} night{'s' if x > 1 else ''})" for tag, x in sorted(call.items()))
                 copies, log = "copies" in why, f"logs/dashboard-job/{max(max(x) for x in nights.values()):%F}-{k}.log"
                 findings.append(Finding(f"passed:{k}:{why}", True, f"{k} left out this week, though its sittings ended ok: {words}: {why}",
                                         here(f"./bench dashboard-job {k}") if copies else look(log),
                                         "; ".join(sorted(n)), "in the daytime: it sends the copies first, then measures" if copies else
                                         f"free space on {k}: model copies no weekly list names go first"))
             elif n:
-                stopped.append(f"{k} left out {words}: {why}; a person is called when it happens on {need} nights")
+                stopped.append(f"{k} left out {words}: {why}; a person is called when it was planned for {need} of them, or when no night of the week is left for it")
     # lists that were ended in the middle, twice
     for k in plan:
         stopped += second_try_cut(k, sessions, monday, cut)
@@ -2074,7 +2113,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                              f"{tag} {n}", "timeout_hours of that list, when a night has more room; else the list is split in two")
                      for tag, n, words in limit_cuts(week, k)]
     # the same cause again and again, over all the phones: the first try and its retries
-    failed = [(t, k, c) for k in plan for t, c, text in lost[k] if c not in (HELD, CROWDED, NO_FIRING, TOO_LATE, NO_START)]
+    failed = [(t, k, c) for k in plan for t, c, text in lost[k] if c not in (HELD, CROWDED, NO_FIRING, TOO_LATE, NO_START, SHORT)]
     failed += [(r["started"], r["device"], cause_of(r["words"])) for r in rows if (devices.get(r["device"]) or {}).get("platform") == "ddp"
                and r["verdict"] not in ("OK", "CONFIG") and r["started"] > now - datetime.timedelta(days=7)]
     whose = {}      # finding -> the devices it is about
@@ -2089,7 +2128,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     stopped += [f"the firing of {r['started']:%H:%M} measured nothing: {r['verdict']} {begin(r['words'], 160)}" for r in rows
                 if r["device"] == "auto" and r["ended"] >= cut and r["verdict"] != "OK" and not (r["words"].startswith("busy: ") and all(
                     (k, r["started"].date()) in told for k in r["words"][6:].split("; ")[0].split(", ")))]
-    waiting, by_hand = held_now(schedule, now, sessions, rows, posts, probes, seen)
+    waiting, by_hand = held_now(with_change, now, sessions, rows, posts, probes, seen)
     for x in waiting or []:
         k, d, broke = x["device"], sessions.get(x["what"]) or {}, x["why"].startswith(("held by the session check", "never handed to the post"))
         if broke and k in plan and (d.get("runner_exit") or d.get("failures") or not whole(x["what"], d, None, None)):
@@ -2111,7 +2150,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for top in checkouts()[1:]:
         name, theirs = os.path.basename(top), ledger_rows(since, now, top)
         there = load_sessions(since, top)
-        got, hand = held_now(schedule, now, there, theirs, post_rows(since, now, top), probes, top=top)
+        got, hand = held_now(with_change, now, there, theirs, post_rows(since, now, top), probes, top=top)
         stopped += [f"{n}: a sitting by hand in {name}, not on main" for n in hand if there[n]["at"] >= cut]
         late += [x for x in got or [] if x["since"] >= cut]
         f = not_sent(top, got or [], bool(theirs)) or left_off(top, got or [], now)
@@ -2158,7 +2197,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     never = {k: [plan[k]["tags"][f] for f in plan[k]["never"] if f in plan[k]["missing"]] for k in plan}
     # that some lists have no room is known from the schedule, and nobody has to act on it in the morning. More of them than
     # the week before, with the same lists and hours, is news: the runs take longer
-    left_out = {"week": f"{monday:%F}", "mark": lists_mark(schedule), "lists": sorted(f"{k} {plan[k]['tags'][f]}" for k in plan for f in plan[k]["never"])}
+    left_out = {"week": f"{monday:%F}", "mark": lists_mark(with_change), "lists": sorted(f"{k} {plan[k]['tags'][f]}" for k in plan for f in plan[k]["never"])}
     same = isinstance(earlier, dict) and earlier.get("mark") == left_out["mark"]
     had = collections.Counter(x.split(" ")[0] for x in earlier.get("lists") or []) if same else {}     # by number: which ones they are changes with the order
     most = earlier.get("most") if same and isinstance(earlier.get("most"), dict) else {}        # and the number does too: long lists come first in one week, short ones in the next
@@ -2198,7 +2237,7 @@ def build(schedule, now, probes, before=None, earlier=None):
             due, why = job.ddp_due(k, dev, now.astimezone(), week.sessions[k], True, None)
             verdicts.append((k, "stopped" if k in person else "to come" if due else "done", job.one_line(why, 160)))
         elif dev.get("queue"):
-            todo = list(week.left(k, monday.astimezone()).values())
+            todo = list(week.left(k, monday.astimezone(), now).values())
             turns, since = len(slot_times(schedule, None, now, monday + datetime.timedelta(days=7, minutes=-1))), queued(k, now, rows)
             # after the week's last firing one that has stood there for a day is not counted on any more
             taken = probes.running(k) or since and (turns or now - since < datetime.timedelta(days=1))
@@ -2270,9 +2309,9 @@ def build(schedule, now, probes, before=None, earlier=None):
         t = next(iter(slot_times(schedule, k, now, now + datetime.timedelta(days=8))), None)
         nxt += [f"{day(t)} {t:%H:%M}: the firing {k or 'shared'}"] if t else []
     seven = [p for p in posts if p["at"] > now - datetime.timedelta(days=7)]
-    both = {k: lost_nights(schedule, k, last_week, seen, attempts, took(k)) for k in plan}
+    both = {k: lost_nights(schedule, k, last_week, seen, attempts, took(k), week) for k in plan}
     hands = hand_nights(schedule, last_week, now, seen, rows, posts, sessions, both, probes.on_main(sessions), {k: plan[k]["left"] for k in plan},
-                        {k for k in plan if probes.running(k)})
+                        {k for k in plan if probes.running(k)}, week)
     empty = empty_cells(schedule, probes.page_cells(page))
     for k, got in hands.items():
         ran += [f"{k}, night of {day(d)}: {v}" + (f", {why}" if why else ", no hand on it") for d, (v, why) in got.items() if d == now.date()]
@@ -2329,14 +2368,16 @@ def build(schedule, now, probes, before=None, earlier=None):
 GOOD, HAND, LOST, UNKNOWN = "good", "hand", "lost", "not known"
 
 
-def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, left, running=()):
+def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, left, running=(), week=None):
     """{phone: {date: (GOOD | HAND | LOST | UNKNOWN, words)}} for the nights a sitting of the phone was planned: a firing
     chose it, or it lost the night (lost_nights). GOOD: every sitting was started by the firing and ended ok, each of its
     sessions reached main by the sitting's own post, or was held by a named rule and its list was planned again by
     itself, and until then nobody put a hand to it: no sitting of the phone started by hand, no post or push by hand, no
     allow-list line that names it, no line in manual-fixes.tsv. What the records do not show is UNKNOWN, never GOOD. A
     file copied by hand leaves no record but manual-fixes.tsv. `left`: {phone: files the week still lacks}; `running`: the
-    phones whose firing is still at work (it measures, or its post runs): that night is not over and not counted yet."""
+    phones whose firing is still at work (it measures, or its post runs): that night is not over and not counted yet.
+    `week`: Forecast: a line that only closes a night counts when the night was short of a run, a run left out for its copies
+    or its space when it was planned for that night."""
     out, near = {}, datetime.timedelta(minutes=10)
     poll = datetime.timedelta(minutes=float((schedule.get("retry") or {}).get("busy_window_minutes", 120)) + 10)
     dues = {k: slot_times(schedule, k, since - datetime.timedelta(minutes=1), now) for k in {c.only for c in seen}}
@@ -2367,19 +2408,23 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
             if gone and (not tonight or not any(rs for _, _, rs in tonight)):
                 nights[d] = (UNKNOWN if gone[1] == NO_LINE else LOST, gone[2])
                 continue
-            bad = next((r for _, _, rs in tonight for r in rs if r["verdict"] != "OK"), None)
+            told = [r for _, _, rs in tonight for r in rs]
+            less = week.short(k, tonight[0][0], max(r["ended"] for r in told)) if week and told else []
+            if told and not less and all(closes(r) for r in told):
+                continue        # nothing was planned for it
+            bad = next((r for _, _, rs in tonight for r in rs if r["verdict"] != "OK" and (less or not closes(r))), None)
             if bad or not any(rs for _, _, rs in tonight):
-                nights[d] = (LOST, f"{bad['verdict']}: {begin(bad['words'], 100)}") if bad else (UNKNOWN, "chosen, and no result line")
+                nights[d] = (LOST, gone[2] if gone and gone[1] == SHORT else f"{bad['verdict']}: {begin(bad['words'], 100)}") if bad else (UNKNOWN, "chosen, and no result line")
                 continue
             lines = [r for _, _, rs in tonight for r in rs]
             done = [(n, os.path.basename(s.get("cells") or "")) for n, s in week_of.items() if any(r["started"] <= s["at"] <= r["ended"] for r in lines)]
-            left_out = {x: why for r in lines for x, (why, _) in passed_over(r["words"]).items()
-                        if not any(x == cells or f"-{x}-" in n for n, cells in done)}
+            left_out = {x: why for r in lines for x, (why, need) in passed_over(r["words"]).items()
+                        if (need < 2 or not week or x in week.due(k, tonight[0][0]).values()) and not any(x == cells or f"-{x}-" in n for n, cells in done)}
             if left_out:
                 nights[d] = (LOST, "; ".join(f"left out {x}: {why}" for x, why in left_out.items()))
                 continue
             start, reached, said = tonight[0][0], [], []
-            for a, end, rs in tonight:
+            for a, end, rs in (x for x in tonight if not all(closes(r) for r in x[2])):
                 names = {n: s for n, s in week_of.items() if s.get("admitted") and any(
                     r["started"] - datetime.timedelta(minutes=1) <= (when(s.get("started")) or s["at"]) <= r["ended"] for r in rs)}
                 if not names:

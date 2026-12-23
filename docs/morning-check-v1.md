@@ -49,7 +49,9 @@ ok, and each of its sessions reached main by the sitting's own post, or was held
 again by itself. It does not count when a person's hand came in between: a sitting of the phone started by hand, a post or a
 push by hand, a line in `ops/session-check/allow-list.tsv` that names the session, a line in
 `logs/dashboard-job/manual-fixes.tsv` of that time. A planned night on which the phone was held, was gone, got no turn, was
-chosen too late for any run, or left out a run is lost and stays in the total. What the records do not show is said as "not
+chosen too late for any run, left out a run planned for it, or ended with fewer runs than were planned is lost and stays in
+the total. The line a phone's own firing ends with when it finds no time or nothing to start any more (`no room left`, `no part
+left to run now`) is no loss by itself: planned is what the job's own plan held at the time the firing began. What the records do not show is said as "not
 known" and never counted as good. A file copied by hand leaves no record but `manual-fixes.tsv`, so without that line the
 count is too high.
 
@@ -78,7 +80,8 @@ same `release_by`. It does that twice, from what is done now and from Monday wit
 Only for what does not heal by itself: a firing that never came, a phone whose firing time is taken by other work three
 nights running, the same failure three times in a week, a run skipped because the phone lacks a side build, a full phone or
 disk, a list the phone had no room for on two evenings running, a run left out for the phone's free-space floor or for model
-copies that are not on it on two nights (not where the phone was gone: then nobody could read them), a phone that is locked
+copies that are not on it on two of the nights it was planned for, or once when no night of the week is left for it (not where
+the phone was gone: then nobody could read them), a phone that is locked
 or lacks the bench's app, an evening step that never came while the night may send nothing itself (`no_send_window`), a
 launchd agent that is not loaded and whose work nothing else does, a checkout on a commit the job does not start with, two
 nights on scripts or lists older than main's, a hold that outlived its time, a session that was held, not pushed or never
