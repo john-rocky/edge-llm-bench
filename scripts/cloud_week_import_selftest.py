@@ -106,7 +106,9 @@ def make(out, name):
                 if campaign == lab_campaign:
                     latest = max(latest or "", rec["timestamp"][:19])
                 else:                   # a desk run takes its turn after the lab's runs
-                    rec["model"]["id"] = rec["model"]["id"].replace(*RENAMED.get(job, ("", "")))
+                    if job in RENAMED:      # a file of that name nobody knows: the bytes of the real one belong to its own name
+                        rec["model"]["id"] = rec["model"]["id"].replace(*RENAMED[job])
+                        rec["model"]["sha256"] = hashlib.sha256(rec["model"]["id"].encode()).hexdigest()
                     latest = (datetime.datetime.fromisoformat(latest) + datetime.timedelta(seconds=30)).isoformat()
                     rec["timestamp"] = latest + "Z"
                 rec["id"] = made_id(name, job, rec["id"])
@@ -121,7 +123,8 @@ def make(out, name):
                 if (name, job, rec["runtime"], rec["task"]) == NEW_JOB:
                     later = datetime.datetime.fromisoformat(rec["timestamp"][:19]) + datetime.timedelta(seconds=7)
                     twin = dict(rec, id=made_id(rec["id"], NEW), engineVersion=NEW, timestamp=later.isoformat() + "Z",
-                                conditions=dict(rec["conditions"], engineBuild=f"{NEW}-pregpu"))
+                                conditions=dict(rec["conditions"], engineBuild=f"{NEW}-pregpu", engineCommand=re.sub(
+                                    r"/engines/[^/\s:]+/", f"/engines/{NEW}-pregpu/", rec["conditions"]["engineCommand"])))
                     dump(os.path.join(folder, "app-path-android", re.sub(r"_(20\d\d-)", rf"__beside{NEW}_\1", os.path.basename(path), count=1)), twin)
                     engines["litert-lm"].add(NEW)
                     rows.add((job, NEW, rec["model"]["sha256"], rec["task"]))
@@ -169,7 +172,7 @@ def git(top, *args):
 def checkout(tmp):
     """The code, the registries and one campaign of this checkout, committed on main in a repository of its own."""
     top = os.path.join(tmp, "bench")
-    for d in ("scripts", "android/bench", "android/ddp", "ops", "schema", "matrices", "prompts/text"):
+    for d in ("scripts", "android/bench", "android/ddp", "models", "ops", "schema", "matrices", "prompts/text"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(top, d), ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
     for f in ("environment.lock.json", "android/engine-pins.json", ".gitignore"):
         shutil.copy(os.path.join(ROOT, f), os.path.join(top, f))
