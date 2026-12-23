@@ -10824,7 +10824,8 @@
     "core-ai/gemma4-e2b-gpu",
     "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
     "own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048",
-    "own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+    "own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048",
+    "unsloth/gemma-4-E2B-it-qat-GGUF"
    ],
    "unread": [
     {
@@ -11698,7 +11699,8 @@
     "core-ai/gemma4-e4b-gpu",
     "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
     "own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048",
-    "own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+    "own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048",
+    "unsloth/gemma-4-E4B-it-qat-GGUF"
    ],
    "unread": [],
    "weekly_round": true,

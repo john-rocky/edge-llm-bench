@@ -597,6 +597,8 @@ def cut_cases(d: dict) -> None:
             "android llama.cpp r/b short-chat file=g exclude-on=p:too-large"]
     eq((round(ml.row_gb(pair, {"r/a/f": 2e9, "r/b/g": 5e9}, "p"), 3), round(ml.row_gb(pair, {"r/a/f": 2e9, "r/b/g": 5e9}, "q"), 3)),
        (4.0, 9.0), "a file counts once, once more for a CPU weight cache, and not where the phone leaves the row out")
+    eq([ml.runs_on("android llama.cpp r/b short-chat file=g exclude-on=o:no-time;p,r:too-large", k) for k in ("o", "p", "q", "r")],
+       [False, False, True, False], "exclude-on= names phones under several reasons")
     small = copy.deepcopy(d)
     small["devices"]["pixel8a"]["part_gb"] = 2
     raises("a set larger than a part stops the write", lambda: ml.android_cuts(small), "over the phone's part_gb")
@@ -621,8 +623,15 @@ def cut_cases(d: dict) -> None:
                       [*names, "matrices/dashboard-tracked-v1-android.cells"], [*names, names[0].replace("-1.", "-99.")]):
             schedule.write_text(json.dumps({"devices": {"s26": {"extra_cells": [{"cells": c} for c in cells]}, "x": {}}}))
             with patch.object(ml, "SCHEDULE", schedule):
-                got.append(len(ml.cuts_unscheduled(list(outputs))))
+                got.append(len(ml.cuts_unscheduled(outputs)))
         eq(got, [0, 0, 1, 1, 1], "a phone runs all parts, or the whole table, never some of them or both")
+        row, got = "android llama.cpp r/b short-chat file=g", []
+        cuts = {ml.ROOT / names[0]: f"{row} anchor=1\n{row}\n", ml.ROOT / names[1]: f"{row} anchor=1\n{row} exclude-on=s26:too-large\n"}
+        for cells in (names[:1], names[:2], names[1:2]):
+            schedule.write_text(json.dumps({"devices": {"s26": {"extra_cells": [{"cells": c} for c in cells]}}}))
+            with patch.object(ml, "SCHEDULE", schedule):
+                got.append(len(ml.cuts_unscheduled(cuts)))
+        eq(got, [0, 1, 1], "a part without a row for a phone beside the anchor is not in its week, every other part is")
     schedule_cases(d, outputs)
 
 

@@ -1006,6 +1006,13 @@ BESIDE_NOTE = re.compile(r"^# beside twins \(.*\): each line with beside=(\S+) .
 BESIDE_OPTIONS = ("beside=", "engine-build=", "exclude-on=", "runs=")      # what such a line may have otherwise than its pinned one
 
 
+def runs_on(row: str, device: str) -> bool:
+    """Whether an Android row runs on this phone: exclude-on= does not name it, under any of its reasons."""
+    from validate_cells import parse_exclude_on     # here: it reads this list's registry when it is loaded
+    said = next((w.partition("=")[2] for w in row.split()[4:] if w.startswith("exclude-on=")), None)
+    return said is None or device not in parse_exclude_on(said)
+
+
 def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
     """What Android rows take on a phone that holds none of their files, as the dashboard job counts a part
     (dashboard_job.files_footprint): each file once, and a file LiteRT-LM runs on the CPU once more, for its weight
@@ -1014,7 +1021,7 @@ def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
     for row in rows:
         words = row.split()
         opts = dict(w.split("=", 1) for w in words[4:])
-        if device in opts.get("exclude-on", "").split(":")[0].split(","):
+        if not runs_on(row, device):
             continue
         ref = f"{words[2]}/{opts['file']}"
         if ref not in sizes:
@@ -1065,14 +1072,17 @@ def android_cuts(d: dict) -> dict[Path, str]:
     return out
 
 
-def cuts_unscheduled(paths: list[Path]) -> list[str]:
-    """A phone that runs the Android table in parts runs all of them, and not the whole table too."""
-    errors, want = [], [p.relative_to(ROOT).as_posix() for p in paths]
+def cuts_unscheduled(cuts: dict[Path, str]) -> list[str]:
+    """A phone that runs the Android table in parts runs every part that has a row for it beside the session anchor, no other part
+    (it would measure the anchor alone), and not the whole table too."""
+    errors, rows = [], {p.relative_to(ROOT).as_posix(): [x for x in text.splitlines() if x.startswith("android ") and " anchor=1" not in x]
+                        for p, text in cuts.items()}
     for key, dev in json.loads(SCHEDULE.read_text())["devices"].items():
         have = [e["cells"] for e in dev.get("extra_cells") or []]
         named = [c for c in have if re.fullmatch(PART_CELLS, c)]
+        want = [part for part, own in rows.items() if any(runs_on(x, key) for x in own)]
         if named and (sorted(named) != sorted(want) or "matrices/dashboard-tracked-v1-android.cells" in have):
-            errors.append(f"schedule device {key}: names {', '.join(named)} of the Android table; its parts are {', '.join(want)}, "
+            errors.append(f"schedule device {key}: names {', '.join(named)} of the Android table; the parts with a row for it are {', '.join(want)}, "
                           "without the whole table")
     return errors
 
@@ -1826,7 +1836,7 @@ def write(d: dict, known: dict | None = None) -> None:
     for path in obsolete:
         if marked_rung(path):
             path.unlink()
-    for words in cuts_unscheduled(list(android_cuts(d))):    # a phone's parts are named by hand, and one has come or gone
+    for words in cuts_unscheduled(android_cuts(d)):    # a phone's parts are named by hand, and one has come or gone
         print(words, file=sys.stderr)
     for line in left:
         print(f"taken out, its pinned line does not stand before it: {line.strip()}", file=sys.stderr)
@@ -2056,7 +2066,7 @@ def check(d: dict) -> list[str]:
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
     errors += [f"{m['id']}: `shown` is {m.get('shown')!r}, not {text_only(m)!r}: run scripts/model_list.py write"
                for m in d["models"] if m.get("shown") != text_only(m)]
-    errors += cuts_unscheduled(list(android_cuts(d)))
+    errors += cuts_unscheduled(android_cuts(d))
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
     errors += [f"{m['id']}: cloud_sets names the set the cloud phones' week runs" for m in d["models"]
                if "cloud_sets" in m and not m.get("retired") and m["cloud_sets"] != cloud.get(m["id"])]
