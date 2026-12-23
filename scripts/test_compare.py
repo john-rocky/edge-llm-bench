@@ -3664,12 +3664,19 @@ class CompareTest(unittest.TestCase):
             output, lines = self.linux_order(quiet=quiet)
             self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 |", output)
             self.assertEqual(lines[1], said)
-        # llama.cpp says that it reads 1.35 times as fast as it does, and its requests take their true time.
-        with patch.object(linux, "llama_result", lambda task, response, real=linux.llama_result: (
-                dict(real(task, response)[0], promptTokensPerSecond=1.35 * real(task, response)[0]["promptTokensPerSecond"]), real(task, response)[1])):
-            output, lines = self.linux_order(llama=(2, 2, 2))
-        self.assertIn("| llama.cpp | 810.00 | 0.00 |", output)
-        self.assertRegex(lines[0], "^On the CPU, no order at reading the prompt: .*llama\\.cpp's request took longer than its own times .*, between 59")
+        # llama.cpp says that it is faster than it is, and its requests take their true time. Up to a tenth is the engine's own way to count: a
+        # wide estimate. More is no result (render_leaderboard._second_clock), and it takes no other speed with it.
+        for field, times, code, said in (
+                ("promptTokensPerSecond", 1.06, 0, "^On the CPU, no order at reading the prompt: .*llama\\.cpp's request took longer than its own times .*, between 59"),
+                ("promptTokensPerSecond", 1.35, 2, "^On the CPU, no order at reading the prompt: the speeds of one side do not fit the time its runs took"),
+                ("decodeTokensPerSecond", 1.3, 2, "^On the CPU, no order at writing the answer: the speeds of one side do not fit the time its runs took")):
+            def wrong(task, response, real=linux.llama_result, field=field, times=times):
+                metrics, *rest = real(task, response)
+                return dict(metrics, **{field: times * metrics[field]}), *rest
+            with patch.object(linux, "llama_result", wrong):
+                output, lines = self.linux_order(llama=(2, 2, 2), code=code)
+            self.assertRegex(next(line for line in lines if ("reading" in line) == (field[0] == "p")), said)
+            self.assertEqual("does not fit the time its runs took, so it is not a result." in output.splitlines()[-1], code == 2, output)
         # One start each: numbers, and nobody is faster.
         output, lines = self.linux_order("--quick")
         self.assertEqual(self.began, ["llama.cpp", "litert-lm", "llama.cpp"])

@@ -212,7 +212,7 @@ count, that start does not count, and its round runs once more at the end, with 
 start, no engine is called faster, the command exits with 2, and its last line names the engine and the task.
 
 What this cannot see: an engine that something else slowed down in every one of its starts, without using much of the
-processor, looks the same as a slower engine. An engine that reports its speeds a little too high looks like a faster one.
+processor, looks the same as a slower engine. An engine that reports its speeds up to a tenth too high looks like a faster one.
 When a result surprises you, run the command again at another time.
 
 Two words change this:
@@ -222,8 +222,10 @@ Two words change this:
   result: the machine was busy`, no engine is called faster, and the command exits with 2.
 
 A start in which the engine ended early is treated in the same way. So is one whose speeds do not fit the time its runs
-took: the computer stood still, or the engine reads its clock wrongly. An engine that reports both of its speeds twice too
-high is refused. A wrong speed of the prompt alone can stay unseen when the model reads the prompt in a fraction of a second.
+took: the computer stood still, or the engine reads its clock wrongly. In the benchmark the times for the prompt and the answer
+have to add up to the time of the run, to a tenth of each and 0.02 seconds. Where they do not in half of the runs, that speed is
+no result: it stands in the table, it is in no order, and the command exits with 2. A wrong speed of the prompt alone can stay
+unseen when the model reads the prompt in a fraction of a second.
 The comparison ends when LiteRT-LM's CPU library, XNNPACK or YNNPACK, left more than half of the model's operations to slow
 code. The report says how many operations the library took.
 

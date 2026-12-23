@@ -936,20 +936,23 @@ CLOCKS_APART = 1.1  # times: the reply speed by the engine's clock and by the wa
 
 @functools.cache
 def _second_clock(task, records):
-    """The engine's own speeds beside the clock of the test app (Mac, iPhone), for the runs behind a number: (the metrics whose number does not
-    fit it, (prompt tokens, s until the first text) or None). A benchmark's record has the time of the whole call: prompt and reply take that
-    time, to a tenth of the one asked about. A text task's has the time to the first text: that is the prompt and what the first words take
+    """The engine's own speeds beside the clock of the program around it, for the runs behind a number: (the metrics whose number does not
+    fit it, (prompt tokens, s until the first text) or None). A benchmark's record has the time of the whole call (the test app on a Mac and an
+    iPhone: wallSeconds; ./bench compare on Linux and Windows: conditions.runSeconds): prompt and reply take that time, to a tenth of the one
+    asked about. A text task's has the time to the first text: that is the prompt and what the first words take
     (prompt_clock.latest_first_text), never the prompt once more besides. The older program's LiteRT-LM call also made its engine, so nothing can be read from its time. No second clock in the record
     = nothing is said."""
     unfit, first = collections.defaultdict(list), []
-    for m, runtime in ((d.get("metrics") or {}, d.get("runtime") or "") for d in _records({"records": records})):
+    for m, runtime, timed in ((d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds"))
+                              for d in _records({"records": records})):
         counts = [m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond")]
         if not all(counts) or counts[0] < prompt_clock.FEWEST_TOKENS:
             continue
         prompt, reply = counts[0] / counts[1], counts[2] / counts[3]
         if task.startswith(PROTOCOL_TASK_PREFIX):
-            if m.get("wallSeconds") and not (runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")):
-                rest = abs(m["wallSeconds"] - prompt - reply)
+            older = runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")
+            if whole := timed or not older and m.get("wallSeconds"):
+                rest = abs(whole - prompt - reply)
                 for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
                     unfit[metric].append(rest > own / 10 + prompt_clock.CLOCK_ROOM)
         elif m.get("promptTokensPerSecondWallClock"):
