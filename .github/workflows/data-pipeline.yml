@@ -97,6 +97,9 @@ jobs:
       - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newer_files.py
+      - name: "rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)"
+        if: ${{ !cancelled() }}
+        run: python scripts/held_rows_selftest.py
       # end of the tests
 
   summary-fresh:
@@ -375,9 +378,6 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: "rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)"
-        if: ${{ !cancelled() }}
-        run: python scripts/held_rows_selftest.py
       - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_bench_setup.py
