@@ -48,6 +48,7 @@ def side_of(record, label=None, engine=None):
             "ynnpack": ynnpack, "engine": tag, "modelId": record["model"]["id"], "repo": record["model"].get("hfRepoId"), "file": raw_file(record),
             "modelSha256": record["model"].get("sha256"), "modelBytes": record["model"].get("bytes"), "task": record["task"],
             "context": context if isinstance(context, int) else None,
+            "cores": record.get("conditions", {}).get("cpuAffinity"),
             "promptTokens": record.get("metrics", {}).get("promptTokenCount"),
             "generatedTokens": record.get("metrics", {}).get("generatedTokenCount")}
 

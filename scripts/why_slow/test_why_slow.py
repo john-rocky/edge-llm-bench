@@ -635,6 +635,11 @@ class Launches(unittest.TestCase):
         self.assertEqual(sides[0]["label"], "litert-lm-gpu v0.21.0-pregpu")
         self.assertEqual([s["engine"] for s in legs_mod.sides_for(record(), ["v0.20.2"], [], pins)][1], "v0.20.2")
 
+    def test_a_side_knows_the_cores_of_its_row(self):
+        rec = record()
+        rec["conditions"]["cpuAffinity"] = "taskset 7c"
+        self.assertEqual(self.sides(rec=rec)[0]["cores"], "taskset 7c")
+
     def test_a_version_beside(self):
         a, b = self.sides("v0.20.2")
         self.assertEqual((a["engine"], b["engine"]), ("v0.21.0", "v0.20.2"))
@@ -1091,6 +1096,20 @@ class OnThePhone(unittest.TestCase):
         names = [f"f{n}" for n in range(40)]
         table = {"groups": [{"words": "w", "ms": 40.0, "items": [{"name": n, "ms": 1.0} for n in names]}]}
         self.assertEqual([r["name"] for r in report.differences(table, {"groups": []}, "items")], sorted(names))
+
+    def test_a_row_beside_that_ran_on_other_cores_is_named(self):
+        self.run_all("v0.20.2")
+        row, sides, launches, unit = report.load(self.out)
+
+        def notes(own, here="f0"):
+            for leg in launches:
+                leg["mask"] = here
+            return " ".join(report.analyse(row, [sides[0], dict(sides[1], cores=own)], launches, unit)["notes"])
+        self.assertIn("v0.20.2: its own row was measured on the cores 7c, and it ran on the cores f0 here, as the first row did.", notes("taskset 7c"))
+        self.assertIn("its own row was measured without a core mask, and it ran on the cores f0 here", notes("none"))
+        self.assertIn("its own row was measured on the cores 7c, and it ran without a core mask here", notes("taskset 7c", "none"))
+        for own, here in (("taskset f0", "f0"), ("none", "none"), (None, "f0")):
+            self.assertNotIn("its own row", notes(own, here))
 
     def test_what_the_stored_row_counts_is_said(self):
         self.run_all()

@@ -385,6 +385,11 @@ def analyse(row, sides, launches, unit):
         for kind in ("control", "timers", "functions"):
             side["speeds"][kind] = typical([leg["speeds"] for leg in mine if leg["kind"] == kind])
         control = side["speeds"]["control"]
+        here, own = mine[0].get("mask") if mine else None, (side.get("cores") or "").removeprefix("taskset ")
+        if here and own and here != own:       # one page, one set of cores: the first row's
+            says = {"none": "without a core mask"}
+            notes.append(f"{side['label']}: its own row was measured {says.get(own, 'on the cores ' + own)}, and it ran {says.get(here, 'on the cores ' + here)} here, "
+                         "as the first row did.")
         for leg in mine:
             if leg.get("why"):
                 notes.append(f"{side['label']}: the launch {leg['name']} has no result: {leg['why']}.")
