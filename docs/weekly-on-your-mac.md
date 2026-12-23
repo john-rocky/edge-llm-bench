@@ -72,10 +72,6 @@ model is added to this repository ([docs/model-list.md](model-list.md)). A job h
 
 Each is one warm-up run and three counted runs, and the runtimes take turns.
 
-The page puts two runtimes in order only where both were timed in the same state. In task 1 the Mac program of
-19 December 2026 (LiteRT-LM v0.21.0) loads the model again for every run of LiteRT-LM, and the other runtimes keep it
-loaded. So the page shows the numbers of task 1 and gives no order between LiteRT-LM and the others.
-
 Your Mac starts at the top and leaves out what does not fit:
 
 - **Memory.** A runtime may hold at most three quarters of the Mac's memory, by what it held in our records. Without a
