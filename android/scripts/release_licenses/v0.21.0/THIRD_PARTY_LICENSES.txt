@@ -20083,7 +20083,7 @@ Files: tools/android/webgpu/*
 ----- END FILE -----
 
 ===== COMPONENT: gloop =====
-Source: Google's library; no public repository of its own was found
+Source: named in LiteRT-LM v0.21.0's own distribution notices (see the note)
 Licence: Apache-2.0
 In: libwebgpu_dawn.so
 Note: The licence is the one LiteRT-LM v0.21.0's own distribution notices give for gloop.
