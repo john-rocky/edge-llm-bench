@@ -943,6 +943,8 @@ class Tree:
             own = self.temp / f"tmp-{number}{name}{f'-{i}' if i else ''}"
             own.mkdir()
             began, used = time.monotonic(), []
+            if self.name:
+                print(f"{self.name}: at work: {title(step)}", flush=True)
             status, output = run_step(step, cwd, dict(env, TMPDIR=str(own)), limits, used)
             took = round(time.monotonic() - began), used[0]
             self.took[number] = max(self.took.get(number, took), took)

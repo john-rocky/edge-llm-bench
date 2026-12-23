@@ -1891,6 +1891,43 @@ def wish(w):
 
 
 @case()
+def long_checks(w):
+    """checks that take longer than one tick go on there, named, and the next tick has their end; a drop does not wait behind them"""
+    import version_trigger as vt
+    assert rr.HOST_LIMIT_S > vt.STEP_TIMEOUT * (3 * (1 + vt.AGAIN) + 1)         # one step that hangs in every tree
+    text = w.on_main(rr.WORKFLOW)
+    here = text.index("      - ", text.index("    steps:\n"))
+    w.push({rr.WORKFLOW: text[:here] + f"      - run: |\n          : it waits\n          for i in $(seq 3000); do [ ! -e {w.temp}/go ] || exit 0; sleep 0.2; done; exit 1\n" + text[here:]})
+    w.switch(beside_auto=True)
+    os.environ.update(w.env)
+    with mock.patch.object(rr, "TICK_S", 1):
+        for _ in range(100):
+            assert rr.main(["--root", str(w.top), "tick"]) == 0
+            if "at work: base: : it waits" in w.state["next"]:
+                break
+    assert "the checks go on on this computer, at work: base: : it waits" in w.state["next"] and w.state["person"] is None and not w.state.get("stop"), w.state
+    with mock.patch.object(rr, "HOST_LIMIT_S", 0):
+        assert rr.main(["--root", str(w.top), "tick"]) == 1
+    assert "no end of the preparation on this computer after 0 h, at work: base: : it waits" in w.ledger()[-1]["reason"]
+    # a drop that is typed while the tick waits ends the wait, not the checks
+    look = rr.Here.look
+
+    def typed(self, run):
+        if not (w.folder / rr.WISH).exists():
+            put(w.folder, rr.WISH, dict(why="it answers nonsense", platform=None))
+        return look(self, run)
+    with mock.patch.object(rr, "TICK_S", 60), mock.patch.object(rr.Here, "look", typed):
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    said = w.ledger()[-1]["reason"]
+    assert "the preparation goes on on this computer; first a person takes a release out" in said and "a person took it out" in said, said
+    assert w.state["closed"] == "taken out: it answers nonsense" and w.runs() == 1 and "END" not in os.listdir(next((w.temp / "here/runs").iterdir()))
+    w.road("retry", NAME)
+    (w.temp / "go").write_text("")
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
 def damaged(w):
     """a preparation that was cut short, or that came back damaged, is started again and never used"""
     os.environ.update(w.env)

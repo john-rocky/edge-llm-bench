@@ -65,6 +65,7 @@ pushed, in this computer's time).
 Exit codes: 0 every release is as far as it can go by itself; 1 something new is held (the line says what); 2 usage.
 """
 import argparse
+from collections import Counter
 import datetime
 import fcntl
 import hashlib
@@ -109,7 +110,8 @@ A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
 NIGHTS = 2                      # a phone's first nights that decide about the lines
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
-HOST_LIMIT_S = 3 * 3600         # one preparation there, its wait for another one included
+TICK_S = 3 * 3600               # one tick waits this long for a preparation; it goes on there, and the next tick finds it
+HOST_LIMIT_S = 12 * 3600        # one preparation there: a step that hangs takes its time limit in each of three trees, and again
 START_LIMIT_S = 3600            # a host that is kept quiet, or a timing run here, is waited for this long
 BEFORE_EVENING = datetime.timedelta(minutes=5)      # a push has this long to be on main before the evening step reads it
 AFTER_FIRING = datetime.timedelta(minutes=15)       # and a phone's last firing of the night this long to have taken its lists
@@ -190,15 +192,24 @@ def prepare_there(folder):
     said = []
 
     def sh(*cmd, cwd=None, ok=(0,), wanted=None):
-        p = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                           errors="replace")
-        print(f"$ {' '.join(map(str, cmd))[:300]}\n{p.stdout}[rc {p.returncode}]", flush=True)
-        said.append(p.stdout)
+        print(f"$ {' '.join(map(str, cmd))[:300]}", flush=True)
+        lines = []
+        with subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              errors="replace") as p:
+            try:
+                for line in p.stdout:           # into the log as it comes: at_work reads it there
+                    print(line, end="", flush=True)
+                    lines.append(line)
+            except BaseException:
+                p.kill()
+                raise
+        print(f"[rc {p.returncode}]", flush=True)
+        said.append("".join(lines))
         if p.returncode not in ok or (wanted and p.returncode not in (0, NOTHING_TO_RUN) and not os.path.exists(wanted)):
-            last = next((ln for ln in reversed(p.stdout.splitlines()) if ln.strip()), "")
+            last = next((ln for ln in reversed(said[-1].splitlines()) if ln.strip()), "")
             what = " ".join(os.path.basename(str(c)) for c in cmd if c != "-B")
             raise Held(f"{what[:60]}: exit {p.returncode}: {last[:160]}")
-        return p.stdout
+        return said[-1]
 
     sh.said = said
     work = os.path.join(folder, "work")
@@ -424,6 +435,12 @@ class There(Here):
 
 
 # ---------------------------------------------------------------- what the lines beside may change
+
+def at_work(text):
+    """The checks that a preparation's log has begun and not ended, each with its tree: "beside: the lists are valid"."""
+    begun, ended = (re.findall(form, text, re.M) for form in (r"^(\w+): at work: (.+)$", r"^(\w+): \S+ in \d+ s: (.+)$"))
+    return [f"{tree}: {step}" for tree, step in (Counter(begun) - Counter(ended)).elements()]
+
 
 def by_chance(checks):
     """(the failed steps of CHECKS that were red by chance, how many failed otherwise). By chance: green on main and not red every time
@@ -878,7 +895,9 @@ class Road:
                     raise Held(f"nothing was prepared: {place.words}: {why}")
                 time.sleep(float(os.environ.get("BENCH_ROAD_POLL_S", 60)))
                 found = place.look(run)
-        limit = time.monotonic() + HOST_LIMIT_S
+        if (rel.state.get("run") or {}).get("name") != run:
+            rel.save(run=dict(name=run, since=time.time()))
+        limit = time.monotonic() + TICK_S
         while True:
             found = place.look(run)
             if isinstance(found, dict):
@@ -886,8 +905,16 @@ class Road:
             if found == "gone":
                 place.forget(run)
                 raise Held(f"the preparation on {place.words} was cut short")
-            if time.monotonic() > limit:        # left running: the next tick finds it, or its end, there
-                raise Held(f"no end of the preparation on {place.words} after {HOST_LIMIT_S // 3600} h")
+            # left running each time: the next tick finds it, or its end, there
+            if any(os.path.exists(os.path.join(r.folder, WISH)) for r in self.releases()):
+                raise Waits(f"the preparation goes on on {place.words}; first a person takes a release out")
+            late = time.time() - rel.state["run"]["since"] > HOST_LIMIT_S
+            if late or time.monotonic() > limit:
+                steps = at_work(place.log(run))
+                words = f": {', '.join(steps[:3])}" if steps else ""
+                if late:
+                    raise Held(f"no end of the preparation on {place.words} after {HOST_LIMIT_S // 3600} h, at work{words}")
+                raise Waits(f"the checks go on on {place.words}, at work{words}; looked at again at the next tick")
             time.sleep(float(os.environ.get("BENCH_ROAD_POLL_S", 60)))
         if found["rc"] != 0:
             kept = os.path.join(rel.folder, "preparation.log")      # its last line is cut short in the ledger, and the next try starts afresh
