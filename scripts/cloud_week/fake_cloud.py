@@ -188,6 +188,8 @@ class Fake:
             (library.parent / "libggml-cpu-one.so").write_text(f"{cpu}\n")
         entry = {"llama_cli_sha256": sha["llama-cli"], "llama_bench_sha256": sha["llama-bench"],
                  "so_files": {"libllama.so": hashlib.sha256(library.read_bytes()).hexdigest()}}
+        if gpu:     # what the release's own start script passes, as the fetch script writes it
+            entry["script_settings"] = {"threads": 6, "GGML_HEXAGON_OPPOLL": None}
         if pinned:
             self.pins["llama.cpp"][build] = entry
         else:
