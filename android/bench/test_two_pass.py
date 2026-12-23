@@ -307,7 +307,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(cell.second_pass_rest("litert-lm", "cpu", "v0.21.0"), 120)
         npu, _, sampler, _ = cell.engine_command("litert-lm", "npu", "/m/x.litertlm", "short-chat", "/p/x.txt", 128, None, None,
                                                  engine_dir="/e/x", engine_build="v0.21.0-npu", two_pass=True)
-        self.assertTrue(npu.endswith(" --num_iterations=2"))
+        self.assertTrue(npu.endswith(" --num_iterations=2 --speculative_decoding=off"))
         self.assertNotIn("--max_num_tokens", npu)  # an AOT bundle's context is fixed
         self.assertEqual(sampler, "engine-default")
 
@@ -511,7 +511,7 @@ class Records(unittest.TestCase):
     def test_the_form_before_is_one_pass_of_llama_cli(self):
         with patch.object(cell, "TWO_PASS", False):
             old = cell.engine_command("llama.cpp", None, "/m/x.gguf", "short-chat", "/p/x.txt", 128, None, None)
-            self.assertEqual(old, ("./llama-cli -m /m/x.gguf -t 4 -c 4096 -f /p/x.txt -n 128 --temp 0 --top-p 1 -st",
+            self.assertEqual(old, ("./llama-cli -m /m/x.gguf -t 4 -c 4096 -f /p/x.txt -n 128 --temp 0 --top-p 1 -st --spec-type none",
                                    "llama-cli", "greedy", 4096))
             self.assertEqual(campaign.records_per_launch({"runtime": "llama.cpp", "task": "short-chat", "opts": {}}), 1)
 
