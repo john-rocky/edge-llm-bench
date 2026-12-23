@@ -41,6 +41,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+import gpu_memory  # noqa: E402
 import parsers  # noqa: E402
 import run_cell  # noqa: E402
 import scrub  # noqa: E402
@@ -659,6 +660,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            "ddpSessionDir": meta["ddpSessionDir"], "wrapper": WRAPPER_REL,
                            "wrapperSha256": job["wrapper"]["sha256"]},
         }
+        gpu_memory.not_read(rec, job["backend"], "ddp_cell.sh's sampler does not read it")
         if et:
             rec["model"].update(et_fields["model"], **({"sha256": model_sha} if model_sha else {}))
             rec["conditions"].update(et_fields["conditions"], warm=False)
@@ -715,7 +717,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             if paired:
                 row["metrics"] = {k: v for k, v in metrics.items() if k in (
                     "harnessStamp", "initialThermalState", "finalThermalState",
-                    "memoryMedianResidentMB", "memoryPeakResidentMB", "firstEver")}
+                    "memoryMedianResidentMB", "memoryPeakResidentMB", *gpu_memory.METRICS, "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
                 if iteration > 1 and not meta.get("turnsLabel"):     # there, the whole launch does not count

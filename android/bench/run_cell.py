@@ -117,6 +117,7 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from device_probe import NO_ADB, adb, battery, device_info, screen_conditions, thermal_status  # noqa: E402
 import endurance_cell  # noqa: E402
+import gpu_memory  # noqa: E402  (a GPU launch's own GPU memory)
 import parsers  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -1918,6 +1919,7 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
         timeout_prefix = f"timeout -k 2 {max(1, int(min(timeout, remaining - 8)))} "
         timeout = min(timeout, max(1, remaining - 2))
     shell = sampler_shell(cmd, binname, output_file, env, taskset_prefix, timeout_prefix, sockets)
+    shell = gpu_memory.with_reads(shell)
     if STRICT_SMOKE:
         shell = "set -C; " + shell  # refuse even an accidental output-path collision
     try:
@@ -2456,6 +2458,7 @@ def main():
 
     os.makedirs(args.out, exist_ok=True)
     dev = device_info(args.serial)
+    gpu_memory.start(args.backend)
     ok = 0
     for i in range(1, args.runs + 1):
         if i > 1 and args.cooldown:
@@ -2734,6 +2737,7 @@ def main():
                                                     else ""),
                            "modelShaSource": model_sha_source},
         }
+        gpu_memory.into_record(rec, console)
         if et:
             rec["model"].update(et_fields["model"])
             rec["conditions"].update(et_fields["conditions"], warm=False)
@@ -2862,7 +2866,7 @@ def main():
                 # Do not let iteration 1's token counters fill a missing run 2.
                 row["metrics"] = {k: v for k, v in metrics.items() if k in (
                     "harnessStamp", "initialThermalState", "finalThermalState",
-                    "memoryMedianResidentMB", "memoryPeakResidentMB", "firstEver")}
+                    "memoryMedianResidentMB", "memoryPeakResidentMB", *gpu_memory.METRICS, "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
                 if iteration > 1:

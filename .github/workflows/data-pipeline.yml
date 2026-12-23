@@ -228,6 +228,9 @@ jobs:
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         if: ${{ !cancelled() }}
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
+      - name: the GPU memory of an Android GPU run (stand-in phone tools)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_gpu_memory.py
       # end of the tests
 
   weekly-job-selftest:

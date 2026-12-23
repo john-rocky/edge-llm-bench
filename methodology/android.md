@@ -110,6 +110,37 @@ runner's command, read from `/proc/<pid>/status`, `smaps_rollup`, `smaps` and
 So a GPU row's resident figure is not the engine's whole memory on either
 phone, and the part it leaves out differs by GPU.
 
+Since 2026-12-23 a GPU launch's record has the GPU memory in fields of its own
+(`android/bench/gpu_memory.py`). `memoryPeakGpuMB` is the largest read,
+`memoryGpuNotInResidentMB` the part of it that VmRSS does not hold: the resident
+peak plus that part counts no page twice. The two are not read at the same
+moment, so the sum is close to the engine's peak, not exactly it.
+`conditions.gpuMemory` names the counter, or says why there is no number. Older
+records have none and get none.
+
+| GPU driver | counter | what it includes | of it in VmRSS |
+|---|---|---|---|
+| Mali (Pixel 8a) | `dumpsys gpu --gpumem`, the process's line | the driver's allocations and the imported dma-bufs | all but the dma-bufs |
+| PowerVR (Pixel 11 Pro) | the same | the same | taken as nothing: VmHWM peaked at 1,069,664 kB in a process that held 5,775,868 kB on the GPU (2026-12-05) |
+| Adreno (Galaxy S26) | size of the `kgsl-3d0` mappings in `/proc/<pid>/smaps`, plus the process's dma-bufs | OpenCL and Vulkan memory: each 256 MiB allocation above showed as 256 MiB of mappings | the pages the CPU wrote (the mappings' `Rss`) |
+
+- `dumpsys gpu --gpumem` prints what the driver reports through the kernel's
+  `gpu_mem_total` tracepoint. Read at the same moment, it equals the EGL mtrack
+  and GL mtrack lines of `dumpsys meminfo` together: 1,761,710,080 bytes and
+  1,720,420 kB on the Pixel 8a (2026-11-09), 5,914,488,832 bytes and
+  5,775,868 kB on the Pixel 11 Pro (2026-12-05). Qualcomm's driver reports only
+  the whole phone there.
+- The files that would give a process's figure directly
+  (`/sys/class/kgsl/kgsl/proc/<pid>/`) are closed to the adb shell on the
+  Galaxy S26. `/sys/class/kgsl/kgsl/page_alloc` and Mali's `total_gpu_mem` are
+  open and count the whole phone.
+- A read is made when the process's VmSize has moved by 4 MB since the last one,
+  and once more on the next quiet look, inside the 0.5 s sampler loop that reads
+  VmRSS: during the load, and as a rule once after it. `BENCH_GPU_MEMORY=0`
+  leaves the reads out.
+- A launch with two iterations gives both records the launch's figures.
+- The cloud lab route (`android/ddp`) does not read it yet; its GPU records say so.
+
 ## Conditions pinned per run
 
 - The CPU mask of the phone, in `conditions.cpuAffinity`: `taskset f0` on the Pixel 8a, `taskset 7c` on the Pixel 11 Pro,
