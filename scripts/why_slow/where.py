@@ -32,12 +32,15 @@ def line_of(record, path, keys=()):
     return None
 
 
+def devices(record):
+    """{name: entry} of this very device in the schedule. A line of a list leaves a device out by that name (exclude-on=)."""
+    return {key: dev for key, dev in dash.load_schedule(SCHEDULE).get("devices", {}).items() if dev.get("identifier") == record["device"]["modelIdentifier"]}
+
+
 def scheduled(record):
     """["matrices/<file>:<line>, ..."]: the lists the schedule runs on this very device."""
     out = []
-    for key, dev in dash.load_schedule(SCHEDULE).get("devices", {}).items():
-        if dev.get("identifier") != record["device"]["modelIdentifier"]:
-            continue
+    for key, dev in devices(record).items():
         parts = [(part, kind) for kind in ("split", "parts", "extra_cells", "monthly") for part in dev.get(kind) or [] if isinstance(part, dict)]
         for part, kind in parts + ([(dev, "")] if dev.get("cells") else []):
             line = line_of(record, os.path.join(os.path.dirname(MATRICES), part["cells"]), {key}) if part.get("cells") else None
@@ -47,10 +50,10 @@ def scheduled(record):
 
 
 def by_hand(record):
-    """["matrices/<file>:<line>"]: the other lists that hold the row, the ones of the followed models first."""
-    found = []
+    """["matrices/<file>:<line>"]: the other lists that hold the row for this device, the ones of the followed models first."""
+    found, names = [], set(devices(record))
     for path in sorted(glob.glob(os.path.join(MATRICES, "*.cells")), key=lambda p: ("onchange" not in p and "weekly" not in p, p)):
-        line = line_of(record, path)
+        line = line_of(record, path, names)
         if line:
             found.append(f"matrices/{os.path.basename(path)}:{line}")
     return found
@@ -103,7 +106,7 @@ def steps(record, stored):
                        one_line(lists[0], platform))]
     if hand:
         return out + [("Nothing measures it again by itself. Now:", one_line(hand[0], platform))]
-    return out + [("Nothing measures it again by itself: no list in matrices/ has this row.", "")]
+    return out + [("Nothing measures it again by itself: no list in matrices/ has this row for this device.", "")]
 
 
 def lines(record, stored):

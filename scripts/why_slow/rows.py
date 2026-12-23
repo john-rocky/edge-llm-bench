@@ -100,9 +100,9 @@ def model_file(text, runtime):
 
 def with_file(first, path):
     """The side that runs the row's own command with another model file. Both sides say in their label which file is theirs."""
-    other = copy.deepcopy(first)
-    first["label"] += " with the row's file"
-    other.update(label=other["label"].removesuffix(" with the row's file") + f" with {os.path.basename(path)}", file=os.path.basename(path),
+    other, plain, own = copy.deepcopy(first), first["label"].removesuffix(" with the row's file"), " with the row's file"
+    first["label"] = plain + own
+    other.update(label=f"{plain} with {os.path.basename(path)}", file=os.path.basename(path),
                  modelPath=path, modelSha256=None, modelBytes=None, repo=None)
     return other
 

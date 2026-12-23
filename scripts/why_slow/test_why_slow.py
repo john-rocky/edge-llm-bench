@@ -654,10 +654,19 @@ class WhereTheRowStands(unittest.TestCase):
         self.assertEqual(self.said()[1], f"Nothing measures it again by itself. Now: echo {shlex.quote(self.line)} > /tmp/row.cells && "
                                          "./bench matrix /tmp/row.cells --platform android")
 
+    def test_a_list_that_leaves_this_phone_out(self):
+        """By the schedule's name of the phone: `bench matrix` would measure nothing there."""
+        key = next(iter(self.where.devices(record())))
+        self.put("onchange-a.cells", f"{self.line} exclude-on={key}:too-big")
+        self.assertIn("no list in matrices/ has this row for this device", self.said()[1])
+        self.put("onchange-b.cells", self.line)
+        self.assertIn("Now: echo ", self.said()[1])
+        self.assertNotIn("exclude-on", self.said()[1])
+
     def test_no_list_and_no_table(self):
         self.put("t.cells", "not a line of a list")
         self.assertEqual(self.said(campaign=""), ["This run is in no table of this repository.",
-                                                     "Nothing measures it again by itself: no list in matrices/ has this row."])
+                                                     "Nothing measures it again by itself: no list in matrices/ has this row for this device."])
 
     def test_a_new_file_beside_this_one(self):
         source = "results/raw/c/app-path-android/x.json"
@@ -758,7 +767,8 @@ class FromAComparison(unittest.TestCase):
         self.assertNotIn("bench profile", screen + case.cli("--report", str(folder))[1])
         rc, said = self.profile(str(folder))
         self.assertEqual(rc, 2)
-        self.assertIn("behind nowhere. One of these profiles a row of it:\n  ./bench profile ", said)
+        self.assertIn("names no place where LiteRT-LM is behind: either it is not, or the report gives no order. One of these profiles a row of it:\n"
+                      "  ./bench profile ", said)
         rc, said = self.profile(*shlex.split(said.splitlines()[-1])[2:])
         self.assertEqual((rc, said.count("The row: ")), (0, 1), said)
 
@@ -766,6 +776,16 @@ class FromAComparison(unittest.TestCase):
         """A number that may not be called the worse one leads nowhere: here the starts overlap."""
         case, folder, _ = self.linux(llama=(4, 1, 4))
         self.assertNotIn("bench profile", case.cli("--report", str(folder))[1])
+
+    def test_a_report_without_an_order_is_not_called_ahead(self):
+        """llama.cpp's number is twice as high here, but one start gives no order."""
+        case, folder, _ = self.linux(llama=(4, 4, 4))
+        plan = json.loads((folder / "compare.json").read_text())
+        (folder / "compare.json").write_text(json.dumps(dict(plan, starts=1)))
+        self.assertNotIn("bench profile", case.cli("--report", str(folder))[1])
+        rc, said = self.profile(str(folder))
+        self.assertEqual(rc, 2)
+        self.assertIn("either it is not, or the report gives no order.", said)
 
     def test_a_phone(self):
         case = self.case(1)
@@ -793,9 +813,12 @@ class FromAComparison(unittest.TestCase):
         folder = case.phone_records()
         far, near, rival = (profile_next.Behind(times, "android", "long-context-1024-gen256", "decode_tps", ours, theirs, f"{times:.2f}") for times, ours, theirs in (
             (3.0, "litert-lm-npu", "llama.cpp"), (2.0, "litert-lm-cpu", "llama.cpp"), (4.0, "litert-lm-gpu", "llama.cpp-gpu")))
-        self.assertIn("2.00 times", profile_next.place(folder, [far, near])[0])
+        self.assertEqual([profile_next.place(folder, places)[0] for places in ([far, near], [near])], [
+            f"LiteRT-LM is {word}behind at writing the answer in long-context-1024-gen256: the number of llama.cpp is 2.00 times as high." for word in ("", "furthest ")])
         self.assertEqual(profile_next.place(folder, [rival])[2], [])       # profile runs llama.cpp on a phone's CPU only
         self.assertIsNone(profile_next.place(folder, [far]))
+        with unittest.mock.patch("compare.report_campaign", lambda directory: profile_next._heard.append(far)):
+            self.assertIn("where this comparison's report has LiteRT-LM behind, `profile` cannot run its row. One of these", self.profile(str(folder))[1])
 
     def test_an_iphone_has_no_line(self):
         case = self.case(1)
@@ -831,6 +854,10 @@ class ANewModelFile(unittest.TestCase):
         self.assertEqual([s["label"] for s in sides], ["litert-lm-cpu v0.21.0 with the row's file", "litert-lm-cpu v0.21.0 with new.litertlm"])
         self.assertEqual({k for k in sides[0] if sides[0][k] != sides[1].get(k)}, {"label", "key", "file", "modelSha256", "modelBytes", "repo"})
         self.assertEqual(phone.own_model(sides[1], "/not/this"), self.file)
+        more = os.path.join(self.tmp, "newer.litertlm")
+        OnThePhone.write(more, "still other weights")
+        self.assertEqual([s["label"] for s in legs_mod.sides_for(rec, [self.file, more], [], {})],
+                         [f"litert-lm-cpu v0.21.0 with {file}" for file in ("the row's file", "new.litertlm", "newer.litertlm")])
 
     def test_two_files_of_one_name(self):
         """The repaired file often has the old one's name: on the phone they lie apart, and both are pushed."""

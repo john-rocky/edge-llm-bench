@@ -62,12 +62,14 @@ def _records(directory):
 
 
 def place(directory, behind):
-    """(what is slow, its record file, [the runtime to put beside it]) of the furthest one that `profile` can run, or None."""
+    """(what is slow, its record file, [the runtime to put beside it]) of the furthest one that `profile` can run, or None. behind: as
+    listening() leaves it, the furthest first."""
     rows, newest = _why_slow("rows"), {(record.get("runtime"), record.get("task")): path for path, record in _records(directory)}
     for b in behind:
         record = rows.can_run(b.platform, b.ours) and newest.get((b.ours, b.task))
         if record:
-            return (f"LiteRT-LM is furthest behind at {DOING[b.metric]} in {b.task}: the number of {b.theirs} is {b.said} times as high.",
+            furthest = "furthest " if b is behind[0] else ""
+            return (f"LiteRT-LM is {furthest}behind at {DOING[b.metric]} in {b.task}: the number of {b.theirs} is {b.said} times as high.",
                     record, [b.theirs] if rows.can_run(b.platform, b.theirs) else [])
     return None
 
@@ -113,5 +115,7 @@ def row_in(folder):
     if not own:
         raise rows.CannotProfile(f"the comparison in {folder} has no row of LiteRT-LM that `profile` can run: it runs rows of an Android phone and of "
                                  "a Linux computer")
-    raise rows.CannotProfile("this comparison's report has LiteRT-LM behind nowhere. One of these profiles a row of it:\n"
+    why = ("where this comparison's report has LiteRT-LM behind, `profile` cannot run its row." if behind else
+           "this comparison's report names no place where LiteRT-LM is behind: either it is not, or the report gives no order.")
+    raise rows.CannotProfile(f"{why} One of these profiles a row of it:\n"
                              + "\n".join(f"  {rows.command(path)}" for path in own.values()))
