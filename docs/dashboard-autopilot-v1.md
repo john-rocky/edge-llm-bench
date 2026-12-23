@@ -40,15 +40,19 @@ dashboard_job.py main()
 dashboard_post.py main()                       one at a time (logs/dashboard-job/.post.lock)
   scrub()           /Users/<name> ... -> USER, this host's device ids -> <serial> / <device-id>,
                     in the dirs' text files
-  check()           scripts/session_check.py <dirs> --json   -- any dir not PASS -->
+  check()           scripts/session_check.py <dirs> --json, on main's allow-list (fetched before), on the checkout
+                    the sitting was measured from
+                                                             -- any dir not PASS -->
                                                   REVIEW.md in each dir, ledger line, exit 1
+                    (held_rows on and the findings about rows only: those rows stay back, §13)
                     (it writes text_screen.json in a dir with Mac / iPhone text cells, §12;
                     --dry-run: --no-text-screen)
-  git_busy()        MERGE_HEAD / rebase-merge / rebase-apply / CHERRY_PICK_HEAD / REVERT_HEAD,
-                    detached HEAD                               -- busy --> held, exit 1
   fast_forward()    push_bench on, on main: fetch; main only behind origin/main, no sitting or
                     campaign driver running from the checkout -> git merge --ff-only (the disk
                     results/summary set aside for it); else nothing moves (§2); the ledger note
+                    (it moved and the check had found something: once more, the one that finds less counts, §13)
+  git_busy()        MERGE_HEAD / rebase-merge / rebase-apply / CHERRY_PICK_HEAD / REVERT_HEAD,
+                    detached HEAD                               -- busy --> held, exit 1
   build_tree()      temp index = HEAD + the dirs -> exported tree -> its build_summary.py
                     -> results/summary into the temp index
   commit_message()  one line, generated; REFUSED_WORDS checked, then STANDING_WORDS ('%', vs,
@@ -88,7 +92,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 - **One sitting, one commit.** A post commits the campaign dirs of one sitting (its anchor phase,
   its payloads, its extra files) and `results/summary`, nothing else, in one commit; at most one
   page commit follows. A dir is never committed in pieces.
-- **Every dir PASS, or nothing.** The default takes a sitting whole: `session_check.py`'s pair
+- **Every dir PASS, or nothing** (with `held_rows` on, and for a release beside the pinned one always: nothing of the rows a finding names, §13). The default takes a sitting whole: `session_check.py`'s pair
   rules hold an anchor phase whose payload is neither committed nor given (`pair-incomplete`)
   and a dir whose admission reference is neither (`reference-uncommitted`). HOLD or FAIL in any
   dir = no commit for any of them.
@@ -221,7 +225,12 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   commit between is one this step made, one the ledger records, or a member of a recognized linear
   chain of results-only post commits (a shared checkout's `main` can hold a commit that is not
   pushed). Other commits hold the push and are named in the ledger.
-- **`main` is fast-forwarded to `origin/main` before the commit** (since 2026-11-07). Another
+- **`main` is fast-forwarded to `origin/main` before the commit** (since 2026-11-07) **and after the check.** A sitting is
+  checked on the checkout it was measured from, by the pins and the lists it had. `origin main` is fetched before that, and
+  its allow-list counts from its push on (`main_allow_list`, since 2026-12-23). When the check finds something and the
+  checkout did move, it runs once more on the new commit, where a build that is newer on the phone than in the checkout has
+  its pin, and the check with fewer findings counts (with as many, the first). That lets no wrong build through: one that
+  neither commit pins is found on both, and one whose pin moved between the run and the post is found on one of them only. Another
   checkout's push moves `origin/main` while a sitting runs (two commits from another machine at
   05:40 on 2026-11-07), and a commit on the checkout's older `main` is then no fast-forward of
   `origin/main`: the 08:07 push was refused and a person merged it. So with `push_bench` on and the
@@ -298,7 +307,7 @@ job, the page job and `./bench autopilot`.
 `ops/autopilot/switch.json` is committed, with everything off that leaves the machine or costs money:
 
 ```json
-{"push_bench": false, "push_page": false, "publish": false, "ddp_weekly": false, "ddp_max_sessions": 0}
+{"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0}
 ```
 
 So a fresh clone measures, checks and commits, and its results stay in that clone.
@@ -318,6 +327,7 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `push_bench` | `main` fast-forwarded to `origin/main` before the commit when it is only behind (§2), then `git push origin <bench commit>:main` under the rule above | ledger: `would push bench <origin/main>..<commit> (<n> commits[, <k> not made by this step])`; no fast-forward |
 | `push_page` | `git -C <page repo> push origin <page commit>:main`, subject to bench ancestry and page history checks (§2) | ledger: `would push page <origin/main>..<commit> (…)` |
 | `publish` | `<page repo>/tools/publish_gcs.sh` after a checked page commit whose named bench SHA is on origin/main | ledger: `would publish dist/index.html sha256 <…>` |
+| `held_rows` | a finding about rows keeps those rows back and lets the others out; they are measured again and decided by that (§13) | a sitting with a finding is held whole, unless every finding is about a release beside the pinned one (its rows alone stay, §13); the ledger note says `held_rows (off): <n> of <m> rows would have gone out, back: …` |
 | `page_repo` | the page repo to build and commit | none: the page step is skipped |
 | `ddp_weekly` | the job's weekly Developer Device Platform sitting runs (§9) | no lab-unit sitting, by `auto` or by the unit's key |
 | `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start, by the job or by `./bench autopilot` (its plan's count, before any is billed) | 0: no session starts, and nothing asks the cloud service for a sign-in |
@@ -328,7 +338,8 @@ each of these on; `--checkout <dir>` reads another checkout.
 
 **A file at fault.** Broken JSON, an unknown key or a value of the wrong kind in `switch.local.json` turns
 everything off, and the job's log, the ledgers and the printout say `switch.local.json is not valid (<why>):
-everything is off`.
+everything is off`. A key counts as unknown in a checkout whose code is older than the key: write `held_rows` into the file
+only once `./bench autopilot --switches` prints it there, and take it out before that code is taken back.
 
 **A result that stays here says so.** With `push_bench` off, the post's ledger line (`note`, §4) and the job's (`reason`)
 carry `not sent out: this checkout has no switch.local.json`, or `not sent out: switch.local.json leaves push_bench off`.
@@ -365,6 +376,8 @@ message, as before, or stays uncommitted.
 
 ## 6. Where a person is needed
 
+- With `held_rows` on: `python3 scripts/dashboard_post.py --held` lists what is held, since when, what comes next, and
+  the command where only a person can end it (§13).
 - A HOLD or FAIL: read the dir's `REVIEW.md` (and `session_check.py --markdown` for one reply per
   cell), then fix and post again, commit by hand with the reason, or leave it on disk. An
   allow-list line goes in only with the commit whose message gives the reason. A `pin-drift` or
@@ -805,3 +818,66 @@ correct), and the checker's markdown lists one reply per cell. A cell that is te
 while a person reads the reply as a good answer is a defect of the screen (fairness-rules §12), fixed
 in its code (`android/bench/parsers.text_integrity`, `scripts/cell_gate.degenerate`), never a reason to
 quote the rate.
+
+## 13. Rows held back (2026-12-23)
+
+`scripts/held_rows.py`, behind the switch `held_rows`. Without it one finding holds the whole sitting, most often for one or two
+rows of dozens.
+
+**Which rows stay.** A finding names the records it is about. One about rows keeps those rows back: a runtime, a model
+repository and a task, with every file and release of it measured in the same run, so nothing goes out one-sided.
+A release measured beside the pinned one (`beside=<tag>`) is also a row of its own: what is wrong with it alone never keeps
+the pinned row back. The whole sitting still stays for a FAIL, for a finding about the engine, the pair of dirs, the files or
+the session, for one on the row the admission rests on (a DDP unit's sitting has none), for one that names no row, and when
+three rows of one build fell together (`TOGETHER`: that is the build or the device, and it reads the same the next time).
+
+**A release measured beside the pinned one** (`beside=<tag>`) never costs the pinned rows their run, and needs no switch for
+it: a finding whose every row is a release's keeps back that release's rows, whatever the rule. A finding that names no row,
+or a pinned one too, counts as before. When three rows of a release ran and gave nothing to read (a crash, a reply that
+fails the text check), or the runner left it out part way (`CELL_LEFT_OUT` in `SKIPPED.txt`), the release is down: all its rows
+stay out, the sound ones too, nothing waits for a decision, and its next run is judged by itself. `runner_exit` 1 is the release's when the
+session ran to its end, every line of `FAILURES.txt` names a release and every pinned row has all its launches. The ledger says
+`beside v1.1.0: 8 lines held, exit 139` (the code from the records' `conditions.exitCode`), `REVIEW.md` in the dir has the findings.
+A row that never started (no record, no line in `FAILURES.txt`) says nothing about its release: it alone stays out.
+Without the switch such a row is not measured again out of turn: its next weekly run decides.
+
+**The commit** carries the dirs without the held rows' records and logs, a `WITHHELD.txt` in the dir that names them, and
+their names in the message. The rebuilt summary is searched for them before the commit; one found = nothing is committed.
+The files stay on disk, untracked. A row whose files are all in `HEAD` already is not held again.
+
+**What ends it.**
+
+| the row was held for | the next sitting that measures it reads | then |
+|---|---|---|
+| prompt speed (`prefill-drop`) | the same speed, within 10 % | both readings go in |
+| anything, and has a number | no number (its CPU clock was held down) | nothing: the row goes on waiting |
+| prompt speed, a lost run or row, no steady speed | clean | the new reading stands; the held one is set aside for good and stays named |
+| prompt speed | low again, another speed; or low every other time within 30 days | a person |
+| prompt speed | the same speed, while three rows of that build wait on the device | a person |
+| broken text, prompt count, budget, invalid decode, unhashed file | anything | a person, from the start: the same build and file read the same twice |
+
+A phone measures held rows again in its next run of the week, in the rerun run (`docs/dashboard-recurring-job-v1.md` §11;
+at most three rows a device, `AGAIN_MAX`: the rerun is the sitting's first run and must end by `release_by`), and its week is
+not done while one waits. The Mac and the DDP unit measure them in their next weekly run. A row not measured again within 14
+days is a person's. A release that the checker lists as slower (`release_slower` in its JSON) is let out and measured once more the same way,
+unless that entry says `"repeat": false`.
+
+**A sitting held whole, and one with a row that waits,** are looked at again after every later post, for 14 days, when the
+allow-list, a registry, the checker, the table of run flags or a dir it waits for changed: what passes goes out by itself, with its own ledger line
+(a row held in two sittings: only the reading the change excuses). When a later run of the
+device over the same cells file is on `main`, it is set aside instead: a line written for another day must not let it out.
+One that only waits (for its reference, its anchor phase or a run flag's line, or because git was busy) is never set aside: its
+data is sound. A run is judged by the cells file and the registries as `main` had them when it began (`session_check.list_ran`,
+`registry_at`): a release's lines leave the list when the pin moves, and its runs from before still count. What `HEAD` holds is
+not held any more, also when it was committed by hand. A run that is posted after a newer one does not settle a row held since
+the newer one by a clean reading. After two minutes of looking (`LOOK_MAX_S`) the rest is the next post's: the post holds its
+lock meanwhile, and a firing waits five minutes for it.
+
+**The commands** (the reason goes to the ledger and the state, never into the commit):
+
+    python3 scripts/dashboard_post.py --held
+    python3 scripts/dashboard_post.py --let-out <id> --why "<reason>"      a row's readings go in (one set aside too)
+    python3 scripts/dashboard_post.py --keep-back <id> --why "<reason>"    a row or a sitting stays out for good
+
+State: `logs/dashboard-job/held-rows.json`, written under the post's lock; one that does not read stops the post. Tests:
+`scripts/held_rows_selftest.py`.

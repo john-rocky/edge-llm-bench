@@ -4,6 +4,7 @@
   python3 scripts/dashboard_post.py <campaign dir>... [--dry-run] [--switch SWITCH]
                                     [--page-out DIR] [--no-page-commit] [--allow-subset]
   python3 scripts/dashboard_post.py results/raw/2026-10-14-dashboard-v1-s26{-anchor,-b2}-android --allow-subset
+  python3 scripts/dashboard_post.py --held | --let-out ID --why REASON | --keep-back ID --why REASON
 
 Design: docs/dashboard-autopilot-v1.md. scripts/dashboard_job.py main() runs it after its ledger
 line, outside the device hold, when the sitting exits 0, over the campaign dirs the sitting wrote
@@ -18,11 +19,14 @@ repo it commits to. In this order:
            with only those strings changed
   check    scripts/session_check.py over the dirs; it writes text_screen.json in a dir with Mac /
            iPhone text cells (the reply proxies' verdict per run, which the commit carries and the
-           summary reads into text_check). Every dir PASS, or nothing is committed: a
+           summary reads into text_check), on main's allow-list. Every dir PASS, or nothing is
+           committed (switch held_rows on: nothing of the rows a finding names, scripts/held_rows.py): a
            REVIEW.md in each dir (rule ids, details, what a person does), one ledger line, exit 1.
            The default takes a sitting whole (the checker's pair rules hold an anchor phase whose
            payload is missing); --allow-subset commits the dirs given while the sitting's other
            dirs stay out, and names them in the message (only those links are let through)
+           Judged on the checkout the sitting was measured from; when something is found and the next step
+           moved the checkout, once more there, and the check with fewer findings counts
   ff       with push_bench on and the checkout on main: fetch origin main, and when main is behind
            origin/main and holds no commit origin/main lacks, `git merge --ff-only` to it, so the
            commit lands on origin/main's tip and its push goes through (another checkout's push
@@ -84,6 +88,7 @@ checker's --no-text-screen, no REVIEW.md, no ledger, no commit, no page) and pri
 """
 import argparse
 import collections
+import copy
 import csv
 import datetime
 import fcntl
@@ -107,11 +112,13 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
-from session_check import load_records, parse_time, read_session, short  # noqa: E402
+from session_check import ALLOW_LIST, load_allow_list, load_records, parse_time, read_session, short  # noqa: E402
+import held_rows as held  # noqa: E402
 import switches  # noqa: E402
 from running_script import process_cwd, script_words  # noqa: E402
 
 CHECKER = os.path.join(ROOT, "scripts", "session_check.py")
+ALLOW_REL = os.path.relpath(ALLOW_LIST, ROOT)
 SWITCH_REL = "ops/autopilot/switch.json"
 LOG_REL = "logs/dashboard-job"
 LEDGER_NAME = "autopilot-ledger.tsv"
@@ -127,6 +134,10 @@ SUMMARY_REL = "results/summary"
 BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "coverage.md", "device-runs.csv", "history.csv", "quality.csv"))
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
+IN_NOW = "in now, held before: "    # the ledger note of rows a post let in
+LOOK_MAX_S = 120        # the second look begins with no other sitting after this time: the post's lock is held, and a firing waits 300 s for it
+WAITS = {"reference-uncommitted", "pair-incomplete", "unknown-flag"}     # a sitting held for these alone waits for another dir or a line
+ROWS_KEY = "held_rows"          # off: a sitting with a finding is held whole, and the ledger says what rows would do
 PUSH_BRANCH = "main"
 LEDGER_COLS = ("started", "ended", "dirs", "check", "bench_commit", "summary_lines", "page",
                "page_commit", "push_bench", "push_page", "publish", "note")
@@ -186,6 +197,7 @@ ACTION = {
     "partial": "re-run the cells without records (job doc §5 targeted retake), or name them in a hand commit",
     "runner-exit": "read the job log's tail for the runner's exit before calling the sitting clean",
     "failures": "read FAILURES.txt and the cell's log: re-run the cell, or commit by hand with the reason",
+    "left-out": "a release beside the pinned one was left out part way: nothing, its next run is judged by itself",
     "flagged": "LEVEL: a targeted retake; DEGENERATE: read the sample, never quote the rate (job doc §5)",
     "text-fail": "read the stored text of the failing runs before the numbers enter the record (fairness-rules §12)",
     "unknown-flag": "say in TABLE of scripts/run_flags.py whether the flag ends the run (read the run's log), commit that line, post again",
@@ -401,12 +413,12 @@ def resolve(paths):
 
 def load_switch(path):
     """ops/autopilot/switch.json with the checkout's own switch.local.json on top (scripts/switches.py): push_bench /
-    push_page / publish, page_repo (none = no page step), and not_sent, the ledger's words when the bench push is off."""
+    push_page / publish / held_rows, page_repo (none = no page step), and not_sent, the ledger's words when the bench push is off."""
     try:
         read = switches.read(path)
     except ValueError as e:
         raise Usage(str(e))
-    sw = {k: read.values[k] for k in SWITCH_KEYS}
+    sw = {k: read.values[k] for k in (*SWITCH_KEYS, ROWS_KEY)}
     repo = read.values["page_repo"]
     sw["page_repo"] = os.path.realpath(os.path.expanduser(repo)) if repo else None
     sw["not_sent"] = switches.not_sent(path)
@@ -531,7 +543,41 @@ def scrub(top, dirs, user, dry):
 
 # ---------------------------------------------------------------- check
 
-def check(top, dirs, user, tmp, screen=True):
+def main_allow_list(top, tmp):
+    """The allow-list to check with -> a file, or None (the checker's default): the dirs' checkout's own, and when that
+    checkout could not be moved to origin/main, main's. A pushed line counts from the push on, not from the checkout's next
+    fast-forward. A checkout with lines of its own (ahead of main, or edited) keeps them and takes main's
+    too."""
+    target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+    path = os.path.join(top, ALLOW_REL)
+    try:
+        with open(path) as fh:
+            own = fh.read()
+    except OSError:
+        path, own = None, ""
+    if not target or target == rev(top, "HEAD"):
+        return path
+    rc, theirs = git(top, "show", f"{target}:{ALLOW_REL}")
+    if rc != 0 or theirs == own:
+        return path
+    behind = (git(top, "merge-base", "--is-ancestor", "HEAD", target)[0] == 0
+              and git(top, "diff", "--quiet", "HEAD", "--", ALLOW_REL)[0] == 0)
+    if not behind:
+        have = set(own.splitlines())
+        theirs = own.rstrip("\n") + "\n" + "".join(ln + "\n" for ln in theirs.splitlines() if ln not in have)
+    merged = os.path.join(tmp, "allow-list.tsv")
+    with open(merged, "w") as fh:
+        fh.write(theirs)
+    try:
+        load_allow_list(merged)
+    except ValueError as e:
+        log(f"allow-list: origin/{PUSH_BRANCH}'s does not read, the checkout's is used: {short(e, 160)}")
+        return path
+    log(f"allow-list: read from origin/{PUSH_BRANCH} {target[:8]} (the checkout is not there)")
+    return merged
+
+
+def check(top, dirs, user, tmp, screen=True, allow=None):
     """scripts/session_check.py over the dirs -> its JSON (dirs[], summary); Usage on its exit 2.
     screen False (--dry-run): --no-text-screen, the checker writes no text_screen.json and judges
     the dirs as if it had (its output says "would write")."""
@@ -539,6 +585,8 @@ def check(top, dirs, user, tmp, screen=True):
     # --user "" turns the checker's user-name rule off (make_context)
     cmd = [sys.executable, CHECKER] + [os.path.join(top, d) for d in dirs] + ["--json", out, "-q",
                                                                               "--user", user or ""]
+    if allow:
+        cmd += ["--allow-list", allow]
     if not screen:
         cmd.append("--no-text-screen")
     p = subprocess.run(cmd, cwd=top, capture_output=True, text=True, timeout=1800)
@@ -576,8 +624,13 @@ def waive_subset(top, results, given):
     return out
 
 
+def live_findings(r):
+    """The findings that count: neither excused by the allow-list nor waived."""
+    return [f for f in r["findings"] if not f.get("allowed_by") and not f.get("waived")]
+
+
 def verdict_of(r):
-    live = [f for f in r["findings"] if not f.get("allowed_by") and not f.get("waived")]
+    live = live_findings(r)
     if any(f["severity"] == "FAIL" for f in live):
         return "FAIL"
     return "HOLD" if live else "PASS"
@@ -645,18 +698,40 @@ def remove_reviews(top, dirs):
 
 # ---------------------------------------------------------------- the commit's tree
 
-def build_tree(top, head, dirs, tmp):
+def build_tree(top, head, dirs, tmp, back=(), also=()):
     """HEAD + the dirs in a temp index, exported to <tmp>/tree, results/summary rebuilt there by
     the tree's own build_summary.py and put back into the temp index (CLAUDE.md: the summary
     only as rebuilt from the git index; this index holds nothing else) ->
-    (index, tree dir, lines before, lines after)."""
+    (index, tree dir, lines before, lines after). `back`: files of the dirs that stay out (a held
+    row's; one HEAD holds already is never taken away); `also`: files outside the dirs that go in."""
     index, tree = os.path.join(tmp, "index"), os.path.join(tmp, "tree")
-    for args in (["read-tree", head], ["add", "--"] + list(dirs)):
+    rc, have = git(top, "ls-tree", "-r", "-z", "--name-only", head, "--", *dirs, *also) if back or also else (0, "")
+    if rc != 0:
+        raise RuntimeError(f"git ls-tree failed: {short(have, 300)}")
+    have = set(have.split("\0"))
+    also = [p for p in also if p in have or os.path.exists(os.path.join(top, p))]
+    out_of_it = sorted(set(back) - have)
+    for args in ([["read-tree", head], ["add", "--"] + list(dirs) + also]
+                 + [["update-index", "--force-remove", "--"] + out_of_it[i:i + 200] for i in range(0, len(out_of_it), 200)]):
         rc, out = git(top, *args, index=index)
         if rc != 0:
             raise RuntimeError(f"git {args[0]} failed: {short(out, 300)}")
     lines_a, lines_b = rebuild_summary(top, index, tree, head)
     return index, tree, lines_a, lines_b
+
+
+def held_in_summary(tree, head_text, stays):
+    """The rebuilt summary's rows of the rows that stay out (`stays`: {campaign dir: ({file}, {group})}), or []: the last
+    look before the commit, on what the page will read. A row HEAD's summary had already is not this commit's."""
+    old, out = {r.get("source") for r in csv.DictReader(io.StringIO(head_text))}, []
+    with open(os.path.join(tree, SUMMARY_CSV), encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            files, groups = stays.get(os.path.basename(r.get("campaign") or ""), ((), ()))
+            if r.get("source") in old and r.get("source"):
+                continue
+            if r.get("source") in files or held.row_group(r.get("runtime"), r.get("model_id"), r.get("task")) in groups:
+                out.append(f"{r.get('runtime')} {r.get('model_id')} {r.get('task')} ({r.get('source')})")
+    return out
 
 
 def rebuild_summary(top, index, tree, head):
@@ -711,10 +786,10 @@ def screen_facts(results):
     return {"cells": cells, "fail": [(*k, off, n) for k, (off, n) in fail.items()]}
 
 
-def sitting_facts(top, dirs, results=None):
+def sitting_facts(top, dirs, results=None, back=()):
     """What the commit message says, read from the dirs: SESSION.json (device, cells, times, the
     admission), the records (hand-run dates and devices, engine stamps, the text check, CPU caps)
-    and the checker's results (campaign kind and text screen)."""
+    and the checker's results (campaign kind and text screen). `back`: files that stay out."""
     sess = {d: read_session(os.path.join(top, d)) or {} for d in dirs}
     order = sorted(dirs, key=lambda d: sess[d].get("phase") != "anchor")    # anchor phases first
     kinds = {r["name"]: r["kind"] for r in results or []}
@@ -729,8 +804,8 @@ def sitting_facts(top, dirs, results=None):
     runs = text_n = text_pass = capped_in = capped_past = 0
     arms_in, arms_past, units = collections.Counter(), collections.Counter(), set()
     for d in dirs:
-        for _, rec in load_records(os.path.join(top, d)):
-            if rec is None:
+        for path, rec in load_records(os.path.join(top, d)):
+            if rec is None or os.path.relpath(path, top) in back:
                 continue
             runs += 1
             stamps[rec.get("runtime") or "?"][rec.get("engineVersion") or "unstamped"] += 1
@@ -956,6 +1031,10 @@ def commit_message(f, lines_a, lines_b, waived):
         msg += f"; not run, the engine was not on the phone: {len(no_tool)} (`GATE_DEFERRED.txt`)"
     if f["skipped"]:
         msg += f"; SKIPPED: {len(f['skipped'])} lines"
+    if f.get("rows_back"):
+        msg += "; held back: " + ", ".join(f"{row} ({why})" for row, why in f["rows_back"])
+    if f.get("rows_in"):
+        msg += "; held back before and in now: " + ", ".join(f"{row} of {name}" for row, name in f["rows_in"])
     if waived:
         left = collections.OrderedDict()
         for _, name, what in waived:
@@ -1594,9 +1673,10 @@ def push_left(top, sw, row):
         return
     names, notes, busy = sorted(campaigns_of(commits or [])), [], git_busy(top)
     # held since its commit, by this post's check or by a person: it stays here, and what waits with it in the same chain
-    held = [n for n in names if os.path.exists(os.path.join(top, "results", "raw", n, REVIEW))]
-    if why or busy or held:
-        status = "not pushed: " + (why or (f"a {busy} is in progress in the checkout" if busy else f"{', '.join(held)}: held ({REVIEW})"))
+    # (a REVIEW.md that only names the rows left out of the commit holds nothing)
+    stays = [n for n in names if held.review_holds(top, n)]
+    if why or busy or stays:
+        status = "not pushed: " + (why or (f"a {busy} is in progress in the checkout" if busy else f"{', '.join(stays)}: held ({REVIEW})"))
     else:
         sent = {}
         with tempfile.TemporaryDirectory(prefix="dashboard-post-left-") as tmp:
@@ -1606,7 +1686,7 @@ def push_left(top, sw, row):
     then = ""
     if why:
         then = "a person merges main and origin/main"
-    elif held:
+    elif stays:
         notes.append(f"waiting here, of earlier posts: {', '.join(names)}")
         then = f"a person answers {REVIEW}, then: {again}"
     elif not status.startswith("pushed"):
@@ -2368,8 +2448,336 @@ def leave_page(top, row):
     log("page: " + row["page"])
 
 
-def post(top, dirs, sw, args, row, tmp):
+def committed(top, entries):
+    """HEAD's files of the dirs that open entries name."""
+    dirs = {d for e in entries if e.get("status") in held.OPEN for d in e.get("dirs") or [n for x in e["sittings"] for n in x.get("of") or [x["dir"]]]}
+    return set(git(top, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *(f"results/raw/{d}" for d in sorted(dirs)))[1].split("\0")) if dirs else set()
+
+
+class Rows:
+    """What a post does with rows (scripts/held_rows.py): which files stay out of its commit, which held ones go in, and
+    the state before and after the commit."""
+
+    def __init__(self, entries):
+        self.entries = entries          # as they stand
+        self.first = entries            # saved before the commit: with the rows this sitting holds back
+        self.last = entries             # saved after it: with the rows it settled
+        self.back = set()               # files that stay out
+        self.stays = {}                 # campaign dir -> (its files that stay out, its groups)
+        self.also = []                  # files outside the dirs that go in, or changed
+        self.ends = False               # does an entry end with this post?
+        self.notes = {}                 # campaign dir -> its WITHHELD.txt, or None
+        self.said_back, self.said_in, self.log = [], [], []
+        self.releases = []              # (tag, lines, why) of the releases beside the pinned one with rows that stay out
+
+
+def gone_files(top, entry):
+    """The records of a held row that are not on the disk any more."""
+    return [f for x in entry["sittings"] for f in x["files"] if f.endswith((".json", ".jsonl")) and not os.path.exists(os.path.join(top, f))]
+
+
+def rows_would(the_plan, dirs_of):
+    """The ledger's phrase while the switch is off: what held_rows would have done with this sitting."""
+    if the_plan.whole:
+        return "held_rows (off): the whole sitting would stay: " + "; ".join(the_plan.whole)
+    n = len(set().union(*(d.groups for d in dirs_of.values())))
+    back = [r for r in the_plan.rows if r.files]
+    return (f"held_rows (off): {n - len(back)} of {n} rows would have gone out, back: "
+            + ", ".join(r.text() for r in the_plan.rows))
+
+
+def rows_step(top, dirs, entries, results, the_plan, dirs_of, on, release, why):
+    """The rows of this post -> Rows. `the_plan`: held_rows.plan, `on`: the switch, or held_rows.BESIDE when it is off and
+    only rows of releases beside the pinned one are held, `release`: the ids a person lets out
+    (`why`: their reason). A row of these dirs that an earlier post kept back stays back, whatever the switch says,
+    until its cause is gone, it is settled or a person lets it out."""
     names = [os.path.basename(d) for d in dirs]
+    out = Rows(entries)
+    first, now = copy.deepcopy(entries), datetime.datetime.now()
+    plan_rows = {r.group: r for r in the_plan.rows}
+    stay = {r.group: {f for fs in r.files.values() for f in fs} for r in the_plan.rows}     # what has to be in out.back at the end
+    by_id = {e["id"]: e for e in first}
+    device = next((d.session.get("device_key") for d in dirs_of.values() if d.session.get("device_key")), None)
+    after = []                                          # what is applied once the commit is there
+
+    def goes_in(e, reason):
+        if gone_files(top, e):      # not in HEAD (close_committed) and not here: it stays named as not in the data
+            after.append((e["id"], "back", f"{reason}; its files are not on this disk any more"))
+            out.log.append(f"{held.group_text(e['group'])}: its files are not on this disk any more, it stays out")
+            return
+        after.append((e["id"], "out", reason))
+        out.said_in += [(held.group_text(e["group"]), x["dir"]) for x in e["sittings"] if x["files"]]
+
+    # what was said of these dirs before stands: every row entry that names one of them, whether it has a reading or not
+    old = [e for e in first if e["kind"] == "row" and any(set(x.get("of") or [x["dir"]]) & set(names) for x in e["sittings"])]
+    for e in old:
+        group = tuple(e["group"])
+        if e["id"] in release:
+            goes_in(e, why)
+            plan_rows.pop(group, None)
+            stay.pop(group, None)
+        elif e["status"] in held.OPEN and group not in plan_rows:
+            rest = [x for x in e["sittings"] if not set(x.get("of") or [x["dir"]]) & set(names)]
+            if rest:            # another run of the row waits too, and nothing was said about that one
+                mine = dict(copy.deepcopy(e), sittings=[x for x in e["sittings"] if x not in rest])
+                e.update(id=held.entry_id(rest[0]["dir"], group), sittings=rest)
+                mine["id"] = held.entry_id(mine["sittings"][0]["dir"], group)
+                by_id.update({e["id"]: e, mine["id"]: mine})
+                first.append(mine)
+                e = mine
+            goes_in(e, "its cause is gone: the check passes")
+        elif e["status"] != "out":      # one that went in is not held anew while HEAD has it (below)
+            row = plan_rows.pop(group, None)            # held already: the entry stands
+            if row and e["status"] in held.OPEN:
+                e.update(rules=row.rules, why=e["why"] if e["status"] == "person" else row.why())
+    # a row whose readings HEAD has already (committed by hand, or these dirs went out before) is not held again
+    there = set(git(top, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *dirs)[1].split("\0"))
+    for group, r in list(plan_rows.items()):
+        if stay[group] and stay[group] <= there:        # no file found is no proof: such a row stays held
+            plan_rows.pop(group)
+            stay.pop(group)
+    if on:
+        alone = on == held.BESIDE
+        for v in held.settle([e for e in first if not alone or len(e.get("group") or ()) > 3], device,
+                             held.Plan([], list(plan_rows.values())), dirs_of, now=now):
+            text = held.group_text(v.entry["group"])
+            if v.what == "both":
+                goes_in(v.entry, v.why)
+                plan_rows.pop(v.row.group)
+                stay.pop(v.row.group)
+            elif v.what in ("new", "seen"):
+                after.append((v.entry["id"], "back" if v.what == "new" else "out", v.why))
+            else:
+                if v.row:
+                    v.entry["sittings"].append(held.sitting_part(v.row, dirs_of))
+                    plan_rows.pop(v.row.group)
+                v.entry.update(status="person", why=v.why)
+            out.log.append(f"{text}, held since {v.entry['since'][:10]}: " + {
+                "both": "both readings go in", "new": "the new reading stands, the held one is set aside",
+                "seen": "seen in two sittings", "person": "a person decides"}[v.what] + f" ({v.why})")
+        for r in plan_rows.values():        # without the switch nothing is measured again out of turn
+            held.put(first, dict(held.row_entry(r, dirs_of, now=now), **({"rerun": False} if alone else {})))
+        for e in [] if alone else held.release_entries(results, dirs_of, now=now):
+            if not any(x["kind"] == "release" and x["group"] == e["group"] and x["device"] == e["device"] for x in first):
+                held.put(first, e)
+    out.ends = bool(after)
+    last = copy.deepcopy(first)
+    for e in last:
+        for eid, status, reason in after:
+            if e["id"] == eid and (e["status"] in held.OPEN or eid in release):
+                held.close(e, status, reason, now)
+        if e["kind"] == "sitting" and e["status"] in held.OPEN and set(e["dirs"]) <= set(names):
+            held.close(e, "out", "committed", now)
+    out.first, out.last = first, last
+    # the files and the names, both from the state as it will stand
+    touched = set(names) | {x["dir"] for eid, _, _ in after for x in by_id[eid]["sittings"]} if after else set(names)
+    beside = []
+    for e in (e for e in last if e["kind"] == "row"):
+        for x in e["sittings"]:
+            here = {f.split("/")[2] for f in x["files"]} or {x["dir"]}
+            if e["status"] == "out":
+                if any(e["id"] == eid for eid, _, _ in after):
+                    touched |= here
+                    out.also += [f for f in x["files"] if f.split("/")[2] not in names]
+                continue
+            groups = [tuple(e["group"])] + [tuple(g) for g in x.get("partners") or []]
+            for n in here:
+                files, have = out.stays.setdefault(n, (set(), {}))
+                files |= {f for f in x["files"] if f.split("/")[2] == n}
+                have.update({g: e["why_public"] if g == groups[0] else held.PARTNER for g in groups})
+            if x["dir"] in names:
+                out.back |= set(x["files"])
+                if len(e["group"]) > 3:
+                    beside.append(e)
+                else:
+                    out.said_back.append((held.group_text(e["group"]), e["why_public"]))
+    lost = sorted(set().union(*stay.values()) - out.back) if on else []
+    if lost:        # the last look (held_in_summary) asks the same state: this one asks the plan
+        raise RuntimeError(f"{len(lost)} files of a row that has to stay back are not in the state ({lost[0]})")
+    out.releases = held.release_words(beside)
+    for n in sorted(touched):
+        out.notes[n] = held.withheld_text(out.stays.get(n, ((), {}))[1])
+        if n not in names:
+            out.also.append(f"results/raw/{n}/{held.WITHHELD}")
+    return out
+
+
+def lines_of(n):
+    return f"{n} line{'s' * (n != 1)}"
+
+
+def write_row_reviews(top, dirs, results, rows):
+    """REVIEW.md in a committed dir some of whose rows stayed out: the findings that name them. A dir where nothing stays
+    out any more loses the one this step wrote."""
+    remove_reviews(top, [f"results/raw/{n}" for n, text in rows.notes.items() if text is None])
+    stamp = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
+    for d in dirs:
+        name = os.path.basename(d)
+        found = held.live(next((r["findings"] for r in results if r["name"] == name), []))
+        path = os.path.join(top, d, REVIEW)
+        if not found or not rows.notes.get(name) or os.path.exists(path):
+            continue
+        L = [REVIEW_MARK, held.rows_title(name), "",
+             f"Committed by scripts/dashboard_post.py at {stamp} without the rows of {held.WITHHELD}: their files are here, on disk only.",
+             "", *[f"- beside {tag}: {lines_of(n)} held, {why}" for tag, n, why in rows.releases],
+             *[f"- {text}: {why}" for text, why in rows.said_back], "", "| rule | detail |", "|---|---|"]
+        L += [f"| `{f['rule']}` | " + f["detail"].replace("|", "\\|") + " |" for f in found]
+        L += ["", "What each waits for: python3 scripts/dashboard_post.py --held", ""]
+        with open(path, "w") as fh:
+            fh.write("\n".join(L))
+
+
+def write_withheld(top, notes):
+    """WITHHELD.txt in each dir of `notes`, or none where nothing stays out (only a file of this step is removed) -> what
+    was there before, in the same form."""
+    before = {}
+    for name, text in notes.items():
+        p = os.path.join(top, "results", "raw", name, held.WITHHELD)
+        try:
+            with open(p) as fh:
+                old = fh.read()
+        except OSError:
+            old = None
+        before[name] = old
+        if text and text != old:
+            with open(p, "w") as fh:
+                fh.write(text)
+        elif not text and old is not None and old.startswith(held.WITHHELD_HEAD):
+            os.remove(p)
+    return before
+
+
+def needs_of(results):
+    """The campaign dirs a held sitting waits for: its findings that name one not yet committed."""
+    return [m.group(1) for r in results for f in held.live(r["findings"])
+            for m in [re.search(r"(?:admission reference|anchor phase|payload) (\S+) is neither committed", f["detail"])] if m]
+
+
+def looked_mark(top, entry):
+    """What can end a whole sitting's hold, as HEAD has it: the allow-list, the rules, the registries, and whether the
+    dirs it waits for are there. The same mark = nothing changed since the last look."""
+    paths = [ALLOW_REL, "scripts/session_check.py", "scripts/held_rows.py", "scripts/dashboard_post.py", "scripts/run_flags.py", "environment.lock.json",
+             "android/engine-pins.json", "ops/beside-pins.json"] + [f"results/raw/{os.path.basename(n)}" for n in entry.get("needs") or []]
+    return " ".join((rev(top, f"HEAD:{p}") or "-")[:12] for p in paths)
+
+
+def measured_since(top, entry):
+    """A later admitted sitting of the same device over the same cells file that HEAD holds, or None. A whole held sitting
+    is then not needed any more, and stays out: a line written to let another run pass must not let this one out
+    weeks later (its pattern can match both)."""
+    rc, out = git(top, "ls-tree", "-z", "--name-only", "HEAD", "results/raw/")
+    day = min(entry["dirs"])[:10]
+    for p in (sorted(x for x in out.split("\0") if x) if rc == 0 else []):
+        n = os.path.basename(p)
+        if n in entry["dirs"] or n[:10] < day or f"-dashboard-v1-{entry.get('device')}" not in n:
+            continue
+        x = read_session(os.path.join(top, p)) or {}
+        if (x.get("phase") == "payload" and x.get("admitted") and x.get("device_key") == entry.get("device")
+                and x.get("cells") == entry.get("cells_file") and str(x.get("started") or "") > str(entry.get("started") or "")):
+            return n
+    return None
+
+
+def look_again(top, sw, args, started):
+    """After a post: every sitting still held whole, and every one with a row that waits, is looked at again (held_rows.
+    OPEN_DAYS at most) when something that can end the hold changed: an allow-list line, a registry, a rule, a dir it
+    waits for. What passes goes out by itself. A whole one measured again since is set aside. Each that ends has its
+    ledger line; one that stays has none (it had it when it was held). Without the switch a sitting goes out when all of it
+    passes, and of the rows only those of releases beside the pinned one are looked at. After LOOK_MAX_S the rest is the
+    next post's."""
+    begun, entries = time.monotonic(), held.load(top)
+    if held.close_committed(entries, committed(top, entries)):
+        held.save(top, entries)
+    jobs = collections.OrderedDict()            # the sitting's dirs -> the ids of what waits in it
+    for e in entries:
+        if e["status"] in held.OPEN and (e["kind"] == "sitting" or e["kind"] == "row" and (sw[ROWS_KEY] or len(e["group"]) > 3)):
+            for names in ([e["dirs"]] if e["kind"] == "sitting" else [x.get("of") or [x["dir"]] for x in e["sittings"]]):
+                jobs.setdefault(tuple(names), []).append(e["id"])
+    for names, ids in jobs.items():
+        entries = held.load(top)
+        mine = [e for e in entries if e["id"] in ids and e["status"] in held.OPEN]
+        dirs = ["results/raw/" + d for d in names]
+        if not mine or not all(os.path.isdir(os.path.join(top, d)) for d in dirs):
+            continue
+        since = min(e["since"] for e in mine)
+        at = held.parse_now(since)
+        if at is None or (datetime.datetime.now() - at).days >= held.OPEN_DAYS:
+            continue
+        row = {"started": now_text(), "dirs": " ".join(names)}
+        whole = next((e for e in mine if e["kind"] == "sitting"), None)
+        newer = measured_since(top, whole) if whole and not whole.get("sound") else None
+        if newer:
+            held.close(whole, "back", f"measured again in {newer}")
+            held.save(top, entries)
+            row.update(ended=now_text(), note=f"held since {since[:10]}, set aside: measured again in {newer}")
+            write_ledger(top, row)
+            log(f"{whole['id']}: {row['note']}")
+            continue
+        # one mark per sitting of an entry: a row held in two sittings is looked at in each
+        marks = {e["id"]: looked_mark(top, e) for e in mine}
+        look = [e for e in mine if e.get("always") or (e.get("looked") or {}).get(
+            names[-1], None if e["since"] < started else marks[e["id"]]) != marks[e["id"]]]
+        if look and time.monotonic() - begun > LOOK_MAX_S:
+            log(f"{len(jobs) - list(jobs).index(names)} sittings held before are left to the next post")
+            break
+        if look and not (whole and whole.get("always") and whole["since"] >= started):
+            log(f"--- {', '.join(e['id'] for e in look)}, held since {since} ({look[0]['why']}): looked at again")
+            tmp = tempfile.mkdtemp(prefix="dashboard-post-")
+            try:
+                post(top, dirs, sw, argparse.Namespace(**dict(vars(args), again=True, release=set(), allow_subset=False,
+                                                              page_again=False)), row, tmp)
+            except Exception:  # noqa: BLE001 — it stays held, and is not tried again until something changes
+                log("not looked at to the end:\n" + traceback.format_exc())
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+            entries = held.load(top)
+            if IN_NOW in (row.get("note") or "") or whole and not any(
+                    e["id"] == whole["id"] and e["status"] in held.OPEN for e in entries):
+                row.update(ended=now_text(), note=f"held since {since[:10]}, goes out now; {row.get('note') or ''}".rstrip("; "))
+                write_ledger(top, row)
+        for e in entries:
+            if e["id"] in marks and e["status"] in held.OPEN:
+                e["looked"] = {**(e.get("looked") or {}), names[-1]: marks[e["id"]]}
+        held.save(top, entries)
+
+
+def held_rows(now=None, top=None):
+    """What is held now, for the morning check: [{"id", "device", "what", "why", "since", "next", "person", "step"}]
+    (scripts/held_rows.py listing)."""
+    return held.listing(top or ROOT, now)
+
+
+def decide(top, eid, let_out, why, sw, args, row, tmp):
+    """--let-out and --keep-back on a held entry -> the exit code. Keep back: it stays out for good. Let out: a row's readings go in
+    (the rest of the check still has to pass), one the job had set aside too; a whole sitting is never let out this
+    way: its cause goes first (an allow-list line, the registry), then its dirs are posted."""
+    entries = held.load(top)
+    e = next((x for x in entries if x["id"] == eid and x["kind"] != "release" and (
+        x["status"] in held.OPEN or let_out and x["kind"] == "row" and x["status"] == "back")), None)
+    if e is None:
+        raise Usage(f"nothing held under {eid!r}: python3 scripts/dashboard_post.py --held")
+    if not let_out:
+        held.close(e, "back", why)
+        held.save(top, entries)
+        row["note"] = f"kept back by hand: {eid} ({why})"
+        log(row["note"])
+        return 0
+    if e["kind"] == "sitting":
+        raise Usage("a whole sitting goes out once its cause is gone (an allow-list line with its reason, the registry): then "
+                    "python3 scripts/dashboard_post.py " + " ".join("results/raw/" + d for d in e["dirs"]))
+    if not any(x["files"] for x in e["sittings"]):
+        raise Usage(f"{eid} has no reading to let out: --keep-back closes it")
+    if gone_files(top, e):
+        raise Usage(f"{len(gone_files(top, e))} records of {eid} are not on this disk any more: --keep-back closes it")
+    dirs = ["results/raw/" + d for d in dict.fromkeys(d for x in e["sittings"] for d in x.get("of") or [x["dir"]])]
+    row["dirs"] = " ".join(os.path.basename(d) for d in dirs)
+    code = post(top, dirs, sw, argparse.Namespace(**dict(vars(args), release={eid})), row, tmp)
+    went = any(x["id"] == eid and x["status"] == "out" for x in held.load(top))
+    row["note"] = f"{'let out by hand' if went else 'not let out'}: {eid} ({why}); {row.get('note') or ''}".rstrip("; ")
+    return code
+
+
+def post(top, dirs, sw, args, row, tmp):
     notes = []
     changed, places, refused = scrub(top, dirs, args.user, args.dry_run)
     log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id>, logcat links -> <link> in {changed} files ({places} places)"
@@ -2384,9 +2792,67 @@ def post(top, dirs, sw, args, row, tmp):
         check_user = ""
         log("dry-run: the user-name rule is read as the scrub would leave the dirs")
 
-    result = check(top, dirs, check_user, tmp, screen=not args.dry_run)
-    results = result["dirs"]
-    waived = waive_subset(top, results, dirs) if args.allow_subset else []
+    # a commit was made; or HEAD held all of it already; what fast_forward set aside
+    did = {"commit": False, "there": False, "aside": None}
+    try:
+        return post_checked(top, dirs, sw, args, row, tmp, notes, check_user, git_busy(top), branch_of(top), did)
+    finally:
+        if did["aside"] and not did["commit"]:     # after a commit copy_summary wrote the committed summary in its place
+            put_back(top, did["aside"])
+            log(f"put back the {len(did['aside'])} {SUMMARY_REL} file(s) set aside for the fast-forward: nothing committed")
+
+
+def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch, did):
+    """The post from the check on -> its exit code."""
+    names = [os.path.basename(d) for d in dirs]
+    release, again = getattr(args, "release", None) or set(), getattr(args, "again", False)
+    entries = held.load(top)
+
+    def looked():
+        """The check, and what it says of the rows, on the checkout as it stands: by the pins, the lists and the checker of its commit."""
+        results = check(top, dirs, check_user, tmp, screen=not args.dry_run, allow=main_allow_list(top, tmp))["dirs"]
+        waived = waive_subset(top, results, dirs) if args.allow_subset else []
+        dirs_of = the_plan = None
+        if (release or any(verdict_of(r) != "PASS" or r.get("release_slower") for r in results) or any(e["status"] in held.OPEN for e in entries)):
+            try:
+                screens = {}
+                dirs_of = {n: held.read_dir(top, n, files_of(top, d), screens) for n, d in zip(names, dirs)}
+                the_plan = held.plan(results, dirs_of)
+            except Exception as e:  # noqa: BLE001 — rows are an addition: without them the sitting is judged whole, as before
+                dirs_of = the_plan = None
+                notes.append(f"rows not read ({type(e).__name__}: {short(str(e), 120)}): the sitting is taken whole")
+                log("rows not read:\n" + traceback.format_exc())
+        return results, waived, dirs_of, the_plan
+
+    # A sitting is judged on the checkout it was measured from, and that moves to main after the check. Main's allow-list counts
+    # from its push on, so main is fetched before. Once a post: main() looks at what the move brought before it writes the ledger
+    # line, and the second look at older sittings (look_again) comes after that
+    moves = not busy and branch and not again
+    if moves and sw["push_bench"] and not args.dry_run:
+        fetch_main(top)
+    seen = looked()
+    if moves:
+        was = rev(top, "HEAD")
+        ff_note, did["aside"] = fast_forward(top, branch, sw["push_bench"], args.dry_run)
+        if ff_note:
+            notes.append(ff_note)
+        n = sum(len(live_findings(r)) for r in seen[0])
+        if n and rev(top, "HEAD") != was:
+            # main may have what this checkout lacked: the pin of an engine that is newer here, a run flag. A wrong engine is found
+            # on both commits, one whose pin moved since the run on one of them only: the check that finds less counts
+            said = len(notes)
+            try:
+                then = looked()
+                m = sum(len(live_findings(r)) for r in then[0])
+            except Exception as e:  # noqa: BLE001 — the first check stands
+                then, m = seen, n
+                log(f"check: not once more on {rev(top, 'HEAD')[:8]}: {type(e).__name__}: {short(str(e), 160)}")
+            log(f"check: once more on {rev(top, 'HEAD')[:8]}: {m} findings there, {n} on {was[:8]}: the {'second' if m < n else 'first'} counts")
+            if m < n:
+                seen = then
+            else:
+                del notes[said:]
+    results, waived, dirs_of, the_plan = seen
     verdicts = {r["name"]: verdict_of(r) for r in results}
     row["check"] = " ".join(f"{n}={verdicts.get(n, '?')}" for n in names)
     for n, left, what in waived:
@@ -2397,27 +2863,55 @@ def post(top, dirs, sw, args, row, tmp):
     notes += unknown
     for text in unknown:
         log("WARN " + text)
-    held = [n for n in names if verdicts.get(n) != "PASS"]
-    if held:
-        rules = sorted({f["rule"] for r in results if r["name"] in held for f in r["findings"]
+    held_dirs = [n for n in names if verdicts.get(n) != "PASS"]
+    held.close_committed(entries, committed(top, entries))
+    remembered = []
+
+    def hold_whole(reasons, needs=(), always=False, sound=False):
+        """A whole sitting that stays: remembered, so that a later post looks at it again (`always`: at every one, git's own
+        state held it; `sound`: nothing is wrong with its data, so a later sitting does not replace it). The rows this post
+        was about to hold back are not: they are the sitting's again."""
+        if args.dry_run or not sw[ROWS_KEY] or all(rev(top, f"HEAD:{d}/SESSION.json") for d in dirs):
+            return      # what HEAD holds is not held: a row of it may still wait, which has an entry of its own
+        seen = dirs_of or {n: held.Dir(n, read_session(os.path.join(top, d)), []) for n, d in zip(names, dirs)}
+        state = copy.deepcopy(entries)
+        held.put(state, dict(held.sitting_entry(seen, reasons, needs), always=always, sound=always or sound))
+        held.save(top, state)
+        remembered.append(True)
+
+    # a release beside the pinned one needs no switch: nothing about it can change a pinned number
+    rows_on = sw[ROWS_KEY] or bool(release) or (the_plan is not None and held.beside_only(the_plan) and held.BESIDE)
+    if held_dirs and (the_plan is None or the_plan.whole or not rows_on):
+        rules = sorted({f["rule"] for r in results if r["name"] in held_dirs for f in r["findings"]
                         if not f.get("allowed_by") and not f.get("waived")})
-        why = (f"{', '.join(f'{n} {verdicts.get(n)}' for n in held)} (rules: {', '.join(rules)}); "
-               "a sitting is committed whole or not at all" + flag_step(results, held, dirs))
-        notes.append("held: " + why)
+        why = (f"{', '.join(f'{n} {verdicts.get(n)}' for n in held_dirs)} (rules: {', '.join(rules)}); "
+               + ("a sitting is committed whole or not at all" if not sw[ROWS_KEY] or the_plan is None else
+                  "the whole sitting stays: " + "; ".join(the_plan.whole)))
+        step = flag_step(results, held_dirs, dirs)      # the ledger line ends with it
+        would = rows_would(the_plan, dirs_of) if the_plan is not None and not sw[ROWS_KEY] else ""
+        notes.append("held: " + why + (f"; {would}" if would else "") + step)
+        why += step
+        if would:
+            log(would)
         row["note"] = "; ".join(notes)
         if args.dry_run:
             log("would hold: " + why + " [dry-run: no REVIEW.md]")
+        elif again:
+            log("still held: " + why)
         else:
             write_reviews(top, dirs, results, verdicts, why)
             log("held: " + why + f"; REVIEW.md in {len(dirs)} dirs")
+        hold_whole(the_plan.whole if the_plan else rules, needs_of(results), sound=set(rules) <= WAITS)
         return 1
 
     def hold_git(why):
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
-        if not args.dry_run:
-            write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)")
+        # REVIEW.md marks a sitting that waits for a decision by hand: a second look that took it away (remove_reviews) writes it again
+        if not args.dry_run and not (again and all(os.path.exists(os.path.join(top, d, REVIEW)) for d in dirs)):
+            write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)" * (not held_dirs))
         log("held: " + why)
+        hold_whole([why], always=True)
         return 1
 
     def hold_message(why):
@@ -2425,95 +2919,150 @@ def post(top, dirs, sw, args, row, tmp):
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
         log("held: " + why)
+        hold_whole([why], sound=True)
         return 1
 
-    busy = git_busy(top)
     if busy:
         return hold_git(f"a {busy} is in progress in the checkout: post again when it is done")
-    branch = branch_of(top)
     if not branch:
         return hold_git("HEAD is detached: the post commits onto a branch")
     if not args.dry_run:
         remove_reviews(top, dirs)
-    ff_note, set_aside = fast_forward(top, branch, sw["push_bench"], args.dry_run)
-    if ff_note:
-        notes.append(ff_note)
+    kept = held.kept_files(entries, names)
+    rows = None
+    if the_plan is not None and (rows_on or kept):
+        rows = rows_step(top, dirs, entries, results, the_plan, dirs_of, rows_on, release, getattr(args, "why", None) or "")
+    elif kept:      # the rows could not be read: what was held back stays back
+        rows = Rows(entries)
+        rows.back = set(kept)
+        rows.stays = {n: ({f for f in kept if f.split("/")[2] == n}, {}) for n in names}
+    if rows:
+        for line in rows.log:
+            log("rows: " + line)
+        for text, why in rows.said_back:
+            log(f"rows: held back: {text} ({why})")
+        for tag, n, why in rows.releases:
+            log(f"rows: beside {tag}: {lines_of(n)} held, {why}")
+        if again and not rows.ends and not args.dry_run and all(rev(top, f"HEAD:{d}/SESSION.json") for d in dirs):
+            log("nothing ends and HEAD has these dirs: no summary is built")
+            held.save(top, rows.last)
+            return 0
+    before = {}
+    if rows and not args.dry_run:       # first the rows that stay back: a stop from here on leaves them named, never lost
+        before = write_withheld(top, rows.notes)
+        held.save(top, rows.first)
+    try:
+        return post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, rows, hold_git, hold_message, did)
+    finally:
+        if rows and not args.dry_run and not (did["commit"] or did["there"]):
+            write_withheld(top, before)
+            if not remembered:
+                held.save(top, entries)
+        elif rows and not args.dry_run:
+            write_row_reviews(top, dirs, results, rows)
+
+
+def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, rows, hold_git, hold_message, did):
+    """The commit of the dirs, less the rows that stay back, and every step after it -> the exit code."""
+    names = [os.path.basename(d) for d in dirs]
+    back, also = (rows.back, rows.also) if rows else (set(), [])
+
+    def facts_of():
+        f = sitting_facts(top, dirs, results, back)
+        back_ = [(f"beside {tag}", f"{lines_of(n)}, {why}") for tag, n, why in rows.releases] + rows.said_back if rows else []
+        return dict(f, rows_back=back_, rows_in=rows.said_in) if rows else f
+
+    def settled(sha=None):
+        """The state once HEAD holds what this post let out."""
+        if not rows or args.dry_run:
+            return
+        for e in rows.last:
+            if sha and e["kind"] == "row" and {x["dir"] for x in e["sittings"]} & set(names):
+                e["commit"] = sha
+        held.save(top, rows.last)
+        notes.extend(f"beside {tag}: {lines_of(n)} held, {why}" for tag, n, why in rows.releases)
+        for text, what in (("held back: ", [f"{t} ({w})" for t, w in rows.said_back]),
+                           (IN_NOW, [f"{t} of {n}" for t, n in rows.said_in])):
+            if what:
+                notes.append(text + ", ".join(what))
 
     retrying = False
-    try:
-        for attempt in (1, 2, 3):
-            head = rev(top, "HEAD")
-            work = os.path.join(tmp, f"commit-{attempt}")
-            os.makedirs(work)
-            index, tree, lines_a, lines_b = build_tree(top, head, dirs, work)
-            rc, _ = git(top, "diff", "--cached", "--quiet", head, index=index)
-            if rc == 0:
-                notes.append("nothing to commit: the dirs and the summary are in HEAD already")
-                log(notes[-1])
-                target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
-                if (not args.dry_run and sw["push_bench"] and target
-                        and git(top, "merge-base", "--is-ancestor", head, target)[0] == 1
-                        and results_commit(top, head)):
-                    sha = head
-                    retrying = True
-                    facts = dict(sitting_facts(top, dirs, results), page_again=args.page_again)
-                    break
-                if args.page_again and not args.dry_run:
-                    unpushed = not target or git(top, "merge-base", "--is-ancestor", head, target)[0] != 0
-                    if head != target and not (unpushed and results_commit(top, head)):
-                        return hold_message(f"--page-again builds from a HEAD that is origin/{PUSH_BRANCH} or an unpushed "
-                                            f"results commit; {head[:8]} is neither (push or fast-forward it first)")
-                    sha = head
-                    retrying = True
-                    facts = dict(sitting_facts(top, dirs, results), page_again=True)
-                    break
-                row["note"] = "; ".join(notes + [w for w in [sw.get("not_sent")] if w])
-                return 0
-            facts = sitting_facts(top, dirs, results)
-            msg = commit_message(facts, lines_a, lines_b, waived)
-            bad = REFUSED_WORDS.findall(msg)
-            if bad:
-                return hold_git(f"the generated message carries a word the commit-msg hook refuses ({bad[0]})")
-            log("message: " + msg.strip())
-            standing = [m.group(0) for m in STANDING_WORDS.finditer(msg)]
-            if standing:
-                return hold_message(f"the generated message carries a percentage or a standing word "
-                                    f"({', '.join(sorted(set(standing)))}): the public repo's text carries no "
-                                    f"standings; fix commit_message or the text it copies (the dirs are not at fault)")
-            log("message guard: no '%' and no standing word (vs, faster, slower, than, beats, leads, "
-                "outperforms): OK")
-            if args.dry_run:
-                row["summary_lines"] = f"{lines_a} -> {lines_b}"
-                if any(page_host(top)):
-                    leave_page(top, row)
-                else:
-                    page_step(sw, tree, args.page_out or os.path.join(top, PAGE_OUT_DEFAULT), row, True)
-                red_note, _ = red_step(top, tree, None, dirs, True, work)
-                notes.append(red_note)
-                log(red_note)
-                for key in SWITCH_KEYS:
-                    row[key] = f"{'on' if sw[key] else 'off'} (dry-run)"
-                row["note"] = "; ".join(notes + ["dry-run: nothing written"])
-                return 0
-            msg_file = os.path.join(work, "message.txt")
-            with open(msg_file, "w") as fh:
-                fh.write(msg)
-            sha, why = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL], sw["push_bench"])
-            if sha:
-                set_aside = None    # copy_summary below writes the committed summary in its place
+    for attempt in (1, 2, 3):
+        head = rev(top, "HEAD")
+        work = os.path.join(tmp, f"commit-{attempt}")
+        os.makedirs(work)
+        index, tree, lines_a, lines_b = build_tree(top, head, dirs, work, back, also)
+        if rows and rows.stays:
+            left = held_in_summary(tree, git(top, "show", f"{head}:{SUMMARY_CSV}")[1], rows.stays)
+            if left:
+                return hold_git(f"a row that stays back is in the rebuilt summary: {short('; '.join(left), 200)}")
+        rc, _ = git(top, "diff", "--cached", "--quiet", head, index=index)
+        if rc == 0:
+            notes.append("nothing to commit: the dirs and the summary are in HEAD already")
+            log(notes[-1])
+            did["there"] = True
+            settled()
+            target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+            if (not args.dry_run and sw["push_bench"] and target
+                    and git(top, "merge-base", "--is-ancestor", head, target)[0] == 1
+                    and results_commit(top, head)):
+                sha = head
+                retrying = True
+                facts = dict(facts_of(), page_again=args.page_again)
                 break
-            if not why.startswith("moved:") or attempt == 3:
-                return hold_git(f"not committed: {why}")
-            log(f"HEAD moved while the summary was built ({why}); building again on the new HEAD")
-    finally:
-        if set_aside:
-            put_back(top, set_aside)
-            log(f"put back the {len(set_aside)} {SUMMARY_REL} file(s) set aside for the fast-forward: nothing committed")
+            if args.page_again and not args.dry_run:
+                unpushed = not target or git(top, "merge-base", "--is-ancestor", head, target)[0] != 0
+                if head != target and not (unpushed and results_commit(top, head)):
+                    return hold_message(f"--page-again builds from a HEAD that is origin/{PUSH_BRANCH} or an unpushed "
+                                        f"results commit; {head[:8]} is neither (push or fast-forward it first)")
+                sha = head
+                retrying = True
+                facts = dict(facts_of(), page_again=True)
+                break
+            row["note"] = "; ".join(notes + [w for w in [sw.get("not_sent")] if w])
+            return 0
+        facts = facts_of()
+        msg = commit_message(facts, lines_a, lines_b, waived)
+        bad = REFUSED_WORDS.findall(msg)
+        if bad:
+            return hold_git(f"the generated message carries a word the commit-msg hook refuses ({bad[0]})")
+        log("message: " + msg.strip())
+        standing = [m.group(0) for m in STANDING_WORDS.finditer(msg)]
+        if standing:
+            return hold_message(f"the generated message carries a percentage or a standing word "
+                                f"({', '.join(sorted(set(standing)))}): the public repo's text carries no "
+                                f"standings; fix commit_message or the text it copies (the dirs are not at fault)")
+        log("message guard: no '%' and no standing word (vs, faster, slower, than, beats, leads, "
+            "outperforms): OK")
+        if args.dry_run:
+            row["summary_lines"] = f"{lines_a} -> {lines_b}"
+            if any(page_host(top)):
+                leave_page(top, row)
+            else:
+                page_step(sw, tree, args.page_out or os.path.join(top, PAGE_OUT_DEFAULT), row, True)
+            red_note, _ = red_step(top, tree, None, dirs, True, work)
+            notes.append(red_note)
+            log(red_note)
+            for key in SWITCH_KEYS:
+                row[key] = f"{'on' if sw[key] else 'off'} (dry-run)"
+            row["note"] = "; ".join(notes + ["dry-run: nothing written"])
+            return 0
+        msg_file = os.path.join(work, "message.txt")
+        with open(msg_file, "w") as fh:
+            fh.write(msg)
+        sha, why = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL] + also, sw["push_bench"])
+        if sha:
+            did["commit"] = True
+            break
+        if not why.startswith("moved:") or attempt == 3:
+            return hold_git(f"not committed: {why}")
+        log(f"HEAD moved while the summary was built ({why}); building again on the new HEAD")
     row["bench_commit"] = sha
     row["summary_lines"] = f"{lines_a} -> {lines_b}"
     if retrying:
         log(f"{'the page again from' if facts.get('page_again') else 'retrying the push of'} existing bench commit {sha[:8]}")
     else:
+        settled(sha)
         copy_summary(tree, top)
         log(f"committed {sha[:8]} on {branch}: {len(dirs)} dirs + {SUMMARY_REL} ({lines_a} -> {lines_b} lines)")
     sha, tree = push_bench(top, branch, sha, tree, sw, row, notes, tmp)
@@ -2554,7 +3103,11 @@ def post(top, dirs, sw, args, row, tmp):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("dirs", nargs="+", help="the sitting's campaign dirs (results/raw/<campaign>)")
+    ap.add_argument("dirs", nargs="*", help="the sitting's campaign dirs (results/raw/<campaign>)")
+    ap.add_argument("--held", action="store_true", help="print what is held now, what comes next and a person's command")
+    ap.add_argument("--let-out", metavar="ID", help="by hand: the held row's readings go in (with --why)")
+    ap.add_argument("--keep-back", metavar="ID", help="by hand: the held row or sitting stays out for good (with --why)")
+    ap.add_argument("--why", help="the reason, for the ledger and the state (never in the commit)")
     ap.add_argument("--dry-run", action="store_true", help="write nothing; print the plan")
     ap.add_argument("--switch", help=f"the switch file (default: <checkout>/{SWITCH_REL})")
     ap.add_argument("--page-out", help=f"build the page here (an empty or new dir; default: "
@@ -2576,9 +3129,18 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if any(not math.isfinite(t) or t < 0 for t in (args.lock_timeout, args.page_lock_timeout)):
         ap.error("lock timeouts must be finite nonnegative seconds")
+    word = args.let_out or args.keep_back
+    if bool(args.dirs) + bool(args.held) + bool(args.let_out) + bool(args.keep_back) != 1:
+        ap.error("give the campaign dirs, or one of --held, --let-out ID, --keep-back ID")
+    if word and not (args.why or "").strip():
+        ap.error("--let-out and --keep-back need --why: the reason is the record of the decision")
+    if args.held:
+        for x in held_rows():
+            print(f"{x['since']}  {x['device']}  {x['what']}: {x['why']}\n    {x['next']}" + "".join(f"\n    {step}" for step in x["step"].split("   or   ") if step))
+        return 0
     started = now_text()
     try:
-        top, dirs = resolve(args.dirs)
+        top, dirs = resolve(args.dirs) if args.dirs else (os.path.realpath(ROOT), [])
         sw = load_switch(args.switch or os.path.join(top, SWITCH_REL))
         if args.page_again and any(page_host(top)):
             raise Usage("--page-again builds no page where a page host is named: run python3 scripts/page_job.py --again")
@@ -2605,7 +3167,8 @@ def main(argv=None):
     tmp = tempfile.mkdtemp(prefix="dashboard-post-")
     before = rev(top, "HEAD")
     try:
-        code = post(top, dirs, sw, args, row, tmp)
+        code = (decide(top, word, bool(args.let_out), args.why.strip(), sw, args, row, tmp) if word else
+                post(top, dirs, sw, args, row, tmp))
     except Usage as e:
         row["note"] = (row.get("note", "") + f"; usage: {e}").strip("; ")
         log(str(e))
@@ -2632,6 +3195,11 @@ def main(argv=None):
     row["ended"] = now_text()
     if not args.dry_run:
         write_ledger(top, row)
+        if code != 2:
+            try:
+                look_again(top, sw, args, started)
+            except Exception:  # noqa: BLE001 — an old sitting's trouble is not this one's
+                log("the sittings held before were not looked at:\n" + traceback.format_exc())
         lock.close()
     log(f"exit {code}" + (f": {'bench commit' if 'nothing to commit' in row.get('note', '') else 'committed'} "
                                f"{row['bench_commit'][:8]}" if row.get("bench_commit") else "")

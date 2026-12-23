@@ -58,6 +58,7 @@ android-driver-selftest	3	python android/bench/test_gpu_memory.py	the GPU memory
 
 weekly-job-selftest	112	python scripts/dashboard_job_selftest.py	dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
 weekly-job-selftest	42	python scripts/dashboard_post_selftest.py	post-sitting step (temp git checkouts, stub output repo, local bare remotes; no device, no network)
+own-computer-selftest	150	python scripts/held_rows_selftest.py	rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)
 weekly-job-selftest	8	python scripts/session_check_selftest.py	session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
 weekly-job-selftest	2	python scripts/test_sitting_facts.py	whether the records of one Mac or iPhone run set belong together: device, time, passes, context (made-up records)
 weekly-job-selftest	9	python scripts/night_report_selftest.py	morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)

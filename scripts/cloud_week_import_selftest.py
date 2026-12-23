@@ -373,7 +373,7 @@ def read_by_the_checker(runs, rt="litert-lm-gpu"):
     """What session_check's two rules on LiteRT-LM's runs find in a cell: (counts, accelerator, flags) per run."""
     check = Check.__new__(Check)
     check.findings, check.notes, check.path, check.texts, check.repo = [], [], ".", {}, argparse.Namespace(top=".")
-    items = [("", {"task": FORCED, "runtime": rt, "model": {"id": "a/b"}, "provenance": {},
+    items = [("run.json", {"task": FORCED, "runtime": rt, "model": {"id": "a/b"}, "provenance": {},
                    "metrics": {"contextTokensConfigured": 2048, "promptTokenCount": counts and counts[0], "generatedTokenCount": counts and counts[1]},
                    "conditions": {"gpuAccelerator": accelerator, "protocolFlags": flags}}) for counts, accelerator, flags in runs]
     check.check_cell_protocol("cell", items, rt, FORCED)

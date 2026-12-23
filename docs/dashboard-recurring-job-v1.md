@@ -1141,7 +1141,8 @@ session completed the week. Retakes still do not count, and the Mac's parts
 rule (§3, 2026-10-28) is unchanged. A row whose gate re-run release_by
 deferred keeps the week open (`plan_left` `rerun`) until a later admitted
 session that week carries it (its SESSION.json `carries`) without deferring
-it again; `auto` reports it as `rerun, … pending this week`.
+it again; `auto` reports it as `rerun, … pending this week`. A row the post step kept back to be measured again counts the same way
+(`held_rows.again_rows`, `docs/dashboard-autopilot-v1.md` §13).
 
 Carry-over: the next sitting of the week runs only the runs left
 (`sitting_left`). Rotation drops the copies of every other half of the
@@ -1875,7 +1876,9 @@ person, as one that was not admitted does.
 
 **A sitting that owes its post.** Before the ledger says that a sitting is done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
 come. The note goes when `origin/main` holds the sitting's dirs (with `push_bench` off: when a commit does), or a post gave them to a
-person (`REVIEW.md`). When the firing ends before its post did (a kill, a restart, also between the commit and its push),
+person (`REVIEW.md`; one that only names the rows which stayed out of a commit does not count), or the post step holds the
+whole sitting or was told to keep it out (`logs/dashboard-job/held-rows.json`): that one looks at it again itself. A sitting of
+which only rows are held still owes its post until the rest is there. When the firing ends before its post did (a kill, a restart, also between the commit and its push),
 or the post gave up after 30 minutes behind other posts,
 or the sitting was cut in a later part,
 the next firing of that device posts the sitting, also when it finds nothing to

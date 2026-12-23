@@ -166,6 +166,7 @@ import build_summary  # noqa: E402
 import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
+import held_rows  # noqa: E402
 import hold_eta  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
@@ -4906,7 +4907,7 @@ def post_sitting(code, dirs, dry, extra=()):
 # post that gives up is not made to wait longer: a phone's firing stands still behind its post, and the next firing posts. The
 # note is written before anything says that the sitting is done, after each of its parts too: the week counts a part from its
 # SESSION.json on, and the sitting may be killed in the next one. It goes when origin/main holds it (where nothing is pushed: a
-# commit), or while one of its folders is with a person (REVIEW.md, by a post or by hand): a restart between the commit and
+# commit), or while one of its folders is with a person (REVIEW.md, by a post or by hand; or the post's own state: held_rows.has_sitting): a restart between the commit and
 # its push leaves it on this host. A sitting measured with --no-post gets no note: whoever ran it posts it by hand.
 POST_TRIES = 3      # firings that try one sitting's post before a person has to
 
@@ -4935,7 +4936,7 @@ def owed_posts(key):
     try:
         with open(os.path.join(LOG_DIR, f"{key}-post.json")) as fh:
             return [o for o in json.load(fh) if any(map(open_still, o["dirs"]))
-                    and not any(os.path.exists(os.path.join(ROOT, d, "REVIEW.md")) for d in o["dirs"])]
+                    and not any(held_rows.review_holds(ROOT, os.path.basename(d)) for d in o["dirs"]) and not held_rows.has_sitting(ROOT, o["dirs"])]
     except (OSError, ValueError):
         return []
 
@@ -6254,7 +6255,8 @@ def load_session_cells():
 
 def load_session_gate():
     """campaign (results/raw/<name>) -> {"deferred": [rows], "missing": [rows], "carries": [rows]}: the rows of that session
-    that are due until one has them and those that are due once more (scripts/not_run.py: due),
+    that are due until one has them and those that are due once more (scripts/not_run.py: due). The first are also those the
+    post step kept back from its commit to be measured again (held_rows.again_rows; a row is named there alone);
     the rows a rerun run took (carries), and "releases": the newer releases it has records of (measured_releases)."""
     out = {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
@@ -6271,6 +6273,12 @@ def load_session_gate():
             "missing": not_run.due(d, not_run.ONCE),
             **({"releases": [r for r in d["releases"] if isinstance(r, str)]} if isinstance(d.get("releases"), list) else {}),
             **({"extra_catalog": d["extra_catalog"]} if d.get("extra_catalog") else {})}
+    for camp, x in held_rows.again_rows(ROOT).items():
+        have = out.setdefault(camp, {"deferred": [], "carries": [], "missing": []})
+        have["deferred"] += [r for r in x["rows"] if r not in have["deferred"]]
+        have["missing"] = [r for r in have["missing"] if r not in x["rows"]]
+        if x["catalog"]:
+            have.setdefault("extra_catalog", x["catalog"])
     return out
 
 

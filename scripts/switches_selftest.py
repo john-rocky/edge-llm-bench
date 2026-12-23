@@ -314,7 +314,7 @@ def main():
 
     print("--- 5. the printout and the committed file")
     code, out = w.bench(w.at("second"), "autopilot", "--switches")
-    ok(code == 0 and out.count("  off   switch.json") == 4 and "page_repo         none  set by no file" in out
+    ok(code == 0 and out.count("  off   switch.json") == 5 and "page_repo         none  set by no file" in out
        and out.rstrip().endswith("this checkout has no switch.local.json"), f"a fresh clone's switches, each with its file ({tail(out, 9)})")
     write(os.path.join(mine, REL), json.dumps({k: v for k, v in ALL_ON.items() if not k.startswith("ddp")}))
     code, out = w.bench(mine, "autopilot", "--switches")
@@ -331,7 +331,7 @@ def main():
                        env=w.env, capture_output=True, text=True)
     ok(p.returncode == 1 and "MISSING" in p.stdout, f"on by the committed file only: --own says missing (exit {p.returncode})")
     committed = json.loads(read(os.path.join(tree, "ops", "autopilot", "switch.json")))
-    ok(committed == {"push_bench": False, "push_page": False, "publish": False, "ddp_weekly": False, "ddp_max_sessions": 0},
+    ok(committed == {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "ddp_weekly": False, "ddp_max_sessions": 0},
        f"the committed switch.json: everything off, no path ({committed})")
     ok(subprocess.run(["git", "check-ignore", "-q", REL], cwd=w.at("second"), env=w.env).returncode == 0, f"git ignores {REL}")
 

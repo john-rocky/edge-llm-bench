@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""switches — what this checkout may send out, publish or spend.
+"""switches — what this checkout may send out, publish or spend, and whether its post keeps back rows or whole sittings.
 
   ./bench autopilot --switches                                  # each switch, its value, the file that set it
   python3 scripts/switches.py [--checkout DIR] [--own KEY,...]  # the same; --own: exit 1 unless the checkout's
@@ -21,7 +21,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWITCH_REL = "ops/autopilot/switch.json"
-OFF = {"push_bench": False, "push_page": False, "publish": False, "page_repo": None,
+OFF = {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "page_repo": None,
        "ddp_weekly": False, "ddp_max_sessions": 0}
 
 # values: every key of OFF; source: {key: the file that set it, None = no file did}; state: "" when the checkout's

@@ -57,6 +57,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -877,6 +878,49 @@ def left_out(rounds):
     return f"; {len(out)} left out: {', '.join(dict.fromkeys(out))}" if out else ""
 
 
+def list_ran(top, rel, recs):
+    """The text of the cells file that a run with these (path, record) pairs went through: as the mainline had it at the
+    first record. A list changes with the releases: the lines beside the pin leave it when the pin moves, and a run that is
+    looked at again later still ran its own. The file on disk where git has none from then (never committed, a dir outside
+    git, a shallow clone), or where it alone has the lines of the captures beside the pin (committed after the run began).
+    Raises OSError without either."""
+    rel, when, texts = os.path.expanduser(rel), first_record(recs), []
+    if when and not os.path.isabs(rel):
+        rc, sha = run(["git", "-C", top, "log", "-1", "--first-parent", "--format=%H", f"--before={when.isoformat()}", "--", rel])
+        rc, text = run(["git", "-C", top, "show", f"{sha.strip()}:{rel}"]) if rc == 0 and sha.strip() else (1, "")
+        texts += [text] if rc == 0 else []
+    try:
+        with open(os.path.join(top, rel), encoding="utf-8") as fh:
+            texts.append(fh.read())
+    except OSError:
+        if not texts:
+            raise
+
+    def unlisted(text):
+        tags = {x for ln in text.splitlines() for x in re.findall(r"\bbeside=(\S+)", ln.split("#", 1)[0])}
+        return sum("_beside" in os.path.basename(p) and not any(of_release(p, x) for x in tags) for p, _ in recs)
+    return min(texts, key=unlisted)         # the first of equals
+
+
+def cells_of(text, name):
+    """render_dashboard.load_cells over the text of a cells file called `name`."""
+    with tempfile.TemporaryDirectory(prefix="cells-") as tmp:
+        path = os.path.join(tmp, os.path.basename(name))
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return load_cells(path)
+
+
+def first_record(recs):
+    """The time of the first of (path, record) pairs, or None."""
+    return min((t for t in (parse_time(r.get("timestamp")) for _, r in recs if r) if t), default=None)
+
+
+def of_release(source, tag):
+    """Is this capture one of the release `tag` measured beside the pinned one (run_cell.capture_stem, mac_capture_name)?"""
+    return bool(re.search(r"_beside(?:%s|%s)(?:_|\.jsonl$)" % (re.escape(tag), re.escape(tag.replace(".", "_"))), os.path.basename(source)))
+
+
 class Check:
     def __init__(self, path, ctx):
         self.path = os.path.abspath(path.rstrip("/"))
@@ -894,9 +938,12 @@ class Check:
         self.release_slower = []    # the falls that are a newer release's own speed
         self._launches = None
 
-    def add(self, rule, detail):
+    def add(self, rule, detail, items=None):
+        """`items`: the (path, record) pairs of the cell the finding is about; the finding then names their paths in
+        the dir ("records": held_rows.py keeps those rows back and lets the sitting's others out)."""
         self.findings.append({"rule": rule, "severity": "FAIL" if rule in FAIL_RULES else "HOLD",
-                              "detail": detail})
+                              "detail": detail,
+                              **({"records": sorted({os.path.relpath(p, self.path) for p, _ in items})} if items else {})})
 
     def note(self, text):
         self.notes.append(text)
@@ -1112,14 +1159,20 @@ class Check:
             self.add("runner-exit", f"runner_exit {rc}")
         # a weekly run on lab phones (cloud_week_import.py) is posted with a job that failed: a row has its runs or its reason
         explained = [r for r in (s.get("cloud_week") or {}).get("rows_without_number") or [] if isinstance(r, dict)] if s.get("cloud_week") else None
+        left = self.left_out(recs)
         if phase == "payload":
             exp, have = s.get("cells_expected"), s.get("cells_with_records")
             # the rows without a record that the job knows a reason for, each once (SESSION.json not_run, scripts/not_run.py)
             known = not_run.excused(s)
+            # a session from before that list has the lines of a release that was left out in SKIPPED.txt alone
+            left = max(0, left - sum(d.get("why") == not_run.LEFT_OUT for d in known))
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
                 if explained is not None and have + len(explained) >= exp:
                     self.note(f"{have} of {exp} configurations with a number; SESSION.json gives a reason for each other: "
                               + "; ".join(sorted({short(r.get("reason"), 90) for r in explained})))
+                elif left and have + len(known) + left == exp:
+                    self.note(f"{have} of {exp} cells with records: " + (not_run.text(known, lambda t: short(t, 90)) + "; " if known else "")
+                              + f"{left} lines of a release beside the pinned one that was left out (SKIPPED.txt)")
                 elif known and have + len(known) >= exp:
                     self.note(f"{have} of {exp} cells with records: {not_run.text(known, lambda t: short(t, 90))}")
                 else:
@@ -1152,6 +1205,35 @@ class Check:
                       "null); its runs carry their own cap marks and text check")
         else:
             self.check_pair(s)
+
+    def left_out(self, recs):
+        """The CELL_LEFT_OUT lines of SKIPPED.txt (run_campaign.py: a release beside the pinned one that crashed or hung is
+        left out for the rest of the sitting, or was never on the device), one per row of the cells file -> how many of
+        them have no record here. A release with records keeps all of them back: it did not get to its end. A line that
+        names no release is a finding about the sitting."""
+        tags, none = collections.OrderedDict(), 0
+        for line in self.lines("SKIPPED.txt"):
+            if not line.startswith("CELL_LEFT_OUT"):
+                continue
+            parts = line.split()
+            opts = dict(p.split("=", 1) for p in parts[4:] if "=" in p)
+            tag = opts.get("beside")
+            if not tag or "/" not in parts[2]:
+                self.add("left-out", f"a line that was left out names no release beside the pinned one: {short(line, 160)}")
+                continue
+            tags.setdefault(tag, []).append(opts)
+            none += not any(r and of_release(p, tag) and is_beside_capture(platform_of(r), *parts[1:4], p) for p, r in recs)
+        for tag, lines in tags.items():
+            items = [(p, r) for p, r in recs if r and of_release(p, tag)]
+            why = lines[0].get("cause") or "no cause given"
+            code = next((o["exit"] for o in lines if o.get("exit") not in (None, "", "0")), None)
+            text = (f"beside={tag} was left out for the rest of the sitting, {len(lines)} line{'s' * (len(lines) > 1)}: {why}"
+                    + (f", exit {code}" if code else ""))
+            if items:
+                self.add("left-out", f"{text}; its {len(items)} records stay here", items)
+            else:
+                self.note(text)
+        return none
 
     @staticmethod
     def cell_records(line, recs):
@@ -1238,7 +1320,7 @@ class Check:
         by default beside releases are read from the checkout's ops/beside-pins.json."""
         if not recs:
             return
-        when = min((t for t in (parse_time(r.get("timestamp")) for _, r in recs) if t), default=None)
+        when = first_record(recs)
         day = sitting_day(self.name, when)
         pins, lock, where = self.repo.registry_at(when, day)
         hist = self.history_index()
@@ -1252,7 +1334,7 @@ class Check:
         cells_error = "cells file was missing (none named in SESSION.json)"
         if isinstance(cells_path, str) and cells_path:
             try:
-                asked = [c for c in load_cells(os.path.join(base, os.path.expanduser(cells_path)))
+                asked = [c for c in cells_of(list_ran(base, cells_path, recs), cells_path)
                          if not c["exclude"] and key not in c["exclude_on"]]
                 cells = [c for c in asked if c.get("base_arm")]
                 cells_error = None
@@ -1266,6 +1348,7 @@ class Check:
             self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
         beside_runtimes = {}
+        beside_items = collections.defaultdict(list)
         unresolved_beside = set()
         drift_stamps = collections.defaultdict(collections.Counter)
         sha_fix = self.ctx["sha_fix"]
@@ -1281,6 +1364,7 @@ class Check:
                 slot = (plat, rt, tag)
                 if c:
                     beside_runtimes[slot] = c["runtime"]
+                    beside_items[slot].append((p, r))
                 elif is_beside_capture(plat, rt, model, task, p):
                     # a beside capture no declared beside row claims (no cells file, or a row of the other
                     # regime only): never checked as a pinned record
@@ -1307,7 +1391,7 @@ class Check:
                 if late:
                     self.add("model-sha-source", f"{cell}: {len(late)} of {len(items)} records without "
                                                  f"provenance.modelShaSource device (the bytes on the "
-                                                 f"phone were not hashed)")
+                                                 f"phone were not hashed)", items)
         self.check_truth(by_cell, hist, when)
         self.check_release_prefill()
         if debug:
@@ -1335,9 +1419,10 @@ class Check:
                 label = f"{plat} {rt} beside={tag}"
                 runtime = beside_runtimes[(plat, rt, tag)]
                 if len(c) > 1:
-                    self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})")
+                    self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})",
+                             beside_items[(plat, rt, tag)])
                 elif set(c) != {tag}:
-                    self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}")
+                    self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}", beside_items[(plat, rt, tag)])
                 # a Mac beside release runs a build ops/beside-pins.json registers (the runner checks its
                 # sha256 there), so it needs its release there, as does any runtime the file names; an
                 # Android release the file does not name (llama.cpp) keeps the tag-only check above
@@ -1346,7 +1431,7 @@ class Check:
                 if (plat == "mac" or runtime in beside_pins) and (
                         not isinstance(entry, dict) or entry.get("engine_version", tag) != tag):
                     self.add("engine-stamp", f"{label}: release {tag} is not registered with that stamp "
-                                             f"in ops/beside-pins.json {runtime}")
+                                             f"in ops/beside-pins.json {runtime}", beside_items[(plat, rt, tag)])
                 continue
             pin, src = registry_pin(plat, rt, pins, lock, day)
             missing = f"; {cells_error}" if cells_error else ""
@@ -1376,7 +1461,7 @@ class Check:
         fewest = {}
         for (*_, model, task, _, version), rows in hist.items():
             key = logical_model(model or ""), task, version
-            fewest[key] = min([n for n, _ in rows] + [fewest.get(key, float("inf"))])
+            fewest[key] = min([n for n, *_ in rows] + [fewest.get(key, float("inf"))])
         ran = collections.defaultdict(set)
         for r in self.repo.history(self.ctx["history"]):
             t = parse_time(r.get("timestamp"))
@@ -1411,7 +1496,7 @@ class Check:
         fails = [r for r in checked if r["conditions"]["textCheck"].get("status") == "FAIL"]
         if fails:
             flags = sorted({f for r in fails for f in (r["conditions"]["textCheck"].get("flags") or [])})
-            self.add("text-fail", f"{cell}: {len(fails)} of {len(checked)} runs FAIL ({', '.join(flags)})")
+            self.add("text-fail", f"{cell}: {len(fails)} of {len(checked)} runs FAIL ({', '.join(flags)})", items)
         over = []
         invalid = 0
         logs_read = set()      # a two-iteration launch writes two records over one log
@@ -1438,9 +1523,9 @@ class Check:
                                   (r.get("conditions") or {}).get("engineCommand") or "") for _, r in items)
             tool = "litert_lm_main " if legacy else ""
             self.add("gen-budget", f"{cell}: {tool}{len(over)} of {len(items)} runs generated past the budget "
-                                   f"({', '.join(sorted(set(over)))})")
+                                   f"({', '.join(sorted(set(over)))})", items)
         if invalid:
-            self.add("invalid-decode", f"{cell}: {invalid} 'Invalid decode' lines")
+            self.add("invalid-decode", f"{cell}: {invalid} 'Invalid decode' lines", items)
         if not replies:
             if not task.startswith(PROTOCOL_TASK_PREFIX):
                 self.samples.append({"cell": cell, "source": "-", "text": "(no reply text stored)"})
@@ -1458,7 +1543,7 @@ class Check:
                 if not run_flags.counts(flag))
             if missed and plat not in SCREEN_PLATFORMS:
                 self.add("text-fail", f"{cell}: the runner's check says PASS, the stored replies do not: "
-                                      + ", ".join(f"{flag} in {n} of {len(items)} runs" for flag, n in sorted(missed.items())))
+                                      + ", ".join(f"{flag} in {n} of {len(items)} runs" for flag, n in sorted(missed.items())), items)
             return
         runs = [(r, reply_rules(t or "", whole)) for _, t, whole, r in replies]
         n = len(runs)
@@ -1468,14 +1553,14 @@ class Check:
         found = [(rule, f"{hits[rule]} of {n} replies {words[rule]}") for rule in REPLY_RULES if hits[rule]]
         if plat in SCREEN_PLATFORMS:
             r0 = items[0][1]
-            self.screen[cell] = {"runs": runs, "found": found, "sample": short(text, 160),
+            self.screen[cell] = {"runs": runs, "found": found, "sample": short(text, 160), "items": items,
                                  "arm": r0.get("runtime"), "model": (r0.get("model") or {}).get("id"), "task": task}
             return
         for rule, detail in found:
             if run_flags.counts(rule):
                 self.note(f"{cell}: {detail}; the number stands with the reason beside it, in no order")
             else:
-                self.add(rule, f"{cell}: {detail}")
+                self.add(rule, f"{cell}: {detail}", items)
 
     def screen_out(self):
         """The text screen: <dir>/text_screen.json holds the reply proxies' verdict of every run of the
@@ -1533,7 +1618,7 @@ class Check:
             c, e = cells[cell], self.screen[cell]
             if not carried or any(hit and not r.get("id") for r, hit in e["runs"]):
                 for rule, detail in e["found"]:
-                    self.add(rule, f"{cell}: {detail}")
+                    self.add(rule, f"{cell}: {detail}", e["items"])
                 continue
             # the runs arm_row would pool: cache-build (firstEver) runs never do
             pooled = [hit for r, hit in e["runs"] if not (r.get("metrics") or {}).get("firstEver")
@@ -1554,9 +1639,10 @@ class Check:
 
     def check_cell_counts(self, cell, items, plat, rt, task, hist):
         """The prompt reached the engine whole: its token count is the committed history's for the
-        same platform, build, arm, model, task, file and prompt version (the mode of the admitted
-        sessions' rows, this sitting left out); with no history on this build, it is within 10 % of
-        every other build's."""
+        same platform, build, arm, model, task, file and prompt version: the mode of the admitted
+        sessions' rows, or a count of the newest admitted dashboard sitting's (this sitting left out);
+        with no history on this build, it is within 10 % of every other build's. The newest sitting's
+        counts because the mode stays the old one for weeks after a change the allow-list let in."""
         counts = collections.Counter(int((r.get("metrics") or {}).get("promptTokenCount"))
                                      for _, r in items
                                      if isinstance((r.get("metrics") or {}).get("promptTokenCount"), (int, float)))
@@ -1567,6 +1653,7 @@ class Check:
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         same = collections.Counter()
         other = collections.defaultdict(collections.Counter)
+        newest = {}         # dashboard campaign on this build -> (its newest record's time, its counts)
         # one model id can ship several files (litert-community/Qwen3-0.6B: mixed_int4 reads 9 tokens on
         # v0.18.0, dynamic_wi4b32 reads 19): the history of another file is not this cell's. The summary
         # carries model_file since 2026-10-19 (32c28915 rebuilt every row); a record that names no file
@@ -1579,17 +1666,24 @@ class Check:
         for (hplat, heng, hrt, hmodel, htask, hfile, hver), rows in hist.items():
             if (hplat, hrt, hmodel, htask, hfile or "", hver or "") != (plat, rt, model, task, mfile or "", pver):
                 continue
-            for pt, camp in rows:
+            for pt, camp, when in rows:
                 if self.ctx["sitting_of"](self.raw, camp) == sitting:
                     continue
                 (same if heng == engine else other[heng])[pt] += 1
+                if heng == engine and when and DASHBOARD_CAMPAIGN in camp and not STOPPED_RE.search(camp):
+                    t, have = newest.get(camp, (when, set()))
+                    newest[camp] = (max(t, when), have | {pt})
         mine = ", ".join(f"{v} x{n}" if n > 1 else str(v) for v, n in sorted(counts.items()))
         if same:
             mode, n = same.most_common(1)[0]
+            camp, (_, last) = max(newest.items(), key=lambda x: x[1][0], default=("", (None, set())))
             off = sorted(v for v in counts if v != mode)
-            if off:
+            if off and set(off) <= last:
+                self.note(f"prompt history: {cell}: prompt {mine} tokens is the newest admitted sitting's count "
+                          f"({camp}); most rows on this build read {mode} ({n} rows)")
+            elif off:
                 self.add("prompt-tokens", f"{cell}: prompt {mine} tokens; committed history on this "
-                                          f"build reads {mode} ({n} rows)")
+                                          f"build reads {mode} ({n} rows)", items)
             return
         if not other:
             self.note(f"prompt history: none for {cell}{f' at prompt version {pver}' if pver else ''}; "
@@ -1600,7 +1694,7 @@ class Check:
         if far:
             self.add("prompt-newtag", f"{cell}: prompt {mine} tokens, no history on this build; "
                                       f"other builds read "
-                                      + ", ".join(f"{e} {m}" for e, m in sorted(modes.items())))
+                                      + ", ".join(f"{e} {m}" for e, m in sorted(modes.items())), items)
         else:
             self.note(f"prompt history: none on this build for {cell}; prompt {mine} tokens matches "
                       + ", ".join(f"{e} {m}" for e, m in sorted(modes.items())))
@@ -1705,13 +1799,13 @@ class Check:
             row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
                 row = as_csv_row(row)
-                groups[(prefill_key(row), measured_files.model_sha256((r.get("model") or {}).get("sha256")))].append((p, row))
-        mark_first_ever_launches([row for runs in groups.values() for _, row in runs])
+                groups[(prefill_key(row), measured_files.model_sha256((r.get("model") or {}).get("sha256")))].append((p, r, row))
+        mark_first_ever_launches([row for runs in groups.values() for _, _, row in runs])
         for (k, sha), runs in groups.items():
-            mine = arm_row([row for _, row in runs])["prefill"]
+            mine = arm_row([row for _, _, row in runs])["prefill"]
             if mine is None or not sha:
                 continue
-            release = runs[0][1]["engine_version"]
+            release = runs[0][2]["engine_version"]
             prev = self.earlier_prefill(k, sha, release, when)
             self.ctx["prefill_seen"].append({"dir": self.name, "cell": cell, "device": k[1], "context": k[5],
                                              "sha": sha, "prefill": mine, "previous": prev})
@@ -1727,7 +1821,7 @@ class Check:
                 self.falls.append({
                     "cell": cell, "key": k, "sha": sha, "release": release, "before": before, "drop": drop, "when": when,
                     "newer": bool(release_of(release) and release_of(before) and release_of(release) > release_of(before)),
-                    "records": sorted({os.path.relpath(p, self.path) for p, _ in runs}),
+                    "items": [(p, r) for p, r, _ in runs], "records": sorted({os.path.relpath(p, self.path) for p, _, _ in runs}),
                     "what": f"{cell} on {k[1]}, context {k[5] or 'none'}, file {sha[:12]}: prefill {mine:.1f} tok/s, "
                             f"{drop:.1f} % below {value:.1f} in {camp}"})
 
@@ -1753,7 +1847,7 @@ class Check:
                                             "older_drop": round(seen["low"], 1), "repeat": seen["low"] >= SLOWER_OLD_LOW_PCT})
                 continue
             self.add("prefill-drop", f"{f['what']} (the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %)"
-                                     + (f"; {f['release']} against {f['before']}: {why}" if why else ""))
+                                     + (f"; {f['release']} against {f['before']}: {why}" if why else ""), f["items"])
 
     def halved_in_the_night(self):
         """{(arm, release): the campaign} of the newer releases that read less than half of an older one beside them, in this dir
@@ -2026,7 +2120,7 @@ class Check:
                     continue
                 idx[(r.get("platform"), r.get("engine_version") or "", r.get("runtime"),
                      r.get("model_id"), r.get("task"), r.get("model_file") or "",
-                     r.get("prompt_version") or "")].append((pt, camp))
+                     r.get("prompt_version") or "")].append((pt, camp, parse_time(r.get("timestamp"))))
             self.ctx["hist_cache"][key] = idx
         return self.ctx["hist_cache"][key]
 
