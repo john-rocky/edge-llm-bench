@@ -110,6 +110,7 @@ $EngineQosError = ""     # why the High QoS call's type did not compile (-Engine
 $CurlExe = "$env:SystemRoot\System32\curl.exe"   # sends a llama-server launch its requests
 $GpuPrefKey = "Software\Microsoft\DirectX\UserGpuPreferences"
 $GpuCacheAdapter = @{}   # model file -> the adapter ("" = the engine's own choice) that wrote its GPU caches
+$ModelShas = @{}         # path of a model file -> {bytes; written; sha256}, as Get-ModelSha last read or kept it
 $CpuCategory = $null     # the Processor Information counter category, once read
 $CpuReadError = ""       # why the last read of it failed
 
@@ -451,6 +452,42 @@ public static class BenchCpuSets {
     } catch { return @("not read: $($_.Exception.Message)") }
 }
 
+# The sha256 of a model file. A file of several GB is read once: the hash is kept beside it (<file>.sha256.json) with the
+# size and the time of writing it was read at, and read again only when one of the two has changed.
+function Get-ModelSha([string]$Path) {
+    $item = Get-Item -LiteralPath $Path
+    $bytes = [int64]$item.Length
+    $written = [string]$item.LastWriteTimeUtc.Ticks
+    $beside = "$Path.sha256.json"
+    $kept = $ModelShas[$Path]
+    if (-not $kept -and (Test-Path -LiteralPath $beside)) {
+        try { $kept = Get-Content -LiteralPath $beside -Raw | ConvertFrom-Json } catch { $kept = $null }
+    }
+    if (-not ($kept -and [int64]$kept.bytes -eq $bytes -and [string]$kept.written -eq $written -and [string]$kept.sha256 -match "^[0-9a-f]{64}$")) {
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $kept = [ordered]@{ bytes = $bytes; written = $written; sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLower() }
+        Say "read the sha256 of $(Split-Path $Path -Leaf) in $([int]$clock.Elapsed.TotalSeconds) s: $($kept.sha256)"
+        try { Write-Json $beside $kept } catch { Say "the sha256 is not kept beside the file: $_" }
+    }
+    $ModelShas[$Path] = $kept
+    return [string]$kept.sha256
+}
+
+# {file name: sha256} of the files a model of that name lies in (a GGUF in numbered shards is named by its first one).
+# A file that cannot be read is named in job.log and left out: the run is measured, its record lacks the hash.
+function Get-ModelShas([string]$Name) {
+    $names = @($Name)
+    if ($Name -match '^(.+)-\d{5}-of-(\d{5})(\.\w+)$') {
+        $stem = $Matches[1]; $count = $Matches[2]; $ext = $Matches[3]
+        $names = @(1..[int]$count | ForEach-Object { "{0}-{1:d5}-of-{2}{3}" -f $stem, $_, $count, $ext })
+    }
+    $shas = [ordered]@{}
+    foreach ($n in $names) {
+        try { $shas[$n] = Get-ModelSha (Join-Path $ModelDir $n) } catch { Say "no sha256 of ${n}: $_" }
+    }
+    return $shas
+}
+
 function Get-HostFacts {
     $cs = Get-CimInstance Win32_ComputerSystem
     $os = Get-CimInstance Win32_OperatingSystem
@@ -707,6 +744,10 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     if (Test-Path $metaPath) { Say "$name kept from an earlier start"; return }
     $logPath = Join-Path $LogDir "$name.log"
     $tool = Get-Tool $Launch
+    # before anything of this run is read or timed: the model file the run will load, by its bytes (kept since the job's
+    # start, so only a file that changed meanwhile is read here)
+    $modelSha = [ordered]@{}
+    if (($Launch.args -join " ") -match "\{model:([^}]+)\}") { $modelSha = Get-ModelShas $Matches[1] }
     $words = @($Launch.args | ForEach-Object { Quote-Arg (Resolve-Arg $_ (Split-Path $tool)) })
     $argLine = $words -join " "
     # a llama-server launch: the engine's own output goes to a file of its own, and the run's log is written after the run
@@ -877,6 +918,8 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     }
 
     Write-Json $metaPath ([ordered]@{
+            runnerForm            = 2   # this job names the bytes of every run's model file (modelSha256)
+            modelSha256           = $modelSha
             exitCode              = $(if ($timedOut) { $null } else { [int]$exit })
             timedOut              = $timedOut
             start                 = $start
@@ -951,6 +994,8 @@ try {
         if (-not (Test-Path $p)) { throw "model file $p is not on this host" }
         if ((Get-Item $p).Length -ne [int64]$model.bytes) { throw "model file $p is not $($model.bytes) bytes" }
     }
+    # every model file's sha256 before the first run, so that no run waits behind the reading of a large file
+    foreach ($model in @($job.models)) { $null = Get-ModelShas $model.name }
     foreach ($step in (Get-RunOrder @($job.launches))) {
         $launch = @($job.launches)[$step.row]
         $why = Get-StopReason

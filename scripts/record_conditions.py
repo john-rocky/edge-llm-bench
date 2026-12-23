@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The conditions a number shares with somebody else's before the two can stand side by side, for the records of the iPhone
 app and the Mac's yardstick: which run of its process a record is, the CPU threads, the bytes of the model file, the size of
-the context (docs/check-against.md).
+the context (docs/check-against.md). The Windows runner (scripts/run_windows_matrix.py, windows/run_job.ps1) writes the same
+into its own records, and missing() asks them of those too.
 
 The program itself writes some of them. fill() adds the others to the records of a launch that has just ended, missing()
 names what a record still lacks (session_check.py, conditions-missing), and read() gives all of them for a comparison, for
@@ -40,12 +41,18 @@ RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds every co
 COMMIT = re.compile(r"[0-9a-f]{40}")
 NO_HASH = "the bundle carries no hash"      # a Core AI bundle whose maker left main.hash out: nothing can name it
 CPU = re.compile(r"-cpu(-ynnpack)?$")    # the end of the name of an arm that runs on the CPU
+WINDOWS = "2026-10-windows-cli-"   # the start of metrics.harnessStamp of scripts/run_windows_matrix.py's records
 
 
 def is_app(record):
     """Whether the iPhone app or the Mac's yardstick measured it, whoever wrote the record down."""
     stamp = (record.get("metrics") or {}).get("harnessStamp") or record.get("harnessStamp") or ""
     return re.match(r"\d{4}-\d\d-\d\d-protocol-r\d", str(stamp)) is not None
+
+
+def is_windows(record):
+    """Whether the Windows runner wrote it (scripts/run_windows_matrix.py)."""
+    return str((record.get("metrics") or {}).get("harnessStamp") or "").startswith(WINDOWS)
 
 
 def family(record):
@@ -234,8 +241,9 @@ def on_the_hub(record, session=None):
 
 
 def asks(record):
-    """Whether the conditions below are asked of a record: the app's four engines on the tasks whose speeds are compared."""
-    return is_app(record) and (family(record) in FAMILIES or core_ai(record)) and TASKS.match(str(record.get("task") or "")) is not None
+    """Whether the conditions below are asked of a record: the app's four engines on the tasks whose speeds are compared, and
+    every record of the Windows runner."""
+    return is_windows(record) or is_app(record) and (family(record) in FAMILIES or core_ai(record)) and TASKS.match(str(record.get("task") or "")) is not None
 
 
 def fill(record, run=None, runs=None, sha256=None, sha_source=None):
@@ -334,12 +342,20 @@ def missing(record):
     conditions, model = record.get("conditions") or {}, record["model"]
     mlx = family(record) == "mlx-swift"
     known = model.get("sha256") or no_hash(record) or mlx and COMMIT.fullmatch(str(record.get("modelRevision") or ""))
+    run, cpu, size = conditions.get("run"), on_cpu(record), context(record)
+    if is_windows(record):
+        # a llama-bench run is two processes, and each launch's tests say which repetition its number is; the CPU llama.cpp
+        # arm's name ends with no "-cpu"; an NPU file fixes its own size, which the record says in words
+        launches = conditions.get("launches") or []
+        run = run or bool(launches) and all(launch.get("llamaBenchTests") for launch in launches)
+        cpu = cpu or record.get("runtime") == "llama.cpp"
+        size = conditions.get("contextTokens")
     return [word for word, absent in (
-        ("which run of its process it is (conditions.run)", not conditions.get("run")),
-        ("the CPU threads (conditions.threads)", on_cpu(record) and not conditions.get("threads")),
+        ("which run of its process it is (conditions.run)", not run),
+        ("the CPU threads (conditions.threads)", cpu and not conditions.get("threads")),
         ("the sha256 of the model file (model.sha256)",
          not known and not str(model.get("hfRepoId") or "").startswith(SIDE_LOADED)),
-        ("the size of the context", not mlx and not context(record))) if absent]
+        ("the size of the context", not mlx and not size)) if absent]
 
 
 def fill_launch(output, offset=0, runs=None):

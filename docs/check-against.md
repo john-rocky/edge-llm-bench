@@ -124,7 +124,7 @@ In the README's small clone the report prints the command that gets a record it 
 
 ## What our records say
 
-Each record of a Mac or an iPhone run names its conditions: `conditions.run` (which run of its process it is),
+Each record of a Mac, iPhone or Windows run names its conditions: `conditions.run` (which run of its process it is),
 `conditions.threads` for a CPU run (`engine default` where the program sets no number), `model.sha256`, and the context size.
 The runners add what the program does not write, and `scripts/session_check.py` refuses a record that lacks one
 (`conditions-missing`). `provenance.runnerForm` 2 marks the records of runners that do this. The hash of a file in numbered shards, and of an MLX folder, is one hash of all their files

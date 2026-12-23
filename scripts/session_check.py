@@ -1008,6 +1008,13 @@ class Check:
             # comparison run by hand enters the summary as a stored report, and without the sidecar
             # its text-fail runs would pool into a number on the page)
             self.check_text_only(recs)
+            # the Windows sets are run by hand, and their runner writes the conditions itself: the same rule as in a job
+            cells = collections.defaultdict(list)
+            for p, r in recs:
+                if record_conditions.is_windows(r):
+                    cells[f"{r.get('runtime')} {(r.get('model') or {}).get('id')} {r.get('task')}"].append((p, r))
+            for cell, items in cells.items():
+                self.check_cell_conditions(cell, items)
             self.screen_out()
         self.ledger_row = self.find_ledger()
         self.apply_allow_list()
@@ -2171,7 +2178,7 @@ class Check:
                                       f"release's cell is no number of the page")
 
     def check_cell_conditions(self, cell, items):
-        """conditions-missing: a Mac or iPhone record that does not say which run of its process it is, its CPU threads,
+        """conditions-missing: a Mac, iPhone or Windows record that does not say which run of its process it is, its CPU threads,
         its model file or its context size, so that nobody can put another number beside it. One finding per cell. A record
         that no runner of that form wrote (provenance.runnerForm) is taken, with a note."""
         for new in (True, False):
@@ -2181,7 +2188,9 @@ class Check:
             words = "; ".join(dict.fromkeys(word for words in lacks for word in words))
             said = f"{cell}: {len(lacks)} of {len(items)} records do not say {words}"
             if new:
-                self.add("conditions-missing", f"{said} (scripts/record_conditions.py adds it)")
+                by = ("windows/run_job.ps1 and scripts/run_windows_matrix.py write them"
+                      if record_conditions.is_windows(items[0][1]) else "scripts/record_conditions.py adds it")
+                self.add("conditions-missing", f"{said} ({by})")
             else:
                 self.note(f"conditions: {said}: an older form of the runner wrote them")
         if bare := sum(map(record_conditions.no_hash, (r for _, r in items))):
