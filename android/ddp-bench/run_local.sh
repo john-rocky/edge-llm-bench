@@ -9,7 +9,7 @@
 #
 # --model pushes a local .litertlm to /data/local/tmp/edge-llm-bench/ and passes model_path (no
 # download, no token on the device). Without it the phone downloads from the Hub itself, with the
-# token from --token-file (default: the huggingface-cli login) for gated repos.
+# token from --token-file (default: the `hf auth login` token) for gated repos.
 #
 # Exit codes: 0 = test passed and records pulled; 1 = test failed (records still pulled when they
 # exist); 2 = usage / no device / build failure. Never starts while another driver holds the phone.

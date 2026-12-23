@@ -4,12 +4,13 @@ for a context-prompt cell, iteration 1 cold and 2 warm), built from what the job
 by android/ddp/ddp_cell.sh) and the session report, with the keys and rules of
 android/bench/run_cell.py main's extended record (run_cell 1405-1563), plus:
   conditions.ddp  the session / job / execution ids and times, the catalog id and schedule key,
-                  the unit's ro.build.fingerprint / ro.serialno / ro.product.device, the job's
+                  the unit's ro.build.fingerprint / serialSha256 / ro.product.device, the job's
                   executionTimeout, the execution's resultType, the run's index in the cell;
-                  paired cells additionally carry pair (label) and pairSide (a or b)
+                  paired cells additionally carry pair (label) and pairSide (a or b), rows in turns turns
+                  (label), turnsRow (a, b, c ...) and turnsLeg (the launch's place in the job); a pair in turns has all five
   conditions.engineCache  what the engine's caches did in the run, read from its raw log (D13):
                   xnnpackWeightCache built / loaded / absent, gpuCache loaded / not-loaded / absent
-  device.ddp      catalog id, fingerprint, serial (scripts/build_summary.py: the device column)
+  device.ddp      catalog id, fingerprint, serialSha256 (scripts/build_summary.py: the device column)
   conditions.engineBuild  a LiteRT-LM build whose name engineVersion does not carry
                   (litert_build_name: v0.19.0-pregpu stamps v0.19.0)
   conditions.backendRegistered, backendOffReason  run_cell's check for those builds and for
@@ -33,6 +34,7 @@ import os
 import re
 import shutil
 import statistics
+import string
 import sys
 import uuid
 
@@ -41,13 +43,14 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 import parsers  # noqa: E402
 import run_cell  # noqa: E402
+import scrub  # noqa: E402
 from device_probe import THERMAL_NAMES  # noqa: E402
 
 HARNESS = "android/ddp/run_ddp.py"
 WRAPPER_REL = "android/ddp/ddp_cell.sh"
 HARNESS_STAMP = run_cell.HARNESS_STAMP + "+ddp-route-c"
 OUTPUT_DIR = f"{run_cell.DEV_DIR}/ddp-out"
-PROPS = ("ro.product.model", "ro.product.device", "ro.build.fingerprint", "ro.serialno",
+PROPS = ("ro.product.model", "ro.product.device", "ro.build.fingerprint", "ro.serialnoSha256",
          "ro.build.version.release", "ro.build.version.security_patch", "ro.soc.model")
 # D13: the cache lines of a LiteRT-LM raw log. A CPU run after the first may rebuild the XNNPACK weight
 # cache (its file name carries the pushed model's mtime second, which can differ by one between two
@@ -75,6 +78,8 @@ def parse_provenance(text):
             shas[parts[1]] = parts[0]
             continue
         name, sep, value = line.partition(": ")
+        if name == "ro.serialno" and value.strip():  # a pull not yet through scrub.hash_serials
+            name, value = "ro.serialnoSha256", scrub.serial_sha256(value.strip())
         if sep and name in PROPS:
             props[name] = value.strip()
     return {"props": props, "args": args, "sha": shas}
@@ -230,8 +235,8 @@ def record_uuid(meta, run, iteration=None):
     side is inserted before run<i> to keep the two sets of IDs distinct."""
     ids = (meta.get("sessionId"), meta.get("jobId"), meta.get("executionId"))
     where = "/".join(ids) if all(ids) else meta["ddpSessionDir"]
-    if meta.get("pairSide"):
-        where += "/" + meta["pairSide"]
+    if meta.get("side"):
+        where += "/" + meta["side"]
     name = f"edge-llm-bench/ddp/{where}/run{run}" + (f"/iter{iteration}" if iteration else "")
     return str(uuid.uuid5(uuid.NAMESPACE_URL, name))
 
@@ -250,11 +255,13 @@ def _parse_exit(console):
 def records_for_execution(job, exec_dir, out_dir, meta):
     """Write the records of one execution of one job. -> ([(record path or None, clean)], notes)."""
     written, notes = [], []
-    if "pair" in job:
-        for side, cell in zip(("a", "b"), job["cells"]):
-            w, n = records_for_execution(cell, exec_dir, out_dir,
-                                         {**meta, "pairLabel": job["pair"], "pairSide": side,
-                                          "pairLaunchOrder": job.get("pairLaunchOrder")})
+    if "cells" in job:      # a pair, or rows in turns: each has its folder of run files
+        pairs = [cell["cell"]["opts"].get("pair") for cell in job["cells"]] if job.get("turns") else []
+        for i, (side, cell) in enumerate(zip(string.ascii_lowercase, job["cells"])):
+            two = {"pair": pairs[i], "pairSide": "ab"[pairs[:i].count(pairs[i])]} if pairs and pairs[i] else {}
+            w, n = records_for_execution({k: v for k, v in cell.items() if k != "cells"}, exec_dir, out_dir,
+                                         {**meta, "pairLabel": job.get("pair"), "turnsLabel": job.get("turns"), "pairInTurns": two,
+                                          "side": side, "pairLaunchOrder": job.get("pairLaunchOrder")})
             written += w
             notes += n
         return written, notes
@@ -265,8 +272,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         notes.append(f"{where}: no provenance.txt pulled (result {meta['resultType']}) — no record")
         return [(None, False)] * job["runs"], notes
     prov = parse_provenance(read(prov_path))
-    if meta.get("pairSide"):
-        ddp_out = os.path.join(ddp_out, meta["pairSide"])
+    if meta.get("side"):
+        ddp_out = os.path.join(ddp_out, meta["side"])
     missing = []
     props = {}
     for name in PROPS:
@@ -295,7 +302,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
            "securityPatch": props["ro.build.version.security_patch"],
            "soc": props["ro.soc.model"], "product": props["ro.product.device"]}
     ddp_device = {"deviceId": job["deviceId"], "buildFingerprint": props["ro.build.fingerprint"],
-                  "serial": props["ro.serialno"]}
+                  "serialSha256": props["ro.serialnoSha256"]}
     paired = job["paired"]
     budget = job["maxTokens"] or job["budget"]
     sampler, cmd, binname = job["sampler"], job["command"], job["binname"]
@@ -320,8 +327,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     shown_bare = " ; ".join(c for _, c in phase_cmds)
     et = None
     if runtime == "executorch":
-        et = parsers.executorch_inputs(run_cell.EXECUTORCH_MODEL_DIR, job["file"], job["task"],
-                                       job.get("recipe"), ROOT)
+        et = (parsers.executorch_listed(job["listed"], job["file"], job["task"], job.get("recipe")) if job.get("listed") else
+              parsers.executorch_inputs(run_cell.EXECUTORCH_MODEL_DIR, job["file"], job["task"], job.get("recipe"), ROOT))
     prompt_text = None
     if engine_dir and not job["task"].startswith("native-benchmark-"):
         with open(os.path.join(ROOT, "prompts", "text", f"{job['task']}.txt")) as fh:
@@ -358,6 +365,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     "phase": phase, "command": phase_cmd, "pauseBefore": 0.0,
                     "startCapped": p_st["gate"].get("cpucap_timed_out") == "1",
                     "gateTimedOut": p_st["gate"].get("thermal_gate_timed_out") == "1",
+                    "leg": p_st["gate"].get("leg"), "rest": p_st["gate"].get("rest_before_s"),
                     "thermal": (p_raw, p_thermal_name), "endThermal": (p_end_status, p_end_name),
                     "battery": p_batt, "endBattery": p_end_batt, "screen": p_scr,
                     "started": p_start, "ended": p_end, "elapsed": p_elapsed,
@@ -392,6 +400,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             cpu_cond, cpu_capped = run["cpuCond"], run["cpuCapped"]
             start_capped = run["startCapped"]
             gate_timed_out = any(l["gateTimedOut"] for l in launches)
+            leg, rested = launches[0]["leg"], launches[0]["rest"]
             log_path = os.path.join(ddp_out, f"run{i}.log")
         else:
             log_path = os.path.join(ddp_out, f"run{i}.log")
@@ -428,6 +437,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             cpu_cond, cpu_capped = run_cell.cpu_conditions(console, job["mask"])
             start_capped = st["gate"].get("cpucap_timed_out") == "1"
             gate_timed_out = st["gate"].get("thermal_gate_timed_out") == "1"
+            leg, rested = st["gate"].get("leg"), st["gate"].get("rest_before_s")
         cpu_flags = (["cpu-capped"] if cpu_capped else []) + (["cpu-capped-at-start"] if start_capped else [])
         cache = None
         if runtime == "litert-lm":
@@ -445,18 +455,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             iteration_metrics += [{} for _ in range(max(0, (2 if paired else 1) - len(iteration_metrics)))]
             metrics = iteration_metrics[0]
         elif two_launch:
-            metrics, tests = {}, []
-            for launch in launches:
-                launch["tests"] = parsers.parse_llama_bench_json(launch["console"])
-                tests += launch["tests"]
-                test, flags = parsers.llama_bench_launch_test(launch["tests"], launch["phase"], *native)
-                bench_flags += flags
-                if test and launch["phase"] == "prefill":
-                    metrics["promptTokensPerSecond"] = test["avg_ts"]
-                    metrics["promptTokenCount"] = test["n_prompt"]
-                elif test:
-                    metrics["decodeTokensPerSecond"] = test["avg_ts"]
-                    metrics["generatedTokenCount"] = test["n_gen"]
+            metrics, bench_flags = run_cell.llama_bench_rates(launches, native)
+            tests = [t for launch in launches for t in launch["tests"]]
             bench_cond = {"launches": [{
                 "phase": launch["phase"],
                 "engineCommand": f"{job['env']} {launch['command']}" if engine_dir else launch["command"],
@@ -470,8 +470,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 "thermalRawStatus": launch["thermal"][0], "initialThermalState": launch["thermal"][1],
                 **launch["screen"], "batteryLevel": launch["battery"]["batteryLevel"],
                 "cpuCappedAtStart": launch["startCapped"], **launch["cpuCond"], "cpuCapped": launch["cpuCapped"],
-                "llamaBenchTests": [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts")}
-                                    for t in launch["tests"]],
+                "llamaBenchTests": run_cell.llama_bench_tests(launch),
             } for idx, launch in enumerate(launches)]}
             cold = False
             invalid = console.lower().count("invalid decode")
@@ -482,10 +481,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             metrics = {}
             for t in tests:
                 if t["kind"] == "prefill":
-                    metrics["promptTokensPerSecond"] = t["avg_ts"]
+                    metrics["promptTokensPerSecond"] = parsers.llama_bench_rate(t)[0]
                     metrics["promptTokenCount"] = t["n_prompt"]
                 else:
-                    metrics["decodeTokensPerSecond"] = t["avg_ts"]
+                    metrics["decodeTokensPerSecond"] = parsers.llama_bench_rate(t)[0]
                     metrics["generatedTokenCount"] = t["n_gen"]
             cold = False
             invalid = console.lower().count("invalid decode")
@@ -519,7 +518,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 metrics = dict(iterations[-1])
             warmup = ({k: iterations[0][k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond",
                                                      "promptTokenCount", "generatedTokenCount",
-                                                     "firstTokenLatencyMS") if k in iterations[0]}
+                                                     "firstTokenLatencyMS", "firstStepMS") if k in iterations[0]}
                       if iterations else None)
             warm_cond = {
                 "regime": "warm",
@@ -599,8 +598,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 metrics["memoryPeakResidentMB"] = engine_peak
         if warm:
             # the measured iteration runs after iteration 1 in the same process, so whatever
-            # the first launch builds (GPU program cache, XNNPACK cache) iteration 1 already built
-            metrics["firstEver"] = False
+            # the first launch builds (GPU program cache, XNNPACK cache) iteration 1 already built.
+            # In a turns= job such a launch does not count all the same, with both its iterations:
+            # its row has one launch more, and every launch that counts starts from the same files
+            metrics["firstEver"] = bool(meta.get("turnsLabel")) and not cache_built
         elif not cache_built:
             metrics["firstEver"] = True
         if (exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags")
@@ -610,7 +611,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         when = datetime.datetime.fromtimestamp(int(t_start), datetime.timezone.utc)
         iso = when.strftime("%Y-%m-%dT%H:%M:%SZ")
         stamp = when.strftime("%Y-%m-%dT%H-%M-%S")
-        console_name = f"{stem}_{stamp}_run{i}.log"
+        # one row in two turns= jobs may start in both within the same second
+        twin = (f"-{meta['turnsLabel']}" if meta.get("turnsLabel")
+                and os.path.exists(os.path.join(out_dir, f"{stem}_{stamp}_run{i}.log")) else "")
+        console_name = f"{stem}_{stamp}_run{i}{twin}.log"
         if two_launch and not os.path.isfile(log_path):
             with open(os.path.join(out_dir, console_name), "w") as fh:
                 fh.write(console)
@@ -627,10 +631,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                       **({"bytes": model_bytes} if model_bytes is not None else {})},
             "task": job["task"],
             "timestamp": iso,
-            # the serial as its sha256, as on an attached phone (device.ddp keeps the unit's own id)
+            # the serial as its sha256, as on an attached phone
             "device": {**dev, "batteryLevel": batt["batteryLevel"], "batteryState": batt["batteryState"],
-                       **({"serialSha256": hashlib.sha256(props["ro.serialno"].encode()).hexdigest()}
-                          if props.get("ro.serialno") else {}),
+                       **({"serialSha256": props["ro.serialnoSha256"]} if props.get("ro.serialnoSha256") else {}),
                        "ddp": ddp_device},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {job['mask']}" if job["mask"] else "none",
@@ -653,7 +656,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            "wrapperSha256": job["wrapper"]["sha256"]},
         }
         if et:
-            rec["model"].update(et_fields["model"])
+            rec["model"].update(et_fields["model"], **({"sha256": model_sha} if model_sha else {}))
             rec["conditions"].update(et_fields["conditions"], warm=False)
             rec["provenance"].update(et_fields["provenance"])
             rec["provenance"]["rssBasis"] += run_cell.EXECUTORCH_RSS_NOTE[et["runner"]]
@@ -675,13 +678,16 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         rec["conditions"]["ddp"] = {
             "sessionId": meta["sessionId"], "jobId": meta["jobId"], "executionId": meta["executionId"],
             "deviceId": job["deviceId"], "deviceKey": job["deviceKey"],
-            "buildFingerprint": props["ro.build.fingerprint"], "serial": props["ro.serialno"],
+            "buildFingerprint": props["ro.build.fingerprint"], "serialSha256": props["ro.serialnoSha256"],
             "product": props["ro.product.device"],
             "jobStartTime": meta["jobStartTime"], "jobEndTime": meta["jobEndTime"],
             "executionStartTime": meta["executionStartTime"], "executionEndTime": meta["executionEndTime"],
             "executionTimeout": f"{job['executionTimeout']}s", "resultType": meta["resultType"], "runIndex": i}
-        if meta.get("pairSide"):
-            rec["conditions"]["ddp"].update(pair=meta["pairLabel"], pairSide=meta["pairSide"])
+        if meta.get("pairLabel"):
+            rec["conditions"]["ddp"].update(pair=meta["pairLabel"], pairSide=meta["side"])
+        elif meta.get("turnsLabel"):
+            rec["conditions"]["ddp"].update(turns=meta["turnsLabel"], turnsRow=meta["side"], turnsLeg=leg,
+                                            restBeforeSeconds=int(rested) if rested else None, **meta["pairInTurns"])
         if run_missing:
             rec["provenance"]["ddpMissing"] = run_missing
         samples = iteration_metrics if paired else [metrics]
@@ -693,7 +699,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             printed_texts = [parsers.litert_reply(console)]
         elif engine_dir and runtime == "llama.cpp" and binname != "llama-bench" and checking:
             printed_texts = [parsers.llama_cli_reply(console, prompt_text)]
-        elif et and checking:
+        elif et and checking and not et["native"]:      # a native-benchmark row prints no text
             printed_texts = [et_fields["text"] or ""]
         else:
             printed_texts = None
@@ -708,7 +714,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     "memoryMedianResidentMB", "memoryPeakResidentMB", "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
-                if iteration > 1:
+                if iteration > 1 and not meta.get("turnsLabel"):     # there, the whole launch does not count
                     row["metrics"].pop("firstEver", None)
             row["conditions"]["iterationIndex"] = iteration
             row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired
@@ -719,7 +725,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 row["conditions"]["protocolFlags"] = list(row["conditions"].get("protocolFlags", [])) + verdict["flags"]
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256(value.encode()).hexdigest()
-                text_name = f"{stem}_{stamp}_run{i}_iter{iteration}.decoded.txt"
+                text_name = f"{stem}_{stamp}_run{i}{twin}_iter{iteration}.decoded.txt"
                 with open(os.path.join(out_dir, text_name), "w") as fh:
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
@@ -727,7 +733,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             if cpu_flags or backend_flags or bench_flags or warm_flags:
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
                                                       + cpu_flags + backend_flags + bench_flags + warm_flags)
-            name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
+            name = f"{stem}_{stamp}_run{i}{twin}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(out_dir, name), "w") as fh:
                 json.dump(row, fh, indent=2)
         d = metrics.get("decodeTokensPerSecond")
@@ -743,7 +749,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             notes.append(f"warm native counts {stem}_{stamp}_run{i}: {', '.join(warm_flags)}")
         if cpu_capped:
             notes.append(f"cpu-capped {stem}_{stamp}_run{i}: " + "; ".join(cpu_capped)
-                         + " — the record stays, no number pools it (cpu-cap-rule)")
+                         + " — the record stays; cpu-cap-rule says which numbers pool it")
     return written, notes
 
 
@@ -780,8 +786,8 @@ def write_session(s, session, campaign_dir, out_dir):
         if job is None:
             notes.append(f"session {session_id}: job {jr.get('displayName')!r} is not in the plan — skipped")
             continue
-        seen.add(job["displayName"])
         for ex, rel in execution_dirs(session_id, jr):
+            seen.add(job["displayName"])
             meta = {"sessionId": session_id, "jobId": jr.get("id"), "jobDisplayName": jr.get("displayName"),
                     "executionId": ex.get("id"), "jobStartTime": jr.get("startTime"), "jobEndTime": jr.get("endTime"),
                     "executionStartTime": ex.get("startTime"), "executionEndTime": ex.get("endTime"),
@@ -801,6 +807,7 @@ def write_session(s, session, campaign_dir, out_dir):
     for name in sorted(set(by_name) - seen):
         notes.append(f"session {session_id}: planned job {name} has no job report — no record")
         for cell in by_name[name].get("cells", [by_name[name]]):
+            written += [(None, False)] * cell["runs"]
             with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
                 fh.write(f"{cell['cellId']} ddp={cell['deviceId']} session={session_id} "
                          f"job={name} no-job-report\n")

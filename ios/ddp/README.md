@@ -5,6 +5,45 @@ runs iOS tests through XCTest. The scripts here build the benchmark app for the 
 session per benchmark configuration with `gcloud beta device-run sessions submit xctest`. They write the app's records
 the way the attached-iPhone runner (`scripts/bench_matrix_iphone.sh`) does.
 
+## The published apps, without a Mac
+
+`published_app.py` makes one archive for Device Run from the iPhone apps of a release of this repository. It needs
+`python3` and nothing else: no Mac, no Xcode, no signing key, no Apple account.
+
+```bash
+python3 ios/ddp/published_app.py v0.21.0 --out app.zip \
+    --launch "litert-lm --model-id litert-community/Qwen3-1.7B --task short-chat --runs 3 --litert-backend gpu" \
+    --launch "mlx-swift --model-id Qwen/Qwen3-1.7B-MLX-4bit --task short-chat --runs 3"
+```
+
+- **Which app.** The version is LiteRT-LM's. `releases/index.json` names its release; the archive is downloaded once and
+  checked against the sha256 there. Without a version it is the newest one.
+- **Signature.** The released apps are unsigned, and the service refuses an unsigned app (`IOS_APP_SIGNING_ERROR`, nothing
+  is billed). `adhoc_sign.py` writes an ad-hoc signature: the hashes of the files, no name and no key. The service takes
+  it and signs the app again.
+- **Several launches on one phone.** Each `--launch` is one start of an app, in this order, also of different runtimes. The
+  service installs the first app, copies the job's files into its folder and then installs the app of each launch over the
+  one before it. All apps have one bundle id, so the folder stays: a model file is copied once and every launch finds it.
+- **The words of a launch.** An app that knows `YARDSTICK_DDP_ARGS` (`SourcesDDP/DDPLaunch.swift`) takes them from the test
+  manifest. The apps released before it read `Documents/yardstick_args.json` only. For these the archive holds a copy of
+  the app per launch, each with another file name of the same length in it, and the command prints the files (`args_files`)
+  that the job has to push into `Documents/`.
+- **What comes back.** The records of all launches. The console, the exit code and the wait for a cool phone come back for
+  every launch of an app that knows `YARDSTICK_DDP_LAUNCH`, and for the last launch only of an older one. The platform
+  reports one test for the whole job, so the records say which launches ran. llama.cpp's app ends with an abort in its own
+  clean-up (`ggml_metal_rsets_free`), after its last run and with all its records written.
+- **Memory.** The phones' own logs give an app 3,376 MB on an iPhone 16 Pro and on an iPhone 18 Pro (2026-12-23). The
+  archive of 2026-10-16, signed with the two memory entitlements, got the same.
+- **No order on 1,024 / 256 yet.** LiteRT-LM's benchmark loads a new engine for every run, while llama.cpp and MLX go on
+  with the one they have; so the numbers of this task stand side by side, and no runtime is named as faster.
+
+`./bench cloud-week` runs these archives every week: `scripts/cloud_week/iphone.py`, with the rows of
+`matrices/ddp-iphone-weekly-v1.cells`. All rows with one `turns=` label are one job on one phone.
+
+Tests, without a device: `python3 ios/ddp/test_published_app.py` (made-up apps), `python3 scripts/cloud_week/test_iphone.py`
+(a stand-in phone and a fake cloud), and `bash ios/ddp/test_launch.sh` (the app's harness with stand-ins; it needs a Swift
+compiler, on a Mac or on Linux).
+
 ## What is built
 
 `ios/BenchmarkApp/project-ddp.yml` (`xcodegen generate --spec project-ddp.yml` writes
@@ -28,6 +67,7 @@ Android; a wait that runs out is logged and the run goes on), writes the wait to
 # Vendored/LiteRT-LM: the tag's checkout + the BenchmarkInfo turns patch (ios/BenchmarkApp/scripts/bootstrap.sh step 3)
 GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 --branch v0.19.0 https://github.com/google-ai-edge/LiteRT-LM.git ios/BenchmarkApp/Vendored/LiteRT-LM
 git -C ios/BenchmarkApp/Vendored/LiteRT-LM apply "$PWD/ios/BenchmarkApp/patches/litert-lm-swift-benchmarkinfo-turns.patch"
+git -C ios/BenchmarkApp/Vendored/LiteRT-LM apply "$PWD/ios/BenchmarkApp/patches/litert-lm-swift-engine-benchmark-public.patch"
 DEVELOPMENT_TEAM=<team id> BUNDLE_ID=<app id> DEVELOPER_DIR=/Applications/Xcode.app ios/ddp/build_xctest.sh
 ```
 

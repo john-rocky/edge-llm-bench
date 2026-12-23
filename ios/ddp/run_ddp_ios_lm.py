@@ -68,6 +68,8 @@ import measured_files  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+sys.path.insert(0, str(ROOT / "android" / "ddp"))
+import scrub  # noqa: E402
 MODELS = HERE / "models.json"
 MODELS_COMPETITIVE = HERE / "models_competitive.json"
 DEFAULT_ARCHIVE = HERE / "out" / "BenchmarkApp-ddp-xctest.zip"
@@ -963,7 +965,7 @@ def main(argv=None) -> int:
         for part in [plan_out["model"], plan_out["archive"]] + plan_out.get("models", []):
             part.pop("local", None)  # host paths stay out of the campaign dir
         plan_out["sessionId"] = sid
-        write_json(session_dir / "plan.json", plan_out)
+        write_json(session_dir / "plan.json", scrub.nameless(plan_out, p["project"], p["bucket"]))
         session = wait_for_session(sid, p["project"], (p["timeoutMinutes"] + WAIT_MARGIN_MIN) * 60)
     except InputError as e:
         print(f"run_ddp_ios_lm.py: {e}", file=sys.stderr)
@@ -988,8 +990,8 @@ def main(argv=None) -> int:
                   "pass the flags it was submitted with", file=sys.stderr)
             return EXIT_INPUT
         plan_out["run"] = labels.get("run") or p["run"]
-        write_json(session_dir / "plan.json", plan_out)
-    write_json(session_dir / "ddp_session.json", session)
+        write_json(session_dir / "plan.json", scrub.nameless(plan_out, p["project"], p["bucket"]))
+    write_json(session_dir / "ddp_session.json", scrub.nameless(session, p["project"], p["bucket"]))
     report = session.get("sessionReport") or {}
     jobs = report.get("jobReports") or []
     if len(jobs) != 1:

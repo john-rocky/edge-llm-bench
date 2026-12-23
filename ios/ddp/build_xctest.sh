@@ -72,6 +72,10 @@ case "$ENGINE" in
     if ! grep -q "prefillTokenCounts" "$LITERT/swift/Benchmark.swift"; then
       echo "$LITERT is not patched: git -C $LITERT apply $APP_DIR/patches/litert-lm-swift-benchmarkinfo-turns.patch" >&2
       exit 2
+    fi
+    if ! grep -q "public func initializeForBenchmark" "$LITERT/swift/Engine.swift"; then
+      echo "$LITERT is not patched: git -C $LITERT apply $APP_DIR/patches/litert-lm-swift-engine-benchmark-public.patch" >&2
+      exit 2
     fi ;;
   llamacpp)
     if [ ! -d "$V/llama.xcframework" ]; then

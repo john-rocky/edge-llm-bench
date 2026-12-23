@@ -77,6 +77,8 @@ class TokenRefreshTest(unittest.TestCase):
         def urlopen(req, timeout):
             self.requests.append((req.method, req.full_url, req.get_header("Authorization"), req.data))
             status, payload = next(remaining)
+            if isinstance(status, Exception):
+                raise status
             response = io.BytesIO(json.dumps(payload).encode())
             if status >= 400:
                 raise HTTPError(req.full_url, status, "stub HTTP error", {}, response)
@@ -100,7 +102,9 @@ class TokenRefreshTest(unittest.TestCase):
         self.assertEqual(self.requests[2][2], "Bearer fake-token-2")
         self.assertEqual(len(self.requests), 3)
         self.assertEqual(self.gcloud_log.read_text().splitlines(), ["auth print-access-token"] * 2)
-        self.assertEqual(json.loads((self.ddp / "operation-1.json").read_text()), self.done)
+        # the stored answer names the Cloud project $PROJECT (scrub.nameless)
+        self.assertEqual(json.loads((self.ddp / "operation-1.json").read_text()),
+                         {"done": True, "metadata": {"target": self.target.replace("test-project", "$PROJECT")}})
         self.assertIn("Refreshing the access token and retrying once", self.stderr.getvalue())
         pull.assert_called_once()
         print("poll 401 -> 200 on fake-token-1 -> fake-token-2; two token calls, one report GET")
@@ -141,6 +145,20 @@ class TokenRefreshTest(unittest.TestCase):
         self.assertEqual(run_ddp.rest("GET", url), (200, self.done))
         self.check_polls(1, 3)
         print("failed refresh returned the original 401, next request used fake-token-3")
+
+    def test_get_is_asked_again_and_post_is_not(self):
+        url = f"{self.args.endpoint}/{self.operation}"
+        lost = run_ddp.http.client.RemoteDisconnected("no response")
+        self.stub_responses((lost, None), (503, {}), (200, self.done), (lost, None), (503, {}), (lost, None), (200, self.done))
+        with patch.object(run_ddp.time, "sleep") as sleep:
+            self.assertEqual(run_ddp.rest("GET", url), (200, self.done))
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [5, 15])
+            with self.assertRaises(run_ddp.http.client.RemoteDisconnected):
+                run_ddp.rest("POST", url, {})
+            self.assertEqual(run_ddp.rest("POST", url, {}), (503, {}))
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(run_ddp.rest("POST", url, {}, again=True), (200, self.done))
+        print("a lost connection and a 503 are asked again for a GET, for a POST only when the caller allows it")
 
     def test_failed_scheduled_refresh_logs_and_keeps_refresh_due(self):
         os.environ["DDP_TEST_GCLOUD_FAILURES"] = "2"

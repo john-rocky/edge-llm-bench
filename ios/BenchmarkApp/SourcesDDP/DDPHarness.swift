@@ -29,7 +29,7 @@ public struct DDPOutcome: Sendable {
 /// (`HeadlessAutoRun.specFromLaunchArgs` -> `HeadlessRun.runAll`) once, in this process, and writes
 /// Documents/out/console.txt (this process's stdout and stderr while it ran), thermal_gate.txt (the
 /// wait before run 1), records.txt (the files the run added to Documents/results/) and
-/// yardstick.done (the exit code).
+/// yardstick.done (the exit code). DDPLaunch.swift: the same with the words from the environment.
 public enum DDPHarness {
     /// Documents/<argsFile>: the run's arguments.
     public static let argsFile = "yardstick_args.json"
@@ -40,31 +40,34 @@ public enum DDPHarness {
     /// The runtimes of finished runs, kept the way AppSession keeps the app's until `exit`: no
     /// engine is torn down inside the test.
     @MainActor private static var kept: [any LLMRuntime] = []
+    /// Arguments and file names from the environment, when a job launches several apps (DDPLaunch.swift).
+    private static let launch = DDPLaunch()
 
     static var documents: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
-    /// The XCTest's call: the run of Documents/yardstick_args.json.
+    /// The XCTest's call: the run of YARDSTICK_DDP_ARGS or, without it, of Documents/yardstick_args.json.
     @MainActor
     public static func runFromDocuments() async -> DDPOutcome {
         let argsURL = documents.appendingPathComponent(argsFile)
-        guard let data = FileManager.default.contents(atPath: argsURL.path) else {
+        guard let data = launch.args ?? FileManager.default.contents(atPath: argsURL.path) else {
             let home = URL(fileURLWithPath: NSHomeDirectory())
             return DDPOutcome(code: nil, failure: "no \(argsURL.path); Documents holds [\(listing(documents))], "
                               + "the container \(home.path) holds [\(listing(home))]", runs: 0, newFiles: [])
         }
+        let source = launch.args == nil ? argsURL.path : "YARDSTICK_DDP_ARGS"
         guard let args = (try? JSONSerialization.jsonObject(with: data)) as? [String], !args.isEmpty else {
-            return DDPOutcome(code: nil, failure: "\(argsURL.path) is not a non-empty JSON array of strings",
+            return DDPOutcome(code: nil, failure: "\(source) is not a non-empty JSON array of strings",
                               runs: 0, newFiles: [])
         }
         guard args.contains("--yardstick-autorun") else {
-            return DDPOutcome(code: nil, failure: "\(argsURL.path) has no --yardstick-autorun: \(args)",
+            return DDPOutcome(code: nil, failure: "\(source) has no --yardstick-autorun: \(args)",
                               runs: 0, newFiles: [])
         }
         let out = freshOutDirectory()
         // specFromLaunchArgs prints the YARDSTICK_METAL_DEVICE / _NOTE lines: the console starts first.
-        let tee = ConsoleTee(path: out.appendingPathComponent("console.txt").path)
+        let tee = ConsoleTee(path: out.appendingPathComponent(launch.file("console.txt")).path)
         guard let spec = HeadlessAutoRun.specFromLaunchArgs(["BenchmarkAppDDP"] + args) else {
             tee.stop()
             return DDPOutcome(code: nil, failure: "HeadlessAutoRun.specFromLaunchArgs read no spec from \(args)",
@@ -77,7 +80,7 @@ public enum DDPHarness {
     @MainActor
     static func run(spec: HeadlessAutoRun.Spec, show: @escaping @MainActor (String) -> Void) async -> DDPOutcome {
         let out = freshOutDirectory()
-        let tee = ConsoleTee(path: out.appendingPathComponent("console.txt").path)
+        let tee = ConsoleTee(path: out.appendingPathComponent(launch.file("console.txt")).path)
         return await run(spec: spec, out: out, tee: tee, show: show)
     }
 
@@ -105,18 +108,18 @@ public enum DDPHarness {
         } else {
             let runtime = makeRuntime(spec.runtime)!
             kept.append(runtime)
-            let gate = await waitForNominalThermal(maxSeconds: 600, pollSeconds: 30, log: log)
+            let gate = await waitForNominalThermal(maxSeconds: launch.thermalWait, pollSeconds: 30, log: log)
             write("waited_s=\(gate.waited)\nstate=\(gate.state)\ntimed_out=\(gate.timedOut ? 1 : 0)\n",
-                  to: out.appendingPathComponent("thermal_gate.txt"))
+                  to: out.appendingPathComponent(launch.file("thermal_gate.txt")))
             let before = resultFiles()
             let ended = ExitCode()
             await HeadlessRun(spec: spec, runtime: runtime, log: log, finish: { ended.value = $0 }).runAll()
             code = ended.value ?? -1
             added = resultFiles().subtracting(before).sorted()
         }
-        write(added.map { $0 + "\n" }.joined(), to: out.appendingPathComponent("records.txt"))
+        write(added.map { $0 + "\n" }.joined(), to: out.appendingPathComponent(launch.file("records.txt")))
         tee.stop()
-        write("\(code)\n", to: out.appendingPathComponent("yardstick.done"))
+        write("\(code)\n", to: out.appendingPathComponent(launch.file("yardstick.done")))
         return DDPOutcome(code: code, failure: nil, runs: spec.runs, newFiles: added)
     }
 
@@ -151,10 +154,11 @@ public enum DDPHarness {
         return (waited, described, timedOut)
     }
 
-    /// Documents/out/, emptied: nothing from an earlier run may pass as this run's output.
+    /// Documents/out/, emptied: nothing from an earlier run may pass as this run's output. A named launch empties
+    /// nothing: its files carry its name.
     private static func freshOutDirectory() -> URL {
         let out = documents.appendingPathComponent("out", isDirectory: true)
-        try? FileManager.default.removeItem(at: out)
+        if launch.name == nil { try? FileManager.default.removeItem(at: out) }
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         return out
     }

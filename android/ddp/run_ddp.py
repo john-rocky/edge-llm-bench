@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
-"""DDP backend of `bench matrix --ddp <device id>`: the cells file's Android LiteRT-LM rows as
-Device Run sessions on a Developer Device Platform (DDP) lab phone (Route C: our request body,
-the static wrapper android/ddp/ddp_cell.sh, our own LiteRT-LM build; docs/ddp-integration.md).
+"""DDP backend of `bench matrix --ddp <device id>`: the cells file's Android rows as Device Run
+sessions on a Developer Device Platform (DDP) lab phone (Route C: our request body, the static
+wrapper android/ddp/ddp_cell.sh, the builds of android/engine-pins.json; docs/ddp-integration.md).
 
   CAMPAIGN=<name>-android android/ddp/run_ddp.py <cells> --device akita-35 --dry-run
   CAMPAIGN=<name>-android android/ddp/run_ddp.py <cells> --device akita-35        # billed
   android/ddp/run_ddp.py --records-only results/raw/<campaign>     # records again from the pulled output
 
-(a) Android rows from run_campaign.parse_cells. By default only litert-lm rows without
-    engine-build= run. --all-runtimes or BENCH_DDP_ALL_RUNTIMES=1 admits CPU and GPU
-    side builds (including LiteRT-LM CPU rows with ynnpack=1|0),
-    llama.cpp and executorch. Skipped with a reason (printed, SKIPPED.txt) are unsupported
-    runtimes, backend=npu, exclude= / manual=, anchor=1 (no session anchor on DDP), regime=warm on a row that is
+(a) Android rows from run_campaign.parse_cells: LiteRT-LM, llama.cpp and ExecuTorch on CPU and GPU, with
+    engine-build= and ynnpack=1|0 too (--litert-only or BENCH_DDP_ALL_RUNTIMES=0: the flat LiteRT-LM
+    build's rows alone). Skipped with a reason (printed, SKIPPED.txt) are other runtimes, backend=npu,
+    llama.cpp's OpenCL build on a phone without an Adreno GPU, a build or an ExecuTorch model that is not on
+    this host, exclude= / manual=, anchor=1 (no session anchor on DDP), regime=warm on a row that is
     not a LiteRT-LM cpu / gpu native-benchmark row, exclude-on= naming the id's schedule key
     (android/ddp/devices.json -> ops/dashboard-v1/schedule.json), any exclude-on= on an id with
     no schedule key.
-(b) one job per row, or per two rows sharing pair=<label> = runs= runs per cell
+(b) one job per row, per two rows sharing pair=<label>, or per any number of rows sharing turns=<label>
+    (turns.py: all of them in turns on one unit) = runs= runs per cell
     (two launches per llama-bench run), alternating paired cells on one
-    unit, inside the attached-phone route's sampler shell (run_cell.sampler_shell, built by the wrapper);
+    unit, inside the attached-phone route's sampler shell (run_cell.sampler_shell, built by the wrapper).
+    The two rows differ in one thing: the model file, or the engine build (engine-build=, with beside=<tag> on the
+    row of the newer release). Two LiteRT-LM builds of one file read it through links of their own, so each keeps
+    its own caches;
     a pair gets twice the single-cell job timeout, up to the API's three-hour limit;
     one session per <= --jobs-per-session jobs; the CPU-cap wait before each run = the id's
     cpucapWaitSeconds in devices.json (absent: the attached-phone route's run_cell.CPUCAP_WAIT, 300 s).
-(c) pushes: the engine files (each checked against engine-pins.json),
-    the model (HF cache), the prompt; the wrapper is the job's binary; bucket objects are
+(c) pushes: the engine files (each checked against engine-pins.json; one tar per build for turns=),
+    the model (HF cache, the Hub commit of the row's revision= when it names one; or --files: in the bucket already),
+    the prompt; the wrapper is the job's binary; bucket objects are
     content-addressed under <--bucket>/automation/inputs/edge-llm-bench/. --engine-build <label>
     takes the engine files from <--bin-dir>/<label>/ and checks them against the litert-lm entry
     <label> instead (android/scripts/pins_add.py writes it) for flat LiteRT-LM rows.
@@ -43,11 +48,13 @@ import argparse
 import datetime
 import glob
 import hashlib
+import http.client
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -61,6 +68,7 @@ import run_cell  # noqa: E402
 import measured_files  # noqa: E402  (run_cell put scripts/ on the path)
 import record  # noqa: E402
 import scrub  # noqa: E402
+import turns  # noqa: E402
 
 DEVICES = os.path.join(HERE, "devices.json")
 WRAPPER = os.path.join(HERE, "ddp_cell.sh")
@@ -79,6 +87,8 @@ SAFE_COMMAND = re.compile(r"^[A-Za-z0-9_./=:,+ -]+$")
 SAFE_ENV = re.compile(r"^[A-Za-z0-9_./=:,+-]+$")
 # --engine-build: a litert-lm label of android/engine-pins.json as android/scripts/pins_add.py writes it
 ENGINE_BUILD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# a llama.cpp release's libraries behind tools that no row runs (llama-cli and llama-bench are run)
+UNUSED_LLAMA_LIB = re.compile(r"libllama-(batched-bench|completion|fit-params|perplexity|quantize)-impl\.so$")
 # per-run timeout cap (D7) and the margin the wrapper keeps for logcat and the pull
 RUN_TIMEOUT_CAP = 1800
 JOB_TIMEOUT_CAP = 10800
@@ -86,7 +96,6 @@ PULL_MARGIN = 120
 # estimate: largest local elapsed x runs x 1.5 + cooldowns + one cache build
 ESTIMATE_FACTOR = 1.5
 CACHE_BUILD_S = 300
-DEFAULT_ELAPSED_S = 600
 
 
 def load_json(path):
@@ -110,6 +119,10 @@ def display_name(text):
     return name.encode()[:NAME_MAX].decode(errors="ignore") or "job"
 
 
+class NotHere(Exception):
+    """A row whose engine build or model file is not on this host: the row is left out with this reason."""
+
+
 def device_entry(device_id):
     devices = load_json(DEVICES)
     if device_id not in devices or device_id.startswith("_"):
@@ -129,6 +142,8 @@ def device_entry(device_id):
         raise SystemExit(f"{device_id}: cpucapWaitSeconds {wait!r} in {os.path.relpath(DEVICES, ROOT)} "
                          "is not a whole number of seconds >= 0")
     entry["cpucapWait"] = wait
+    # rough speeds for the time estimate, a phone without its own: those of the slowest phone here
+    entry["speeds"] = entry.get("speeds") or devices["akita-35"]["speeds"]
     return entry
 
 
@@ -145,6 +160,8 @@ def validate_pairs(cells):
         if len(rows) != 2:
             raise SystemExit(f"pair={label}: expected exactly two rows, got {len(rows)}")
         a, b = rows
+        if a["opts"].get("turns") != b["opts"].get("turns"):
+            raise SystemExit(f"pair={label}: its rows are in two jobs, turns= differs")
         for field in ("runtime", "model_id", "task"):
             if a[field] != b[field]:
                 raise SystemExit(f"pair={label}: differing {field}")
@@ -161,13 +178,34 @@ def validate_pairs(cells):
                 raise SystemExit(f"pair={label}: differing {field}")
             if values[0] is not None and values[0] < minimum:
                 raise SystemExit(f"pair={label}: {field} must be >= {minimum}")
-        if not all(c["opts"].get("file") for c in rows) or a["opts"]["file"] == b["opts"]["file"]:
-            raise SystemExit(f"pair={label}: requires two different file= values")
+        if not all(c["opts"].get("file") for c in rows):
+            raise SystemExit(f"pair={label}: both rows need file=")
+        # exactly one thing may differ: the model file, or the engine build
+        if not two_builds(a, b):
+            if a["opts"]["file"] == b["opts"]["file"]:
+                raise SystemExit(f"pair={label}: requires two different file= values, or one file with two "
+                                 "different engine-build= values")
+            continue
+        if a["opts"]["file"] != b["opts"]["file"]:
+            raise SystemExit(f"pair={label}: the file and the engine build both differ; one of them may")
+        rest = [{k: v for k, v in c["opts"].items() if k not in ("engine-build", "beside")} for c in rows]
+        if rest[0] != rest[1]:
+            other = sorted(k for k in set(rest[0]) | set(rest[1]) if rest[0].get(k) != rest[1].get(k))
+            raise SystemExit(f"pair={label}: two builds of one file, but {', '.join(other)} differs too")
+        if a["opts"].get("beside") == b["opts"].get("beside"):
+            raise SystemExit(f"pair={label}: two builds of one file need beside=<tag> on the row that is not the "
+                             "pinned release; without it their records carry one name")
 
 
-def select_cells(cells_file, device_id, key, all_runtimes=False):
+def two_builds(a, b):
+    """Two rows that run different engine builds (no engine-build= = the pinned build)."""
+    return a["opts"].get("engine-build") != b["opts"].get("engine-build")
+
+
+def select_cells(cells_file, device_id, key, all_runtimes=False, gpu=None):
     """-> (kept cells in file order, [(cell, reason, schedule key or None)])."""
     anchors, payload, skipped = run_campaign.parse_cells(cells_file)
+    turns.groups(anchors + payload + [cell for cell, _ in skipped])
     validate_pairs(anchors + payload + [cell for cell, _ in skipped])
     skips, candidates = [], []
     wired = ("litert-lm", "llama.cpp", "executorch") if all_runtimes else ("litert-lm",)
@@ -179,8 +217,13 @@ def select_cells(cells_file, device_id, key, all_runtimes=False):
             skips.append((cell, "runtime-not-wired-on-ddp", None))
         elif opts.get("backend") == "npu" or (not all_runtimes and opts.get("engine-build")):
             skips.append((cell, "side-build-not-wired-on-ddp", None))
+        elif cell["runtime"] == "llama.cpp" and opts.get("backend") == "gpu" and gpu != "adreno":
+            skips.append((cell, "llama.cpp-opencl-needs-an-adreno-gpu", None))
         elif opts.get("anchor"):
             skips.append((cell, "no-session-anchor-on-ddp", None))
+        elif not cell["task"].startswith("native-benchmark-") and not os.path.isfile(
+                os.path.join(ROOT, "prompts", "text", f"{cell['task']}.txt")):
+            skips.append((cell, "task-without-a-text-prompt-not-wired-on-ddp", None))
         elif opts.get("regime") == "warm" and not run_cell.warm_capable(
                 cell["runtime"], opts.get("backend"), cell["task"]):
             skips.append((cell, "warm-regime-not-supported", None))
@@ -201,8 +244,8 @@ def select_cells(cells_file, device_id, key, all_runtimes=False):
 
 
 def engine_files(bin_dir, tag, pins, device_dir=None):
-    """The 9 files of the flat LiteRT-LM build: path, bytes, sha256 — each equal to the pins
-    entry (tool fields + so_files), else stop."""
+    """The 9 files of a LiteRT-LM build: path, bytes, sha256 — each equal to the pins
+    entry (tool fields + so_files), else stop. A side build (device_dir) with no folder here is NotHere."""
     entry = pins.get("litert-lm", {}).get(tag)
     if not entry:
         raise SystemExit(f"android/engine-pins.json has no litert-lm {tag} entry — android/scripts/pins_add.py "
@@ -211,6 +254,8 @@ def engine_files(bin_dir, tag, pins, device_dir=None):
     if absent:
         raise SystemExit(f"android/engine-pins.json litert-lm {tag} has no {' / '.join(absent)}: not a flat build "
                          "of both tools (android/scripts/pins_add.py writes one)")
+    if device_dir and not os.path.isdir(os.path.join(bin_dir, tag)):
+        raise NotHere(f"{os.path.join(bin_dir, tag)}: missing")
     want = {"litert_lm_main": entry.get("litert_lm_main_sha256"),
             "litert_lm_advanced_main": entry.get("litert_lm_advanced_main_sha256"),
             **entry.get("so_files", {})}
@@ -227,6 +272,12 @@ def engine_files(bin_dir, tag, pins, device_dir=None):
                       "sha256": sha, "device": f"{device_dir or run_cell.DEV_DIR}/{name}",
                       "object": f"{INPUTS}/engines/litert-lm/{tag}/{sha}/{name}"})
     return files
+
+
+def executorch_runner(cell):
+    """The ExecuTorch program of a row: the one of its model family, for a native-benchmark row the forced-count one."""
+    return (run_cell.parsers.EXECUTORCH_NATIVE_RUNNER if cell["task"].startswith("native-benchmark-")
+            else run_cell.parsers.executorch_runner_for(cell["opts"].get("file", "")))
 
 
 def cell_engine_files(bin_dir, cell, pins, litert_tag):
@@ -249,66 +300,46 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
         local_dir = os.path.join(bin_dir, f"llama-{etag}")
         if not os.path.isdir(local_dir):
             local_dir = os.path.join(bin_dir, etag)
-        files = []
-        if opts.get("engine-build"):
-            want_bins = {"llama-cli": entry.get("llama_cli_sha256"),
-                         "llama-bench": entry.get("llama_bench_sha256")}
-            for name, want_sha in sorted(want_bins.items()):
-                path = os.path.join(local_dir, "bin", name)
-                if not os.path.isfile(path):
-                    raise SystemExit(f"{path}: missing")
-                sha = sha256_file(path)
-                if sha != want_sha:
-                    raise SystemExit(f"{path}: sha256 {sha} is not the pin's {want_sha}")
-                files.append({"kind": "engine", "name": f"bin/{name}", "local": path,
-                              "bytes": os.path.getsize(path), "sha256": sha,
-                              "device": f"{run_cell.ENGINES_DIR}/{etag}/bin/{name}",
-                              "object": f"{INPUTS}/engines/llama.cpp/{etag}/{sha}/bin/{name}"})
-            pinned_libs = entry.get("so_files") or {}
-            for path in sorted(glob.glob(os.path.join(local_dir, "lib", "*.so"))):
-                name = os.path.basename(path)
-                sha = sha256_file(path)
-                if name in pinned_libs and sha != pinned_libs[name]:
-                    raise SystemExit(f"{path}: sha256 {sha} is not the pin's {pinned_libs[name]}")
-                obj = f"{INPUTS}/engines/llama.cpp/{etag}/{sha}/lib/{name}"
-                files.append({"kind": "engine", "name": f"lib/{name}", "local": path,
-                              "bytes": os.path.getsize(path), "sha256": sha,
-                              "device": f"{run_cell.ENGINES_DIR}/{etag}/lib/{name}",
-                              "object": obj})
-                # GGML_BACKEND_DL=ON CPU builds (b10903+, e.g. b12110) dlopen libggml-cpu*.so from
-                # get_executable_path() ({ENGINES_DIR}/<tag>/bin), not LD_LIBRARY_PATH (lib/).
-                if name.startswith("libggml-cpu") and not opts.get("backend"):
-                    files.append({"kind": "engine", "name": f"bin/{name}", "local": path,
-                                  "bytes": os.path.getsize(path), "sha256": sha,
-                                  "device": f"{run_cell.ENGINES_DIR}/{etag}/bin/{name}",
-                                  "object": obj})
-            for name in sorted(pinned_libs):
-                if not os.path.isfile(os.path.join(local_dir, "lib", name)):
-                    raise SystemExit(f"{os.path.join(local_dir, 'lib', name)}: missing")
-            return etag, files
-        want_bins = {"llama-cli": entry.get("llama_cli_sha256"),
-                     "llama-bench": entry.get("llama_bench_sha256")}
-        for name, want_sha in sorted(want_bins.items()):
-            path = os.path.join(local_dir, name)
+        files, side = [], bool(opts.get("engine-build"))
+        # fetch_llama_android.sh: on this host the Snapdragon flavor of a release has bin/ and lib/, the plain one is
+        # flat. On the unit a side build always has bin/ and lib/, the pinned one is flat.
+        split = os.path.isdir(os.path.join(local_dir, "bin"))
+        pinned_libs = entry.get("so_files") or {}
+
+        def add(part, name, path, sha):
+            shown = f"{part}/{name}" if side else name
+            files.append({"kind": "engine", "name": shown, "local": path, "bytes": os.path.getsize(path), "sha256": sha,
+                          "device": f"{run_cell.ENGINES_DIR}/{etag}/{shown}" if side else f"{run_cell.DEV_DIR}/{name}",
+                          "object": f"{INPUTS}/engines/llama.cpp/{etag}/{sha}/{shown}"})
+        for name, want_sha in (("llama-bench", entry.get("llama_bench_sha256")), ("llama-cli", entry.get("llama_cli_sha256"))):
+            path = os.path.join(local_dir, "bin" if split else "", name)
             if not os.path.isfile(path):
-                raise SystemExit(f"{path}: missing")
+                raise NotHere(f"{path}: missing")
             sha = sha256_file(path)
             if sha != want_sha:
                 raise SystemExit(f"{path}: sha256 {sha} is not the pin's {want_sha}")
-            files.append({"kind": "engine", "name": name, "local": path, "bytes": os.path.getsize(path),
-                          "sha256": sha, "device": f"{run_cell.DEV_DIR}/{name}",
-                          "object": f"{INPUTS}/engines/llama.cpp/{etag}/{sha}/{name}"})
-        for path in sorted(glob.glob(os.path.join(local_dir, "*.so"))):
+            add("bin", name, path, sha)
+        libs = os.path.join(local_dir, "lib" if split else "")
+        for path in sorted(glob.glob(os.path.join(libs, "*.so"))):
             name = os.path.basename(path)
+            if UNUSED_LLAMA_LIB.match(name) and name not in pinned_libs:
+                continue
             sha = sha256_file(path)
-            files.append({"kind": "engine", "name": name, "local": path, "bytes": os.path.getsize(path),
-                          "sha256": sha, "device": f"{run_cell.DEV_DIR}/{name}",
-                          "object": f"{INPUTS}/engines/llama.cpp/{etag}/{sha}/{name}"})
+            if name in pinned_libs and sha != pinned_libs[name]:
+                raise SystemExit(f"{path}: sha256 {sha} is not the pin's {pinned_libs[name]}")
+            add("lib", name, path, sha)
+            # GGML_BACKEND_DL=ON CPU builds (b10903 and later) dlopen libggml-cpu*.so from
+            # get_executable_path() ({ENGINES_DIR}/<tag>/bin), not LD_LIBRARY_PATH (lib/).
+            if side and name.startswith("libggml-cpu") and not opts.get("backend"):
+                files.append({**files[-1], "name": f"bin/{name}", "device": f"{run_cell.ENGINES_DIR}/{etag}/bin/{name}"})
+        for name in sorted(pinned_libs):
+            if not os.path.isfile(os.path.join(libs, name)):
+                raise SystemExit(f"{os.path.join(libs, name)}: missing")
         return etag, files
     if rt == "executorch":
         # engine-build= on the row: that build's runner dirs (executorch-<label>[-<backend>]/)
         etag = opts.get("engine-build") or run_cell.EXECUTORCH_TAG
-        runner = run_cell.parsers.executorch_runner_for(opts["file"])
+        runner = executorch_runner(cell)
         if not runner:
             raise SystemExit(f"executorch: no runner for {opts['file']}")
         binname = run_cell.executorch_binname(opts.get("backend"), runner, etag)
@@ -317,7 +348,7 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
         want_sha = entry.get(field)
         path = os.path.join(bin_dir, binname)
         if not os.path.isfile(path):
-            raise SystemExit(f"{path}: missing")
+            raise NotHere(f"{path}: missing")
         sha = sha256_file(path)
         if sha != want_sha:
             raise SystemExit(f"{path}: sha256 {sha} is not the pin's {want_sha}")
@@ -327,14 +358,30 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
     raise SystemExit(f"unsupported runtime on ddp: {rt}")
 
 
-def model_file(model_id, filename, dry_run):
+def named_file(files, model_id, filename, revision=None):
+    """A model file the run knows by name, sha256 and size alone (--files: {repo: {file: {sha256, bytes, revision}}}):
+    it is in the bucket already or goes there from the Hub, so this host never holds it. None = not named there.
+    revision: the Hub commit the row names; --files has to name the same one."""
+    entry = ((files or {}).get(model_id) or {}).get(filename)
+    if not entry:
+        return None
+    if not re.fullmatch(r"[0-9a-f]{64}", entry.get("sha256") or "") or not isinstance(entry.get("bytes"), int):
+        raise SystemExit(f"--files: {model_id} {filename}: needs sha256 (64 hex digits) and bytes")
+    if revision and entry.get("revision") != revision:
+        raise SystemExit(f"{model_id} {filename}: the row names the commit {revision}, --files {entry.get('revision') or 'none'}")
+    return {"local": None, "bytes": entry["bytes"], "sha256": entry["sha256"],
+            "hub": {"repo": model_id, "file": filename, "revision": entry.get("revision") or "main"}}
+
+
+def model_file(model_id, filename, dry_run, revision=None):
     """The model's local file (the HF cache blob) and the sha256 of its bytes, which the plan and
     the bucket key carry. The blob's name is the LFS sha256 on older huggingface_hub and the xet
     hash on newer ones (2.2.0, for a file the Hub stores with Xet), so the file is hashed.
     A dry run reads the cache only (uncached = no sha, no size). The file is the one models/measured-files.json
     names, taken at the commit that has it when this host lacks it. A file with no entry there is downloaded as the
     Hub has it now, its size checked against the Hub's (run_cell.ensure_model's guard) and its hash against the
-    Hub's LFS sha256 when the file has one (a poisoned or truncated cache stops the run)."""
+    Hub's LFS sha256 when the file has one (a poisoned or truncated cache stops the run). revision: the Hub
+    commit a row names (cells revision=): the file is that commit's, whatever is measured otherwise."""
     if os.path.isabs(filename) or filename.startswith(("~", "./", "../")):
         local = os.path.realpath(os.path.expanduser(filename) if (os.path.isabs(filename) or filename.startswith("~"))
                                  else os.path.join(ROOT, filename))
@@ -346,7 +393,7 @@ def model_file(model_id, filename, dry_run):
         if os.path.isfile(cand):
             local = os.path.realpath(cand)
             return {"local": local, "bytes": os.path.getsize(local), "sha256": sha256_file(local)}
-    found = measured_files.find(model_id, filename)
+    found = measured_files.find(model_id, filename, revision)
     if dry_run and found.path is None:
         return {"local": None, "bytes": None, "sha256": None, "uncached": found.why}
     local = found.path if dry_run or found.want else None
@@ -355,7 +402,7 @@ def model_file(model_id, filename, dry_run):
             from huggingface_hub import hf_hub_download
         except ImportError:  # a host without the package cannot download
             raise SystemExit(f"{model_id} {filename}: huggingface_hub is not installed (pip install huggingface_hub)")
-        at = {"revision": found.want["revision"]} if found.want else {}
+        at = {"revision": revision or found.want["revision"]} if revision or found.want else {}
         if found.state == measured_files.CUT:
             at["force_download"] = True
         try:
@@ -370,7 +417,7 @@ def model_file(model_id, filename, dry_run):
             raise SystemExit(f"{local}: sha256 {sha}, measured is {measured_files.describe(found.want)}")
     elif not dry_run:
         from huggingface_hub import HfApi
-        info = HfApi().model_info(model_id, files_metadata=True)
+        info = HfApi().model_info(model_id, files_metadata=True, **({"revision": revision} if revision else {}))
         entry = next((f for f in info.siblings if f.rfilename == filename), None)
         declared = entry.size if entry else None
         if declared is not None and declared != size:
@@ -381,9 +428,12 @@ def model_file(model_id, filename, dry_run):
     return {"local": local, "bytes": size, "sha256": sha}
 
 
-def elapsed_basis(cell, stem, identifier, tag):
-    """The largest elapsedSeconds of this cell's local records at the pinned tag: on the schedule
-    key's phone, else on any Android phone, else DEFAULT_ELAPSED_S. -> (seconds, basis)."""
+def elapsed_basis(cell, stem, identifier, tag, expect):
+    """The largest elapsedSeconds of this cell's local records at the release tag: on the schedule
+    key's phone, else on any Android phone, else what the phone's speeds give (expect). tag = a version, several (the
+    engine bisect's), or None for any. -> (seconds, basis)."""
+    tags = None if tag is None else {tag} if isinstance(tag, str) else set(tag)
+    tag = "any version" if tags is None else " or ".join(sorted(tags))
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
@@ -396,7 +446,7 @@ def elapsed_basis(cell, stem, identifier, tag):
                 rec = load_json(path)
             except (OSError, ValueError):
                 continue
-            if rec.get("engineVersion") != tag or (rec.get("device") or {}).get("ddp"):
+            if (tags is not None and rec.get("engineVersion") not in tags) or (rec.get("device") or {}).get("ddp"):
                 continue
             elapsed = (rec.get("conditions") or {}).get("elapsedSeconds")
             if isinstance(elapsed, (int, float)):
@@ -406,7 +456,7 @@ def elapsed_basis(cell, stem, identifier, tag):
         return max(mine), f"max of {len(mine)} local {identifier} runs at {tag}"
     if found:
         return max(e for _, e in found), f"max of {len(found)} local Android runs at {tag}"
-    return DEFAULT_ELAPSED_S, f"no local run at {tag}: default {DEFAULT_ELAPSED_S} s"
+    return round(expect, 1), f"no local run at {tag}: from the phone's speeds in android/ddp/devices.json"
 
 
 def capture_names(cells):
@@ -416,23 +466,34 @@ def capture_names(cells):
         ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
         return run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"], cell["task"],
                                      filename, ctx, round_mode=round_mode,
-                                     ynnpack=run_campaign.ynnpack_option(opts), regime=opts.get("regime", "cold"))
+                                     ynnpack=run_campaign.ynnpack_option(opts), regime=opts.get("regime", "cold"),
+                                     beside=opts.get("beside"))
 
-    names, pairs = [], {}
+    names, sets = [], {}
     for i, cell in enumerate(cells):
         raw_file = cell["opts"]["file"]
         filename = (os.path.basename(raw_file)
                     if os.path.isabs(raw_file) or raw_file.startswith(("~", "./", "../")) else raw_file)
         names.append((filename, stem_for(cell, filename)))
-        if cell["opts"].get("pair"):
-            pairs.setdefault(cell["opts"]["pair"], []).append(i)
+        for kind in ("pair", "turns"):
+            if cell["opts"].get(kind):
+                sets.setdefault((kind, cell["opts"][kind]), []).append(i)
     # Legacy stems can coincide for different files. Use the artifact-keyed
-    # form for both members in that case, leaving other stems unchanged.
-    for a, b in pairs.values():
-        if names[a][1] == names[b][1]:
-            for i in (a, b):
-                filename = names[i][0]
-                names[i] = (filename, stem_for(cells[i], filename, round_mode=True))
+    # form for these members in that case, leaving other stems unchanged.
+    for (kind, label), members in sets.items():
+        stems = [names[i][1] for i in members]
+        for i in members:
+            if stems.count(names[i][1]) > 1:
+                names[i] = (names[i][0], stem_for(cells[i], names[i][0], round_mode=True))
+        stems = [names[i][1] for i in members]
+        if len(set(stems)) < len(stems):
+            raise SystemExit(f"{kind}={label}: two rows whose records would carry one name; two builds of one file "
+                             "need beside=<tag> on the row that is not the pinned release")
+    # Two jobs can start a launch in the same second, and the records of a plan lie in one folder.
+    stems = [stem for _, stem in names]
+    for i, (filename, stem) in enumerate(names):
+        if stems.count(stem) > 1:
+            names[i] = (filename, stem_for(cells[i], filename, round_mode=True))
     return names
 
 
@@ -445,8 +506,8 @@ def plan(cells_file, device_id, campaign, args):
     tag = getattr(args, "engine_build", None) or pins.get("android_pins", {}).get("litert-lm")
     if not tag:
         raise SystemExit("android/engine-pins.json android_pins has no litert-lm tag")
-    all_runtimes = getattr(args, "all_runtimes", False) or os.environ.get("BENCH_DDP_ALL_RUNTIMES") == "1"
-    kept, skips = select_cells(cells_file, device_id, key, all_runtimes=all_runtimes)
+    all_runtimes = not getattr(args, "litert_only", False) and os.environ.get("BENCH_DDP_ALL_RUNTIMES") != "0"
+    kept, skips = select_cells(cells_file, device_id, key, all_runtimes=all_runtimes, gpu=dev.get("gpu"))
     with open(os.path.join(ROOT, "prompts", "text", "budgets.tsv")) as fh:
         budgets = dict(line.strip().split("\t") for line in fh if line.strip())
     wrapper = {"kind": "wrapper", "name": "ddp_cell.sh", "local": WRAPPER, "bytes": os.path.getsize(WRAPPER),
@@ -454,6 +515,14 @@ def plan(cells_file, device_id, campaign, args):
     wrapper["object"] = f"{INPUTS}/wrapper/{wrapper['sha256']}/ddp_cell.sh"
     mask = dev["cpuMask"]
     jobs, models, engine_cache = [], {}, {}
+    by_pair = {}
+    for c in kept:
+        if c["opts"].get("pair"):
+            by_pair.setdefault(c["opts"]["pair"], []).append(c)
+    # two builds of one file on one unit: each LiteRT-LM side build reads the model through a link of its own, so no
+    # build reads or overwrites the caches of the other (run_cell.side_model_path; ddp_cell.sh --model_links=1);
+    # every side build of a turns= job does
+    links = {label for label, rows in by_pair.items() if two_builds(*rows)}
     for n, (cell, (filename, stem)) in enumerate(zip(kept, capture_names(kept)), 1):
         opts = cell["opts"]
         rt = cell["runtime"]
@@ -464,29 +533,51 @@ def plan(cells_file, device_id, campaign, args):
         budget = int(budgets[cell["task"]]) if cell["task"] in budgets else None
         regime = opts.get("regime", "cold")
         ekey = (rt, opts.get("backend"), opts.get("engine-build"),
-                run_cell.parsers.executorch_runner_for(opts.get("file", "")) if rt == "executorch" else None)
+                executorch_runner(cell) if rt == "executorch" else None)
         if ekey not in engine_cache:
-            engine_cache[ekey] = cell_engine_files(args.bin_dir, cell, pins, tag)
+            try:
+                engine_cache[ekey] = cell_engine_files(args.bin_dir, cell, pins, tag)
+            except NotHere as exc:
+                engine_cache[ekey] = exc
+        if isinstance(engine_cache[ekey], NotHere):
+            print(f"{run_campaign.cell_id(cell)}: {engine_cache[ekey]}", file=sys.stderr)
+            skips.append((cell, "engine-build-not-on-this-host", None))
+            continue
         cell_etag, job_engines = engine_cache[ekey]
+        release = pins.get(rt, {}).get(cell_etag, {}).get("engine_version", cell_etag)
+        if opts.get("beside") and release != opts["beside"]:
+            raise SystemExit(f"{run_campaign.cell_id(cell)}: engine-build={cell_etag} is release {release} in "
+                             f"android/engine-pins.json, not beside={opts['beside']}")
         raw_file = opts["file"]
         model_dev = f"{run_cell.DEV_DIR}/models/{cell['model_id'].replace('/', '_')}_{filename}"
         prompt_dev = f"{run_cell.DEV_DIR}/prompts/{cell['task']}.txt"
         engine_dir = (f"{run_cell.ENGINES_DIR}/{opts['engine-build']}"
                       if opts.get("engine-build") and rt != "executorch" else None)
+        own_link = (rt == "litert-lm" and engine_dir is not None
+                    and bool(opts.get("turns") or opts.get("pair") in links))
+        model_cmd = run_cell.side_model_path(engine_dir, model_dev) if own_link else model_dev
         env = run_cell.launch_env(engine_dir, opts.get("backend"), rt)
         err_file = None
-        et = None
+        et = listed = None
         two_launch = run_cell.llama_bench_two_launch(rt, cell["task"])
         core2 = None
         if rt == "executorch":
             full, binname, sampler = run_campaign.planned_command(cell, own_link=False)
-            et = run_cell.parsers.executorch_inputs(
-                run_cell.EXECUTORCH_MODEL_DIR, raw_file, cell["task"], opts.get("recipe"), ROOT)
+            listed = ((getattr(args, "files", None) or {}).get(cell["model_id"]) or {}).get(raw_file)
+            try:
+                et = (run_cell.parsers.executorch_listed(listed, raw_file, cell["task"], opts.get("recipe")) if listed else
+                      run_cell.parsers.executorch_inputs(
+                          run_cell.EXECUTORCH_MODEL_DIR, raw_file, cell["task"], opts.get("recipe"), ROOT))
+            except (OSError, ValueError, SystemExit) as exc:
+                print(f"{run_campaign.cell_id(cell)}: {exc}", file=sys.stderr)
+                skips.append((cell, "executorch-model-not-on-this-host", None))
+                continue
             tokenizer_dev, rendered_dev = run_cell.executorch_device_paths(model_dev, cell["task"])
             prompt_arg = (f"--prompt_file={rendered_dev}" if et["runner"] == "llama_main"
                           else f'--prompt="$(cat {prompt_dev})"')
             core = (f"./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
-                    f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}")
+                    + (f"--prefill_tokens={et['native'][0]} --decode_tokens={et['native'][1]}" if et["native"] else
+                       f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}"))
             ctx_note = ctx or "export-fixed"
             err_file = run_cell.EXECUTORCH_STDERR
         elif two_launch:
@@ -497,15 +588,15 @@ def plan(cells_file, device_id, campaign, args):
                 rt, opts.get("backend"), model_dev, cell["task"],
                 prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase="decode")
         else:
-            # own_link=False: a row-level LiteRT-LM side build reads the flat model path here (one job = one unit)
-            full, binname, sampler = run_campaign.planned_command(cell, own_link=False)
-            head = f"cd {run_cell.DEV_DIR} && {env} "
+            # without a second build on the unit a row-level LiteRT-LM side build reads the flat model path
+            full, binname, sampler = run_campaign.planned_command(cell, own_link=own_link)
+            head = f"cd {run_cell.start_dir(env)} && {env} "
             affinity = f"taskset {run_cell.CPU_MASK} " if run_cell.CPU_MASK else ""
             if not full.startswith(head + affinity):
                 raise SystemExit(f"planned_command form changed: {full!r}")
             core = full[len(head + affinity):]
             _, _, _, ctx_note = run_cell.engine_command(
-                rt, opts.get("backend"), model_dev, cell["task"],
+                rt, opts.get("backend"), model_cmd, cell["task"],
                 prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, regime=regime)
         if rt == "litert-lm":
             # Both tools ship in the kit. The witness must name the one the command runs.
@@ -513,48 +604,59 @@ def plan(cells_file, device_id, campaign, args):
             if not core.startswith(f"{engine_dir or '.'}/{binname} ") or not any(
                     f["device"] == tool for f in job_engines):
                 raise SystemExit(f"{run_campaign.cell_id(cell)}: planned tool {tool} missing from command or push")
+        # quotes, braces and the like cannot pass through the job's argument list: such a command goes in a file
+        by_file = bool(opts.get("turns"))
         for c_cmd in (core,) + ((core2,) if core2 else ()):
-            if not SAFE_COMMAND.match(c_cmd) or not all(SAFE_ENV.match(tok) for tok in env.split()):
-                raise SystemExit(f"{run_campaign.cell_id(cell)}: command or env holds a character the job args "
-                                 f"cannot carry ({c_cmd!r}, {env!r})")
-            model_flag = f"-m {model_dev} " if rt == "llama.cpp" else f"--model_path={model_dev} "
+            by_file = by_file or not SAFE_COMMAND.match(c_cmd) or not all(SAFE_ENV.match(t) for t in env.split())
+            model_flag = f"-m {model_cmd} " if rt == "llama.cpp" else f"--model_path={model_cmd} "
             if model_flag not in c_cmd + " ":
-                raise SystemExit(f"{run_campaign.cell_id(cell)}: the command's model path is not {model_dev}")
-        paired_job = bool(opts.get("pair"))
+                raise SystemExit(f"{run_campaign.cell_id(cell)}: the command's model path is not {model_cmd}")
+        paired_job = bool(opts.get("pair") and not opts.get("turns"))
         launches_total = runs * (2 if two_launch else 1) * (2 if paired_job else 1)
         job_timeout = min(JOB_TIMEOUT_CAP, 2 * args.job_timeout) if paired_job else args.job_timeout
         cooldowns_total = launches_total - 1
         # The pair wrapper holds another 60 s within its budget for launch overhead.
         margin = PULL_MARGIN + (60 if paired_job else 0)
+        # The wrapper starts a round only when the time left holds all its launches. One round of two launches is the whole
+        # job: before it the unit unpacks and hashes what was pushed.
+        margin += 300 if two_launch and runs == 1 and not paired_job else 0
         per_run = min(RUN_TIMEOUT_CAP, (job_timeout - cooldown * cooldowns_total - margin) // launches_total)
-        if per_run < 60:
+        if per_run < 60 and not opts.get("turns"):
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
         arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
         if rt == "executorch":
-            model_push = {"kind": "model", "name": filename, "local": et["pte"],
-                          "bytes": os.path.getsize(et["pte"]), "sha256": et["pteSha256"],
+            def here(path, of):
+                """Where a file is: on this computer, or, named by the list, on the Hub."""
+                return {"local": path, "bytes": os.path.getsize(path)} if not listed else {
+                    "local": None, "bytes": of["bytes"],
+                    "hub": {"repo": listed["repo"], "file": of["file"], "revision": listed["revision"]}}
+            model_push = {"kind": "model", "name": filename, **here(et["pte"], listed), "sha256": et["pteSha256"],
                           "device": model_dev, "object": f"{INPUTS}/models/{et['pteSha256']}/{filename}"}
             tok_name = os.path.basename(tokenizer_dev)
-            tok_push = {"kind": "prompt", "name": tok_name, "local": et["tokenizer"],
-                        "bytes": os.path.getsize(et["tokenizer"]), "sha256": et["tokenizerSha256"],
-                        "device": tokenizer_dev,
+            tok_push = {"kind": "prompt", "name": tok_name, **here(et["tokenizer"], (listed or {}).get("tokenizer")),
+                        "sha256": et["tokenizerSha256"], "device": tokenizer_dev,
                         "object": f"{INPUTS}/prompts/{et['tokenizerSha256']}/{tok_name}"}
-            p_dest = rendered_dev if et["runner"] == "llama_main" else prompt_dev
-            p_name = os.path.basename(p_dest)
-            prompt_push = {"kind": "prompt", "name": p_name, "local": et["prompt"],
-                           "bytes": os.path.getsize(et["prompt"]), "sha256": et["promptSha256"],
-                           "device": p_dest, "object": f"{INPUTS}/prompts/{et['promptSha256']}/{p_name}"}
-            push = job_engines + [model_push, tok_push, prompt_push]
+            push = job_engines + [model_push, tok_push]
+            if et["prompt"]:    # a native-benchmark row reads none
+                p_dest = rendered_dev if et["runner"] == "llama_main" else prompt_dev
+                p_name = os.path.basename(p_dest)
+                push.append({"kind": "prompt", "name": p_name, "local": et["prompt"],
+                             "bytes": os.path.getsize(et["prompt"]), "sha256": et["promptSha256"],
+                             "device": p_dest, "object": f"{INPUTS}/prompts/{et['promptSha256']}/{p_name}"})
         else:
-            if (cell["model_id"], raw_file) not in models:
-                models[(cell["model_id"], raw_file)] = model_file(cell["model_id"], raw_file, args.dry_run)
-            m = models[(cell["model_id"], raw_file)]
+            mkey = (cell["model_id"], raw_file, opts.get("revision"))
+            if mkey not in models:
+                models[mkey] = (named_file(getattr(args, "files", None), *mkey)
+                                or model_file(cell["model_id"], raw_file, args.dry_run,
+                                              **({"revision": mkey[2]} if mkey[2] else {})))
+            m = models[mkey]
             model_push = {"kind": "model", "name": filename, "local": m["local"], "bytes": m["bytes"],
                           "sha256": m["sha256"], "device": model_dev,
                           "object": f"{INPUTS}/models/{m['sha256'] or 'UNCACHED'}/{filename}",
-                          **({"uncached": m["uncached"]} if m.get("uncached") else {})}
+                          **({"uncached": m["uncached"]} if m.get("uncached") else {}),
+                          **({"hub": m["hub"]} if m.get("hub") else {})}
             push = job_engines + [model_push]
             # a native-benchmark row forces its token counts and reads no prompt file (run_cell.engine_command)
             if not cell["task"].startswith("native-benchmark-"):
@@ -577,7 +679,14 @@ def plan(cells_file, device_id, campaign, args):
                   "task": label_value(cell["task"]), "backend": label_value(opts.get("backend")),
                   "devicekey": label_value(key or "none"), "deviceid": label_value(device_id),
                   "engine": label_value(cell_etag)}
-        elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), cell_etag)
+        expect = turns.launch_seconds(
+            cell, arm, model_push["bytes"], dev["speeds"], [core, core2] if two_launch else None,
+            2 if regime == "warm" or run_cell.context_prompt(rt, cell["task"], ctx) else 1)
+        if opts.get("turns"):
+            per_run = turns.limit_seconds(expect)
+            elapsed, basis = round(sum(expect), 1), "the phone's speeds in android/ddp/devices.json"
+        else:
+            elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), release, sum(expect))
         # Per-cell estimate; the merged pair accounts for the extra cooldown below.
         cell_cooldowns = runs * (2 if two_launch else 1) - 1
         estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * cell_cooldowns + CACHE_BUILD_S)
@@ -590,23 +699,31 @@ def plan(cells_file, device_id, campaign, args):
                                                     f"{cell['model_id'].split('/')[-1]}-{cell['task']}{warm_sfx}"),
             "cell": cell, "cellId": run_campaign.cell_id(cell, True), "stem": stem, "arm": arm,
             "runtime": rt, "backend": opts.get("backend"), "engineBuild": opts.get("engine-build"),
-            "recipe": opts.get("recipe"), "modelId": cell["model_id"],
+            "recipe": opts.get("recipe"), "modelId": cell["model_id"], **({"listed": listed} if listed else {}),
             "file": filename, "task": cell["task"], "contextTokens": ctx, "ctxNote": ctx_note,
             "budget": budget, "maxTokens": max_tokens,
             # the version of the pushed prompt's text (prompts/text/versions.tsv); record.py writes it
             "promptVersion": run_cell.prompt_version(cell["task"]),
             "paired": run_cell.context_prompt(rt, cell["task"], ctx),
             **({"regime": regime} if regime == "warm" else {}),
-            "twoLaunch": two_launch,
+            "twoLaunch": two_launch, "byFile": by_file, "expectSeconds": [round(x, 1) for x in expect],
+            **({"errFile": err_file} if err_file else {}),
             "binname": binname, "sampler": sampler, "command": core,
             **({"command2": core2} if core2 else {}), "env": env, "mask": mask,
             "runs": runs, "cooldown": cooldown, "perRunTimeout": per_run, "cpucapWait": dev["cpucapWait"],
             "executionTimeout": job_timeout, "deviceId": device_id, "deviceKey": key,
             "engineTag": cell_etag, "args": wargs, "labels": labels, "push": push, "wrapper": wrapper,
             "modelDevice": model_dev, "promptDevice": prompt_dev,
+            **({"modelLink": model_cmd} if own_link else {}),
+            **({"modelRevision": opts["revision"]} if opts.get("revision") else {}),
             "estimate": {"elapsedSeconds": elapsed, "basis": basis, "jobSeconds": estimate,
                          "overTimeout": estimate > job_timeout}})
-    jobs = merge_pairs(jobs)
+    jobs = file_jobs(merge_pairs(jobs), campaign)
+    for n, j in enumerate(jobs, 1):
+        j["index"] = n
+        j["displayName"] = display_name(f"j{n:02d}-" + j["displayName"].split("-", 1)[1])
+        for c in j.get("cells", []):
+            c.update(index=n, displayName=j["displayName"])
     sessions = []
     for s, first in enumerate(range(0, len(jobs), args.jobs_per_session), 1):
         chunk = jobs[first:first + args.jobs_per_session]
@@ -627,7 +744,7 @@ def merge_pairs(cell_jobs):
     jobs, pairs = [], {}
     for cell_job in cell_jobs:
         label = cell_job["cell"]["opts"].get("pair")
-        if not label:
+        if not label or cell_job["cell"]["opts"].get("turns"):      # in turns: file_jobs
             jobs.append(cell_job)
         elif label in pairs:
             pairs[label]["cells"].append(cell_job)
@@ -636,9 +753,11 @@ def merge_pairs(cell_jobs):
             pairs[label] = job
             jobs.append(job)
     for j in pairs.values():
-        a, b = j["cells"]
         label = j["pair"]
-        if a["modelDevice"] == b["modelDevice"]:
+        if len(j["cells"]) != 2:
+            raise SystemExit(f"pair={label}: only one of its rows can run from this host")
+        a, b = j["cells"]
+        if a["modelDevice"] == b["modelDevice"] and not two_builds(a["cell"], b["cell"]):
             raise SystemExit(f"pair={label}: model files have the same device path")
         # A single destination must have a single source. Shared engines/prompts push once.
         push = {}
@@ -651,6 +770,8 @@ def merge_pairs(cell_jobs):
         j["push"] = list(push.values())
         # Put all command arguments at the end, in the order recognized by the wrapper.
         args = [arg for arg in a["args"] if not arg.startswith(("--command=", "--command2="))]
+        if any(c.get("modelLink") for c in (a, b)):
+            args.append("--model_links=1")
         args.extend(f"--pair_env={tok}" for tok in b["env"].split())
         args.append(f"--pair_binname={b['binname']}")
         args.extend(arg.replace("--err_file=", "--pair_err_file=", 1)
@@ -668,12 +789,78 @@ def merge_pairs(cell_jobs):
         j["estimate"] = {"elapsedSeconds": sum(c["estimate"]["elapsedSeconds"] for c in (a, b)),
                          "basis": " + ".join(c["estimate"]["basis"] for c in (a, b)),
                          "jobSeconds": estimate, "overTimeout": estimate > j["executionTimeout"]}
-    for n, j in enumerate(jobs, 1):
-        j["index"] = n
-        j["displayName"] = display_name(f"j{n:02d}-" + j["displayName"].split("-", 1)[1])
-        for c in j.get("cells", []):
-            c.update(index=n, displayName=j["displayName"])
     return jobs
+
+
+def file_jobs(jobs, campaign):
+    """The jobs whose launches the unit reads from a pushed file (turns.py): all rows of one turns=<label> as one
+    job, at the place of its first row, and every other row or pair whose command cannot be a job argument."""
+    out, groups = [], {}
+    for j in jobs:
+        label = j["cell"]["opts"].get("turns")
+        if label in groups:
+            groups[label].append(j)
+        elif label:
+            groups[label] = [j]
+            out.append(label)
+        else:
+            out.append(j)
+    return [turns_job(groups[j], j, campaign) if isinstance(j, str)
+            else file_job(j) if any(c["byFile"] for c in j.get("cells", [j])) else j for j in out]
+
+
+def turns_job(cells, label, campaign):
+    """One job from the ordinary plans of the rows of turns=<label>."""
+    order = turns.legs([c["runs"] for c in cells])
+    push = {}
+    for f in [f for c in cells for f in c["push"]]:
+        if push.setdefault(f["device"], f)["object"] != f["object"]:
+            raise SystemExit(f"turns={label}: conflicting pushes to {f['device']}")
+    packs, rest = turns.packs(push.values(), run_cell.DEV_DIR, INPUTS)
+    launches = sum(len(cells[i]["expectSeconds"]) for _, i in order)
+    seconds = round(turns.JOB_OVERHEAD_S + turns.PUSH_S_PER_GB * sum(f["bytes"] or 0 for f in packs + rest) / 1e9
+                    + sum(sum(cells[i]["expectSeconds"]) + cells[i]["cooldown"] for _, i in order)
+                    - cells[order[-1][1]]["cooldown"])
+    timeout = min(JOB_TIMEOUT_CAP, max(600, 60 * -(-round(1.5 * seconds + turns.WAIT_TOTAL + PULL_MARGIN) // 60)))
+    first = cells[0]
+    one = lambda key, many="several": first[key] if len({c[key] for c in cells}) == 1 else many  # noqa: E731
+    job = {**first, "turns": label, "cells": cells, "push": packs + rest, "executionTimeout": timeout,
+           "totalLaunches": launches, "displayName": f"j00-{label}",
+           "legs": [f"{r}:{turns.LETTERS[i]}" for r, i in order],
+           "labels": {**first["labels"], "cell": label_value(label), "runtime": label_value(one("arm")),
+                      "model": label_value(str(one("modelId")).replace("/", "--")), "task": label_value(one("task")),
+                      "backend": label_value(one("backend")), "engine": label_value(one("engineTag")),
+                      "turns": label_value(label)},
+           "estimate": {"elapsedSeconds": round(sum(sum(c["expectSeconds"]) for c in cells), 1),
+                        "basis": "the phone's speeds in android/ddp/devices.json", "jobSeconds": seconds,
+                        "overTimeout": seconds > timeout}}
+    for c in cells:
+        c["executionTimeout"] = timeout
+    return with_file(job, order, label, [f"--wait_total={turns.WAIT_TOTAL}"])
+
+
+def file_job(job):
+    """A row, or a pair, whose command cannot be a job argument: the same launches, read from a file."""
+    cells = job.get("cells", [job])
+    order = [(r, i) for r in range(1, job["runs"] + 1) for i in range(len(cells))]
+    if "cells" not in job:
+        job = {**job, "turns": "", "cells": [job]}
+    return with_file(job, order, job["stem"], [])
+
+
+def with_file(job, order, name, more):
+    """The job with its launches in a pushed file and the wrapper's arguments for it."""
+    links = any(c.get("modelLink") for c in job["cells"])
+    text = turns.script(job["cells"], order)
+    path = f"{run_cell.DEV_DIR}/turns.sh"
+    push = job["push"] + [turns.text_push(text, "turns.sh", path, INPUTS)]
+    if len(push) > turns.PUSH_LIMIT:
+        raise SystemExit(f"{name}: {len(push)} files to push, a job takes {turns.PUSH_LIMIT}")
+    args = [f"--turns={path}", f"--mask={job['mask'] or 'none'}",
+            f"--dir={run_cell.DEV_DIR}", f"--output_dir={OUTPUT_DIR}", f"--thermal_wait={run_campaign.THERMAL_WAIT}",
+            f"--cpucap_wait={job['cpucapWait']}", f"--budget={job['executionTimeout'] - PULL_MARGIN}",
+            f"--cell={name}"] + (["--model_links=1"] if links else []) + more
+    return {**job, "push": push, "args": args}
 
 
 def request_body(name, jobs, bucket):
@@ -713,16 +900,18 @@ def print_plan(p):
     for j in p["jobs"]:
         print(json.dumps({"job": j["index"], "session": j["session"], "displayName": j["displayName"],
                           "cell": j["cellId"], "stem": j["stem"], "runs": j["runs"], "cooldownSeconds": j["cooldown"],
-                          **({"pair": j["pair"], "totalLaunches": j["totalLaunches"],
-                              **({"pairLaunchOrder": j["pairLaunchOrder"]} if "pairLaunchOrder" in j else {}),
+                          **({**{k: j[k] for k in ("pair", "turns", "totalLaunches", "pairLaunchOrder", "legs") if k in j},
                               "cells": [{"cell": c["cellId"], "stem": c["stem"],
-                                                           "runs": c["runs"], "file": c["file"]}
-                                                          for c in j["cells"]]} if "pair" in j else {}),
+                                                           "runs": c["runs"], "file": c["file"],
+                                                           "engine": c["engineTag"]}
+                                                          for c in j["cells"]]} if "cells" in j else {}),
                           "executionTimeout": f"{j['executionTimeout']}s", "perRunTimeoutSeconds": j["perRunTimeout"],
                           "args": j["args"], "labels": j["labels"],
                           "push": [{k: f.get(k) for k in ("kind", "device", "bytes", "sha256", "object", "uncached")
                                     if k in f} for f in j["push"]],
                           "pushBytes": sum(f["bytes"] or 0 for f in j["push"]), "estimate": j["estimate"]}))
+        if j.get("modelRevision"):
+            print(json.dumps({"job": j["index"], "modelRevision": j["modelRevision"]}))
     for s in p["sessions"]:
         print(json.dumps({"session": s["index"], "displayName": s["displayName"], "jobs": len(s["jobs"]),
                           "deviceMinutes": round(sum(j["estimate"]["jobSeconds"] for j in s["jobs"]) / 60, 1),
@@ -740,9 +929,12 @@ def print_plan(p):
     print()
     head = ("job", "s", "cell", "runs", "cool", "t/run", "exec", "est s", "push MB")
     rows = [(str(j["index"]), str(j["session"]),
-             (f"pair={j['pair']} " + " + ".join(c["cellId"] for c in j["cells"])
-              if "pair" in j else j["cellId"]),
-             (f"2x{j['runs']}" if "pair" in j else str(j["runs"])), str(j["cooldown"]),
+             (f"pair={j['pair']} " + " + ".join(c["cellId"] for c in j["cells"]) if "pair" in j
+              else f"turns={j['turns']} {len(j['cells'])} rows, {j['totalLaunches']} launches" if j.get("turns")
+              else j["cellId"]),
+             (f"2x{j['runs']}" if "pair" in j else "/".join(str(c["runs"]) for c in j["cells"]) if j.get("turns")
+              else str(j["runs"])),
+             "/".join(str(x) for x in sorted({c["cooldown"] for c in j.get("cells", [j])})),
              str(j["perRunTimeout"]), f"{j['executionTimeout']}s", str(j["estimate"]["jobSeconds"]),
              f"{sum(f['bytes'] or 0 for f in j['push']) / 1e6:.1f}") for j in p["jobs"]]
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(len(head))]
@@ -759,9 +951,13 @@ _TOKEN_CACHE = {"token": None, "ts": 0.0, "use_adc": None, "path": None}
 
 
 def _ensure_token_env():
-    now = time.time()
+    now, said = time.time(), []         # said: why gcloud gives no token, for the person who has to sign in
     if _TOKEN_CACHE["use_adc"] is None:
-        r = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True)
+        try:
+            r = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True)
+        except FileNotFoundError:
+            raise SystemExit("gcloud is not on this computer: https://cloud.google.com/sdk/docs/install") from None
+        said += r.stderr.strip().splitlines()[:1]
         if r.returncode == 0 and r.stdout.strip():
             _TOKEN_CACHE["use_adc"] = False
             _TOKEN_CACHE["token"] = r.stdout.strip()
@@ -782,11 +978,10 @@ def _ensure_token_env():
         if not token:
             message = f"{' '.join(command)} failed: {error}"
             if _TOKEN_CACHE["token"] is None:
-                raise SystemExit(message)
+                raise SystemExit(f"gcloud has no valid sign-in here. Run: gcloud auth login ({'; '.join([*said, error.splitlines()[0]])})")
             print(f"{message}. Using the cached token and retrying refresh on the next request.", file=sys.stderr)
         else:
             if _TOKEN_CACHE["use_adc"]:
-                import tempfile
                 tpath = os.path.join(tempfile.gettempdir(), f"edge-llm-bench-adc-{os.getuid()}.tok")
                 with open(os.open(tpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
                     fh.write(token + "\n")
@@ -813,37 +1008,61 @@ def access_token():
     return tok
 
 
-def rest(method, url, body=None):
-    """-> (http status, parsed JSON or the raw text)."""
-    data = json.dumps(body).encode() if body is not None else None
+# the waits before the next try of a call that may be repeated: a lost connection, 429 and 5xx
+RETRY_S = (5, 15, 30, 60, 120, 120)
+
+
+def http_call(method, url, data=None, headers=None, again=None, timeout=120):
+    """One call with the access token -> (http status, headers, body). A GET that gets no answer is asked again: the
+    session runs on in the cloud whether anybody listens or not. Any other call is sent once, unless the caller says
+    that a repeat changes nothing (again=True)."""
+    waits = list(RETRY_S) if (method == "GET" if again is None else again) else []
     token = access_token()
-    for attempt in range(2):
+    renewed = False
+    while True:
         req = urllib.request.Request(url, data=data, method=method,
-                                     headers={"Authorization": f"Bearer {token}",
-                                              "Content-Type": "application/json"})
+                                     headers={"Authorization": f"Bearer {token}", **(headers or {})})
+        lost = None
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                text = resp.read().decode()
-                status = resp.status
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status, got, body = resp.status, dict(getattr(resp, "headers", None) or {}), resp.read()
         except urllib.error.HTTPError as exc:
             with exc:
-                text, status = exc.read().decode(errors="replace"), exc.code
+                status, got, body = exc.code, dict(exc.headers or {}), exc.read()
+        except (OSError, http.client.HTTPException) as exc:     # urllib's URLError is an OSError
+            if not waits:
+                raise
+            lost = type(exc).__name__
+        if waits and (lost or status in (408, 429, 500, 502, 503, 504)):
+            wait = waits.pop(0)
+            print(f"DDP {method}: {lost or f'HTTP {status}'}, asked again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+            token = access_token()
+            continue
         if status != 401:
             break
         _TOKEN_CACHE["token"] = None  # never reuse a bearer rejected by the API
-        if attempt == 1:
+        if renewed:
             print(f"DDP {method}: HTTP 401 after token refresh. Stopping.", file=sys.stderr)
             break
         print(f"DDP {method}: HTTP 401. Refreshing the access token and retrying once.", file=sys.stderr)
+        renewed = True
         try:
             token = access_token()
         except (SystemExit, OSError) as exc:
             print(f"DDP {method}: token refresh failed after HTTP 401: {exc}", file=sys.stderr)
             break
+    return status, got, body
+
+
+def rest(method, url, body=None, again=None):
+    """http_call with JSON -> (http status, parsed JSON or the raw text)."""
+    status, _, text = http_call(method, url, None if body is None else json.dumps(body).encode(),
+                                {"Content-Type": "application/json"}, again)
     try:
         return status, json.loads(text)
     except ValueError:
-        return status, text
+        return status, text.decode(errors="replace")
 
 
 def write_json(path, obj):
@@ -852,44 +1071,151 @@ def write_json(path, obj):
         fh.write("\n")
 
 
+def store(path, document, args):
+    """write_json for a session's documents, without the account's project and bucket names."""
+    write_json(path, scrub.nameless(document, args.project, args.bucket))
+
+
 def ensure_uploaded(p, bucket):
     for f in uploads(p):
         url = f"{bucket}/{f['object']}"
         if gcloud(["storage", "ls", url], check=False).returncode == 0:
             print(f"in bucket: {url}")
             continue
-        if not f.get("local"):
-            raise SystemExit(f"{f['name']}: no local file to upload")
-        print(f"uploading {f['local']} ({f['bytes']:,} bytes) -> {url}", flush=True)
-        for _ in range(2):
-            if gcloud(["storage", "cp", f["local"], url], check=False).returncode == 0:
-                break
-            # objects are content-addressed: two runs (two pools) copying one object at once both fail
-            # (2026-10-23, tokay-35 + pa3q-35); the other run's copy counts, otherwise copy once more
-            if gcloud(["storage", "ls", url], check=False).returncode == 0:
-                print(f"in bucket after a failed copy: {url}")
-                break
-        else:
-            raise SystemExit(f"{url}: two copies failed")
+        with tempfile.TemporaryDirectory(prefix="edge-llm-bench-") as tmp:
+            local = turns.local_file(f, tmp, run_cell.DEV_DIR)
+            if not local:
+                raise SystemExit(f"{f['name']}: no local file to upload")
+            print(f"uploading {local} ({f['bytes']:,} bytes) -> {url}", flush=True)
+            for _ in range(2):
+                if gcloud(["storage", "cp", local, url], check=False).returncode == 0:
+                    break
+                # objects are content-addressed: two runs (two pools) copying one object at once both fail
+                # (2026-10-23, tokay-35 + pa3q-35); the other run's copy counts, otherwise copy once more
+                if gcloud(["storage", "ls", url], check=False).returncode == 0:
+                    print(f"in bucket after a failed copy: {url}")
+                    break
+            else:
+                raise SystemExit(f"{url}: two copies failed")
+
+
+def stored_plan(s):
+    """The session's plan as record.py builds the records from it; host paths stay out of the campaign dir."""
+    plan_s = json.loads(json.dumps({k: v for k, v in s.items() if k != "request"}))
+    for j in plan_s["jobs"]:
+        for c in [j] + j.get("cells", []):
+            for f in c["push"] + [m for f in c["push"] for m in f.get("files", [])] + [c["wrapper"]]:
+                f.pop("local", None)
+    return plan_s
+
+
+def sent_sessions(campaign_dir):
+    """ddp/creates.json: session index -> the operation of its POST; null = asked for and no answer stored, so the
+    session may exist. A session that is not in it was never asked for, or its POST was refused. None: a campaign
+    dir without the file."""
+    path = os.path.join(campaign_dir, "ddp", "creates.json")
+    return load_json(path) if os.path.isfile(path) else None
+
+
+def create_session(s, campaign_dir, args):
+    """POST the session -> its operation's name. ddp/creates.json names the session before the POST goes out."""
+    ddp = os.path.join(campaign_dir, "ddp")
+    n = str(s["index"])
+    creates = os.path.join(ddp, "creates.json")
+    sent = sent_sessions(campaign_dir) or {}
+    kept = os.path.isfile(os.path.join(ddp, f"operation-create-{n}.json"))  # an older run_ddp.py wrote no creates.json
+    if n in sent or kept:  # by an earlier start in this folder
+        how = (f"--resume its operation (ddp/operation-create-{n}.json)" if kept or sent[n] else
+               "no answer is stored for it, so look for it among the project's sessions; if it is not there, delete "
+               "ddp/creates.json and run the same command again")
+        raise SystemExit(f"session {n}: {s['displayName']!r} was asked for before from {campaign_dir} and is billed if "
+                         f"it exists: {how}, or start under another --campaign")
+    sent[n] = None
+    store(creates, sent, args)
+    try:
+        status, op = rest("POST", f"{args.endpoint}/projects/{args.project}/locations/global/sessions", s["request"])
+    except (OSError, http.client.HTTPException) as exc:  # no answer: the session may exist
+        status, op = 0, f"{type(exc).__name__}: {exc}"
+    if status >= 400 or not isinstance(op, dict) or "name" not in op:
+        if 400 <= status < 500 and status not in (408, 409, 499):  # refused: there is no session
+            del sent[n]
+            store(creates, sent, args)
+        path = os.path.join(ddp, f"error-{n}.json")
+        with open(path, "w") as fh:
+            fh.write(scrub.nameless(op if isinstance(op, str) else json.dumps(op, indent=2), args.project, args.bucket))
+        answered = f"POST answered {status}" if status else "the POST got no answer, so the session may exist"
+        made = sorted((int(k), v.replace(PROJECT_PLACEHOLDER, args.project)) for k, v in sent.items() if v)
+        go_on = "" if not made else (
+            f"; sessions of this run that exist and are billed: {', '.join(str(k) for k, _ in made)}, so do not run the "
+            f"same command again but add --resume {made[0][1]} (ddp/operation-create-{made[0][0]}.json)")
+        raise SystemExit(f"session {n}: {answered}; body in {path}{go_on}")
+    store(os.path.join(ddp, f"operation-create-{n}.json"), op, args)
+    sent[n] = op["name"]
+    store(creates, sent, args)
+    return op["name"]
+
+
+def session_of(operation, campaign_dir, args):
+    """-> (displayName, the jobs' displayNames or None) of the session an operation created, as the platform says."""
+    status, op = rest("GET", f"{args.endpoint}/{operation}")
+    if status == 401:
+        store(os.path.join(campaign_dir, "ddp", "resume-error.json"), op, args)
+        raise SystemExit(f"--resume {operation}: GET answered {status} (ddp/resume-error.json)")
+    if status >= 400 or not isinstance(op, dict):
+        raise SystemExit(f"--resume {operation}: GET answered {status}")
+    config = (op.get("response") or {}).get("sessionConfig") or {}
+    if config.get("displayName") is None:
+        status, sess = rest("GET", f"{args.endpoint}/{op['metadata']['target']}")
+        if status == 401:
+            store(os.path.join(campaign_dir, "ddp", "resume-error.json"), sess, args)
+            raise SystemExit(f"--resume {operation}: GET session answered {status} (ddp/resume-error.json)")
+        config = (sess.get("sessionConfig") or {}) if isinstance(sess, dict) else {}
+    jobs = config.get("jobConfigs")
+    return config.get("displayName"), None if jobs is None else [j.get("displayName") for j in jobs]
+
+
+def stored_operations(p, campaign_dir, args):
+    """What --resume may do with each session, before anything is made: -> (operations {index: name} to poll,
+    indexes never asked for, which may be POSTed). A session in neither may exist on the platform. Stops when the
+    given operation, or a stored one, is not this plan's."""
+    def check(s, operation):
+        name, jobs = session_of(operation, campaign_dir, args)
+        if name != s["displayName"] or (jobs is not None and jobs != [j["displayName"] for j in s["jobs"]]):
+            raise SystemExit(f"session {s['index']}: the stored operation {operation} is of session {name!r}, not "
+                             "this plan's; nothing was created")
+
+    name, _ = session_of(args.resume, campaign_dir, args)
+    given = next((s for s in p["sessions"] if s["displayName"] == name), None)
+    if given is None:
+        raise SystemExit(f"--resume: session {name!r} is not one this plan makes")
+    check(given, args.resume)
+    sent = sent_sessions(campaign_dir)
+    # the file speaks for the run that made the given operation: it names that operation, or lost its answer
+    ours = sent is not None and str(given["index"]) in sent and sent[str(given["index"])] in (
+        None, scrub.nameless(args.resume, args.project, args.bucket))
+    operations, never = {given["index"]: args.resume}, set()
+    for s in p["sessions"][p["sessions"].index(given) + 1:]:
+        n = s["index"]
+        if ours and str(n) not in sent:
+            never.add(n)
+            continue
+        path = os.path.join(campaign_dir, "ddp", f"operation-create-{n}.json")
+        stored = sent[str(n)] if ours else load_json(path).get("name") if os.path.isfile(path) else None
+        if stored:
+            operations[n] = stored.replace(PROJECT_PLACEHOLDER, args.project)
+            check(s, operations[n])
+    return operations, never
 
 
 def run_session(s, campaign_dir, args, operation=None):
     ddp = os.path.join(campaign_dir, "ddp")
     n = s["index"]
     if operation is None:
-        status, op = rest("POST", f"{args.endpoint}/projects/{args.project}/locations/global/sessions",
-                          s["request"])
-        if status >= 400 or not isinstance(op, dict) or "name" not in op:
-            path = os.path.join(ddp, f"error-{n}.json")
-            with open(path, "w") as fh:
-                fh.write(op if isinstance(op, str) else json.dumps(op, indent=2))
-            raise SystemExit(f"session {n}: POST answered {status}; body in {path}")
-        write_json(os.path.join(ddp, f"operation-create-{n}.json"), op)
-        operation = op["name"]
+        operation = create_session(s, campaign_dir, args)
     print(f"session {n}: operation {operation}", flush=True)
     while True:
         status, op = rest("GET", f"{args.endpoint}/{operation}")
-        write_json(os.path.join(ddp, f"operation-{n}.json"), op)
+        store(os.path.join(ddp, f"operation-{n}.json"), op, args)
         if status >= 400:
             raise SystemExit(f"session {n}: GET operation answered {status} (ddp/operation-{n}.json)")
         if op.get("done"):
@@ -900,7 +1226,7 @@ def run_session(s, campaign_dir, args, operation=None):
         raise SystemExit(f"session {n}: operation error {op['error']} (ddp/operation-{n}.json)")
     target = op["metadata"]["target"]
     status, session = rest("GET", f"{args.endpoint}/{target}")
-    write_json(os.path.join(ddp, f"session-{n}.json"), session)
+    store(os.path.join(ddp, f"session-{n}.json"), session, args)
     if status == 401:
         raise SystemExit(f"session {n}: GET session answered {status} (ddp/session-{n}.json)")
     session_id = target.rsplit("/", 1)[-1]
@@ -932,6 +1258,7 @@ def scrub_campaign(campaign_dir):
         entries[os.path.relpath(p, ddp)] = {**counts, "replaced": sum(counts.values()),
                                             "rawSha256": scrub.sha256_of(os.path.join(raw_dirs[p], os.path.basename(p)))}
     total.update(replaced=sum(total.values()), files=len(files))
+    scrub.hash_serials(ddp, os.path.join(campaign_dir, RAW_DIR))  # the unit's serial: its sha256 only
     write_json(os.path.join(ddp, "scrub.json"), {
         "_doc": ("D12: the lab network's identifiers replaced in the pulled logcats by android/ddp/scrub.py "
                  "(kinds and their replacement: ssid <lab-ssid>, hash <hash>, ip6 <ip6>, mac <mac>, mac-part "
@@ -966,6 +1293,13 @@ def records_only(campaign_dir):
             raise SystemExit(f"{ddp}: session {n} has no session report (session-{n}.json, operation-{n}.json) "
                              "— nothing removed, nothing written")
         items.append((n, load_json(path), session))
+    # what is removed below is written again from these folders: all of them are here, or nothing is touched
+    away = [rel for _, _, session in items for job in session["sessionReport"].get("jobReports", [])
+            for ex, rel in record.execution_dirs(session.get("name", "").rsplit("/", 1)[-1], job)
+            if ex.get("outputFiles") and not os.path.isdir(os.path.join(ddp, rel))]
+    if away:
+        raise SystemExit(f"{ddp}: the pulled folder of {len(away)} execution(s) is not here (first: {away[0]}) "
+                         "— nothing removed, nothing written")
     total = scrub_campaign(campaign_dir)
     print(f"logcats scrubbed: {total['files']} files, " + ", ".join(f"{k} {total[k]}" for k in scrub.KINDS)
           + f" (ddp/scrub.json; originals in {RAW_DIR}/)")
@@ -1005,47 +1339,22 @@ def run_sessions_and_get_data_rest(p, campaign_dir, args):
         raise SystemExit(f"--bucket {args.bucket!r}: gs://<bucket>[/<prefix>]")
     if not args.project or re.search(r"[/\s]", args.project):
         raise SystemExit(f"--project {args.project!r}: a Cloud project id")
-    resume_name = None
-    if args.resume:
-        status, op = rest("GET", f"{args.endpoint}/{args.resume}")
-        if status == 401:
-            write_json(os.path.join(campaign_dir, "ddp", "resume-error.json"), op)
-            raise SystemExit(f"--resume {args.resume}: GET answered {status} (ddp/resume-error.json)")
-        if status >= 400 or not isinstance(op, dict):
-            raise SystemExit(f"--resume {args.resume}: GET answered {status}")
-        resume_name = (op.get("response") or {}).get("sessionConfig", {}).get("displayName")
-        if resume_name is None:
-            status, sess = rest("GET", f"{args.endpoint}/{op['metadata']['target']}")
-            if status == 401:
-                write_json(os.path.join(campaign_dir, "ddp", "resume-error.json"), sess)
-                raise SystemExit(f"--resume {args.resume}: GET session answered {status} (ddp/resume-error.json)")
-            resume_name = (sess.get("sessionConfig") or {}).get("displayName") if isinstance(sess, dict) else None
-        if resume_name not in {s["displayName"] for s in p["sessions"]}:
-            raise SystemExit(f"--resume: session {resume_name!r} is not one this plan makes")
+    operations, never = stored_operations(p, campaign_dir, args) if args.resume else ({}, set())
     ensure_uploaded(p, args.bucket)
-    started = resume_name is None
-    pre_ops = {}
-    if args.all_runtimes and not args.resume and len(p["sessions"]) > 1:
-        ddp = os.path.join(campaign_dir, "ddp")
-        for s in p["sessions"]:
-            n = s["index"]
-            status, op = rest("POST", f"{args.endpoint}/projects/{args.project}/locations/global/sessions",
-                              s["request"])
-            if status >= 400 or not isinstance(op, dict) or "name" not in op:
-                path = os.path.join(ddp, f"error-{n}.json")
-                with open(path, "w") as fh:
-                    fh.write(op if isinstance(op, str) else json.dumps(op, indent=2))
-                raise SystemExit(f"session {n}: POST answered {status}; body in {path}")
-            write_json(os.path.join(ddp, f"operation-create-{n}.json"), op)
-            pre_ops[n] = op["name"]
-            print(f"session {n}: submitted operation {op['name']}", flush=True)
-    for s in p["sessions"]:
-        if not started and s["displayName"] != resume_name:
-            continue
-        operation = (args.resume if (resume_name and s["displayName"] == resume_name)
-                     else pre_ops.get(s["index"]))
-        started = True
-        yield s, run_session(s, campaign_dir, args, operation)
+    sessions = p["sessions"]
+    if args.resume:  # from the resumed session on
+        sessions = sessions[[s["index"] for s in sessions].index(min(operations)):]
+    elif args.sessions_at_once and len(sessions) > 1:
+        for s in sessions:
+            operations[s["index"]] = create_session(s, campaign_dir, args)
+            print(f"session {s['index']}: submitted operation {operations[s['index']]}", flush=True)
+    for s in sessions:
+        n = s["index"]
+        if args.resume and n not in operations and n not in never:
+            raise SystemExit(f"session {n}: --resume did not create it, because its operation is not stored here and it "
+                             f"may already exist: look for {s['displayName']!r} among the project's sessions, and run "
+                             "what is left as a new campaign")
+        yield s, run_session(s, campaign_dir, args, operations.get(n))
 
 
 EXECUTORS = {"rest": run_sessions_and_get_data_rest}
@@ -1076,14 +1385,21 @@ def main(argv=None):
     ap.add_argument("--device", help="DDP catalog id (android/ddp/devices.json)")
     ap.add_argument("--campaign", help="campaign dir name (default: env CAMPAIGN, else <date>-ddp-<id>-android)")
     ap.add_argument("--dry-run", action="store_true", help="plan, request bodies and estimate; no subprocess")
-    ap.add_argument("--all-runtimes", action="store_true",
-                    help="include CPU/GPU side builds, llama.cpp and executorch")
+    ap.add_argument("--litert-only", action="store_true",
+                    help="only the rows of the flat LiteRT-LM build; BENCH_DDP_ALL_RUNTIMES=0 does the same")
+    ap.add_argument("--sessions-at-once", "--all-runtimes", action="store_true", dest="sessions_at_once",
+                    help="create every session before waiting for the first (--all-runtimes: the option's older name; "
+                         "all runtimes run without it)")
+    ap.add_argument("--files", type=load_json, metavar="JSON",
+                    help="model files by name, sha256 and bytes ({repo: {file: {sha256, bytes, revision}}}): this host "
+                         "does not hold them, they are in the bucket")
     ap.add_argument("--executor", default="rest", choices=sorted(EXECUTORS),
                     help="session executor registered in EXECUTORS (default: rest)")
     ap.add_argument("--jobs-per-session", type=int, default=8)
     ap.add_argument("--job-timeout", type=int, default=3600,
                     help="single-cell executionTimeout, s; pair jobs get twice this (API: 60-10800)")
-    ap.add_argument("--resume", help="an operation name to poll instead of POSTing its session")
+    ap.add_argument("--resume", help="an operation name to poll instead of POSTing its session; a later session is POSTed only when "
+                                     "this campaign dir shows it was never asked for")
     ap.add_argument("--records-only", metavar="CAMPAIGN_DIR",
                     help="records again from a campaign dir's pulled output (no network); takes nothing else")
     ap.add_argument("--bin-dir", default=run_cell.ANDROID_BIN_DIR, help="holds <tag>/<engine files>")
@@ -1119,16 +1435,21 @@ def main(argv=None):
             ap.error(f"--bucket {args.bucket!r}: gs://<bucket>[/<prefix>]")
         if not args.project or re.search(r"[/\s]", args.project):
             ap.error(f"--project {args.project!r}: a Cloud project id")
+    if args.resume:  # a name copied from a stored operation file holds the placeholder
+        args.resume = args.resume.replace(PROJECT_PLACEHOLDER, args.project)
     if not 60 <= args.job_timeout <= JOB_TIMEOUT_CAP:
         ap.error("--job-timeout must be within the API's [1 min, 3 hours]")
     if not 1 <= args.jobs_per_session <= 8:
-        ap.error("--jobs-per-session: 1..8 (lane cap, D7)")
+        ap.error("--jobs-per-session: 1..8")
     campaign = (args.campaign or os.environ.get("CAMPAIGN")
                 or f"{datetime.date.today().isoformat()}-ddp-{args.device}-android")
     p = plan(args.cells, args.device, campaign, args)
     print_plan(p)
-    if args.dry_run or not p["jobs"]:
+    if args.dry_run:
         return 0
+    if not p["jobs"]:
+        print(f"no row of {args.cells} can run on {args.device} from this host: nothing was started", file=sys.stderr)
+        return 2
     if any(f.get("uncached") for f in uploads(p)):
         raise SystemExit("a model is not in the local HF cache")
     raw_root = os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw")
@@ -1144,14 +1465,8 @@ def main(argv=None):
             fh.write(f"CELL_SKIP {run_campaign.cell_id(cell)} "
                      + (f"exclude-on={key} " if key else "") + f"reason={reason}\n")
     for s in p["sessions"]:
-        # the plan record.py builds the records from; host paths stay out of the campaign dir
-        plan_s = json.loads(json.dumps({k: v for k, v in s.items() if k != "request"}))
-        for j in plan_s["jobs"]:
-            for c in [j] + j.get("cells", []):
-                for f in c["push"] + [c["wrapper"]]:
-                    f.pop("local", None)
-        write_json(os.path.join(campaign_dir, "ddp", f"plan-{s['index']}.json"), plan_s)
-        write_json(os.path.join(campaign_dir, "ddp", f"request-{s['index']}.json"), s["request"])
+        store(os.path.join(campaign_dir, "ddp", f"plan-{s['index']}.json"), stored_plan(s), args)
+        store(os.path.join(campaign_dir, "ddp", f"request-{s['index']}.json"), s["request"], args)
     executor_fn = EXECUTORS[args.executor]
     failed = 0
     for s, session in executor_fn(p, campaign_dir, args):

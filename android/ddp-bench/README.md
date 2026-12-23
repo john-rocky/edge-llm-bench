@@ -32,6 +32,9 @@ android/ddp-bench/run_local.sh                       # download gemma-3-270m-it 
 android/ddp-bench/run_local.sh --model ~/models/x.litertlm --backend gpu --runs 3 --cooldown 120
 ```
 
+The default model, `litert-community/gemma-3-270m-it`, is gated: accept Google's Gemma terms on its model page, then
+`hf auth login` (`run_local.sh` reads `~/.cache/huggingface/token`), or pass `--model` with a local file.
+
 The script refuses to start on a phone another driver holds, installs both APKs, runs
 `am instrument` with the same argument names DDP gets, pulls the records into
 `results/raw/<campaign>/app-path-android/` beside `logcat-process.txt` (the device log scoped to the test process, where the native LiteRT-LM lines are) and

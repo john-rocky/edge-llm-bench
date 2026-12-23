@@ -1,7 +1,7 @@
 #!/system/bin/sh
-# ddp_cell.sh — one cell or two paired cells of edge-llm-bench on a Developer Device Platform (DDP) unit: the job's
-# androidNativeBinary (android/ddp/run_ddp.py builds the job; design:
-# results/raw/2026-10-15-ddp-backend-dev/DESIGN.md). Runs --runs fresh engine processes of one
+# ddp_cell.sh — one cell, two paired cells or several cells in turns of edge-llm-bench on a Developer
+# Device Platform (DDP) unit: the job's androidNativeBinary (android/ddp/run_ddp.py builds the job;
+# design: results/raw/2026-10-15-ddp-backend-dev/DESIGN.md). Runs --runs fresh engine processes of one
 # command per cell, alternating A B A B for a pair, each inside the adb route's on-device sampler
 # shell (android/bench/run_cell.py sampler_shell: the same string, built here from the args),
 # and keeps everything under
@@ -16,7 +16,8 @@
 #   run<i>.exit       the engine's exit code (from EXIT_CODE=; "missing" without one)
 #   run<i>.engine.txt the engine's own output file of the run; run<i>_logcat.txt logcat of the run
 #   run<i>.skipped    a run not started: the --budget would not hold it
-#   for a pair, a/ and b/ contain each cell's run files; provenance and wrapper.log are shared.
+#   for a pair, a/ and b/ contain each cell's run files; provenance and wrapper.log are shared. With --turns every
+#   row of the file has such a folder (a/, b/, c/ ...), and turns.sh is kept beside them.
 #   wrapper.log       this script's progress lines (the platform keeps no stdout of a native binary)
 # Args (key=value; --command= LAST — every argv element after it is joined with one space, so the
 # command is the same whether the platform keeps that element whole or splits it at its spaces):
@@ -24,6 +25,11 @@
 #   --output_dir=<dir> --timeout=<s per run> --thermal_wait=<s> --cpucap_wait=<s> --budget=<s, 0 = none>
 #   --cell=<capture stem> [--print_shell=1: print the sampler shell and stop]
 #   for a pair: --pair_env=<VAR=value> --pair_binname=<tool> [--pair_err_file=<path>]
+#                [--model_links=1: two LiteRT-LM builds of one file; each side build gets links to the models in
+#                its own folder, so each build writes and reads its own caches]
+#   --turns=<pushed file>: the rows, their commands and the order of their launches come from this file
+#                (android/ddp/turns.py writes it), so a command may hold quotes and braces; no command argument then
+#                [--wait_total=<s>: all waits for a cool phone and for its clock ceiling together]
 #   commands at the end: [--pair_command2=<decode>] [--pair_command=<cell B command>]
 #                        [--command2=<decode>] --command=<cell A command>
 # Android /system/bin/sh (mksh / toybox): no arrays, no `local`. Always exits 0 so the pull step runs;
@@ -52,6 +58,9 @@ PAIR_CMD2=""
 PAIR_ENV=""
 PAIR_BINNAME=""
 PAIR_ERR_FILE=""
+MODEL_LINKS=0
+TURNS=""
+WAIT_LEFT=""
 IN_CMD=0
 UNKNOWN=""
 for ARG in "$@"; do
@@ -88,6 +97,9 @@ for ARG in "$@"; do
     --pair_env=*) PAIR_ENV="${PAIR_ENV:+$PAIR_ENV }${ARG#*=}" ;;
     --pair_binname=*) PAIR_BINNAME="${ARG#*=}" ;;
     --pair_err_file=*) PAIR_ERR_FILE="${ARG#*=}" ;;
+    --model_links=*) MODEL_LINKS="${ARG#*=}" ;;
+    --turns=*) TURNS="${ARG#*=}" ;;
+    --wait_total=*) WAIT_LEFT="${ARG#*=}" ;;
     --err_file=*) ERR_FILE="${ARG#*=}" ;;
     --binname=*) BINNAME="${ARG#*=}" ;;
     --dir=*) DIR="${ARG#*=}" ;;
@@ -116,11 +128,19 @@ CPUFREQ=/sys/devices/system/cpu/cpufreq
 CPU_HEAD='for p in '"$CPUFREQ"'/policy*; do h=; r=; read h <$p/cpuinfo_max_freq; read r <$p/related_cpus; echo "CPUPOLICY ${p##*/} ${h:--} $r"; done; '
 CPU_TICK='c=CPUMAX; for f in '"$CPUFREQ"'/policy*/scaling_max_freq; do m=; read m <$f; c="$c ${m:--}"; done; [ "$c" = "$pc" ] || echo "$c"; pc=$c; '
 RSS_COMMAND="grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
+# run_cell.start_dir: the flat folder, but a llama.cpp side build's own
+start_dir() {
+  case "${1%% *}" in
+    "LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib) S=${1%% *}; S=${S#*=}; echo "${S%/lib}/bin" ;;
+    "LD_LIBRARY_PATH=$DIR"/engines/*/lib) S=${1%% *}; echo "${S#*=}" ;;
+    *) echo "$DIR" ;;
+  esac
+}
 build_shell() {
   if [ -z "$4" ]; then
-    printf '%s' "cd $DIR && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
+    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
   else
-    printf '%s' "cd $DIR && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$4 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $4 2>/dev/null; rm -f $4"
+    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$4 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $4 2>/dev/null; rm -f $4"
   fi
 }
 SHELL_STR=$(build_shell "$CMD" "$ENV" "$BINNAME" "$ERR_FILE")
@@ -136,7 +156,21 @@ if [ -n "$PAIR_CMD" ]; then
   [ -n "$PAIR_CMD2" ] && PAIR_SHELL2=$(build_shell "$PAIR_CMD2" "$PAIR_ENV" "$PAIR_BINNAME" "$PAIR_ERR_FILE")
 fi
 
+ARMS=""
+LEGS=""
+if [ -n "$TURNS" ] && [ -f "$TURNS" ]; then
+  . "$TURNS"
+fi
+
 if [ "$PRINT_SHELL" = 1 ]; then
+  if [ -n "$TURNS" ]; then
+    for A in $ARMS; do
+      eval "TIMEOUT_PREFIX=\"timeout -k 5 \$ARM_${A}_LIMIT \"; CMD=\$ARM_${A}_CMD; CMD2=\$ARM_${A}_CMD2; ENV=\$ARM_${A}_ENV; BINNAME=\$ARM_${A}_BIN; ERR_FILE=\$ARM_${A}_ERR"
+      printf '%s\n' "$(build_shell "$CMD" "$ENV" "$BINNAME" "$ERR_FILE")"
+      [ -n "$CMD2" ] && printf '%s\n' "$(build_shell "$CMD2" "$ENV" "$BINNAME" "$ERR_FILE")"
+    done
+    exit 0
+  fi
   printf '%s\n' "$SHELL_STR"
   exit 0
 fi
@@ -150,18 +184,33 @@ say() {
 say "ddp_cell.sh start cell=$CELL runs=$RUNS cooldown=$COOLDOWN mask=$MASK timeout=$TIMEOUT budget=$BUDGET"
 
 BAD=""
-for V in "$RUNS" "$COOLDOWN" "$TIMEOUT" "$THERMAL_WAIT" "$CPUCAP_WAIT" "$BUDGET"; do
+for V in "$RUNS" "$COOLDOWN" "$TIMEOUT" "$THERMAL_WAIT" "$CPUCAP_WAIT" "$BUDGET" "${WAIT_LEFT:-0}"; do
   case "$V" in
     ""|*[!0-9]*) BAD="$BAD $V" ;;
   esac
 done
-[ -n "$CMD" ] || BAD="$BAD (no --command)"
-[ -n "$BINNAME" ] || BAD="$BAD (no --binname)"
+if [ -n "$TURNS" ]; then
+  [ -n "$LEGS" ] || BAD="$BAD (no launches in $TURNS)"
+else
+  [ -n "$CMD" ] || BAD="$BAD (no --command)"
+  [ -n "$BINNAME" ] || BAD="$BAD (no --binname)"
+fi
 [ -n "$UNKNOWN" ] && say "unknown args:$UNKNOWN"
 if [ -n "$BAD" ]; then
   say "bad args:$BAD — no run started"
   exit 0
 fi
+
+# engine files that came as one tar per build (a job may push at most 50 files)
+for F in "$DIR"/packs/*.tar; do
+  [ -f "$F" ] || continue
+  if tar xf "$F" -C "$DIR"; then
+    say "unpacked ${F##*/}"
+    rm -f "$F"
+  else
+    say "cannot unpack ${F##*/}"
+  fi
+done
 
 # a pushed binary may arrive without the execute bit (09-17 session); the .so files are dlopen'ed
 for B in litert_lm_main litert_lm_advanced_main llama-cli llama-bench "$BINNAME" "$PAIR_BINNAME"; do
@@ -176,6 +225,16 @@ done
 for D in "$DIR"/engines/*; do
   [ -d "$D" ] && mkdir -p "$D/clcache"
 done
+# LiteRT-LM names its caches after the model path it is given (run_cell.side_model_path)
+if [ "$MODEL_LINKS" = 1 ]; then
+  for D in "$DIR"/engines/*; do
+    [ -f "$D/litert_lm_advanced_main" ] || continue
+    mkdir -p "$D/models"
+    for F in "$DIR"/models/* "$DIR"/models/*/*; do
+      [ -f "$F" ] && ln -sf "$F" "$D/models/${F##*/}"
+    done
+  done
+fi
 
 PROV="$OUTPUT_DIR/provenance.txt"
 {
@@ -195,8 +254,9 @@ PROV="$OUTPUT_DIR/provenance.txt"
   done
   echo "sha256:"
   # every engine file record.witness reads: the flat build, a side build's in either layout (above), ExecuTorch's
-  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/prompts/* 2>&1
+  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2>&1
 } > "$PROV"
+[ -n "$TURNS" ] && cp "$TURNS" "$OUTPUT_DIR/turns.sh"
 say "provenance written"
 
 thermal_now() {
@@ -271,12 +331,21 @@ state_block() {
 RESERVE=0
 PAIR_REMAINING=0
 spare() {
+  MOST="$1"
+  [ -n "$WAIT_LEFT" ] && [ "$WAIT_LEFT" -lt "$MOST" ] && MOST="$WAIT_LEFT"
   if [ "$BUDGET" -gt 0 ]; then
     S=$((BUDGET - ($(date +%s) - T0) - TIMEOUT - 60 - RESERVE))
     [ "$S" -lt 0 ] && S=0
-    [ "$S" -lt "$1" ] && echo "$S" && return
+    [ "$S" -lt "$MOST" ] && echo "$S" && return
   fi
-  echo "$1"
+  echo "$MOST"
+}
+
+# --wait_total: what the last wait took is gone for the rest of the job
+wait_used() {
+  [ -n "$WAIT_LEFT" ] || return 0
+  WAIT_LEFT=$((WAIT_LEFT - $1))
+  [ "$WAIT_LEFT" -ge 0 ] || WAIT_LEFT=0
 }
 
 run_one_launch() {
@@ -288,10 +357,13 @@ run_one_launch() {
     RESERVE=$((PAIR_REMAINING * (TIMEOUT + COOLDOWN)))
   fi
   gate_thermal "$(spare "$THERMAL_WAIT")"
+  wait_used "$GATE_WAITED"
   wait_cpucap "$(spare "$CPUCAP_WAIT")"
+  wait_used "$CAP_WAITED"
   ST="$OUTPUT_DIR/${STEM}.state"
   {
     echo "run=$I"
+    [ -n "$TURNS" ] && echo "leg=$LEG_NO" && echo "rest_before_s=$REST"
     echo "thermal_gate_waited_s=$GATE_WAITED"
     echo "thermal_gate_timed_out=$GATE_TIMED_OUT"
     echo "cpucap_waited_s=$CAP_WAITED"
@@ -301,7 +373,9 @@ run_one_launch() {
   } > "$ST"
   logcat -c 2>/dev/null
   say "$LABEL start"
+  L0=$(date +%s)
   sh -c "$SH" > "$OUTPUT_DIR/${STEM}.log" 2> "$OUTPUT_DIR/${STEM}.err"
+  TOOK=$(($(date +%s) - L0))
   EC=$(grep '^EXIT_CODE=' "$OUTPUT_DIR/${STEM}.log" | tail -n 1)
   EC=${EC#EXIT_CODE=}
   [ -n "$EC" ] || EC=missing
@@ -381,7 +455,88 @@ run_pair_round() {
   fi
 }
 
+# the time limit of one launch of --turns, never past the job's budget, then its sampler shell in SH
+turn_shell() {
+  eval "TIMEOUT=\$ARM_${A}_LIMIT"
+  if [ "$BUDGET" -gt 0 ]; then
+    FIT=$((BUDGET - ($(date +%s) - T0) - ${WAIT_LEFT:-0} - 20))
+    [ "$FIT" -lt 30 ] && FIT=30
+    [ "$FIT" -lt "$TIMEOUT" ] && TIMEOUT=$FIT
+  fi
+  TIMEOUT_PREFIX="timeout -k 5 $TIMEOUT "
+  SH=$(build_shell "$1" "$ENV" "$BINNAME" "$ERR_FILE")
+}
+
+# --turns: the rows of the pushed file, in its order. A round starts only when the time left holds all of it, so
+# every row keeps the same number of runs. A row that hit its time limit, or that failed twice in a row, is not
+# started again: its reason goes to run<i>.skipped, and the other rows go on.
+run_turns() {
+  for A in $ARMS; do
+    mkdir -p "$ROOT_OUT/$A"
+    eval "GONE_$A=; FAILS_$A=0; RUN_$A=0"
+  done
+  ROUND=0
+  STOP=""
+  LEG_NO=0
+  REST=0
+  for LEG in $LEGS; do
+    A=${LEG#*:}
+    LEG_NO=$((LEG_NO + 1))
+    eval "RUN_$A=\$((RUN_$A + 1)); I=\$RUN_$A"     # a row may join in a later round
+    OUTPUT_DIR="$ROOT_OUT/$A"
+    if [ "${LEG%%:*}" != "$ROUND" ]; then
+      ROUND=${LEG%%:*}
+      NEED=0
+      for L in $LEGS; do
+        [ "${L%%:*}" = "$ROUND" ] && eval "NEED=\$((NEED + ARM_${L#*:}_NEED))"
+      done
+      LEFT=$((BUDGET - ($(date +%s) - T0)))
+      if [ -z "$STOP" ] && [ "$BUDGET" -gt 0 ] && [ "$LEFT" -lt "$NEED" ]; then
+        STOP="round $ROUND not started: $LEFT s of the $BUDGET s budget left, $NEED s needed"
+        say "$STOP"
+      fi
+    fi
+    eval "WHY=\$GONE_$A"
+    [ -n "$STOP" ] && WHY="$STOP"
+    if [ -n "$WHY" ]; then
+      echo "$WHY" > "$OUTPUT_DIR/run$I.skipped"
+      continue
+    fi
+    [ "$REST" -gt 0 ] && sleep "$REST"
+    eval "ENV=\$ARM_${A}_ENV; BINNAME=\$ARM_${A}_BIN; ERR_FILE=\$ARM_${A}_ERR; CMD=\$ARM_${A}_CMD; CMD2=\$ARM_${A}_CMD2"
+    turn_shell "$CMD"
+    if [ -z "$CMD2" ]; then
+      run_one_launch "run$I" "$SH" "run $I $A"
+      RC=$EC
+    else
+      run_one_launch "run${I}_p1" "$SH" "run $I $A p1 (prefill)"
+      RC=$EC
+      if [ "$TOOK" -lt "$TIMEOUT" ]; then
+        REST=0
+        turn_shell "$CMD2"
+        run_one_launch "run${I}_p2" "$SH" "run $I $A p2 (decode)"
+        finish_two_launch_run "$RC" "$EC"
+        [ "$RC" = 0 ] && RC=$EC
+      fi
+    fi
+    eval "REST=\$ARM_${A}_REST"
+    if [ "$RC" = 0 ]; then
+      eval "FAILS_$A=0"
+    elif [ "$TOOK" -ge "$TIMEOUT" ]; then
+      eval "GONE_$A=\"run $I was stopped at its time limit of $TIMEOUT s\""
+      [ -f "$OUTPUT_DIR/run$I.log" ] || echo "run $I was stopped at its time limit of $TIMEOUT s" > "$OUTPUT_DIR/run$I.skipped"
+    else
+      eval "FAILS_$A=\$((FAILS_$A + 1)); FAILED=\$FAILS_$A"
+      [ "$FAILED" -ge 2 ] && eval "GONE_$A=\"two runs in a row failed, the last with exit code $RC\""
+    fi
+  done
+}
+
 ROOT_OUT="$OUTPUT_DIR"
+if [ -n "$TURNS" ]; then
+  run_turns
+  RUNS=0
+fi
 LAUNCHES=1
 [ -n "$CMD2" ] && LAUNCHES=$((LAUNCHES + 1))
 if [ -n "$PAIR_CMD" ]; then

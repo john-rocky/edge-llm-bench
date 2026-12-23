@@ -717,7 +717,7 @@ public enum ModelCatalog {
             hfFilePatterns: ["Qwen3-0.6B.litertlm"],
             primaryFile: "Qwen3-0.6B.litertlm"
         ),
-        // Qwen3-0.6B, a LOCAL candidate (not on the Hub) for the iPhone Metal failure of the dynamic INT4 file above
+        // Qwen3-0.6B from a local file, to test the dynamic INT4 file above on the iPhone GPU
         // (2026-10-19): that file's 2026-08-05 revision (Hub 8414150f, sha256 e3e29010...) with the LlmMetadata
         // section of the current file (Hub a3c5d805: LiteRT-LM's content-parts Qwen3 template) put in by a
         // metadata-only re-pack with litert-lm-builder 0.18.0; graph, weights, tokenizer and executor metadata are
@@ -730,8 +730,8 @@ public enum ModelCatalog {
         // read the hub cache) onto whatever file it holds.
         ModelInfo(
             id: "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018",
-            displayName: "Qwen3 0.6B (.litertlm, dynamic wi4b32, 2026-08-05 graph + 0.18.0 metadata, local candidate)",
-            quantization: "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, local candidate)",
+            displayName: "Qwen3 0.6B (.litertlm, dynamic wi4b32, 2026-08-05 graph + 0.18.0 metadata, not on the Hub)",
+            quantization: "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
             parameterCountB: 0.6,
             onDiskSizeMB: 344,
             hfRepoId: "litert-local/Qwen3-0.6B-r0805meta018",

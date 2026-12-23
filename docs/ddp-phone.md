@@ -8,14 +8,18 @@
   ```bash
   TAG=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["litert-lm"])')
   mkdir -p android/bin
-  curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$TAG/litert-lm-$TAG-android-arm64.tar.gz \
-    | tar xz -C android/bin && mv android/bin/litert-lm-$TAG-android-arm64 android/bin/$TAG
+  for T in $TAG $TAG-pregpu; do    # the second build is the one the GPU rows run
+    curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$T/litert-lm-$T-android-arm64.tar.gz \
+      | tar xz -C android/bin && mv android/bin/litert-lm-$T-android-arm64 android/bin/$T
+  done
   ```
-- Check: `./bench doctor --platform ddp` (gcloud and its sign-in, `huggingface_hub`, the 9 engine files) and `./android/ddp/selftest.py` (no network, nothing billed; 17 s).
-- Run, billed to your project (8 jobs in one session, 37 min on 2026-10-15): `./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --project <your project> --bucket gs://<your bucket>`
+- Check: `./bench doctor --platform ddp` (gcloud and its sign-in, `huggingface_hub`, the engine files) and `./android/ddp/selftest.py` (no network, nothing billed; 17 s).
+- Run, billed to your project. With the files above it is 20 jobs in 3 sessions on `akita-35`, and the dry run plans about 240
+  device minutes; with llama.cpp's build in place too (step 6) it is 29 jobs and about 340 minutes. (8 jobs took 37 min on
+  2026-10-15, when the file held fewer rows.) Add `--dry-run` to see your numbers first: `./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --project <your project> --bucket gs://<your bucket>`
 - A first check of one job and two runs: the same command on `matrices/ddp-first-run.cells` (7 min from the command to the records on 2026-10-16).
 - Read: the records in `results/raw/<date>-ddp-akita-35-android/app-path-android/*.json`; in `results/summary/device-runs.csv` their device is `Pixel 8a (DDP akita-35)`.
-- More: "Run the Android cells on a Developer Device Platform phone" below (the dry run, the cost, what this route does not carry).
+- More: "Step by step" below (the dry run, the cost, what this route does not carry).
 
 ## Step by step (fresh Linux or macOS host, no adb)
 
@@ -43,12 +47,12 @@ Android SDK.
   `#!/usr/bin/env python3`) and `huggingface_hub`, for instance in a venv:
   `python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && pip install huggingface_hub`
   (a stock Debian / Ubuntu needs the `python3-venv` package first: `sudo apt install python3-venv`).
-  A gated model repo needs your Hugging Face token on the host.
+  A gated model repo needs your Hugging Face token on the host, and its terms accepted on the model page.
 - The pinned LiteRT-LM Android binaries: the files (`litert_lm_main`,
   `litert_lm_advanced_main` and the tag's `.so` files: 7 in all at v0.19.0) of the tag that
   `android/engine-pins.json` `android_pins` `litert-lm` names, in
   `android/bin/<tag>/` (or `$BENCH_ANDROID_BIN_DIR/<tag>/`). They come from
-  this repo's GitHub release `android-litert-lm-<tag>`; the release for the
+  this repo's GitHub release `android-litert-lm-<tag>`, and the GPU rows' build the same way from `<tag>-pregpu`; the release for the
   pinned tag is published with the pin bump. Step 2 puts them in place.
 
 **2. Clone, and put the pinned binaries in place.**
@@ -57,8 +61,10 @@ Android SDK.
 git clone https://github.com/john-rocky/edge-llm-bench && cd edge-llm-bench
 TAG=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["litert-lm"])')
 mkdir -p android/bin
-curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$TAG/litert-lm-$TAG-android-arm64.tar.gz \
-  | tar xz -C android/bin && mv android/bin/litert-lm-$TAG-android-arm64 android/bin/$TAG
+for T in $TAG $TAG-pregpu; do    # the second build is the one the GPU rows run
+  curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$T/litert-lm-$T-android-arm64.tar.gz \
+    | tar xz -C android/bin && mv android/bin/litert-lm-$T-android-arm64 android/bin/$T
+done
 ```
 
 Without the release, `LITERTLM_TAG=$TAG ANDROID_NDK_HOME=<NDK r28b+> android/scripts/build_litert_lm_main.sh`
@@ -81,7 +87,7 @@ checks the files against `android/engine-pins.json`.
 
 **3. Dry run** (no gcloud call, no network, nothing billed): the jobs, the
 sessions, the pushes with their sizes and sha256, the timeouts and an
-estimate of the device-minutes. It already checks the 9 engine files.
+estimate of the device-minutes. It already checks the engine files.
 
 ```bash
 ./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --dry-run \
@@ -89,9 +95,10 @@ estimate of the device-minutes. It already checks the 9 engine files.
 ```
 
 `--ddp` takes a DDP catalog id from `android/ddp/devices.json` (`akita-35` =
-Pixel 8a, `m1q-36` = Galaxy S26, …). On `akita-35` this cells file makes 8 jobs
-in one session: Qwen3-1.7B and Gemma 4 E2B, short chat and the 1K text task,
-CPU and GPU, 3 runs each. A model not yet in your Hugging Face cache shows as
+Pixel 8a, `m1q-36` = Galaxy S26, …). On `akita-35` this cells file makes 20 jobs
+in 3 sessions with the two LiteRT-LM builds of step 2 (short chat and the 1K text task, CPU and GPU, 3 runs each, for the
+models that fit the phone), and 29 jobs in 4 sessions with llama.cpp's build in place too. A row whose build is missing is
+skipped, and the plan says so. A model not yet in your Hugging Face cache shows as
 `"uncached"`; the billed run downloads it.
 
 **4. The run** (billed to your project):
@@ -107,7 +114,7 @@ the bucket does not hold yet (content-addressed under
 jobs, polls it every 30 s until it finishes, pulls the session's output from
 the bucket, replaces the lab network's identifiers in the pulled logcats, and
 writes the records (one per run; two for a 1K run, its cold and its warm
-iteration). On 2026-10-15 the 8-job session took 37 min on
+iteration). On 2026-10-15, when the file made 8 jobs, the session took 37 min on
 `akita-35`; its 8 jobs ran side by side on 8 units.
 
 **5. Where the rows land.** `results/raw/<date>-ddp-<id>-android/app-path-android/`
@@ -117,12 +124,12 @@ iteration). On 2026-10-15 the 8-job session took 37 min on
 the device `<model> (DDP <id>)`, e.g. `Pixel 8a (DDP akita-35)`; `./bench dashboard`
 renders them into the local `DASHBOARD.md` as a column of their own.
 
-**6. What this route does not carry.** Mac and iPhone cells; the Android
-llama.cpp rows (their build is not wired for DDP; they are skipped with the
-reason); session anchors, so a DDP row gets no anchor-normalized comparison
+**6. What this route does not carry.** Mac and iPhone cells; NPU rows; rows whose
+engine build is not on your computer (they are skipped with the reason: put
+llama.cpp's build there with `android/scripts/fetch_llama_android.sh`); session anchors, so a DDP row gets no anchor-normalized comparison
 across sessions, and it is never pooled with an attached phone's rows (its
 device name differs); control of which unit runs a job, its temperature and
-its CPU clock caps (each record names its unit by build fingerprint and serial,
+its CPU clock caps (each record names its unit by build fingerprint and a hash of its serial,
 and carries its thermal and cap readings and flags).
 
 **7. Cost.** Device Run bills device time to the project you pass. The dry
@@ -149,10 +156,16 @@ do next.
 ./bench autopilot --ddp akita-35 --dry-run --project <your project> --bucket gs://<your bucket>
 ```
 
-The dry run calls no network and bills nothing; without `--dry-run` it is the
+The dry run calls no network and bills nothing. Before the first billed run a
+new clone needs one file of its own, `ops/autopilot/switch.local.json`, with
+the most Device Run sessions one run may start, for example
+`{"ddp_max_sessions": 1}`: without it the command ends with `ddp_max_sessions
+is 0` and starts nothing ([`docs/dashboard-autopilot-v1.md`](dashboard-autopilot-v1.md),
+section 3). Without `--dry-run` it is the
 billed run, `--no-commit` stops after the check, `--cells` replaces
 `matrices/ddp-first-run.cells` (one job, two runs; `m1q-36` takes its weekly
 file). The commit is made with git's `user.name` and `user.email`. Left out on
 your host: the dashboard page, any push (the commit stays local), retakes
-(they run on the bench host's attached phones) and the bisect itself. Design:
+(they run on the bench host's attached phones) and the bisect itself
+(`./bench bisect`, [`docs/engine-bisect-v1.md`](engine-bisect-v1.md)). Design:
 [`docs/dashboard-autopilot-v1.md`](dashboard-autopilot-v1.md), section 10.

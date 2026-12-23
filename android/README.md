@@ -27,8 +27,8 @@ the other engines, and for what the short way does step by step.
 - `bazelisk` (`brew install bazelisk`) — respects the checkout's `.bazelversion`
 - Android NDK r28b+ (Android Studio SDK manager); auto-detected under
   `~/Library/Android/sdk/ndk`, or set `ANDROID_NDK_HOME`
-- `python3 -m pip install huggingface_hub` (model downloads; gated repos need
-  `huggingface-cli login`)
+- `python3 -m pip install huggingface_hub` (model downloads; for a gated repo, accept its terms on the model page, then
+  `hf auth login`)
 
 ## Engine acquisition
 
@@ -40,7 +40,7 @@ TAG=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))
 mkdir -p android/bin
 curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$TAG/litert-lm-$TAG-android-arm64.tar.gz \
   | tar xz -C android/bin && mv android/bin/litert-lm-$TAG-android-arm64 android/bin/$TAG
-android/scripts/fetch_llama_android.sh                         # official b11721 android tar
+android/scripts/fetch_llama_android.sh                         # the pinned release's official android tar
 ```
 
 Per-release source build (what produced that archive; needed for tags with no
@@ -55,7 +55,7 @@ LITERTLM_TAG=v0.17.0 android/scripts/build_litert_lm_main.sh   # bazel source bu
   is a per-release source build into `android/bin/<tag>/` (binary + GPU `.so`
   set). On a macOS host the build needs `--enable_platform_specific_config`
   (encoded in the script; upstream google-ai-edge/LiteRT-LM#3247).
-- llama.cpp ships an official `android-arm64` artifact at the same `b11721` tag
+- llama.cpp ships an official `android-arm64` artifact at the same tag
   the Apple arm pins (since 2026-10-19; `b8999` before) — no build (official-sdk rule). CPU-only.
 - Both record sha256 pins in `android/engine-pins.json`; every result row
   carries `engineVersion`/`engineArtifact` from there.
@@ -130,10 +130,10 @@ and with `--reset-caches` deletes every LiteRT-LM bundle's engine caches and fir
 the phone (the same paths the dashboard job's storage rotation deletes; models and records stay).
 `--check` compares without pushing.
 
-llama.cpp (the tag in `android/engine-pins.json` `android_pins`, b11721 since 2026-10-19):
+llama.cpp (the tag in `android/engine-pins.json` `android_pins`):
 
 ```bash
-T=b11721 S=<serial>
+T=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["llama.cpp"])') S=<serial>
 adb -s $S shell mkdir -p /data/local/tmp/llmbench
 adb -s $S push android/bin/llama-$T/llama-cli android/bin/llama-$T/llama-bench /data/local/tmp/llmbench/
 adb -s $S push android/bin/llama-$T/*.so /data/local/tmp/llmbench/    # every lib: the engine
@@ -154,9 +154,9 @@ Models are HF-downloaded on the host and pushed on first use by the driver.
 ## Developer Device Platform phones (`android/ddp/`, no adb)
 
 `./bench matrix <cells> --ddp <device id> --project <p> --bucket gs://<b>` runs
-the file's LiteRT-LM rows (the flat build above, no side build) on a Developer
-Device Platform phone instead of an attached one: `android/ddp/run_ddp.py`
-uploads the same 9 engine files (from `android/bin/<tag>/` or
+the file's rows whose engine build is on this host (`BENCH_DDP_ALL_RUNTIMES=0`: only
+the LiteRT-LM rows of the flat build above) on a Developer Device Platform phone instead of an attached one: `android/ddp/run_ddp.py`
+uploads the same engine files (from `android/bin/<tag>/` or
 `$BENCH_ANDROID_BIN_DIR/<tag>/`, each checked against `android/engine-pins.json`),
 the model and the prompt to the bucket, and submits Device Run sessions whose job
 binary is the wrapper `android/ddp/ddp_cell.sh`, which runs `run_cell.py`'s

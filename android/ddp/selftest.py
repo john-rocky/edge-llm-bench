@@ -14,7 +14,9 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
    project and bucket passed; run_ddp.model_file itself on a fake HF cache whose snapshot links to a
    blob named by a 64-hex string that is not the file's sha256 (huggingface_hub 2.2.0 names a
    Xet-stored file's blob by its xet hash), through a fake huggingface_hub module (no package, no
-   network): the sha256 is the file's, a billed run passes on the Hub's LFS sha256 and stops on another.
+   network): the sha256 is the file's, a billed run passes on the Hub's LFS sha256 and stops on another;
+   a row's revision= reaches model_file (the cache lookup, the billed download and the Hub's LFS
+   sha256 at that commit; one more dry-run line), a row without one stays on main.
    --engine-build <label>: android/scripts/pins_add.py into a temp copy of the pins (the entry, every
    other key byte for byte, its refusals), the plan and record.witness with that copy, bench passing
    the flag; build_litert_lm_main.sh's dry run with a stand-in git (each ref form's label, nothing run
@@ -156,7 +158,8 @@ def write(path, text, mode=0o644):
 
 def plan_args(bin_dir, **kw):
     return Namespace(bin_dir=bin_dir, job_timeout=kw.get("job_timeout", 3600), jobs_per_session=8,
-                     dry_run=kw.get("dry_run", True), bucket=BUCKET, project=PROJECT)
+                     dry_run=kw.get("dry_run", True), bucket=BUCKET, project=PROJECT,
+                     litert_only=kw.get("litert_only", False))
 
 
 # ---------------------------------------------------------------- 1. plan
@@ -177,13 +180,12 @@ def check_plan(tmp, bin_dir, models):
             patch.object(subprocess, "Popen", side_effect=AssertionError("subprocess in a plan")), \
             patch.object(run_ddp, "model_file", fake_model), patch.dict(os.environ, no_switch, clear=True):
         for dev in ("akita-35", "m1q-36", "caiman-35"):
-            plans[dev] = run_ddp.plan(DASHBOARD, dev, f"selftest-{dev}-android", plan_args(bin_dir))
-    # the weekly LiteRT-LM GPU rows run the side build v0.21.0-pregpu (engine-build=). Without run_ddp's
-    # all-runtimes switch (a by-hand `bench matrix --ddp`) a row's side build is not wired on DDP
-    # (side-build-not-wired-on-ddp, ahead of exclude-on), so the CPU rows are the jobs here; the weekly slot sets the
-    # switch and runs them (check_weekly_slot)
+            plans[dev] = run_ddp.plan(DASHBOARD, dev, f"selftest-{dev}-android", plan_args(bin_dir, litert_only=True))
+    # the weekly LiteRT-LM GPU rows run the side build v0.21.0-pregpu (engine-build=). With --litert-only a row's side
+    # build stays out (side-build-not-wired-on-ddp, ahead of exclude-on), so the CPU rows are the jobs here; the weekly
+    # slot runs them all, as every plan does by default (check_weekly_slot)
     # every android llama.cpp row (pinned rows and any beside=<tag> twins, which go when their release becomes
-    # the pin) is unwired on DDP: count them from the matrix so a pin move does not stale this check
+    # the pin) is out with --litert-only: count them from the matrix so a pin move does not stale this check
     with open(DASHBOARD) as f:
         llama_rows = sum(1 for line in f if line.startswith("android llama.cpp "))
     want = {"akita-35": (10, 2, llama_rows, 4, "pixel8a"), "m1q-36": (14, 2, llama_rows, 0, None),
@@ -202,7 +204,7 @@ def check_plan(tmp, bin_dir, models):
     sides = {dev: sum(r == "side-build-not-wired-on-ddp" and "beside" not in c["opts"] for c, r, _ in plans[dev]["skips"])
              for dev in want}
     ok(all(n == 14 for n in sides.values()),
-       f"without the all-runtimes switch the 14 LiteRT-LM GPU rows on the side build skip as "
+       f"with --litert-only the 14 LiteRT-LM GPU rows on the side build skip as "
        f"side-build-not-wired-on-ddp ({sides})")
     check_weekly_slot(tmp, bin_dir, fake_model)
     unk = [r for _, r, _ in plans["caiman-35"]["skips"] if r == "ddp-device-key-unknown"]
@@ -296,7 +298,7 @@ def check_plan(tmp, bin_dir, models):
         fh.seek(1000)
         fh.write(bytes([b[0] ^ 1]))
     try:
-        run_ddp.plan(DASHBOARD, "akita-35", "selftest-bad", plan_args(bad_bin))
+        run_ddp.plan(DASHBOARD, "akita-35", "selftest-bad", plan_args(bad_bin, litert_only=True))
         stopped = None
     except SystemExit as exc:
         stopped = str(exc)
@@ -312,7 +314,7 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
     side build (2026-11-03): the env sets BENCH_DDP_ALL_RUNTIMES=1, so run_ddp wires each row's engine-build=
     and pushes that build to engines/<tag>/ beside the flat one. The side build's files are stand-ins in a temp bin
     dir with their sha256 in a copy of the pins (CI's bin dir holds the pinned build only); the flat CPU rows push
-    the pinned build's real files. Without the env the same file's GPU rows skip as side-build-not-wired-on-ddp."""
+    the pinned build's real files. With BENCH_DDP_ALL_RUNTIMES=0 the same file's GPU rows skip as side-build-not-wired-on-ddp."""
     sched = run_ddp.load_json(run_ddp.SCHEDULE)["devices"]["s26-ddp"]
     cells_file = os.path.join(ROOT, sched["cells"])
     env = sched.get("env") or {}
@@ -350,7 +352,7 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
                 patch.object(run_ddp, "model_file", fake_model), patch.dict(os.environ, dict(base, **switch_env),
                                                                              clear=True):
             return run_ddp.plan(cells_file, sched["ddp_id"], "selftest-weekly-slot-android", plan_args(slot_bin))
-    p, p0 = plan(env), plan({})
+    p, p0, p1 = plan(env), plan({"BENCH_DDP_ALL_RUNTIMES": "0"}), plan({})
     gpu = [j for j in p["jobs"] if j["backend"] == "gpu"]
     cpu = [j for j in p["jobs"] if j["backend"] == "cpu"]
     flat = entry_shas(pins["litert-lm"][TAG])
@@ -397,6 +399,7 @@ def check_bench_dry_run(tmp, bin_dir):
     marker = os.path.join(tmp, "gcloud-was-called")
     write(os.path.join(trap, "gcloud"), f"#!/bin/sh\necho \"$@\" >> {marker}\nexit 1\n", 0o755)
     env = dict(os.environ, PATH=trap + os.pathsep + "/usr/bin:/bin", BENCH_ANDROID_BIN_DIR=bin_dir)
+    env.pop("BENCH_DDP_ALL_RUNTIMES", None)
     env.pop("BENCH_DDP_PROJECT", None)
     env.pop("BENCH_DDP_BUCKET", None)
     summary_csv = os.path.join(ROOT, "results", "summary", "device-runs.csv")
@@ -407,6 +410,11 @@ def check_bench_dry_run(tmp, bin_dir):
     ok(r.returncode == 0 and "skip: ios rows are not run on DDP" in r.stdout
        and "skip: mac rows are not run on DDP" in r.stdout and '"jobs": 10' in r.stdout,
        f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, 10 jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
+    with open(DASHBOARD) as f:
+        others = sum(1 for x in f if x.startswith("android ") and ("engine-build=" in x or x.startswith("android llama.cpp "))
+                     and "anchor=1" not in x and "exclude-on=pixel8a" not in x)
+    ok(r.stdout.count('"reason": "engine-build-not-on-this-host"') == others > 0,
+       f"the {others} rows of builds that are not on this host are left out with that reason")
     ok(not os.path.exists(marker), "the dry run never ran gcloud (a gcloud first on PATH that records calls)")
     dry = next((json.loads(x)["summary"] for x in r.stdout.splitlines() if x.startswith('{"summary"')), {})
     ok(dry.get("project") == "$PROJECT" and dry.get("bucket") == "gs://$PROJECT-devicerun",
@@ -502,6 +510,58 @@ def check_model_file(tmp):
        "billed path: the hash = the Hub's LFS sha256 passes; a file the Hub gives no LFS sha256 passes on the size alone")
     ok(stopped is not None and f"sha256 {sha}" in stopped and f"the Hub's LFS sha256 is {other}" in stopped,
        f"billed path: a hash other than the Hub's LFS sha256 stops it, naming both ({stopped})")
+
+
+def check_model_revision(tmp, bin_dir):
+    print("--- 1c2. revision=: a row's Hub commit reaches model_file; a row without one stays on main (a fake huggingface_hub)")
+    # the engine bisect of 2026-10-18 pins the Qwen3 1.7B file of 2026-09-17: the Hub's main moved on 2026-10-09
+    model_id, filename = "litert-community/Qwen3-1.7B", "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+    rev, hub_dir = "73fbc3fe8271c162a603ee66f6e7ed25b6211195", os.path.join(tmp, "rev-cache")
+    repo = os.path.join(hub_dir, "models--" + model_id.replace("/", "--"))
+    files = {name: os.path.join(repo, "snapshots", name if name == rev else "2" * 40, filename) for name in ("main", rev)}
+    for name, path in files.items():
+        write(path, f"{filename} at {name}\n")
+    write(os.path.join(repo, "refs", "main"), "2" * 40)
+    shas = {name: run_cell.sha256_file(path) for name, path in files.items()}
+    calls = []
+
+    def hf_hub_download(repo_id, name, local_files_only=False, revision=None):
+        calls.append(("download", revision, local_files_only))
+        return files[revision or "main"]
+
+    class HfApi:
+        def model_info(self, repo_id, files_metadata=False, revision=None):
+            calls.append(("info", revision))
+            path = files[revision or "main"]
+            lfs = types.SimpleNamespace(sha256=shas[revision or "main"], size=os.path.getsize(path))
+            return types.SimpleNamespace(siblings=[types.SimpleNamespace(rfilename=filename, size=os.path.getsize(path),
+                                                                         lfs=lfs)])
+
+    hub = types.ModuleType("huggingface_hub")
+    hub.hf_hub_download, hub.HfApi = hf_hub_download, HfApi
+    cells = os.path.join(tmp, "revision.cells")
+    write(cells, f"android litert-lm {model_id} short-chat backend=gpu file={filename} runs=1 revision={rev}\n"
+                 f"android litert-lm {model_id} short-chat backend=cpu file={filename} runs=1\n")
+    buf = io.StringIO()
+    measured = run_ddp.measured_files
+    with patch.dict(sys.modules, {"huggingface_hub": hub}), patch.dict(os.environ, HF_HUB_CACHE=hub_dir), \
+         patch.object(measured, "recorded", lambda *_: None), patch.object(measured, "content_at", lambda *_: None):
+        billed = run_ddp.model_file(model_id, filename, False, revision=rev)
+        asked = list(calls)
+        p = run_ddp.plan(cells, "m1q-36", "selftest-revision-android", plan_args(bin_dir))
+        with contextlib.redirect_stdout(buf):
+            run_ddp.print_plan(p)
+    with_rev, without = p["jobs"]
+    model = {j["index"]: next(f for f in j["push"] if f["kind"] == "model") for j in p["jobs"]}
+    ok(billed["sha256"] == shas[rev] and asked == [("download", rev, False), ("info", rev)],
+       "billed path at revision=: the download and the Hub's LFS sha256 are that commit's")
+    ok(model[with_rev["index"]]["sha256"] == shas[rev] and with_rev.get("modelRevision") == rev
+       and model[without["index"]]["sha256"] == shas["main"] and "modelRevision" not in without
+       and calls == asked,
+       "plan: the revision= row pushes that commit's file (its own bucket object), the other row main's, no key added")
+    lines = [line for line in buf.getvalue().splitlines() if '"modelRevision"' in line]
+    ok(lines == [json.dumps({"job": with_rev["index"], "modelRevision": rev})],
+       f"dry run: one more line for the revision= row, none for the other ({lines})")
 
 
 # ---------------------------------------------------------------- 1d. --engine-build: a pins entry other than the pin
@@ -870,6 +930,18 @@ def engine_lines(fixture):
     return text[:text.rindex("EXIT_CODE=")]
 
 
+def bench_block(prefill_tps, decode_tps, ttft_s, header="BenchmarkInfo:"):
+    """One iteration of LiteRT-LM's own benchmark mode, 1,024 tokens in and 256 out, as it prints it."""
+    return (
+        f"{header}\n"
+        f"  Time to first token: {ttft_s} sec.\n"
+        f"  Prefill Turn 1: Processed 1024 tokens in 5.0s duration.\n"
+        f"    Prefill Speed: {prefill_tps} tokens/sec.\n"
+        f"  Decode Turn 1: Processed 256 tokens in 5.0s duration.\n"
+        f"    Decode Speed: {decode_tps} tokens/sec.\n"
+    )
+
+
 def check_pair(tmp):
     print("--- 1b. paired cells: plan, wrapper alternation, split records (fake pinned build)")
     root = os.path.join(tmp, "pair-fixture")
@@ -951,9 +1023,9 @@ done
            and legacy["stem"] == legacy["cells"][0]["stem"]
            and f"--cell={legacy['stem']}" in legacy_request["action"]["androidNativeBinary"]["args"]
            and legacy_request["labels"]["cell"] == run_ddp.label_value(legacy["stem"])
-           and legacy_separate[0]["stem"] == legacy_separate[1]["stem"]
-           and "__ctxdefault_file" not in legacy_separate[0]["stem"],
-           "colliding legacy pair stems are distinct and consistent in cell plans and cloud request; unpaired stems stay legacy")
+           and len({j["stem"] for j in legacy_separate}) == 2 and all("__ctxdefault_file" in j["stem"] for j in legacy_separate)
+           and "_file" not in make_plan([legacy_rows[0].replace(" pair=old-new", "")])["jobs"][0]["stem"],
+           "stems that would be one carry the file, in a pair and in two jobs, and are the same in cell plans and cloud request; a stem alone stays as it was")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             run_ddp.print_plan(plan)
@@ -1059,7 +1131,7 @@ done
                and row["model"]["sha256"] == model["sha256"] and row["model"]["bytes"] == model["bytes"]
                and row["conditions"]["ddp"]["pair"] == "old-new"
                and row["conditions"]["ddp"]["jobId"] == "job-pair"
-               and row["conditions"]["ddp"]["serial"] == "HOSTRUN0001"
+               and row["conditions"]["ddp"]["serialSha256"] == scrub.serial_sha256("HOSTRUN0001")
                and row["engineVersion"] == tag
                and c["modelDevice"].split("/")[-1] in record.read(os.path.join(rec_out, row["provenance"]["rawLog"]))
                for row in rows) and sorted(row["conditions"]["ddp"]["runIndex"] for row in rows) == [1, 1, 2, 2],
@@ -1163,6 +1235,394 @@ esac
        "each arm keeps its phase artifacts, combined log, and first nonzero exit code after interleaving")
 
 
+def check_pair_builds(tmp):
+    print("--- 1d. one model file on two engine builds: plan, own links and caches, records of two releases")
+    root = os.path.join(tmp, "pair-builds")
+    bin_dir = os.path.join(root, "bin")
+    # The engine stand-in writes a cache beside the model path it is given, as LiteRT-LM does, and says so when
+    # another build has left one there.
+    engine = '''#!/bin/sh
+for arg in "$@"; do
+  case "$arg" in
+    --model_path=*)
+      M="${arg#*=}"
+      echo "BUILD $M" >> "$PAIR_TRACE"
+      [ -f "$M" ] || echo "NO MODEL $M" >> "$PAIR_TRACE"
+      if [ -f "$M.cache" ] && [ "$(cat "$M.cache")" != "BUILD" ]; then echo "FOREIGN CACHE $M" >> "$PAIR_TRACE"; fi
+      echo "BUILD" > "$M.cache" ;;
+  esac
+done
+''' + FAKE_ENGINE.split("\n", 1)[1]
+    pins = {"android_pins": {"litert-lm": "v0.21.0"}, "litert-lm": {}}
+    for tag, release in (("v0.21.0", None), ("v0.21.0-pregpu", "v0.21.0"), ("v0.22.0", None),
+                         ("v0.22.0-pregpu", "v0.22.0")):
+        for name, text in (("litert_lm_advanced_main", engine.replace("BUILD", tag)),
+                           ("litert_lm_main", f"unused {tag}\n"), ("libFake.so", f"library {tag}\n")):
+            write(os.path.join(bin_dir, tag, name), text)
+        sha = {n: run_cell.sha256_file(os.path.join(bin_dir, tag, n))
+               for n in ("litert_lm_main", "litert_lm_advanced_main", "libFake.so")}
+        pins["litert-lm"][tag] = {"litert_lm_main_sha256": sha["litert_lm_main"],
+                                  "litert_lm_advanced_main_sha256": sha["litert_lm_advanced_main"],
+                                  "so_files": {"libFake.so": sha["libFake.so"]},
+                                  **({"engine_version": release} if release else {})}
+    task = "long-context-1024-gen256"
+    write(os.path.join(root, "prompts", "text", "budgets.tsv"), f"{task}\t256\n")
+    write(os.path.join(root, "prompts", "text", "versions.tsv"), f"{task}\tv1\n")
+    write(os.path.join(root, "prompts", "text", task + ".txt"), "test prompt\n")
+    write(os.path.join(root, "m.litertlm"), "weights\n")
+
+    def fake_model(model_id, filename, dry_run):
+        path = os.path.join(root, "m.litertlm")
+        return {"local": path, "bytes": os.path.getsize(path), "sha256": run_cell.sha256_file(path)}
+
+    cells = os.path.join(root, "builds.cells")
+    row = f"android litert-lm org/model {task} backend=%s file=m.litertlm context-tokens=2048 runs=2 cooldown=0 pair=%s"
+    gpu_old = row % ("gpu", "gpu") + " engine-build=v0.21.0-pregpu\n"
+    gpu_new = row % ("gpu", "gpu") + " engine-build=v0.22.0-pregpu beside=v0.22.0\n"
+    cpu_old = row % ("cpu", "cpu") + "\n"
+    cpu_new = row % ("cpu", "cpu") + " engine-build=v0.22.0 beside=v0.22.0\n"
+    args = plan_args(bin_dir)
+    args.all_runtimes = True
+
+    def make_plan(rows):
+        write(cells, "".join(rows))
+        return run_ddp.plan(cells, "m1q-36", "selftest-pair-builds-android", args)
+
+    patches = [patch.object(run_ddp, "ROOT", root), patch.object(run_campaign, "ROOT", root),
+               patch.object(run_cell, "ROOT", root), patch.object(run_cell, "load_pins", return_value=pins),
+               patch.object(run_ddp, "model_file", fake_model)]
+    with contextlib.ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        plan = make_plan([gpu_old, gpu_new, cpu_old, cpu_new])
+        gpu, cpu = plan["jobs"]
+        engines = run_cell.ENGINES_DIR
+        name = "org_model_m.litertlm"
+        flat = f"{run_cell.DEV_DIR}/models/{name}"
+        ok([len(j["cells"]) for j in (gpu, cpu)] == [2, 2]
+           and [c["engineTag"] for c in gpu["cells"]] == ["v0.21.0-pregpu", "v0.22.0-pregpu"]
+           and [c["engineTag"] for c in cpu["cells"]] == ["v0.21.0", "v0.22.0"],
+           "one file with two builds is one job, on the GPU and on the CPU")
+        ok([re.search(r"--model_path=(\S+)", c["command"]).group(1) for j in (gpu, cpu) for c in j["cells"]]
+           == [f"{engines}/v0.21.0-pregpu/models/{name}", f"{engines}/v0.22.0-pregpu/models/{name}",
+               flat, f"{engines}/v0.22.0/models/{name}"]
+           and all("--model_links=1" in j["args"] for j in (gpu, cpu))
+           and all(c["modelDevice"] == flat for j in (gpu, cpu) for c in j["cells"]),
+           "every side build reads the model through a link in its own folder; the pinned build reads the file itself")
+        ok(all(sum(f["kind"] == "model" for f in j["push"]) == 1 and sum(f["kind"] == "engine" for f in j["push"]) == 6
+               for j in (gpu, cpu)), "the model is pushed once, each build with its own tools and library")
+        ok(all("__beside" not in j["cells"][0]["stem"] and j["cells"][1]["stem"] == j["cells"][0]["stem"] + "__besidev0.22.0"
+               for j in (gpu, cpu)), "the newer release's records carry the mark __beside<tag> in their name")
+        for rows, why in (([gpu_old, gpu_new.replace("m.litertlm", "other.litertlm")], "both differ"),
+                          ([gpu_old, gpu_new.replace("runs=2", "runs=2 max-tokens=64")], "max-tokens differs too"),
+                          ([gpu_old, gpu_new.replace(" beside=v0.22.0", "")], "need beside=<tag>"),
+                          ([gpu_old, gpu_old], "two different engine-build= values"),
+                          ([gpu_old, gpu_new.replace("beside=v0.22.0", "beside=v0.22.0").replace(
+                              "engine-build=v0.22.0-pregpu", "engine-build=v0.21.0-pregpu")], "beside=<tag> requires"),
+                          ([gpu_old, gpu_new.replace("v0.22.0", "v0.23.0")], "no litert-lm v0.23.0-pregpu entry")):
+            try:
+                make_plan(rows)
+                refused = None
+            except SystemExit as exc:
+                refused = str(exc)
+            ok(refused is not None and why in refused, f"refused: {why} ({refused})")
+        pins["litert-lm"]["v0.22.0-pregpu"]["engine_version"] = "v0.21.9"
+        try:
+            make_plan([gpu_old, gpu_new])
+            refused = None
+        except SystemExit as exc:
+            refused = str(exc)
+        pins["litert-lm"]["v0.22.0-pregpu"]["engine_version"] = "v0.22.0"
+        ok(refused is not None and "is release v0.21.9" in refused,
+           f"a build that the registry gives to another release is not run under this one's name ({refused})")
+
+        tools = os.path.join(root, "host-tools")
+        for tool, contents in FAKE_DEVICE_TOOLS.items():
+            write(os.path.join(tools, tool), contents, 0o755)
+        engine_out = os.path.join(root, "engine-out.txt")
+        campaign = os.path.join(root, "campaign")
+        rec_out = os.path.join(campaign, "app-path-android")
+        os.makedirs(rec_out)
+        reports = []
+        for j, fixture, want in ((gpu, "s26-v0.19.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt",
+                                  ["v0.21.0-pregpu", "v0.22.0-pregpu"]),
+                                 (cpu, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt",
+                                  ["v0.21.0", "v0.22.0"])):
+            backend = j["backend"]
+            dev = os.path.join(root, f"host-dev-{backend}")
+            for f in j["push"]:
+                dest = f["device"].replace(run_cell.DEV_DIR, dev, 1)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copyfile(f["local"], dest)
+            trace = os.path.join(root, f"trace-{backend}.txt")
+            write(engine_out, engine_lines(os.path.join(FIXTURES, fixture)))
+            env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""),
+                       FAKE_ENGINE_OUT=engine_out, PAIR_TRACE=trace)
+            argv = ["--timeout=20" if a.startswith("--timeout=") else "--budget=0" if a.startswith("--budget=")
+                    else a.replace(run_cell.DEV_DIR, dev) for a in j["args"]]
+            r = subprocess.run(["sh", run_ddp.WRAPPER] + [w for a in argv for w in a.split(" ")], env=env,
+                               capture_output=True, text=True, timeout=120)
+            lines = record.read(trace).splitlines() if os.path.isfile(trace) else []
+            caches = sorted(os.path.relpath(c, dev) for c in glob.glob(os.path.join(dev, "**", "*.cache"), recursive=True))
+            ok(r.returncode == 0 and [x.split()[0] for x in lines] == want * 2 and len(caches) == 2,
+               f"{backend}: the two builds run in turns and each keeps its own cache ({lines}, {caches}, rc {r.returncode})")
+            rel = f"session-builds/{j['displayName']}/execution-1"
+            art = os.path.join(campaign, "ddp", rel, "artifacts", record.OUTPUT_DIR.lstrip("/"))
+            shutil.copytree(os.path.join(dev, "ddp-out"), art)
+            prov = os.path.join(art, "provenance.txt")
+            write(prov, record.read(prov).replace(dev, run_cell.DEV_DIR))
+            reports.append({"id": f"job-{backend}", "displayName": j["displayName"], "executionReports": [{
+                "id": "execution-1", "displayName": "execution-1", "result": {"resultType": "PASSED"}}]})
+        stack.enter_context(patch.object(record, "ROOT", root))
+        session = {"name": "sessions/session-builds", "sessionReport": {"jobReports": reports}}
+        record.write_session(plan["sessions"][0], session, campaign, rec_out)
+        recs = {f: json.load(open(f)) for f in glob.glob(os.path.join(rec_out, "*.json"))}
+        got = sorted({(rec["runtime"], "__besidev0.22.0" in os.path.basename(f), rec["engineVersion"],
+                       rec["conditions"].get("engineBuild"), rec["conditions"]["ddp"]["pairSide"])
+                      for f, rec in recs.items()}, key=str)
+        ok(len(recs) == 16 and got == sorted([
+            ("litert-lm-gpu", False, "v0.21.0", "v0.21.0-pregpu", "a"),
+            ("litert-lm-gpu", True, "v0.22.0", "v0.22.0-pregpu", "b"),
+            ("litert-lm-cpu", False, "v0.21.0", None, "a"),
+            ("litert-lm-cpu", True, "v0.22.0", None, "b")], key=str),
+           f"each record names the release that ran, and only the newer one carries the mark ({len(recs)}, {got})")
+
+
+TURNS_ENGINE = '''#!/bin/sh
+# stands in for every engine: one trace line per launch, then what its real tool prints
+NAME="${0##*/}"
+LAST=""
+for arg in "$@"; do LAST="$arg"; case "$arg" in '{'*) echo "JSON $arg" >> "$TURNS_TRACE" ;; esac; done
+echo "$NAME $*" >> "$TURNS_TRACE"
+case "$*" in
+  *hang.gguf*) sleep 60 ;;
+  *crash.gguf*) echo "cannot load"; exit 3 ;;
+  *--benchmark_prefill_tokens=1024*) cat "$FAKE_ENGINE_OUT.warm" ;;
+  *"-n 0 "*) echo '[{"n_prompt":1024,"n_gen":0,"n_depth":0,"avg_ts":61.5,"stddev_ts":0,"devices":"GPUOpenCL","backends":"OpenCL","gpu_info":"","n_gpu_layers":99,"flash_attn":0,"n_ubatch":512}]' ;;
+  *"-p 0 "*) echo '[{"n_prompt":0,"n_gen":256,"n_depth":1024,"avg_ts":21.5,"stddev_ts":0,"devices":"GPUOpenCL","backends":"OpenCL","gpu_info":"","n_gpu_layers":99,"flash_attn":0,"n_ubatch":512}]' ;;
+  *) case "$NAME" in
+       llama-cli) echo "A short answer about the passage, long enough to be read as text."; echo "[ Prompt: 80.0 t/s | Generation: 22.0 t/s ]" ;;
+       *) cat "$FAKE_ENGINE_OUT" ;;
+     esac ;;
+esac
+sleep 1.1
+'''
+
+
+def check_turns(tmp):
+    print("--- 1e. rows in turns: one job, commands from a pushed file, one tar per build, a crash and a hang")
+    root = os.path.join(tmp, "turns")
+    build_dir = os.path.join(root, "bin")
+    pins = {"android_pins": {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, "litert-lm": {}, "llama.cpp": {}}
+    for tag in ("v0.21.0", "v0.21.0-pregpu"):
+        for name in ("litert_lm_advanced_main", "litert_lm_main"):
+            write(os.path.join(build_dir, tag, name), TURNS_ENGINE + f"# {tag}\n")
+        write(os.path.join(build_dir, tag, "libFake.so"), f"{tag}\n")
+        sha = {n: run_cell.sha256_file(os.path.join(build_dir, tag, n))
+               for n in ("litert_lm_main", "litert_lm_advanced_main", "libFake.so")}
+        pins["litert-lm"][tag] = {"litert_lm_main_sha256": sha["litert_lm_main"], "engine_version": "v0.21.0",
+                                  "litert_lm_advanced_main_sha256": sha["litert_lm_advanced_main"],
+                                  "so_files": {"libFake.so": sha["libFake.so"]}}
+    for tag, sub, lib in (("b13368", "", ""), ("b13368-snapdragon", "bin", "lib")):
+        base = os.path.join(build_dir, f"llama-{tag}")
+        for name in ("llama-cli", "llama-bench"):
+            write(os.path.join(base, sub, name), TURNS_ENGINE + f"# {tag}\n")
+        for name in ("libllama.so", "libllama-quantize-impl.so"):
+            write(os.path.join(base, lib, name), f"{tag}\n")
+        pins["llama.cpp"][tag] = {"llama_cli_sha256": run_cell.sha256_file(os.path.join(base, sub, "llama-cli")),
+                                  "llama_bench_sha256": run_cell.sha256_file(os.path.join(base, sub, "llama-bench")),
+                                  "so_files": {"libllama.so": run_cell.sha256_file(os.path.join(base, lib, "libllama.so"))}}
+    task = "long-context-1024-gen256"
+    write(os.path.join(root, "prompts", "text", "budgets.tsv"), f"{task}\t256\n")
+    write(os.path.join(root, "prompts", "text", "versions.tsv"), f"{task}\tv1\n")
+    write(os.path.join(root, "prompts", "text", task + ".txt"), "test prompt\n")
+
+    def fake_model(model_id, filename, dry_run):
+        path = os.path.join(root, "models", filename)
+        write(path, f"weights of {filename}\n")
+        return {"local": path, "bytes": os.path.getsize(path), "sha256": run_cell.sha256_file(path)}
+
+    cells = os.path.join(root, "turns.cells")
+    end = "cooldown=0 turns=q35"     # the rest after a launch of the row; the second row rests 1 s
+    rows = [f"android litert-lm org/Q native-benchmark-1024x256 backend=cpu regime=warm file=q.litertlm runs=3 {end}",
+            f"android litert-lm org/Q {task} backend=gpu engine-build=v0.21.0-pregpu context-tokens=2048 file=q.litertlm runs=2 "
+            + end.replace("=0", "=1"),
+            f"android llama.cpp org/G native-benchmark-1024x256 file=Qwen3.5-q.gguf runs=3 {end}",
+            f"android llama.cpp org/G {task} context-tokens=2048 file=Qwen3.5-q.gguf runs=2 {end} pair=files",
+            f"android llama.cpp org/G {task} context-tokens=2048 file=crash.gguf runs=3 {end}",
+            f"android llama.cpp org/G {task} context-tokens=2048 file=hang.gguf runs=2 {end} pair=files",
+            f"android llama.cpp org/G native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon "
+            f"file=Qwen3.5-q.gguf runs=1 {end}"]
+    args = plan_args(build_dir)
+
+    def make_plan(lines, device="m1q-36", **kw):
+        write(cells, "\n".join(lines) + "\n")
+        for k, v in kw.items():
+            setattr(args, k, v)
+        return run_ddp.plan(cells, device, "selftest-turns-android", args)
+
+    def refusal(lines, **kw):
+        try:
+            make_plan(lines, **kw)
+        except SystemExit as exc:
+            return str(exc)
+        return None
+
+    with contextlib.ExitStack() as stack:
+        for p in (patch.object(run_ddp, "ROOT", root), patch.object(run_campaign, "ROOT", root),
+                  patch.object(run_cell, "ROOT", root), patch.object(run_cell, "load_pins", return_value=pins),
+                  patch.object(record, "ROOT", root), patch.object(run_ddp, "model_file", fake_model)):
+            stack.enter_context(p)
+        plan = make_plan(rows)
+        job = plan["jobs"][0]
+        letters = "abcdefg"
+        ok(len(plan["jobs"]) == 1 and not plan["skips"] and len(job["cells"]) == 7 and job["turns"] == "q35"
+           and job["legs"] == ["1:a", "1:c", "1:e"] + ["2:" + x for x in "fedcba"] + ["3:" + x for x in letters],
+           f"seven rows of three builds and three run counts are one job; a row with fewer runs joins later, the second "
+           f"round runs backwards ({job['legs']})")
+        kinds = [f["kind"] for f in job["push"]]
+        ok(kinds.count("pack") == 4 and "engine" not in kinds and kinds.count("model") == 4 and kinds.count("turns") == 1
+           and not any("quantize" in m["name"] for f in job["push"] for m in f.get("files", [])),
+           f"the engines go as one tar per build, without the libraries of tools that no row runs ({kinds})")
+        ok(all("command" not in a.split("=")[0] for a in job["args"]) and "--model_links=1" in job["args"]
+           and f"--wait_total={run_ddp.turns.WAIT_TOTAL}" in job["args"]
+           and run_ddp.turns.launch_seconds({"task": "native-benchmark-1000x100"}, "llama.cpp-cpu", 1e9,
+                                            {"llama.cpp-cpu": [100, 10]}, ["x -r 1", "x -r 2"], 1) == [23.5, 33.5],
+           "no command among the job's arguments; one total for all waits; the estimate reads llama-bench's -r")
+        seconds = job["estimate"]["jobSeconds"]
+        ok(600 <= job["executionTimeout"] <= run_ddp.JOB_TIMEOUT_CAP and seconds < job["executionTimeout"],
+           f"the job's time limit follows its estimate ({seconds} s, limit {job['executionTimeout']} s)")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            run_ddp.print_plan(plan)
+        ok("turns=q35 7 rows" in out.getvalue(), "the plan's table names the job in turns")
+        no_adreno = make_plan(rows, device="akita-35")
+        ok(len(no_adreno["jobs"][0]["cells"]) == 6
+           and [r for _, r, _ in no_adreno["skips"]] == ["llama.cpp-opencl-needs-an-adreno-gpu"],
+           "on a phone without an Adreno GPU llama.cpp's OpenCL row is left out with its reason, the others run")
+        pins["llama.cpp"]["b1-snapdragon"] = {"llama_cli_sha256": "0", "llama_bench_sha256": "0"}
+        away = make_plan([r.replace("engine-build=b13368-snapdragon", "engine-build=b1-snapdragon") for r in rows])
+        ok([r for _, r, _ in away["skips"]] == ["engine-build-not-on-this-host"] and len(away["jobs"][0]["cells"]) == 6,
+           "a build that is not on this host leaves its row out with a reason")
+        ok("two jobs" in (refusal([*rows[:5], rows[5].replace(" turns=q35", "")]) or "") and "whole number" in (refusal(
+            [rows[0], rows[1].replace("cooldown=1", "cooldown=x")]) or "") and "one name" in (refusal(
+                [rows[1], rows[1].replace("v0.21.0-pregpu", "v0.21.0")]) or ""),
+           "refused: a pair in two jobs, a rest that is no number, two builds of one file without beside=")
+        alone = make_plan([rows[3].replace(" turns=q35 pair=files", ""), rows[0].replace(" turns=q35", "")])["jobs"]
+        ok(alone[0].get("turns") == "" and any(a.startswith("--turns=") for a in alone[0]["args"])
+           and "turns" not in alone[1] and any(a.startswith("--command=") for a in alone[1]["args"]),
+           "a single row whose command has quotes goes through the file; a plain one keeps its arguments")
+        named = make_plan(rows[:1], files={"org/Q": {"q.litertlm": {"sha256": "ab" * 32, "bytes": 123}}})["jobs"][0]
+        model = next(f for f in named["push"] if f["kind"] == "model")
+        ok(model["sha256"] == "ab" * 32 and model["bytes"] == 123 and model["local"] is None
+           and model["object"].endswith(f"/models/{'ab' * 32}/q.litertlm") and model["hub"]["repo"] == "org/Q",
+           "a model file named by sha256 and size is planned without being on this host")
+        args.files = None
+
+        # the unit
+        tools = os.path.join(root, "host-tools")
+        for tool, contents in FAKE_DEVICE_TOOLS.items():
+            write(os.path.join(tools, tool), contents, 0o755)
+        dev = os.path.join(root, "host-dev")
+        for f in job["push"]:
+            dest = f["device"].replace(run_cell.DEV_DIR, dev, 1)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            local_path = run_ddp.turns.local_file(f, os.path.join(root, "upload"), run_cell.DEV_DIR)
+            shutil.copyfile(local_path, dest)
+            if f["kind"] == "turns":
+                # the test's folder, and a short time limit for the row that hangs
+                text = f["text"].replace(run_cell.DEV_DIR, dev).replace("ARM_f_LIMIT=180", "ARM_f_LIMIT=4")
+                write(dest, text)
+        trace = os.path.join(root, "trace.txt")
+        engine_out = os.path.join(root, "engine-out.txt")
+        write(engine_out, engine_lines(os.path.join(
+            FIXTURES, "s26-v0.19.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")))
+        write(engine_out + ".warm", bench_block(120.5, 41.0, 8.49) + bench_block(195.8, 49.2, 5.23))
+        env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""), FAKE_ENGINE_OUT=engine_out,
+                   TURNS_TRACE=trace)
+        argv = [a.replace(run_cell.DEV_DIR, dev) for a in job["args"]]
+        shown = subprocess.run(["sh", run_ddp.WRAPPER, "--print_shell=1"] + argv, env=env, capture_output=True, text=True)
+        want = []
+        for c, limit in zip(job["cells"], (None,) * 5 + (4, None)):
+            for cmd in [c["command"]] + ([c["command2"]] if c.get("command2") else []):
+                want.append(run_cell.sampler_shell(cmd, c["binname"], f"{run_cell.DEV_DIR}/run_out.txt", c["env"], "",
+                                                   f"timeout -k 5 {limit or c['perRunTimeout']} ").replace(run_cell.DEV_DIR, dev))
+        ok(shown.stdout.splitlines() == want, "every launch is run_cell.sampler_shell's string, quotes included")
+        r = subprocess.run(["sh", run_ddp.WRAPPER] + argv, env=env, capture_output=True, text=True, timeout=240)
+        lines = record.read(trace).splitlines() if os.path.isfile(trace) else []
+        out_dir = os.path.join(dev, "ddp-out")
+        reasons = {os.path.relpath(p, out_dir): record.read(p).strip()
+                   for p in glob.glob(os.path.join(out_dir, "*", "*.skipped"))}
+        ok(r.returncode == 0 and lines.count('JSON {"enable_thinking":false}') == 2
+           and sum("crash.gguf" in x for x in lines) == 2 and sum("hang.gguf" in x for x in lines) == 1,
+           f"the quoted argument arrives whole; a row that fails twice, or hangs once, is not started again (rc {r.returncode})")
+        ok(set(reasons) == {"e/run3.skipped", "f/run2.skipped"} and "failed" in reasons["e/run3.skipped"]
+           and "time limit" in reasons["f/run2.skipped"],
+           f"its later runs carry the reason, the other rows go on ({reasons})")
+        ok(os.path.isfile(os.path.join(out_dir, "turns.sh")) and not glob.glob(os.path.join(dev, "packs", "*.tar"))
+           and record.read(os.path.join(out_dir, "wrapper.log")).count("unpacked") == 4,
+           "the four tars are unpacked and removed, the launches' file is kept with the output")
+        art = os.path.join(root, "campaign", "ddp", "session-turns", job["displayName"], "execution-1", "artifacts",
+                           record.OUTPUT_DIR.lstrip("/"))
+        shutil.copytree(out_dir, art)
+        prov = os.path.join(art, "provenance.txt")
+        write(prov, record.read(prov).replace(dev, run_cell.DEV_DIR))
+        rec_out = os.path.join(root, "campaign", "app-path-android")
+        os.makedirs(rec_out)
+        session = {"name": "sessions/session-turns", "sessionReport": {"jobReports": [{
+            "id": "job-1", "displayName": job["displayName"], "executionReports": [{
+                "id": "execution-1", "displayName": "execution-1", "result": {"resultType": "PASSED"}}]}]}}
+        written, notes = record.write_session(run_ddp.stored_plan(plan["sessions"][0]), session,
+                                              os.path.join(root, "campaign"), rec_out)
+        recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rec_out, "*.json")))]
+        by_row = {x: [q for q in recs if q["conditions"]["ddp"]["turnsRow"] == x] for x in letters}
+        ok([len(by_row[x]) for x in letters] == [3, 4, 3, 2, 2, 1, 1] and len(written) == sum(c["runs"] for c in job["cells"])
+           and {q["conditions"]["ddp"]["turns"] for q in recs} == {"q35"},
+           f"each row has its records and its place in the job ({[len(by_row[x]) for x in letters]})")
+        sides = {x: {(q["conditions"]["ddp"].get("pair"), q["conditions"]["ddp"].get("pairSide")) for q in by_row[x]} for x in "adf"}
+        ok(sides == {"a": {(None, None)}, "d": {("files", "a")}, "f": {("files", "b")}}, f"a pair in turns: its records say the pair and the side ({sides})")
+        ok([q["conditions"]["ddp"]["turnsLeg"] for q in by_row["a"]] == ["1", "9", "10"]
+           and [q["conditions"]["ddp"]["restBeforeSeconds"] for q in by_row["a"]] == [0, 1, 0]
+           and len({q["id"] for q in recs}) == len(recs), "a record says which launch of the job it was; ids are distinct")
+        marks = {x: [(q["conditions"]["ddp"]["turnsLeg"], bool(q["metrics"].get("firstEver"))) for q in by_row[x]] for x in "abc"}
+        ok(marks["a"] == [("1", True), ("9", False), ("10", False)] and not any(first for _, first in marks["c"])
+           and sorted(marks["b"]) == [("11", False), ("11", False), ("8", True), ("8", True)],
+           f"a row's first launch, which builds LiteRT-LM's file cache, is marked with all its passes and does not count ({marks})")
+        bench = by_row["c"][0]
+        ok(bench["metrics"].get("promptTokensPerSecond") == 61.5 and bench["metrics"].get("decodeTokensPerSecond") == 21.5
+           and bench["engineVersion"] == "b13368"
+           and by_row["g"][0]["engineVersion"] == "b13368-snapdragon" and by_row["b"][0]["engineVersion"] == "v0.21.0"
+           and by_row["d"][0]["metrics"].get("decodeTokensPerSecond") == 22.0,
+           "speeds and the engine that ran are read per row")
+        ok(any("failed" in n and "run 3" in n for n in notes) and any("time limit" in n for n in notes),
+           "the reasons of the runs that were not started are in the notes")
+
+        # a job that runs out of time stops between two rounds, so every row keeps the same number of runs
+        for f in glob.glob(os.path.join(dev, "ddp-out", "**", "*"), recursive=True):
+            if os.path.isfile(f):
+                os.remove(f)
+        short = make_plan([rows[0], rows[2]])["jobs"][0]
+        text = next(f["text"] for f in short["push"] if f["kind"] == "turns").replace(run_cell.DEV_DIR, dev)
+        text = re.sub(r"_NEED=\d+", "_NEED=9", text)
+        write(os.path.join(dev, "turns.sh"), text)
+        def run_short(out, **change):
+            argv = [next((f"--{k}={v}" for k, v in change.items() if a.startswith(f"--{k}=")), a).replace(run_cell.DEV_DIR, dev)
+                    for a in short["args"] if not a.startswith("--output_dir=")] + [f"--output_dir={out}"]
+            return subprocess.run(["sh", run_ddp.WRAPPER] + argv, env=dict(env, FAKE_THERMAL="1"), capture_output=True,
+                                  text=True, timeout=120)
+        r = run_short(out_dir, budget=24)
+        runs = {x: len(glob.glob(os.path.join(out_dir, x, "run?.exit"))) for x in "ab"}
+        ok(r.returncode == 0 and runs["a"] == runs["b"] and 1 <= runs["a"] < 3
+           and os.path.isfile(os.path.join(out_dir, "a", "run3.skipped")) and os.path.isfile(os.path.join(out_dir, "b", "run3.skipped")),
+           f"out of time, the job stops between two rounds: both rows have {runs['a']} runs")
+        warm = os.path.join(dev, "warm-out")
+        r = run_short(warm, thermal_wait=30, wait_total=3)
+        waits = [int(record.parse_state(record.read(p))["gate"]["thermal_gate_waited_s"])
+                 for p in glob.glob(os.path.join(warm, "*", "*.state"))]
+        ok(r.returncode == 0 and len(waits) == 9 and 3 <= sum(waits) <= 5,
+           f"a phone that stays warm costs the wait once, not before each of its launches ({waits})")
+
+
 def check_wrapper_host_run(tmp):
     print("--- 2b. ddp_cell.sh on this host with stand-in device tools")
     tools = os.path.join(tmp, "host-tools")
@@ -1202,7 +1662,7 @@ def check_wrapper_host_run(tmp):
                                  for t in logs),
        f"2 runs: exit 0, each run<i>.log = sampler output, ===ENGINE_OUTPUT===, the engine's output, EXIT_CODE=0 "
        f"(rc {r.returncode}, {r.stderr[-200:]!r})")
-    ok(prov["props"].get("ro.serialno") == "HOSTRUN0001" and len(prov["args"]) == 13
+    ok(prov["props"].get("ro.serialnoSha256") == scrub.serial_sha256("HOSTRUN0001") and len(prov["args"]) == 13
        and prov["args"][-1] == f"--command={command}"
        and f"{dev}/litert_lm_advanced_main" in prov["sha"] and f"{dev}/models/m.litertlm" in prov["sha"],
        f"provenance.txt: getprop values, every arg (13), sha256 of the engine, model and prompt files "
@@ -1287,6 +1747,7 @@ def check_two_launch_llama_bench(tmp, bin_dir):
     bench_bin = os.path.join(eng_root, "bin", "llama-bench")
     fake_bench = """#!/bin/sh
 sleep 1.1
+pwd >> "$0.started-in"
 case "$*" in
   *"-p 1024 -n 0"*)
     echo '[{"n_prompt":1024,"n_gen":0,"n_depth":0,"avg_ts":612.5,"stddev_ts":3.2,"devices":"CPU","backends":"CPU","gpu_info":"","n_gpu_layers":0,"flash_attn":0,"n_ubatch":512}]'
@@ -1338,10 +1799,37 @@ esac
        and j2["args"][-1].startswith("--command=") and any(a.startswith("--command2=") for a in j2["args"])
        and "-p 1024 -n 0" in j2["command"] and "-p 0 -n 256 -d 1024" in j2["command2"],
        f"two-launch plan: 1 job, 0 skips, twoLaunch=True, --command2 before --command= last ({j2.get('args', [])[-3:]})")
+    limit, budget = (int(next(a for a in j2["args"] if a.startswith(f"--{key}=")).split("=")[1]) for key in ("timeout", "budget"))
+    ok(j2["runs"] == 1 and budget - (2 * limit + j2["cooldown"] + 60) >= 240,
+       f"a row that starts once: its two launches and the 60 s of the wrapper leave the unit minutes to get ready ({limit} of {budget} s a launch)")
+
+    # a side build starts in its own folder (run_cell.start_dir): the plan of a row that is one launch, and the wrapper's shell
+    one_cells = os.path.join(tmp, "one-launch.cells")
+    write(one_cells, f"android llama.cpp org/m long-context-1024-gen256 engine-build={eng_tag} file=m2l.gguf runs=1\n")
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)), \
+            patch.object(run_ddp, "model_file", fake_model):
+        try:
+            j1 = run_ddp.plan(one_cells, "m1q-36", "selftest-1l-android", args_2l)["jobs"][0]
+        except SystemExit as exc:
+            j1 = {"command": str(exc)}
+    ok(j1["command"].startswith(f"{run_cell.ENGINES_DIR}/{eng_tag}/bin/llama-cli "),
+       f"a side build's one-launch row is planned: {j1['command'][:120]}")
+    shells = {}
+    for name, backend in ((eng_tag, None), (f"{eng_tag}-snapdragon", "gpu"), (f"{eng_tag}-snapdragon", "npu"), ("", None)):
+        env = run_cell.launch_env(name and f"{run_cell.ENGINES_DIR}/{name}", backend)
+        shown = subprocess.run(["sh", run_ddp.WRAPPER, "--print_shell=1", "--mask=none", *(f"--env={tok}" for tok in env.split()),
+                                "--binname=llama-cli", f"--dir={run_cell.DEV_DIR}", "--timeout=20", "--command=llama-cli -h"],
+                               capture_output=True, text=True).stdout.rstrip("\n")
+        want = run_cell.sampler_shell("llama-cli -h", "llama-cli", f"{run_cell.DEV_DIR}/run_out.txt", env, "", "timeout -k 5 20 ")
+        shells[name or "flat", backend] = shown == want, shown.split(" && ")[0]
+    ok(all(same for same, _ in shells.values()) and [folder for _, folder in shells.values()] == [
+        f"cd {run_cell.DEV_DIR}{below}" for below in (
+            f"/engines/{eng_tag}/lib", *[f"/engines/{eng_tag}-snapdragon/bin"] * 2, "")],
+       f"the wrapper starts each llama.cpp build where run_cell does: {shells}")
 
     out_2l = os.path.join(dev, "ddp-out")
-    cmd1 = f"{eng_root}/bin/llama-bench -m {model_dev} -t 4 -p 1024 -n 0 -o json"
-    cmd2 = f"{eng_root}/bin/llama-bench -m {model_dev} -t 4 -p 0 -n 256 -d 1024 -o json"
+    cmd1 = f"{eng_root}/bin/llama-bench -m {model_dev} -t 4 -p 1024 -n 0 -r 1 -o json"
+    cmd2 = f"{eng_root}/bin/llama-bench -m {model_dev} -t 4 -p 0 -n 256 -d 1024 -r 2 -o json"
     env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""))
     argv = [
         "sh", run_ddp.WRAPPER, "--runs=1", "--cooldown=0", "--launch_cooldown=0", "--mask=none",
@@ -1359,6 +1847,8 @@ esac
        and bool(run_ddp.LOGCAT.match("run1_p1_logcat.txt"))
        and bool(run_ddp.LOGCAT.match("run1_p2_logcat.txt")),
        f"ddp_cell.sh two-launch run: p1/p2 logs, states, exits, logcats (matched by LOGCAT), combined run1.log (rc {r.returncode})")
+    folders = record.read(bench_bin + ".started-in").split() if os.path.isfile(bench_bin + ".started-in") else []
+    ok(folders == [f"{eng_root}/lib"] * 2, f"both launches ran in the side build's own folder: {folders}")
 
     exec_dir = os.path.join(tmp, "exec-2l")
     art_dir = os.path.join(exec_dir, "artifacts", record.OUTPUT_DIR.lstrip("/"))
@@ -1445,6 +1935,20 @@ def check_warm_native(tmp):
         "litert_lm_advanced_main_sha256": adv_sha,
         "so_files": {"libLiteRt.so": so_sha},
     }
+
+    opencl = os.path.join(tmp, "opencl.cells")
+    write(opencl, "android llama.cpp org/G-GGUF short-chat backend=gpu file=g.gguf runs=2\n")
+    planned = {}
+    for name, gpu in (("grizzly-37", run_ddp.device_entry("grizzly-37").get("gpu")), ("no gpu key", None),
+                      ("adreno", "adreno")):
+        kept, skips = run_ddp.select_cells(opencl, "grizzly-37", None, all_runtimes=True, gpu=gpu)
+        planned[name] = [len(kept), [reason for _, reason, _ in skips]]
+    left = [0, ["llama.cpp-opencl-needs-an-adreno-gpu"]]
+    with open(run_ddp.DEVICES) as fh:
+        unnamed = [k for k, v in json.load(fh).items() if not k.startswith("_") and not v.get("gpu")]
+    ok(planned == {"grizzly-37": left, "no gpu key": left, "adreno": [1, []]} and not unnamed,
+       f"llama.cpp's OpenCL rows are planned on an Adreno GPU alone, and every phone names its GPU "
+       f"({planned}, without one: {unnamed})")
 
     cells_endurance = os.path.join(tmp, "endurance.cells")
     for value in ("0", "1"):
@@ -1540,20 +2044,10 @@ def check_warm_native(tmp):
         write(os.path.join(art_dir, "run1.exit"), "0\n")
         return exec_dir
 
-    def _bench_block(prefill_tps, decode_tps, ttft_s, header="BenchmarkInfo:"):
-        return (
-            f"{header}\n"
-            f"  Time to first token: {ttft_s} sec.\n"
-            f"  Prefill Turn 1: Processed 1024 tokens in 5.0s duration.\n"
-            f"    Prefill Speed: {prefill_tps} tokens/sec.\n"
-            f"  Decode Turn 1: Processed 256 tokens in 5.0s duration.\n"
-            f"    Decode Speed: {decode_tps} tokens/sec.\n"
-        )
-
     good_out = (
-        _bench_block(120.5, 41.0, 8.49)
-        + _bench_block(195.8, 49.2, 5.23)
-        + _bench_block(999.0, 999.0, 1.00, header="Aggregated BenchmarkInfo (median over 2 iterations):")
+        bench_block(120.5, 41.0, 8.49)
+        + bench_block(195.8, 49.2, 5.23)
+        + bench_block(999.0, 999.0, 1.00, header="Aggregated BenchmarkInfo (median over 2 iterations):")
     )
     meta = {
         "sessionId": "session-warm", "jobId": "job-warm", "jobDisplayName": warm_job["displayName"],
@@ -1615,7 +2109,7 @@ def check_warm_native(tmp):
        f"iter 1 in warmupIteration, Aggregated cut ({r0.get('metrics')}, {nb})")
 
     # Failure case: only 1 iteration printed -> flagged, no rate kept, clean=False
-    bad_out = _bench_block(120.5, 41.0, 8.49)
+    bad_out = bench_block(120.5, 41.0, 8.49)
     rec_bad = os.path.join(tmp, "rec-warm-bad")
     os.makedirs(rec_bad)
     with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
@@ -1731,7 +2225,7 @@ elif a[:2] == ["storage", "ls"]:
     print(a[2])
 elif a[:3] == ["storage", "cp", "-r"]:
     src, dst = local(a[3]), a[4]
-    shutil.copytree(src, os.path.join(dst, os.path.basename(src)))
+    shutil.copytree(src, os.path.join(dst, os.path.basename(src)), dirs_exist_ok=True)  # as gcloud: over it
 elif a[:2] == ["storage", "cp"]:
     dst = local(a[3])
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -1874,10 +2368,16 @@ class FakeDeviceRun(http.server.BaseHTTPRequestHandler):
             return self.send(404, {"error": {"code": 404}})
         if st.get("reject"):
             return self.send(400, st["reject"])
+        fault = st["faults"].pop(0) if st.get("faults") else None   # None, "refuse" or "lose", a POST each
+        if fault == "refuse":
+            return self.send(429, {"error": {"code": 429, "message": "no quota"}})
         st["posts"].append(body)
         sid = f"session-test{len(st['posts']):04d}"
         name = f"projects/{PROJECT}/locations/global/operations/operation-test-{len(st['posts'])}"
         st["ops"][name] = {"polls": 0, "session": synthesize_session(st, sid, body)}
+        if fault == "lose":   # the session is made and the caller never hears of it
+            self.close_connection = True
+            return
         self.send(200, {"name": name, "metadata": {"@type": "type.googleapis.com/google.cloud.devicerun.v1alpha.OperationMetadata",
                                                    "createTime": "2026-10-15T09:58:00.000Z",
                                                    "target": f"projects/{PROJECT}/locations/global/sessions/{sid}",
@@ -1887,6 +2387,8 @@ class FakeDeviceRun(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         st = self.server.st
         st["auth"].append(self.headers.get("Authorization"))
+        if st.get("down"):
+            return self.send(503, {"error": {"code": 503}})
         path = self.path.lstrip("/")
         if path in st["ops"]:
             op = st["ops"][path]
@@ -1957,15 +2459,19 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        f"the wrapper) "
        f"(rc {rc}, posts {len(st['posts'])}, uploads {len(uploads)}){'' if rc in (0, 1) else printed[-600:]}")
     req = json.load(open(os.path.join(ddp, "request-1.json"))) if os.path.exists(os.path.join(ddp, "request-1.json")) else None
-    ok(req is not None and st["posts"] and req == st["posts"][0]
+    ok(req is not None and st["posts"] and req == scrub.nameless(st["posts"][0], PROJECT, BUCKET) != st["posts"][0]
        and all(a == "Bearer fake-token-0001" for a in st["auth"]) and len(st["auth"]) >= 4,
-       f"ddp/request-1.json = the body POSTed; every call carried the gcloud token ({len(st['auth'])} calls)")
+       f"ddp/request-1.json = the body POSTed, without the project's and the bucket's names; every call carried "
+       f"the gcloud token ({len(st['auth'])} calls)")
+    named = [os.path.basename(p) for p in glob.glob(os.path.join(ddp, "*.json"))
+             if PROJECT in open(p).read() or BUCKET[len("gs://"):] in open(p).read()]
+    ok(not named, f"no stored request, operation, session or plan of ddp/ names the project or the bucket ({named})")
     op = json.load(open(os.path.join(ddp, "operation-1.json"))) if os.path.exists(os.path.join(ddp, "operation-1.json")) else {}
     sess_ok = os.path.exists(os.path.join(ddp, "session-1.json"))
     ok(op.get("done") is True and sess_ok and os.path.isdir(os.path.join(ddp, "session-test0001")),
        "polled until done (ddp/operation-1.json), ddp/session-1.json, the session pulled into ddp/session-test0001/")
     skipped = open(os.path.join(out, "SKIPPED.txt")).read() if os.path.exists(os.path.join(out, "SKIPPED.txt")) else ""
-    ok("reason=runtime-not-wired-on-ddp" in skipped, "SKIPPED.txt names the llama.cpp row and its reason")
+    ok("reason=engine-build-not-on-this-host" in skipped, "SKIPPED.txt names the llama.cpp row and its reason")
     recs = {os.path.basename(f): json.load(open(f)) for f in sorted(glob.glob(os.path.join(out, "*.json")))}
     short = [(n, r) for n, r in recs.items() if "_short-chat_" in n]
     long_ = [(n, r) for n, r in recs.items() if "_long-context-1024-gen256_" in n]
@@ -1982,7 +2488,9 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
         if not ddp_rec or not att_rec:
             ok(False, f"{label}: a DDP and an attached-phone record to compare")
             continue
-        d, a = set(key_layout(ddp_rec)), set(key_layout(att_rec))
+        # the lab phone's short chat is a stored console of v0.21.0, whose engine times its first output token; the fake
+        # attached phone prints one of before
+        d, a = set(key_layout(ddp_rec)) - {"metrics.firstStepMS"}, set(key_layout(att_rec))
         ok(d >= a and d - a == added, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
            f"{sorted(added)} (missing {sorted(a - d)}, extra {sorted(d - a - added)})")
     pins = run_cell.load_pins()["litert-lm"][TAG]
@@ -2003,15 +2511,15 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        and s1.get("model", {}).get("file") == "litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm",
        "model.sha256 = the provenance.txt sha of the pushed model, modelShaSource device, file = the device name")
     c = s1.get("conditions", {}).get("ddp", {})
-    fields = ["sessionId", "jobId", "executionId", "deviceId", "deviceKey", "buildFingerprint", "serial", "product",
+    fields = ["sessionId", "jobId", "executionId", "deviceId", "deviceKey", "buildFingerprint", "serialSha256", "product",
               "jobStartTime", "jobEndTime", "executionStartTime", "executionEndTime", "executionTimeout",
               "resultType", "runIndex"]
     ok(list(c) == fields and c["sessionId"] == "session-test0001" and c["deviceId"] == "akita-35"
-       and c["deviceKey"] == "pixel8a" and c["serial"] == "FAKEDDP0001" and c["product"] == "akita"
+       and c["deviceKey"] == "pixel8a" and c["serialSha256"] == scrub.serial_sha256("FAKEDDP0001") and c["product"] == "akita"
        and c["buildFingerprint"] == props["ro.build.fingerprint"] and c["executionTimeout"] == "3600s"
        and c["resultType"] == "PASSED" and c["runIndex"] == 1
        and s1.get("device", {}).get("ddp") == {"deviceId": "akita-35", "buildFingerprint": props["ro.build.fingerprint"],
-                                               "serial": "FAKEDDP0001"},
+                                               "serialSha256": scrub.serial_sha256("FAKEDDP0001")},
        f"conditions.ddp: all 15 fields from the session report and the unit; device.ddp ({c})")
     raw = os.path.join(out, s1.get("provenance", {}).get("rawLog", "-"))
     pulled = glob.glob(os.path.join(ddp, "session-test0001", "j01-*", "execution-*", "artifacts", "data", "local",
@@ -2069,6 +2577,118 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     resumed = glob.glob(os.path.join(raw_root, "selftest-ddp-resume-android", "app-path-android", "*.json"))
     ok(rc4 in (0, 1) and len(st["posts"]) == n_posts and len(resumed) == 6,
        f"--resume <operation>: no new POST, the session polled, pulled and recorded (rc {rc4}, {len(resumed)} records)")
+    # --resume of a run that was cut: a session is billed once. Two sessions here (two jobs, one a session).
+    def drive(name, *more):
+        """-> (exit code or what stopped it, POSTs it made)"""
+        before = len(st["posts"])
+        with patch.object(run_ddp, "model_file", fake_model), patch.object(run_ddp, "RETRY_S", ()):
+            try:
+                rc, _ = run_driver([cells, "--campaign", f"selftest-ddp-{name}-android", "--jobs-per-session", "1",
+                                    *more] + common, env)
+            except OSError as exc:   # a POST that got no answer
+                rc = exc
+        return rc, len(st["posts"]) - before
+
+    def stored(name, file):
+        return os.path.join(raw_root, f"selftest-ddp-{name}-android", "ddp", file)
+
+    def operation(name, n=1):
+        with open(stored(name, f"operation-create-{n}.json")) as fh:
+            return json.load(fh)["name"]
+
+    def done(rc):
+        return rc in (0, 1)
+
+    def stops(rc, *words):
+        return isinstance(rc, SystemExit) and all(w in str(rc) for w in words) and "\n" not in str(rc)
+
+    st["down"] = True
+    first = drive("cut-at-once", "--sessions-at-once")
+    st.pop("down")
+    second = drive("cut-at-once", "--sessions-at-once", "--resume", operation("cut-at-once"))
+    ok(not done(first[0]) and first[1] == 2 and done(second[0]) and second[1] == 0
+       and os.path.exists(stored("cut-at-once", "session-2.json")),
+       f"--sessions-at-once, the wait dies, --resume the first operation: both sessions collected, nothing POSTed again "
+       f"(posts {first[1]} then {second[1]}, rc {second[0]})")
+    st["down"] = True
+    first = drive("cut-in-turn")
+    st.pop("down")
+    second = drive("cut-in-turn", "--resume", operation("cut-in-turn"))
+    third = drive("cut-in-turn", "--resume", operation("cut-in-turn"))
+    ok(first[1] == 1 and done(second[0]) and second[1] == 1 and done(third[0]) and third[1] == 0,
+       f"one session after the other, cut in the first, --resume: the second, never asked for, is POSTed once; a second "
+       f"--resume POSTs nothing (posts {first[1]}, {second[1]}, {third[1]})")
+    st["faults"] = [None, "refuse"]
+    first = drive("refused", "--sessions-at-once")
+    second = drive("refused", "--sessions-at-once", "--resume", operation("refused"))
+    go_on = "--resume " + operation("refused").replace(run_ddp.PROJECT_PLACEHOLDER, PROJECT)
+    ok(first[1] == 1 and stops(first[0], "session 2", "429", "billed: 1", go_on) and done(second[0]) and second[1] == 1,
+       f"the second session's POST refused (429): the stop names session 1 and how to go on; --resume POSTs the second "
+       f"once (posts {first[1]} then {second[1]}: {first[0]})")
+    st["faults"] = [None, "lose"]
+    first = drive("no-answer", "--sessions-at-once")
+    second = drive("no-answer", "--sessions-at-once", "--resume", operation("no-answer"))
+    ok(first[1] == 2 and stops(first[0], "session 2", "may exist", "--resume ") and second[1] == 0
+       and stops(second[0], "session 2", "not stored here")
+       and os.path.exists(stored("no-answer", "session-1.json")),
+       f"the second session made and its answer lost, --resume: the first collected, one sentence, nothing POSTed "
+       f"(posts {first[1]} then {second[1]}: {second[0]})")
+    st["down"] = True
+    drive("old-run", "--sessions-at-once")
+    st.pop("down")
+    given = operation("old-run")
+    os.remove(stored("old-run", "operation-create-2.json"))
+    if os.path.exists(stored("old-run", "creates.json")):   # a run of the code before this file
+        os.remove(stored("old-run", "creates.json"))
+    second = drive("old-run", "--sessions-at-once", "--resume", given)
+    ok(second[1] == 0 and stops(second[0], "session 2", "not stored here"),
+       f"--resume where a session's stored operation is missing: stops, nothing POSTed (posts {second[1]}: {second[0]})")
+    st["down"] = True
+    drive("other-plan", "--sessions-at-once")
+    st.pop("down")
+    given = operation("other-plan")
+    for file, key in (("operation-create-2.json", "name"), ("creates.json", "2")):
+        if os.path.exists(stored("other-plan", file)):
+            with open(stored("other-plan", file)) as fh:
+                doc = json.load(fh)
+            doc[key] = operation("cut-in-turn")
+            write(stored("other-plan", file), json.dumps(doc))
+    second = drive("other-plan", "--sessions-at-once", "--resume", given)
+    ok(second[1] == 0 and stops(second[0], "session 2", "not this plan")
+       and not os.path.exists(stored("other-plan", "session-1.json")),
+       f"--resume where a stored operation is another plan's: stops before anything (posts {second[1]}: {second[0]})")
+    # the same command once more, without --resume: nothing the dir shows as asked for is POSTed again
+    def again(name, faults, down=False):
+        """-> (POSTs of the first run, what stopped the second, POSTs of the second)"""
+        st["faults"], st["down"] = list(faults), down
+        first = drive(name, "--sessions-at-once")
+        st.pop("down")
+        second = drive(name, "--sessions-at-once")
+        return first[1], second[0], second[1]
+
+    lost = again("again-lost", ["lose"])
+    ok((lost[0], lost[2]) == (1, 0) and stops(lost[1], "session 1", "asked for before", "no answer is stored"),
+       f"the same command after a POST whose answer was lost: stops, nothing POSTed (posts {lost[0]} then {lost[2]}: {lost[1]})")
+    refused = again("again-refused", [None, "refuse"])
+    ok((refused[0], refused[2]) == (1, 0) and stops(refused[1], "session 1", "asked for before", "--resume its operation"),
+       f"the same command after the second POST was refused: the first session is not POSTed again "
+       f"(posts {refused[0]} then {refused[2]}: {refused[1]})")
+    running = again("again-cut", [], down=True)
+    ok((running[0], running[2]) == (2, 0) and stops(running[1], "session 1", "asked for before"),
+       f"the same command while the sessions run: nothing POSTed (posts {running[0]} then {running[2]}: {running[1]})")
+    none = again("again-none", ["refuse"])
+    ok((none[0], none[2]) == (0, 2) and done(none[1]),
+       f"the same command after the only POST was refused: both sessions are sent (posts {none[0]} then {none[2]})")
+    st["down"] = True
+    drive("again-older", "--sessions-at-once")
+    st.pop("down")
+    os.remove(stored("again-older", "creates.json"))   # a run of the code before this file
+    given = operation("again-older")
+    second = drive("again-older", "--sessions-at-once")
+    ok(second[1] == 0 and stops(second[0], "session 1", "asked for before", "--resume its operation")
+       and operation("again-older") == given,
+       f"the same command in an older run's folder (no creates.json): nothing POSTed, the stored operation kept "
+       f"(posts {second[1]}: {second[0]})")
     # no --project, no --bucket, nothing in the environment: gcloud's active project and that project's
     # devicerun bucket; no active project, or no gcloud: refused before any POST
     bare = ["--device", "akita-35", "--endpoint", endpoint, "--poll-seconds", "0.05", "--bin-dir", bin_dir]
@@ -2400,8 +3020,9 @@ def check_pull_scrub(campaign, bucket_sessions):
     for p in glob.glob(os.path.join(campaign, "**", "*"), recursive=True):
         if os.path.isfile(p) and not p.startswith(raw + os.sep):
             text = open(p, errors="replace").read()
-            leaks += [(os.path.relpath(p, campaign), s) for s in FAKE_LAB_STRINGS if s in text]
-    raw_files = glob.glob(os.path.join(raw, "**", "*.txt"), recursive=True)
+            leaks += [(os.path.relpath(p, campaign), s) for s in list(FAKE_LAB_STRINGS) + ["FAKEDDP0001"] if s in text]
+    raw_files = [p for p in glob.glob(os.path.join(raw, "**", "*.txt"), recursive=True)
+                 if run_ddp.LOGCAT.match(os.path.basename(p))]
     raw_text = "".join(open(p, errors="replace").read() for p in raw_files)
     as_pulled = all(os.path.exists(os.path.join(raw, os.path.relpath(p, ddp)))
                     and open(os.path.join(raw, os.path.relpath(p, ddp)), "rb").read()
@@ -2425,8 +3046,8 @@ def check_pull_scrub(campaign, bucket_sessions):
        and js["total"].get("files") == 6,
        f"ddp/scrub.json: one entry per logcat with {FAKE_LAB_COUNTS} ({per_file}), rawSha256 = its {run_ddp.RAW_DIR}/ "
        f"copy, totals x 6 ({js['total']})")
-    ok("results/raw/*/ddp-raw/" in open(os.path.join(ROOT, ".gitignore")).read().splitlines(),
-       ".gitignore keeps every campaign's ddp-raw/ out of git (results/raw/*/ddp-raw/)")
+    ok("results/raw/**/ddp-raw/" in open(os.path.join(ROOT, ".gitignore")).read().splitlines(),
+       ".gitignore keeps every campaign's ddp-raw/ out of git, at any depth (results/raw/**/ddp-raw/)")
 
 
 def snapshot(root):
@@ -2453,6 +3074,16 @@ def check_records_only(campaign, rc_billed):
        f"--records-only <campaign>: no subprocess, no network; the 6 records, their raw logs and decoded texts and "
        f"FAILURES.txt written again, the logcats, ddp-raw/ and scrub.json, all byte for byte as before; the billed "
        f"run's exit code (rc {rc} / {rc_billed}, changed {changed[:3]}, {line})")
+    pulled = sorted(glob.glob(os.path.join(campaign, "ddp", "session-*", "")))[0].rstrip(os.sep)
+    os.rename(pulled, campaign + ".away")
+    before = snapshot(campaign)
+    rc3, _ = run_driver(["--records-only", campaign], {})
+    after = snapshot(campaign)
+    os.rename(campaign + ".away", pulled)
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    ok(isinstance(rc3, SystemExit) and "nothing removed" in str(rc3) and not changed,
+       f"--records-only with a session's pulled folder away: stops and removes nothing "
+       f"({len(changed)} of {len(before)} files changed; {rc3})")
     rc2, _ = run_driver(["--records-only", campaign, "--device", "akita-35"], {})
     ok(isinstance(rc2, SystemExit) and rc2.code == 2, f"--records-only with another argument refuses ({rc2!r})")
 
@@ -2620,6 +3251,40 @@ def check_scrub(tmp):
     except ValueError:
         refused = True
     ok(refused and open(f1, "rb").read() == after1, "scrub_file refuses a raw dir that is the file's own directory")
+    # the unit's serial (made up): the provenance line and every other place, as its sha256
+    out, kept = os.path.join(d, "s", "ddp"), os.path.join(d, "s", "raw")
+    prov, log = os.path.join(out, "j", "provenance.txt"), os.path.join(out, "j", "run1_logcat.txt")
+    pulled = "ro.product.model: Pixel 8a\nro.serialno: FAKEHASH0001\n"
+    write(prov, pulled)
+    write(log, "ro.boot.serialno=FAKEHASH0001 XFAKEHASH0001\n")
+    n1 = scrub.hash_serials(out, kept)
+    write(log, "ro.boot.serialno=FAKEHASH0001 XFAKEHASH0001\n")  # a second scrub_file writes the logcat again
+    n2 = scrub.hash_serials(out, kept)
+    want = scrub.serial_sha256("FAKEHASH0001")
+    ok((n1, n2) == (2, 1) and open(prov).read() == f"ro.product.model: Pixel 8a\nro.serialnoSha256: {want}\n"
+       and open(log).read() == f"ro.boot.serialno={want} XFAKEHASH0001\n"
+       and open(os.path.join(kept, "j", "provenance.txt")).read() == pulled,
+       f"hash_serials: the provenance line renamed and hashed, the value hashed elsewhere as a whole word only, "
+       f"again after a rewrite of the logcat (the pulled copy kept) ({n1}, {n2})")
+    # nameless: the drivers' store form; the bucket's name holds the project's here, as the default one does
+    doc = {"name": "projects/fake-proj-1/sessions/s", "out": ["gs://fake-proj-1-run/a", 3], "p": "fake-proj-1"}
+    got = scrub.nameless(doc, "fake-proj-1", "gs://fake-proj-1-run/prefix")
+    ok(got == {"name": "projects/$PROJECT/sessions/s", "out": ["gs://$BUCKET/a", 3], "p": "$PROJECT"}
+       and scrub.nameless("projects/fake-proj-1", "fake-proj-1", None) == "projects/$PROJECT"
+       and scrub.nameless("projects/$PROJECT gs://$PROJECT-devicerun", "$PROJECT", "gs://$PROJECT-devicerun")
+       == "projects/$PROJECT gs://$PROJECT-devicerun",
+       f"nameless: the project and the bucket replaced in a value and in a text; a dry run's placeholders stay ({got})")
+    # a job that died before provenance.txt: its unit is named by its logcat alone
+    out, kept = os.path.join(d, "t", "ddp"), os.path.join(d, "t", "raw")
+    log, other = os.path.join(out, "j", "logcat.txt"), os.path.join(out, "j", "run1.log")
+    write(log, "cmdline: androidboot.serialno=FAKEDEAD0001 end\n")
+    write(other, "unit FAKEDEAD0001, ro.serialno=unknown\n")
+    n = scrub.hash_serials(out, kept)
+    want = scrub.serial_sha256("FAKEDEAD0001")
+    ok(n == 2 and open(log).read() == f"cmdline: androidboot.serialno={want} end\n"
+       and open(other).read() == f"unit {want}, ro.serialno=unknown\n",
+       f"hash_serials without a provenance.txt: the unit named by the logcat's androidboot.serialno= is hashed "
+       f"there and in the job's other files ({n})")
     # the CLI (./android/ddp/scrub.py --raw-dir <dir> <file>...): the route for files outside a pull
     f2 = os.path.join(d, "b", "logcat.txt")
     f3 = os.path.join(d, "b", "run2_logcat.txt")
@@ -2648,12 +3313,19 @@ def main():
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
     check_pair(tmp)
     check_pair_two_launch(tmp)
+    check_pair_builds(tmp)
+    check_turns(tmp)
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     if not os.path.isdir(os.path.join(bin_dir, TAG)):
         print(f"Pair checks: {_count[0] - len(_fails)}/{_count[0]} passed")
         print(f"FAIL: {bin_dir}/{TAG} missing — set BENCH_ANDROID_BIN_DIR to the dir that holds the pinned build")
         print(f"Remaining checks not run; temp dir: {tmp}")
         return 1
+    # the pinned LiteRT-LM build and no other, whatever this computer has: the rows of the other builds are left out
+    only = os.path.join(tmp, "only-pinned")
+    os.makedirs(only)
+    os.symlink(os.path.join(os.path.abspath(bin_dir), TAG), os.path.join(only, TAG))
+    bin_dir = only
     sum_root = os.path.join(tmp, "sumroot")
     raw_root = os.path.join(sum_root, "results", "raw")
     os.makedirs(raw_root)
@@ -2664,6 +3336,7 @@ def main():
     plans = check_plan(tmp, bin_dir, models)
     check_bench_dry_run(tmp, bin_dir)
     check_model_file(tmp)
+    check_model_revision(tmp, bin_dir)
     check_engine_build(tmp, bin_dir, models)
     check_wrapper_strings(plans)
     check_wrapper_host_run(tmp)
