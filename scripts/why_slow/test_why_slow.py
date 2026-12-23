@@ -970,6 +970,7 @@ class OnALabPhone(unittest.TestCase):
         self.assertEqual(os.listdir(phone), ["progress.txt"])
         self.assertEqual(len(self.asked), 1)
         self.assertEqual(sorted(self.copied), ["legs.tsv", "why_unit.sh"])
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "ddp", "asked-1.txt")))
         binary = self.asked[0]["sessionConfig"]["jobConfigs"][0]["action"]["androidNativeBinary"]
         self.assertEqual(binary["executionTimeout"], "900s")
         self.assertIn("--budget=810", binary["args"])
@@ -1112,6 +1113,35 @@ class ABilledSession(unittest.TestCase):
             OnThePhone.write(os.path.join(self.out, name), "{}")
         self.assertIn("no launch ran for it; run the row again", said(self.out))
         self.assertEqual(self.started, [])
+
+    def test_minutes_the_lab_does_not_take(self):
+        for minutes in ("0", "-3", "0.5", "181", "nan", "ten"):
+            with self.subTest(minutes), self.assertRaises(SystemExit) as stop:
+                self.main(self.row, "--ddp", "akita-35", "--project", "p", "--out", self.out, f"--max-minutes={minutes}")
+            self.assertEqual(stop.exception.code, 2)
+        self.assertEqual(self.started, [])
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_a_try_that_never_started_is_not_in_the_way(self):
+        again = (self.row, "--ddp", "akita-35", "--project", "p", "--out", self.out)
+        ddp = os.path.join(self.out, "ddp")
+
+        def left(*names):
+            os.makedirs(ddp, exist_ok=True)
+            for name in names:
+                OnThePhone.write(os.path.join(ddp, name), "{}")
+        for names in ((), ("request-1.json",), ("request-1.json", "asked-1.txt", "error-1.json")):   # the upload failed; the lab said no
+            left(*names)
+            self.assertEqual(self.main(*again), 0, names)
+            self.assertFalse(os.path.exists(os.path.join(ddp, "error-1.json")))
+        self.assertEqual(len(self.started), 3)
+        left("asked-1.txt")                                                                           # asked, and no answer came
+        self.assertEqual(self.main(*again), 2)
+        self.assertIn("may have run and been billed", self.wrong.getvalue())
+        left("operation-create-1.json")                                                               # a session of its own
+        self.assertEqual(self.main(*again), 2)
+        self.assertIn(f"--page {self.out} makes its page again", self.wrong.getvalue())
+        self.assertEqual(len(self.started), 3)
 
     def test_a_dry_run_needs_no_project(self):
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out, "--dry-run"), 0)

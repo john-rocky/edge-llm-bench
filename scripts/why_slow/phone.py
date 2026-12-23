@@ -3,6 +3,7 @@
 Both routes push the same files, run the same script (why_unit.sh) and bring back the same folder.
 """
 import contextlib
+import datetime
 import fcntl
 import glob
 import json
@@ -143,6 +144,8 @@ def run_lab(job, out, args):
     if missing:
         run_ddp.ensure_uploaded({"jobs": [{"push": missing[1:], "wrapper": missing[0]}]}, bucket)
     options = types.SimpleNamespace(endpoint=args.endpoint, project=args.project, bucket=bucket, poll_seconds=args.poll_seconds)
+    with open(os.path.join(out, "ddp", "asked-1.txt"), "w", encoding="utf-8") as fh:   # why.start_folder reads it
+        fh.write(f"the lab was asked for one session at {datetime.datetime.now().astimezone().isoformat(timespec='seconds')}\n")
     run_ddp.run_session(plan["sessions"][0], out, options)
     return gather(os.path.join(out, "ddp"), out)
 

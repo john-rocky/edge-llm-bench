@@ -36,6 +36,14 @@ class PhoneTaken(Exception):
     pass
 
 
+def device_minutes(text):
+    """--max-minutes. A minute and a half go for files on and off, and a lab takes no session longer than three hours."""
+    minutes = float(text)
+    if not 3 <= minutes <= 180:
+        raise argparse.ArgumentTypeError(f"{text}: 3 to 180 minutes")
+    return minutes
+
+
 def options(argv):
     ap = argparse.ArgumentParser(prog="bench profile", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("row", nargs="*", help="a record file, words of the row's name, or a .cells file")
@@ -56,7 +64,7 @@ def options(argv):
     android.add_argument("--controls", type=int, default=1, metavar="N",
                          help="launches without a profiler a side, in turns. One side of a --beside is called faster only from "
                               "these, and that takes at least 2 on a phone's CPU and 3 on its GPU (default 1: no order)")
-    android.add_argument("--max-minutes", type=float, default=15, help="device minutes at most (default 15)")
+    android.add_argument("--max-minutes", type=device_minutes, default=15, help="device minutes at most, 3 to 180 (default 15)")
     android.add_argument("--bin-dir", default=os.environ.get("BENCH_ANDROID_BIN_DIR") or os.path.join(ROOT, "android", "bin"))
     android.add_argument("--endpoint", default="https://devicerun.googleapis.com/v1alpha", help=argparse.SUPPRESS)
     android.add_argument("--poll-seconds", type=int, default=30, help=argparse.SUPPRESS)
@@ -124,9 +132,19 @@ def phone_lock(args):
 
 
 def start_folder(out, name, record, stored, lab):
+    """The run's folder with row.json. A try that ended before its first launch (an upload that failed) leaves one that is used again."""
+    ddp = os.path.join(out, "ddp")
+    asked, refused, answered = (os.path.join(ddp, f) for f in ("asked-1.txt", "error-1.json", "operation-create-1.json"))
     if os.path.exists(out):
-        raise FileExistsError(f"{out} exists. --out <folder> names another, --page {out} makes its page again")
-    os.makedirs(out)
+        if not os.path.isdir(out) or set(os.listdir(out)) - {"row.json", "legs.json", "legs.tsv", "ddp"} or os.path.exists(answered):
+            raise FileExistsError(f"{out} exists. --out <folder> names another, --page {out} makes its page again")
+        if os.path.exists(asked) and not os.path.exists(refused):
+            raise FileExistsError(f"{out}: the lab was asked for a session from here and its answer did not arrive, so one may have run and been "
+                                  "billed. The Cloud project lists its sessions; --out <folder> starts another")
+        for left in (asked, refused):
+            if os.path.exists(left):
+                os.remove(left)
+    os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "row.json"), "w", encoding="utf-8") as fh:
         json.dump({"name": name, "record": record, "stored": stored, "ddp": lab}, fh, indent=1)
 
