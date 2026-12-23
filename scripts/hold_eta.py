@@ -996,12 +996,19 @@ def launch_row(platform, runtime, model_id, task, opts):
                beside_guard.build_of({"runtime": engine, "opts": opts}))
 
 
-def stage_rows(cells_path, platform_token, key, out=()):
+def stage_rows(cells_path, platform_token, key, out=(), phone=None):
     """[Row] of an Android cells file as the runner runs it on device `key`:
     its android rows minus exclude= / manual=1 rows and the rows exclude-on= names for the device. `out`: the builds of a
-    newer release that the run leaves out (beside_guard)."""
-    rows = []
-    for c in load_cells(cells_path):
+    newer release that the run leaves out (beside_guard), by the names they have on `phone` (ro.product.model): it may run
+    another file of the release than the list says (android/bench/phone_settings.py)."""
+    rows, cells = [], load_cells(cells_path)
+    if phone:
+        folder = os.path.join(ROOT, "android", "bench")
+        if folder not in sys.path:
+            sys.path.append(folder)
+        import phone_settings
+        cells = phone_settings.on_phone(cells, phone)
+    for c in cells:
         if c["platform"] != platform_token or c["exclude"] or (key and key in c["exclude_on"]) or beside_guard.build_of(c) in out:
             continue
         rows.append(launch_row(platform_token, c["runtime"], c["model_id"], c["task"], c["opts"]))
@@ -1083,7 +1090,7 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
         rows = None
         if platform_token == "android" and kind == "matrix":
             try:
-                rows = stage_rows(os.path.join(root, cells), "android", key, out(cells))
+                rows = stage_rows(os.path.join(root, cells), "android", key, out(cells), dev.get("identifier"))
             except (OSError, ValueError, KeyError):
                 rows = None
         st = Stage(kind, cells, tag, rows=rows)

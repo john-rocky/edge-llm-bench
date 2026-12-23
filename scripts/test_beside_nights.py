@@ -324,6 +324,52 @@ class Nights(Bench):
         # 12 and 3 launches of 10 minutes, and one for each cache
         self.assertEqual([before[f] - after[f] for f in (self.a, self.b, self.x)], [140, 40, 0])
 
+    def test_a_phone_that_runs_the_snapdragon_file(self):
+        """Its llama.cpp rows run another file of the release than the list says: every word of the job to the runner has the name of the
+        build that runs there (android/phone-settings.json; the phone's line may change from one night to the next)."""
+        self.nights_with("snapdragon", "llama.cpp/b9-snapdragon")
+
+    def test_a_phone_that_runs_the_plain_file(self):
+        self.nights_with("", "llama.cpp/b9")
+
+    def nights_with(self, file, name):
+        """The nights of a phone whose setting for llama.cpp on the CPU is `file`; `name`: the build its rows of the newer release run."""
+        row = "android llama.cpp m/{0} {1} backend=cpu file={0}.litertlm{2}\n"
+        for path, models in ((self.a, ("a1", "a2")), (self.b, ("b1",))):
+            with open(path, "w") as fh:
+                fh.write("".join(row.format(m, "short-chat", more) for m in models for more in ("", " engine-build=b9 beside=b9")))
+        self.new_phone()
+        phone, known = self.nb.dev["identifier"], {}
+        settings = dj.phone_runner().phone_settings
+        for what in (mock.patch.dict(settings.LLAMA_CPU, {phone: {"file": file, "ubatch": None}}), mock.patch.object(settings, "phone_of", lambda serial: phone),
+                     mock.patch.dict(globals(), REAL_MISSING=lambda *a, **k: known)):
+            what.start()
+            self.addCleanup(what.stop)
+
+        def given():
+            return [(order.count("'"), {b: said["cause"] for b, said in json.loads(env or "{}").items()}) for _, order, env in self.runs[:2]]
+        # not on the phone: that run goes without its rows
+        known.update({self.a: {f"/data/local/tmp/llmbench/engines/{name[10:]}/bin/llama-server": ""}})
+        self.night()
+        self.assertEqual(given(), [(0, {name: "not-on-the-phone"}), (3, {})])
+        known.clear()
+        # it hangs: the next list of the night goes without it, and after a second night every list
+        self.does = {"a1'": ["hang"]}
+        for day, first in ((1, 1), (2, 1), (3, 0)):
+            self.night(day=day)
+            self.assertEqual(given(), [(first, {} if first else {name: "hung"}), (0, {name: "hung"})], day)
+        with self.nb.on(MONDAY + datetime.timedelta(days=3, hours=12)):
+            self.assertEqual(dj.try_beside("nb", ["b9"]), 0, "a person names the release, not the file")
+        # two words that come from the list itself: what its rows run, and what is out once the night's time for newer releases is used up
+        self.assertEqual({dj.beside_guard.build_of(c) for c, _ in dj.part_rows(self.a, self.nb.dev)}, {None, name})
+        spent = argparse.Namespace(beside_out={}, beside_used={"another": {"over": dj.beside_guard.SLOW_BUDGET_S + 1}})
+        self.assertEqual(dj.beside_out(spent, {}, self.a, self.nb.dev), {name: {"cause": dj.beside_guard.SPENT}})
+        # no night is long enough for the list with its lines
+        self.does = {}
+        self.nb.lengths.update(launches={f"llama.cpp/cpu m/{m} short-chat|1": [2000.0] for m in ("a1", "a2")})
+        self.night(day=4)
+        self.assertEqual(given()[0], (0, {name: "no-time"}))
+
     def test_the_night_has_one_budget_for_all_its_lists(self):
         # its launches take 460 s more: list a uses the night's 30 minutes up with the fourth, list b runs without its line
         self.does = {f"{m}'": ["ok:270"] for m in ("a1", "a2", "b1")}

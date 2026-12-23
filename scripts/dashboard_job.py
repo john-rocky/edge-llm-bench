@@ -2548,7 +2548,7 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
     """part_state_without, asked so that a newer release beside the pinned one never keeps a run from starting: the builds
     that are left out anyway (beside_out) count for nothing, and when only the weight caches of the others do not fit,
     the run starts without their rows (`no_room` of the answer names them)."""
-    out = set(beside_out(args, info, part.cells))
+    out = set(beside_out(args, info, part.cells, dev))
     st = part_state_without(schedule, key, dev, args, info, part, later, phone, now, out)
     if st.word in (NO_SPACE, UNDER_FLOOR):
         more = {beside_guard.build_of(c) for c, _ in part_rows(part.cells, dev) if c["opts"].get("beside")} - out
@@ -2785,7 +2785,7 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, st
             hold_eta.releases_beside(os.path.join(ROOT, cells), key) for _, cells, _ in runs):
         before, used = beside_out_before(key, start), beside_used(key, start)   # a plan that no sitting of this process made
     stages = hold_eta.plan_stages(runs, dev, key, lengths, platform_token=PLATFORM_TOKEN[dev["platform"]],
-                                  budget_s=budget, out=lambda cells: {**beside_out(args, info, cells, used=used), **(before or {})})
+                                  budget_s=budget, out=lambda cells: {**beside_out(args, info, cells, dev, used=used), **(before or {})})
     s = hold_eta.Sitting(stages, lengths, deadline=deadline, send=send_seconds(key, dev, runs) if send else {})
     if deadline is not None and not args.cells:
         left = (deadline - (start or datetime.datetime.now())).total_seconds() - s.start_length(s.stages[0]) - hold_eta.GATE_RESERVE_S
@@ -4261,12 +4261,12 @@ def phone_runner():
 
 
 def part_rows(cells_file, dev=None, every=False):
-    """The Android rows of a cells file that run on `dev` -> (row, its Hub repo: the entry's catalog may name another
+    """The Android rows of a cells file that run on `dev`, as they run there (on_phone) -> (row, its Hub repo: the entry's catalog may name another
     than the model id). A row whose exclude-on= names the device does not run there (run_campaign.skip_on_device);
     `every` lists it too."""
     catalog = storage_catalog(dev, cells_file)
     key = device_key_of(dev) if dev else None
-    for c in load_cells(os.path.join(ROOT, cells_file)):
+    for c in on_phone(load_cells(os.path.join(ROOT, cells_file)), dev):
         if c["platform"] != "android" or c["exclude"] or (not every and key is not None and key in c["exclude_on"]):
             continue
         yield c, catalog.get((c["runtime"], c["model_id"]), {}).get("hfRepoId", c["model_id"])
@@ -5364,27 +5364,29 @@ def beside_used(key, now=None):
         return {}
 
 
-def beside_out(args, info, cells_file, no_room=(), used=None):
+def beside_out(args, info, cells_file, dev, no_room=(), used=None):
     """{build: why (the form of beside_guard.ENV)} of the builds whose rows a run of `cells_file` leaves out from its first
     round on: those of beside_out_before (args.beside_out), those that are not on the phone (info beside_missing,
     builds_apart), those no night has the time for (info beside_no_time, beside_too_long), and `no_room` (PartState); all of
-    them once the night's time for newer releases is used up (`used`: beside_used, args.beside_used)."""
+    them once the night's time for newer releases is used up (`used`: beside_used, args.beside_used). A build has the name
+    of what the rows run on `dev` (on_phone), as the runner has it: a phone may take another file of the release than the
+    list says."""
     used, path = used if used is not None else getattr(args, "beside_used", None) or {}, os.path.join(ROOT, cells_file)
     spent = beside_guard.total(used) > beside_guard.SLOW_BUDGET_S and os.path.exists(path)
-    return {**{b: {"cause": beside_guard.SPENT} for b in filter(None, map(beside_guard.build_of, load_cells(path) if spent else ()))},
+    return {**{b: {"cause": beside_guard.SPENT} for b in filter(None, map(beside_guard.build_of, on_phone(load_cells(path), dev) if spent else ()))},
             **{b: {"cause": beside_guard.NO_TIME} for b in info.get("beside_no_time", {}).get(cells_file, ())},
             **{b: {"cause": beside_guard.NO_ROOM} for b in no_room},
             **{b: {"cause": beside_guard.NOT_THERE} for b in info.get("beside_missing", {}).get(cells_file, {})},
             **(getattr(args, "beside_out", None) or {})}
 
 
-def beside_env(args, info, cells_file, st, dry):
+def beside_env(args, info, cells_file, dev, st, dry):
     """The runner's words of the builds it leaves out from its first round on (beside_guard.ENV) and of what they used of the
     night's time (USED_ENV), {} when there are none."""
     path = os.path.join(ROOT, cells_file)
-    mine = {beside_guard.build_of(c) for c in load_cells(path)} if os.path.exists(path) else set()
+    mine = {beside_guard.build_of(c) for c in on_phone(load_cells(path), dev)} if os.path.exists(path) else set()
     out = {b: {k: v for k, v in said.items() if k in ("cause", "exit", "since") and v}
-           for b, said in beside_out(args, info, cells_file, st.no_room).items() if b in mine}
+           for b, said in beside_out(args, info, cells_file, dev, st.no_room).items() if b in mine}
     used = getattr(args, "beside_used", None) or {}
     env = {beside_guard.USED_ENV: json.dumps(used)} if used and mine - {None} else {}
     if not out:
@@ -5871,7 +5873,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if comparison:
                 mark_comparison(rel_path, comparison)
             prof_rc, log_at = None, log_size()
-            run_env.update(beside_env(args, info, cells_file, st, dry))
+            run_env.update(beside_env(args, info, cells_file, dev, st, dry))
             try:
                 if platform == "android" and not dry:
                     send_first(hold, dev, phone, cells_file, run_env, session_timeout)

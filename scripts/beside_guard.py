@@ -536,7 +536,7 @@ def left_out_before(sessions, now=None):
 def named(build, words):
     """Whether one of `words` (--try-beside) names this build: its label, with or without the runtime, or its release."""
     label = build.split("/", 1)[1]
-    return any(w in (build, label, label.removesuffix("-pregpu")) for w in words)
+    return any(w in (build, label, label.removesuffix("-pregpu").removesuffix("-snapdragon")) for w in words)
 
 
 def cause_words(said):
