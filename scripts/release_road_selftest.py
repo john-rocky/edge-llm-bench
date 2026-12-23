@@ -574,6 +574,31 @@ def held_back(w):
 
 
 @case()
+def not_dropped(w):
+    """a drop that took nothing out never ends with 0: push_bench off, hours without a push, and both while a tick works"""
+    w.switch(beside_auto=True)
+    w.tick()
+    assert w.beside() == 3
+    today, tip = rr.DAYS[datetime.date.today().weekday()], w.tip
+    for switch, paths, why in ((dict(push_bench=False), {}, "push_bench is off"),
+                               (dict(push_bench=True), dict(no_push=[f"{today} 00:00-23:59"]), "nothing is pushed from")):
+        w.switch(beside_auto=True, **switch)
+        w.paths(**paths)
+        said = w.road("drop", NAME, rc=1)
+        assert f"NOT taken out: {NAME}: " in said and why in said and "the same command again" in said and "tried again" not in said, said
+        assert w.ledger()[-1]["reason"] in said and w.tip == tip and not w.state.get("closed"), w.ledger()[-1]
+        assert "would push" in w.road("drop", NAME, "--dry-run") or paths        # a rehearsal says what it would do
+    w.switch(beside_auto=True, push_bench=False)
+    w.paths()
+    with open(w.top / rr.STATES_REL / ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        said = w.road("drop", NAME, rc=1)
+    assert f"NOT taken out: {NAME}: push_bench is off" in said and (w.folder / rr.WISH).exists() and w.tip == tip, said
+    w.switch(beside_auto=True, push_bench=True)
+    assert "a person took it out" in w.tick() and w.beside() == 0
+
+
+@case()
 def moves_results(w):
     """commits that touch only results/ keep the word and need no new preparation"""
     w.tick()
@@ -819,7 +844,7 @@ def no_push(w):
     assert w.beside() == 3
     tip = w.tip
     w.paths(no_push=[[at(-1), at(1)]])
-    assert "held: nothing is pushed from " in w.road("drop", NAME) and w.tip == tip and not w.state.get("closed")
+    assert "held: nothing is pushed from " in w.road("drop", NAME, rc=1) and w.tip == tip and not w.state.get("closed")
 
 
 @case()
@@ -834,13 +859,15 @@ def waiting_drop(w):
     text, tip = w.on_main(CELLS), w.tip
     # it was prepared with the lines there, and changes the one above them
     prepared(w, folder, sheet, {CELLS: text.replace("example/excluded", "example/changed")})
-    said = w.road("drop", NAME)
+    said = w.road("drop", NAME, rc=1)
     assert "would no longer apply without these lines" in said and w.tip == tip, said
     patch = (sheet / "all.patch").read_bytes()
     (sheet / "all.patch").write_bytes(patch.replace(b"example/excluded", b"example/nowhere"))
-    assert "does not apply to main as it is" in w.road("drop", NAME) and w.tip == tip
+    assert "does not apply to main as it is" in w.road("drop", NAME, rc=1) and w.tip == tip
     (sheet / "all.patch").unlink()
-    assert "its patch was not found" in w.road("drop", NAME) and w.tip == tip
+    assert "its patch was not found" in w.road("drop", NAME, rc=1) and w.tip == tip
+    put(folder, "executorch-v1.6.0.ready", "tag v1.6.0\n")
+    assert "executorch-v1.6.0.ready has no line `patch FILE`, so whether" in w.road("drop", NAME, rc=1) and w.tip == tip
     # one that takes the lines out itself would leave another tree
     prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")}, form="json")
     assert "went out of the lists" in w.road("drop", NAME) and w.beside() == 0
@@ -1863,7 +1890,8 @@ def wish(w):
     def while_it_works():
         with open(w.top / rr.STATES_REL / ".lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            assert "another tick runs: it puts no line" in w.road("drop", NAME, "--why", "it answers nonsense")
+            on = json.loads((w.top / SWITCH).read_text())["push_bench"]
+            assert ("another tick runs: it puts no line" if on else "NOT taken out") in w.road("drop", NAME, "--why", "it answers nonsense", rc=0 if on else 1)
     while_it_works()
     os.environ.update(w.env)
     road = rr.Road(str(w.top))

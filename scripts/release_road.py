@@ -1962,7 +1962,8 @@ def main(argv=None):
     sub.add_parser("status", help="one line per release")
     d = sub.add_parser("drop", help="take a release's lines beside the pin out, in one commit")
     d.add_argument("release")
-    d.add_argument("--why", default="taken out by hand")
+    d.add_argument("--why", default="taken out by hand", help="the reason, word for word in the commit message; "
+                   "leave it out when the lines have to go at once (default: %(default)s)")
     d.add_argument("--platform", choices=AUTO_NAMES, help="only the lines of this one")
     d.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("retry", help="try again what waits for a person")
@@ -1985,6 +1986,9 @@ def main(argv=None):
             if args.command == "drop" and not args.dry_run and os.path.isdir(os.path.join(top, STATES_REL, args.release)):
                 rel = find(top, args.release)
                 write(os.path.join(rel.folder, WISH), dict(why=args.why, platform=AUTO_NAMES.get(args.platform), at=started))
+                if not Road(top).sw["push_bench"]:
+                    log(f"NOT taken out: {rel.release}: push_bench is off in this checkout; the first tick that finds it on takes the lines out")
+                    return 1
                 log(f"another tick runs: it puts no line of {rel.release} onto main any more, and takes out those that are there before it ends")
                 return 0
             log("another tick runs: nothing done")
@@ -2026,10 +2030,14 @@ def main(argv=None):
                 road.drop(rel, args.why, "a person", platform)
                 road.close(rel, args.why, platform)
                 code, words = 0, f"{rel.name}: " + "; ".join([*(road.events or ["its lines are not in the lists"]), *road.notes])
-        except Waits as e:
-            code, words = 0, str(e)
-        except Held as e:
-            code, words = 1, f"{e}; tried again at the next tick" if not e.person else f"{e}; a person"
+        except (Waits, Held) as e:
+            if args.command == "drop" and not args.dry_run:     # somebody waits for the lines to be gone: never a 0, and no tick repeats it
+                why = str(e).split("; tried again at the ")[0]
+                code, words = 1, f"NOT taken out: {args.release}: {why}; no tick repeats this, so the same command again when that is over"
+            elif isinstance(e, Waits):
+                code, words = 0, str(e)
+            else:
+                code, words = 1, f"{e}; tried again at the next tick" if not e.person else f"{e}; a person"
         except Exception as e:          # noqa: BLE001 - the line must come
             traceback.print_exc()
             code, words = 1, f"{type(e).__name__}: {e}"[:300]

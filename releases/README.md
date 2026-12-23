@@ -213,6 +213,7 @@ The Windows PC and the Linux machine get a round each, when the switch names the
 record in `windows/engine-pins.json` or `ops/linux-engines.json`, or `scripts/release_programs.py` has its facts: then the
 facts and the lines go onto main in one commit. A program that comes days later brings its lines then; nothing waits for it.
 `drop RELEASE` takes the lines of all rounds out, with `--platform mac` those of one platform alone.
+When it could not push (`push_bench` off, hours without a push) it says `NOT taken out` and ends with 1: type it again.
 A round that has nothing to run is prepared again only after main changed outside `results/`.
 
 While another prepared pin move waits (`pending_moves` below), lines go onto main, or out of it, only when it is
