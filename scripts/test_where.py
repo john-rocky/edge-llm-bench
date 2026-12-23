@@ -107,6 +107,36 @@ class Where(unittest.TestCase):
 
     CHAT = ("Tiny-1B", "Phone One", "litert-lm-cpu", "short-chat")
 
+    def test_a_small_clone(self):
+        """docs/cloud-week.md leaves out results/, the README results/raw/. Each command that is printed, typed as it stands, brings what is missing."""
+        def git(*args, cwd):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True)
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        self.ask(*self.CHAT)  # writes the summary
+        for run in self.runs:
+            record = self.root / run["source"]
+            record.parent.mkdir(parents=True, exist_ok=True)
+            record.write_text("{}")
+        git("init", "-q", cwd=self.root)
+        git("add", ".", cwd=self.root)
+        git("commit", "-q", "-m", "x", cwd=self.root)
+        small = self.root / "small"
+        git("clone", "-q", "--sparse", str(self.root), str(small), cwd=self.root)
+        git("sparse-checkout", "set", "--no-cone", "/*", "!/results/", cwd=small)
+
+        def ask():
+            with mock.patch.object(where, "ROOT", str(small)), contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+                return where.main(list(self.CHAT), today=WEDNESDAY), out.getvalue()
+        code, text = ask()
+        self.assertEqual((code, text), (2, "bench: this clone leaves out results/summary/device-runs.csv: run `git sparse-checkout add '/results/summary/'` first\n"))
+        subprocess.run(text.split("`")[1], shell=True, cwd=small, check=True, capture_output=True)
+        code, text = ask()
+        self.assertEqual(code, 0, text)
+        self.assertIn("This clone leaves them out: run `git sparse-checkout add '/results/raw/2027-01-12-new/'` first", text)
+        subprocess.run(re.search("`(git .*?)`", text)[1], shell=True, cwd=small, check=True, capture_output=True)
+        self.assertTrue((small / self.runs[0]["source"]).exists())
+        self.assertNotIn("leaves them out", ask()[1])
+
     # ---- the number and its records
 
     def test_the_number_is_the_one_of_the_tables(self):

@@ -11,7 +11,7 @@ fit. A row that a list names and nobody has measured yet is found too. Words tha
 names. It only reads this checkout: results/summary/device-runs.csv, matrices/*.cells and ops/dashboard-v1/schedule.json.
 No network, no phone, nothing is measured.
 
-Exit code: 0 = found, 2 = no row, or more rows than can be shown (their names are printed).
+Exit code: 0 = found, 2 = no row, or more rows than can be shown (their names are printed), or a clone without results/summary.
 """
 import argparse
 import csv
@@ -33,6 +33,7 @@ for folder in ("why_slow", "history_page", ""):
 import names  # noqa: E402
 import rows as stored_rows  # noqa: E402
 import standings  # noqa: E402
+from bench_common import get_records, left_out_here, left_out_records  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
 from page import STALE_WEEKS  # noqa: E402
 from records import SPEED_TASK  # noqa: E402
@@ -306,6 +307,12 @@ class Page:
             heading=task_words(row.task, table)[0], device=self.device_words(row.device))
 
 
+def its_records(source, *more):
+    """The path of the first record, what else there is to say of them, and the command that gets them when this clone leaves them out."""
+    absent = [f"This clone leaves them out: {get_records([source])}"] if left_out_records(ROOT, source) else []
+    return "\n".join([source, *(x for x in more if x), *absent])
+
+
 def number_lines(row, place, today):
     """The number and the records behind it."""
     if not row.runs:
@@ -313,7 +320,7 @@ def number_lines(row, place, today):
     if not SPEED_TASK.match(row.task):
         last = max(row.runs, key=lambda r: r["timestamp"])
         return [("Number", f"the page has no table for {row.task}; last measured on {said(date_of(last), today)}"),
-                ("Records", last["source"])]
+                ("Records", its_records(last["source"]))]
     if not place:
         return [("Number", f"none that counts: the check before the run failed in every session ({plural(len(row.runs), 'run')})")]
     now = place.line["current"]
@@ -328,7 +335,7 @@ def number_lines(row, place, today):
     files = len({r["source"] for r in now["rows"]})
     kept = [f"and {files - 1} more in the same folder"] if files > 1 else []
     kept += [f"{len(now['runs'])} of its {len(now['rows'])} runs count"] if decode and len(now["runs"]) != len(now["rows"]) else []
-    out = [("Number", text), ("Records", first + ("\n" + "; ".join(kept) if kept else ""))]
+    out = [("Number", text), ("Records", its_records(first, "; ".join(kept)))]
     others = [p for p in place.line["every"] if p["sitting"] != now["sitting"]]
     if others:
         first = datetime.date.fromisoformat(min(p["captured"] for p in others))
@@ -471,6 +478,10 @@ def main(argv=None, today=None):
     parser.add_argument("--all", action="store_true", help="tell every row that fits in full")
     args = parser.parse_args(argv)
     today = today or datetime.date.today()
+    absent = left_out_here(os.path.join(ROOT, "results", "summary", "device-runs.csv"), root=ROOT)
+    if absent:
+        print(f"bench: {absent}", file=sys.stderr)
+        return 2
     lists = Lists(ROOT)
     every = load(ROOT, lists)
     rows, instead = find(args.words, every, lists.keys)
