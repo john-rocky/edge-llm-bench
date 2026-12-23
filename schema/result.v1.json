@@ -21,7 +21,7 @@
         "hfRevision": { "type": "string" },
         "quantization": { "type": "string", "description": "rule 5: the recipe, visible per row" },
         "file": { "type": "string" },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The sha256 of the model file; of a file in numbered shards and of an MLX folder one hash of their files (scripts/model_bits.py content_key). provenance.modelShaSource says who read it: device = the phone's copy; host = the copy on the computer that ran the engine or put the file on the phone; commit = the Hub's own hash of the file at the commit the record names (modelRevision); bundle = the main.hash inside a Core AI bundle, the sha256 of its program and weights. Mac and iPhone: provenance.runnerForm 2 (scripts/record_conditions.py)" }
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The sha256 of the model file; of a file in numbered shards and of an MLX folder one hash of their files (scripts/model_bits.py content_key). provenance.modelShaSource says who read it: device = the phone's copy; host = the copy on the computer that ran the engine or put the file on the phone; commit = the Hub's own hash of the file at the commit the record names (modelRevision); bundle = the main.hash inside a Core AI bundle, the sha256 of its program and weights; none = a bundle that carries no main.hash, so nothing names it. Mac and iPhone: provenance.runnerForm 2 (scripts/record_conditions.py)" }
       }
     },
     "task": { "type": "string", "description": "short-chat / long-context-1024 / energy / gsm8k / ..." },
@@ -232,7 +232,7 @@
         "rawLog": { "type": "string", "description": "repo-relative path to the raw log (rule 5)" },
         "campaign": { "type": "string", "description": "results/raw/<campaign-dir>" },
         "runnerForm": { "type": "integer", "minimum": 2, "description": "Mac and iPhone: the form of the runner that wrote the record. 2 = it adds every condition a comparison needs (scripts/record_conditions.py), and session_check.py refuses a record that lacks one. Absent = an older runner" },
-        "modelShaSource": { "type": "string", "enum": ["device", "host", "commit", "bundle"], "description": "who read model.sha256 (there)" },
+        "modelShaSource": { "type": "string", "enum": ["device", "host", "commit", "bundle", "none"], "description": "who read model.sha256 (there)" },
         "definitions": { "type": "string", "description": "executorch-* rows: the runner's metric definitions, verbatim (android/bench/parsers.py EXECUTORCH_DEFINITIONS; they differ between llama_main and gemma4_e2e_runner). Added 2026-10-08" },
         "statsLine": { "type": "string", "description": "executorch-* rows, llama_main: its PyTorchObserver line, verbatim (the metrics are recomputed from its timestamps). Added 2026-10-08" },
         "statsReport": { "type": "string", "description": "executorch-* rows, gemma4_e2e_runner: its Gemma 4 Performance Report, verbatim. Added 2026-10-08" },

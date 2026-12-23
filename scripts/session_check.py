@@ -2184,6 +2184,8 @@ class Check:
                 self.add("conditions-missing", f"{said} (scripts/record_conditions.py adds it)")
             else:
                 self.note(f"conditions: {said}: an older form of the runner wrote them")
+        if bare := sum(map(record_conditions.no_hash, (r for _, r in items))):
+            self.note(f"conditions: {cell}: {bare} of {len(items)} records name no model file: {record_conditions.NO_HASH}")
 
     def check_cell_protocol(self, cell, items, rt, task):
         """protocol-off: a LiteRT-LM headline cell off the protocol (methodology/

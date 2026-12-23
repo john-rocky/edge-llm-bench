@@ -38,6 +38,7 @@ TASKS = re.compile(r"native-benchmark-\d+x\d+$|short-chat$|long-context-")
 SIDE_LOADED = ("own/", "local/", "litert-local/", "own-export/")
 RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds every condition below; a record without it is older
 COMMIT = re.compile(r"[0-9a-f]{40}")
+NO_HASH = "the bundle carries no hash"      # a Core AI bundle whose maker left main.hash out: nothing can name it
 CPU = re.compile(r"-cpu(-ynnpack)?$")    # the end of the name of an arm that runs on the CPU
 
 
@@ -129,7 +130,9 @@ def said_by_session(record, folder):
         except OSError:
             return None, None
         model = re.escape(str((record.get("model") or {}).get("id")))
-        found = set(re.findall(rf"^core-ai bundle {model}: .* main\.hash=([0-9a-f]{{64}})\b", text, re.M))
+        found = set(re.findall(rf"^core-ai bundle {model}: .* main\.hash=([0-9a-f]{{64}}|n/a)(?:\s|$)", text, re.M))
+        if found == {"n/a"}:
+            return None, NO_HASH
         return (found.pop(), "main.hash in session_provenance.txt") if len(found) == 1 else (None, None)
     said = old_files().sessions.get((os.path.basename(str(folder)), os.path.basename(str(file_name(record)))), {})
     return said.get("sha256"), said.get("said_in")
@@ -174,7 +177,8 @@ def here(record, session=None):
     the folder under Documents/models, then the Hub cache at the commit the record names. A cache names a file by its
     sha256; any other file is read. A Core AI bundle is named by its own main.hash, which the runner wrote into `session`."""
     if core_ai(record):
-        return said_by_session(record, session)[0] if session else None, "bundle"
+        sha, why = said_by_session(record, session) if session else (None, None)
+        return sha, "bundle" if sha else "none" if why == NO_HASH else None
     model = record.get("model") or {}
     repo, name, revision = str(model.get("hfRepoId") or ""), file_name(record), str(record.get("modelRevision") or "")
     mlx = family(record) == "mlx-swift"
@@ -237,7 +241,8 @@ def asks(record):
 def fill(record, run=None, runs=None, sha256=None, sha_source=None):
     """Adds to a new record of the app what it lacks of its conditions. `run`: which run of its launch it is, for a task
     whose record does not say. `sha256`: of the file it read, `sha_source` who read it: "host" = the bytes on this
-    computer, "commit" = the commit the record names, "bundle" = the main.hash inside a Core AI bundle."""
+    computer, "commit" = the commit the record names, "bundle" = the main.hash inside a Core AI bundle,
+    "none" = that bundle has none."""
     if not asks(record):
         return record
     provenance = record["provenance"] = {**(record.get("provenance") or {}), "runnerForm": RUNNER_FORM}
@@ -250,6 +255,8 @@ def fill(record, run=None, runs=None, sha256=None, sha_source=None):
         conditions["threads"] = count
     if sha256 and record["model"].get("sha256") in (None, sha256):
         record["model"]["sha256"], provenance["modelShaSource"] = sha256, sha_source
+    elif sha_source == "none" and not record["model"].get("sha256"):
+        provenance["modelShaSource"] = sha_source
     record["conditions"] = conditions
     if not conditions:
         del record["conditions"]
@@ -276,9 +283,15 @@ def new_form(record):
     return (record.get("provenance") or {}).get("runnerForm", 1) >= RUNNER_FORM
 
 
+def no_hash(record):
+    """Whether it ran a Core AI bundle that carries no hash. That is the bundle's own lack: the record says it and is taken."""
+    return (record.get("provenance") or {}).get("modelShaSource") == "none"
+
+
 def bundle_on_phone(model_id, device, app):
     """The line of session_provenance.txt that says which Core AI bundle lies on an iPhone, read from the phone: the main
-    asset its metadata.json names, and the hash that asset carries."""
+    asset its metadata.json names, and the hash that asset carries, "n/a" where it carries none (as the Mac runner says it).
+    Only the phone's own list of the asset's files says that there is none: a read that failed says nothing about it."""
     source = Path(measured_files.ROOT, "ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift").read_text(encoding="utf-8")
     known = re.search(rf'case "{re.escape(model_id)}":\s*return \("([^"]+)"', source)
     if not known:
@@ -293,8 +306,24 @@ def bundle_on_phone(model_id, device, app):
             if ran.returncode or not to.is_file():
                 raise ValueError(f"{folder}/{name} was not read from the phone: {(ran.stderr or ran.stdout).strip()[-200:]}")
             return to.read_bytes()
+
+        def names(directory):
+            to = Path(temp, "files.json")
+            ran = subprocess.run(["xcrun", "devicectl", "device", "info", "files", "--device", device, "--domain-type", "appDataContainer",
+                                  "--domain-identifier", app, "--subdirectory", f"{folder}/{directory}", "-j", str(to)],
+                                 capture_output=True, text=True, timeout=120)
+            found = [] if ran.returncode else json.loads(to.read_text(encoding="utf-8"))["result"]["files"]
+            if not found:       # an asset has files: an empty list is no answer
+                raise ValueError(f"the files of {folder}/{directory} were not listed: {(ran.stderr or ran.stdout).strip()[-200:]}")
+            return {os.path.basename(e["relativePath"].rstrip("/")) for e in found}
         asset = json.loads(pull("metadata.json"))["assets"]["main"]
-        return f"core-ai bundle {model_id}: phone {folder} main={asset} main.hash={pull(asset + '/main.hash').hex()}"
+        try:
+            found = pull(asset + "/main.hash").hex()
+        except ValueError:
+            if "main.hash" in names(asset):
+                raise
+            found = "n/a"
+        return f"core-ai bundle {model_id}: phone {folder} main={asset} main.hash={found}"
 
 
 def missing(record):
@@ -304,7 +333,7 @@ def missing(record):
         return []
     conditions, model = record.get("conditions") or {}, record["model"]
     mlx = family(record) == "mlx-swift"
-    known = model.get("sha256") or mlx and COMMIT.fullmatch(str(record.get("modelRevision") or ""))
+    known = model.get("sha256") or no_hash(record) or mlx and COMMIT.fullmatch(str(record.get("modelRevision") or ""))
     return [word for word, absent in (
         ("which run of its process it is (conditions.run)", not conditions.get("run")),
         ("the CPU threads (conditions.threads)", on_cpu(record) and not conditions.get("threads")),

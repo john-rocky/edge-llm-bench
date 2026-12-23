@@ -168,6 +168,74 @@ class Refused(unittest.TestCase):
         self.assertEqual(rc.missing(record(repo="local/mine", run=2)), [])      # nobody else has the file
 
 
+class BundleOnThePhone(unittest.TestCase):
+    """A stand-in for devicectl whose phone is a folder."""
+    ID, FOLDER = "core-ai/qwen3-0.6b-stock-ctx2048", "Documents/CoreAIModels/stock_qwen3_0_6b_ctx2048"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        (self.home / "xcrun").write_text(f"""#!{sys.executable}
+import json, os, shutil, sys
+a, phone = sys.argv, {str(self.home / 'phone')!r} + "/"
+if "info" in a:
+    found = os.listdir(phone + a[a.index("--subdirectory") + 1])
+    json.dump({{"result": {{"files": [{{"relativePath": name, "resources": {{"isDirectory": False}}}} for name in found]}}}}, open(a[a.index("-j") + 1], "w"))
+elif os.path.exists(phone + "busy") and a[a.index("--source") + 1].endswith("main.hash"):
+    sys.exit("ERROR: The connection was interrupted.")
+else:
+    shutil.copy(phone + a[a.index("--source") + 1], a[a.index("--destination") + 1])
+""")
+        (self.home / "xcrun").chmod(0o755)
+        self.asset = self.home / "phone" / self.FOLDER / "m.aimodel"
+        self.asset.mkdir(parents=True)
+        (self.asset / "main.mlirb").write_bytes(b"program")
+        (self.asset.parent / "metadata.json").write_text('{"assets": {"main": "m.aimodel"}}')
+        change = mock.patch.dict(os.environ, {"PATH": f"{self.home}{os.pathsep}{os.environ['PATH']}"})
+        change.start()
+        self.addCleanup(change.stop)
+
+    def record_of(self, line):
+        """A new record of a sitting whose notes have this line."""
+        folder = self.home / "sitting/device-jsonl"
+        folder.mkdir(parents=True)
+        (folder.parent / "session_provenance.txt").write_text(line + "\n")
+        new = {**record("core-ai-ane", cold=True), "model": {"id": self.ID, "hfRepoId": ""}}
+        (folder / "r.json").write_text(json.dumps(new))
+        rc.fill_folder(folder)
+        return json.loads((folder / "r.json").read_text())
+
+    def test_its_hash(self):
+        (self.asset / "main.hash").write_bytes(bytes.fromhex("c" * 64))
+        new = self.record_of(rc.bundle_on_phone(self.ID, "phone", "app"))
+        self.assertEqual((new["model"]["sha256"], new["provenance"]["modelShaSource"], rc.missing(new)), ("c" * 64, "bundle", []))
+
+    def test_a_bundle_without_one_is_taken_with_a_note(self):
+        new = self.record_of(rc.bundle_on_phone(self.ID, "phone", "app"))
+        self.assertEqual((new["model"].get("sha256"), new["provenance"]["modelShaSource"], rc.missing(new)), (None, "none", []))
+        refused = Refused()
+        self.assertEqual((refused.findings(new), refused.said),
+                         ([], ["conditions: cell: 1 of 1 records name no model file: the bundle carries no hash"]))
+
+    def test_a_hash_that_is_there_and_was_not_read_is_no_bundle_without_one(self):
+        (self.asset / "main.hash").write_bytes(bytes.fromhex("c" * 64))
+        (self.home / "phone/busy").touch()
+        with self.assertRaisesRegex(ValueError, "main.hash was not read from the phone: ERROR: The connection"):
+            rc.bundle_on_phone(self.ID, "phone", "app")
+
+    def test_an_empty_list_of_files_is_no_answer(self):
+        (self.asset / "main.mlirb").unlink()
+        with self.assertRaisesRegex(ValueError, "were not listed"):
+            rc.bundle_on_phone(self.ID, "phone", "app")
+
+    def test_a_phone_that_does_not_answer_is_no_bundle_without_a_hash(self):
+        (self.asset.parent / "metadata.json").unlink()
+        with self.assertRaisesRegex(ValueError, "was not read from the phone"):
+            rc.bundle_on_phone(self.ID, "phone", "app")
+        self.assertEqual(rc.missing(self.record_of("")), ["the sha256 of the model file (model.sha256)"])
+
+
 class Old(unittest.TestCase):
     def test_what_the_notes_of_a_session_say_is_there(self):
         data = json.loads(Path(rc.OLD_FILES).read_text())
