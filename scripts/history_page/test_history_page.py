@@ -470,6 +470,78 @@ class HistoryPage(unittest.TestCase):
         # one high day before it is no level either: the number lies below that day alone
         self.assertEqual([self.again(prompt)[1]["tell"] for prompt in (800, 400)], [False, False])
 
+    def test_too_few_runs_say_nothing_and_not_that_nothing_changed(self):
+        row = "with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU"
+        self.place(5.0, True)
+        for runs, speeds, words, counts in (
+                (2, ((100, 1000), (100, 1000)), f"No change is certain.\nCannot tell for 3 numbers of LiteRT-LM v1.5.0 {row}: 2 runs a side, 3 are needed.", (0, 3)),
+                (1, ((100, 1000), (100, 1000)), f"Cannot tell for 3 numbers of LiteRT-LM v1.5.0 {row}: 1 run a side, 3 are needed.", (0, 3)),
+                (2, ((100, 1000), (70, 1000)), f"Not decided: LiteRT-LM decode {row}: 100 with v1.4.0, 70.0 tokens per second with v1.5.0, 30 % lower; cannot tell: 2 runs a side, 3 are "
+                                               f"needed. Cannot tell for 2 numbers of LiteRT-LM v1.5.0 {row}: 2 runs a side, 3 are needed.", (1, 2)),
+                (3, ((100, 1000), (100, 1000)), "Nothing changed (3 comparisons with an older version).", (0, 0))):
+            self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+            self.pair(*speeds, runs=runs)
+            (text, changes), page = self.digest(), self.page()
+            self.assertIn(words, text)
+            self.assertEqual((len(changes["open"]), len(changes["cannot_tell"]), changes["changed"], changes["tell"]), (*counts, False, False))
+            self.assertEqual("othing changed" in text + page, runs == 3)
+            self.assertEqual(f"Cannot tell for {counts[1]} numbers</a>: too few runs." in page.split('<section id="changed">')[0], runs < 3)
+            self.assertEqual(f"<summary>Cannot tell: {counts[1]}. Too few runs to say that a number changed, or that it did not</summary>" in page, runs < 3)
+
+    def test_too_few_runs_beside_a_change_that_is_called(self):
+        self.place(5.0, True)
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 60, 1000)], run="0001")
+        self.results.session("2026-12-23", [("litert-lm-cpu", version, 20, 200) for version in ("v1.4.0", "v1.5.0")], run="0001", runs=2, tag="second", at="11:00")
+        text, changes = self.digest()
+        self.assertTrue(text.startswith("Slower: LiteRT-LM v1.5.0 is 40 % slower in decode than v1.4.0 "), text)
+        self.assertIn("\nCannot tell for 3 numbers of LiteRT-LM v1.5.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 2 runs a side, 3 are needed.", text)
+        self.assertEqual((changes["changed"], len(changes["cannot_tell"])), (True, 3))
+        # a text that is full only counts them
+        line, count = {}, lambda *metrics: digest.few_line({"changes": {"few": [{"line": line, "metric": m, "runtime": "LiteRT-LM"} for m in metrics]}}, short=True)
+        self.assertEqual((count("decode_tps", "prefill_tps", "prefill_tps"), count()), ("Cannot tell for 2 numbers: too few runs.", ""))
+
+    def test_too_few_runs_of_a_build_of_ones_own(self):
+        self.pair((100, 1000), (100, 1000), names=("v1.4.0", "own-head-12345678"), runs=2)
+        text, changes = self.digest()
+        self.assertIn("Cannot tell for 3 numbers of LiteRT-LM (own build head) with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 2 runs a side, 3 are needed.", text)
+        self.assertEqual({c["own_build"] for c in changes["cannot_tell"]}, {"head"})
+
+    def test_too_few_runs_beside_enough_of_them(self):
+        """One row could be told and the other one not: the first is no word about the second. Then a run that lost one launch, after one that had enough."""
+        self.place(5.0, True)
+        rows = [("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0")]
+        self.results.session("2026-12-23", rows, run="0001")
+        self.results.session("2026-12-23", [("litert-lm-cpu", version, 20, 200) for version in ("v1.4.0", "v1.5.0")], run="0001", runs=2, tag="second", at="11:00")
+        text, changes = self.digest()
+        self.assertIn("No change is certain (3 comparisons with an older version).", text)
+        self.assertIn("Cannot tell for 3 numbers of LiteRT-LM v1.5.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 2 runs a side, 3 are needed.", text)
+        self.assertEqual({(c["processor"], c["why_open"][0], c["runs_needed"], c["before"]["runs"], c["now"]["runs"]) for c in changes["cannot_tell"]},
+                         {("CPU", "cannot tell: 2 runs a side, 3 are needed", 3, 2, 2)})
+        self.crash(self.results.session("2026-12-30", rows, run="0002"), "v1.4.0", 1)
+        self.assertIn("no change is certain (2 comparisons with earlier runs of the same version). Cannot tell for 3 numbers of LiteRT-LM v1.5.0 with Qwen 3 0.6B on the "
+                      "Galaxy S26 (cloud), GPU: 2 and 3 runs, 3 a side are needed.", self.digest()[0])
+        # an earlier run found them level: what lies more than 5 % apart now is named all the same
+        self.crash(self.results.session("2027-01-06", [rows[0], ("litert-lm-gpu", "v1.5.0", 70, 1000)], run="0003"), "v1.4.0", 1)
+        found = [c for c in self.digest()[1]["open"] if c["measured"] == "side by side"]
+        self.assertEqual([(c["metric"], round(c["change_pct"]), c["in_this_run"], c["why_open"]) for c in found],
+                         [("decode_tps", -30, True, ["cannot tell: 2 and 3 runs, 3 a side are needed"])])
+
+    def test_a_new_version_that_runs_alone_after_too_few_runs_beside_the_old_one(self):
+        self.place(5.0, True)
+        old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 70, 1000)
+        for n, rows in enumerate(([old, new], [old, new], [new]), 1):
+            self.results.session(f"2026-12-{7 * n:02d}", [*rows, self.theirs], run=f"{n:04d}", runs=2)
+        text, changes = self.digest()
+        self.assertEqual([(c["change_pct"], c["why_open"], c["in_this_run"]) for c in changes["open"]], [(-30.0, ["cannot tell: 2 runs a side, 3 are needed"], False)])
+        self.assertIn(": no change is certain (2 comparisons with earlier runs of the same version). Not decided: LiteRT-LM decode with ", text)
+
+    def test_one_version_with_one_launch_says_nothing(self):
+        self.place(5.0, True)
+        self.again(400, times=1)
+        text, changes = self.again(280, times=1)
+        self.assertIn("No change is certain. Cannot tell for 2 numbers of LiteRT-LM v0.21.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 1 run a side, 2 are needed.", text)
+        self.assertEqual({(c["why_open"][0], c["measured"]) for c in changes["cannot_tell"]}, {("cannot tell: 1 run a side, 2 are needed", "one version, run after run")})
+
     def test_what_is_no_fall_of_one_version(self):
         for what, limit, weeks, options in (("this place moves by more than that by itself", 30, (400, 320), {}), ("the runs overlap", 5, (400, 300), {"spread": 0.5}),
                                             ("a rise", 5, (400, 800), {})):
@@ -723,7 +795,7 @@ class HistoryPage(unittest.TestCase):
                 ("the runs overlap", lambda: self.pair(more=({"spread": 0.4}, {"spread": 0.4})), "25 % lower; the runs of the two versions overlap."),
                 ("under 5 %", lambda: self.pair(new=(100, 951), more=two), ""),
                 ("the good direction", lambda: self.pair((25, 250), (25, 300), more=two), "20 % higher; one night so far; not enough history on this device yet"),
-                ("two runs a side", lambda: self.pair(runs=2), "25 % lower; cannot tell: fewer than 3 counted runs"),
+                ("two runs a side", lambda: self.pair(runs=2), "25 % lower; cannot tell: 2 runs a side, 3 are needed"),
                 ("the clock stood lower", lambda: self.pair(more=({}, {"start_mhz": 2900.0})), "25 % lower; the CPU clock was not the same for both"),
                 ("another runtime fell", lambda: self.pair(arm="llama.cpp", names=("b13000", "b13500")), "25 % lower; one night so far; not enough history on this device yet"),
                 ("two sessions", lambda: (self.results.session("2026-12-16", [("litert-lm-cpu", "v1.4.0", 100, 1000)], run="0001"),
@@ -2060,7 +2132,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-11-28", [("litert-lm-gpu", "v0.21.0", 50, 1000)], run="0007", runs=1)
         changes = self.digest()[1]
         self.assertEqual((changes["cells"], [(c["before"]["runs"], c["now"]["runs"], c["why_open"]) for c in changes["open"]]),
-                         ([], [(1, 1, ["fewer than 3 runs on one side"])]))
+                         ([], [(1, 1, ["cannot tell: 1 run a side, 3 are needed"])]))
         self.assertIn("v0.20.0, 21 Nov, 1\u00a0run → v0.21.0, 28 Nov, 1\u00a0run", self.page())
 
     def beside(self, *nights, arm="litert-lm-cpu", old={}, new={}, **options):
@@ -3043,8 +3115,8 @@ class HistoryPage(unittest.TestCase):
         # the same a week later is said again, and nobody gets a message for it
         self.crash(self.results.session("2026-12-16", [old, new, self.theirs], run="0003"), "v1.5.0", 1)
         self.assertEqual((self.failed(), self.digest()[1]["tell"]), ([("LiteRT-LM", "v1.5.0", 1, 3, [139], False)], False))
-        self.assertIn("no number changed", self.digest()[0])
-        self.assertIn("GPU, 1 of 3 runs (exit code 139).", self.digest()[0])
+        self.assertRegex(self.digest()[0], r"No change is certain\. Cannot tell for 3 numbers of LiteRT-LM v1\.5\.0 with .*: 3 and 2 runs, 3 a side are needed\. "
+                                           r"Some runs ended with an error: .*, GPU, 1 of 3 runs \(exit code 139\)\.")
         self.results.session("2026-12-23", [old, new, self.theirs], run="0004")
         self.assertEqual((self.failed(), "nothing changed" in self.digest()[0]), ([], True))
         # no run came through: that is a row without a number, and named once

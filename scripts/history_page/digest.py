@@ -35,14 +35,14 @@ def text(data, link=""):
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
     changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), first_line(data), still_line(data, short=True)), [_joined(unlike_line(data), archives), versions(data), _joined(not_run(data), failed_line(data, False))]
+    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(unlike_line(data), archives), versions(data), _joined(not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
         news = [changes_[0], open_ if waits else "", back, *changes_[1:], *own]
         return list(filter(None, [*news, standing, "" if waits else open_, *rest, link]))
     if len(lines()) > LINES:        # what is open for another reason than a second night is counted only: the page has it
-        open_ = _joined(open_line(data, short=True), first_line(data, short=True), still_line(data, short=True))
+        open_ = _joined(open_line(data, short=True), few_line(data, short=True), first_line(data, short=True), still_line(data, short=True))
     if len(lines()) > LINES and all(changes_):      # the good news shares the line of the bad news
         changes_ = [f"{changes_[0]} {plural(numbers(better), 'number')} got better ({by_runtime(data, better)})."]
     own = [" ".join(own)] if len(lines()) > LINES else own
@@ -65,7 +65,7 @@ def quiet_line(data):
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
-    return _joined(line, back_line(data), open_line(data), first_line(data), still_line(data), unlike_line(data), not_run(data), failed_line(data, False))
+    return _joined(line, back_line(data), open_line(data), few_line(data), first_line(data), still_line(data), unlike_line(data), not_run(data), failed_line(data, False))
 
 
 # ---------------------------------------------------------------- the lines
@@ -78,7 +78,7 @@ def state(data):
     rest on). "Nothing changed" takes numbers that were compared, and every one of them came out equal. What is open, still worse or
     back is named after these words."""
     found, whose = data["changes"], f" of {data['subject']}" if data["subject"] else ""
-    if not found["checked"]:
+    if not found["checked"] and not found["few"]:
         earlier = any(p["sitting"] not in data["last"] for line in data["lines"] for p in line["points"])
         return f"no number{whose} could be compared with an earlier one" if earlier else FIRST_RUN, ""
     older = f"{plural(found['compared'], 'comparison')} with an older version" if found["compared"] else ""
@@ -90,7 +90,24 @@ def state(data):
         "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] or any(c["tell"] for c in found["files"]) else nothing)
     but = ["first answers"] * bool(found["first_only"]) + ["model files"] * (bool(found["files"]) and not any(c["tell"] for c in found["files"]))
     words += f" except {listing(but)}" if but and not found["open"] else ""
-    return words, f"({', '.join(filter(None, (older, again if found['again'] else '')))})"
+    if found["few"] and not found["open"]:      # "nothing changed" takes runs enough everywhere
+        other = found["new"] or found["moved"] or any(c["tell"] for c in found["files"])
+        words = f"{'nothing else' if sure or other else 'nothing new' if known else 'no change'} is certain"
+    basis = ", ".join(filter(None, (older, again if found["again"] else "")))
+    return words, f"({basis})" if basis else ""
+
+
+def few_line(data, short=False):
+    """What nobody can tell, for too few runs were counted: neither that it changed nor that it did not."""
+    items = data["changes"]["few"]
+    if not items or short:
+        return f"Cannot tell for {plural(numbers(items), 'number')}: too few runs." if items else ""
+    c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], c["need"], min(c["runs"])))
+    same = [x for x in items if (id(x["line"]), x["why"]) == (id(c["line"]), c["why"])]
+    more = numbers(others(items, same))
+    what = c["runtime"] if c["line"]["own"] else f"{c['runtime']} {version_name(c['point']['engine'])}"
+    return (f"Cannot tell for {plural(numbers(same), 'number')} of {what} {_row_where(data, c['row'])}: {c['why'][0].removeprefix('cannot tell: ')}."
+            + (f" Too few runs for {plural(more, 'more number')}." if more else ""))
 
 
 def _joined(*parts):
@@ -288,6 +305,12 @@ def fell_again(c):
     return f" {sentence(recovered(c))}" if recovered(c) else ""
 
 
+def _row_where(data, row, label=None):
+    """'with Qwen 3 0.6B 4-bit on the Galaxy S26, GPU (a long text)'."""
+    task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
+    return f"with {(row['model'] + ' ' + (row['label'] if label is None else label)).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
+
+
 def change_sentence(data, c):
     """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other."""
     metric, row, own = c["metric"], c["row"], c["line"]["own"]     # a build of one's own has its label in the runtime's name
@@ -295,9 +318,8 @@ def change_sentence(data, c):
     new = "the own build" if own and not own_build(c["prev_engine"]) else new
     sure = c["beside"] and c["verdict"] in CALLED
     what = change_words(metric, c["prev_value"], c["value"], beside=sure)
-    task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
     label = row["label"].replace(f", {c['line']['file']}", "") if c.get("file") else row["label"]     # the sentence names both files itself
-    where = f"with {(row['model'] + ' ' + label).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
+    where = _row_where(data, row, label)
     before, now = number(metric, c["prev_value"]), number(metric, c["value"])
     if c["same"] and c["verdict"] in CALLED:
         what = change_words(metric, c["prev_value"], c["value"])
@@ -758,7 +780,7 @@ def first_tokens(data):
 
 def changes(data):
     found = data["changes"] if data["lines"] else {
-        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "unlike": [], "gaps": [], "versions": {}}
+        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "gaps": [], "versions": {}}
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
@@ -770,6 +792,7 @@ def changes(data):
             "still": [{**_cell(data, c), "tell": c["tell"], **({"said": confirmed_words(c)} if c["tell"] else {})} for c in found["still"]],
             "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
             "moved": [{**_cell(data, c), "tell": c["tell"]} for c in found["moved"]],
+            "cannot_tell": [{**_cell(data, c), "runs_needed": c["need"]} for c in found["few"]],
             "first_answer_only": [_cell(data, c) for c in found["first_only"]],
             "other_files": [{**_cell(data, c), "tell": c["tell"]} for c in found["files"]],
             "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],

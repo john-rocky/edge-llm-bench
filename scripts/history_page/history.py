@@ -25,7 +25,7 @@ digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when
 For this checkout's own results/ the files go to .dashboard/history/, which git ignores: generated pages
 are not committed here.
 
-Exit code: 0 = written (digest: nothing changed), 10 = digest found a changed number, 2 = the folder cannot be read.
+Exit code: 0 = written (digest: no change is certain), 10 = digest found a changed number, 2 = the folder cannot be read.
 With --baseline, 10 also stands for a fall that an earlier run told already and this one shows again, and 1 = the new version gave no
 number in a row, had runs that ended with an error, or failed the text check.
 Standard output never carries a speed, so both commands may run where the log is public. digest --print shows the text

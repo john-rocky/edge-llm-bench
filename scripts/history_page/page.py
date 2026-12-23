@@ -260,6 +260,8 @@ def top(data):
         yet = " yet" if all(c.get("waits") for c in undecided) else ""
         more += (f' <a href="#changed">{plural(digest.numbers(undecided), "number")} moved by more than {SPREAD_FLAG:g} %, but cannot be decided{yet}</a>: '
                  f"{down} for the worse, {up} for the better.")
+    if few := data["changes"]["few"]:
+        more += f' <a href="#changed">Cannot tell for {plural(digest.numbers(few), "number")}</a>: too few runs.'
     if same:
         more += f' <a href="#changed">{plural(len(same), "number")} fell with the same version</a>, in more than one run in a row.'
     still, gone = ([c for c in data["changes"]["still"] if not c["tell"] and c["past"] is side] for side in (False, True))
@@ -654,6 +656,9 @@ def changed(data):
         down, up = (digest.numbers([c for c in rest if (c["pct"] < 0) is side]) for side in (True, False))
         out.append(f"<details><summary>Not decided: {digest.numbers(rest)}. More than {SPREAD_FLAG:g} % apart, but the runs do not allow a verdict; "
                    f"{down} for the worse, {up} for the better</summary>" + change_table(data, rest) + "</details>")
+    if found["few"]:
+        out.append(f"<details><summary>Cannot tell: {digest.numbers(found['few'])}. Too few runs to say that a number changed, or that it did not</summary>"
+                   + change_table(data, found["few"]) + "</details>")
     for past, words in ((False, "Still worse, as an earlier run said, with no newer version measured"),
                         (True, "Worse when both versions last ran side by side, which this run did not measure")):
         if still := [c for c in found["still"] if not c["tell"] and c["past"] is past]:

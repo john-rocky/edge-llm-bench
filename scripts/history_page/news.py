@@ -28,7 +28,7 @@ from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, me
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, why_empty
-from words import limit_of, number, shorter
+from words import limit_of, number, shorter, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -264,7 +264,7 @@ def _moved(line, release, metric, last):
     then, today = (read.get(same) for read in reads)
     ratio = (now["median"] / was["median"]) / (today / then) if same else None
     limit = changed.ONE_NIGHT if ratio else min(place, THIRD)
-    if min(was["n"], now["n"]) < 2 or not (now["high"] < was["low"] or now["low"] > was["high"]) or changed.swing(was, now) <= limit:
+    if min(was["n"], now["n"]) < FALL_RUNS or not (now["high"] < was["low"] or now["low"] > was["high"]) or changed.swing(was, now) <= limit:
         return None
     if ratio and (max(ratio, 1 / ratio) - 1) * 100 <= limit:
         return None
@@ -298,6 +298,15 @@ def _side(point, metric):
     single runs are not known has none of them, which is too few to say anything."""
     values = _runs(point, metric)
     return {"median": point[metric], "low": min(values, default=point[metric]), "high": max(values, default=point[metric]), "n": len(values)}
+
+
+FALL_RUNS = 2        # launches a side from which a fall of one version is told, or of a build of one's own from one run to the next
+
+
+def _too_few(old, new, metric, need, **more):
+    """The step of two numbers that say nothing, for one of them has fewer runs than the rule needs, else None."""
+    runs = tuple(len(_runs(p, metric)) for p in (old, new))
+    return None if min(runs) >= need else _step(old, new, metric, times=1, verdict="small", news=True, limit=None, need=need, why=[too_few(runs, need)], **more)
 
 
 def _side_by_side(line, engine, metric, last):
@@ -364,6 +373,8 @@ def _side_by_side(line, engine, metric, last):
     # past: the older version is not in the run any more that the line's number comes from
     run = last if line["current"]["sitting"] in last else {line["current"]["sitting"]}
     step = _step(old, new, metric, beside=True, first=first, times=1, past=new["sitting"] not in run)
+    here = next(((a, b) for a, b in reversed(alike) if b["sitting"] in run), None)       # both versions ran in this run, and it may say nothing
+    step["few"] = _too_few(*here, metric, changed.MIN_RUNS, beside=True) if here else None
     if not alike:
         return dict(step, verdict="open", news=new["sitting"] in last, limit=None, judged=False, why=[_not_judged(line, old, new, metric)])
     now, before, nights, up = judge(telling), heard(earlier), judge(earlier)["nights"], 1 if BETTER[metric] == "higher" else -1
@@ -383,7 +394,7 @@ def _side_by_side(line, engine, metric, last):
         verdict, step["why"] = "open", [changed.ONE_NIGHT_WORDS]
         step["waits"], step["large"] = len({b["sitting"] for _, b in telling}), True
     elif verdict == "small" and abs(step["pct"]) > SPREAD_FLAG:       # not called, and not equal either
-        verdict, step["why"] = "open", [changed.words(now, known) or _disagree(telling, metric)]
+        verdict, step["why"] = "open", [too_few(step["runs"], changed.MIN_RUNS) if now["few"] else changed.words(now, known) or _disagree(telling, metric)]
         # the runs lie apart, only the second night is missing: in how many sessions it was seen
         step["waits"] = len({b["sitting"] for _, b in telling}) if now["under"] is not None else 0
     if verdict not in CALLED and not step.get("waits") and before:
@@ -480,7 +491,7 @@ def _fallen(line, points, metric, last, known):
         key = id(p), id(base)
         if key not in known:
             old, now = _side(base, metric), _side(p, metric)
-            known[key] = min(old["n"], now["n"]) > 1 and now["high"] < old["low"] and changed.swing(old, now) >= limit
+            known[key] = min(old["n"], now["n"]) >= FALL_RUNS and now["high"] < old["low"] and changed.swing(old, now) >= limit
         return known[key]
     if not any(below(points[-1], base) for base in points[:-1]):
         return None
@@ -535,7 +546,8 @@ def _different_days(line, metric, last):
             low.append(p)
     again = {"recovered": over[-1]["recovered"]} if over and not low and verdict == "slower" else {}
     return dict(_step(prev, line["current"], metric, beside=False, times=1, verdict=verdict, news=not held or bool(again), limit=limit),
-                spread=vp["spread"], why=why, over=over, **back, **again)
+                spread=vp["spread"], why=why, over=over, **back, **again,
+                few=_too_few(prev, line["current"], metric, changed.MIN_RUNS, beside=False))
 
 
 FIRST_ANSWERS = "these are first answers after the start, and between two days a first answer decides nothing"
@@ -586,7 +598,7 @@ def _between_days(line, old, new, metric, verdict):
     if 2 * past <= len(days):
         return "small", []
     if min(len(_runs(p, metric)) for p in (old, new)) < changed.MIN_RUNS:
-        return "open", [f"fewer than {changed.MIN_RUNS} runs on one side"]
+        return "open", [too_few([len(_runs(p, metric)) for p in (old, new)], changed.MIN_RUNS)]
     if not changed.apart(_side(old, metric), _side(new, metric)):
         return "open", [OVERLAP]
     if past < len(days):
@@ -668,14 +680,15 @@ def changes(tables, last, subject=None):
            change, and nobody is told
     files  the model file is another one than before, and new, still, back and open do not have it: both numbers. Files that ran side by side
            are judged as versions are, and stand there. tell: another day, and it fell as far as `moved` asks
+    few    two numbers that say nothing: too few runs to tell that one changed, or that it did not. A pair more than 5 % apart is in open
     unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
     gaps   the distance between two runtimes, where a new change moved it
     worse  (of an item) the number got worse; with a subject: worse for it, so also another runtime that got faster
     A build of one's own is in new, still, back and open; it is no version, and no comparison of two.
-    compared, again: how many numbers met one of an older version, and one of an earlier run of the same version. checked: both, for
+    compared, again: how many numbers met one of an older version, and one of an earlier run of the same version, with runs enough. checked: both, for
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
-    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
+    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
@@ -689,7 +702,11 @@ def changes(tables, last, subject=None):
                 own = subject is None or line["family"] == subject
                 for metric in JUDGED if own else SPEEDS:   # another runtime's memory is no news for the subject
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
-                    again = own and not line["own"] and metric in line["again"] and len(own_sessions(line, metric)) > 1
+                    before = [p for p in own_sessions(line, metric) if p is not current] if own and not line["own"] and metric in line["again"] else []
+                    short = None if fall or not before else _too_few(max(before, key=lambda p: len(_runs(p, metric))), current, metric, FALL_RUNS, beside=False, same=True)
+                    again = bool(before) and not short
+                    if short:
+                        out["few"].append({**short, "row": row, "runtime": runtime, "line": line, "worse": short["pct"] < 0, "tell": False})
                     out["again"], out["checked"] = out["again"] + again, out["checked"] + again
                     falls = bool(fall) and "back" not in fall and fall["news"] and (fall["verdict"] in CALLED or bool(fall["waits"]))
                     file = line["files"].get(metric)
@@ -705,7 +722,11 @@ def changes(tables, last, subject=None):
                         if step["verdict"] == "unlike":
                             out["unlike"].append(item)
                             continue
-                        met = not line["own"] and step is not fall and step is not file and step.get("judged", True) and not step["past"]
+                        met = not line["own"] and step is not fall and step is not file and step.get("judged", True) and not step["past"] and not step.get("few")
+                        if (few := step.get("few")) and step is not file and (step["past"] or step["verdict"] == "small"):
+                            far = few["beside"] and abs(few["pct"]) > SPREAD_FLAG and step["verdict"] not in CALLED      # an earlier run found them level
+                            out["open" if far else "few"].append({**few, "verdict": "open" if far else "small", "row": row, "runtime": runtime, "line": line,
+                                                                  "worse": (few["pct"] < 0) == own, "tell": False})
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
                         if falls and step is not fall and not step["beside"] and step["verdict"] in CALLED and step["pct"] < 0:
                             continue        # it fell in this run: not "still" lower than on another day, and not told twice
@@ -718,7 +739,7 @@ def changes(tables, last, subject=None):
                         elif step["verdict"] == "open" and abs(step["pct"]) > SPREAD_FLAG:
                             out["open"].append(item)
                     if file and file["fresh"] and not (file["beside"] and (file["verdict"] in CALLED or abs(file["pct"]) > SPREAD_FLAG)):
-                        out["files"].append({**file, "row": row, "runtime": runtime, "line": line, "worse": (file["pct"] < 0) == own,
+                        out["files"].append({**file, "why": (file.get("few") or file)["why"], "row": row, "runtime": runtime, "line": line, "worse": (file["pct"] < 0) == own,
                                              "tell": own and not file["beside"] and bool(file.get("waits")) and file["pct"] < 0})
                     step = line["moved"].get(metric) if own else None
                     if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0)
@@ -727,7 +748,7 @@ def changes(tables, last, subject=None):
                                              "tell": bool(step["waits"]) and step["pct"] < 0})
             if any(line["current"]["sitting"] in last for line in row["cells"].values()):
                 out["gaps"] += _gaps(row, subject)
-    for key in ("new", "still", "back", "open", "moved", "first_only", "files"):
+    for key in ("new", "still", "back", "open", "moved", "first_only", "files", "few"):
         out[key].sort(key=lambda c: (not c["worse"], c["runtime"] != subject, JUDGED.index(c["metric"]), -abs(c["pct"])))
     out["gaps"].sort(key=lambda g: (not g["grew"], g["metric"], -abs(g["now_pct"] - g["before_pct"])))
     return out

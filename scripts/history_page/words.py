@@ -147,6 +147,14 @@ def few_runs(count):
     return "" if count >= changed.MIN_RUNS or not count else f", {plural(count, 'run')}"
 
 
+def too_few(runs, need):
+    """'cannot tell: 2 runs a side, 3 are needed': such a pair says neither that a number changed nor that it did not. 0 = its single runs are not known."""
+    old, new = runs
+    if not old or not new:
+        return "cannot tell: the single runs are not on record"
+    return f"cannot tell: {plural(old, 'run')} a side, {need} are needed" if old == new else f"cannot tell: {old} and {plural(new, 'run')}, {need} a side are needed"
+
+
 SHORT_RULE = f"A number counts as changed when it moved by more than {SPREAD_FLAG:g} % and by more than one version alone moves there."
 
 
@@ -169,6 +177,8 @@ def rule_sentences():
             f"moves on that device by itself, or by a third; for two runs in a row half is enough where the run right before them is one of these; each run with two launches or more, and none of them overlapping. The first such run "
             f"is told as not decided yet; the second one, on another night and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
             f"version is not told.",
+            f"With fewer runs than {changed.MIN_RUNS} a side for two versions, or two a side for one version against itself, nobody can tell "
+            "whether a number changed, and the page says so.",
             "The first answer after a program starts holds work that is done once per start, so it is compared with another first answer only. "
             "Side by side, one night of it is told as not decided yet, however large the change, and a second night in the same direction makes "
             "it one. Where both versions gave later answers too, those are compared instead; a fall of the first ones alone, on two nights, is named and "

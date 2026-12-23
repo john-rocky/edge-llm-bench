@@ -178,7 +178,7 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 
 No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
 
-`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no number changed, 10 when one did (no error), and 2 when it cannot read the folder.
+`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged.
 
 The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. A record that comes back damaged is named and does not count; the other records of the phone do.
 

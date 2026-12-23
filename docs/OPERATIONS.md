@@ -14,7 +14,7 @@ working-rule slug table); this file is only *how to run the machine*.
 ./bench regress <cells> --engine <runtime> --baseline <selector>   # matrix, then what ./bench digest says of it
 ./bench profile <row> [--beside <version>]  # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
 ./bench page                 # the newest numbers, their history, what changed: .dashboard/history/index.html
-./bench digest --print       # what changed, in at most five lines; exit 0 = nothing, 10 = a number changed (no error)
+./bench digest --print       # what changed, in at most five lines; exit 0 = no change is certain, 10 = a number changed (no error)
 ```
 
 `doctor` exists so a run never dies mid-capture on a missing tool, binary, or
