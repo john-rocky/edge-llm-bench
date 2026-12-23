@@ -614,6 +614,11 @@ def switch_cases(nr):
     said = lambda: [s for s in w.facts(late)["parts"] if s.startswith("p1 r2: ")]       # noqa: E731
     ok(len(said()) == 1 and said()[0].endswith("not on main yet; next: a person: the push of this checkout first"), "and its own line does not say that a post is at work")
     ok(not nr.to_call([x], nr.to_call([x], {}, late)[1], at(2))[0], "told once")
+    w.write("ops/local-paths.json", json.dumps({"switch_place": "bash place.sh", "switch_back": "bash back.sh"}))
+    y = w.calls(late)[f"switch:{name}:off"]
+    ok(y.step == "bash back.sh" and y.then.startswith(f"if the push is still off after it: {x.step}; then ") and f"dashboard_post.py results/raw/{n}" in y.then,
+       "a computer with a way back of its own: that one first, the bare switch after it")
+    w.write("ops/local-paths.json", "{}")
     ok(subprocess.run(["/bin/sh", "-c", x.step]).returncode == 0 and json.load(open(os.path.join(w.root, own))) == {"push_bench": True, "push_page": False}
        and f"switch:{name}:off" not in w.calls(late), "that command, run as printed, switches the push on and nothing else")
     ok(sorted(os.listdir(os.path.join(w.root, "ops", "autopilot"))) == ["switch.json", "switch.local.json"], "and leaves no other file")
@@ -867,6 +872,24 @@ def standing_cases(nr):
     f = w.facts(at(2))
     lost = [x.id for x in f["findings"] if x.id.startswith("behind:")]
     ok(lost == [f"behind:p1:{MON:%F}"] and lost[0] in f["silent"], "the nights a phone with timers of its own has lost: not counted either")
+
+    # a name that is forgotten in phones_lent
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    keys = lambda **more: w.write("ops/local-paths.json", json.dumps(dict({"morning_call": "cat > /dev/null"}, **more)))       # noqa: E731
+    line = lambda d: [x for x in open(w.saved(f"{at(d):%F}.md")).read().splitlines() if "lent since" in x]       # noqa: E731
+    keys(phones_lent="p1")
+    for d in (0, 7, 14):
+        w.main_run(at(d))
+    ok(not line(0) and not line(14), "a phone lent for two weeks: no word of it")
+    w.main_run(at(15))
+    ok(line(15) == ["- p1: lent since 2026-03-02 (phones_lent in ops/local-paths.json); when it is back, its name goes out of that key"], "for longer: a line with its first morning")
+    ok(not [i for i in w.calls(at(15)) if "lent" in i], "and no call")
+    keys()
+    w.main_run(at(16))
+    keys(phones_lent="p1")
+    w.main_run(at(17))
+    ok(not line(16) and not line(17), "back, and lent again: it begins anew")
 
     # through the program itself
     w = Week(nr, files=7)

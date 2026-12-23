@@ -141,7 +141,10 @@ In `ops/local-paths.json` (untracked):
 - `timers_off`: the agents that are not loaded on purpose, by what follows the common part of their label, with spaces between
   them (`pixel11pro pixel11pro.evening`; `shared` for the one without). The sheet asks for none of them.
 - `phones_lent`: the phones that are lent out, by their key in the schedule, with spaces between them. One that does not
-  answer is called for as any other, but is never told as something nobody takes up.
+  answer is called for as any other, but is never told as something nobody takes up. After more than 14 days the sheet has
+  a line with the first morning its name stood there.
+- `switch_back`: the command of a tool that switches the push of this checkout off for a while and puts the old file back.
+  A call for a push that stays off names it first, and the bare switch after it.
 - `morning_call`, `mac_timing_lock`, `coreai_bundles`: what the job does without one of these keys is less, and it does not say
   so. The sheet has one line with those that are missing and what is off.
 - `version_requests`: the folder for the requests of new releases, outside this checkout. Without it the sheet cannot name the

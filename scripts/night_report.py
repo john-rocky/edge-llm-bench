@@ -117,6 +117,7 @@ LATE_START_MIN = 10     # a firing that starts later than this after its time wa
 LOOKBACK_DAYS = 14      # how old a session that never reached main may be and still be named
 POST_WAIT_H = 1.5       # a sitting's post is over by then,
 POST_LONGEST_H = 6      # and while the firing that measured it still lives (posts wait for each other), by then
+LENT_DAYS = 14          # a phone that stands in phones_lent for longer is named in the sheet: a forgotten entry keeps it silent
 PUSH_OFF_H = 6          # what a push that is switched off on purpose may hold back before a person is called
 PAGE_LAG_H = 24         # the page may be this much older than the newest weekly records on main
 PAGE_JOB_H = 4          # the page's own job runs every ten minutes: silent or stuck for longer is a person's
@@ -1382,16 +1383,21 @@ def not_sent(top, waiting, measured):
 
 def left_off(top, waiting, now):
     """The finding for a push that is switched off on purpose, or None: a pause is short, and what has waited in the checkout for more
-    than PUSH_OFF_H would stay there with nobody to notice. `waiting`: what of it is not on main."""
+    than PUSH_OFF_H would stay there with nobody to notice. `waiting`: what of it is not on main. A computer whose pauses are made by a
+    tool of its own names the way back in the key "switch_back"; it comes first, for this checkout."""
     mine = sorted((x for x in waiting if x["why"].startswith(NOT_SENT)), key=lambda x: x["since"])
     if not mine or not switch_state(top)[2] or now - mine[0]["since"] <= datetime.timedelta(hours=PUSH_OFF_H):
         return None
     path = os.path.join("ops", "autopilot", "switch.local.json")
     off = read_json(os.path.join(top, path), {}).get("push_bench") is False
     step = here(f"perl -pi -e 's/(\"push_bench\": *)false/${{1}}true/' {path}", top) if off else look(path, top)
+    then = "; ".join(dict.fromkeys(x["step"] for x in mine))
+    back = job.local_path("switch_back") if top == ROOT else ""
+    if back:
+        step, then = back, f"if the push is still off after it: {step.removeprefix(NO_COMMAND)}; then {then}"
     return Finding(f"switch:{os.path.basename(top)}:off", True, f"measured, not sent out: the push of the checkout {os.path.basename(top)} is switched off, and "
                    f"{len(mine)} captured session{'s wait' if len(mine) > 1 else ' waits'} there since {mine[0]['since']:%m-%d %H:%M}: "
-                   + ", ".join(x["what"] for x in mine), step, "push off", "; ".join(dict.fromkeys(x["step"] for x in mine)))
+                   + ", ".join(x["what"] for x in mine), step, "push off", then)
 
 
 def prepare_step(folder):
@@ -2192,7 +2198,11 @@ def build(schedule, now, probes, before=None, earlier=None):
     first = f"Nights without a hand, this week: {counts[0][1]}; last week: {counts[1][1]}. Empty cells of the page: {empty}."
     # what `standing` leaves out: the nights a week has lost (their cause is a finding of its own), and a phone somebody took with a word: a hold
     # with a name, not the job's own, or a line in phones_lent
-    lent = set(job.local_path("phones_lent").replace(",", " ").split())
+    lent, days = lent_out(), day_notes()
+    for k in sorted(lent):
+        begun = days.get(f"lent {k}", {}).get("since")
+        if begun and now.date() - datetime.date.fromisoformat(begun) > datetime.timedelta(days=LENT_DAYS):
+            stopped.append(f"{k}: lent since {begun} (phones_lent in ops/local-paths.json); when it is back, its name goes out of that key")
     held = {k: str(((asked.get(k) or {}).get("hold") or {}).get("script") or "") for k in plan}
     silent = [f.id for f in findings if f.id.startswith("behind:") and f.id.split(":")[1] in {"the phones", *plan}]
     silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
@@ -2388,6 +2398,17 @@ def standing(findings, notes, now, told=True, silent=()):
     return out, {**{k: n for k, n in notes.items() if since(n["seen"]) <= QUIET_DAYS}, **new}
 
 
+def lent_out():
+    """The phones that are lent out (key "phones_lent")."""
+    return set(job.local_path("phones_lent").replace(",", " ").split())
+
+
+def lent_notes(notes, lent, now):
+    """The notes with the first morning each lent phone was seen in the key. One that left it has none: lent again, it starts anew."""
+    return {**{k: n for k, n in notes.items() if not k.startswith("lent ")},
+            **{f"lent {k}": {"since": notes.get(f"lent {k}", {}).get("since", f"{now:%F}"), "seen": f"{now:%F}"} for k in lent}}
+
+
 def day_notes():
     """morning/since.json without what is no note of a day."""
     notes = read_json(os.path.join(MORNING, "since.json"), {})
@@ -2540,7 +2561,7 @@ def main(argv=None):
                     fh.write(f"{now:%F %H:%M}\tnobody was told of {len(calls)} finding{'s' if len(calls) > 1 else ''}: {words}\n")
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         stands, notes = standing(facts["findings"], day_notes(), now, sent is not False, facts["silent"])
-        write_whole(os.path.join(MORNING, "since.json"), json.dumps(notes, indent=1))
+        write_whole(os.path.join(MORNING, "since.json"), json.dumps(lent_notes(notes, lent_out(), now), indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
                                                                    "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,
                                                                    "sent": sent, "standing": stands, **({"untold": len(calls)} if sent is False else {})}))
