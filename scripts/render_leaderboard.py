@@ -2315,7 +2315,7 @@ def drafter_lines(device_rows):
         read = {half: cell_row(rows) for half, rows in halves.items()}
         value = {half: _headline(halves[half][0], a) for half, a in read.items()}
         both = len(read) == 2 and all(value.values())
-        times = (f"{value['on'] / value['off']:.2f}" if read["on"]["campaign"] == read["off"]["campaign"] else "not one sitting") if both else "—"
+        times = (f"{value['on'] / value['off']:.2f}" if read["on"]["campaign"] == read["off"]["campaign"] else "not one session") if both else "—"
         did = [d["conditions"]["drafter"] for source, key in (read["on"]["records"] if "on" in read else []) if source
                and (d := (_raw_file(source) or {}).get(key)) and (d.get("conditions") or {}).get("drafter", {}).get("guessedTokens")]
         guessed = sum(d["guessedTokens"] for d in did)

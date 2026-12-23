@@ -11,6 +11,8 @@ import difflib
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,14 +24,18 @@ sys.path[:0] = [os.path.join(ROOT, *p) for p in (("scripts",), ("android", "benc
 import build_summary  # noqa: E402
 import dashboard_job  # noqa: E402
 import drafters  # noqa: E402
-import history  # noqa: E402
+import longctx_ab_report  # noqa: E402
+import news  # noqa: E402
+import page  # noqa: E402
 import parsers  # noqa: E402
 import records  # noqa: E402
+import render_dashboard  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_flags  # noqa: E402
 import standings  # noqa: E402
+import test_history_page  # noqa: E402
 import validate_cells  # noqa: E402
 
 TEXT = "long-context-1024-gen256"
@@ -240,12 +246,11 @@ class Logs(unittest.TestCase):
 
 
 class Apart(Fixture):
-    """Made-up runs of one sitting: LiteRT-LM on the GPU as ever, the two halves of a pair, the one with a helper 1.6 times as fast, and
+    """Made-up runs of one session: LiteRT-LM on the GPU as ever, the two halves of a pair, the one with a helper 1.6 times as fast, and
     two others on the GPU, one of them in the same state and with the same file, so that the plain rows have a best and a worst."""
 
     def setUp(self):
         super().setUp()
-        import test_history_page
         self.results = test_history_page.Results(self.dir)
         did = {"speculativeDecoding": True, "drafter": {"guessedTokens": 90, "acceptedTokens": 45, "acceptedPct": 50.0, "tokensPerRound": 2.5}}
         rows = [("litert-lm-gpu", 50.0, {}), ("litert-lm-gpu-drafter-off", 51.0, {"speculativeDecoding": False}), ("litert-lm-gpu-drafter-on", 80.0, did),
@@ -303,19 +308,57 @@ class Apart(Fixture):
         with open(source if os.path.isabs(source) else os.path.join(ROOT, source), encoding="utf-8") as fh:
             return {"": json.load(fh)}
 
-    def test_the_page_gives_the_pair_a_row_of_its_own(self):
-        folder = records.read(self.results.path)
-        rows = [row for table in standings.build_rows(standings.build_lines(folder), {self.sitting}).values() for row in table]
-        found = {row["label"].startswith("with and without a helper model"): sorted(c["arm"] for c in row["cells"].values()) for row in rows}
-        self.assertEqual(found[True], ["litert-lm-gpu-drafter-off", "litert-lm-gpu-drafter-on"])
-        self.assertNotIn("drafter", " ".join(found[False]))
-        out = os.path.join(self.dir, "page.html")
-        with contextlib.redirect_stdout(io.StringIO()):
-            history.main(["page", "--results", self.results.path, "--out", out])
-        with open(out, encoding="utf-8") as fh:
-            page = fh.read()
-        self.assertIn("with a helper model that guesses ahead", page)
-        self.assertIn("with and without a helper model", page)
+    def test_the_page_gives_the_pair_a_table_of_its_own(self):
+        """Every table of the plain rows, the first ones too, reads as if the pair had never run."""
+        everything = news.compute(records.read(self.results.path))
+        arms = {name: sorted(line["arm"] for rows in everything[name].values() for row in rows for line in row["cells"].values()) for name in ("tables", "pairs")}
+        self.assertEqual(arms, {"tables": sorted(2 * ["litert-lm-gpu", "litert-lm-webgpu", "llama.cpp-gpu"]),
+                                "pairs": sorted(2 * ["litert-lm-gpu-drafter-off", "litert-lm-gpu-drafter-on"])})
+        shown = page.render(everything)
+        blocks = [f"<p><b>With and without a helper model.</b> {page.HELPER}</p>{page.task_block(everything, rows)}" for rows in everything["pairs"].values()]
+        self.assertEqual([shown.count(block) for block in blocks], [1, 1])
+        self.assertTrue(all("with a helper model that guesses ahead" in block and "51.0" in block and "80.0" in block for block in blocks))
+        anchors = re.findall(r' id="([^"]*)"', shown)
+        self.assertEqual(len(anchors), len(set(anchors)))       # each row's commands and runs are found by its own
+        for block in blocks:
+            shown = shown.replace(block, "")
+        # Keep the record paths in the profile commands identical.
+        full = os.path.join(self.dir, "full")
+        os.rename(self.results.path, full)
+        shutil.copytree(full, self.results.path, ignore=lambda folder, names: [n for n in names if "drafter" in n])
+        alone = page.render(news.compute(records.read(self.results.path)))
+        self.assertGreater(len(records.read(full).rows), len(records.read(self.results.path).rows))
+        said = [re.sub(r"[0-9]+ runs since", "runs since", text) for text in (shown, alone)]
+        self.assertEqual(*said)
+        self.assertNotIn(page.HELPER, said[0])
+
+    def test_the_page_of_a_pair_alone(self):
+        """A device on which nothing but the pair ran still has its section."""
+        results = test_history_page.Results(os.path.join(self.dir, "alone"))
+        results.session("2026-12-20", [(arm, "v0.21.0", tps, 1000.0, {"task": TEXT, "cold": True, "speculativeDecoding": tps > 60, **({"drafter": {"guessedTokens": 9}} if tps > 60 else {})})
+                                       for arm, tps in (("litert-lm-gpu-drafter-off", 51.0), ("litert-lm-gpu-drafter-on", 80.0))], run="0001")
+        shown = page.render(news.compute(records.read(results.path)))
+        self.assertEqual(shown.count("<b>With and without a helper model.</b>"), 1)
+        self.assertIn("80.0", shown)
+
+    def test_a_lowered_cpu_clock_is_judged_as_on_the_plain_row(self):
+        """The model runs on the GPU in both halves of a pair: a fall of the CPU's clock leaves their runs in."""
+        for arm in ("litert-lm-gpu", "litert-lm-gpu-drafter-off", "litert-lm-gpu-drafter-on"):
+            cell = {"arm": arm, "status": "measured", "cpu_capped_counted": "2/3", "cpu_capped_counted_max_drop": 30.0, "platform": "android", "task": "short-chat"}
+            self.assertIn("accelerator arm", render_dashboard.cap_mark(cell))
+            self.assertFalse(render_dashboard._is_deep_cpu_cap_counted(cell))
+            self.assertIn("1 with runs cpu-capped on an accelerator arm", render_dashboard.cap_marked_text([cell]))
+            self.assertIn("another processor", standings.cap_text({"arm": arm, "capped": (2, 30.0, False), "rows": [1, 2, 3],
+                                                                           "runs": [{"capped": True}, {"capped": True}, {"capped": False}]}))
+            folder = os.path.join(self.dir, arm, "app-path-android")
+            os.makedirs(folder)
+            record = self.results.record(arm, "v0.21.0", 50.0, 1000.0, "2026-12-20T10:00:00Z", protocolFlags=["cpu-capped"])
+            with open(os.path.join(folder, "0.json"), "w", encoding="utf-8") as fh:
+                json.dump(record, fh)
+            row, = longctx_ab_report.load(os.path.dirname(folder), record["task"])
+            self.assertEqual((row["decode"], row["flags"]), (50.0, ["◇cpu-capped"]))
+        cpu = {"arm": "litert-lm-cpu", "status": "measured", "cpu_capped_counted": "2/3", "cpu_capped_counted_max_drop": 30.0, "platform": "android", "task": "short-chat"}
+        self.assertNotIn("accelerator arm", render_dashboard.cap_mark(cpu))
 
 
 if __name__ == "__main__":

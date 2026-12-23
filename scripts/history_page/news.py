@@ -30,7 +30,7 @@ from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
 from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
-from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, loads_apart, mark_newest, order, order_of, why_empty
+from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, order, order_of, why_empty
 from words import limit_of, number, shorter, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
@@ -43,7 +43,7 @@ def compute(folder, subject=None, next_session="", run=()):
     lines, last, first_day, last_day = judged_lines(folder, run)
     mark_newest(lines, last)
     tables = build_rows(lines, last, subject)
-    return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
+    return {"folder": folder, "lines": lines, "tables": tables, "pairs": build_pairs(lines, last, subject), "last": last, "first_day": first_day, "last_day": last_day,
             "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
             "failed_runs": failed_runs(folder, lines, last, subject),
             "subject": subject, "next_session": next_session}

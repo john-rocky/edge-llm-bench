@@ -71,6 +71,9 @@ def render(data, extra=""):
     for (_, device, processor, task), rows in data["tables"].items():
         for count, row in enumerate(rows, 1):
             row["id"] = slug(device, processor, task, count)   # the anchor of its commands and records
+    for (_, device, processor, task), rows in data["pairs"].items():
+        for count, row in enumerate(rows, 1):
+            row["id"] = slug(device, processor, task, "helper", count)
     body = [top(data)]
     if data["lines"]:
         body += [stand(data), changed(data)]
@@ -104,7 +107,7 @@ def ran(data, line):
 def devices_of(data):
     """The devices of the page, the ones of the last run first."""
     found = {}
-    for (platform, device, _, _), rows in data["tables"].items():
+    for (platform, device, _, _), rows in (*data["tables"].items(), *data["pairs"].items()):
         fresh = any(ran(data, line) for row in rows for line in row["cells"].values())
         found[(platform, device)] = found.get((platform, device), False) or fresh
     return sorted(found, key=lambda k: (not found[k], device_words(data, k[1])))
@@ -790,9 +793,14 @@ def standing_words(g):
 
 # ---------------------------------------------------------------- one device
 
+HELPER = ("The same model twice in one session: alone, and with a small helper model that guesses the next words, which the large one checks. Both runs "
+          "take the likeliest word each time, which the other numbers on this page need not do, so these numbers are not ranked with them.")
+
+
 def device_section(data, platform, device):
     tables = {(processor, task): rows for (p, d, processor, task), rows in data["tables"].items() if (p, d) == (platform, device)}
-    points = [p for rows in tables.values() for row in rows for line in row["cells"].values() for p in line["points"]]
+    pairs = {(processor, task): rows for (p, d, processor, task), rows in data["pairs"].items() if (p, d) == (platform, device)}
+    points = [p for rows in (*tables.values(), *pairs.values()) for row in rows for line in row["cells"].values() for p in line["points"]]
     fresh = [p for p in points if p["sitting"] in data["last"]]
     newest = max(points, key=lambda p: p["time"])
     systems = sorted({system_name(platform, o) for p in (fresh or [newest]) for o in p["os"]})
@@ -804,16 +812,16 @@ def device_section(data, platform, device):
         note += (" A phone in a test lab, not the phone of the same name elsewhere on this page"
                  + (f"; the last run used {len(units)} units of it." if len(units) > 1 else "."))
     out = [f'<section id="{slug(device)}">', f"<h2>{esc(device_words(data, device))}</h2>", f'<p class="soft">{esc(note)}</p>']
-    for processor in sorted({p for p, _ in tables}, key=processor_order):
+    for processor in sorted({p for p, _ in (*tables, *pairs)}, key=processor_order):
         out.append(f"<h3>{esc(device_name(device, data['folder'].sessions.values())[0])}, {esc(processor)}</h3>")
         wrong = [re.sub("`([^`]*)`", r"<code>\1</code>", esc(line))
                  for at, line in zip(KNOWN_WRONG_AT, KNOWN_WRONG) if at == (device, processor)]
         out += [f'<p class="soft">{esc(KNOWN_WRONG_HEAD)} {line}</p>' for line in wrong]
-        tasks = sorted((t for p, t in tables if p == processor),
+        tasks = sorted({t for p, t in (*tables, *pairs) if p == processor},
                        key=lambda t: (S.TASK_ORDER.index(t) if t in S.TASK_ORDER else len(S.TASK_ORDER), t))
         for count, task in enumerate(tasks):
-            rows = tables[(processor, task)]
-            heading, task_note = task_words(task, rows)
+            rows, helped = tables.get((processor, task), []), pairs.get((processor, task), [])
+            heading, task_note = task_words(task, rows or helped)
             live = [r for r in rows if not stale(r, data)]
             old = [r for r in rows if stale(r, data)]
             content = f'<p class="soft">{esc(task_note)}</p>' if task_note else ""
@@ -822,10 +830,12 @@ def device_section(data, platform, device):
                 content += (f"<details><summary>{plural(len(old), 'model')} last measured more than {STALE_WEEKS} weeks before the last run"
                             f"</summary>{task_block(data, old)}</details>")
             anchor = task_anchor(device, processor, task)
+            if helped:
+                content += f"<p><b>With and without a helper model.</b> {HELPER}</p>{task_block(data, helped)}"
             if count == 0:
                 out.append(f'<h4 id="{anchor}">{esc(heading)}</h4>{content}')
             else:
-                out.append(f'<details class="task" id="{anchor}"><summary>{esc(heading)}: {plural(len(rows), "model")}</summary>{content}</details>')
+                out.append(f'<details class="task" id="{anchor}"><summary>{esc(heading)}: {plural(len(rows or helped), "model")}</summary>{content}</details>')
     out.append("</section>")
     return "\n".join(out)
 

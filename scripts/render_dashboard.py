@@ -73,7 +73,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
+                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
@@ -472,7 +472,7 @@ def _free_at_the_start(c):
 
 def _is_deep_cpu_cap_counted(c):
     """True when a CPU arm pooled runs capped >CPU_CAP_MAX_DROP_PCT via --include-cpu-capped."""
-    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS or _long_input_exception(c) or _free_at_the_start(c):
+    if plain_arm((c.get("arm") or "").split(" ")[0]) in CPU_CAP_EXEMPT_ARMS or _long_input_exception(c) or _free_at_the_start(c):
         return False
     drop = c.get("cpu_capped_counted_max_drop")
     return (drop is not None and drop > CPU_CAP_MAX_DROP_PCT) or (
@@ -495,7 +495,7 @@ def cap_mark(c):
     if c.get("ceiling_fell"):
         drop = c.get("cpu_capped_counted_max_drop")
         return f"⚠ {c['ceiling_fell']}{'' if drop is None or c['ceiling_fell'] != CEILING_NOTE else f', max drop {drop:.1f} %'}, no order ({k} of {n} runs)"
-    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS:
+    if plain_arm((c.get("arm") or "").split(" ")[0]) in CPU_CAP_EXEMPT_ARMS:
         drop = c.get("cpu_capped_counted_max_drop")
         drop = "not recorded" if drop is None else f"{drop:.1f} %"
         return f"◇ cpu-capped, counted (accelerator arm), max drop {drop} ({k} of {n} runs)"
@@ -545,9 +545,9 @@ def cap_marked_text(cells):
     """The coverage line's count of measured cells marked ◇ or ⚠ (cap_mark), CPU arms and
     accelerator arms apart."""
     marked = [c for c in cells if c["status"] == "measured" and cap_mark(c)]
-    accel = sum(1 for c in marked if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS)
+    accel = sum(1 for c in marked if plain_arm((c.get("arm") or "").split(" ")[0]) in CPU_CAP_EXEMPT_ARMS)
     long_input = sum(1 for c in marked if _long_input_exception(c)
-                     and (c.get("arm") or "").split(" ")[0] not in CPU_CAP_EXEMPT_ARMS)
+                     and plain_arm((c.get("arm") or "").split(" ")[0]) not in CPU_CAP_EXEMPT_ARMS)
     fell = sum(1 for c in marked if c.get("ceiling_fell"))
     deep_cpu = sum(1 for c in marked if _is_deep_cpu_cap_counted(c) and not c.get("ceiling_fell"))
     free = sum(1 for c in marked if "free at the start" in cap_mark(c))
