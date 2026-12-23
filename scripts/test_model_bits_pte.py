@@ -320,10 +320,12 @@ class ClosedCount(unittest.TestCase):
             self.assertEqual(run(folder), f"{folder}: not read: KeyError: 'F8_E4M3'\n")
             (folder / "tiny.pte").write_bytes(b"")
             self.assertEqual(run(folder / "tiny.pte"), f"{folder / 'tiny.pte'}: not read: {mb.NO_RECIPE}\n")
-        for error, text in ((urllib.error.HTTPError("url", 401, "Unauthorized", None, None), "HTTPError: HTTP Error 401: Unauthorized"),
-                            (ConnectionError("reset"), "ConnectionError: reset")):
-            with self.subTest(error=text), patch.object(mb, "open_hub", side_effect=error):
-                self.assertEqual(run("org/gone"), f"org/gone: not read: {text}\n")
+        for error, text, tries in ((urllib.error.HTTPError("url", 401, "Unauthorized", None, None),
+                                    "HTTPError: HTTP Error 401: Unauthorized", 1), (ConnectionError("reset"), "ConnectionError: reset", 4)):
+            with self.subTest(error=text), patch.object(mb, "open_hub", side_effect=error) as asked, patch.object(mb.time, "sleep"):
+                *told, last = run("org/gone").splitlines()
+                self.assertEqual((last, asked.call_count), (f"org/gone: not read: {text}", tries))
+                self.assertEqual(len(told), tries if tries > 1 else 0)
 
 
 class Bytes(unittest.TestCase):

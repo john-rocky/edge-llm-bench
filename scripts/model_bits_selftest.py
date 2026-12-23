@@ -1,5 +1,14 @@
-"""Selftest of model_bits.py: the decoder stored without its graph (Gemma 4's *-gpu.litertlm)."""
+"""Selftest of model_bits.py: the decoder stored without its graph (Gemma 4's *-gpu.litertlm), and a Hub that does not answer."""
+import contextlib
+import http.server
+import io
+import json
+import threading
+import time
+import types
 import unittest
+import urllib.error
+import warnings
 from unittest import mock
 
 import model_bits as mb
@@ -172,6 +181,214 @@ class SharedTables(unittest.TestCase):
     def test_one_table_read_at_two_widths_is_refused(self):
         with self.assertRaisesRegex(ValueError, "different weights"):
             self.read([self.body(), ("table", self.VOCAB * 2, 4, self.LOOKUP, "tflite_weights:tf_lite_embedder", 0)], [self.table()])
+
+
+class StandIn(http.server.ThreadingHTTPServer):
+    """The Hub and its storage host on this machine. `answer(call, path, span)` serves a request; `asked` holds all of them."""
+    daemon_threads = True
+    request_queue_size = 64
+    data = bytes(range(256)) * 512 * 40  # 40 blocks
+
+    def __init__(self, answer):
+        super().__init__(("127.0.0.1", 0), Call)
+        self.answer, self.asked, self.over = answer, [], threading.Event()
+
+
+class Call(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        span = tuple(map(int, self.headers["Range"][6:].split("-"))) if self.headers["Range"] else None
+        self.server.asked.append((self.path, span))
+        self.server.answer(self, self.path, span)
+
+    def send(self, code, data=b"", pause=None, **headers):
+        self.send_response(code)
+        for name, value in {**headers, "Content-Length": len(data)}.items():
+            self.send_header(name.replace("_", "-"), str(value))
+        self.end_headers()
+        for i in range(0, len(data), 1 << 16):
+            if pause:
+                time.sleep(pause)
+            self.wfile.write(data[i:i + (1 << 16)])
+
+    def part(self, span, **how):
+        self.send(206, self.server.data[span[0]:span[1] + 1], **how)
+
+    def hang(self):
+        self.server.over.wait(30)
+        self.close_connection = True
+
+
+class HubTrouble(unittest.TestCase):
+    def setUp(self):
+        quiet = warnings.catch_warnings()
+        quiet.__enter__()
+        self.addCleanup(quiet.__exit__, None, None, None)
+        warnings.simplefilter("ignore", ResourceWarning)  # urllib leaves the socket of a call that failed to Python
+
+    def hub(self, answer, wait=mb.WAIT):
+        server = StandIn(answer)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.over.set)
+        self.pauses = []
+        clock = types.SimpleNamespace(monotonic=time.monotonic, sleep=self.pauses.append)
+        for name, value in (("HUB", f"http://127.0.0.1:{server.server_port}"), ("WAIT", wait), ("time", clock)):
+            patched = mock.patch.object(mb, name, value)
+            patched.start()
+            self.addCleanup(patched.stop)
+        return server
+
+    def said(self, ask, error=None):
+        """(what ask() gave or raised, the lines it told)"""
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            if error is None:
+                out = ask()
+            else:
+                with self.assertRaises(error) as caught:
+                    ask()
+                out = caught.exception
+        return out, err.getvalue().splitlines()
+
+    def file(self):
+        return mb.HubFile("org/repo", "a.gguf", "main", len(StandIn.data))
+
+    def told(self, lines, what, end):
+        self.assertEqual(lines[:-1], [f"Hugging Face {what}, try {n} of 4" for n in (2, 3, 4)])
+        self.assertRegex(lines[-1], rf"^Hugging Face {what}: 4 tries failed\. {end}.*, then run the same command again\.$")
+
+    def test_a_silent_hub_is_told_from_the_second_try_on(self):
+        first, whole = mb.WAIT, mb.TRIES * mb.WAIT
+        server = self.hub(lambda call, path, span: call.hang(), wait=0.25)
+        _, lines = self.said(lambda: mb.hub_json("models/org/name"), OSError)
+        self.told(lines, "does not answer", "Check the network")
+        self.assertEqual(len(server.asked), 4)
+        self.assertLessEqual(first, 65)  # the first line
+        self.assertLess(whole + sum(self.pauses), 300)  # the end
+
+    def test_a_silent_storage_host_is_told_once_for_all_ranges(self):
+        def answer(call, path, span):
+            if path.startswith("/org/"):
+                call.send(302, Location="/store" + path)
+            elif span == (0, 0):
+                call.part(span)
+            else:
+                call.hang()
+        server = self.hub(answer, wait=0.25)
+        error, lines = self.said(lambda: self.file().prefetch(range(0, len(server.data), 2 * mb.BLOCK)), ConnectionError)
+        self.told(lines, "does not answer", "Check the network")
+        self.assertIn("/org/repo/resolve/main/a.gguf: ", str(error))
+        # 20 ranges over 12 connections: those in line do not wait once more for a host that is silent
+        self.assertLessEqual(sum(span != (0, 0) for _, span in server.asked), 4 * 12)
+
+    def test_a_silent_hub_holds_up_no_thread_after_another(self):
+        server = self.hub(lambda call, path, span: call.hang(), wait=0.25)
+        _, lines = self.said(lambda: self.file().prefetch(range(0, len(server.data), 2 * mb.BLOCK)), ConnectionError)
+        self.told(lines, "does not answer", "Check the network")
+        self.assertEqual(len(server.asked), 4)
+
+    def test_the_code_of_an_overloaded_hub_is_named(self):
+        self.hub(lambda call, path, span: call.send(503))
+        for ask in (lambda: mb.hub_json("models/org/name"), lambda: mb.open_hub(f"{mb.HUB}/org/repo/resolve/main/LICENSE")):
+            error, lines = self.said(ask, urllib.error.HTTPError)
+            self.assertEqual(error.code, 503)
+            self.told(lines, "answers with HTTP 503", "Look at https://status")
+        _, lines = self.said(lambda: self.file().read(0, 8), ConnectionError)
+        self.told(lines, "answers with HTTP 503", "Look at https://status")
+
+    def test_a_rate_limit_is_named_and_waited_out(self):
+        limits = [{"Retry_After": 7}, {}]
+        self.hub(lambda call, path, span: call.send(429, **limits.pop(0)) if limits else call.send(200, b"[1]"))
+        out, lines = self.said(lambda: mb.hub_json("models"))
+        self.assertEqual((out, self.pauses), ([1], [7, 75]))
+        self.assertEqual(lines, [f"Hugging Face answers with HTTP 429, too many requests: waiting {s} s, then try {n} of 6"
+                                 for s, n in ((7, 2), (75, 3))])
+
+    def test_a_rate_limit_that_stays_ends_after_one_round(self):
+        server = self.hub(lambda call, path, span: call.send(429, Retry_After=1))
+        for ask, error in ((lambda: mb.hub_json("models"), urllib.error.HTTPError), (lambda: self.file().read(0, 8), ConnectionError)):
+            server.asked.clear()
+            _, lines = self.said(ask, error)
+            self.assertEqual((len(server.asked), len(lines)), (6, 6))
+            self.assertRegex(lines[-1], "still answers with HTTP 429.* Wait ten minutes, then run the same command again")
+
+    def test_a_closed_file_is_no_trouble_of_the_hub(self):
+        for code in (401, 403, 404):
+            server = self.hub(lambda call, path, span, code=code: call.send(code))
+            for ask in (lambda: mb.hub_json("models/org/name"), lambda: self.file().read(0, 8)):
+                server.asked.clear()
+                error, lines = self.said(ask, urllib.error.HTTPError)
+                self.assertEqual((error.code, lines, len(server.asked)), (code, [], 1))
+
+    def test_a_slow_line_gets_its_file(self):
+        server = self.hub(lambda call, path, span: call.part(span, pause=0.15), wait=1)
+        file, began, size = self.file(), time.monotonic(), 9 << 16
+        out, lines = self.said(lambda: file.read(0, size))
+        self.assertGreater(time.monotonic() - began, mb.WAIT)
+        self.assertEqual((out == server.data[:size], lines), (True, []))
+
+    def test_only_what_is_missing_is_asked_for_again(self):
+        seen = []
+
+        def answer(call, path, span):
+            bad = span[0] == 6 * mb.BLOCK and span not in seen
+            seen.append(span)
+            if bad:
+                call.send(500)
+            else:
+                call.part(span)
+        server = self.hub(answer)
+        file = self.file()
+        _, lines = self.said(lambda: file.prefetch(range(0, len(server.data), 2 * mb.BLOCK)))
+        self.assertEqual(lines, ["Hugging Face answers with HTTP 500, try 2 of 4"])
+        spans = [span for _, span in server.asked if span != (0, 0)]
+        self.assertEqual((len(spans), len(set(spans))), (21, 20))
+        self.assertEqual({b: data == server.data[b * mb.BLOCK:(b + 1) * mb.BLOCK] for b, data in file.blocks.items()},
+                         dict.fromkeys(range(0, 40, 2), True))
+
+    def test_an_answer_that_stops_half_way_is_asked_for_again(self):
+        def answer(call, path, span):
+            if len(server.asked) > 1:
+                return call.send(200, json.dumps({"id": "org/name"}).encode())
+            call.send_response(200)
+            call.send_header("Content-Length", "100")
+            call.end_headers()
+            call.wfile.write(b'{"id"')
+            call.close_connection = True
+        server = self.hub(answer)
+        self.assertEqual(self.said(lambda: mb.hub_json("models/org/name")),
+                         ({"id": "org/name"}, ["Hugging Face closed the connection, try 2 of 4"]))
+
+    def test_all_addresses_share_one_wait(self):
+        now = [0.0]
+
+        class Dead:
+            def __init__(self, *_):
+                pass
+
+            def settimeout(self, seconds):
+                self.wait = seconds
+
+            def connect(self, place):
+                now[0] += self.wait
+                raise TimeoutError("timed out")
+
+            def close(self):
+                pass
+
+        places = [(2, 1, 6, "", (f"192.0.2.{n}", 443)) for n in range(12)]
+        with mock.patch.object(mb.socket, "getaddrinfo", return_value=places), mock.patch.object(mb.socket, "socket", Dead), \
+                mock.patch.object(mb, "time", types.SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: None)), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            with self.assertRaises(OSError):
+                mb.hub_json("models/org/name")
+        self.assertEqual(err.getvalue().splitlines()[0], "Hugging Face does not answer, try 2 of 4")
+        self.assertLessEqual(now[0], 4 * mb.WAIT)
 
 
 if __name__ == "__main__":

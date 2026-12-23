@@ -26,11 +26,14 @@ import argparse
 import collections
 import concurrent.futures
 import contextlib
+import functools
 import hashlib
 import http.client
 import json
 import os
 import re
+import socket
+import ssl
 import struct
 import sys
 import threading
@@ -41,6 +44,9 @@ import urllib.request
 from pathlib import Path
 
 HUB = "https://huggingface.co"
+HUB_STATUS = "https://status.huggingface.co"
+TRIES = 4
+WAIT = 45  # seconds without a byte after which one try has failed; a slow line that goes on sending is never cut
 MIN_WEIGHTS = 65536
 BLOCK = 1 << 17
 NEAR = 4  # blocks
@@ -79,18 +85,127 @@ def local_files(paths):
             file.fh.close()
 
 
-def open_hub(url: str, headers: dict | None = None):
-    """urlopen on the Hub that waits out a rate limit (HTTP 429), so a limit never reads as a missing file."""
-    for attempt in range(6):
+SILENT = (TimeoutError, socket.timeout)  # one class since Python 3.10
+
+
+class Unserved(ConnectionError):
+    """The storage host answered a range request with something else than the range."""
+
+
+def tell(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def connect(address, timeout=WAIT, source=None):
+    """socket.create_connection with one waiting time for all addresses of a host together. The Hub has a dozen, and in
+    a network that drops the packets each of them would take the whole time."""
+    end, error = time.monotonic() + timeout, None
+    places = socket.getaddrinfo(*address, type=socket.SOCK_STREAM)
+    for left, (family, kind, proto, _, place) in zip(range(len(places), 0, -1), places):
+        conn = None
         try:
-            return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": AGENT, **(headers or {})}),
-                                          timeout=60)
+            conn = socket.socket(family, kind, proto)
+            conn.settimeout(max((end - time.monotonic()) / left, 1))
+            conn.connect(place)
+            conn.settimeout(timeout)
+            return conn
+        except OSError as e:
+            if not isinstance(error, SILENT):
+                error = e
+            if conn is not None:
+                conn.close()
+    raise error
+
+
+@functools.lru_cache(None)
+def certificates() -> ssl.SSLContext:
+    """The trusted certificates, read once: that takes longer than many an answer of the Hub."""
+    context = ssl.create_default_context()
+    context.set_alpn_protocols(["http/1.1"])
+    return context
+
+
+class Https(http.client.HTTPSConnection):
+    def __init__(self, host, **kwargs):
+        super().__init__(host, context=certificates(), **kwargs)
+        self._create_connection = connect
+
+
+class HttpsHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(Https, request)
+
+
+@functools.lru_cache(None)
+def opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(HttpsHandler)
+
+
+def ask(url: str, headers: dict | None = None):
+    """One request to the Hub. A rate limit (HTTP 429) is waited out, so a limit never reads as a missing file."""
+    for attempt in range(1, 7):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": AGENT, **(headers or {})})
+            return opener().open(request, timeout=WAIT)
         except urllib.error.HTTPError as e:
-            if e.code != 429 or attempt == 5:
+            if e.code != 429 or attempt == 6:
                 raise
             wait = e.headers.get("Retry-After", "")
-            time.sleep(min(int(wait), 320) if wait.isdigit() else 75)
+            wait = min(int(wait), 320) if wait.isdigit() else 75
+            tell(f"Hugging Face answers with HTTP 429, too many requests: waiting {wait} s, then try {attempt + 1} of 6")
+            time.sleep(wait)
     raise AssertionError("not reached")
+
+
+def lasting(e: Exception) -> bool:
+    """True for a failure that another try does not change: a file that is closed or gone, a certificate that is not trusted."""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code < 500 and e.code != 429
+    return any(isinstance(x, ssl.SSLCertVerificationError) for x in (e, getattr(e, "reason", None)))
+
+
+def trouble(e: Exception) -> str:
+    """What went wrong, as the rest of a sentence that begins with the Hub's name."""
+    if isinstance(e, urllib.error.HTTPError):
+        return f"answers with HTTP {e.code}"
+    if isinstance(e, Unserved):
+        return f"answers with {e}"
+    reason = getattr(e, "reason", None) or e
+    if isinstance(reason, SILENT):
+        return "does not answer"
+    if isinstance(reason, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, http.client.IncompleteRead)):
+        return "closed the connection"
+    return f"cannot be reached ({str(reason) or type(reason).__name__})"
+
+
+def patiently(once):
+    """once(), up to TRIES times while the Hub fails. Every failed try is told, so nobody waits before a silent screen; the
+    last failure is raised."""
+    for attempt in range(1, TRIES + 1):
+        try:
+            return once()
+        except (OSError, http.client.HTTPException) as e:
+            if lasting(e):
+                raise
+            if getattr(e, "code", None) == 429:  # ask() has waited already
+                tell("Hugging Face still answers with HTTP 429, too many requests from this network. Wait ten minutes, then run "
+                     "the same command again.")
+                raise
+            if attempt == TRIES:
+                look = "Look" if isinstance(e, (urllib.error.HTTPError, Unserved)) else "Check the network of this computer and look"
+                tell(f"Hugging Face {trouble(e)}: {TRIES} tries failed. {look} at {HUB_STATUS}, then run the same command again.")
+                if isinstance(e, OSError):
+                    raise
+                raise ConnectionError(f"{type(e).__name__}: {e}") from e
+            tell(f"Hugging Face {trouble(e)}, try {attempt + 1} of {TRIES}")
+            time.sleep(2 ** (attempt - 1))
+    raise AssertionError("not reached")
+
+
+def open_hub(url: str, headers: dict | None = None, patient: bool = True):
+    """The Hub's answer to one request: the one door to the Hub. `patient=False` is for a caller that counts the tries itself,
+    because it reads the answer within them."""
+    return patiently(lambda: ask(url, headers)) if patient else ask(url, headers)
 
 
 class HubFile:
@@ -105,39 +220,63 @@ class HubFile:
         self.blocks: dict[int, bytes] = {}
         self.target = None
         self.local = threading.local()  # one connection per thread
-        self.resolving = threading.Lock()
         self.last_span, self.span = (0, 0), 1
 
-    def _get(self, start: int, end: int) -> bytes:
-        error = ""
-        for attempt in range(4):
-            try:
-                with self.resolving:  # follow the Hub's redirect to the storage host once, not once per thread
-                    if self.target is None:
-                        with open_hub(self.url, {"Range": "bytes=0-0"}) as r:
-                            self.target = urllib.parse.urlsplit(r.url)
-                    target = self.target
-                if getattr(self.local, "conn", None) is None:
-                    self.local.conn = http.client.HTTPSConnection(target.netloc, timeout=60)
-                path = target.path + ("?" + target.query if target.query else "")
-                self.local.conn.request("GET", path, headers={"Range": f"bytes={start}-{end - 1}", "User-Agent": AGENT})
-                r = self.local.conn.getresponse()
-                if r.status == 206 or (r.status == 200 and start == 0 and end == self.size):
-                    data = r.read()
-                    if len(data) == end - start:
-                        return data
-                    error = f"{len(data)} bytes for a range of {end - start}"
-                else:
-                    error = f"HTTP {r.status}"
-            except urllib.error.HTTPError as e:
-                if e.code in (401, 403, 404):
-                    raise  # the file is closed or gone: not a fault of the network
-                error = repr(e)
-            except (OSError, http.client.HTTPException) as e:
-                error = repr(e)
-            self.target = self.local.conn = None  # a signed link can expire: resolve it again
-            time.sleep(2 ** attempt)
-        raise ConnectionError(f"{self.url}: {error}")  # never taken for an unreadable file
+    def _range(self, start: int, end: int) -> bytes:
+        """One try for one range, over the connection of this thread."""
+        try:
+            if getattr(self.local, "conn", None) is None:
+                kind = Https if self.target.scheme == "https" else http.client.HTTPConnection
+                self.local.conn = kind(self.target.netloc, timeout=WAIT)
+            path = self.target.path + ("?" + self.target.query if self.target.query else "")
+            self.local.conn.request("GET", path, headers={"Range": f"bytes={start}-{end - 1}", "User-Agent": AGENT})
+            r = self.local.conn.getresponse()
+            if r.status != 206 and not (r.status == 200 and start == 0 and end == self.size):
+                raise Unserved(f"HTTP {r.status}")
+            data = r.read()
+            if len(data) != end - start:
+                raise Unserved(f"{len(data)} bytes for a range of {end - start}")
+            return data
+        except (OSError, http.client.HTTPException):
+            self.local.conn.close()
+            self.local.conn = None
+            raise
+
+    def _get(self, spans: list[tuple[int, int]]) -> list[bytes]:
+        """The bytes of every (start, end), several at a time. A try asks only for the spans that have not come yet."""
+        got: dict[tuple[int, int], bytes] = {}
+
+        def once() -> None:
+            if self.target is None:  # follow the Hub's redirect to the storage host once, not once per thread
+                with open_hub(self.url, {"Range": "bytes=0-0"}, patient=False) as r:
+                    self.target = urllib.parse.urlsplit(r.url)
+            failed: list[Exception] = []
+
+            def one(span: tuple[int, int]) -> None:
+                if any(isinstance(e, SILENT) for e in failed):
+                    return  # the host is silent: the spans still in line would only wait as long again
+                try:
+                    got[span] = self._range(*span)
+                except (OSError, http.client.HTTPException) as e:
+                    failed.append(e)
+
+            left = [span for span in spans if span not in got]
+            if len(left) == 1:
+                one(left[0])
+            else:
+                with concurrent.futures.ThreadPoolExecutor(12) as pool:
+                    list(pool.map(one, left))
+            if failed:
+                self.target, self.local = None, threading.local()  # a signed link can expire: resolve it again
+                raise failed[0]
+
+        try:
+            patiently(once)
+        except OSError as e:
+            if isinstance(e, urllib.error.HTTPError) and lasting(e):
+                raise  # the file is closed or gone: not a fault of the network
+            raise ConnectionError(f"{self.url}: {e}") from e  # never taken for an unreadable file
+        return [got[span] for span in spans]
 
     def prefetch(self, positions) -> None:
         """Fetch the blocks that hold `positions`, several at a time."""
@@ -150,11 +289,10 @@ class HubFile:
                 runs.append([b, b])
         if len(runs) < 2:
             return
-        with concurrent.futures.ThreadPoolExecutor(12) as pool:
-            got = pool.map(lambda r: self._get(r[0] * BLOCK, min((r[1] + 1) * BLOCK, self.size)), runs)
-            for (first, last), data in zip(runs, got):
-                for b in range(first, last + 1):
-                    self.blocks[b] = data[(b - first) * BLOCK:(b - first + 1) * BLOCK]
+        got = self._get([(first * BLOCK, min((last + 1) * BLOCK, self.size)) for first, last in runs])
+        for (first, last), data in zip(runs, got):
+            for b in range(first, last + 1):
+                self.blocks[b] = data[(b - first) * BLOCK:(b - first + 1) * BLOCK]
 
     def read(self, pos: int, size: int) -> bytes:
         if size == 0:
@@ -172,7 +310,7 @@ class HubFile:
             else:
                 start = min(start, stop - self.span)
             start, stop = max(start, 0), min(stop, (self.size - 1) // BLOCK + 1)
-            data = self._get(start * BLOCK, min(stop * BLOCK, self.size))
+            data, = self._get([(start * BLOCK, min(stop * BLOCK, self.size))])
             for b in range(start, stop):
                 self.blocks[b] = data[(b - start) * BLOCK:(b - start + 1) * BLOCK]
             self.last_span = (start, stop)
@@ -180,18 +318,25 @@ class HubFile:
         return data[pos - first * BLOCK:pos - first * BLOCK + size]
 
 
+def hub_page(url: str) -> tuple:
+    """(the JSON of a Hub address, its Link header). An answer that stops half way is asked for again."""
+    def once() -> tuple:
+        with open_hub(url, patient=False) as r:
+            return json.load(r), r.headers.get("Link") or ""
+    return patiently(once)
+
+
 def hub_json(path: str):
-    with open_hub(f"{HUB}/api/{path}") as r:
-        return json.load(r)
+    return hub_page(f"{HUB}/api/{path}")[0]
 
 
 def hub_pages(path: str) -> list:
     """Every page of a Hub listing."""
     out, url = [], f"{HUB}/api/{path}"
     while url:
-        with open_hub(url) as r:
-            out += json.load(r)
-            m = re.search(r'<([^>]+)>;\s*rel="next"', r.headers.get("Link") or "")
+        page, link = hub_page(url)
+        out += page
+        m = re.search(r'<([^>]+)>;\s*rel="next"', link)
         url = m and m[1]
     return out
 
