@@ -24,9 +24,11 @@ sys.dont_write_bytecode = True
 
 import dashboard_plan
 import hold_eta
+import pin_bump
 import pin_watch
 from release_manifest import read_json, require, write_json
 from render_dashboard import arm_of
+import side_build_fetch
 from validate_cells import BESIDE_TAG, ENDURANCE_TASK, beside_builds, cell_key, parse_exclude_on, parse_line
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +41,8 @@ RUNTIMES = {
 }
 # The phones in the order the request names them; a week has seven nights, one a phone's own firing (hold_eta.PhoneWeek)
 PHONES = ("s26", "pixel11pro", "pixel8a")
+PINS = "android/engine-pins.json"
+NOTHING_TO_RUN = 11     # run's exit code when every newer release it found has no line to run and no pin to move
 WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
 # some minutes at the firing's time would lose the pinned lines of the run too.
@@ -126,7 +130,7 @@ def scan(root, index_source, upstream_path):
             if upstream_error:
                 raise ValueError(upstream_error)
             if upstream is None or runtime not in upstream:
-                rows[runtime] = {"status": "not read"}
+                rows[runtime] = {"status": "not read", "why": ((upstream or {}).get("not_read") or {}).get(runtime)}
                 continue
             arms = read_json(root / "environment.lock.json")["arms"]
             if runtime == "mlx-swift":
@@ -151,7 +155,7 @@ def print_scan(rows, as_json=False):
             print(f"{runtime}: error: {row['error']}", file=sys.stderr)
         elif not as_json:
             if row.get("status") == "not read":
-                print(f"{runtime}: not read")
+                print(f"{runtime}: not read" + (f": {row['why']}" if row["why"] else ""))
             else:
                 detail = "no newer release"
                 if row["new_version"]:
@@ -703,9 +707,71 @@ def prepare_move(args, scratch, folder, request, beside_commit):
     return move, None
 
 
+def release_of(request):
+    """What the --upstream file says of the runtime's release besides its version (scripts/release_watch.py --json)."""
+    return ((request["upstream"] or {}).get("releases") or {}).get(request["runtime"]) or {}
+
+
+def record_builds(args, scratch, folder, request, directory):
+    """Enter the release's own Android builds in the scratch checkout's android/engine-pins.json, checked, before its lines are
+    planned. It only adds: the entries that were there and android_pins stay, read back from the file. A build that cannot be
+    had raises (LiteRT-LM: once no line can run without it, prepare_request)."""
+    runtime, version = request["runtime"], request["version"]
+    path = scratch / PINS
+    if runtime not in ("litert-lm", "llama.cpp") or not path.exists():
+        return
+    data = path.read_bytes()
+    before = json.loads(data)
+    labels = (version,)
+    if runtime == "litert-lm":
+        # by the function that enters them when the pin moves
+        labels = (version, f"{version}-pregpu")
+        request["record_rc"], output = command_output([*bump_command(args, folder, request), "--beside"], scratch)
+        (folder / "pin-record.log").write_text(output, encoding="utf-8")
+        after = read_json(path)
+    else:
+        after = json.loads(data)
+        if version in after[runtime]:
+            request["android_build"] = f"entered in {PINS} before"
+        elif args.no_download:
+            request["android_build"] = "dry run: its archive was not downloaded"
+        else:
+            name = f"llama-{version}-bin-android-arm64.tar.gz"
+            sha256 = (release_of(request).get("archives") or {}).get(name, {}).get("sha256")
+            place = directory / "llama"
+            place.mkdir()
+            side_build_fetch.fetch_llama(place, version, sha256=sha256)
+            after[runtime][version] = read_json(place / "pins.json")[runtime][version]
+            shutil.rmtree(place)
+            request["android_build"] = f"{name}, fetched from the project's release page, " + (
+                f"SHA-256 {sha256} as GitHub states it" if sha256 else "its SHA-256 not compared: the upstream file does not name it")
+    # an entry that is there already holds the same files (pin_bump compares them): what it says of them stays as it is
+    after[runtime].update({label: before[runtime][label] for label in labels if label in before[runtime]})
+    added = after[runtime].keys() - before[runtime].keys()
+    rest = {**after, runtime: {label: entry for label, entry in after[runtime].items() if label not in added}}
+    require(added <= set(labels) and rest == before, f"{PINS}: more would change than the added builds of {runtime} {version}")
+    path.write_bytes(pin_bump.json_edit(after, data) if added else data)
+
+
+def nothing_to_run(runtime, platforms):
+    """Why no line runs a release beside the pin, in one line: how many lines each reason keeps out."""
+    lines = sum(stats["lines"] for stats in platforms.values())
+    if not lines:
+        return f"no weekly list has a line of {RUNTIMES[runtime]}"
+    kinds = defaultdict(int)
+    for stats in platforms.values():
+        for reason, count in stats["reasons"].items():
+            kinds[reason] += count
+    return f"0 of {lines} lines can run it beside the pin: " + "; ".join(
+        f"{count} {reason}" for reason, count in sorted(kinds.items(), key=lambda kind: -kind[1]))
+
+
 def summary(folder, request, destination):
     runtime, version, pinned = (request[key] for key in ("runtime", "version", "pinned"))
-    lines = [f"# {runtime} {version}", "", f"Found {version}, newer than the pinned {pinned}."]
+    name = release_of(request).get("release")
+    lines = [f"# {runtime} {version}", "", f"Found {version}{f' ({name})' if name else ''}, newer than the pinned {pinned}."]
+    if request.get("android_build"):
+        lines.append(f"Its Android build: {request['android_build']}.")
     if request["litert_platforms"]:
         lines.append("Release platforms: " + ", ".join(request["litert_platforms"]) + ".")
     beside = request["beside"]
@@ -760,6 +826,8 @@ def summary(folder, request, destination):
 
 
 def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory):
+    """Write the request into FOLDER -> None; or, when there is nothing to ask a person for (no line to run beside the pin and
+    no pin to move), why. A build that could not be had raises: no request then, and the next run tries again."""
     scratch = (directory / "checkout").resolve()
     git(root, "clone", "-q", "--shared", "--no-checkout", str(root), str(scratch))
     git(scratch, "checkout", "-q", "--detach", base)
@@ -770,11 +838,7 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
     if runtime == "litert-lm":
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
-    if runtime == "litert-lm":
-        # the release's Android builds, entered by the function that enters them when the pin moves
-        rc, output = command_output([*bump_command(args, folder, request), "--beside"], scratch)
-        (folder / "pin-record.log").write_text(output, encoding="utf-8")
-        request["record_rc"] = rc
+    record_builds(args, scratch, folder, request, directory)
     platforms, files, devices, twinned, phones = queue_twins(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
         read_json(args.lengths) if args.lengths else None)
@@ -783,6 +847,10 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
                   device_steps=device_steps(version, devices, twinned, phones))
     beside_commit = base
     if not files:
+        if request.get("record_rc"):
+            said = (folder / "pin-record.log").read_text(encoding="utf-8").strip().splitlines()
+            raise ValueError(f"its Android builds were not recorded: pin_bump exited {request['record_rc']}: "
+                             + (said[-1] if said else "nothing said"))
         git(scratch, "checkout", "-q", "--", ".")    # no line runs the builds that were recorded
     else:
         rc, output = command_output([sys.executable, "-B", "scripts/validate_cells.py", *files], scratch)
@@ -793,6 +861,8 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
                       sha256=save_patch(scratch, folder, "beside.patch", base, beside_commit))
     request.update(platforms=platforms, beside=beside)
     request["move"], move_commit = prepare_move(args, scratch, folder, request, beside_commit)
+    if not files and not move_commit:
+        return nothing_to_run(runtime, platforms)
     if args.no_checks:
         request["checks"] = dict(base="skipped", beside="skipped", move="skipped")
     else:
@@ -830,12 +900,13 @@ def head_files(root, base, directory):
 
 
 def run_requests(args, root, base, work, rows, index, upstream):
+    """-> how many newer releases got a request, have nothing to run, and failed. One that fails costs the others nothing."""
     candidates = {runtime: row for runtime, row in rows.items()
                   if row.get("new_version") and (not args.only or args.only == runtime)}
     if not candidates:
-        return 0
+        return 0, 0, 0
     out = outside(root, args.out)
-    written = 0
+    written = idle = failed = 0
     for runtime, row in candidates.items():
         destination = outside(root, out / f"{runtime}-{row['new_version']}")
         if destination.exists() and any(destination.iterdir()):
@@ -847,16 +918,26 @@ def run_requests(args, root, base, work, rows, index, upstream):
         try:
             with tempfile.TemporaryDirectory(prefix=".request-", dir=out) as staging:
                 folder = Path(staging).resolve()
-                prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory)
-                folder.rename(destination)
-            print(f"prepared: {destination}")
-            written += 1
+                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory)
+                if not nothing:
+                    folder.rename(destination)
+            if nothing:
+                print(f"nothing to run: {runtime} {row['new_version']}: no request: {nothing}")
+                idle += 1
+            else:
+                print(f"prepared: {destination}")
+                written += 1
+        except ERRORS as error:
+            sys.stdout.flush()      # in a file with both, this line stands after what was said before it
+            print(f"failed: {runtime} {row['new_version']}: no request, the next run tries again: "
+                  + " ".join(str(error).split()), file=sys.stderr)
+            failed += 1
         finally:
             if args.keep_work:
                 print(f"kept work: {directory}")
             else:
                 shutil.rmtree(directory)
-    return written
+    return written, idle, failed
 
 
 def verify_patches(folder, request):
@@ -1047,8 +1128,8 @@ def main(argv=None):
                                              args.index, args.upstream)
             print_scan(rows)
             errors = any("error" in row for row in rows.values())
-            written = run_requests(args, root, base, work, rows, index, upstream)
-            return 2 if errors else 10 if written else 0
+            written, idle, failed = run_requests(args, root, base, work, rows, index, upstream)
+            return 2 if errors or failed else 10 if written else NOTHING_TO_RUN if idle else 0
         if args.command == "checks":
             root = args.checkout.resolve()
             result = run_checks(root, (args.workflow or root / ".github/workflows/data-pipeline.yml").resolve(),

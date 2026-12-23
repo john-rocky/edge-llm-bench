@@ -56,13 +56,20 @@ def source(build, index=None):
     return None
 
 
-def llama(folder, build, tag, flavor):
-    """The release's Android asset by its fetch script, which writes a pin of what it unpacked: not into the registry."""
+def fetch_llama(folder, tag, flavor="", sha256=None):
+    """Unpack the Android asset of llama.cpp's release TAG below FOLDER with its fetch script, which writes a pin of what it
+    unpacked: into FOLDER's pins.json, not into the registry. `sha256`: the asset's, when the caller knows it."""
     done = subprocess.run(["bash", str(LLAMA_FETCH)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           errors="replace", timeout=FETCH_TIME_S,
-                          env=dict(os.environ, LLAMA_TAG=tag, LLAMA_FLAVOR=flavor, BENCH_BIN_ROOT=str(folder),
-                                   LLAMA_PINS_FILE=str(folder / "pins.json")))
-    require(done.returncode == 0, f"{LLAMA_FETCH.name} exit {done.returncode}: {done.stdout.strip()[-300:]}")
+                          env=dict(os.environ, LLAMA_TAG=tag, LLAMA_FLAVOR=flavor, LLAMA_SHA256=sha256 or "",
+                                   BENCH_BIN_ROOT=str(folder), LLAMA_PINS_FILE=str(folder / "pins.json")))
+    last = re.split(r"[\r\n]+", done.stdout.strip())[-1]      # what stopped it: curl draws its progress before that
+    require(done.returncode == 0, f"{LLAMA_FETCH.name} exit {done.returncode}: {last[:300]}")
+
+
+def llama(folder, build, tag, flavor):
+    """The Source.get of a llama.cpp build."""
+    fetch_llama(folder, tag, flavor)
     return folder / os.path.basename(build.local)
 
 

@@ -78,10 +78,10 @@ summary and `LEADERBOARD.md` as they are.
      rows that name its Snapdragon build. (Worked example 2026-10-19, b8999 -> b11721.) Upstream publishes two kinds
      of release: the b-builds (GitHub prereleases, several a day, with the binaries) and
      versioned releases with notes and no binaries (v0.7.0 on 2026-10-15 is the commit of
-     b11669; its one asset, `nightly-tag.txt`, says so). `./bench release-watch` reads the
-     newest b-build that carries the xcframework, android-arm64 and macos-arm64 assets
-     (`scripts/release_watch.py` `latest_with_assets`); `releases/latest` would name the
-     versioned one. Pin that b-build:
+     b11669; its one asset, `nightly-tag.txt`, says so). The bench follows the versioned
+     releases: `./bench release-watch` reads `releases/latest` and names the b-build tagged on
+     that commit, once its page has the xcframework, android-arm64 and macos-arm64 assets
+     (`scripts/release_watch.py` `llama_build`). Pin that b-build:
      - Registry: `environment.lock.json` `arms.llama.cpp` (tag, `since`, the artifacts and their
        sha256, the replaced pin under `previous`, which `scripts/session_check.py` reads for a
        sitting before `since`; a platform block `mac` / `ios` with its own `since` for each

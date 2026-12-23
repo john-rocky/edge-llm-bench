@@ -26,7 +26,7 @@
   ./bench bisect <alert id | cells file:line> [--good vX --bad vY] --route ddp:<id>|adb:<key> [--dry-run]
                   # which release, library or commit made a row slower: builds in turns on one phone, a draft for a
                   # person at the end (docs/engine-bisect-v1.md)
-  ./bench release-watch
+  ./bench release-watch [--json FILE]       # FILE: the newest versions, for version-trigger --upstream
   ./bench pin-watch [--index PATH_OR_URL] [--json]
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
@@ -376,7 +376,8 @@ def main():
     if forwarded[:1] == ["bisect"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "engine_bisect.py"), *forwarded[1:]])
 
-    sub.add_parser("release-watch", help="which engines have a newer release than this checkout uses")
+    rw = sub.add_parser("release-watch", help="which engines have a newer release than this checkout uses")
+    rw.add_argument("--json", metavar="FILE", help="write the newest versions into FILE, for version-trigger --upstream")
     sub.add_parser("pin-watch", help="do the published model files match the LiteRT-LM version of the weekly runs")
     if forwarded[:1] == ["pin-watch"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "pin_watch.py"), *forwarded[1:]])
@@ -494,7 +495,7 @@ def main():
             cmd += ["--runs", str(args.runs)]
         cmd += (["--dry-run"] if args.dry_run else []) + (["--no-commit"] if args.no_commit else [])
         return run(cmd)
-    return run([PY, os.path.join(ROOT, "scripts", "release_watch.py")])
+    return run([PY, os.path.join(ROOT, "scripts", "release_watch.py"), *(["--json", args.json] if args.json else [])])
 
 
 if __name__ == "__main__":

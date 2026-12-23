@@ -25,6 +25,8 @@
 # Env:
 #   LLAMA_TAG     release tag (default: b13368 — keep in lockstep with the Apple arm)
 #   LLAMA_FLAVOR  empty (the CPU-only asset) or snapdragon
+#   LLAMA_SHA256  the asset's SHA-256, when it is known (./bench release-watch --json): another file is not unpacked
+#   LLAMA_STALL_S a download that stands still this long is cut and tried again, three times (default: 60)
 #   BENCH_BIN_ROOT   where engine binaries live (default: <repo>/android/bin)
 #   LLAMA_PINS_FILE  the registry the pin is written to (default: <repo>/android/engine-pins.json);
 #                    e.g. another harness's BENCH_EXTRA_PINS registry, so a label that is not on
@@ -57,7 +59,11 @@ URL="https://github.com/ggml-org/llama.cpp/releases/download/$TAG/$TAR"
 mkdir -p "$OUT"
 if [[ ! -x "$TOOLS/llama-bench" ]]; then
   echo "== fetching $URL"
-  curl -fL --retry 3 -o "$OUT/$TAR" "$URL"
+  curl -fL --retry 3 --connect-timeout 30 --speed-limit 1000 --speed-time "${LLAMA_STALL_S:-60}" -o "$OUT/$TAR" "$URL"
+  if [[ -n "${LLAMA_SHA256:-}" ]] && ! echo "$LLAMA_SHA256  $OUT/$TAR" | shasum -a 256 -c - >/dev/null 2>&1; then
+    rm -f "${OUT:?}/${TAR:?}"
+    echo "ERROR: $TAR: its SHA-256 is not $LLAMA_SHA256" >&2; exit 1
+  fi
   tar -xzf "$OUT/$TAR" -C "$OUT" --strip-components=1
   rm -f "$OUT/$TAR"
 fi

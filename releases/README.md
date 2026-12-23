@@ -51,8 +51,9 @@ the checkout, creates patches in a scratch clone, and runs the data pipeline
 checks on the changed trees. It leaves the checkout and devices untouched.
 
 ```sh
-./bench version-trigger scan --index releases/index.json --upstream upstream.json
-./bench version-trigger run --index releases/index.json --out /tmp/version-requests
+./bench release-watch --json /tmp/upstream.json
+./bench version-trigger scan --index releases/index.json --upstream /tmp/upstream.json
+./bench version-trigger run --index releases/index.json --upstream /tmp/upstream.json --out /tmp/version-requests
 ./bench version-trigger checks /path/to/checkout
 ./bench version-trigger approve /tmp/version-requests/litert-lm-v0.21.0 --by NAME
 ./bench version-trigger apply /tmp/version-requests/litert-lm-v0.21.0 --checkout DIR --part beside
@@ -60,9 +61,22 @@ checks on the changed trees. It leaves the checkout and devices untouched.
 ```
 
 `--upstream` supplies optional version tags for llama.cpp, ExecuTorch, MLX Swift
-and MLX Swift LM. `--no-download` runs the pin writer in dry-run mode.
+and MLX Swift LM. `./bench release-watch --json FILE` writes that file from
+GitHub (it needs `gh`): each runtime's newest named release, and for llama.cpp
+the build `b<number>` on the commit of its named release `vX.Y.Z`, once that
+build's page has its archives. A runtime whose server did not answer is missing
+in the file and named under `not_read`, never kept from an earlier run; the
+command then exits `1`. `--no-download` runs the pin writer in dry-run mode and
+fetches no llama.cpp archive.
+
 Exit codes are `10` for a new candidate or prepared request, `0` for no work or
 success, `1` for failed standalone checks, and `2` for errors or refusals.
+`run` exits `11` when it found a newer release that has nothing to ask a person
+for: no line can run it beside the pin and there is no pin to move. No request
+is written then; one line, `nothing to run: ...`, counts the lines by the reason
+that keeps them out. A release whose builds could not be downloaded or checked
+gets no request either: one line, `failed: ...`, says why, the exit code is `2`,
+the other releases' requests are written, and the next run tries again.
 Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
 `move.patch` files, the release `index.json`, pin-bump log and report, and check
 logs as applicable. Applying either part requires a person's word in `WORD.json`.
@@ -85,6 +99,14 @@ comes from the phone's job logs in the checkout (`logs/dashboard-job/`); on a
 computer without them `--lengths` reads the output of
 `scripts/hold_eta.py history <phone> --json` for each phone. `move.patch` takes
 the lines out again.
+
+For llama.cpp, `run` downloads the release's own Android archive with
+`android/scripts/fetch_llama_android.sh`, compares its SHA-256 with the one
+GitHub states (from the `--upstream` file), and enters the build in
+`android/engine-pins.json`; the phones then get it and its lines the same way.
+Its pin still moves by hand. For both runtimes the registry only grows: the
+entries that were there and `android_pins` are read back and must be unchanged,
+else there is no request.
 
 ## Update it after a release
 

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Offline tests for version trigger requests and their approval gate."""
+"""Offline tests for version trigger requests and their approval gate, and for the finder's file they start from
+(scripts/release_watch.py --json): its GitHub is a made-up server on 127.0.0.1."""
 
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 import os
 from pathlib import Path
@@ -9,9 +12,13 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
+import time
 from unittest import mock
 
+import release_watch
 import version_trigger
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -184,6 +191,229 @@ def fixture(temp):
     return root, base
 
 
+class GitHub:
+    """github.com and api.github.com, made up: `files` {path: bytes}; `faults` {path: "short" (the answer stops halfway),
+    "stall" (it stops and the line stays open), "other" (another byte)}; `down`: every request fails; `asked`: what was."""
+
+    def __init__(self, temp):
+        self.files, self.faults, self.down, self.asked = {}, {}, False, []
+        page = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.partition("?")[0]
+                page.asked.append(path)
+                data, fault = page.files.get(path), page.faults.get(path)
+                if data is None or page.down:
+                    self.send_error(503 if page.down else 404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                if fault == "other":
+                    data = data[:-1] + bytes([data[-1] ^ 1])
+                self.wfile.write(data[:len(data) // 2] if fault in ("short", "stall") else data)
+                self.wfile.flush()
+                if fault == "stall":
+                    page.end.wait(30)
+                self.close_connection = True
+
+            def log_message(self, *_):
+                pass
+
+        self.end = threading.Event()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        here = f"http://127.0.0.1:{self.server.server_port}"
+        tools = temp / "github-bin"
+        # the programs the tools call, pointed at it: gh asks its api, curl and git find github.com there
+        for name, text in (("curl", f"""exec {shutil.which('curl')} "${{@/#https:\\/\\/github.com/{here}}}"\n"""),
+                           ("gh", f"""[ "$1" = api ] && exec {shutil.which('curl')} -fsS "{here}/api/$2"\nexit 1\n""")):
+            put(tools, name, "#!/bin/bash\n" + text).chmod(0o755)
+        self.env = dict(os.environ, PATH=f"{tools}{os.pathsep}{os.environ.get('PATH', '')}", GIT_CONFIG_COUNT="1",
+                        GIT_CONFIG_KEY_0=f"url.{here}/.insteadOf", GIT_CONFIG_VALUE_0="https://github.com/")
+
+    def api(self, path, answer):
+        self.files[f"/api/repos/{path}"] = json.dumps(answer).encode()
+
+    def llama(self, name, build, commit, assets=(*release_watch.LLAMA_ASSETS, "llama-{tag}-bin-ubuntu-x64.tar.gz",
+                                                 "llama-{tag}-bin-win-cpu-x64.zip"), sums=True):
+        """A named release of llama.cpp and the build on its commit, with its Android archive -> {file in it: bytes}."""
+        repo = "ggml-org/llama.cpp"
+        inside = {n: f"{build} {n}\n".encode() * 3000 for n in ("llama-bench", "llama-cli", "libggml-cpu-a.so", "README")}
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w:gz") as tar:
+            for file, data in inside.items():
+                member = tarfile.TarInfo(f"llama-{build}/{file}")
+                member.size, member.mode = len(data), 0o755
+                tar.addfile(member, io.BytesIO(data))
+        names = [n.format(tag=build) for n in assets]
+        for file in names:
+            data = out.getvalue() if "android" in file else file.encode()
+            self.files[f"/{repo}/releases/download/{build}/{file}"] = data
+        self.api(f"{repo}/releases/latest", {"tag_name": name, "published_at": "2026-12-16T10:52:54Z"})
+        self.api(f"{repo}/commits/{name}", {"sha": commit})
+        self.api(f"{repo}/releases/tags/{build}", {"tag_name": build, "assets": [
+            {"name": n, "state": "uploaded", "size": len(self.files[f"/{repo}/releases/download/{build}/{n}"]),
+             **({"digest": "sha256:" + hashlib.sha256(self.files[f"/{repo}/releases/download/{build}/{n}"]).hexdigest()}
+                if sums else {})} for n in names]})
+        return inside
+
+    def tags(self, *rows):
+        self.files["/ggml-org/llama.cpp/info/refs"] = "".join(f"{sha}\trefs/tags/{tag}\n" for tag, sha in rows).encode()
+
+
+def finder(temp, case):
+    """release_watch.py --json: what it writes, and what it leaves out when a server does not answer."""
+    hub, file = GitHub(temp), temp / "newest.json"
+    one, two = "1" * 40, "2" * 40
+
+    def find(expected=0, path=file):
+        return run([sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(path)], temp, expected, hub.env)
+
+    hub.llama("v1.3.0", "b300", one)
+    hub.tags(("b299", two), ("b300", one), ("b301", two), ("v1.3.0", one))
+    hub.api("pytorch/executorch/releases/latest", {"tag_name": "v1.6.0"})
+    hub.api("ml-explore/mlx-swift/releases/latest", {"tag_name": "0.33.1"})
+    hub.api("ml-explore/mlx-swift-lm/releases/latest", {"tag_name": "3.33.0"})
+    assert "llama.cpp: b300 (v1.3.0)" in find()
+    archives = {}
+    for n in ("llama-b300-xcframework.zip", "llama-b300-bin-android-arm64.tar.gz", "llama-b300-bin-macos-arm64.tar.gz",
+              "llama-b300-bin-ubuntu-x64.tar.gz", "llama-b300-bin-win-cpu-x64.zip"):
+        data = hub.files[f"/ggml-org/llama.cpp/releases/download/b300/{n}"]
+        archives[n] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    assert read(file) == {"releases": {"llama.cpp": {"release": "v1.3.0", "published_at": "2026-12-16T10:52:54Z", "archives": archives}},
+                          "llama.cpp": "b300", "executorch": "v1.6.0", "mlx-swift": "0.33.1", "mlx-swift-lm": "3.33.0", "not_read": {}}
+    case("the finder writes each runtime's newest named release; llama.cpp's is the build on the same commit, not the newest build")
+    hub.tags(("b299", two), ("0" * 3, one), ("b300", "3" * 40), ("b300^{}", one))
+    assert "llama.cpp: b300 (v1.3.0)" in find()
+    case("a build tag that is an object of its own is read by the commit it points to")
+
+    del hub.files["/api/repos/ml-explore/mlx-swift/releases/latest"]
+    hub.api("ml-explore/mlx-swift-lm/releases/latest", {"tag_name": "3.34.0"})
+    kept = temp / "newest-before.json"
+    os.link(file, kept)
+    before = kept.read_bytes()
+    said, found = find(expected=1), read(file)
+    assert "mlx-swift" not in found and found["mlx-swift-lm"] == "3.34.0" and "404" in found["not_read"]["mlx-swift"], found
+    assert "mlx-swift: not read: ml-explore/mlx-swift/releases/latest: gh exit" in said
+    case("a runtime whose server does not answer is missing and named, never with the version of an earlier run")
+    assert kept.read_bytes() == before and not list(temp.glob(".newest.json*"))
+    folder = temp / "a-folder.json"
+    folder.mkdir()
+    assert "not written" in find(expected=2, path=folder) and not list(temp.glob(".a-folder*"))
+    case("the file is written whole or stays as it was")
+    hub.down = True
+    find(expected=1)
+    assert read(file).keys() == {"releases", "not_read"} and set(read(file)["not_read"]) == set(release_watch.FOLLOWED)
+    hub.down = False
+    case("with no server at all the file names no version")
+
+    hub.tags(("b299", two), ("b301", two))
+    assert "llama.cpp: not read: v1.3.0 has no build on its commit yet" in find(expected=1) and "llama.cpp" not in read(file)
+    hub.tags(("b300", one))
+    hub.llama("v1.3.0", "b300", one, assets=release_watch.LLAMA_ASSETS[:1])
+    assert ("llama.cpp: not read: v1.3.0 is b300, whose release page lacks llama-b300-bin-android-arm64.tar.gz, "
+            "llama-b300-bin-macos-arm64.tar.gz") in find(expected=1) and "llama.cpp" not in read(file)
+    case("a named release of llama.cpp counts once its build is there with its archives")
+    hub.api("pytorch/executorch/releases/latest", {"tag_name": "nightly"})
+    hub.api("ml-explore/mlx-swift-lm/releases/latest", ["not a release"])
+    find(expected=1)
+    assert "'nightly', not a version" in read(file)["not_read"]["executorch"]
+    assert "names no release" in read(file)["not_read"]["mlx-swift-lm"]
+    case("a release that is not called by a version is named, not passed on")
+    slow = temp / "slow-bin"
+    put(slow, "gh", "#!/bin/bash\nexec sleep 20\n").chmod(0o755)
+    t0 = time.monotonic()
+    with mock.patch.object(release_watch, "ASK_S", 0.3), mock.patch.dict(
+            os.environ, PATH=f"{slow}{os.pathsep}{os.environ.get('PATH', '')}"):
+        assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 10
+    case("a server that says nothing is given up after a time")
+    root = temp / "repo"
+    result = run([sys.executable, "-B", str(TRIGGER), "scan", "--root", str(root), "--index", str(temp / "blocked.json"),
+                  "--upstream", str(file)], temp)
+    assert "executorch: not read: its newest release is called 'nightly'" in result
+    case("the trigger says why a runtime was not read")
+
+
+def llama_builds(temp, root, prepare, case):
+    """A new llama.cpp release: its Android build is fetched and entered before the lines are planned."""
+    hub = GitHub(temp)
+    new, file = temp / "llama-repo", temp / "llama-newest.json"
+    git(temp, "clone", "-q", str(root), str(new))
+    pins = read(new / "android/engine-pins.json")
+    pins["llama.cpp"] = {"b100": {"artifact": "llama-b100-bin-android-arm64.tar.gz", "llama_bench_sha256": "1" * 64,
+                                  "llama_cli_sha256": "2" * 64, "so_files": {"libggml-cpu-a.so": "3" * 64}}}
+    put(new, "android/engine-pins.json", pins)
+    commit(new, "llama.cpp b100 as its fetch script enters it")
+    before = (new / "android/engine-pins.json").read_bytes()
+    inside = hub.llama("v1.3.0", "b300", "1" * 40)
+    hub.tags(("b300", "1" * 40))
+    archive = "/ggml-org/llama.cpp/releases/download/b300/llama-b300-bin-android-arm64.tar.gz"
+    entry = {"artifact": "llama-b300-bin-android-arm64.tar.gz",
+             "llama_bench_sha256": hashlib.sha256(inside["llama-bench"]).hexdigest(),
+             "llama_cli_sha256": hashlib.sha256(inside["llama-cli"]).hexdigest(),
+             "so_files": {"libggml-cpu-a.so": hashlib.sha256(inside["libggml-cpu-a.so"]).hexdigest()}}
+
+    def find():
+        run([sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(file)], temp, 1, hub.env)
+
+    def road(name, expected, target=new, only=("--only", "llama.cpp"), source=temp / "blocked.json", env=hub.env, extra=()):
+        out = temp / name
+        said = prepare(output=out, source=source, target=target, expected=expected, env=env,
+                       extra=("--upstream", file, *only, *extra))
+        assert not list((temp / "work").iterdir()) and not list(out.glob(".request-*"))
+        return said, out / "llama.cpp-b300"
+
+    find()
+    _, folder = road("llama-new", 10)
+    req, patch = read(folder / "REQUEST.json"), (folder / "beside.patch").read_text()
+    assert req["beside"]["twins"] == 1 and "+" + LLAMA + " engine-build=b300 beside=b300" in patch
+    after = temp / "llama-applied"
+    git(temp, "clone", "-q", str(new), str(after))
+    git(after, "apply", "--index", str(folder / "beside.patch"))
+    text = (after / "android/engine-pins.json").read_text()
+    got = json.loads(text)
+    assert got["llama.cpp"].pop("b300") == entry and got == pins and text.endswith("}\n")
+    assert [ln for ln in patch.splitlines() if ln.startswith("-") and not ln.startswith("---")] in ([], ["-    }"]), patch
+    case("a new llama.cpp release gets its build entered and its lines queued by one run; every entry before it stays")
+    said = (folder / "SUMMARY.md").read_text()
+    assert "Found b300 (v1.3.0), newer than the pinned b100." in said
+    assert f"its android build: {entry['artifact']}, fetched from the project's release page, sha-256 " in said.lower()
+    assert hashlib.sha256(hub.files[archive]).hexdigest() in said
+    case("the request names the release and the archive its build comes from")
+    hub.asked.clear()
+    commit(after, "The lines are on main")
+    said, _ = road("llama-queued", version_trigger.NOTHING_TO_RUN, target=after)
+    assert archive not in hub.asked and said.strip().splitlines()[-1] == (
+        "nothing to run: llama.cpp b300: no request: 0 of 4 lines can run it beside the pin: 1 session anchor line; "
+        "1 already queued; 1 already a beside line; 1 runs a side build (b100-gpu)"), (said, hub.asked)
+    case("a build that is entered already is not fetched again")
+
+    for fault, words in (("other", "its SHA-256 is not"), ("short", "exit 18"), ("stall", "exit 28"), ("gone", "404")):
+        hub.faults = {archive: fault}
+        data = hub.files[archive]
+        if fault == "gone":
+            del hub.files[archive]
+        t0 = time.monotonic()
+        said, folder = road(f"llama-{fault}", 2, only=(), source=temp / "index.json", env=dict(hub.env, LLAMA_STALL_S="1"))
+        last = said.strip().splitlines()
+        failed = [ln for ln in last if ln.startswith("failed: ")]
+        assert len(failed) == 1 and failed[0].startswith(
+            "failed: llama.cpp b300: no request, the next run tries again: fetch_llama_android.sh exit"), said
+        assert words in failed[0] and not folder.exists() and time.monotonic() - t0 < 60, (fault, said)
+        assert read(folder.parent / "litert-lm-v0.21.0/REQUEST.json")["beside"]["twins"] == 3
+        hub.files[archive], hub.faults = data, {}
+        road(f"llama-{fault}", 10, only=())
+        assert read(folder / "REQUEST.json")["beside"]["twins"] == 1
+    case("a download that is damaged, cut, stuck or not there: no request, one line, LiteRT-LM's goes on, and the next run has it")
+    assert (new / "android/engine-pins.json").read_bytes() == before and git(new, "status", "--porcelain") == ""
+    said, folder = road("llama-dry", version_trigger.NOTHING_TO_RUN, extra=("--no-download",))
+    assert "1 no side build b300 in android/engine-pins.json" in said and not folder.exists()
+    case("a dry run downloads nothing and writes no request")
+
+
 def phone_weeks(temp, case):
     """Which phone runs which line beside, by the time its week has, and what the request says of it."""
     page, text, native, stress = ("matrices/page.cells", "matrices/dashboard-text-v1-android-t.cells",
@@ -286,7 +516,8 @@ import pin_bump
 assert '--from' in sys.argv and '--index' in sys.argv
 assert json.loads(Path(sys.argv[sys.argv.index('--index') + 1]).read_text())['schema'] == 1
 if '--dry-run' not in sys.argv:
-    pins = json.loads(Path({str(recorded)!r}).read_text())
+    pins = json.loads(Path('android/engine-pins.json').read_text())
+    pins['litert-lm'].update(json.loads(Path({str(recorded)!r}).read_text())['litert-lm'])
     if '--beside' not in sys.argv:
         pins['android_pins']['litert-lm'] = sys.argv[1]
     Path('android/engine-pins.json').write_text(json.dumps(pins, indent=2) + '\\n')
@@ -302,7 +533,15 @@ if '--dry-run' not in sys.argv and '--beside' not in sys.argv:
     Path('pin-bump-report.md').write_text('fake pin move report\\\\n')
 print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
 """)
-        failure = put(temp, "failed_bump.py", "raise SystemExit(2)\n")
+        failure = put(temp, "failed_bump.py", "print('a server that does not answer')\nraise SystemExit(2)\n")
+        # it says more of an entry that is there; it moves the phones' pin
+        wordy, greedy = (put(temp, f"{name}_bump.py", fake.read_text() + f"""
+if '--beside' in sys.argv:
+    pins = json.loads(Path('android/engine-pins.json').read_text())
+    {change}
+    Path('android/engine-pins.json').write_text(json.dumps(pins, indent=2) + '\\n')
+""") for name, change in (("wordy", "pins['litert-lm']['v0.21.0']['built'] = 'today'"),
+                          ("greedy", "pins['android_pins']['litert-lm'] = 'v0.21.0'")))
         out = temp / "requests"
 
         def trigger(*args, expected=0, env=None):
@@ -385,18 +624,33 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         assert read(target / "environment.lock.json")["arms"]["litert-lm"]["android"]["tag"] == "v0.21.0"
         case("patches preserve bytes and the move removes exactly the queued twins")
 
-        prepare(output=temp / "failure", bump=failure)
-        req = read(temp / "failure/litert-lm-v0.21.0/REQUEST.json")
-        assert req["move"]["reason"] == "pin_bump exited 2" and req["move"]["patch"] is None
-        assert req["beside"]["patch"] is None and req["platforms"]["android"]["reasons"][
-            "no side build v0.21.0 in android/engine-pins.json"] == 2
-        assert "were not recorded: pin_bump exited 2" in (temp / "failure/litert-lm-v0.21.0/SUMMARY.md").read_text()
-        case("failed pin bump still prepares a request")
-        prepare(output=temp / "dry", extra=("--no-download",))
-        req = read(temp / "dry/litert-lm-v0.21.0/REQUEST.json")
-        assert req["move"]["reason"] == "dry run: archives not downloaded" and req["move"]["patch"] is None
-        assert (temp / "dry/litert-lm-v0.21.0/pin-bump.log").read_text() == "fake bump --dry-run\n"
-        case("dry run keeps the log without a move patch")
+        said = prepare(output=temp / "failure", bump=failure, expected=2)
+        assert said.strip().splitlines()[-1] == (
+            "failed: litert-lm v0.21.0: no request, the next run tries again: its Android builds were not recorded: "
+            "pin_bump exited 2: a server that does not answer"), said
+        assert not any((temp / "failure").iterdir())
+        prepare(output=temp / "failure")
+        case("a release whose builds were not recorded gets no request, and the next run prepares it")
+        said = prepare(output=temp / "dry", extra=("--no-download",), expected=version_trigger.NOTHING_TO_RUN)
+        assert said.strip().splitlines()[-1].startswith(
+            "nothing to run: litert-lm v0.21.0: no request: 0 of 8 lines can run it beside the pin: 2 no side build v0.21.0 in "
+            "android/engine-pins.json; "), said
+        assert not any((temp / "dry").iterdir())
+        case("with no line to run and no pin to move there is no request: an exit code of its own and one line that says why")
+        entered = temp / "entered"
+        git(temp, "clone", "-q", str(root), str(entered))
+        put(entered, "android/engine-pins.json", engine_pins("v0.21.0"))
+        commit(entered, "The release's builds are entered already")
+        prepare(output=temp / "entered-requests", target=entered, bump=wordy)
+        changed = git(entered, "apply", "--numstat", str(temp / "entered-requests/litert-lm-v0.21.0/beside.patch"))
+        assert [row.split()[-1] for row in changed.splitlines()] == ["matrices/android.cells"], changed
+        prepare(output=temp / "entered-offline", target=entered, bump=failure)
+        req = read(temp / "entered-offline/litert-lm-v0.21.0/REQUEST.json")
+        assert req["beside"]["twins"] == 3 and req["record_rc"] == 2 and req["move"]["patch"] is None
+        case("a build that is entered already keeps its entry word for word, and its lines need no download")
+        said = prepare(output=temp / "greedy", bump=greedy, expected=2)
+        assert "more would change than the added builds of litert-lm v0.21.0" in said and not any((temp / "greedy").iterdir())
+        case("a preparation that changes a pin or another entry writes no request")
         dirty = temp / "dirty"
         git(temp, "clone", "-q", str(root), str(dirty))
         dirty_head = git(dirty, "rev-parse", "HEAD")
@@ -451,11 +705,9 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         git(temp, "clone", "-q", str(root), str(older))
         git(older, "rm", "-q", "ops/beside-pins.json")
         commit(older, "A checkout from before the beside registry")
-        prepare(output=temp / "older-requests", source=blocked, target=older,
-                extra=("--upstream", upstream, "--only", "executorch"))
-        req = read(temp / "older-requests/executorch-v1.6.0/REQUEST.json")
-        assert req["beside"]["twins"] == 0 and req["beside"]["patch"] is None
-        assert req["platforms"]["mac"]["reasons"] == {"no runners for v1.6.0 in ops/beside-pins.json": 4}
+        said = prepare(output=temp / "older-requests", source=blocked, target=older,
+                extra=("--upstream", upstream, "--only", "executorch"), expected=version_trigger.NOTHING_TO_RUN)
+        assert "0 of 4 lines can run it beside the pin: 4 no runners for v1.6.0 in ops/beside-pins.json\n" in said
         case("a checkout without ops/beside-pins.json queues no Mac twin")
 
         queued = temp / "queued"
@@ -489,11 +741,10 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         pins["llama.cpp"]["b201"] = dict(build("b200"), litert_lm_main_sha256="f" * 64)
         put(copied, "android/engine-pins.json", pins)
         commit(copied, "b201 registered with b200's libraries")
-        prepare(output=temp / "b201", source=blocked, target=copied,
-                extra=("--upstream", same_files, "--only", "llama.cpp"))
-        req = read(temp / "b201/llama.cpp-b201/REQUEST.json")
-        assert req["beside"]["twins"] == 0 and req["platforms"]["android"]["reasons"][
-            "side build b201 has the same files as b200: its records would not stamp b201"] == 1
+        nothing = version_trigger.NOTHING_TO_RUN
+        said = prepare(output=temp / "b201", source=blocked, target=copied, expected=nothing,
+                       extra=("--upstream", same_files, "--only", "llama.cpp"))
+        assert "1 side build b201 has the same files as b200: its records would not stamp b201" in said, said
         case("an Android side build with another build's libraries is not queued")
         partial = temp / "partial-build"
         git(temp, "clone", "-q", str(root), str(partial))
@@ -502,11 +753,9 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         pins["llama.cpp"]["b201"] = {"llama_bench_sha256": "1" * 64}
         put(partial, "android/engine-pins.json", pins)
         commit(partial, "b201 registered with one tool only")
-        prepare(output=temp / "partial", source=blocked, target=partial,
-                extra=("--upstream", same_files, "--only", "llama.cpp"))
-        req = read(temp / "partial/llama.cpp-b201/REQUEST.json")
-        assert req["beside"]["twins"] == 0 and req["platforms"]["android"]["reasons"][
-            "the b201 entry in android/engine-pins.json has no litert_lm_main_sha256, so_files"] == 1
+        said = prepare(output=temp / "partial", source=blocked, target=partial, expected=nothing,
+                       extra=("--upstream", same_files, "--only", "llama.cpp"))
+        assert "1 the b201 entry in android/engine-pins.json has no litert_lm_main_sha256, so_files" in said, said
         case("an Android side build missing a hash the pinned build records is not queued")
         b200 = build("b200")
         for label, change, reason in [
@@ -527,11 +776,9 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
             change(pins)
             put(registry, "android/engine-pins.json", pins)
             commit(registry, label)
-            prepare(output=temp / f"registry-{label}-requests", source=blocked, target=registry,
-                    extra=("--upstream", same_files, "--only", "llama.cpp"))
-            req = read(temp / f"registry-{label}-requests/llama.cpp-b201/REQUEST.json")
-            assert req["beside"]["twins"] == 0 and req["platforms"]["android"]["reasons"].get(reason) == 1, (
-                label, req["platforms"]["android"]["reasons"])
+            said = prepare(output=temp / f"registry-{label}-requests", source=blocked, target=registry, expected=nothing,
+                           extra=("--upstream", same_files, "--only", "llama.cpp"))
+            assert f"1 {reason}" in said, (label, said)
         case("no twin for a null hash, a build holding another's files, a build the phones already run, "
              "or a pin with no entry")
         unpinned = temp / "unpinned-runner"
@@ -540,21 +787,17 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         del lock["arms"]["executorch"]["mac"]
         put(unpinned, "environment.lock.json", lock)
         commit(unpinned, "No pinned Mac runner")
-        prepare(output=temp / "unpinned-requests", source=blocked, target=unpinned,
-                extra=("--upstream", upstream, "--only", "executorch"))
-        req = read(temp / "unpinned-requests/executorch-v1.6.0/REQUEST.json")
-        assert req["beside"]["twins"] == 0 and req["platforms"]["mac"]["reasons"][
-            "no pinned llama_main (xnnpack) runner in environment.lock.json to compare with"] == 2
+        said = prepare(output=temp / "unpinned-requests", source=blocked, target=unpinned, expected=nothing,
+                       extra=("--upstream", upstream, "--only", "executorch"))
+        assert "2 no pinned llama_main (xnnpack) runner in environment.lock.json to compare with" in said, said
         case("a Mac twin is not queued when the lock has no pinned runner to compare with")
         pinned_runner = temp / "pinned-runner"
         git(temp, "clone", "-q", str(root), str(pinned_runner))
         put(pinned_runner, "ops/beside-pins.json", {"executorch": {"v1.6.0": {"mac_llama_main_sha256": "e" * 64}}})
         commit(pinned_runner, "The beside runner is the pinned runner")
-        prepare(output=temp / "pinned-runner-requests", source=blocked, target=pinned_runner,
-                extra=("--upstream", upstream, "--only", "executorch"))
-        req = read(temp / "pinned-runner-requests/executorch-v1.6.0/REQUEST.json")
-        assert req["beside"]["twins"] == 0 and req["platforms"]["mac"]["reasons"][
-            "the mac_llama_main_sha256 registered for v1.6.0 is the pinned runner"] == 2
+        said = prepare(output=temp / "pinned-runner-requests", source=blocked, target=pinned_runner, expected=nothing,
+                       extra=("--upstream", upstream, "--only", "executorch"))
+        assert "2 the mac_llama_main_sha256 registered for v1.6.0 is the pinned runner" in said, said
         case("a Mac beside runner that is the pinned runner is not queued")
 
         log = temp / "checks.txt"
@@ -750,6 +993,8 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         commit(other, "Unrelated")
         assert "HEAD differs from the request's beside tree outside results/" in apply("move", expected=2, target=other)
         case("the move applies on the base or on the beside tree only")
+        finder(temp, case)
+        llama_builds(temp, root, prepare, case)
         phone_weeks(temp, case)
     print(f"OK {cases} cases")
 
