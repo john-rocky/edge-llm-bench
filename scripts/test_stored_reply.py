@@ -378,6 +378,12 @@ class Stored(unittest.TestCase):
         self.assertEqual(flags(outputSample=STUCK_LIST[:200]), ["reply-not-kept-whole"])
         self.assertEqual(flags(), ["reply-not-kept-whole"])
         self.assertEqual(flags(decodedText=STUCK_LIST, task="native-benchmark-1024x256"), [])
+        # an answer about an image and a transcript: empty or broken, and nothing else is asked of them
+        for reply, want in (("", ["reply-broken"]), ("<|endoftext|>" * 64, ["reply-broken"]), ("A cat is lying on a couch.", []), (STUCK_LIST, [])):
+            self.assertEqual(flags(response=reply, outputSample=reply[:200], task="vl-describe-catcouch-gen64"), want)
+        self.assertEqual(flags(outputSample="", task="asr-rtf-librispeech-82s"), ["reply-broken"])
+        self.assertEqual(flags(outputSample="Nor is Mister Quilter's manner less interesting than his matter.", task="asr-rtf-librispeech-82s"), [])
+        self.assertEqual(flags(task="asr-rtf-librispeech-82s"), [])
         # one sign and an empty message, from a beginning too: what is there shows it
         self.assertEqual(flags(outputSample="!" * 200), ["reply-broken"])
         self.assertEqual(flags(decodedText="!!!!"), ["reply-broken"])

@@ -301,6 +301,8 @@ class Table(unittest.TestCase):
                 ({"conditions": {"exitCode": 134}}, ["engine-exit-134"]),
                 ({"conditions": {"exitCode": 1, "protocolFlags": ["engine-exit-1"]}}, ["engine-exit-1"]),
                 ({"conditions": {"exitCode": 0, "launches": [{"exitCode": 0}, {"exitCode": 9}]}}, ["engine-exit-9"]),
+                ({"task": "vl-describe-catcouch-gen64", "metrics": {"exitCode": 13}}, ["engine-exit-13"]),
+                ({"task": "vl-describe-catcouch-gen64", "metrics": {"exitCode": 0}}, []),
                 ({"status": "failed"}, ["status-failed"]),
                 ({"status": "failed", "conditions": {"protocolFlags": ["timeout"]}}, ["timeout"]),
                 ({"status": "failed", "conditions": {"protocolFlags": ["cpu-capped"]}}, ["cpu-capped", "status-failed"]),

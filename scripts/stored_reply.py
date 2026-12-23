@@ -54,6 +54,7 @@ once_a_reply = functools.lru_cache(maxsize=4096)
 SCAN_MAX_BYTES = 20_000_000     # content scans skip larger files
 SAMPLE, KEPT = 200, 4000        # the characters outputSample keeps: most runners' cut, and the app's longest reply
 TASKS = ("short-chat", "long-context-")     # the tasks whose reply is one text to one question
+OTHER_TASKS = ("vl-", "asr-rtf-")       # an answer about an image, a transcript of speech: only an empty or broken one is looked for
 PROMPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts", "text")
 STOPPED, OVER, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-over-{}-of-{}", "reply-not-kept-whole"   # the run counts
 NEW_AT_THE_END = 0.12
@@ -279,11 +280,15 @@ def from_log(path, rec, read):
 def flags(path, rec, read=read_text):
     """The run flags a text task's record gets from its reply (the module's list), one reason at most, and its
     language. What is left of a cut reply can still show that it repeats itself, is broken or refuses, never that it does not.
-    One that refuses and went on to its token budget may have answered after that: whole replies of that kind do (2026-12-23)."""
-    if not str(rec.get("task") or "").startswith(TASKS):
+    One that refuses and went on to its token budget may have answered after that: whole replies of that kind do (2026-12-23).
+    A record of OTHER_TASKS gets BROKEN or nothing."""
+    task = str(rec.get("task") or "")
+    if not task.startswith(TASKS + OTHER_TASKS):
         return []
     _, reply, whole = stored(path, rec, read)
     known = reply is not None
+    if task.startswith(OTHER_TASKS):
+        return [BROKEN] if known and broken(reply) else []
     # the first one is the cause: a model that got no prompt answers anything
     reason = [flag for flag, hit in ((NO_PROMPT, lambda: no_prompt(rec)), (BROKEN, lambda: known and broken(reply)),
                                      (REPEATS, lambda: known and repeats(reply)), (BROKEN, lambda: whole and fragment(reply)),

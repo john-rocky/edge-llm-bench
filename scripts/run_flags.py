@@ -258,7 +258,8 @@ def flags_of(record):
     flags = [str(flag).partition(": ")[0].replace(",", ";") or "empty-flag" for flag in written]
     launches = conditions.get("launches") if isinstance(conditions.get("launches"), list) else []
     if not any(flag.startswith("engine-exit-") for flag in flags):
-        flags += [f"engine-exit-{code}" for code in (conditions.get("exitCode"), *(
+        # the runners of the image and speech tasks write the code among the metrics
+        flags += [f"engine-exit-{code}" for code in (conditions.get("exitCode"), metrics.get("exitCode"), *(
             launch.get("exitCode") for launch in launches if isinstance(launch, dict))) if code not in (None, 0)]
     # Windows: the logins between the launch's start and its end, from the PC's own OpenSSH log (windows/run_job.ps1
     # Get-SshAccepted). A record that could not read the log, or a PC without an SSH server, says nothing here

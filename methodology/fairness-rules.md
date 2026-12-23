@@ -272,7 +272,8 @@ that passed every timing check.
   chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. On the Mac and the iPhone the cell
   gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
 - **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
-  `scripts/stored_reply.py`, read when the summary is built and again when a sitting is checked).
+  `scripts/stored_reply.py`, read when the summary is built and again when a sitting is checked). For an answer about an image
+  and a transcript of speech, only the second row is checked.
 
   | The reply | Flag | What the tables show |
   |---|---|---|
@@ -478,7 +479,8 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   device, a reply that fails the text check) or **tells something** about a run that counts
   (`cpu-capped`, `cpu-capped-at-start`, `end-state-unavailable`; for the caps §13 decides).
 - Runners that write no flag say it in another field, and the table reads that as a flag too:
-  `conditions.exitCode` (`engine-exit-<n>`), the apps' `metrics.stopReason` other than `stop` and
+  `conditions.exitCode`, or `metrics.exitCode` in the image and speech tasks (`engine-exit-<n>`), the apps'
+  `metrics.stopReason` other than `stop` and
   `length` (`stop-<reason>`), a record's `status` (`status-failed`), an endurance session's
   `status` (`endurance-<status>`), and token counts other than a `native-benchmark-<P>x<D>` task
   names (`prompt-token-count-mismatch`, `decode-token-count-mismatch`).
