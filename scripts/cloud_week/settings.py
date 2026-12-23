@@ -134,6 +134,7 @@ def load(path, dry_run=False, env=os.environ):
     labels = [e["label"] for e in s["engines"]]
     need(len(set(labels)) == len(labels), "engines", f"two builds are called {next((x for x in labels if labels.count(x) > 1), '')}: the page has one "
          "column for a label, so give each its own")
+    need(len({e["sha256"] for e in s["engines"]}) == len(labels), "engines", "two builds have the same archive: one of them is enough")
     s["cloud"] = any(in_cloud(d) for d in s["devices"])
     if s["cloud"]:
         need(re.fullmatch(r"([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]", str(s["project"])), "project",

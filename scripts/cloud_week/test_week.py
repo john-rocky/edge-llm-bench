@@ -1237,7 +1237,9 @@ class WeekTest(unittest.TestCase):
         for more, words in (({"bukket": "gs://x"}, "unknown setting bukket"), ({"devices": []}, "devices"), ({"project": ""}, "project"),
                             ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines"),
                             ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": digit * 64} for digit in "ab"]},
-                             "engines: two builds are called head")):
+                             "engines: two builds are called head"),
+                            ({"engines": [{"label": label, "archive": "gs://x/y", "sha256": "a" * 64} for label in ("head", "again")]},
+                             "engines: two builds have the same archive")):
             self.settings(**more)
             self.assertIn(words, self.week(code=2))
         with mock.patch.object(settings, "HERE", "/nowhere"), self.assertRaisesRegex(SystemExit, "cannot measure on m1q-36"):
