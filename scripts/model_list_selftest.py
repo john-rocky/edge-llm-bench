@@ -639,6 +639,14 @@ def schedule_cases(d: dict, outputs: dict) -> None:
     """The parts of the Android table in the phones' weeks: write keeps the schedule in step with the list."""
     source = ml.SCHEDULE.read_text()
     eq(ml.schedule_with_parts(source, outputs), source, "the same parts leave every byte of the schedule")
+    with tempfile.TemporaryDirectory() as t:
+        here = {Path(t) / p.relative_to(ml.ROOT): text for p, text in outputs.items()}
+        for path, text in here.items():
+            path.parent.mkdir(exist_ok=True)
+            row = next(x for x in ml.row_lines(text) if " anchor=1" not in x and " beside=" not in x)
+            path.write_text(text.replace(f"{row}\n", f"{row}\n{row} beside=v99.0.0\n", 1))
+        with patch.object(ml, "ROOT", Path(t)):
+            eq(ml.schedule_with_parts(source, here), source, "nor do the lines of a newer release in every part change one")
     more = copy.deepcopy(d)
     old = next(m for m in more["models"] if m["id"] == "lfm3-1.7b")
     for n in range(8):

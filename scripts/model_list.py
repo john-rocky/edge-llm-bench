@@ -1673,6 +1673,11 @@ def row_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line and line[0] != "#"]
 
 
+def pinned_lines(text: str) -> list[str]:
+    """The rows of a list without the lines that run a newer release beside a pinned one: those come and go with the release."""
+    return [x for x in row_lines(text) if not BESIDE.search(x)]
+
+
 def part_hours(rows: list[str], key: str) -> float:
     """What the rows take on a phone: each launch at its length in that phone's logs (PHONE_WEEK); one with none at the
     phone's typical one, and its cooldown over the usual 120 s; a llama-bench row is two launches a run."""
@@ -1698,8 +1703,8 @@ def part_hours(rows: list[str], key: str) -> float:
 
 def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
     """The schedule with every part of the Android table in the weeks of the phones that run it in parts, but for a part without
-    a row for the phone (has_row). The entry of a part whose rows stay as they are keeps its hours; a new or changed one gets them
-    from part_hours."""
+    a row for the phone (has_row). The entry of a part whose rows stay as they are keeps its hours, also while a
+    newer release has lines in it; a new or changed one gets them from part_hours."""
     names = [p.relative_to(ROOT).as_posix() for p in cuts]
     for key, dev in json.loads(text)["devices"].items():
         entries = dev.get("extra_cells") or []
@@ -1712,8 +1717,8 @@ def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
         for n, (path, name) in enumerate(zip(cuts, names), 1):
             if not has_row(cuts[path], key):
                 continue
-            entry, rows = dict(old.get(name) or entries[at[-1]]), row_lines(cuts[path])
-            if name not in old or not path.exists() or row_lines(path.read_text()) != rows:
+            entry, rows = dict(old.get(name) or entries[at[-1]]), pinned_lines(cuts[path])
+            if name not in old or not path.exists() or pinned_lines(path.read_text()) != rows:
                 hours = math.ceil(part_hours(rows, key) * 10 - 1e-9) / 10
                 entry.update(cells=name, tag=f"tracked{n}", expected_hours=hours, timeout_hours=math.ceil(1.5 * hours + 0.5))
             if "_doc" in entry:
