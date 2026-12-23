@@ -135,6 +135,12 @@ def limit_of(why):
     return f"over the limit of {found[1]} {'GB of files' if found[2] == 'GB' else 'hours'} a week" if found else ""
 
 
+def who(c):
+    """The runtime of a change, with its version where two model files are compared on a release that is not the newest one here (news._files)."""
+    ran = c["point"].get("ran")
+    return f"{c['runtime']} {version_name(ran)}" if ran and ran != c["line"]["current"]["engine"] else c["runtime"]
+
+
 def cut_name(m):
     """What the limit left out, as a reader names it: a model, a version of a runtime with it, or the model with other files (its second job).
     The model has the bits or the name of its file behind it where the run has a number of it from another file (label)."""

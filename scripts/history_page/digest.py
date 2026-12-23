@@ -10,7 +10,7 @@ from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_h
 from regression_rule import SPREAD_FLAG
 from run_flags import told_words
 from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, recovered, sentence,
-                   shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version, cut_name)
+                   shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version, cut_name, who)
 
 LINES = 5
 FEW = 2   # so many cases at most are told with their numbers, more are counted
@@ -329,13 +329,13 @@ def change_sentence(data, c):
         then, today = ("" if c["beside"] and not c["past"] else f" ({day(p['captured'], short=True)}{few_runs(n)})"
                        for p, n in zip((c["prev"], c["point"]), c["runs"]))
         rest = "; " + "; ".join(c["why"]) if c["why"] else ", not confirmed side by side yet" if not c["beside"] else ", no clear difference" if round(c["pct"]) else ""
-        return f"{c['runtime']} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}."
+        return f"{who(c)} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}."
     needs, is_ = ("needed", "was") if c["past"] else ("needs", "is")
     verb = f"{needs} {what} than" if metric == "mem_peak_mb" else f"{is_} {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
     if c.get("file"):       # "with file 0f9e8d7c is 37 % slower in decode than with file a1b2c3d4 for Qwen 3 0.6B on ..."
         old, new, where = f"with {old}", f"with {new}", where.replace("with ", "for ", 1)
     how = f"on {c['times']} nights" if c["past"] and c["times"] > 1 else "on one night" if c["past"] else how_measured(c)
-    return f"{c['runtime']}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}."
+    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}."
 
 
 def _largest(data, items):

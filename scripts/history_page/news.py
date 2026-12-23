@@ -161,10 +161,18 @@ OLDER_FILE = re.compile(r"_at-[0-9a-f]{7,40}(?=\.|$)")      # the older file of 
 
 
 def _files(line, lines, last):
-    """The line with its model files in the place of its versions, None where one file is all there is: every set of runs that this version of
-    the runtime made here (lines) with a file of this name, or of the one name with the same bits that the run before had in its place.
-    A file is as old as its first session here."""
-    new, name, first = line["current"], OLDER_FILE.sub("", line["file"]), {}
+    """The line with its model files in the place of its versions, None where one file is all there is: on the newest version, or where that
+    one has met one file only, on a release that ran beside it. A file is often made anew when a release comes."""
+    new = line["current"]
+    beside = [p for p in line["every"] if p["sitting"] == new["sitting"] and not same_version(p["engine"], new["engine"])]
+    beside = sorted(beside, key=lambda p: order_of(line, p["engine"]), reverse=True)
+    return next(filter(None, (_files_of(line, lines, last, p) for p in (new, *beside))), None)
+
+
+def _files_of(line, lines, last, new):
+    """_files for the version of one point: every set of runs that it made here (lines) with a file of this name, or of the one name with the
+    same bits that the run before had in its place. A file is as old as its first session here."""
+    name, first = OLDER_FILE.sub("", line["file"]), {}
     found = sorted(((p["began"], p["sitting"], OLDER_FILE.sub("", other["file"]), p) for other in lines for p in other["every"] if p["sha256"] and " / " not in p["sha256"]
                     and same_version(p["engine"], new["engine"]) and (other is line or p["bits"]["class"] == new["bits"]["class"])), key=lambda x: x[:3])
     earlier = [x for x in found if x[1] not in last]
@@ -187,7 +195,7 @@ def _file_step(line, metric, last):
     step = _side_by_side(line, older[0], metric, last) if older else None
     if not step and fresh and metric in SPEEDS and regression_value(new, metric):
         old = next((p for p in reversed(before) if regression_value(p, metric)), new)
-        step = old["engine"] != new["engine"] and (_moved(line, None, metric, last)
+        step = old.get("of") != new["of"] and (_moved(line, None, metric, last)
                                                    or _step(old, new, metric, beside=False, times=1, verdict="small", news=True, limit=None))
         step = step and dict(step, why=[*step["why"], "the two files were not measured side by side"])
     return dict(step, file=True, fresh=fresh) if step else None

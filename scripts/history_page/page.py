@@ -22,7 +22,7 @@ from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
                    pass_words, plural, processor_of, rule_sentences, sentence, speed_name, task_name, task_words,
-                   why_no_order, with_version, cut_name)
+                   why_no_order, with_version, cut_name, who)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIVALS_PER_TABLE = 3
@@ -687,7 +687,7 @@ def change_table(data, items):
         row, metric, called = c["row"], c["metric"], c["verdict"] in CALLED
         unit = METRIC[metric][1]
         rows.append(
-            f'<tr class="{"bad" if c["pct"] < 0 and called else ""}"><td>{arrow(c["pct"] < 0) if called else ""} <b>{esc(c["runtime"])}</b> '
+            f'<tr class="{"bad" if c["pct"] < 0 and called else ""}"><td>{arrow(c["pct"] < 0) if called else ""} <b>{esc(who(c))}</b> '
             f'{esc(change_words(metric, c["prev_value"], c["value"], beside=called and (c["beside"] or c["same"])))}'
             f'<small>{esc(speed_name(c))}, {esc(how_measured(c))}; {esc(limit_words(data, c))}</small></td>'
             f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'

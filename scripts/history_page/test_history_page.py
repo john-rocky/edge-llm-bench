@@ -946,6 +946,23 @@ class HistoryPage(unittest.TestCase):
             changes = self.files(*weeks, names={"a": FILES["litert-lm"][1], "b": name})[1]
             self.assertEqual((changes["tell"], changes["changed"], changes["other_files"]), (False, False, []))
 
+    def test_a_new_model_file_that_comes_with_a_new_release(self):
+        """The new release has met the new file only. The one beside it has met both, and its number fell."""
+        self.place(5.0, True)
+        self.results.session("2026-12-09", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sha": "a" * 64})], run="0001")
+        self.results.session("2026-12-16", [("litert-lm-gpu", version, 60, 1000, {"sha": "b" * 64}) for version in ("v0.21.0", "v0.22.0")], run="0002")
+        text, changes = self.digest()
+        self.assertTrue(text.startswith("The model file changed: LiteRT-LM v0.21.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with file aaaaaaaa (9 Dec), 60.0 tokens "
+                                        "per second with file bbbbbbbb (16 Dec), 40 % lower; the two files were not measured side by side."), text)
+        self.assertNotIn("othing changed", text)
+        self.assertEqual((changes["tell"], changes["changed"], {c["now"]["version"] for c in changes["other_files"]}), (True, False, {"v0.21.0"}))
+        self.assertRegex(self.page(), "<b>LiteRT-LM v0.21.0</b> 40.% lower")
+
+    def test_a_model_file_with_another_name_and_the_same_bytes_is_no_other_file(self):
+        for day, name in (("2026-12-09", FILES["litert-lm"][1]), ("2026-12-16", "Qwen3-0.6B_renamed.litertlm")):
+            self.results.session(day, [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sha": "a" * 64, "source": (FILES["litert-lm"][0], name)})], run=day)
+        self.assertEqual(self.digest()[1]["other_files"], [])
+
     def test_a_newer_model_file_beside_the_older_one(self):
         """In turns in one run they are judged as two versions are."""
         text, changes = self.files({"a": 100}, {"a": 100, "b": 60})
