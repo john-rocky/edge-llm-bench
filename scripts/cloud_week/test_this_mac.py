@@ -5,6 +5,7 @@ The Mac runner, the staging of the model files, the gate and the reply check are
 """
 import contextlib
 import datetime
+import errno
 import io
 import json
 import os
@@ -25,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import compare  # noqa: E402
 import mac_list  # noqa: E402
+import measured_files  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
@@ -74,7 +76,8 @@ if act == "crash":
     sys.exit("error: the engine ended")
 entry = next(e for e in json.load(open(os.environ["BENCH_EXTRA_CATALOG"]))[runtime] if e["id"] == model)
 root = Path(os.environ["BENCH_MODELS_DIR"]) / runtime / (model if runtime == "mlx-swift" else entry["hfRepoId"]).replace("/", "__")
-assert (root / (entry["primaryFile"] or "config.json")).exists(), root
+if not (root / (entry["primaryFile"] or "config.json")).exists():
+    sys.exit(f"error: Missing staged model at {root}")
 task = next(("native-benchmark-" + v for k, v in a.items() if k.endswith("native-benchmark")), a["--task"])
 heat = "serious" if act == "hot" else "nominal"
 if act == "torn":
@@ -594,6 +597,83 @@ class WeekTest(unittest.TestCase):
             self.assertTrue(target.exists())
             result, _ = self.go()
         self.assertEqual(result["state"], "complete", self.log)
+
+    def on_a_disk(self, *repos):
+        """The Hub folders of these repositories on a disk of its own -> what takes that disk away, and what brings it back."""
+        disk, away = self.top / "Volumes/Jo Example SSD", self.top / "taken away"
+        disk.mkdir(parents=True)
+        for repo in repos:
+            folder = self.top / "hf/hub" / ("models--" + repo.replace("/", "--"))
+            folder.rename(disk / folder.name)
+            folder.symlink_to(disk / folder.name)
+        for change in (patch.object(measured_files, "VOLUMES", str(self.top / "Volumes")),
+                       patch.object(measured_files, "is_mounted", os.path.isdir),
+                       patch.object(compare.os, "link", side_effect=OSError(errno.EXDEV, "another disk"))):
+            change.start()
+            self.addCleanup(change.stop)
+        return lambda: disk.exists() and disk.rename(away), lambda: away.rename(disk)
+
+    def when(self, line, take):
+        """The disk goes at the moment the log gets this line."""
+        class Log(list):
+            def append(self, new):
+                super().append(new)
+                if new.startswith(line):
+                    take()
+        self.log = Log()
+
+    def left_behind(self, ref="ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf"):
+        """A night without the first model: it waits, without its disk's name in the results, and the other one is measured."""
+        result, folder = self.go()
+        left, measured = self.session(folder)["jobs"]
+        self.assertEqual((left["state"], left["reason"], left["launches"], left.get("held", False)),
+                         ("left", f"{ref} lies on a disk that is not connected", [], False), self.log)
+        self.assertEqual((result["state"], measured["state"], len(measured["captures"])), ("partial", "complete", 2), self.log)
+        self.assertIn("  not connected: the disk Jo Example SSD", self.log)
+        self.assertNotIn("Jo Example", str(result) + (folder / "SESSION.json").read_text())
+
+    def test_a_disk_taken_away_between_two_rows_of_a_model(self):
+        self.during = [(None, None, None)] * 3 + [(None, None, self.on_a_disk("LiquidAI/LFM3-1.7B-GGUF")[0])]
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured, 1 row without a number"), self.log)
+        before, after = self.session(folder)["jobs"][1]["launches"]
+        self.assertEqual((before["state"], after["state"], after["reason"]), (
+            "measured", "failed", "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf lies on a disk that is not connected"))
+
+    def test_a_disk_taken_away_after_the_plan(self):
+        """Also on a Mac whose own disk has little room: the model is not given up after two nights, and comes when its disk is back."""
+        self.free = 40 * GB
+        take, bring_back = self.on_a_disk("ggml-org/Qwen3.5-0.8B-GGUF")
+        self.when("Qwen3.5 0.8B: ", take)
+        self.left_behind()
+        part, = this_mac.plan(SimpleNamespace(**{**vars(self.ctx), "dry_run": True}), mac=self.mac)["parts"]
+        self.assertIn("on a disk that is not connected", part["note"])
+        self.assertIn("on a disk that is not connected", this_mac.fetch_all(self.ctx)[0])
+        for night in (24, 25):
+            self.mac = FakeMac(f"2026-12-{night}T01:00:10")
+            self.assertEqual(self.go()[0]["state"], "partial", self.log)
+        bring_back()
+        self.log, self.mac = [], FakeMac("2026-12-26T01:00:10")
+        self.assertEqual(self.go()[0]["state"], "complete", self.log)
+
+    def test_a_disk_taken_away_while_its_files_are_read(self):
+        (take, _), stage = self.on_a_disk("ggml-org/Qwen3.5-0.8B-GGUF"), compare.stage_models
+
+        def staged(root, files):
+            take()
+            stage(root, files)
+        with patch.object(compare, "stage_models", staged):
+            self.left_behind()
+
+    def test_a_disk_with_all_files_of_a_model_taken_away_during_its_first_launch(self):
+        self.when("litert-lm litert-community/Qwen3.5", self.on_a_disk("ggml-org/Qwen3.5-0.8B-GGUF", "litert-community/Qwen3.5-0.8B")[0])
+        self.left_behind("litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm")
+
+    def test_only_the_anchor_on_a_disk_that_is_away(self):
+        self.on_a_disk(ANCHOR)[0]()
+        result, folder = self.go()
+        self.assertEqual((result["line"], self.session(folder)["mac"]["anchor"]), ("2 models measured", "none"), self.log)
+        self.assertEqual(this_mac.fetch_all(self.ctx), [])
 
     def test_no_program_and_no_network(self):
         with patch.dict(os.environ), patch.object(this_mac.bench_setup, "setup_mac",

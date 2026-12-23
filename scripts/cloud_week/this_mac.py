@@ -37,6 +37,7 @@ import compare  # noqa: E402
 import compare_screen  # noqa: E402
 import mac_list  # noqa: E402
 import mac_program  # noqa: E402
+import measured_files  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
@@ -317,6 +318,16 @@ def disk_short(item, absent):
     return ""
 
 
+def away(files, say):
+    """The reason when a model file lies on a disk that is not connected, or "". The results may be passed on, so only the
+    log has the name that the owner gave the disk."""
+    for file in files:
+        if disk := measured_files.missing_volume(compare.snapshot(file) / (file["file"] or "config.json")):
+            say(f"  not connected: the disk {Path(disk).name}")
+            return f"{file['ref']} lies on a disk that is not connected"
+    return ""
+
+
 def fetch(absent, say):
     """Download what is not here. -> why it did not work, or ""."""
     for file in absent:
@@ -500,13 +511,22 @@ class Session:
         """Every row of one model, from links to its checked files."""
         anchor_files = [compare.anchor_file(item.files)] if anchor and not self.session["mac"]["anchor"] else []
         anchor_files = [f for f in anchor_files if f]
+        if away(anchor_files, self.say):    # as after an anchor row that gave no record
+            anchor_files, self.session["mac"]["anchor"] = [], "none"
         absent = compare.missing_models(item.files + anchor_files, None)
-        full = disk_short(item, absent)
-        if reason := full or fetch(absent, self.say):
+        gone = away(absent, self.say)
+        full = "" if gone else disk_short(item, absent)
+        if reason := gone or full or fetch(absent, self.say):
             job.update(state="left", reason=reason, held=bool(full))
             return
         models = self.work / "models"
-        compare.stage_models(models, item.files + anchor_files)
+        try:
+            compare.stage_models(models, item.files + anchor_files)
+        except (OSError, ValueError) as exc:    # every file is read once more here, and a disk can go meanwhile
+            self.say(f"  {exc}")
+            job.update(state="left", reason=away(item.files + anchor_files, self.say) or "a model file could not be read")
+            run_mac_matrix.remove_staged(models)
+            return
         try:
             env = runner_env(self.folder, models, catalog)
             if anchor and not self.session["mac"]["anchor"]:
@@ -524,6 +544,8 @@ class Session:
                     job["launches"].append({"row": row, "state": "left out", "reason": reason})
                     continue
                 line, capture = self.measure(row, env, item.memory(runtime))
+                if not capture and line["state"] == "failed":
+                    line["reason"] = away([f for f in item.files if f["runtime"] == runtime], self.say) or line["reason"]
                 if line["state"] == "measured":
                     line["seconds_estimated"] = round(item.seconds(row))
                 if note := "; ".join(filter(None, (line.get("note"), notes[runtime]))):
@@ -533,7 +555,10 @@ class Session:
                 self.save()
             measured = any(line["state"] == "measured" for line in job["launches"])
             job["state"] = "complete" if measured else "failed"
-            if not measured:
+            if not measured and (gone := away(item.files, self.say)):
+                set_aside([self.folder / name for name in job["captures"]], "cut")
+                job.update(state="left", reason=gone, captures=[], launches=[])
+            elif not measured:
                 job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
         except BaseException as exc:
             # Runtimes are compared inside one session only: half a model is no comparison.
@@ -697,7 +722,7 @@ def plan(ctx, *, mac=None):
             parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
                           "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
-                          "note": disk_short(item, absent)})
+                          "note": away(absent, ctx.log) or disk_short(item, absent)})
     return {"parts": parts, "skips": skips, "less": ctx.less,
             "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in items if i.later]}}
 
@@ -713,8 +738,10 @@ def fetch_all(ctx):
             continue
         first = compare.anchor_file(item.files) if anchor else None
         anchor = ""
+        if first and away([first], ctx.log):
+            first = None    # the night goes on without it
         absent = compare.missing_models(item.files + ([first] if first else []), None)
-        if reason := disk_short(item, absent) or fetch(absent, ctx.log):
+        if reason := away(absent, ctx.log) or disk_short(item, absent) or fetch(absent, ctx.log):
             short.append(f"{item.name}: {reason}")
     return short
 
