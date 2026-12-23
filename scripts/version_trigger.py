@@ -6,6 +6,7 @@ from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 import hashlib
+import importlib.util
 from http.client import HTTPException
 import io
 import itertools
@@ -1052,10 +1053,13 @@ class Tree:
         self.judged = {}    # a red step of a part: (what counts against the part, what was not red every time, whether it cannot be compared)
         self.ended = threading.Event()      # the run was told to end (run_trees): no step begins any more
         self.known = {}     # main: the cases of a step that is red without the part each time (cases)
-        self.bin = self.temp / "bin"
-        self.bin.mkdir()
-        for python in ("python", "python3"):
-            (self.bin / python).symlink_to(Path(sys.executable).resolve())
+        # a Python of the steps' own, as a CI job has one: what a step installs stays in it, and never reaches this computer's. Its pip
+        # takes ten seconds to make, so only for steps that use it; a Python without ensurepip (Debian's own package) lends its pip
+        own_pip = importlib.util.find_spec("ensurepip") and any("-m pip " in step for _, step in self.steps)
+        code, said = command_output([str(Path(sys.executable).resolve()), "-m", "venv", "--system-site-packages",
+                                     *([] if own_pip else ["--without-pip"]), str(self.temp / "python")], self.temp)
+        require(code == 0, f"no Python environment for the checks: {said.strip()[-300:]}")
+        self.bin = self.temp / "python/bin"
 
     def place(self, job):
         """Where JOB runs: with fresh (the repository, the commit) in a new clone of that commit (its own files, index, config, refs
@@ -1777,6 +1781,8 @@ def approve(args):
             print(f"not counted against the {part} part, {not_every_time(row)}")
         for step in checks.get("untold", []) if isinstance(checks, dict) else []:
             print(f"not compared for the {part} part, {UNTOLD}: {step}")
+        for step in checks.get("not_here", []) if isinstance(checks, dict) else []:
+            print(f"says nothing of the {part} part, {NOT_HERE}: {step}")
 
 
 def patched_tree(root, base, patches, directory):

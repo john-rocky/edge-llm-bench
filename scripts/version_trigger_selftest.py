@@ -1575,6 +1575,13 @@ if '--beside' in sys.argv:
                         "        working-directory: matrices\n")
         assert "does not apply" in trigger("checks", root, "--workflow", directory, expected=2)
         case("checks refuse a step key they do not apply instead of running the step elsewhere")
+        module = "made_up_for_the_checks"
+        installs = put(temp, "installs.yml", "jobs:\n  one:\n    steps:\n      - run: python -m pip --version\n"
+                       f"      - run: python -c 'import pathlib, site; pathlib.Path(site.getsitepackages()[0], \"{module}.py\").touch()'\n"
+                       f"      - run: python3 -c 'import {module}'\n")
+        assert "checks: 3 passed, 0 failed, 3 total" in trigger("checks", root, "--workflow", installs)
+        run([sys.executable, "-c", f"import {module}"], temp, expected=1)
+        case("a step installs a package into the checks' own Python, which has pip, and not into the computer's")
         macs = temp / "checks-macs"
         git(temp, "clone", "-q", str(root), str(macs))
         put(macs, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 3\n"
@@ -1752,6 +1759,14 @@ if '--beside' in sys.argv:
         version_trigger.summary(temp / "said", none, temp)
         assert "The pin cannot move yet" not in (temp / "said/SUMMARY.md").read_text()
         case("the summary says that the lines beside go on only when their own checks are green, and nothing of a move that is not there")
+        away = temp / "requests-away/litert-lm-v0.21.0"
+        shutil.copytree(asked, away, ignore=shutil.ignore_patterns("WORD.json"))
+        request = read(away / "REQUEST.json")
+        request["checks"]["beside"]["not_here"] = ["needs a Mac"]
+        (away / "REQUEST.json").write_text(json.dumps(request))
+        said = trigger("approve", away, "--by", "Somebody")
+        assert "says nothing of the beside part, cannot run here, CI runs its job on a Mac: needs a Mac\n" in said, said
+        case("who approves reads which steps could not run on this computer")
         # a step whose runs are red as the file `red` says, a line each: tree and number of the run there, then the cases it names, each
         # with values that differ from run to run; it leaves a file in its TMPDIR
         now_and_then = """jobs:
