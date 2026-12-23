@@ -11,6 +11,7 @@ cells-valid	2	python scripts/model_bits_selftest.py	bits per weight of a LiteRT-
 cells-valid	1	python scripts/test_model_bits_pte.py -v	bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
 cells-valid	1	python scripts/test_model_bits_coreai.py -v	bits per weight of Core AI files (the same)
 cells-valid	3	python scripts/prefetch_models_selftest.py	model files fetched ahead of a sitting (no network)
+cells-valid	1	python scripts/test_artifact_streamed_bytes.py	the bytes a token of a model file: a table that the output layer reads too stays counted (stand-in model)
 cells-valid	2	python scripts/test_page_only_s26.py	hand runs that only the page shows (which count, and that the week still covers their rows)
 cells-valid	265	python scripts/cloud_week/test_examples.py	the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)
 cells-valid	5	python scripts/test_long_inputs.py	the monthly long-input lists (no network, no device)

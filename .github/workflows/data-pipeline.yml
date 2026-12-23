@@ -70,10 +70,9 @@ jobs:
       - name: model files fetched ahead of a sitting (no network)
         if: ${{ !cancelled() }}
         run: python scripts/prefetch_models_selftest.py
-
-      - name: the bytes a token of a model file
+      - name: "the bytes a token of a model file: a table that the output layer reads too stays counted (stand-in model)"
+        if: ${{ !cancelled() }}
         run: python scripts/test_artifact_streamed_bytes.py
-
       - name: hand runs that only the page shows (which count, and that the week still covers their rows)
         if: ${{ !cancelled() }}
         run: python scripts/test_page_only_s26.py
