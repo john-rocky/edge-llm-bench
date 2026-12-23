@@ -1043,10 +1043,14 @@ def build_device(raw_dirs=None, out_dir=None):
     return path, len(rows)
 
 
+# The word of history.csv in place of those in the reports. The rule that gave them no longer exists, and today's (./bench digest) compares a
+# version only with runs made before it, of which results/raw holds none for these pairs.
+NOT_DECIDED = "not decided by today's rule"
+
+
 def build_history(out_dir=None):
-    """Flatten results/regression-reports/*/verdicts.json into history.csv —
-    the per-cell verdict series behind release-over-release tracking. The
-    committed verdicts.json files are the canon; this is derived."""
+    """Flatten results/regression-reports/*/verdicts.json into history.csv: both numbers of each pair of versions and the difference between
+    them. The committed verdicts.json files are the canon; this is derived. Their verdicts are not repeated here (NOT_DECIDED)."""
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
     rows = []
@@ -1060,7 +1064,7 @@ def build_history(out_dir=None):
         for v in d.get("verdicts", []):
             anchor = v.get("anchor") or {}
             rows.append({
-                "report": report, "mode": v.get("mode"), "verdict": v.get("verdict"),
+                "report": report, "mode": v.get("mode"), "verdict": NOT_DECIDED,
                 "cell": v.get("cell"), "metric": v.get("metric"),
                 "base_median": v.get("base_median"), "cand_median": v.get("cand_median"),
                 "raw_delta_pct": v.get("raw_delta_pct"),
@@ -1109,8 +1113,9 @@ def main(argv=None):
             f"time with `python3 scripts/build_summary.py`.\n\n"
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
-            f"- `history.csv` — {hn} regression verdicts flattened from "
-            "`results/regression-reports/*/verdicts.json`\n\n"
+            f"- `history.csv` — {hn} pairs of numbers of an older and a newer version, flattened from\n"
+            "  `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's\n"
+            "  compares a version only with runs made before it, of which `results/raw` holds none for these pairs\n\n"
             + table +
             "Engine version is absent from pre-v1 rows (see the gap audit). Builds from\n"
             "2026-08-13 onward stamp `engineVersion`/`engineArtifact` into every device row\n"

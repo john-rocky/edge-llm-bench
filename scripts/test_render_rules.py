@@ -3008,5 +3008,22 @@ class FileInAFolder(unittest.TestCase):
         self.assertFalse(bench_common._artifact_matches("model.onnx", "org/repo", ["cpu-int4/model.onnx"]))
 
 
+class OldReportsTest(unittest.TestCase):
+    def test_history_csv_repeats_no_verdict_of_a_rule_that_is_gone(self):
+        """It holds both numbers of a pair as the report has them."""
+        with tempfile.TemporaryDirectory() as folder:
+            report = pathlib.Path(folder, "results", "regression-reports", "2026-08-01-made-up")
+            report.mkdir(parents=True)
+            (report / "verdicts.json").write_text(json.dumps({"baseline": "engine:v1.0.0", "candidate": "engine:v1.1.0", "verdicts": [
+                {"mode": "device", "verdict": word, "cell": "a phone", "metric": "decode_tps", "base_median": 100, "cand_median": 120, "raw_delta_pct": 20.0}
+                for word in ("IMPROVED", "OK", "INFO-ONLY", "UNRELIABLE")]}))
+            with patch.object(build_summary, "ROOT", folder):
+                path, count = build_summary.build_history(out_dir=folder)
+            with open(path, newline="") as fh:
+                rows = list(csv.DictReader(fh))
+        self.assertEqual((count, {row["verdict"] for row in rows}), (4, {build_summary.NOT_DECIDED}))
+        self.assertEqual({(row["base_median"], row["cand_median"], row["raw_delta_pct"]) for row in rows}, {("100", "120", "20.0")})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

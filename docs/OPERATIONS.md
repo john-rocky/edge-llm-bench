@@ -34,7 +34,8 @@ summary and `LEADERBOARD.md` as they are.
 - What `./bench regress` says goes to `.dashboard/regress/<campaign>/` (digest.txt + changes.json), which git
   ignores: the records hold it, and the `digest` command that regress prints says it again at any time.
   `--report` keeps it in `results/regression-reports/<campaign>/` instead. The three reports of August 2026
-  there have an older form and flatten into `results/summary/history.csv`.
+  there have an older form. `results/summary/history.csv` holds their numbers and not their verdicts: the rule
+  behind those is gone.
 
 ## Runbook: an engine shipped a release (worked example: LiteRT-LM v0.16.0)
 
