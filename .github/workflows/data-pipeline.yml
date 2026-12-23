@@ -276,7 +276,7 @@ jobs:
       - name: regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/regression_watch_selftest.py
-      - name: release-regression differ's session-anchor rule (synthetic rows; no device, no network)
+      - name: two sets of accuracy scores side by side (made-up scores; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/regression_diff_selftest.py
       - name: the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)

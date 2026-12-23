@@ -1,7 +1,7 @@
 # Android measurement semantics — what transfers from the Apple lane and what does not
 
 The Android column shares the schema (result.v1), the accumulation layer, the
-regression differ, and the fairness rules. The measurement *mechanics* differ;
+regression rule, and the fairness rules. The measurement *mechanics* differ;
 every difference below is disclosed here once so tables don't have to.
 
 ## Arms
@@ -45,7 +45,7 @@ short chats before v0.21.0.
   `XNNPack weight cache build for` is `firstEver` whatever the marker says
   (`parsers.builds_weight_cache`). `firstEver` rows stay in raw
   and in `device-runs.csv`, and are excluded from every metric pool
-  (leaderboard `arm_row`, `regression_diff` cells). One-time cold-start
+  (leaderboard `arm_row`, which `./bench digest` reads too). One-time cold-start
   behavior, verified on the S26 2026-08-31: a device whose caches predate
   the marker scheme labels its next run 1 firstEver anyway — conservative
   (one clean run leaves the pool once per (model, backend)), never the
@@ -231,14 +231,14 @@ mitigation: a 25-question on-device spot check through
 Anchors first, payload interleaved per round (interleave-arms), ≥120 s
 cooldown — between cells AND between the runs inside a multi-run cell
 (`run_cell.py --cooldown`, passed by the campaign runner). Publish every
-round. Cross-session comparisons only through anchors
-(`regression_diff.py --anchors`), same as Apple.
+round. Two versions are called slower or faster only from one session
+(`./bench digest`), same as Apple.
 
 Capture gate (mac/iPhone parity, `scripts/cell_gate.py`): every completed
 cell is judged; HOT / DEAD / COLLAPSE quarantines the capture in raw
 (`*.json.attempt1`) and re-runs the cell ONCE after `GATE_COOLDOWN`
-(default 180 s) — anchors immediately (a contended anchor poisons every
-anchor-normalized verdict of the session), payload cells after their last
+(default 180 s) — anchors immediately (a contended anchor refuses the whole
+session), payload cells after their last
 round. The retry is a consecutive block, disclosed in
 `session_provenance.txt` because it deviates from per-round interleaving.
 A flagged retry stands with a `FLAGGED.txt` note; SHORT never retries

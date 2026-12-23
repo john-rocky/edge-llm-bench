@@ -3,7 +3,7 @@
 
 Automates the two flags the protocol already defines, instead of leaving them
 to the operator's eye between cells (fairness cold-warm-split thermal guard;
-spread-rule, same 5% bar as render_leaderboard and regression_diff):
+spread-rule, same 5% bar as render_leaderboard):
 
   SHORT <n>        fewer records than --runs (crash/timeout — do NOT retry
                    here; failed-runs-stay owns that path)

@@ -44,6 +44,9 @@ LiteRT at 52.7 (07-18) and 60.9 (07-20) — 1.16× — and June→July drifted u
 Naive time-series alerting on absolute tok/s would fire
 constantly and teach everyone to ignore it. Instead:
 
+(What was built does not normalize: `./bench digest` calls a version slower or faster only from a session that
+ran both, and a number of another day lower or higher. The anchor row decides whether a session is admitted.)
+
 - **Anchor-normalize**: report each cell as (cell ÷ same-session anchor). Alert when the
   *normalized* value moves > N σ of its history (start: 3 trial-σ, tune on data).
 - **Quality gates are absolute**: GSM8K on pinned `evaldata/gsm8k_test.jsonl` with the

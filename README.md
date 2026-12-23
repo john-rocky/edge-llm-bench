@@ -149,7 +149,7 @@ The [full steps](docs/ddp-phone.md) include a dry run and what it costs.
 ## How the numbers are checked
 
 - Every row names its quantization recipe and engine version.
-- Trials that disagree too much come back UNRELIABLE instead of scored.
+- Trials that disagree too much give no verdict.
 - A crash, an out-of-memory run or an unsupported configuration stays in the table with its reason.
 - Device performance can drift between sets of runs. Each set starts with a reference benchmark. The harness uses changes in the reference to adjust comparisons between sets.
 - Two runs with different token budgets or modes are not scored against each other.

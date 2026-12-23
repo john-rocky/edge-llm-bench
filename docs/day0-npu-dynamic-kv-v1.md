@@ -55,9 +55,7 @@ engine is the new tag (`LITERTLM_TAG` in `ios/BenchmarkApp/scripts/bootstrap.sh`
 an `android/engine-pins.json` entry for the S26) and that no other driver or dashboard job runs on the host. The
 command prints what `./bench digest` says of the new sitting: each allocation is compared with the same allocation before.
 
-Two readers were fixed for this (both 2026-10-02):
-
-- `scripts/build_summary.py` now reads the Android allocation
+One reader was fixed for this (2026-10-02): `scripts/build_summary.py` now reads the Android allocation
   (`conditions.contextTokens`, written by `android/bench/run_cell.py`) into
   `context_tokens`; before, every Android long-context row was blank there and the
   S26 ladder's three allocations pooled into one derived cell. 560 non-ladder rows
@@ -65,9 +63,6 @@ Two readers were fixed for this (both 2026-10-02):
   two endurance rows 2048 / 4096; profile controls 1024) — one cell is split by it
   (`SM-S942Q litert-lm-gpu gemma-4-E2B short-chat`: 15 rows blank, 1 endurance row
   at 2048), which is the truth of those records.
-- `scripts/regression_diff.py` joins cells on `context_tokens` as well (printed as
-  `ctx2304`); anchors match on every other key component. Pre-existing keys are
-  unchanged (empty component).
 
 How to read the column: its question is within-session — "does decode at a fixed
 filled length fall with the allocated length?" — so compare the three allocations of

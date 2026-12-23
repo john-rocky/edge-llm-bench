@@ -18,7 +18,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_summary  # noqa: E402
 import bench_common  # noqa: E402
-import regression_diff  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
@@ -221,12 +220,6 @@ class PrefillRegime(unittest.TestCase):
     def test_launches_of_one_second_are_told_apart_by_their_passes(self):
         rows = [dict(r, timestamp="2026-11-06T09:00:00Z") for r in self.many_passes(self.FIVE)]
         self.assertEqual((arm_row(rows)["warm_n"], arm_row(rows)["warm"]), (3, 470.0))
-
-    def test_the_differ_reads_the_same_middle(self):
-        rows = [{**r, "device": "PC", "prompt_version": "", "context_tokens": "2048"} for r in self.many_passes(self.FIVE)]
-        got = regression_diff.cells(rows, "decode_tps")
-        self.assertEqual({k[-1]: [v for v, _ in vs] for k, vs in got.items()},
-                         {"True": [100.0, 110.0, 120.0], "False": [470.0, 495.0, 410.0]})
 
     def test_a_windows_launch_of_one_pass_keeps_it(self):
         rows = [dict(row(p, True, platform="windows", task="short-chat", minute=i), runtime="llama.cpp-cuda")

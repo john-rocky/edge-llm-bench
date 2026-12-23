@@ -3,7 +3,6 @@
 
     python3 scripts/history_page/test_history_page.py [-v]
 """
-import argparse
 import contextlib
 import datetime
 import html
@@ -26,7 +25,6 @@ import history  # noqa: E402
 import news  # noqa: E402
 import page as page_module  # noqa: E402
 import records  # noqa: E402
-import regression_diff  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
@@ -265,25 +263,16 @@ class HistoryPage(unittest.TestCase):
             self.assertIn("Slower: LiteRT-LM ", text)
             self.assertIn("the measuring ended with exit code 1", text)
 
-    def old_rule(self, baseline, campaign):
-        """(exit code, text) of the rule that ./bench regress had before, on the same records: the medians of the two selections, 5 % apart."""
-        args = argparse.Namespace(baseline=baseline, candidate=f"campaign:{campaign}", anchors=os.path.join(records.ROOT, "matrices", "anchors.cells"),
-                                  engine_under_test="litert-lm-gpu", min_n=3, threshold_pct=5.0, spread_limit=5.0)
-        out = io.StringIO()
-        with unittest.mock.patch.object(regression_diff, "load_csv", lambda name: records.read(self.results.path).rows), contextlib.redirect_stdout(out):
-            return regression_diff.run_device(args), out.getvalue()
-
     def test_two_verdicts_that_the_rule_of_the_digest_turned(self):
-        """One session of each version on one day was a regression for the old rule: here it is lower, and not confirmed. Two versions in turns in
-        two sessions, every run of the new one below every run of the old one, gave no verdict: here the version is slower."""
+        """A rule that puts the medians of two selections side by side, 5 % apart, calls the first case a regression, one session of each version on
+        one day: here it is lower, and not confirmed. It gives the second no verdict, for the spread, two versions in turns in two sessions, every
+        run of the new one below every run of the old one: here the version is slower."""
         with unittest.mock.patch.dict(os.environ):
             os.environ.pop("CI", None)
             old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 90, 1000)
             chosen = ("--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign")
             self.results.session("2026-12-10", [old, self.theirs], at="07:00")
             code, text, _ = self.regress([new, self.theirs], *chosen, "apart")
-            was, said = self.old_rule("engine:v1.4.0", "apart")
-            self.assertEqual((was, "REGRESSION " in said), (1, True), said)
             self.assertEqual((code, "Slower" in text), (0, False), text)
             self.assertIn("Not decided", text)
         self.results = Results(os.path.join(self.results.path, "other"))
@@ -292,8 +281,6 @@ class HistoryPage(unittest.TestCase):
             os.environ.pop("CI", None)
             self.regress([old, new, self.theirs], *chosen, "first")
             code, text, _ = self.regress([old, new, self.theirs], *chosen, "second", day="2026-12-11")
-            was, said = self.old_rule("engine:v1.4.0", "second")
-            self.assertEqual((was, "REGRESSION" in said, "UNRELIABLE " in said), (0, False, True), said)
             self.assertEqual((code, "LiteRT-LM v1.5.0 is 10 % slower in decode than v1.4.0" in text), (10, True), text)     # told before, and still so
 
     def test_regress_ends_with_1_where_the_new_version_failed(self):

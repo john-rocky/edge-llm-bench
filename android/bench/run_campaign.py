@@ -801,9 +801,8 @@ def main():
         wait_nominal(out_dir)
         runs = int(cell["opts"].get("runs", "3"))
         run_cell_once(cell, out_dir, runs)
-        # gate anchors immediately: a contended anchor poisons every
-        # anchor-normalized verdict of the session, so it must not stand
-        # while the payload measures against it
+        # gate anchors immediately: a contended anchor refuses the whole
+        # session, so it must not stand while the payload runs
         apply_gate(cell, out_dir, runs)
 
     # payload: interleave per round, every second round backwards (round_order)

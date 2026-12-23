@@ -475,8 +475,8 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   launches (`render_leaderboard.cell_row`), with the note "somebody logged into the PC during each of these launches", in no order.
 - `results/summary/device-runs.csv` carries the flags (`run_flags`). `arm_row` keeps a run they end
   out of every metric pool, before the text check, so a crash gives its own reason and not that of
-  the empty reply it left. The same table is read by the dashboard, the regression watch, the
-  regression diff, the job's session anchor, `scripts/compare.py`'s report, the pair tables and
+  the empty reply it left. The same table is read by the dashboard, the regression watch,
+  `./bench digest`, the job's session anchor, `scripts/compare.py`'s report, the pair tables and
   the long-context report.
 - A number over the runs that are left carries `✕ left out: <flags> (k of N runs)`; a cell left
   with none shows `— (no valid run: <flags> (k of N runs))`, never the rate. The record and its log

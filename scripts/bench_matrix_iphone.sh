@@ -6,7 +6,7 @@
 # stays frozen as provenance for its published captures). Differences:
 #   - platform column + task column + per-cell overrides (runs / context-tokens /
 #     max-tokens / cooldown / cool-wait) come from the cells file, not env
-#   - anchor=1 cells run first (session-anchor normalization, regression_diff --anchors)
+#   - anchor=1 cells run first (the session is admitted by them)
 #   - exclude=/manual= cells are skipped with the reason logged to SKIPPED.txt
 #   - optional catalog preflight: CATALOG_JSON=<yardstick list --json output>
 #

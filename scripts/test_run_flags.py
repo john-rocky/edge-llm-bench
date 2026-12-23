@@ -28,7 +28,6 @@ import build_summary  # noqa: E402
 import compare  # noqa: E402
 import dashboard_job  # noqa: E402
 import longctx_ab_report  # noqa: E402
-import regression_diff  # noqa: E402
 import regression_watch  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
@@ -516,27 +515,6 @@ class Surfaces(unittest.TestCase):
         self.assertEqual(status, "run-ended:engine-exit-1 (2 of 2 runs)")
         self.assertTrue(status.startswith(regression_watch.NO_NUMBER))
         self.assertEqual(regression_watch.headline_status(arm_row(self.rows[:3]), 21.0), "measured")
-
-    def test_the_regression_diff_counts_no_ended_run(self):
-        self.assertEqual([regression_diff.counted(r, "decode_tps") for r in self.rows],
-                         [20.0, None, 22.0, None, None, None])
-
-        def diff(base, cand):
-            rows = [dict(r, campaign=f"results/raw/{side}") for side, rs in (("base", base), ("cand", cand)) for r in rs]
-            args = argparse.Namespace(baseline="campaign:base", candidate="campaign:cand", anchors=None,
-                                      engine_under_test=None, min_n=2, spread_limit=50.0, threshold_pct=5.0)
-            with patch.object(regression_diff, "load_csv", return_value=rows), \
-                    contextlib.redirect_stdout(io.StringIO()) as out:
-                rc = regression_diff.run_device(args)
-            return rc, out.getvalue()
-        good = rows_of([record(m, v) for m, v in ((10, 20.0), (11, 21.0))])
-        crashed = [dict(r, run_flags="engine-exit-1") for r in good]
-        rc, out = diff(good, crashed)
-        self.assertEqual(rc, 1)
-        self.assertRegex(out, r"(?m)^RUN-ENDED .*candidate: 2 of 2 runs ended badly \(engine-exit-1\)")
-        rc, out = diff(good, good + crashed[:1])
-        self.assertEqual(rc, 0)
-        self.assertIn("[ended badly left out (engine-exit-1): baseline 0/2, candidate 1/3]", out)
 
     def test_the_jobs_anchor_counts_no_ended_run(self):
         self.assertEqual(dashboard_job.session_stats(self.rows[:3], "cold")[:2], (21.0, 2))

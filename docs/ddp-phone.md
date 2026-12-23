@@ -126,8 +126,8 @@ renders them into the local `DASHBOARD.md` as a column of their own.
 
 **6. What this route does not carry.** Mac and iPhone cells; NPU rows; rows whose
 engine build is not on your computer (they are skipped with the reason: put
-llama.cpp's build there with `android/scripts/fetch_llama_android.sh`); session anchors, so a DDP row gets no anchor-normalized comparison
-across sessions, and it is never pooled with an attached phone's rows (its
+llama.cpp's build there with `android/scripts/fetch_llama_android.sh`); session anchors, so nothing refuses a DDP
+session as a whole; a DDP row is never pooled with an attached phone's rows (its
 device name differs); control of which unit runs a job, its temperature and
 its CPU clock caps (each record names its unit by build fingerprint and a hash of its serial,
 and carries its thermal and cap readings and flags).

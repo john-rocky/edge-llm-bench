@@ -46,7 +46,7 @@ which configurations the published runs used.
 | `context-tokens=N` | forwarded to the harness `--context-tokens` |
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |
 | `cooldown=S` | seconds of cooldown BEFORE this cell (default: runner's `BASE_COOLDOWN`). On Android the row that runs right after this one rests at least as long too |
-| `anchor=1` | reference benchmark that runs first in each set. `regression_diff.py --anchors` uses it to normalize changes between sets |
+| `anchor=1` | reference benchmark that runs first in each set. The recurring job admits or refuses the session by it |
 | `first=1` | Android: this row runs before the others in every round. Without it every second round of a list runs backwards, so that no arm always follows the same other arm |
 | `exclude=<slug>` | structurally impossible / known-fail cell. Runners skip it; the leaderboard renders it as `— (<slug>)`. Keeping the row is deliberate (fairness rule: failed runs stay in the table) |
 | `manual=1` | never run by automated runners (energy cells: the unplug discipline is a human step). `energy` task REQUIRES this flag |
@@ -62,10 +62,7 @@ which configurations the published runs used.
 
 - Order cells light → heavy; give >=3B models `cooldown=300` (SoC heat the 4-level
   thermal gate can't see).
-- Anchor choice: a fast, stable cell. When the anchor's own engine is the one under
-  test, anchor-normalized verdicts for that engine are confounded — `anchors.cells`
-  carries one anchor per platform per runtime family so the diff tool can pick an
-  anchor whose runtime differs from the engine under test.
+- Anchor choice: a fast, stable cell of a runtime that is not the one under test.
 - Interleave arms per model block (fairness rule 11): list the arms of one model
   together, not one arm's full ladder then the next.
 

@@ -16,13 +16,13 @@ what changed between two versions is read from the records again at any time
   under a different recipe is a different deployment profile, not a win.
   "int4" is not a spec — Gemma-4 `.litertlm` is the wNa8o8 mobile schema and
   is labeled as such.
-- **Wide trial spread throws the cell out.** Trials that disagree come back
-  UNRELIABLE instead of scored.
+- **Wide trial spread throws the cell out.** Trials that disagree give no
+  verdict.
 - **Failed runs stay in the table.** Crashes, OOMs, and unsupported configs
   keep their row; the reason is the datum.
-- **Cross-session deltas only count through session anchors.** Devices drift
-  between sittings, so every session runs an anchor cell first and deltas
-  are normalized through it.
+- **Only one session calls a version slower or faster.** Devices drift between
+  sessions, so two versions are measured in turns in one session. A number of
+  another day is lower or higher, and says whether it is confirmed.
 - **Mismatched budgets or modes refuse to score.**
 
 Full rules, cited by slug from the code: [`methodology/fairness-rules.md`](../methodology/fairness-rules.md).

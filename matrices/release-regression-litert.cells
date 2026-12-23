@@ -1,6 +1,5 @@
 # Cells re-measured when a LiteRT-LM release ships (./bench regress ... --engine litert-lm).
-# Anchors are NON-litert arms where one exists, so anchor normalization is not
-# confounded by the engine under test (matrices/README.md).
+# The anchor rows are of another runtime where one exists (matrices/README.md).
 # Android note: litert backend is set per cell (backend=cpu|gpu); the driver
 # records the arm as litert-lm-<backend> so cpu/gpu rows never pool.
 

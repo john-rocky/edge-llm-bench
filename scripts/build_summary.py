@@ -1107,10 +1107,8 @@ def main(argv=None):
             "beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:\n"
             "the programs at 20 % of a core or more). Empty: not on record, which is not zero.\n\n"
 
-            "Release-regression diffing over this layer: `scripts/regression_diff.py`\n"
-            "(quality joins on tag; device cells join on device/runtime/model/task/cold-warm\n"
-            "with budget-mode-rule/spread-rule/cross-session guardrails). The capture+diff loop is\n"
-            "`./reproduce <platform> <table> --regress` (continuous-bench condition 3).\n"
+            "What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K\n"
+            "scores (joined on tag).\n"
         )
     print(f"wrote {qp} ({qn} rows)")
     print(f"wrote {dp} ({dn} rows)")

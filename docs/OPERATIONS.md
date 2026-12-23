@@ -674,8 +674,8 @@ outputs under `automation/sessions/`).
 - **GSM8K beyond the LiteRT arm still shells to external checkouts**
   (`environment.lock.json` → `external_instruments_not_yet_in_repo`).
 - **Cross-session device drift is 16-25%**: never
-  compare absolute numbers across sittings without anchors; the differ
-  enforces this (INFO-ONLY / anchor-normalized).
+  read a change from the absolute numbers of two sittings. `./bench digest`
+  calls a version slower or faster only from one session that ran both.
 - **HOT and wide-spread captures auto-retry once** (`scripts/cell_gate.py`,
   wired into the mac and iPhone runners): the flagged capture is quarantined
   in raw (mac: `<cell>.jsonl.attempt1`; iPhone: `device-jsonl-flagged/` —
@@ -687,7 +687,7 @@ outputs under `automation/sessions/`).
   regime can never trip the 5% warm-spread bar, so the gate's COLLAPSE
   verdict fires instead — slowest cold decode under half the cold median,
   the contended-device signature (cold trials legitimately spread 15-30%).
-  The differ still marks wide cells UNRELIABLE at scoring time.
+  Between two versions wide trials give no verdict (`./bench digest`).
 - **litert cells can stall ~10 min at teardown** — the iPhone runner's
   gtimeout is load-bearing; keep `CELL_TIMEOUT=3600` for litert cells.
 - **The SPM-built Mac yardstick silently lacks four runtimes** — matrix
