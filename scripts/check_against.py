@@ -850,7 +850,7 @@ def _from_link(s):
         if link:
             repo, revision, path = link.groups()
             s["repository"] = repo if field == "repository" else s["repository"] or repo
-            s["revision"] = s["revision"] or (revision if re.fullmatch(r"[0-9a-f]{40}", revision or "") else None)
+            s["revision"] = s["revision"] or revision
             s["file"] = path or None if field == "file" else s["file"] or path
             s["model"] = repo if field == "model" else s["model"]
 
@@ -908,6 +908,9 @@ def _key(s, m, fixed, out, said):
     s["bits"] = s["bits"] if s["bits"] not in (None, "") else bits_in_name(s["file"], s["model"])
     s["path"] = str(s["file"] or "").strip().strip("/")
     s["file"] = os.path.basename(s["path"]) or None
+    said = str(s["revision"] or "").strip()
+    s["state"] = said if said.lower() != "main" else ""  # what the Hub is asked for; the main branch is every day another state
+    s["revision"] = None if re.fullmatch(r"main|[0-9a-f]{7,39}", said, re.I) else s["revision"]
     for field, size in (("file_sha256", 64), ("revision", 40)):
         text = str(s[field] or "").strip().lower()
         if text and not re.fullmatch(rf"[0-9a-f]{{{size}}}", text):
@@ -1131,10 +1134,12 @@ def repository(row, as_written=False):
 
 
 def _known_here(ours):
-    """({(repository, file): {sha256}} of the model list and the list of bits, the same of the rows of our side)."""
-    known, measured = defaultdict(set), defaultdict(set)
-    for (repo, file, _), sha in _listed_files().items():
+    """({(repository, file): {sha256}} of the model list and the list of bits, the same of the rows of our side,
+    {(repository, file, commit): sha256} of the model list)."""
+    known, measured, at = defaultdict(set), defaultdict(set), {}
+    for (repo, file, revision), sha in _listed_files().items():
         known[repo, file].add(sha)
+        at[repo, file, revision] = sha
     try:
         with open(FILE_BITS, encoding="utf-8") as fh:
             read = {sha: str(x.get("read_from")).lower().split("/") for sha, x in json.load(fh).items()}
@@ -1147,7 +1152,7 @@ def _known_here(ours):
         if s["file_sha256"] and repo and s["file"]:
             before = repo.replace("/", "_") + "_"  # a phone keeps the file under publisher_name_file
             measured[repo, s["file"].lower().removeprefix(before)].add(s["file_sha256"])
-    return known, measured
+    return known, measured, at
 
 
 def _day(stamp):
@@ -1157,8 +1162,11 @@ def _day(stamp):
 def _of_hub(t, history):
     """(sha256 or None, what is said about it, the column that would settle it) for a file by its history on the Hub."""
     name = t.singles[0].get("path") or t.file
-    if t.revision:
-        return history.at(t.revision, name), f"looked up on the Hub at revision {t.revision[:8]}", None
+    state = t.singles[0].get("state")
+    if state:
+        if not re.fullmatch(r"[0-9a-f]{7,40}", state, re.I):
+            return None, f"the revision {state!r} is no commit, and only the main branch is looked at: give the commit or the sha256", "Model revision"
+        return history.at(state.lower(), name), f"looked up on the Hub at revision {state[:8].lower()}", None
     contents, day = history.contents(name), _day(str(t.day or ""))
     first = _day(contents[0].since)
     if day and day < first:
@@ -1168,13 +1176,14 @@ def _of_hub(t, history):
     starts = list({c.sha256: _day(c.since) for c in reversed(contents)}.values())[::-1]  # of a content that came back its first day
     several = f"{len(starts)} files were public under this name, from {', '.join(starts[:-1])} and {starts[-1]}"
     if not day:
-        return None, f"{several}: give the date of the measurement or the revision", "Date"
+        apart = all(a.until and a.until <= b.since for a, b in zip(contents, contents[1:]))  # else one of them was pushed at a time nobody knows
+        return None, f"{several}: give the {'date of the measurement or the ' if apart else ''}revision", "Date" if apart else "Model revision"
     # a day of theirs has no time zone, and a file may have been fetched the day before
     near_by = [str(datetime.date.fromisoformat(day) + datetime.timedelta(days=n)) for n in (-1, 1)]
     then = [c for c in contents if _day(c.since) <= near_by[1] and (c.until is None or _day(c.until) >= near_by[0])]
     if len({c.sha256 for c in then}) != 1:
         return None, f"{several}, and the date of theirs, {day}, does not settle which: give the revision or the sha256", "Model revision"
-    until = f"until {_day(then[-1].until)}" if then[-1].until else "until today"
+    until = f"until {_day(then[-1].until)}" if then[-1].until else "on,"
     return then[0].sha256, f"looked up on the Hub: {len(starts)} contents, the one from {_day(then[0].since)} {until} by the date of theirs", None
 
 
@@ -1183,31 +1192,37 @@ def name_files(rows, ours, offline=False):
     file on the Hub answers; without a network the files this repository knows do. A name alone is never enough."""
     rows = [t for t in rows if t.file and not t.file_sha256 and repository(t)]
     histories = {repository(t): hub_history.Repository(repository(t, as_written=True)) for t in rows}
-    silent = ["the Hub was not asked (--offline)"] if offline else []
+    silent = {repo: "the Hub was not asked (--offline)" for repo in histories if offline}
 
     def ask(t):
-        if silent:
+        if repository(t) in silent or len(silent) > 1:  # one repository may be slow; after two without an answer the Hub is left alone
             return None
         try:
             return _of_hub(t, histories[repository(t)])
         except hub_history.NotFound as e:
             return None, str(e), "SHA256"
         except hub_history.NoAnswer as e:
-            silent.append(str(e))
+            silent.setdefault(repository(t), str(e))
             return None
 
     if rows and not offline:
         print("Asking the Hugging Face Hub which bytes their files held (--offline does not ask) ...", file=sys.stderr)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         answers = list(pool.map(ask, rows))
-    listed, measured = _known_here(ours) if None in answers else ({}, {})
+    listed, measured, at = _known_here(ours) if None in answers else ({}, {}, {})
     for t, answer in zip(rows, answers):
         if answer is None:
-            name = repository(t), t.file.lower()
+            name, state = (repository(t), t.file.lower()), str(t.singles[0].get("state") or "").lower()
+            why = silent.get(name[0]) or next(iter(silent.values()))
             found = {sha for sha in listed.get(name, ()) if sha}
             every = found | measured.get(name, set())
-            answer = ((*found, f"{silent[0]}; from this repository's own list, the one content it knows", None) if len(found) == len(every) == 1 else
-                      (None, f"{silent[0]}; " + (f"this repository knows {len(every)} files of this name" if len(every) > 1 else "this repository's own list has no file of this name"), "SHA256"))
+            if state:  # a revision that is given names one state, and no other counts
+                there = {sha for (*n, commit), sha in at.items() if tuple(n) == name and commit and len(state) > 6 and commit.startswith(state)}
+                answer = ((*there, f"{why}; from this repository's own list, revision {state[:8]}", None) if len(there) == 1 else
+                          (None, f"{why}; this repository's own list has no file of this name at revision {state[:12]}", "SHA256"))
+            else:
+                answer = ((*found, f"{why}; from this repository's own list, the one content it knows", None) if len(found) == len(every) == 1 else
+                      (None, f"{why}; " + (f"this repository knows {len(every)} files of this name" if len(every) > 1 else "this repository's own list has no file of this name"), "SHA256"))
         t.file_sha256, words, t.settles = answer
         if t.file_sha256:
             t.notes.append(f"file: {words}")

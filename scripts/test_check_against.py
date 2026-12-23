@@ -1490,17 +1490,17 @@ class FakeHub(Case):
             self.addCleanup(patch.stop)
 
     def publish(self, name, *states):
-        """A repository; each state is (day, {path: sha256, text or None for a file taken away}). -> the commits"""
+        """A repository; each state is (day, {path: sha256, text or None for a file taken away}), and the committer when it is not the Hub. -> the commits"""
         folder, commits = os.path.join(self.dir, "hub", name), []
         os.makedirs(folder)
 
-        def git(*args, day="2026-01-01"):
+        def git(*args, day="2026-01-01", who="system@huggingface.co"):
             when = f"{day}T12:00:00Z"
-            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", *args], cwd=folder, check=True, capture_output=True,
+            return subprocess.run(["git", "-c", "user.name=t", "-c", f"user.email={who}", "-c", "init.defaultBranch=main", *args], cwd=folder, check=True, capture_output=True,
                                   text=True, env={**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}).stdout.strip()
         git("init", "-q")
         git("config", "uploadpack.allowFilter", "true")
-        for day, files in states:
+        for day, files, *who in states:
             for path, sha in files.items():
                 full = os.path.join(folder, path)
                 os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -1510,7 +1510,7 @@ class FakeHub(Case):
                 with open(full, "w", encoding="utf-8") as fh:
                     fh.write(f"version https://git-lfs.github.com/spec/v1\noid sha256:{sha}\nsize 123\n" if re.fullmatch("[0-9a-f]{64}", sha) else sha)
             git("add", "-A", day=day)
-            git("commit", "-q", "-m", "x", day=day)
+            git("commit", "-q", "-m", "x", day=day, **({"who": who[0]} if who else {}))
             commits.append(git("rev-parse", "HEAD"))
         return commits
 
@@ -1537,12 +1537,31 @@ class FileHistory(FakeHub):
 
     def test_what_cannot_be_found(self):
         self.publish("acme/m", ("2026-01-01", {"x/a.gguf": self.A, "y/a.gguf": self.B, "small.txt": "no hash", "big.txt": "z" * 3000}))
-        for repo, name, said in (("acme/m", "a.gguf", "2 files of this repository have this name"), ("acme/m", "none.gguf", "never had a file of this name"),
+        for repo, name, said in (("acme/m", "a.gguf", "2 different files of this repository have this name: give the folder too"), ("acme/m", "none.gguf", "never had a file of this name"),
                                  ("acme/m", "small.txt", "gives no sha256"), ("acme/m", "big.txt", "gives no sha256"), ("acme/none", "a.gguf", "shows no repository acme/none without a sign-in")):
             with self.assertRaisesRegex(hub_history.NotFound, said):
                 hub_history.Repository(repo).contents(name)
-        with self.assertRaisesRegex(hub_history.NotFound, "revision 00000000 of this repository holds no such file"):
+        with self.assertRaisesRegex(hub_history.NotFound, "revision 000000000000 is not in the history of the repository's main branch"):
             hub_history.Repository("acme/m").at("0" * 40, "x/a.gguf")
+
+    def test_one_name_in_two_folders(self):
+        """A person rarely writes the folder. Then every file that ever had the name counts, and different bytes settle nothing."""
+        self.publish("acme/moved", ("2026-01-01", {"m.gguf": self.A}), ("2026-02-01", {"m.gguf": None, "q4/m.gguf": self.B}))
+        self.publish("acme/same", ("2026-01-01", {"m.gguf": self.A}), ("2026-02-01", {"m.gguf": None, "q4/m.gguf": self.A}))
+        both, = self.publish("acme/both", ("2026-01-01", {"m.gguf": self.A, "q4/M.gguf": self.B}))
+        for repo in ("acme/moved", "acme/both"):
+            with self.assertRaisesRegex(hub_history.NotFound, "2 different files"):
+                hub_history.Repository(repo).contents("m.gguf")
+        with self.assertRaisesRegex(hub_history.NotFound, "2 different files"):
+            hub_history.Repository("acme/both").at(both, "m.gguf")
+        self.assertEqual(self.spans("q4/m.gguf", "acme/moved"), [("b", "2026-02-01", None)])
+        self.assertEqual(self.spans("m.gguf", "acme/same"), [("a", "2026-01-01", None)])
+        self.assertEqual(hub_history.Repository("acme/both").at(both[:7], "q4/M.gguf"), self.B)
+
+    def test_a_commit_that_was_pushed_later(self):
+        """A commit made on somebody's computer may have come to the Hub at any time until the Hub's own next commit."""
+        self.publish("acme/m", ("2026-01-01", {"m.gguf": self.A}), ("2026-02-01", {"m.gguf": self.B}, "me@example.com"), ("2026-04-01", {"README.md": "x"}), ("2026-05-01", {"m.gguf": self.C}, "me@example.com"))
+        self.assertEqual(self.spans("m.gguf"), [("a", "2026-01-01", "2026-04-01"), ("b", "2026-02-01", None), ("c", "2026-05-01", None)])
 
     def test_no_answer(self):
         for error, kind, said in (("remote: We had to rate limit your IP\nfatal: unable to access: The requested URL returned error: 429", hub_history.NoAnswer, "too many questions"),
@@ -1596,7 +1615,7 @@ class NamedFile(FakeHub):
             code, text, rows = self.ask(*how)
             self.assertEqual((code, rows[0]["result"]), (0, "agree"), text)
         self.assertIn(f"file: looked up on the Hub at revision {second[:8]}", text)
-        self.assertIn("file: looked up on the Hub: 2 contents, the one from 2026-03-01 until today by the date of theirs", self.ask("Date", "2026-04-01")[1])
+        self.assertIn("file: looked up on the Hub: 2 contents, the one from 2026-03-01 on, by the date of theirs", self.ask("Date", "2026-04-01")[1])
         for how in (("Date", "2026-02-15"), ("Model revision", first)):  # the older bytes, which ours are not
             self.assertEqual(self.ask(*how)[2][0]["first_difference"][:4], "file")
         for day in ("2026-02-28", "2026-03-01", "2026-03-02"):  # a day of theirs may be another day in UTC
@@ -1604,6 +1623,50 @@ class NamedFile(FakeHub):
             self.assertIn(f"and the date of theirs, {day}, does not settle which: give the revision or the sha256", text)
             self.assertIn("needs to be compared: Model revision (1)", text)
             self.assertEqual(rows[0]["result"], "not compared")
+
+    def test_a_revision_that_cannot_be_used(self):
+        """It is never passed over: the date or the only content would answer for another state than the one that was named."""
+        first, second = self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.B}), ("2026-03-01", {"m.litertlm": self.A}))
+        for state, result in ((second[:7], "agree"), (second[:12].upper(), "agree"), (first[:10], "not compared"), ("main", "agree")):
+            _, text, rows = self.ask("Model revision,Date", f"{state},2026-04-01")
+            self.assertEqual(rows[0]["result"], result, text)
+            self.assertEqual(rows[0]["first_difference"][:4], "" if result == "agree" else "file", text)
+        for state, said in (("0123456789", "file (revision 0123456789 is not in the history of the repository's main branch)"), ("v2", "file (the revision 'v2' is no commit, and only the main branch is looked at"),
+                            (first[:6], "is no commit")):
+            _, text, rows = self.ask("Model revision,Date", f"{state},2026-04-01")
+            self.assertIn(said, text)
+            self.assertEqual(rows[0]["result"], "not compared")
+        for link, said in (("blob/4bit", "the revision '4bit' is no commit"), ("resolve/refs/pr/3", "is no commit"), (f"blob/{second}", "looked up on the Hub at revision"), ("resolve/main", "the one from 2026-03-01 on")):
+            self.assertIn(said, self.ask("Date", "2026-04-01", repo="", file=f"https://huggingface.co/acme/Qwen3-0.6B/{link}/m.litertlm?download=true")[1])
+
+    def test_a_date_and_a_commit_that_was_pushed_later(self):
+        self.publish("acme/Qwen3-0.6B", ("2026-01-01", {"m.litertlm": self.B}), ("2026-02-01", {"m.litertlm": self.A}, "me@example.com"), ("2026-04-01", {"README.md": "x"}))
+        for day, said in (("2026-02-15", "does not settle which"), ("2026-05-01", "the one from 2026-02-01 on, by the date of theirs"), ("2026-01-20", "the one from 2026-01-01 until 2026-04-01 by the date of theirs")):
+            self.assertIn(said, self.ask("Date", day)[1])
+        text = self.ask()[1]  # no date is promised to settle it
+        self.assertIn("from 2026-01-01 and 2026-02-01: give the revision)", text)
+        self.assertIn("needs to be compared: Model revision (1)", text)
+        self.assertNotIn("--their-date", text)
+
+    def test_a_slow_repository(self):
+        """It does not keep the others from being asked; after a second one without an answer the Hub is left alone."""
+        for name in ("acme/A", "acme/C"):
+            self.publish(name, ("2026-02-01", {"m.litertlm": self.A}))
+        real = self.hub.side_effect
+
+        def fetch(name, folder):
+            if "slow" in name:
+                self.asked.append(name)
+                raise hub_history.NoAnswer("the Hub did not answer within 20 seconds")
+            return real(name, folder)
+        self.hub.side_effect = fetch
+        pool = ca.concurrent.futures.ThreadPoolExecutor
+        for repos, asked, agree in ((("slow/1", "acme/A", "acme/C"), 3, 2), (("slow/1", "slow/2", "acme/A"), 2, 0)):
+            self.asked.clear()
+            sheet = self.HEAD.format("Fan") + "".join(self.ROW.format(r, "m.litertlm", "").replace("Pixel 8a", f"Pixel {i}") for i, r in enumerate(repos, 5))
+            with mock.patch.object(ca.concurrent.futures, "ThreadPoolExecutor", lambda n: pool(1)):  # one after the other
+                _, text, rows = self.bench(self.file("t.csv", sheet), "--ours", self.file("o.csv", SHEET + "".join(line(device=f"Pixel {i}", sha=self.A, file="m.litertlm") for i in (5, 6, 7))))
+            self.assertEqual((len(self.asked), sum(r["result"] == "agree" for r in rows)), (asked, agree), text)
 
     def test_what_is_not_asked(self):
         self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.A}))
@@ -1627,6 +1690,13 @@ class NamedFile(FakeHub):
                 ca._listed_files.cache_clear()
                 _, text, rows = self.ask()
             self.assertIn("the Hub cannot be reached; ", text)
+            self.assertIn(said, text)
+            self.assertEqual(rows[0]["result"], result, text)
+        # a revision that is given names one state, and the list answers for no other
+        for state, said, result in (("1" * 40, "own list, revision 11111111", "agree"), ("1" * 9, "own list, revision 11111111", "agree"), ("0" * 40, "no file of this name at revision 000000000000", "not compared")):
+            with mock.patch.object(ca, "MODEL_LIST", self.file("list.json", models)), mock.patch.object(ca, "FILE_BITS", self.file("bits.json", {self.A: bits[self.B]})):
+                ca._listed_files.cache_clear()
+                _, text, rows = self.ask("Model revision", state)
             self.assertIn(said, text)
             self.assertEqual(rows[0]["result"], result, text)
         # our own runs met other bytes: the list alone does not settle it

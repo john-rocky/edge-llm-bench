@@ -17,9 +17,13 @@ import tempfile
 import threading
 
 HUB = os.environ.get("BENCH_HUB_ENDPOINT", "https://huggingface.co")
-SECONDS = 60       # for one repository
+SECONDS = 30       # for one repository
+# who commits when a file is uploaded, edited or merged on the Hub: the time is then the time it became public. A commit that somebody
+# made on their own computer carries the time it was made, and it may have been pushed weeks later
+HUB_COMMITS = ("system@huggingface.co", "system@users.noreply.huggingface.co", "noreply@huggingface.co")
 
-# one content of a file: its hash and the UTC times of the commits that brought it and took it away (until None: it is there today)
+# one content of a file: its hash, the UTC time it was public at the earliest, and the time it was gone at the latest (None: it is there
+# today, or nobody can say when it went)
 Content = collections.namedtuple("Content", "sha256 since until")
 
 
@@ -73,17 +77,11 @@ class Repository:
             raise NotFound("the history of this repository cannot be read")
         return done.stdout
 
-    def path_of(self, name):
-        """The path of a file, also of one that is no longer there, when a person gives its name without the folder."""
-        paths = {p for p in self.git("-c", "core.quotePath=off", "log", "--format=", "--name-only", "--first-parent", "-m", "HEAD").split("\n") if p}
-        if name in paths:
-            return name
-        found = [p for p in paths if p.lower() == name.lower()] or [p for p in paths if p.split("/")[-1].lower() == name.lower()]
-        if len(found) > 1:
-            raise NotFound(f"{len(found)} files of this repository have this name")
-        if not found:
-            raise NotFound("this repository never had a file of this name")
-        return found[0]
+    def paths_of(self, name, paths):
+        """Those of `paths` that a person may mean by a file's name. Without its folder that is every file of this name."""
+        exact = [p for p in paths if p == name] if "/" in name else []
+        same = str.lower if "/" in name else lambda p: p.split("/")[-1].lower()
+        return exact or sorted(p for p in paths if same(p) == name.lower())
 
     def sha256(self, blob):
         """The hash that the small text of a large file gives."""
@@ -95,34 +93,58 @@ class Repository:
             raise NotFound("the Hub gives no sha256 for this file")
         return said[1]
 
+    def one(self, name, hashes):
+        """The only hash of a set, or the reason why there is not one."""
+        if len(hashes) > 1:
+            raise NotFound(f"{len(hashes)} different files of this repository have this name: give the folder too")
+        return next(iter(hashes))
+
     def at(self, revision, name):
-        """The sha256 of a file in one state of the repository."""
+        """The sha256 of a file in one state of the repository. revision: a commit, also by its first digits."""
+        self.git("rev-parse", "HEAD")  # an error of the fetch is said as it is
         try:
-            listed = self.git("ls-tree", revision, "--", self.path_of(name)).split()
+            commit = self.git("rev-parse", "--verify", "--quiet", revision + "^{commit}").strip()
         except NotFound:
-            listed = None
-        if not listed:
-            raise NotFound(f"revision {revision[:8]} of this repository holds no such file")
-        return self.sha256(listed[2])
+            raise NotFound(f"revision {revision[:12]} is not in the history of the repository's main branch")
+        files = {path: about.split()[2] for about, path in (x.split("\t", 1) for x in self.git("ls-tree", "-r", "-z", commit).split("\0") if x)}
+        paths = self.paths_of(name, files)
+        if not paths:
+            raise NotFound(f"revision {revision[:12]} of this repository holds no such file")
+        return self.one(name, {self.sha256(files[p]) for p in paths})
 
     def contents(self, name):
         """Every content the file has had, the oldest first."""
-        log = self.git("log", "--first-parent", "-m", "--no-renames", "--raw", "--no-abbrev", "--format=@%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "HEAD", "--",
-                       ":(top,literal)" + self.path_of(name))
-        steps, when = [], None
-        for line in log.split("\n"):
+        steps, when, hub = [], None, None  # (time, whether the Hub made the commit, [(path, blob or None)]), the newest first
+        for line in self.git("-c", "core.quotePath=off", "log", "--first-parent", "-m", "--no-renames", "--raw", "--no-abbrev", "--format=@%cd %ce",
+                             "--date=format-local:%Y-%m-%dT%H:%M:%SZ", "HEAD").split("\n"):
             if line.startswith("@"):
-                when = line[1:]
+                when, hub = line[1:].split(" ", 1)
+                steps.append((when, hub in HUB_COMMITS, []))
             elif line.startswith(":"):
-                _, _, _, blob, change = line.split("\t")[0].split(" ")
-                steps.append((when, None if change == "D" else blob))
-        out = []
-        for when, blob in reversed(steps):
-            if out and out[-1].until is None:
-                out[-1] = out[-1]._replace(until=when)
-            if blob:
-                out.append(Content(self.sha256(blob), when, None))
-        return out
+                about, path = line.split("\t", 1)
+                _, _, _, blob, change = about.split(" ")
+                steps[-1][2].append((path, None if change == "D" else blob))
+        paths = self.paths_of(name, {p for _, _, changed in steps for p, _ in changed})
+        if not paths:
+            raise NotFound("this repository never had a file of this name")
+        found, latest = {p: [] for p in paths}, None  # latest: when a commit was public at the latest, by the next one that the Hub made
+        for when, by_hub, changed in steps:
+            latest = when if by_hub else latest
+            for path, blob in changed:
+                if path in found:
+                    found[path].append((min(when, latest) if latest else when, latest, blob))
+        spans = {}
+        for path, changes in found.items():
+            spans[path] = []
+            for since, latest, blob in reversed(changes):
+                if spans[path] and spans[path][-1] is not None:
+                    spans[path][-1] = spans[path][-1]._replace(until=latest)
+                spans[path].append(Content(self.sha256(blob), since, None) if blob else None)
+            spans[path] = [c for c in spans[path] if c]
+        if len(spans) == 1:
+            return spans[paths[0]]
+        every = [c for cs in spans.values() for c in cs]  # the same name in several folders, or a file that was moved
+        return [Content(self.one(name, {c.sha256 for c in every}), min(c.since for c in every), None)]
 
 
 def main(argv=None):
