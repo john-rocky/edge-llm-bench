@@ -366,7 +366,7 @@ def find_folder(repo, revision, hub=None):
     content (content_at) -> its path; the commit's own path when none is here."""
     own = os.path.join(repo_dir(repo, hub), "snapshots", revision)
     want = content_at(repo, None, revision)
-    if want and not os.path.exists(os.path.join(own, "config.json")):
+    if want and folder_key(own) != want["sha256"]:
         return next((folder for folder in snapshots(repo, hub) if folder_key(folder) == want["sha256"]), own)
     return own
 

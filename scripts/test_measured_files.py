@@ -197,6 +197,7 @@ class Lookup(Cache):
             self.put("0" * 40, body if name != "model.safetensors" else b"others", name=name)
         self.tracked.write_text(json.dumps([{"repo": REPO, "file": "", "revision": R1, "bytes": 1,   # as the lists write it
                                              "sha256": model_bits.content_key({n: sha(b) for n, b in data.items()})}]))
+        self.put(R1, b"{}", name="config.json")   # a partial snapshot must not hide a complete one
         self.assertEqual(mf.find_folder(REPO, R1), str(self.repo() / "snapshots" / R2))
         import mlxlm_mac
         self.assertEqual(str(mlxlm_mac.model_folder(REPO, None, R1)[0]), str(self.repo() / "snapshots" / R2))
