@@ -1048,8 +1048,9 @@ def phone_weeks(temp, case):
     s26, pixel = phones["s26"], phones["pixel8a"]
     assert list(phones) == ["s26", "pixel8a"]
     assert (s26["lines"], s26["runs"], s26["added_s"], s26["nights"], s26["left_out"]) == (
-        3, {"t": [660 + 5400, 660 + 10800], "native": [660 + 2700, 660 + 5400]}, 8100, [1, 2], []), s26    # 660: the anchor phase
-    assert (pixel["lines"], pixel["runs"], pixel["added_s"], pixel["nights"]) == (1, {"t": [660 + 13500, 660 + 18000]}, 4500, [1, 1]), pixel
+        3, {"t": [750 + 5400, 750 + 10800 + 1800], "native": [750 + 2700, 750 + 5400]}, 9900, [1, 2], []), s26
+    # 750: the anchor phase, no shorter than its launches rest. A text line of the new release builds its cache in one launch more
+    assert (pixel["lines"], pixel["runs"], pixel["added_s"], pixel["nights"]) == (1, {"t": [750 + 13500, 750 + 18000 + 1500]}, 6000, [1, 1]), pixel
     assert pixel["left_out"] == [f"t: litert-lm-{arm} short-chat (the run would not end in one night)"
                                  for arm in ("gpu example/gpu", "cpu example/big")]
     assert s26["builds"] == ["v0.21.0", "v0.21.0-pregpu"] and pixel["builds"] == ["v0.21.0"]
@@ -1085,22 +1086,23 @@ def phone_weeks(temp, case):
         else:
             raise AssertionError(wrong)
     case("a phone's gpu_lines that are no list of models are refused")
-    # the run with the CPU line beside: the anchor phase, nine launches and the reserve of its gate, in a night of six hours
-    need = 660 + 9 * 2300 + 120
+    # the run with the CPU line beside: the anchor phase, nine launches, the one that builds the new release's cache, and the reserve of
+    # its gate, in a night of six hours
+    need = 750 + 10 * 2050 + 120
     for spare, runs in ((version_trigger.LATE_START_S, {"native"}), (21600 - need, {"t", "native"}), (21601 - need, {"native"})):
         with mock.patch.object(version_trigger, "LATE_START_S", spare):
-            *_, phones = tree(f"late-{spare}", {"pixel8a": 1500, "s26": 2300})
+            *_, phones = tree(f"late-{spare}", {"pixel8a": 1500, "s26": 2050})
         assert phones["s26"]["runs"].keys() == runs, (spare, phones["s26"])
     case("a run with lines beside has a quarter of an hour to spare in its night")
     _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1750}, longs=5)
     assert (phones["s26"]["nights"], phones["s26"]["left_out"]) == ([7, 7], [
         "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)",
         "t: litert-lm-gpu example/gpu short-chat (the run would not end in one night)"]), phones["s26"]
-    week = "full-1", {"pixel8a": 900, "s26": 900}, 6
+    week = "full-1", {"pixel8a": 900, "s26": 850}, 6     # in its seventh night 23 launches of the S26 have room, and no 26
     # the page's first table is of this task, so its line gets the time, though its list runs after the other one
     root, _, _, _, _, phones = tree(*week)
     s26, late = phones["s26"], "(the week would take more than 7 nights)"
-    assert s26["nights"] == [7, 7] and s26["runs"] == {"t": [6060, 8760], "native": [3360, 6060]}, s26
+    assert s26["nights"] == [7, 7] and s26["runs"] == {"t": [5850, 9250], "native": [3300, 5850]}, s26
     assert s26["left_out"] == [f"t: litert-lm-gpu example/gpu short-chat {late}"], s26
     with mock.patch.object(version_trigger, "PAGE_TASKS", ("another-task",)):
         *_, other = tree("full-2", *week[1:])
