@@ -1,14 +1,17 @@
 """Offline release, launch, cell and per-iteration checks for the Linux CPU comparison arm."""
+import contextlib
 import io
 import json
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
 
+import compare_screen
 import linux_engines as engines
 import run_linux_cpu as cpu
 
@@ -70,6 +73,21 @@ class LinuxTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Python 3.11 or newer"):
                     engines.install(engines.LITERT, asset, Path(temp))
 
+    def test_a_missing_system_library_is_named(self):
+        with tempfile.TemporaryDirectory() as temp:
+            server = Path(temp) / "llama-b1" / "llama-server"
+            server.parent.mkdir()
+            words = "llama-server: error while loading shared libraries: libgomp.so.1: cannot open shared object file"
+            server.write_text(f"#!/bin/sh\necho '{words}' >&2\nexit 127\n")
+            server.chmod(0o755)
+            archive = Path(temp) / "llama.tar.gz"
+            with tarfile.open(archive, "w:gz") as packed:
+                packed.add(server.parent, "llama-b1")
+            (Path(temp) / "unpacked").mkdir()
+            with patch.object(engines, "download", return_value=archive), \
+                    self.assertRaisesRegex(ValueError, "^llama.cpp b1 does not start on this system: .*libgomp"):
+                engines.install(engines.LLAMA, {"tag": "b1"}, Path(temp) / "unpacked")
+
     def test_engine_env_ignores_shell_overrides(self):
         shell = {"PYTHONPATH": "/other", "PYTHONHOME": "/other", "LD_PRELOAD": "x.so", "GGML_N": "1", "HOME": "/h"}
         with patch.dict(engines.os.environ, shell, clear=True):
@@ -81,9 +99,11 @@ class LinuxTest(unittest.TestCase):
     def test_gate_waits_until_quiet(self):
         with patch.object(cpu.os, "getloadavg", side_effect=[(2.1, 0, 0), (1, 0, 0), (2, 4, 5)]), \
                 patch.object(cpu, "busy_cores", side_effect=[1, 4, 0.3]), \
-                patch.object(cpu.time, "sleep") as pause:
+                patch.object(cpu.time, "sleep") as pause, contextlib.redirect_stdout(io.StringIO()) as printed:
             self.assertEqual(cpu.gate(3600)["loadAverage"], (2, 4, 5))
         self.assertEqual(pause.call_count, 2)
+        said = [line for line in printed.getvalue().splitlines() if compare_screen.WAITING.match(line)]
+        self.assertEqual(said, ["waiting for a quiet machine: its load is 2.1 and has to be 2 or less. It waits up to 60 minutes."])
 
     def test_gate_gives_up_on_a_busy_host(self):
         with patch.object(cpu.os, "getloadavg", return_value=(9, 9, 9)), \

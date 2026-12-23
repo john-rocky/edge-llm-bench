@@ -2252,7 +2252,10 @@ def android_push_need_gb(serial, cells_file, dev=None):
 # ---------------------------------------------------------------- session record
 
 def read_lines(path):
-    return [ln.rstrip("\n") for ln in open(path)] if os.path.exists(path) else []
+    if not os.path.exists(path):
+        return []
+    with open(path) as stream:
+        return [ln.rstrip("\n") for ln in stream]
 
 
 def campaign_notes(rel_path):

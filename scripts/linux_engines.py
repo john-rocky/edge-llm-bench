@@ -84,10 +84,17 @@ def engine_env(runtime, program):
     return dict(env, LD_LIBRARY_PATH=str(program.parent))
 
 
+def require_python(command="the command"):
+    if sys.version_info < LITERT_PYTHON:
+        needed = ".".join(map(str, LITERT_PYTHON))
+        raise ValueError(f"LiteRT-LM on Linux needs Python {needed} or newer and this is {'.'.join(map(str, sys.version_info[:2]))}. "
+                         f"Install a newer one and put its name first: python{needed} {command}")
+
+
 def install(runtime, asset, directory):
     """(llama-server or the LiteRT-LM package's folder, version it reports), unpacked from the verified file."""
-    if runtime == LITERT and sys.version_info < LITERT_PYTHON:
-        raise ValueError(f"the LiteRT-LM package needs Python {'.'.join(map(str, LITERT_PYTHON))} or newer")
+    if runtime == LITERT:
+        require_python()
     path = download(asset, Path.home() / ".cache/edge-llm-bench/linux-cpu")
     tag = asset["tag"]
     if runtime == LITERT:
@@ -102,8 +109,11 @@ def install(runtime, asset, directory):
     with tarfile.open(path) as archive:
         archive.extractall(directory, filter="data")
     binary = directory / f"llama-{tag}" / "llama-server"
-    output = subprocess.check_output([binary, "--version"], env=engine_env(runtime, binary),
-                                     text=True, stderr=subprocess.STDOUT, timeout=30)
+    try:
+        output = subprocess.check_output([binary, "--version"], env=engine_env(runtime, binary),
+                                         text=True, stderr=subprocess.STDOUT, timeout=30)
+    except subprocess.CalledProcessError as exc:  # a small system without libgomp1 or OpenSSL 3, or one that is too old
+        raise ValueError(f"llama.cpp {tag} does not start on this system: {(exc.output or str(exc)).strip()}") from exc
     match = re.search(r"\bbuild (\d+), commit ([0-9a-f]+)", output)
     if not match or "b" + match[1] != tag:
         raise ValueError(f"unexpected llama-server version: {output.strip()}")

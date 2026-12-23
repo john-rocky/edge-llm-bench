@@ -96,6 +96,8 @@ jobs:
         run: python scripts/regression_diff_selftest.py
       - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
         run: python scripts/test_bench_setup.py
+      - name: what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
+        run: python scripts/test_compare_screen.py
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
 

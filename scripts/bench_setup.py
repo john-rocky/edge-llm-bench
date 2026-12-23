@@ -278,8 +278,8 @@ def android_builds(root, again):
                    f"{llama}: run `git pull`, then {again} again.")
     builds = []
     tools = ("litert_lm_main", "litert_lm_advanced_main")
-    for variant, label, phone_dir in (("standard", tag, PHONE_DIR),
-                                      ("pregpu", f"{tag}-pregpu", f"{PHONE_DIR}/engines/{tag}-pregpu")):
+    flat = phone_root()
+    for variant, label, phone_dir in (("standard", tag, flat), ("pregpu", f"{tag}-pregpu", f"{flat}/engines/{tag}-pregpu")):
         choice = index["latest"].get("android-arm64", {}).get(tag, {}).get(variant)
         if choice is None or label not in pins["litert-lm"]:
             raise Stop(f"No Android archive for LiteRT-LM {label} is published yet: run `git pull`, then {again} "
@@ -292,7 +292,7 @@ def android_builds(root, again):
     tools = ("llama-cli", "llama-bench")
     builds.append(Build(f"llama.cpp {llama}", "llama.cpp", llama,
                         f"https://github.com/ggml-org/llama.cpp/releases/download/{llama}/{lock['artifact']}",
-                        lock["artifact"], None, lock["artifact_sha256"], f"llama-{llama}", PHONE_DIR,
+                        lock["artifact"], None, lock["artifact_sha256"], f"llama-{llama}", flat,
                         pinned_files(pins["llama.cpp"][llama], tools), tools))
     return builds
 
@@ -305,6 +305,15 @@ def adb(serial, *command, timeout=600):
     except subprocess.TimeoutExpired:
         return 124, f"no answer in {timeout} s"
     return done.returncode, done.stdout.replace("\r", "").strip()
+
+
+def phone_root():
+    """The benchmark's folder on the phone. BENCH_PHONE_DIR is for a test of this setup on a phone that already has the
+    engines: a folder of its own beside the real one, for `adb shell rm -rf` afterwards."""
+    folder = os.environ.get("BENCH_PHONE_DIR") or PHONE_DIR
+    if not re.fullmatch(re.escape(PHONE_DIR) + "[A-Za-z0-9._-]*", folder):  # it goes into shell commands on the phone
+        raise Stop(f"BENCH_PHONE_DIR has to be {PHONE_DIR} with letters, digits, . _ or - after it, not {folder}.")
+    return folder
 
 
 def on_phone(serial, *command):
@@ -417,7 +426,7 @@ def host_folder(root, build, stage, again):
 def push(serial, build, folder, names):
     """Copy the files beside their place, check them on the phone, then move them in: a cable pulled out half way
     leaves no half file where a benchmark would run it."""
-    stage = f"{PHONE_DIR}/.setup"
+    stage = f"{phone_root()}/.setup"
     print(f"Copying {build.name} to the phone", flush=True)
     on_phone(serial, "shell", f"rm -rf {stage} && mkdir -p {stage} {build.phone_dir}")
     on_phone(serial, "push", *(str(folder / name) for name in names), f"{stage}/")

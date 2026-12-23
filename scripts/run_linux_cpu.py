@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The Linux x86-64 CPU arm of compare.py: plan a comparison (compare.py --device linux-cpu) and run it here.
+"""The Linux x86-64 CPU arm of compare.py: plan a comparison (compare.py --device linux-cpu), run it here, and print the
+report. compare.py starts this file as the runner; its whole output is in compare.log beside the records.
 
 llama.cpp runs its pinned release server with four requests in one process (one cold, three warm).
 LiteRT-LM runs the pinned Python package's own benchmark (scripts/litertlm_package_bench.py), four runs in
@@ -21,6 +22,7 @@ from pathlib import Path
 import platform
 import re
 import shlex
+import signal
 import socket
 import subprocess
 from subprocess import Popen, run as run_cli
@@ -34,6 +36,7 @@ import zipfile
 import answer_check
 import cell_gate
 import compare
+import compare_screen
 import gen_task_prompts
 import linux_engines as engines
 import model_list
@@ -124,22 +127,30 @@ def write_plan(plan, raw, campaign, cells, model, files, target_set, releases, r
 
 
 def prepare(args):
-    """Select each Linux runtime's same-bits file, stage it in the private cache and print the run command."""
-    if not args.private:
-        raise ValueError("linux-cpu comparisons stay in the private cache (--private): "
-                         "the shared summary, page and session text screen do not read Linux records")
+    """Select each Linux runtime's same-bits file, then fetch, or stage them in the private cache, measure and report
+    -> the exit code (None: 0). With or without --private: the shared summary, page and session text screen do not read
+    Linux records."""
+    args.private = False  # not a word the reader has to type
     _, model, known = compare.resolve_model(args.model)
+    screen = compare_screen.Screen(args.verbose)
+    with screen.planning():
+        return plan_and_run(args, model, known, screen)
+
+
+def plan_and_run(args, model, known, screen):
     local = compare.overrides(args.file, args.set)
     releases = engines.releases()
     unsupported = sorted(local.keys() - releases.keys())
     if unsupported:
         raise ValueError(f"no verified Linux CPU arm for {unsupported}")
-    files = []
-    for file in compare.select_files(model, known, args.set, local, PLATFORM):
+    files, chosen = [], compare.select_files(model, known, args.set, local, PLATFORM)
+    left_out = compare.left_out(model, args.set, chosen)
+    for file in chosen:
         if file["runtime"] in releases:
             files.append(file)
         else:
             print(f"{file['runtime']}: no Linux CPU arm; left out")
+            left_out.append((file["runtime"], "it is not measured on Linux"))
     for file in files:
         print(f"{file['runtime']}: {file['ref']} ({file['set']}; {compare.bit_label(file['bits'])})")
     if not files:
@@ -149,10 +160,15 @@ def prepare(args):
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-{PLATFORM}"
     plan, raw, _ = compare.locations(campaign, True)
     cells, requested = make_cells(model, files, campaign)
+    screen.plan(model, args.set, files, left_out, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files},
+                cells, f"on this CPU: {cpu_name()}" if on_linux() else "")
+    if not args.dry_run:
+        if not on_linux():
+            raise ValueError(f"{PLATFORM} measures on Linux x86-64 only; use --dry-run here")
+        if engines.LITERT in {file["runtime"] for file in files}:
+            engines.require_python(compare.bench_command(args))
     if args.fetch:
-        for file in compare.missing_models(files, None):
-            print(f"Fetching {file['ref']}")
-            compare.fetch_published(file)
+        compare.fetch_missing(files, args, screen)
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
@@ -162,16 +178,21 @@ def prepare(args):
             if missing:
                 raise ValueError("model inputs remain incomplete after fetching")
             print("All model inputs are local.")
-            return
+            screen.say(f"All model files are here.\nTo measure: {compare.bench_command(args)}")
+            return None
         if missing:
-            names = "\n".join(f"  {file['runtime']} {file['model_id']} ({file['ref']})" for file in missing)
-            raise ValueError(f"missing or incomplete model inputs:\n{names}\n"
-                             f"Run {compare.fetch_command(args)} before staging.")
-    command = [sys.executable, str(Path(__file__).resolve()), str(plan / "compare.cells"), "--campaign", campaign]
+            raise ValueError(compare.not_here(missing, args))
+    command = [sys.executable, "-u", str(Path(__file__).resolve()), str(plan / "compare.cells"), "--campaign", campaign]
     print(f"Run (on a host no other job uses): {shlex.join(command)}")
     if args.dry_run:
-        return
-    write_plan(plan, raw, campaign, cells, model, files, args.set, releases, requested)
+        screen.dry_run(None, "", compare.bench_command(args), True)
+        return None
+    with compare.ended_by_signals():
+        try:
+            write_plan(plan, raw, campaign, cells, model, files, args.set, releases, requested)
+            return compare.run_direct((("run", command),), None, raw / campaign, screen)
+        finally:
+            matrix.remove_staged(plan / "models")  # the runner does it too, unless it was stopped
 
 
 # ---------------------------------------------------------------- the runner
@@ -206,8 +227,16 @@ def verify_staged(manifest, plan):
     return verified
 
 
+def on_linux():
+    return platform.system() == "Linux" and platform.machine() == "x86_64"
+
+
+def cpu_name():
+    return re.search(r"^model name\s*:\s*(.+)", Path("/proc/cpuinfo").read_text(), re.M)[1]
+
+
 def machine():
-    if platform.system() != "Linux" or platform.machine() != "x86_64":
+    if not on_linux():
         raise ValueError("the pinned binaries require Linux x86-64")
     sockets = {}
     allowed = os.sched_getaffinity(0)
@@ -219,8 +248,7 @@ def machine():
     # One hardware thread per physical core in the largest allowed package.
     package = max(sockets, key=lambda p: len(sockets[p]))
     cpus = sorted(sockets[package].values())
-    model = re.search(r"^model name\s*:\s*(.+)", Path("/proc/cpuinfo").read_text(), re.M)[1]
-    device = dict(systemName="Linux", systemVersion=platform.release(), modelIdentifier=model,
+    device = dict(systemName="Linux", systemVersion=platform.release(), modelIdentifier=cpu_name(),
                   processorCount=len(allowed), physicalCores=sum(map(len, sockets.values())),
                   sockets=len(sockets))
     conditions = dict(cpuThreads=len(cpus), cpuSocket=package, backend="cpu",
@@ -243,7 +271,7 @@ def busy_cores():
 
 def gate(max_wait):
     """Launch only on a quiet host; the load before each launch goes into its records."""
-    deadline = time.monotonic() + max_wait
+    deadline, waiting = time.monotonic() + max_wait, False
     while True:
         busy = busy_cores()
         load = os.getloadavg()
@@ -253,6 +281,10 @@ def gate(max_wait):
                         launchTime=datetime.datetime.now(datetime.timezone.utc).isoformat())
         if time.monotonic() >= deadline:
             raise ValueError(f"the host stayed busy for {max_wait}s (load or busy cores above {LOAD_LIMIT})")
+        if not waiting:
+            waiting = True
+            print(f"waiting for a quiet machine: its load is {max(load[0], busy):.1f} and has to be {LOAD_LIMIT} or less. It "
+                  f"waits up to {max_wait // 60} minutes.", flush=True)
         time.sleep(10)
 
 
@@ -476,13 +508,13 @@ def run(args):
             or any((rt, mid) not in files for rt, mid, _ in cells)):
         raise ValueError("the cells do not match the campaign manifest")
     with matrix.run_lock(plan, args.campaign):
-        if any(directory.glob("*.jsonl")) or any(directory.glob("*.log")):
+        if any(directory.glob("*.jsonl")) or any(log.name != compare_screen.LOG for log in directory.glob("*.log")):
             raise ValueError("campaign already contains records")
         try:
             measure(args, directory, plan, manifest, files, rows)
         finally:
             matrix.remove_staged(plan / "models")
-    print("Report: " + shlex.join([sys.executable, str(Path(compare.__file__).resolve()), "--report", str(directory)]))
+    print(f"=== campaign dir: {directory} ===", flush=True)
 
 
 def measure(args, directory, plan, manifest, files, rows):
@@ -499,7 +531,7 @@ def measure(args, directory, plan, manifest, files, rows):
     with tempfile.TemporaryDirectory() as temp:
         binaries = {rt: engines.install(rt, releases[rt], Path(temp)) for rt in runtimes}
         for i, (_, rt, mid, task, opts) in enumerate(rows):
-            print(rt, mid, task, flush=True)
+            print(f"=== CELL {rt} / {mid} / {task} runs={RUNS} ===", flush=True)
             if i:
                 time.sleep(int(opts.get("cooldown", 0)))
             records = capture(directory, plan, files[rt, mid], task, conditions, device,
@@ -528,4 +560,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, matrix.terminate)  # through every `finally`: the engine, the staged links, the unpacked files
     sys.exit(main())

@@ -166,10 +166,10 @@ def text(found):
 
 
 def other_pins(found, root=ROOT):
-    """"This checkout pins …" with the engines it pins at another version than `found`, or ""."""
+    """"This checkout expects …" with the engines it pins at another version than `found`, or ""."""
     pinned = checkout_versions(root)
     other = {engine: version for engine, version in pinned.items() if found.get(engine) and found[engine] != version}
-    return f"This checkout pins {text(other)}." if other else ""
+    return f"This checkout expects {text(other)}." if other else ""
 
 
 def engines_line(found, root=ROOT):

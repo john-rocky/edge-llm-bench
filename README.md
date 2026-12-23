@@ -19,7 +19,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 
 A line that cannot go on ends with one line that says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
-[docs/compare.md](docs/compare.md) explains the report and compares other models, your own files, and models on a phone.
+[docs/compare.md](docs/compare.md) explains the report and compares other models, your own files, and models on Linux or a phone.
 
 This clone leaves out the raw records, which take about 1 GB of disk space. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
 
@@ -44,6 +44,7 @@ You can read the records without any setup. To measure, set up the device once. 
 | Mac | `./bench setup mac` | under a minute | [docs/setup.md](docs/setup.md) |
 | Android phone on a USB cable | `./bench setup android` | `<measured>` | [docs/setup.md](docs/setup.md#android) |
 | iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Linux x86-64, on its CPU | nothing: `./bench compare` downloads the engines | – | [docs/compare.md](docs/compare.md#on-linux-x86-64-cpu) |
 | Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
 
 Only people who change the Mac program build it: about 45 minutes the first time ([docs/setup.md](docs/setup.md#build-the-program-yourself)).

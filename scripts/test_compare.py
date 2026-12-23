@@ -21,6 +21,7 @@ import urllib.error
 from unittest.mock import Mock, patch
 
 import compare
+import compare_screen
 import build_summary
 import dashboard_job
 import model_bits
@@ -738,21 +739,19 @@ class CompareTest(unittest.TestCase):
 
     def direct(self, *args, codes=(0, 0), during=lambda: None):
         """compare.py with a stub runner that exits with `codes` -> rc, output, error, the steps in their order."""
-        steps, codes, real_run = [], iter(codes), subprocess.run
+        steps, codes = [], iter(codes)
 
-        def run(command, **kwargs):
-            if command[0] != "env":
-                return real_run(command, **kwargs)  # the lock's own look at the machine's processes
-            self.assertEqual(kwargs, {"cwd": self.repo})
+        def step(_screen, name, command, cwd):
+            self.assertEqual((name, cwd), (("dry run", "run")[len(steps)], self.repo))
             during()
             steps.append(command)
-            return Mock(returncode=next(codes))
+            return next(codes)
 
         def report(directory, private):
             self.assertFalse(private)
             steps.append(directory)
 
-        with patch.object(compare.sys, "platform", "darwin"), patch.object(compare.subprocess, "run", run), \
+        with patch.object(compare.sys, "platform", "darwin"), patch.object(compare_screen.Screen, "step", step), \
                 patch.object(compare, "report", report), patch.object(compare, "submit_queue") as submit:
             rc, output, error = self.cli("test/toy", *args)
         submit.assert_not_called()
@@ -760,7 +759,7 @@ class CompareTest(unittest.TestCase):
 
     def test_direct_form_runs_the_dry_run_then_the_run_then_the_report(self):
         self.no_local_tools()
-        rc, output, error, steps = self.direct("--private")
+        rc, output, error, steps = self.direct("--private", "--verbose")
         self.assertEqual(rc, 0, error)
         body = self.printed_command(output, "Run")
         self.assertEqual(steps, [[*body, "--dry-run"], body, self.private_record_dir()])
@@ -768,7 +767,7 @@ class CompareTest(unittest.TestCase):
         self.assertTrue((self.private_record_dir() / "compare.json").is_file())
         hold = int(re.search(r"^Hold-max: (\d+)s", output, re.M).group(1))
         self.assertIn(f"This takes up to {-(-hold // 60)} minutes. Close heavy programs first", output)
-        self.assertLess(output.index("Close heavy programs"), output.index("Starting the dry run."))
+        self.assertIn(f"Log: {self.private_record_dir() / 'compare.log'}", output)
         self.assertNotIn("Queue", output)
 
     def test_direct_form_stops_with_the_runner_s_exit_code(self):
@@ -780,6 +779,11 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(rc, expected)
                 self.assertEqual(len(steps), count)  # no later step, and no report
                 self.assertTrue(all(isinstance(command, list) for command in steps))
+                what = {"dry run": "The check before the measurement", "run": "The measurement"}[step]
+                self.assertIn(f"compare: {what} stopped (exit code {codes[-1]}). The last lines of the log:", error)
+                self.assertRegex(error, r"The whole log: \S+/compare\.log\nRun the command again\.")
+                shutil.rmtree(self.private)
+                _, _, error, _ = self.direct("--verbose", codes=codes)
                 self.assertIn(f"the {step} ended with exit code {codes[-1]}", error)
 
     def test_direct_form_prints_the_table_of_a_finished_capture(self):
@@ -795,21 +799,220 @@ class CompareTest(unittest.TestCase):
         rc, _, error, steps = self.direct("--private", codes=(0, 2), during=finished)
         self.assertEqual(rc, 2)
         self.assertEqual(steps[2:], [self.private_record_dir()])
-        self.assertIn("the run ended with exit code 2", error)
+        self.assertEqual(error, "")  # the checks' line says what is missing
 
     def test_direct_form_returns_two_when_the_report_refuses(self):
         self.no_local_tools()
-        with patch.object(compare.sys, "platform", "darwin"), \
-                patch.object(compare.subprocess, "run", return_value=Mock(returncode=0)):
-            rc, _, error = self.cli("test/toy")  # the stub writes no record
-        self.assertEqual(rc, 2)
-        self.assertIn("compare: ", error)
+        for flags, stream, words in (((), 1, "LiteRT-LM has no speed below: the measurement did not finish."),
+                                     (("--verbose",), 2, "compare: ")):
+            with patch.object(compare.sys, "platform", "darwin"), \
+                    patch.object(compare_screen.Screen, "step", return_value=0):
+                result = self.cli("test/toy", *flags)  # the stub writes no record
+            self.assertEqual(result[0], 2)
+            self.assertIn(words, result[stream])
+
+    def mac_record(self, runtime, model, task, i, speed, revision=""):
+        """One run as the Mac program writes it. It carries the full ModelInfo catalog entry and a top-level
+        modelRevision. There is no model.sha256 or contentHash."""
+        record = {
+            "schemaVersion": 1, "id": f"{runtime}-{model['id']}-{task}-{i}", "runtime": runtime,
+            "timestamp": f"2026-12-21T00:00:0{i}Z", "model": model, "modelRevision": revision, "task": task,
+            "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "Version 27.0",
+                       "physicalMemoryMB": 131072, "batteryLevel": -1, "batteryState": "unknown",
+                       "processorCount": 16, "buildConfiguration": "Release", "initialThermalState": "nominal",
+                       "isLowPowerModeEnabled": False},
+            "parameters": {"maxTokens": 256, "temperature": 0, "topP": 1},
+            "conditions": {"promptVersion": "noref-2026-10-19", "busyOthers": []},
+            "metrics": {"promptTokenCount": 1024, "generatedTokenCount": 256, "contextTokensConfigured": 2048,
+                        "coldRun": i == 0, "promptTokensPerSecond": 10 * speed, "decodeTokensPerSecond": speed,
+                        "initialThermalState": "nominal", "peakThermalState": "nominal",
+                        "finalThermalState": "nominal"},
+            "outputSample": "The model runs locally on the device."}
+        if task == compare.TASKS[1]:
+            del record["parameters"], record["outputSample"]
+            record["conditions"] = {"run": i + 1, "runs": 4, "instrument": runtime, "busyOthers": []}
+        elif runtime == "llama.cpp":
+            record["conditions"].update(chatTemplate="jinja", thinking="template-default",
+                                        flashAttn="auto, set to enabled", contextTokensAllocated=2048)
+        return record
+
+    def measured(self, *args, said={}, lost=(), looping=(), code=0):
+        """compare.py in the foreground. A stand-in runner prints the real one's lines (its own, and `said` for a
+        measurement) and writes its records, none for the `lost` ones -> rc, output, error, the log's text."""
+        self.no_local_tools()
+        logs = []
+
+        def step(screen, name, command, _cwd):
+            logs.append(screen.log_path)
+
+            def say(text):
+                for line in f"{text}\n".splitlines(True):  # as a pipe gives them
+                    screen.write(line.encode())
+
+            if name == "dry run":
+                say("DRY-RUN env HOME=/x BENCH_MODEL_HOME=/x yardstick run --runtime mlx-swift")
+                return 0
+            directory = screen.log_path.parent
+            manifest = json.loads((directory / "compare.json").read_text())
+            files = {(file["runtime"], file["model_id"]): file for file in run_mac_matrix.capture_files(manifest)}
+            catalog = json.loads(next(directory.parents[1].rglob("catalog.json")).read_text()) if "--private" in args \
+                else json.loads((self.private_campaign() / "catalog.json").read_text())
+            texts, hashes, broken = [], {}, set()
+            rows = [line.split() for line in screen.detail.getvalue().splitlines() if line.startswith("mac ")]
+            for number, (_, runtime, model_id, task, *options) in enumerate(rows):
+                if number:
+                    say("=== cooldown 30s ===\n")
+                say(f"=== CELL {runtime} / {model_id} / {task} ctx=2048 runs=4 round=1 (10:00:00) ===")
+                say("[HubBridge] using staged directory /x")
+                for line in said.get((runtime, task), ()):
+                    say(line)
+                if (runtime, task) in lost:
+                    with (directory / "FAILURES.txt").open("a") as stream:
+                        stream.write(f"FAIL {runtime} {model_id} {task} round=1\n")
+                    continue
+                file = files[runtime, model_id]
+                model = next((entry for entry in catalog.get(runtime, []) if entry["id"] == model_id),
+                             {"id": model_id, "hfRepoId": file["repo"]})
+                records = [self.mac_record(runtime, model, task, i, 100 * (number + 1) + i, file.get("revision", ""))
+                           for i in range(3 if "anchor=1" in options else 4)]
+                (directory / f"{number}.jsonl").write_text("".join(f"{json.dumps(r)}\n" for r in records))
+                hashes.update({record["id"]: file["sha256"] for record in records})
+                if task == compare.TASKS[0]:
+                    texts += records
+                    broken |= {record["id"] for record in records if runtime in looping}
+            say(f"\n=== campaign dir: {directory} ===\n")
+            say(f"HOLD  {directory.name}  (hand run)  not-job\nPASS 0  HOLD 1  FAIL 0  of 1")
+            self.write_screen(directory, texts, broken)
+            (directory / "artifact_hashes.json").write_text(json.dumps(hashes))
+            return code
+
+        with patch.object(compare.sys, "platform", "darwin"), patch.object(compare_screen.Screen, "step", step), \
+                patch.object(compare_screen, "this_mac", return_value="Apple M4 Max, 128 GB, macOS 27.0"):
+            rc, output, error = self.cli("test/toy", *args)
+        return rc, output, error, logs[0].read_text() if logs else ""
+
+    INTERNAL = re.compile(r"\b(HOLD|hold|not-job|anchor|campaigns?|cells?|gate|quarantine|sitting|pins?|pinned|DRY-RUN|"
+                          r"HubBridge)\b")
+
+    def assert_plain(self, output):
+        """The words of a reader, in lines that a pipe and a file can take."""
+        self.assertEqual(self.INTERNAL.findall(output.replace("2026-", "")), [])
+        self.assertEqual(re.findall(r"[\x00-\x09\x0b-\x1f\x7f]", output), [])
+
+    def test_screen_of_a_good_run(self):
+        rc, output, error, log = self.measured("--private")
+        self.assertEqual((rc, error), (0, ""))
+        self.assert_plain(output)
+        path = self.private_record_dir() / "compare.log"
+        start, _, end = output.partition("1 of 5  ")
+        self.assertIn("test/toy with 8-bit weights, on this Mac: Apple M4 Max, 128 GB, macOS 27.0\n"
+                      "  LiteRT-LM: toy.litertlm from test/toy-litert, 2100 MB\n", start)
+        self.assertIn("  MLX is left out: fixture has no MLX file\n", start)
+        self.assertRegex(start, r"5 measurements, with a pause of 30 to 60 seconds .*\n.*\n"
+                                r"On a quiet Mac with an M4 Max this takes about \d+ minutes; other Macs take longer\. If "
+                                r"measurements have to be repeated, it can take up to 27 minutes\.\n")
+        self.assertEqual([output.count(str(path)), start.count(str(path))], [2, 1])
+        self.assertEqual(re.findall(r"^(\d of 5)  (.*)$", output, re.M)[1:], [
+            ("2 of 5", "LiteRT-LM reads a long text and writes an answer"),
+            ("3 of 5", "llama.cpp reads a long text and writes an answer"),
+            ("4 of 5", "LiteRT-LM runs its own benchmark: 1,024 tokens in, 256 out"),
+            ("5 of 5", "llama.cpp runs its own benchmark: 1,024 tokens in, 256 out")])
+        # the speeds of the report, read by the same function
+        self.assertIn("\n        Reads 2,020 and writes 202 tokens per second. About ", end)
+        self.assertIn("| litert-lm | 2020.00 | 202.00 |", end)
+        self.assertNotIn("repeat", end)
+        self.assertLess(end.index("All checks passed: "), end.index("| Runtime |"))
+        # everything, whole, in the log: the plan, and every line of the runner
+        for words in ("Hold-max: ", "mac litert-lm test/toy", "Run: env ", "DRY-RUN env HOME", "=== CELL mlx-swift",
+                      "[HubBridge]", "HOLD  ", "PASS 0  HOLD 1"):
+            self.assertIn(words, log)
+
+    def test_screen_of_a_repeat(self):
+        gate = "=== gate: SPREAD 14.8 — quarantine + cooldown 180s, re-run once ==="
+        again = "        The 3 counted runs were 14.8 % apart. Waiting 3 minutes, then measuring this file once more.\n"
+        key = "llama.cpp", compare.TASKS[0]
+        rc, output, error, _ = self.measured(said={key: [gate]})
+        self.assertEqual((rc, error), (0, ""))
+        self.assert_plain(output)
+        self.assertIn(f"3 of 5  llama.cpp reads a long text and writes an answer\n{again}        Reads ", output)
+        self.assertIn("All checks passed", output)
+        self.assertIn("One measurement had to be repeated; only the repeat counts.", output)
+        shutil.rmtree(self.private)
+        failed = "GATE_FAIL llama.cpp test/toy-gguf/toy long-context-1024-gen256 first='SPREAD 14.8' retry='SPREAD 9.1' (x)"
+        rc, output, error, _ = self.measured(said={key: [gate, failed]})
+        self.assertEqual((rc, error), (0, ""))
+        self.assert_plain(output)
+        self.assertIn("The repeat was no better: the 3 counted runs were 9.1 % apart. Take its speed as a rough one.", output)
+        self.assertIn("Not all checks passed.\n  For llama.cpp on the long text, the 3 counted runs were 9.1 % apart, in the "
+                      "repeat too: take that speed as a rough one.\n", output)
+        self.assertNotIn("All checks passed", output)
+
+    def test_screen_of_a_file_whose_replies_all_fail(self):
+        rc, output, error, _ = self.measured(looping=("litert-lm",), code=2)
+        self.assertEqual((rc, error), (2, ""))
+        self.assert_plain(output)
+        self.assertIn("Not all checks passed.\n  LiteRT-LM has no speed below: all 4 answers to the long text failed the "
+                      "check for empty, repeating or off-topic text, and a fast wrong answer is not a result.\n", output)
+        self.assertIn("| litert-lm | — | — | 0 | — | 4 fail / 4 checked", output)
+
+    def test_screen_of_a_measurement_without_a_result(self):
+        key = "llama.cpp", compare.TASKS[1]
+        rc, output, error, _ = self.measured(said={key: ["error: could not allocate 9 GB"]}, lost=(key,), code=2)
+        self.assertEqual((rc, error), (2, ""))
+        self.assert_plain(output)
+        self.assertIn("5 of 5  llama.cpp runs its own benchmark: 1,024 tokens in, 256 out\n        No speed: the measurement did "
+                      "not finish. The program said: could not allocate 9 GB\n", output)
+        self.assertIn("  llama.cpp has no speed on its own benchmark below: the measurement did not finish.\n", output)
+        shutil.rmtree(self.private)
+        rc, output, error, _ = self.measured(lost=(("mlx-swift", "short-chat"),))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("  The reference did not finish. The speeds below stand without it", output)
+
+    def test_screen_without_a_program_or_files(self):
+        self.stand_in.unlink()
+        rc, output, error, log = self.measured()
+        self.assertEqual((rc, log), (2, ""))
+        self.assertEqual(error, "compare: no benchmark program here yet: run ./bench setup mac, then this command again\n")
+        self.assert_plain(output)
+        shutil.rmtree(self.anchor_dir)
+        rc, output, error, log = self.measured()
+        self.assertEqual((rc, log), (2, ""))
+        self.assertEqual(error, "compare: 1 model file is not here yet. Download first: "
+                                "./bench compare test/toy --set w8 --fetch\n")
+
+    def test_screen_that_breaks_never_stops_a_measurement(self):
+        with patch.object(compare, "read_speed", side_effect=[ValueError("odd record")] * 5 + [None] * 9):
+            rc, output, error, log = self.measured()
+        self.assertEqual(log.count("compare_screen: ValueError('odd record')"), 5)
+        self.assertIn("5 of 5  llama.cpp", output)
+
+    def test_dry_run_and_fetch_for_a_reader(self):
+        self.no_local_tools()
+        rc, output, error = self.cli("test/toy", "--dry-run")
+        self.assertEqual((rc, error), (0, ""))
+        plain, _, plan = output.partition("\nThe plan, as the programs read it:\n")
+        self.assert_plain(plain)
+        self.assertRegex(plain, r"it can take up to \d+ minutes\.\nDisk: the model files are linked, not copied\. .*\n"
+                                r"Nothing was measured\. To measure: \./bench compare test/toy --set w8\n$")
+        self.assertIn("mac llama.cpp test/toy-gguf/toy long-context-1024-gen256", plan)
+        self.assertTrue(self.printed_command(plan, "Run"))
+        shutil.rmtree(self.anchor_dir)
+        file = compare.missing_models([], compare.anchor_file([]))[0]
+        with patch.object(compare, "fetch_published") as fetch, \
+                patch.object(compare, "missing_models", side_effect=[[file], []]):
+            rc, output, error = self.cli("test/toy", "--fetch")
+        self.assertEqual((rc, error), (0, ""))
+        fetch.assert_called_once()
+        self.assert_plain(output)
+        self.assertRegex(output, r"\nDownloading 1 model file.*\.\n1 of 1  mlx-community/Qwen3-0\.6B-4bit.*: the small model that "
+                                 r"every comparison runs first, as a reference\n")
+        self.assertRegex(output, r"All model files are here\. Disk: .*\nTo measure: \./bench compare test/toy --set w8\n$")
 
     def test_now_runs_direct_beside_a_queue(self):
         rc, output, error = self.cli("test/toy", "--now", "--dry-run")
         self.assertEqual(rc, 0, error)
         self.assertNotIn("Queue", output)
-        rc, output, error, steps = self.direct("--now")
+        rc, output, error, steps = self.direct("--now", "--verbose")
         self.assertEqual(rc, 0, error)
         body = self.printed_command(output, "Run")
         self.assertEqual(steps[:2], [[*body, "--dry-run"], body])
@@ -1168,7 +1371,7 @@ class CompareTest(unittest.TestCase):
         for how, codes, during, expected in (
                 ("the end", (0, 0), lambda: self.assertTrue(models()), 0),
                 ("a dry run that fails", (3,), lambda: self.assertTrue(models()), 3),
-                ("Ctrl-C", (0, 0), interrupted, KeyboardInterrupt),
+                ("Ctrl-C", (0, 0), interrupted, 130),
                 ("kill", (0, 0), killed(signal.SIGTERM), SystemExit),
                 ("a closed terminal", (0, 0), killed(signal.SIGHUP), SystemExit)):
             with self.subTest(how=how):
@@ -1522,45 +1725,14 @@ class CompareTest(unittest.TestCase):
         def executor(cells, campaign, capture_dir, args):
             for index, file in enumerate(manifest["files"], 1):
                 runtime = file["runtime"]
+                model = {**catalog[runtime][0], "quantization":
+                         {"litert-lm": "INT8", "llama.cpp": "Q8_0", "mlx-swift": "8-bit"}[runtime]}
                 for task in compare.TASKS:
                     samples = []
                     for i in range(4):
-                        # Mac records carry the full ModelInfo catalog entry and a top-level
-                        # modelRevision. There is no model.sha256 or contentHash.
-                        record = {
-                            "schemaVersion": 1, "id": f"{runtime}-{task}-{i}",
-                            "runtime": runtime,
-                            "timestamp": f"2026-12-21T00:00:0{i}Z",
-                            "model": {**catalog[runtime][0], "quantization":
-                                      {"litert-lm": "INT8", "llama.cpp": "Q8_0", "mlx-swift": "8-bit"}[runtime]},
-                            "modelRevision": file.get("revision", ""),
-                            "task": task,
-                            "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS",
-                                       "systemVersion": "Version 27.0", "physicalMemoryMB": 131072,
-                                       "batteryLevel": -1, "batteryState": "unknown", "processorCount": 16,
-                                       "buildConfiguration": "Release", "initialThermalState": "nominal",
-                                       "isLowPowerModeEnabled": False},
-                            "parameters": {"maxTokens": 256, "temperature": 0, "topP": 1},
-                            "conditions": {"promptVersion": "noref-2026-10-19", "busyOthers": []},
-                            "metrics": {"promptTokenCount": 1024, "generatedTokenCount": 256,
-                                        "contextTokensConfigured": 2048, "coldRun": i == 0,
-                                        "promptTokensPerSecond": index * (100 + i * 20),
-                                        "decodeTokensPerSecond": index * (10 + i * 2),
-                                        "initialThermalState": "nominal", "peakThermalState": "nominal",
-                                        "finalThermalState": "nominal"},
-                            "outputSample": "The model runs locally on the device."
-                        }
-                        if task == compare.TASKS[1]:
-                            del record["parameters"]
-                            del record["outputSample"]
-                            record["conditions"] = {"run": i + 1, "runs": 4, "instrument": runtime,
-                                                    "busyOthers": []}
-                            if runtime == "mlx-swift":
-                                record["conditions"]["mlxPrefillSplit"] = "1023+1"
-                        elif runtime == "llama.cpp":
-                            record["conditions"].update(chatTemplate="jinja", thinking="template-default",
-                                                        flashAttn="auto, set to enabled",
-                                                        contextTokensAllocated=2048)
+                        record = self.mac_record(runtime, model, task, i, index * (10 + i * 2), file.get("revision", ""))
+                        if (runtime, task) == ("mlx-swift", compare.TASKS[1]):
+                            record["conditions"]["mlxPrefillSplit"] = "1023+1"
                         if task == compare.TASKS[0] and i == 3:
                             record["outputSample"] = "loop " * 100
                             failed.add(record["id"])
@@ -2365,10 +2537,47 @@ class CompareTest(unittest.TestCase):
                 finally:
                     shutil.rmtree(self.private_campaign())
 
-    def test_linux_cpu_needs_private(self):
-        rc, _, error = self.cli("test/toy", "--device", "linux-cpu", "--dry-run")
-        self.assertEqual(rc, 2)
-        self.assertIn("private cache", error)
+    def on_linux(self, here=True):
+        """This machine as a Linux x86-64 one, or as another."""
+        for p in (patch.object(linux, "on_linux", return_value=here), patch.object(linux, "cpu_name", return_value="Example CPU"),
+                  patch.object(linux_engines, "LITERT_PYTHON", (3, 9))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_linux_cpu_for_a_reader(self):
+        """No word of ours to type or to read, and every refusal comes before a download."""
+        self.on_linux()
+        rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--dry-run")
+        self.assertEqual((rc, error), (0, ""))
+        plain, _, plan = output.partition("\nThe plan, as the programs read it:\n")
+        self.assert_plain(plain)
+        self.assertTrue(plain.startswith(
+            "test/toy with 8-bit weights, on this CPU: Example CPU\n"
+            f"  LiteRT-LM {linux_engines.releases()['litert-lm']['tag']}: toy.litertlm from test/toy-litert, 2100 MB\n"), plain)
+        self.assertIn("  MLX is left out: fixture has no MLX file\n", plain)
+        self.assertIn("\n3 measurements. Each file runs 4 times per measurement.", plain)
+        self.assertNotIn("Mac", plain)
+        self.assertIn("Nothing was measured. To measure: ./bench compare test/toy --set w8 --device linux-cpu\n", plain)
+        self.assertIn("linux-cpu llama.cpp ", plan)
+        with patch.object(compare, "missing_models", side_effect=lambda files, _anchor: files[:1]), \
+                patch.object(compare, "fetch_published") as fetch:
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu")
+            self.assertEqual((rc, error), (2, "compare: 1 model file (2100 MB) is not here yet. Download first: "
+                                              "./bench compare test/toy --set w8 --device linux-cpu --fetch\n"))
+            self.assert_plain(output)
+            with patch.object(linux_engines, "LITERT_PYTHON", (99, 1)):
+                rc, _, error = self.cli("test/toy", "--device", "linux-cpu", "--fetch")
+            self.assertEqual(rc, 2)
+            self.assertRegex(error, r"^compare: LiteRT-LM on Linux needs Python 99\.1 or newer and this is \d\.\d+\. Install a newer "
+                                    r"one and put its name first: python99\.1 \./bench compare test/toy --set w8 --device linux-cpu\n$")
+            fetch.assert_not_called()
+        with patch.object(compare, "missing_models", return_value=[]):
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--fetch")
+        self.assertEqual((rc, error), (0, ""))
+        self.assertTrue(output.endswith("All model files are here.\nTo measure: ./bench compare test/toy --set w8 --device linux-cpu\n"))
+        self.on_linux(False)
+        rc, _, error = self.cli("test/toy", "--device", "linux-cpu")
+        self.assertEqual((rc, error), (2, "compare: linux-cpu measures on Linux x86-64 only; use --dry-run here\n"))
         self.assertFalse(self.private.exists())
 
     def test_linux_cpu_dry_run_lists_cells(self):
@@ -2392,15 +2601,7 @@ class CompareTest(unittest.TestCase):
 
     def test_linux_cpu_private_capture_and_report(self):
         pins = linux_engines.releases()
-        with patch.object(compare, "queue_command", side_effect=AssertionError):
-            rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private")
-        self.assertEqual(rc, 0, error)
-        self.assertIn("run_linux_cpu.py", output)
-        self.assertNotIn("mlx-swift", output.split("Cells")[1])
-        root = self.private_campaign()
-        cells = root / "plans/compare.cells"
-        self.assertEqual(len(linux.read_cells(cells)), 3)
-        args = [str(cells), "--campaign", root.name]
+        self.on_linux()
         device = dict(modelIdentifier="Example CPU", systemVersion="6.8", physicalCores=6)
         conditions = dict(cpuThreads=3, cpusAllowedList="1,3,5", contextTokens=2048)
         answer = ("A phone can run an on-device AI model to interpret a spoken command "
@@ -2444,7 +2645,24 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(asset, pins[runtime])
             return Path({"llama.cpp": "llama-server", "litert-lm": "package"}[runtime]), asset["tag"]
 
+        def step(screen, name, command, _cwd):
+            """The runner of the printed command, in this process."""
+            root = self.private_campaign()
+            args = command[3:]
+            self.assertEqual((name, command[2], args), ("run", str(Path(linux.__file__).resolve()),
+                                                        [str(root / "plans/compare.cells"), "--campaign", root.name]))
+            self.assertEqual(len(linux.read_cells(Path(args[0]))), 3)
+            self.assertTrue((root / "plans/models").is_dir())
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                code = linux.main(args)
+            self.assertFalse((root / "plans/models").exists())
+            for line in printed.getvalue().splitlines(True):
+                screen.write(line.encode())
+            return code
+
         with patch.object(linux, "machine", return_value=(device, conditions)), \
+                patch.object(compare, "queue_command", side_effect=AssertionError), \
+                patch.object(compare_screen.Screen, "step", step), \
                 patch.object(linux_engines, "install", side_effect=install), \
                 patch.object(linux, "request", side_effect=responses), \
                 patch.object(linux, "run_cli", side_effect=package), \
@@ -2452,18 +2670,27 @@ class CompareTest(unittest.TestCase):
                 patch.object(linux.time, "sleep") as pause, \
                 patch.object(linux, "Popen") as launch:
             launch.return_value.poll.return_value = None
-            models = root / "plans/models"
-            self.assertTrue(models.is_dir())
-            self.assertEqual(linux.main(args), 0)
-            self.assertFalse(models.exists())
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu")
+            self.assertEqual((rc, error), (0, ""))
             self.assertTrue(self.path.is_file())
             for call in launch.call_args_list:
                 self.assertEqual(call.args[0][:3], ["taskset", "-c", "1,3,5"])
             self.assertEqual((launch.call_count, len(launches), gate.call_count), (2, 1, 3))
             self.assertIn(60, [call.args[0] for call in pause.call_args_list])  # the heavy file's cooldown
             # A second run of the same campaign is refused.
-            self.assertEqual(linux.main(args), 2)
+            root = self.private_campaign()
+            self.assertEqual(linux.main([str(root / "plans/compare.cells"), "--campaign", root.name]), 2)
         directory = self.private_record_dir()
+        self.assert_plain(output)
+        self.assertIn("1 of 3  llama.cpp reads a long text and writes an answer\n        Reads 250 and writes 25 tokens per second.\n"
+                      "2 of 3  LiteRT-LM runs its own benchmark: 1,024 tokens in, 256 out\n        Reads 600 and writes 60 tokens per "
+                      "second.\n3 of 3  llama.cpp runs its own benchmark: 1,024 tokens in, 256 out\n", output)
+        self.assertIn("1 of the 4 answers of llama.cpp on the long text failed the text check. Those runs are not counted.", output)
+        self.assertIn("LiteRT-LM / llama.cpp ", output)
+        self.assertTrue(output.endswith(f"Everything the programs printed is in {directory / 'compare.log'}\n"))
+        log = (directory / "compare.log").read_text()
+        self.assertIn("run_linux_cpu.py", log)
+        self.assertNotIn("mlx-swift", log.split("Cells")[1])
         self.assertFalse((directory / "text_screen.json").exists())
         records = [r for _, r, _ in run_mac_matrix.campaign_records(directory)]
         self.assertEqual(len(records), 12)
@@ -2540,21 +2767,28 @@ class CompareTest(unittest.TestCase):
                                                  f"{home}/.cache is a link to {home}/other-disk")
 
     def test_linux_local_file_and_staged_hashes(self):
-        rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private",
-                                     "--file", f"llama.cpp={self.path}")
+        def run_direct(_steps, _limit, directory, screen):
+            planned = screen.detail.getvalue()
+            self.assertIn("local=1", planned)
+            self.assertIn("linux-cpu litert-lm", planned)
+            plan = self.private_campaign() / "plans"
+            manifest = json.loads((directory / "compare.json").read_text())
+            self.assertEqual(len(manifest["requested_cells"]), 3)
+            self.assertEqual(len(linux.verify_staged(manifest, plan)), 2)
+            staged = next((plan / "models").rglob("*.gguf"))
+            staged.unlink()
+            staged.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "artifact changed"):
+                linux.verify_staged(manifest, plan)
+            return 0
+
+        self.on_linux()
+        with patch.object(compare, "run_direct", side_effect=run_direct) as run:
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--file", f"llama.cpp={self.path}")
         self.assertEqual(rc, 0, error)
-        self.assertIn("local=1", output)
-        self.assertIn("linux-cpu litert-lm", output)
-        directory = self.private_record_dir()
-        plan = self.private_campaign() / "plans"
-        manifest = json.loads((directory / "compare.json").read_text())
-        self.assertEqual(len(manifest["requested_cells"]), 3)
-        self.assertEqual(len(linux.verify_staged(manifest, plan)), 2)
-        staged = next((plan / "models").rglob("*.gguf"))
-        staged.unlink()
-        staged.write_bytes(b"changed")
-        with self.assertRaisesRegex(ValueError, "artifact changed"):
-            linux.verify_staged(manifest, plan)
+        run.assert_called_once()
+        self.assertIn(f"llama.cpp b13368: {self.path}", output)
+        self.assertFalse((self.private_campaign() / "plans/models").exists())  # also when the runner was stopped
 
 
 class PhoneCompareTest(unittest.TestCase):

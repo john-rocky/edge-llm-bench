@@ -15,8 +15,9 @@
   ./bench profile <cells-file> [--campaign NAME] [--max-num-tokens A,B,C] [--allow-large-context]
                   # LiteRT-LM per-op profiling: control + --enable_profiling pair per cell
                   # -> <campaign>/profiles/PROFILE.md (android/bench/run_profile.py)
-  ./bench compare <ORG/NAME> [--set w8|w4|...] [--device m4max|s26|...] [--dry-run]
-                  # one model's files of the same bits across runtimes, on this Mac or a phone (docs/compare.md)
+  ./bench compare <ORG/NAME> [--set w8|w4|...] [--device linux-cpu|s26|...] [--dry-run | --fetch] [--verbose]
+                  # one model's files of the same bits across runtimes, on this Mac, a Linux machine's CPU
+                  # (linux-cpu) or a phone (docs/compare.md)
   ./bench pair check|table|quote-check ...
   ./bench release-watch
   ./bench pin-watch [--index PATH_OR_URL] [--json]
@@ -250,7 +251,9 @@ def main():
 
     sub.add_parser("compare", help="measure one model's files of the same bits across runtimes, on this Mac or a phone")
     if forwarded[:1] == ["compare"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
+        # This process becomes compare.py. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
+        # it has stopped the engine and removed the links to the model files.
+        os.execv(PY, [PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
 
     sub.add_parser("setup", help="get the released programs for this Mac or an attached Android phone")
     if forwarded[:1] == ["setup"]:

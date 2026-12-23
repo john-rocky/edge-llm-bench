@@ -1,0 +1,236 @@
+"""The lines a person reads while ./bench compare runs (compare_screen.py), and what Ctrl-C leaves behind.
+
+Real child processes stand in for the runner and the engine. The whole command, from the plan to the report, is in
+test_compare.py (test_screen_of_...).
+"""
+import contextlib
+import io
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import compare_screen
+from compare_screen import Screen
+
+SCRIPTS = Path(__file__).resolve().parent
+CELLS = """mac mlx-swift org/reference short-chat anchor=1 runs=3
+mac litert-lm org/m/litert long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp org/m/llama native-benchmark-1024x256 runs=4 context-tokens=2048
+"""
+FILES = [{"runtime": "litert-lm", "model_id": "org/m/litert", "repo": "org/m", "file": "m.litertlm", "bytes": 343_490_560},
+         {"runtime": "llama.cpp", "model_id": "org/m/llama", "repo": "org/m", "file": "m.gguf", "bytes": 428_969_632}]
+START = "=== CELL {} / {} / {} ctx=2048 runs=4 round=1 (10:00:00) ==="
+# The runner as far as signals go: the engine runs under gtimeout, in a process group of its own, and ignores SIGTERM
+# when IGNORE is set.
+RUNNER = """#!/bin/bash
+[ "$1" = --dry-run ] && { echo "DRY-RUN env x"; exit 0; }
+echo "=== CELL mlx-swift / org/reference / short-chat runs=3 round=1 (10:00:00) ==="
+echo "=== cooldown 30s ==="
+echo "=== CELL litert-lm / org/m/litert / long-context-1024-gen256 ctx=2048 runs=4 round=1 (10:00:40) ==="
+"$TIMEOUT" 600 "$PYTHON" -c "
+import os, signal, sys, time
+if os.environ.get('IGNORE'):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+print('engine at work', flush=True)
+open(os.environ['STARTED'], 'w').write(f'{os.getpid()} {os.getppid()} $$')
+time.sleep(300)"
+"""
+DRIVER = """import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import compare, compare_screen
+compare_screen.STOP_SECONDS = 1
+compare_screen.this_mac = lambda: ""
+compare.read_speed = lambda directory, row: (row.runs, None, 300.0)
+screen = compare_screen.Screen()
+with screen.planning():
+    screen.plan({"base": "org/M"}, "w4", FILES, [], {}, CELLS)
+runner = ["bash", sys.argv[2]]
+sys.exit(compare.run_direct((("dry run", [*runner, "--dry-run"]), ("run", runner)), 1200, Path(sys.argv[3]), screen))
+"""
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    # a zombie that nobody has waited for yet is gone as far as the Mac's load goes
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], stdout=subprocess.PIPE, text=True).stdout.strip()
+    return bool(state) and not state.startswith("Z")
+
+
+class ScreenTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name).resolve()
+        self.seconds = 0
+
+    def screen(self, verbose=False, cells=CELLS, speed=(4, 8819.0, 365.05)):
+        self.out = io.StringIO()
+        with contextlib.redirect_stdout(self.out), patch.object(compare_screen, "this_mac", return_value=""):
+            screen = Screen(verbose, clock=lambda: self.seconds)
+            screen.plan({"base": "org/M"}, "w4", FILES, [], {"litert-lm": "v2.1.0"}, cells)
+            screen.start(self.work, 1200, lambda row: speed)
+        self.addCleanup(screen.log.close)
+        self.out.truncate(0)
+        self.out.seek(0)
+        return screen
+
+    def test_time_in_words(self):
+        self.assertEqual([compare_screen.minutes(s) for s in (1, 60, 61, 239)],
+                         ["1 minute", "1 minute", "2 minutes", "4 minutes"])
+        self.assertEqual([compare_screen.pause(s) for s in (30, 60, 90, 180)],
+                         ["30 seconds", "1 minute", "90 seconds", "3 minutes"])
+
+    def test_usual_time(self):
+        """The README's comparison took 4 minutes on 2026-12-23 without its two repeats (7 measurements)."""
+        cells = CELLS.splitlines()[0] + "".join(
+            f"\nmac {file['runtime']} {file['model_id']} {task} runs=4"
+            for task in ("long-context-1024-gen256", "native-benchmark-1024x256") for file in (*FILES, FILES[0]))
+        screen = self.screen(cells=cells)
+        self.assertEqual(len(screen.rows), 7)
+        self.assertEqual(compare_screen.minutes(screen.usual()), "4 minutes")
+        # a file of 9 GB runs about 9.5 s instead of 0.8 s
+        big = [{**file, "bytes": 9_000_000_000} for file in FILES]
+        with contextlib.redirect_stdout(io.StringIO()):
+            screen.plan({"base": "org/M"}, "w8", big, [], {}, cells)
+        self.assertGreater(screen.usual(), 239 + 6 * 4 * 8)
+
+    def test_time_left_follows_this_mac(self):
+        screen = self.screen()
+        screen.read(START.format("mlx-swift", "org/reference", "short-chat"))
+        self.seconds = 20
+        screen.read("=== cooldown 30s ===")
+        self.assertIn("        Writes 365 tokens per second.\n", self.out.getvalue())  # the reference says little of the rest
+        self.seconds = 50
+        screen.read(START.format("litert-lm", "org/m/litert", "long-context-1024-gen256"))
+        self.seconds = 50 + 10 * screen.rows[1].expected  # ten times slower than the estimate
+        screen.read("=== cooldown 30s ===")
+        left = compare_screen.minutes(30 + 10 * screen.rows[2].expected)
+        self.assertIn(f"        Reads 8,819 and writes 365 tokens per second. About {left} left.\n", self.out.getvalue())
+
+    def test_every_verdict_in_words(self):
+        for line, words in (
+                ("=== gate: HOT serious — quarantine + cooldown 180s, re-run once ===",
+                 "The Mac was already hot when a run began. Waiting 3 minutes, then measuring this file once more."),
+                ("=== gate: DEAD 2 — quarantine + cooldown 90s, re-run once ===",
+                 "2 of the 4 runs gave no speed. Waiting 90 seconds, then measuring this file once more."),
+                ("=== gate: COLLAPSE 1 — quarantine + cooldown 180s, re-run once ===",
+                 "One run was less than half as fast as the others. Waiting 3 minutes,"),
+                ("GATE_FAIL litert-lm org/m/litert long-context-1024-gen256 first='HOT serious' retry='SPREAD 12.0' (x)",
+                 "The repeat was no better: the 3 counted runs were 12.0 % apart. Take its speed as a rough one."),
+                ("GATE_FAIL litert-lm org/m/litert long-context-1024-gen256 verdict='DEGENERATE 3' (x)",
+                 "The answer repeats itself in 3 of the 4 runs. That speed is not a result."),
+                ("SKIPPED litert-lm org/m/litert long-context-1024-gen256 reason=no-mac-arm",
+                 "This Mac cannot run it, so it is left out. The log has the reason."),
+                ("waiting for a quiet machine: its load is 11.8 and has to be 2 or less. It waits up to 60 minutes.",
+                 "Waiting for a quiet machine: its load is 11.8 and has to be 2 or less. It waits up to 60 minutes.\n")):
+            with self.subTest(line=line):
+                screen = self.screen()
+                screen.read(START.format("litert-lm", "org/m/litert", "long-context-1024-gen256"))
+                screen.read(line)
+                self.assertIn(f"\n        {words}", self.out.getvalue())
+
+    def test_short_and_missing_results(self):
+        for speed, words in (((2, None, 300.0), "Writes 300 tokens per second. Only 2 of 4 runs finished."),
+                             ((4, None, None), "No speed: none of its 4 runs gave one. The log has what the program said."),
+                             (None, "No speed: the measurement did not finish. The log has what the program said.")):
+            screen = self.screen(speed=speed)
+            screen.read(START.format("litert-lm", "org/m/litert", "long-context-1024-gen256"))
+            screen.read("=== cooldown 30s ===")
+            self.assertIn(f"\n        {words}", self.out.getvalue())
+
+    def test_a_step_is_logged_whole(self):
+        output = b"plain\n\xff not UTF-8\nprogress\rprogress\n\x1b[1mno newline"
+        for verbose in (False, True):
+            with self.subTest(verbose=verbose):
+                screen = self.screen(verbose)
+                before = screen.log_path.read_bytes()
+                code = screen.step("run", [sys.executable, "-c", "import os\n"
+                                           f"os.write(1, {output[:6]!r}); os.write(2, {output[6:]!r}); raise SystemExit(7)"],
+                                   self.work)
+                self.assertEqual(code, 7)
+                self.assertEqual(screen.log_path.read_bytes()[len(before):], b"Starting the run.\n" + output)
+                shown = self.out.getvalue()
+                self.assertEqual(shown, "Starting the run.\n" + output.decode("utf-8", "replace") if verbose else "")
+                screen.log_path.unlink()
+
+    def test_a_failed_step_shows_the_end_of_the_log(self):
+        screen = self.screen()
+        screen.write(b"".join(f"line {n}\n".encode() for n in range(40)))
+        text = screen.failure("run", 9)
+        self.assertRegex(text, r"^The measurement stopped \(exit code 9\)\. The last lines of the log:\n  line 25\n")
+        self.assertRegex(text, r"  line 39\nThe whole log: .*compare\.log\nRun the command again\. .*issues$")
+        screen.write(b"refusing to start: heavy pipeline running (unified-memory contention): 77 export.py\n")
+        self.assertRegex(screen.failure("run", 1), "Another heavy program is running on this machine. Wait until it has ended")
+        screen.write(b"run_linux_cpu: the host stayed busy for 3600s (load or busy cores above 2)\n")
+        self.assertRegex(screen.failure("run", 2), "Another heavy program is running on this machine")
+
+    def test_stopped_from_outside(self):
+        """Through ./bench, as a person starts it. A terminal sends Ctrl-C to every process of the command."""
+        (self.work / "runner.sh").write_text(RUNNER)
+        shutil.copy2(SCRIPTS.parent / "bench", self.work / "bench")
+        (self.work / "scripts").mkdir()
+        (self.work / "scripts/compare.py").write_text(f"CELLS = {CELLS!r}\nFILES = {FILES!r}\n{DRIVER}")
+        for number, ignore in ((signal.SIGINT, ""), (signal.SIGTERM, ""), (signal.SIGHUP, ""), (signal.SIGINT, "1")):
+            with self.subTest(signal=number.name, engine_ignores_it=bool(ignore)):
+                directory = self.work / f"{number.name}{ignore}"
+                directory.mkdir()
+                started = directory / "started"
+                run = subprocess.Popen(
+                    [sys.executable, str(self.work / "bench"), "compare", str(SCRIPTS), str(self.work / "runner.sh"),
+                     str(directory)],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=self.work, start_new_session=True,
+                    env={**os.environ, "STARTED": str(started), "PYTHON": sys.executable, "IGNORE": ignore,
+                         "TIMEOUT": str(SCRIPTS / "lib/stand-in/gtimeout")},
+                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+                deadline = time.monotonic() + 60
+                while not (started.exists() and started.read_text()) and run.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                family = [int(pid) for pid in started.read_text().split()]
+                self.assertTrue(all(map(alive, family)))
+                if number == signal.SIGINT:
+                    os.killpg(run.pid, number)
+                else:
+                    run.send_signal(number)
+                out = run.communicate(timeout=60)[0]
+                self.assertEqual(run.returncode, 128 + number, out)
+                self.assertEqual([pid for pid in family if alive(pid)], [])
+                log = f"{directory.name}/compare.log"
+                self.assertIn("2 of 3  LiteRT-LM reads a long text and writes an answer\n"
+                              "compare: Stopped after 1 of 3 measurements. A comparison cannot be continued: run the command "
+                              f"again to start a new one. What the programs printed so far is in {log}\n", out)
+                self.assertIn(f"Everything the programs print is in {log}\n", out)
+                self.assertTrue((directory / "compare.log").read_text().endswith("engine at work\n"))
+                self.assertEqual(re.findall(r"[\x00-\x09\x0b-\x1f\x7f]", out), [])  # a pipe gets plain lines
+
+    def test_stopped_while_a_step_starts(self):
+        """Ctrl-C between the start of the child and the moment this program knows its number."""
+        screen, real, children = self.screen(), subprocess.Popen, []
+
+        def popen(*args, **options):
+            children.append(real(*args, **options))
+            os.kill(os.getpid(), signal.SIGINT)
+            return children[-1]
+
+        before = signal.getsignal(signal.SIGINT)
+        with patch.object(compare_screen.subprocess, "Popen", side_effect=popen), \
+                self.assertRaises(compare_screen.Stopped) as stopped:
+            screen.step("run", ["sleep", "60"], self.work)
+        self.assertEqual(stopped.exception.args, (signal.SIGINT,))
+        self.assertFalse(alive(children[0].pid))
+        self.assertEqual(signal.getsignal(signal.SIGINT), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

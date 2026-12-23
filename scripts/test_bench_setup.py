@@ -30,6 +30,7 @@ from urllib.error import HTTPError, URLError
 import bench_setup
 import build_summary
 import compare
+import compare_screen
 import doctor
 import mac_program
 import pin_bump
@@ -196,7 +197,7 @@ class MacTest(SetupCase):
         self.assertIn("It has LiteRT-LM v2.1.0, llama.cpp b100, MLX Swift 0.33.0, Core AI. Folder: "
                       ".build/downloaded/one", out)
         self.assertIn("flavor=mac-release", out)
-        self.assertIn("This checkout pins llama.cpp b200. The records name the versions that ran.", out)
+        self.assertIn("This checkout expects llama.cpp b200. The records name the versions that ran.", out)
         self.assertIn("./bench compare Qwen/Qwen3-0.6B --set w4 --fetch", out)
         self.assertTrue(os.access(self.folder / "yardstick", os.X_OK))
         self.assertEqual(sorted(p.name for p in self.folder.parent.iterdir()), [".setup.lock", "one"])
@@ -211,7 +212,7 @@ class MacTest(SetupCase):
         self.publish_program("v2.1.0", "same")
         code, out, _ = self.setup_mac()
         self.assertEqual(code, 0)
-        self.assertNotIn("This checkout pins", out)
+        self.assertNotIn("This checkout expects", out)
 
     def test_wrong_hash(self):
         self.publish_program("v2.1.0", "changed", digest="0" * 64)
@@ -359,7 +360,7 @@ sys.exit(bench_setup.main())
         code, out, _ = self.setup_mac()
         self.assertEqual(code, 0)
         self.assertIn("No Mac program for LiteRT-LM v2.2.0 is published yet: taking v2.1.0", out)
-        self.assertIn("This checkout pins LiteRT-LM v2.2.0, llama.cpp b200.", out)
+        self.assertIn("This checkout expects LiteRT-LM v2.2.0, llama.cpp b200.", out)
         self.lock["arms"]["litert-lm"]["mac"]["tag"] = "v1.0.0"
         self.write("environment.lock.json", self.lock)
         self.assert_stops(self.setup_mac(), "names no Mac program for LiteRT-LM v1.0.0")
@@ -491,7 +492,7 @@ sys.exit(bench_setup.main())
         self.assertEqual(mac_program.engines_line({"litert-lm": "v2.1.0", "llama.cpp": "b200", "mlx-swift": MLX}, self.root),
                          "LiteRT-LM v2.1.0, llama.cpp b200, mlx-swift-lm aaaaaaaaa.")
         self.assertEqual(mac_program.engines_line({"litert-lm": "v2.1.0", "llama.cpp": "b100", "mlx-swift": None}, self.root),
-                         "LiteRT-LM v2.1.0, llama.cpp b100. This checkout pins llama.cpp b200.")
+                         "LiteRT-LM v2.1.0, llama.cpp b100. This checkout expects llama.cpp b200.")
         self.assertEqual(mac_program.engines_line({}, self.root), "not named.")
 
     def test_compare_runs_the_same_program(self):
@@ -511,13 +512,13 @@ sys.exit(bench_setup.main())
                                            ({"runtime": "mlx-swift", "engine_version": ""}, {})])
                 compare.print_mac_engines([({"runtime": "mlx-swift", "engine_version": ""}, {})])
                 compare.print_mac_engines([])
-        self.assertEqual(out.getvalue(), "Engines: llama.cpp b100. This checkout pins llama.cpp b200.\n"
+        self.assertEqual(out.getvalue(), "Engines: llama.cpp b100. This checkout expects llama.cpp b200.\n"
                                          "Engines: not named.\n")
 
     def test_a_model_download_that_stops(self):
-        file = {"ref": "org/model/m.gguf", "bytes": 5_000_000}
+        file = {"ref": "org/model/m.gguf", "repo": "org/model", "file": "m.gguf", "bytes": 5_000_000}
         args = argparse.Namespace(model="org/model", set="w4", device="m4max", private=False, file=[])
-        again = r"\./bench compare org/model --set w4 --device m4max --fetch again"
+        again = r"\./bench compare org/model --set w4 --fetch again"
         for error, words in ((URLError(OSError(8, "nodename nor servname provided")), "nodename.*check the network"),
                              (http.client.IncompleteRead(b""), "IncompleteRead.*check the network"),
                              (HTTPError("u", 503, "Unavailable", None, io.BytesIO()), "answered 503"),
@@ -526,7 +527,7 @@ sys.exit(bench_setup.main())
                     patch.object(compare, "anchor_file"), patch.object(compare, "fetch_published", side_effect=error), \
                     contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(ValueError, f"{words}.*{again}"):
-                    compare.fetch_missing([file], args)
+                    compare.fetch_missing([file], args, compare_screen.Screen())
 
     def test_the_shell_runner_takes_the_same_program_and_its_versions(self):
         for name in ("lib/matrix_common.sh", "lib/stand-in/gtimeout", "mac_program.py"):
@@ -582,7 +583,7 @@ sys.exit(bench_setup.main())
         self.assertEqual(found["mac yardstick"], ("OK", ".build/downloaded/one/yardstick (release)"))
         self.assertEqual(found["engine versions"][0], "WARN")
         self.assertIn("llama.cpp b100", found["engine versions"][1])
-        self.assertIn("This checkout pins llama.cpp b200.", found["engine versions"][1])
+        self.assertIn("This checkout expects llama.cpp b200.", found["engine versions"][1])
         self.assertNotIn("FAIL", [status for status, _ in found.values()])
         self.publish_program("v2.1.0", "two")
         self.assertIn("./bench setup mac", self.doctor()["newer program"][1])
@@ -703,6 +704,30 @@ class AndroidTest(SetupCase):
         self.assertEqual((code, err), (0, ""), out)
         self.assertEqual(out.count("already on the phone"), 3)
         self.assertEqual((len(self.asked), (self.phones / "ONE/pushed").read_text()), (3, pushed))
+
+    def test_a_folder_of_its_own_for_a_test_on_a_phone_in_use(self):
+        """BENCH_PHONE_DIR: a first setup, while the engines the phone already has stay as they are."""
+        self.put("v2.0.0")
+        (self.flat() / "models").mkdir()
+        before = {path: path.stat().st_mtime_ns for path in self.flat().rglob("*")}
+        with patch.dict(os.environ, {"BENCH_PHONE_DIR": f"{self.PHONE}-first"}):
+            code, out, err = self.setup_android()
+            self.assertEqual((code, err), (0, ""), out)
+            first = self.flat().with_name("llmbench-first")
+            self.assertEqual((first / "litert_lm_main").read_bytes(), self.engines["v2.1.0"]["litert_lm_main"])
+            self.assertTrue((first / "engines/v2.1.0-pregpu/libgpu.so").is_file())
+            self.assertFalse((first / ".setup").exists())
+            self.assertEqual(self.setup_android()[1].count("already on the phone"), 3)
+        self.assertEqual({path: path.stat().st_mtime_ns for path in self.flat().rglob("*")}, before)
+        shutil.rmtree(first)
+        for folder in ("/data/local/tmp", "/data/local/tmp/other", "/sdcard/llmbench", f"{self.PHONE}/../other",
+                       f"{self.PHONE}/engines", f"{self.PHONE} x", f"{self.PHONE};reboot", f"{self.PHONE}\n"):
+            with self.subTest(folder=folder), patch.dict(os.environ, {"BENCH_PHONE_DIR": folder}):
+                code, _, err = self.setup_android()
+                self.assertEqual(code, 2)
+                self.assertIn(f"setup: BENCH_PHONE_DIR has to be {self.PHONE} with", err)
+        self.assertEqual({path: path.stat().st_mtime_ns for path in self.flat().rglob("*")}, before)
+        self.assertEqual([p.name for p in self.flat().parent.iterdir()], ["llmbench"])
 
     def test_unknown_phone_model(self):
         (self.phones / "ONE/ro.product.model").write_text("Pixel 99")

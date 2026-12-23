@@ -6,7 +6,7 @@ timing queue when the machine has one (--now starts at once all the same). A pho
 pixel11pro, iphone18pro) runs the model list's own rows for that device, byte for byte, as one ordinary
 dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
 Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
-leaves them out; --report prints one folder's numbers. A Linux x86-64 host (--device linux-cpu --private) runs the
+leaves them out; --report prints one folder's numbers. A Linux x86-64 host (--device linux-cpu) runs the
 llama.cpp and LiteRT-LM files on its CPU through scripts/run_linux_cpu.py.
 
 Scope: honest operator mistakes and the record shapes written by the Mac runners.
@@ -39,6 +39,7 @@ from bench_common import atomic_write
 import bench_setup
 import build_summary
 import cell_gate
+import compare_screen
 import dashboard_plan
 import mac_program
 import model_bits
@@ -58,6 +59,7 @@ DEFAULT_RUN_SECONDS = {
 }
 TEXT_TASKS = ("short-chat", render_leaderboard.LONG_CONTEXT_TASK_PREFIX)
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
+DEVICE = "m4max"    # --device without a word: the Mac of the model list, which stands for this Mac
 MEMORY_SHARE = 0.6  # of the Mac's memory, the largest file the direct form starts
 CACHE_SHARE = 1.3   # of a file's size, the most one launch of LiteRT-LM caches (prefetch_models.py runtime_cache)
 CACHES = ".litert-cache"
@@ -409,7 +411,7 @@ def require_disk(files):
 @contextlib.contextmanager
 def ended_by_signals():
     """A closed terminal and a plain `kill` take this program through every `finally`, so the staged models are removed.
-    They do not stop an engine that runs in a process group of its own."""
+    While a step runs, compare_screen.Screen.step handles them itself and ends the runner and the engine too."""
     before = {number: signal.signal(number, run_mac_matrix.terminate) for number in (signal.SIGTERM, signal.SIGHUP)}
     try:
         yield
@@ -440,22 +442,112 @@ def timing_window(device, label):
         dashboard_job.quiet_lock_release(lock)
 
 
-def run_direct(body, hold, directory):
-    """The comparison in the foreground, for a Mac without a timing queue: the runner's dry run, the run, then the
-    report. The first step that fails ends it -> that step's exit code. A run whose capture finished still gets its
-    report: the runner also fails when a file has no number, and the table gives the reason."""
-    print(f"This takes up to {math.ceil(hold / 60)} minutes. Close heavy programs first: "
-          "other work on the CPU, the GPU or in memory changes the numbers.", flush=True)
-    for step, command in (("dry run", [*body, "--dry-run"]), ("run", body)):
-        print(f"Starting the {step}.", flush=True)
-        rc = subprocess.run(command, cwd=ROOT).returncode
-        if rc:
-            print(f"compare: the {step} ended with exit code {rc}; its records, if any: {directory}", file=sys.stderr)
-            if step == "run" and (directory / "artifact_hashes.json").is_file():  # written once the replies are checked
-                report(directory, False)
-            return rc if rc > 0 else 128 - rc
-    report(directory, False)
+def run_direct(steps, hold, directory, screen):
+    """The comparison in the foreground: a Mac without a timing queue runs the runner's dry run, then the run; Linux has
+    the run only. Then the report. The first step that fails ends it -> that step's exit code. A run whose capture
+    finished still gets its report: the runner also fails when a file has no number, and the table gives the reason. The
+    steps' whole output is in compare.log beside the records; compare_screen.py says what a person needs of it."""
+    if screen.verbose and hold:
+        print(f"This takes up to {math.ceil(hold / 60)} minutes. Close heavy programs first: "
+              "other work on the CPU, the GPU or in memory changes the numbers.", flush=True)
+    screen.start(directory, hold, lambda row: read_speed(directory, row))
+    try:
+        for step, command in steps:
+            rc = screen.step(step, command, ROOT)
+            if rc:
+                finished = step == "run" and (directory / "artifact_hashes.json").is_file()  # the replies are checked
+                if screen.verbose:
+                    print(f"compare: the {step} ended with exit code {rc}; its records, if any: {directory}",
+                          file=sys.stderr)
+                elif not finished:
+                    print(f"compare: {screen.failure(step, rc)}", file=sys.stderr)
+                if finished:
+                    show_report(directory, screen)
+                return rc if rc > 0 else 128 - rc
+        return show_report(directory, screen)
+    except compare_screen.Stopped as exc:
+        print(f"compare: {screen.stopped()}", file=sys.stderr)
+        return 128 + exc.args[0]
+    finally:
+        screen.log.close()
+
+
+def show_report(directory, screen):
+    """The checks in one line, the report, and where the log is -> the exit code."""
+    if screen.verbose:
+        report(directory, False)
+        return 0
+    manifest = json.loads((directory / "compare.json").read_text())
+    records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
+    problems = speed_problems(manifest, records)
+    arms = {row.key: render_leaderboard.arm_row(found) for row in screen.rows
+            if (found := [build_summary.as_csv_row(r) for r, _ in records
+                          if (r["runtime"], r["model_id"], r["task"]) == row.key])}
+    runs = {row.key: speed[0] for row in screen.rows if (speed := read_speed(directory, row))}
+    import dashboard_job
+    failed = {tuple(line.split()[1:4]) for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])}
+    screen.say()
+    for line in compare_screen.verdict(screen.rows, arms, problems, screen.flagged, screen.repeats, runs, failed):
+        screen.say(line)
+    try:
+        with contextlib.redirect_stdout(screen.out):
+            report(directory, False)
+    except ValueError:
+        if not problems:
+            raise
+        screen.closing()
+        return 2
+    screen.closing()
     return 0
+
+
+def read_speed(directory, row):
+    """(runs, prefill, decode) of one measurement of the plan, from the records written so far, as the report's
+    aggregate reads them; None without a record."""
+    rows = []
+    for source, record, _ in run_mac_matrix.campaign_records(directory):
+        if (record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) == row.key:
+            found = build_summary.device_row(source, record, {}, raw_dirs=[str(directory.parent)])
+            if found is not None:
+                rows.append(build_summary.as_csv_row(found))
+    if not rows:
+        return None
+    arm = render_leaderboard.arm_row(rows)
+    return len(rows), warm_prefill(arm, rows), arm["warm"]
+
+
+def warm_prefill(arm, rows):
+    """The prefill speed of the warm runs behind `arm`, or None."""
+    if arm["prefill_regime"] or not arm["warm_n"] or rows[0]["platform"] in render_leaderboard.REGIME:
+        return arm["prefill"] if arm["prefill_regime"] == "warm" else None
+    # arm_row pools prefill over both regimes on a platform REGIME does not name (Linux CPU);
+    # the warm prefill is arm_row's over the warm runs alone, as REGIME "warm" would select.
+    return render_leaderboard.arm_row([r for r in rows if r["cold_run"] == "False"])["prefill"]
+
+
+def speed_problems(manifest, records):
+    """{requested cell without a number: why, in a reader's words}. The cells are unmeasured_cells' own."""
+    checks, ran = defaultdict(list), defaultdict(int)
+    for row, _ in records:
+        ran[row["runtime"], row["model_id"], row["task"]] += 1
+        if (row["task"] or "").startswith(TEXT_TASKS):
+            checks[row["runtime"], row["model_id"]].append(row["text_check"] or "")
+    refused = refused_cells(requested_cells(manifest), records)
+    problems = {}
+    for cell in unmeasured_cells(manifest, records):
+        answers = checks[cell[:2]]
+        if answers and all(answer.startswith("FAIL") for answer in answers):
+            why = (f"all {len(answers)} answers to the long text failed the check for empty, repeating or off-topic text, "
+                   "and a fast wrong answer is not a result")
+        elif not ran[cell]:
+            why = "the measurement did not finish"
+        elif cell in refused:
+            why = ("the engine ran another number of tokens than the benchmark asks for"
+                   if refused[cell].startswith("no number: ran") else "its answers to the long text were not checked")
+        else:
+            why = "none of its runs can be counted"
+        problems[cell] = why
+    return problems
 
 
 def queue_tool():
@@ -567,6 +659,23 @@ def mlx_types():
     if fallback["revision"] != revision:
         raise ValueError(f"MLX Swift model type list needs updating for {revision}")
     return set(fallback["model_types"])
+
+
+def left_out(model, target_set, files):
+    """[(runtime, why)] of the runtimes that have no file in this comparison."""
+    slots = model["sets"].get(target_set, {})
+    return [(runtime, (slots[runtime].get("missing") if isinstance(slots.get(runtime), dict) else None)
+             or "there is no public file with these bits")
+            for runtime in model_files.RUNTIMES if runtime not in {file["runtime"] for file in files}]
+
+
+def engine_versions():
+    """The versions the Mac program names, {} without one."""
+    try:
+        program = mac_program.find(ROOT)
+    except ValueError:  # $YS_BIN names no file: the run itself says so
+        program = None
+    return mac_program.versions(program.pins) if program else {}
 
 
 def unsupported_mlx(files, args):
@@ -737,13 +846,32 @@ def fetch_command(args):
     return shlex.join(command)
 
 
-def fetch_missing(files, args):
+def bench_command(args, *mode):
+    """This comparison as a person types it."""
+    return shlex.join(["./bench", "compare", args.model, "--set", args.set,
+                       *(["--device", args.device] if args.device != DEVICE else []),
+                       *(["--private"] if args.private else []),
+                       *(word for file in args.file for word in ("--file", file)), *mode])
+
+
+def not_here(missing, args):
+    return (f"{compare_screen.file_count(missing)} {'is' if len(missing) == 1 else 'are'} not here yet. "
+            f"Download first: {bench_command(args, '--fetch')}")
+
+
+def fetch_missing(files, args, screen, anchor=None):
     """Download the model files that are not here. What stops a download is one line that says what to do; the files
     that are complete stay."""
-    again = "./bench compare " + shlex.join(shlex.split(fetch_command(args))[2:])
-    for file in missing_models(files, anchor_file(files)):
+    again = bench_command(args, "--fetch")
+    missing = missing_models(files, anchor)
+    chosen = [file["ref"] for file in files]
+    if missing:
+        screen.say(f"Downloading {compare_screen.file_count(missing)}.")
+    for number, file in enumerate(missing, 1):
         size = f" ({bench_setup.megabytes(file['bytes'])})" if file.get("bytes") else ""
         print(f"Fetching {file['ref']}{size}", flush=True)
+        screen.say(f"{number} of {len(missing)}  {compare_screen.name_of(file)}"
+                   + ("" if file["ref"] in chosen else ": the small model that every comparison runs first, as a reference"))
         try:
             fetch_published(file)
         except (OSError, HTTPException) as exc:
@@ -1061,34 +1189,44 @@ def prepare(args):
     if not device or device["platform"] != "mac":
         raise ValueError(f"{args.device}: not linux-cpu, nor a Mac or phone of the model list "
                          f"({', '.join(data['devices'])})")
-    files = select_files(model, known, args.set, overrides(args.file, args.set), device["platform"])
-    for file in files:
-        print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
-    if len(files) < 2:
-        raise ValueError(f"{args.set}: at least two runtime files are needed for a comparison")
     queue = None if args.now else queue_tool()
-    if not queue and sys.platform == "darwin":
-        require_memory(files)
-    slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
-    label = f"compare-{slug}-{args.set}"
-    campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-mac"
-    # A run in the foreground holds the timing lock from the first check that reads whole model files to the report.
-    direct = not queue and not args.dry_run and not args.fetch and sys.platform == "darwin"
-    with timing_window(args.device, label) if direct else contextlib.nullcontext():
-        return prepare_mac(args, data, device, model, files, queue, label, campaign)
+    # With a queue the console is read by the tools around it: it stays the planner's own.
+    screen = compare_screen.Screen(verbose=bool(queue) or args.verbose)
+    with screen.planning():
+        files = select_files(model, known, args.set, overrides(args.file, args.set), device["platform"])
+        for file in files:
+            print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
+        if len(files) < 2:
+            raise ValueError(f"{args.set}: at least two runtime files are needed for a comparison")
+        if not queue and sys.platform == "darwin":
+            require_memory(files)
+        slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
+        label = f"compare-{slug}-{args.set}"
+        campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-mac"
+        # A run in the foreground holds the timing lock from the first check that reads whole model files to the report.
+        direct = not queue and not args.dry_run and not args.fetch and sys.platform == "darwin"
+        with timing_window(args.device, label) if direct else contextlib.nullcontext():
+            return prepare_mac(args, data, device, model, files, queue, label, campaign, screen)
 
 
-def prepare_mac(args, data, device, model, files, queue, label, campaign):
+def prepare_mac(args, data, device, model, files, queue, label, campaign, screen):
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
+    absent = left_out(model, args.set, files)
     if args.fetch:
-        fetch_missing(files, args)
+        screen.plan(model, args.set, files, absent, engine_versions())
+        fetch_missing(files, args, screen, anchor_file(files))
     dropped = unsupported_mlx(files, args)
     if dropped:
         files = [file for file in files if file["runtime"] != "mlx-swift"]
         if len(files) < 2:
             raise ValueError(f"{args.set}: at least two supported runtime files are needed for a comparison")
         cells, catalog = make_cells(model, files, campaign)
+        absent = [*absent, *((file["runtime"], "this version of it cannot run this type of model") for file in dropped)]
+    if not args.fetch:
+        screen.plan(model, args.set, files, absent, engine_versions(), cells)
+    elif dropped:
+        screen.say("MLX is left out of the measurement: this version of it cannot run this type of model.")
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}\nSummary: {summary}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
@@ -1099,7 +1237,10 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
             if missing:
                 raise ValueError("model inputs remain incomplete after fetching")
             print(f"All model inputs are local.\n{disk_line(files)}")
+            screen.say(f"All model files are here. {disk_line(files)}\nTo measure: {bench_command(args)}")
             return
+        if missing and not screen.verbose:
+            raise ValueError(not_here(missing, args))
         if missing:
             names = "\n".join(f"  {file['runtime']} {file['model_id']} ({file['ref']})" for file in missing)
             raise ValueError(f"missing or incomplete model inputs:\n{names}\nRun {fetch_command(args)} first.")
@@ -1112,6 +1253,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
         print(disk_line(files))
         if mac_program.find(ROOT) is None:
             print(f"There is no benchmark program here yet: run {mac_program.SETUP} before the measurement.")
+        screen.dry_run(hold, disk_line(files), bench_command(args), mac_program.find(ROOT) is not None)
         return
     if args.device in model.get("skip", {}) or (queue and any(f["bytes"] > device["max_file_bytes"] for f in files)):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
@@ -1125,7 +1267,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
         queue_id = None
         try:
             if not queue:
-                return run_direct(body, hold, raw / campaign)
+                return run_direct((("dry run", [*body, "--dry-run"]), ("run", body)), hold, raw / campaign, screen)
             queue_id = submit_queue(command)
         finally:
             if queue_id is None:  # the run has ended, or there will be none; a queued one removes them itself
@@ -1261,7 +1403,7 @@ def print_failures(directory):
     """The launches that ended without a record, under the tables: a ratio over the others is read with them."""
     import dashboard_job
     for line in dashboard_job.campaign_notes(str(directory)).get("failures", []):
-        print(f"Failed: {line}")
+        print(f"Failed: {line.replace(' (gate retry)', ' (the repeat)')}")
 
 
 def unmeasured_cells(manifest, rows, cold=frozenset()):
@@ -1423,11 +1565,7 @@ def report_campaign(directory):
                 own = task.startswith(TEXT_TASKS) and arm["text_checked_n"] == arm["text_fail_n"]
                 print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
                 continue
-            prefill = arm["prefill"] if arm["prefill_regime"] == "warm" else None
-            if platform not in render_leaderboard.REGIME and not arm["prefill_regime"] and arm["warm_n"]:
-                # arm_row pools prefill over both regimes on a platform REGIME does not name (Linux CPU);
-                # the warm prefill is arm_row's over the warm runs alone, as REGIME "warm" would select.
-                prefill = render_leaderboard.arm_row([r for r in rows if r["cold_run"] == "False"])["prefill"]
+            prefill = warm_prefill(arm, rows)
             print(f"| {runtime} | {number(prefill)} | {number(arm['warm'])} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((runtime, ref, prefill, arm["warm"]))
@@ -1477,7 +1615,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", nargs="?", help="ORG/NAME")
     parser.add_argument("--set", choices=list(model_files.SETS), default="w8")
-    parser.add_argument("--device", default="m4max",
+    parser.add_argument("--device", default=DEVICE,
                         help="a Mac or phone of the model list, or linux-cpu for this Linux host (default: %(default)s)")
     parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH")
     parser.add_argument("--private", action="store_true", help="keep the sitting in the private comparison cache")
@@ -1487,6 +1625,8 @@ def main(argv=None):
                       help="download missing model inputs to local storage and measure nothing")
     parser.add_argument("--now", action="store_true",
                         help="on a Mac with a timing queue: run in the foreground at once instead of queueing")
+    parser.add_argument("--verbose", action="store_true",
+                        help="on a Mac or Linux: print everything the programs print, not only the reader's lines")
     parser.add_argument("--report", nargs="?", const="", metavar="CAMPAIGN_DIR")
     args = parser.parse_args(argv)
     try:
@@ -1502,6 +1642,9 @@ def main(argv=None):
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         print(f"compare: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("compare: stopped.", file=sys.stderr)
+        return 130
     return 0
 
 
