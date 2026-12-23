@@ -60,9 +60,11 @@ class Lists(unittest.TestCase):
                 (f"litert-lm {Q17} short-chat backend=npu", f"litert-lm/npu {Q17} short-chat", 131, 131 + 11),
                 # LiteRT-LM before 0.21 cannot rest between two replies
                 (f"litert-lm {Q17} short-chat backend=cpu engine-build=v0.20.0", f"litert-lm/cpu {Q17} short-chat", 173, 173 + 53),
-                # these reply once
+                # the other engines reply twice as well, and rest on the CPU
+                ("executorch Qwen/Qwen3-0.6B short-chat file=x.pte backend=xnnpack", "executorch/xnnpack Qwen/Qwen3-0.6B short-chat",
+                 140, 140 + 20 + 120),
+                # this one replies once
                 (f"litert-lm {Q17} native-benchmark-1024x256 backend=cpu", f"litert-lm/cpu {Q17} native-benchmark-1024x256", 190, 190),
-                ("executorch Qwen/Qwen3-0.6B short-chat file=x.pte backend=xnnpack", "executorch/xnnpack Qwen/Qwen3-0.6B short-chat", 140, 140),
                 # a row with a longer rest of its own
                 (f"litert-lm {E2B} short-chat backend=cpu cooldown=300", f"litert-lm/cpu {E2B} short-chat", 320, 320 + 20 + 120)):
             st, sitting = self.plan([row], {f"{label}|1": took})

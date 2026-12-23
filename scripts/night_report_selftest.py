@@ -256,10 +256,11 @@ def for_now_case(nr):
     w = Week(nr, files=3)
     dev = w.schedule["devices"]["p1"]
     parts = dev.pop("parts")
-    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=3.5) for p in parts], extra_cells=[], cells="matrices/whole.cells")
-    w.write("matrices/dashboard-text-v1-android-n1.cells", "android litert-lm m/n1 native-benchmark-1024x256 backend=cpu file=n1.litertlm runs=36\n")
+    # hours of one reply a launch: with the second one and the rest before it a list is about as long as those of the other weeks
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in parts], extra_cells=[], cells="matrices/whole.cells")
+    w.write("matrices/dashboard-text-v1-android-n1.cells", "android litert-lm m/n1 short-chat backend=cpu file=n1.litertlm runs=36\n")
     w.schedule["for_now"] = {"until": f"{at(3, '12:00'):%Y-%m-%dT%H:%M}", "devices": {"p1": {
-        "set": ["r1"], "first": [{"cells": "matrices/dashboard-text-v1-android-n1.cells", "tag": "n1", "expected_hours": 3.5, "instead_of": ["r3"]}]}}}
+        "set": ["r1"], "first": [{"cells": "matrices/dashboard-text-v1-android-n1.cells", "tag": "n1", "expected_hours": 0.5, "instead_of": ["r3"]}]}}}
     w.night(1, "r1")
     said = w.verdict(at(1))[1]
     ok("Wed 03-04 n1" in said and "Thu 03-05 r2" in said and "Fri 03-06 r3" in said,

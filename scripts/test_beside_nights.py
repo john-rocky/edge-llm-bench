@@ -283,15 +283,16 @@ class Nights(Bench):
         self.assertEqual(self.night(day=1)[1], reason, "the next night asks again, and nothing was held against the release")
         # too long by its pinned rows: its lines are not what keeps it, and the ledger has the length of the list as it is
         self.nb.lengths.update(launches={f"litert-lm/cpu m/{m} {t}|1": [2500.0] for m in ("a1", "a2") for t in ("short-chat", LONG)})
-        self.assertIn("a: too long for a night (~16h40m, ", self.night(day=2)[1])
+        self.assertIn("a: too long for a night (~18h04m, ", self.night(day=2)[1], "24 launches, and one for each of the twins' caches")
         self.assertEqual([name for name, *_ in self.runs], ["b", "x"])
 
     def test_a_run_has_the_time_its_lines_need(self):
-        # a: 12 pinned launches of 10 minutes and 12 of their twins, so twice its half of the phone's 6 hours; x has none
+        # a: 12 pinned launches of 10 minutes, 12 of their twins and one for each of the two caches that the twins build in every
+        # run, so 26 twelfths of its half of the phone's 6 hours; x has none
         self.nb.lengths.update(launches={f"litert-lm/cpu m/{m} {t}|1": [600.0] for m in ("a1", "a2") for t in ("short-chat", LONG)})
         with_lines = self.night()[1]
         limits = {name: self.limits[f] / 3600 for name, f in (("a", self.a), ("x", self.x))}
-        self.assertEqual((with_lines, round(limits["a"], 1), limits["x"]), ("ok", 6.0, 1.0))
+        self.assertEqual((with_lines, round(limits["a"], 1), limits["x"]), ("ok", 6.5, 1.0))
 
     def test_a_lists_length_is_its_own(self):
         """Two lists have the same model at other bits, so rows of one name, and the second rests longer: what the first one takes
@@ -320,7 +321,8 @@ class Nights(Bench):
         self.night(day=1)
         self.night(day=2)
         after = plan(3)
-        self.assertEqual([before[f] - after[f] for f in (self.a, self.b, self.x)], [120, 30, 0])
+        # 12 and 3 launches of 10 minutes, and one for each cache
+        self.assertEqual([before[f] - after[f] for f in (self.a, self.b, self.x)], [140, 40, 0])
 
     def test_the_night_has_one_budget_for_all_its_lists(self):
         # its launches take 460 s more: list a uses the night's 30 minutes up with the fourth, list b runs without its line
@@ -467,9 +469,11 @@ class Nights(Bench):
 
     def test_its_rows_are_never_due_alone(self):
         want = {c["line"]: c for c in dj.load_cells(self.a)}
-        with mock.patch.object(dj, "cells_measured", lambda *a, **k: (want, set())):
-            due = dj.rows_missing("results/raw/none", self.a, "android", "NB", "nb")
-        self.assertEqual(due, [self.row(m, t).strip() for m in ("a1", "a2") for t in ("short-chat", LONG)])
+        with mock.patch.object(dj, "cells_measured", lambda *a, **k: (want, dict.fromkeys(want, 0))):
+            rows = dj.rows_not_run("results/raw/none", self.a, "android", "NB", "nb", open_rows=True)
+        self.assertEqual(dj.not_run.due({"not_run": rows}, dj.not_run.ONCE),
+                         [self.row(m, t).strip() for m in ("a1", "a2") for t in ("short-chat", LONG)])
+        self.assertEqual(dj.not_run.due({"not_run": rows}), [])
 
     def test_a_list_goes_first_until_the_release_had_its_try(self):
         def session(name, **said):
