@@ -660,6 +660,8 @@ between them.
   pieces of six characters are different ones (`cell_gate.degenerate`). Where no whole reply is stored, nobody can say.
 - Where a record has the reply speed by the engine's clock and by the wall clock, and the two are more than 10 % apart in the
   middle one of the runs, one of them is wrong and the reply has no order.
+- The battery of an iPhone. A run that started with less than 20 % of it keeps its number, which says "battery at the start:
+  15 %", and has no order. The app stores the level at the end of the run and how far it fell; the start is their sum.
 - A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
   that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on

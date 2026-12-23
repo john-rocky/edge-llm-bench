@@ -85,6 +85,33 @@ class HeatAtTheStart(unittest.TestCase):
         self.assertEqual(board.order("mac", LONG, warm, number("mac", launch("mac", "llama.cpp", 100))), (0, board.SAME_BITS))
 
 
+class BatteryAtTheStart(unittest.TestCase):
+    """An iPhone's run that started low on battery: the number stays and says it, the order goes, on every place."""
+
+    def on(self, arm, rate, level, fell=0.0, **device):
+        return number("ios", launch("ios", arm, rate, device={"batteryLevel": level, "batteryState": "unplugged", **device}, batteryDeltaPercent=fell))
+
+    def test_a_run_that_started_low_has_no_order(self):
+        for arm, other in (("litert-lm", "llama.cpp"), ("litert-lm-cpu", "llama.cpp-cpu")):
+            low, full = self.on(arm, 130, 0.06), self.on(other, 60, 1.0)
+            self.assertEqual((low[1]["warm"], low[1]["n"]), (130.2, 4))
+            for metric in board.SPEEDS:
+                self.assertIsNone(board.order("ios", LONG, low, full, metric))
+                self.assertIsNone(board.order("ios", LONG, full, low, metric))
+            self.assertIn("battery at the start: 6 %", board.unlike_marks("ios", LONG, {0: low, 1: full})[0])
+        self.assertEqual(board.order("ios", LONG, self.on("litert-lm", 130, 0.2), self.on("llama.cpp", 60, 1.0)), (0, board.SAME_BITS))
+
+    def test_the_start_is_the_end_and_what_it_lost(self):
+        for level, fell, flags in ((0.15, 5.0000005, []), (0.15, 0.0, ["battery-low-at-start-15"]), (0.1, 5.0, ["battery-low-at-start-15"]),
+                                   (0.2, 0.0, []), (0.01, None, ["battery-low-at-start-1"]), (-1, 0.0, []), (None, None, [])):
+            with self.subTest(level=level, fell=fell):
+                record = launch("ios", "mlx-swift", 80, device={"batteryLevel": level}, batteryDeltaPercent=fell)[0]
+                self.assertEqual(run_flags.flags_of(record), flags)
+
+    def test_only_an_iphone(self):
+        self.assertEqual(run_flags.flags_of(launch("mac", "mlx-swift", 80, device={"batteryLevel": 0.05})[0]), [])
+
+
 class OtherPrograms(unittest.TestCase):
     """mac_busy_recorded: from half a core on beside a CPU row, from one core on beside a GPU or NPU row. The rule for the order is
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
