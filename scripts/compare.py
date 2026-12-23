@@ -50,6 +50,7 @@ import compare_screen
 import compare_starts
 import dashboard_plan
 import litertlm_context
+import mac_host_busy
 import mac_program
 import measured_files
 import model_bits
@@ -2126,6 +2127,7 @@ def report_campaign(directory):
                 print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
+            words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
             print(f"| {runtime} | {number(arm['prefill'])} | {number(arm['warm'])}{words} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((runtime, ref, arm, doubted.get((runtime, mid, task), [])))
@@ -2147,6 +2149,8 @@ def report_campaign(directory):
     print_failures(directory)
     print_mac_engines(records)
     compare_extra.print_notes("mac", records)
+    for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory)):
+        print(line)
     require_measured_cells(manifest, records)
     return bool(groups)
 

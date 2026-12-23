@@ -1104,6 +1104,25 @@ class CompareTest(unittest.TestCase):
                       "[HubBridge]", "HOLD  ", "PASS 0  HOLD 1"):
             self.assertIn(words, log)
 
+    def test_the_screen_says_which_other_programs_ran(self):
+        record = self.mac_record
+
+        def beside(runtime, model, task, i, *more):
+            made = record(runtime, model, task, i, *more)
+            made["conditions"]["busyOthers"] = ["PerfPowerServices:150%", *(["tar:100%"] if (runtime, task) == ("llama.cpp", compare.TASKS[0]) else [])]
+            return made
+
+        with patch.object(self, "mac_record", beside):
+            rc, output, error, _ = self.measured("--private")
+        self.assertEqual((rc, error), (0, ""))
+        self.assert_plain(output)
+        self.assertIn("  during the whole comparison: about 1.5 cores, taken by PerfPowerServices (1.5)\n"
+                      "  beside some of them: tar (up to 1.0 cores, 1 of 5)\n", output)
+        # the numbers carry the mark that every table gives them
+        self.assertIn("| 202.00 ⚠ other programs ran beside a launch (1.5 cores); ", output)
+        self.assertIn("| 302.00 ⚠ other programs ran beside a launch (2.5 cores); ", output)
+        self.assertNotIn("Other programs", self.measured("--private")[1])
+
     def test_screen_of_a_repeat(self):
         gate = "=== gate: SPREAD 14.8 — quarantine + cooldown 180s, re-run once ==="
         again = "        The 3 counted runs were 14.8 % apart. Waiting 3 minutes, then measuring this file once more.\n"

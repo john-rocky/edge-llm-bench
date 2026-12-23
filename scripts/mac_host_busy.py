@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Read pre-launch CPU load and annotate the JSONL records from one launch."""
+"""Read pre-launch CPU load, annotate the JSONL records from one launch, and say what the readings of a comparison saw."""
 import argparse
+from collections import Counter
 import json
 import os
 from pathlib import Path
+import re
 import stat
+import statistics
 import subprocess
 import sys
 
@@ -35,6 +38,42 @@ def busy_others(exclude_pids=(), log=None):
         excluded.update(children)
     return program_names.shares([(os.path.basename(command), pc) for pc, pid, _, command in sorted(processes, reverse=True)
                                  if pc >= 20.0 and pid not in excluded], log)
+
+
+STEADY = 0.85  # of the measurements: a program beside so many of them, and at least three, is a state of the Mac
+
+
+def beside_runs(records):
+    """What the readings of a comparison's records say, in lines for its screen: first the programs that were there all along,
+    then the others. A measurement has one reading or, where each run is a process of its own, one a run: its largest counts."""
+    seen = {}  # {measurement: {program: cores}}
+    for record in records:
+        others = (record.get("conditions") or {}).get("busyOthers")
+        if not isinstance(others, list):
+            continue
+        cores = Counter()
+        for one in others:
+            if found := re.fullmatch(r"(.+):([\d.]+)%", str(one)):
+                cores[found[1]] += float(found[2]) / 100
+        here = seen.setdefault((record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")), Counter())
+        for name in cores:
+            here[name] = max(here[name], cores[name])
+    beside = {}
+    for cores in seen.values():
+        for name, took in cores.items():
+            beside.setdefault(name, []).append(took)
+    if not beside:
+        return []
+    steady = {name: statistics.median(took) for name, took in beside.items() if len(took) >= max(3, STEADY * len(seen))}
+    lines = ["Other programs beside the measurements (one look just before each start; only what took 20 % of a core or more):"]
+    if steady:
+        names = ", ".join(f"{name} ({cores:.1f})" for name, cores in sorted(steady.items(), key=lambda x: (-x[1], x[0])))
+        lines.append(f"  during the whole comparison: about {sum(steady.values()):.1f} cores, taken by {names}")
+    single = sorted((-max(took), name, len(took)) for name, took in beside.items() if name not in steady)
+    if single:
+        lines.append("  beside some of them: " + ", ".join(f"{name} (up to {-cores:.1f} cores, {count} of {len(seen)})"
+                                                          for cores, name, count in single))
+    return lines
 
 
 def annotate_records(output, busy, offset=0):

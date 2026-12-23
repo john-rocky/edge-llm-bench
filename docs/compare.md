@@ -77,6 +77,9 @@ Everything the programs print is in results/raw/<date>-compare-<model>-<set>-<id
 
 Before the report, it says whether all checks passed. If not, it says which speed is missing or only a rough one, and
 why.
+On a Mac the report ends with the other programs that ran beside the measurements: those that were there the whole time, and
+those beside single ones. The command looks once, just before each start, and names what takes 20 % of a core or more. A program
+that starts later is not in it.
 
 Under each table stands which engine is faster, or why none is called so. Two of these reasons come from the Mac or from a clock:
 

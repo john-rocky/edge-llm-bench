@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from mac_host_busy import annotate_records, busy_others, main
+from mac_host_busy import annotate_records, beside_runs, busy_others, main
 import program_names
 
 
@@ -118,6 +118,26 @@ class AnnotationTests(unittest.TestCase):
             output.write_text('{"id": 1}\n', encoding="utf-8")
             annotate_records(output, [])
             self.assertEqual(json.loads(output.read_text()), {"id": 1, "conditions": {"busyOthers": []}})
+
+    def test_what_the_readings_of_a_comparison_say(self):
+        """The readings of a comparison of 2026-12-23, shortened. Two services of macOS were there all along, and only the log had it."""
+        def records(task, *looks):
+            return [{"runtime": "r", "model": {"id": "m"}, "task": task, "conditions": {"busyOthers": list(others)}} for others in looks]
+
+        head = "Other programs beside the measurements (one look just before each start; only what took 20 % of a core or more):"
+        steady = ["PerfPowerServices:150%", "fseventsd:100%"]
+        runs = [*records("a", *[[*steady, "renderer:83%", "renderer:32%"]] * 4),  # one look, written into each of its records
+                *records("b", steady), *records("c", ["PerfPowerServices:170%", "fseventsd:104%", "renderer:54%"]),
+                *records("d", [*steady, "tar:100%"], steady, [*steady, "a name: with, marks:21%"])]  # one look a run
+        self.assertEqual(beside_runs(runs), [
+            head, "  during the whole comparison: about 2.5 cores, taken by PerfPowerServices (1.5), fseventsd (1.0)",
+            "  beside some of them: renderer (up to 1.1 cores, 2 of 4), tar (up to 1.0 cores, 1 of 4), a name: with, marks (up to 0.2 cores, 1 of 4)"])
+        # one of seven measurements without it is still the whole comparison, and two measurements are too few to say so
+        most = [r for i in range(7) for r in records(str(i), steady[:1] if i else [])]
+        self.assertEqual(beside_runs(most), [head, "  during the whole comparison: about 1.5 cores, taken by PerfPowerServices (1.5)"])
+        self.assertEqual(beside_runs(most[1:3]), [head, "  beside some of them: PerfPowerServices (up to 1.5 cores, 2 of 2)"])
+        for quiet in ([], records("a", [], []), [{"runtime": "r"}], records("a", ["not a reading"])):
+            self.assertEqual(beside_runs(quiet), [])
 
     def test_no_records_is_noop(self):
         with tempfile.TemporaryDirectory() as directory:
