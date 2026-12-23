@@ -820,6 +820,22 @@ def stage_rows(cells_path, platform_token, key):
     return rows
 
 
+def runs_beside(cells_path, key):
+    """Whether an Android cells file has a line of a newer release beside the pinned one (beside=) that phone `key` runs."""
+    try:
+        return any("beside" in c["opts"] and c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"]
+                   for c in load_cells(cells_path))
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def release_first(runs, key, root=ROOT, cells=lambda run: run):
+    """A phone's weekly runs in the order its nights make them (`cells`: a run's cells file): those with a line of a newer
+    release (runs_beside) first, so that its rows are there after the first nights; those runs, and the others after
+    them, each in the order they came."""
+    return sorted(runs, key=lambda run: not runs_beside(os.path.join(root, cells(run)), key))
+
+
 def _rows(cells_path, platform_token, key):
     try:
         return len(stage_rows(cells_path, platform_token, key))

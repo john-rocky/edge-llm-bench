@@ -2003,8 +2003,9 @@ def week_reruns(schedule, key, dev, left, date):
 
 def payload_plan(schedule, dev, args, info):
     """The payload runs a sitting makes after its anchor phase, in order -> [Part]: the rerun runs (args.rerun_files),
-    then phase B's files (phase_b_plan: the storage halves, the set, the sitting's part or the --cells file), then the
-    device's extra files. Every step that asks what a sitting runs asks here."""
+    then phase B's files (phase_b_plan: the storage halves, the set, the sitting's part or the --cells file) and the
+    device's extra files, those with a line of a newer release before the others (hold_eta.release_first). Every step
+    that asks what a sitting runs asks here."""
     halves = phase_b_halves(dev, args, info)
     plan, extras = phase_b_plan(schedule, dev, args, halves)
     part = getattr(args, "part_entry", None)
@@ -2018,8 +2019,10 @@ def payload_plan(schedule, dev, args, info):
     reruns = {} if args.cells else getattr(args, "rerun_files", None) or {}
     return ([Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)), RERUN)
              for f, rows in reruns.items()]
-            + [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
-            + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()])
+            + hold_eta.release_first(
+                [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
+                + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()],
+                device_key_of(dev), ROOT, lambda p: p.cells))
 
 
 class PhoneNow:
@@ -6350,8 +6353,9 @@ def week_files(schedule, key, dev, start):
                                regression_watch.retake_sitting_dirs(ROOT))[key]
     done = week_done(schedule, dev, plan_left(schedule, dev, sessions, load_session_cells(),
                                               week_start(start.astimezone()), load_session_gate()))
-    return done, [f for f in dict.fromkeys([h["cells"] for h in dev.get("split") or []]
-                                           + [e["cells"] for e in dashboard_plan.plan_entries(dev)]) if f not in done]
+    return done, hold_eta.release_first([f for f in dict.fromkeys([h["cells"] for h in dev.get("split") or []]
+                                                                  + [e["cells"] for e in dashboard_plan.plan_entries(dev)])
+                                         if f not in done], device_key_of(dev), ROOT)
 
 
 def evening_spare(dev, week, plan):

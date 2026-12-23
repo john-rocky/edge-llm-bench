@@ -5839,6 +5839,32 @@ def week_cases(tmp, dj):
        f"evening plan: the runs that end by release_by as the firing counts them, its reserve with them ({p_fit}; {p_tight})")
     nb.lengths["rounds"] = {}
 
+    # --- in a week with a newer release its runs go first, on the phones that run its lines
+    nb.dev["key"] = "nb"
+    dj.register_devices(nb.schedule)
+    monday, kept = sunday + datetime.timedelta(days=1, hours=2), {f: open(f).read() for f in (nb.b, nb.x)}
+    line, orders, spares = "android litert-lm m/x1 short-chat backend=cpu file=x1.litertlm engine-build=v2.0.0 beside=v2.0.0", {}, {}
+    for what, added in (("none", {}), ("x", {nb.x: line}), ("both", {nb.b: line, nb.x: line}),
+                        ("not here", {nb.x: line + " exclude-on=nb:no-time-in-the-week"}),
+                        ("kept out", {nb.x: line + " exclude=broken"})):
+        for f, text in kept.items():
+            with open(f, "w") as fh:
+                fh.write(text + (added[f] + "\n" if f in added else ""))
+        with nb.on(evening, week_reruns=lambda *a: {nb.a: ["a row"]} if what == "both" else {}):
+            orders[what] = [(p.tag, p.kind) for p in dj.night_plan(
+                dj.night_runs(nb.schedule, "nb", nb.dev, args, monday, dj.NightBuilds(False, None)), nb.dev, monday)]
+            spares[what] = dj.evening_spare(nb.dev, dj.week_files(nb.schedule, "nb", nb.dev, monday), [])
+    for f, text in kept.items():
+        with open(f, "w") as fh:
+            fh.write(text)
+    a, b, x = ("a", dj.HALF), ("b", dj.HALF), ("x", dj.EXTRA)
+    ok(orders == {"none": [a, b, x], "x": [x, a, b], "both": [("rerun", dj.RERUN), b, x, a], "not here": [a, b, x], "kept out": [a, b, x]},
+       f"evening plan: the runs with a newer release's line go first, both kinds in the week's order, after the rows a gate "
+       f"put off; a line the phone leaves out moves nothing ({orders})")
+    first = {what: [sorted({n.split("_")[1] for n in m}) for m in spare if m] for what, spare in spares.items()}
+    ok(first["none"] == [["x1"], ["b1"], ["a1", "a2"]] and first["x"] == [["b1"], ["a1", "a2"], ["x1"]],
+       f"evening: the copies that may go are the last ones of that order first ({first['none']}; {first['x']})")
+
     # --- the very file this host checked, every runtime, one a turn, nothing downloaded (#16)
     et_dir = os.path.join(nb.base, "et")
     os.makedirs(et_dir)

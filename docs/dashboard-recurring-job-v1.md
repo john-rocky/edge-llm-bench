@@ -1745,6 +1745,11 @@ expires.
 `scripts/version_trigger.py` adds to the phones' lists run after their pinned
 lines in the same session, and the nights count them:
 
+- Order: the lists with such a line that the phone runs go before its other
+  lists, both in the order of `schedule.json` (`hold_eta.release_first`), so a
+  release has its rows after the first nights of a week. Rows that a gate put off
+  earlier in the week still go first. A list that has run this week does not run
+  again for a line added since: that line's first night is in the next week.
 - Time: a launch of such a line has the length of its pinned line's launches. A
   list's newest measured length is of the lines the list had then, so the
   launches of lines added since are added to it, and those of lines taken out
