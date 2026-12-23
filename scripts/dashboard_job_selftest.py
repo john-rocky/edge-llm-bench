@@ -6093,11 +6093,14 @@ def week_cases(tmp, dj):
     with nb.on(evening):
         with_part = argparse.Namespace(**vars(args), one_part=True, week_left=None, part_entry=None, skip_tonight=set())
         s = dj.planned_sitting(nb.schedule, "nb", nb.dev, with_part, {"window_halves": True}, send=False)
-        spare = 6 * 3600 - 2 * (sum(dj.first_need(s, nb.a)))
+        # one anchor phase for both, and the wait between two runs of a phone
+        (anchors, need), wait = dj.first_need(s, nb.a), dj.hold_eta.CAP_WAIT_S if nb.dev["platform"] == "android" else 0
+        spare = 6 * 3600 - anchors - 2 * need - wait - dj.hold_eta.GATE_RESERVE_S
     nb.lengths["rounds"][f"matrix|{nb.b}"] = [2.5 * 3600.0 + spare - 60]   # ends a minute before release_by: no reserve left
     p_tight = planned(evening, sunday + datetime.timedelta(days=1, hours=2))
-    ok(p_fit == ["a", "b"] and p_tight == ["a"],
-       f"evening plan: the runs that end by release_by as the firing counts them, its reserve with them ({p_fit}; {p_tight})")
+    ok(p_fit == ["a", "b"] and p_tight == ["a", "x"],
+       f"evening plan: the runs that end by release_by as the firing counts them, its reserve with them; the hours of one that would "
+       f"end too late go to a shorter one behind it ({p_fit}; {p_tight})")
     nb.lengths["rounds"] = {}
 
     # --- in a week with a newer release its runs go first, on the phones that run its lines
@@ -6313,6 +6316,14 @@ def retake_cases(tmp, dj):
     both = through(24.0, nb.a, retake=big)
     half = through(16.4, nb.a, retake=a1 + "\n" + big)
     b, x = dj.Part(nb.b, 3.0, "b", dj.HALF), dj.Part(nb.x, 2.0, "x", dj.EXTRA)
+    # hours alone and behind another run of the sitting, in a night of six: the one that does not fit is passed over, the next one
+    # has its hours; one anchor phase counts for the whole sitting, and a retake is a sitting of its own
+    y, fits = x._replace(tag="y"), []
+    for runs in ([(b, 3, 2.7), (y, 4, 3.7), (x, 2, 1.7)], [(b, 3, 2.7), (y, 3.2, 2.9)], [(b, 3), (y, 3.2)],
+                 [(b._replace(tag="retake", kind=dj.RETAKE), 3, 2.7), (b, 3.2, 2.9)]):
+        passed = []
+        plan = dj.night_plan([(p, *(h * 3600 for h in hours)) for p, *hours in runs], nb.dev, night, passed=passed)
+        fits.append(([p.tag for p in plan], [p.tag for p in passed]))
     late = [[p.tag for p in dj.night_plan([(first, 7 * 3600), (x, 3600)], nb.dev, night)]
             for first in (b._replace(tag="retake", kind=dj.RETAKE), b)]
     nb.retake(monday)
@@ -6322,10 +6333,11 @@ def retake_cases(tmp, dj):
     code, sent, _ = nb.evening(evening, **done)
     ok(both[0] == ["b1", "x1"] and both[2] == ["anchors", "b", "x"] and both[3] == ["pending"]
        and "retake: not sent ahead: free" in both[4] and half[:4] == (["b1"], ["a2"], ["anchors", "b"], ["pending"] * 2)
-       and re.search(r"ahead .*'retake-2099-\d\d-\d\d-nb.cells', \['m_a1_a1.litertlm'", half[4]) and late == [["x"], []]
+       and re.search(r"ahead .*'retake-2099-\d\d-\d\d-nb.cells', \['m_a1_a1.litertlm'", half[4]) and late == [["x"], ["x"]] and fits == [
+           (["b", "x"], ["y"]), (["b", "y"], []), (["b"], ["y"]), (["retake"], ["b"])]
        and code == dj.EXIT_OK and "retake state unusable" in nb.said.getvalue(),
        f"retake: one that has no room tonight stays pending, with the copies it has, and the week's runs get the evening "
-       f"({both[:4]}; {half[:4]}), as they do from one that would end too late ({late}); a retake state nobody can read "
+       f"({both[:4]}; {half[:4]}), as they do from one that would end too late ({late}); a run that does not fit is passed over, not the end of the plan ({fits}); a retake state nobody can read "
        f"stops no evening")
     # the night's cleanup: a retake's file need not be one of the phone's weekly files
     nb.retake(monday.replace(hour=13), "android litert-lm m/own short-chat backend=cpu file=own.litertlm")
@@ -8068,7 +8080,7 @@ def day_cases(tmp, dj):
        f"by day: hours that reach into a night, end less than half an hour before the evening step or cannot be read are refused ({said})")
 
     # --- the evening before: the night's files first, the day's after them, and never in the night's room
-    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000]})      # a takes 5 h: b and x have no room at night
+    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000], label("x1"): [700]})      # a takes 5 h: b and x have no room at night
     friday = saturday.replace(hour=20, minute=30) - delta(days=1)
 
     def evening(at, free=40.0, window=weekend, there=()):

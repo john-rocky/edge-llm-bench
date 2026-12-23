@@ -1158,8 +1158,8 @@ def known_now():
 
 def night_runs(schedule, key, dev, start, known, made):
     """[(Part, when it ends)]: the payload runs a firing of the phone at `start` makes, in the job's own order: the runs the
-    week `start` falls in still lacks then, one sitting each, while they end by the release_by after `start` as the firing
-    itself counts them (first_need and GATE_RESERVE_S; no send counted). `known`: known_now(); `made`: the cells files a
+    week `start` falls in still lacks then, each that ends by the release_by after `start` as the evening step counts them
+    (dashboard_job.night_plan: one that would end too late is passed over; no send counted). `known`: known_now(); `made`: the cells files a
     night before this one is taken to make. The phone is not asked: a side build it lacks is a finding of its own.
     schedule.json for_now counts by the time the night begins, as in the job."""
     schedule = job.schedule_at(schedule, start)
@@ -1177,9 +1177,12 @@ def night_runs(schedule, key, dev, start, known, made):
     for p in job.payload_plan(schedule, dev, args, info):
         if p.cells in made or p.cells in info.get("long", ()):      # too long for a night: the others run
             continue
-        t += datetime.timedelta(seconds=sum(job.first_need(s, p.cells)) + hold_eta.GATE_RESERVE_S)
-        if deadline is not None and t > deadline:
-            break
+        before, need = job.first_need(s, p.cells)
+        wait = hold_eta.CAP_WAIT_S if out and dev["platform"] == "android" else 0.0
+        end = t + datetime.timedelta(seconds=(before if not out else wait) + need + hold_eta.GATE_RESERVE_S)
+        if deadline is not None and end > deadline:
+            continue
+        t = end
         out.append((p, t))
     return out
 

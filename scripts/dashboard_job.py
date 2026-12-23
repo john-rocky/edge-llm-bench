@@ -7685,11 +7685,12 @@ def evening_window(win, now=None):
 
 def night_runs(schedule, key, dev, args, start, builds):
     """Every payload run the phone's own firing has to make from `start` on (its first firing, naive local), in its order
-    -> [(Part, seconds)]: one for each of its retake sittings (retake_sitting goes first), then the runs the week `start`
+    -> [(Part, seconds, seconds)]: one for each of its retake sittings (retake_sitting goes first), then the runs the week `start`
     falls in still lacks then (week_state: none when it is done, though a sitting by hand would run it all again), less
     those whose side build is not on the phone and cannot be sent (`builds`, NightBuilds; the log names it and the step by
-    hand). `seconds`: a sitting of its own as the firing itself counts it (line_room: first_need and GATE_RESERVE_S; no
-    send counted, the copies are sent ahead). A retake without its build stays, with more of them than a night has: none
+    hand). The first number: a sitting of its own as the firing itself counts it (line_room: first_need and GATE_RESERVE_S; no
+    send counted, the copies are sent ahead). The second: behind another run of its sitting, without an anchor phase and
+    with the wait between two runs. A retake without its build stays, with more of them than a night has: none
     is expected to run it, and no cleanup takes its copies."""
     at, date = start.astimezone(), start.date().isoformat()
     known = dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
@@ -7734,29 +7735,34 @@ def night_runs(schedule, key, dev, args, start, builds):
             if p.cells in info.get("long", ()):
                 continue
             if p.cells in info["side_build_missing"]:
-                out += [(p, 7 * 86400.0)] if p.kind == RETAKE else []
+                out += [(p, 7 * 86400.0, 7 * 86400.0)] if p.kind == RETAKE else []
                 continue
             before, need = first_need(s, p.cells, profile=getattr(sargs, "profile", False))
             limit = list_limit(dev, p, plan)
             if limit < LIMIT_SHARE * need:
                 log(f"{p.tag}: its time limit of {hold_eta.fmt_span(limit)} is short for a run of ~{hold_eta.fmt_span(need)}: "
                     "it may be cut before its end (timeout_hours in ops/dashboard-v1/schedule.json)")
-            out.append((p, before + need + hold_eta.GATE_RESERVE_S))
+            wait = hold_eta.CAP_WAIT_S if dev["platform"] == "android" else 0.0
+            out.append((p, before + need + hold_eta.GATE_RESERVE_S, need + wait + hold_eta.GATE_RESERVE_S))
     return out
 
 
-def night_plan(runs, dev, start, without=()):
-    """The runs of `runs` (night_runs) the firing is expected to make tonight -> [Part], in order: one sitting each, while
-    they end by the release_by after `start`. The hours of a run that cannot run tonight (`without`: cells files) go to the
-    next ones, as the firing passes it over; a retake that would end too late is passed over too."""
+def night_plan(runs, dev, start, without=(), passed=None):
+    """The runs of `runs` (night_runs) the firing is expected to make tonight -> [Part], in order: each that ends by the
+    release_by after `start`, behind those before it. A run that cannot run tonight (`without`: cells files) or would end too
+    late (`passed` gets it) is passed over, as the firing does it, and its hours go to the next ones. It keeps its place in the
+    week, so it is before them in the next night. A sitting has one anchor phase: a retake is a sitting of its own, the week's
+    runs follow each other in one."""
     deadline, t, out = release_deadline(dev, start), start, []
-    for p, seconds in runs:
-        end = t + datetime.timedelta(seconds=seconds)
-        late = deadline is not None and end > deadline
-        if p.cells in without or (late and p.kind == RETAKE):
+    for p, alone, *behind in runs:
+        follows = behind and out and RETAKE not in (p.kind, out[-1].kind)
+        end = t + datetime.timedelta(seconds=behind[0] if follows else alone)
+        if p.cells in without:
             continue
-        if late:
-            break
+        if deadline is not None and end > deadline:
+            if passed is not None:
+                passed.append(p)
+            continue
         t = end
         out.append(p)
     return out
@@ -7834,7 +7840,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
     the night's their copies may go."""
     now = now or datetime.datetime.now()
     words, out, stuck_runs, dfloor = {}, set(), {}, free_floor_gb(dev)
-    held = [schedule["anchors"], *(p.cells for p, _ in runs if p.kind == RETAKE)]
+    held = [schedule["anchors"], *(p.cells for p, *_ in runs if p.kind == RETAKE)]
     while True:
         nights, reserved, counted = night_plan(runs, dev, start, out), 0.0, set()
         plan = nights + day_plan(runs, nights, by_day, out)
@@ -8062,15 +8068,18 @@ def evening_turns(schedule, key, dev, args, start, end):
             + ", ".join(strays))
     builds = NightBuilds(dry, end, beside_out_before(key, start))
     runs = night_runs(schedule, key, dev, args, start, builds)
-    why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, _ in runs)] if runs else [], dev)
+    why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, *_ in runs)] if runs else [], dev)
     if why:
         log(f"WARN tonight's firing will not start: {why}")
     week = week_files(schedule, key, dev, start) if runs else None
 
     def tags(plan):
         return ", ".join(p.tag for p in plan) or "nothing"
-    expected = tags(night_plan(runs, dev, start))
+    late = []
+    expected = tags(night_plan(runs, dev, start, passed=late))
     log(f"expected tonight from {start:%H:%M}: {expected}; the sends end by {end:%H:%M}")
+    if late:
+        log(f"not tonight, they would end after {release_deadline(dev, start):%H:%M}: {tags(late)}; they keep their place for the next night")
     night = night_of(start - datetime.timedelta(minutes=1))
     last = last_evening(key)
     short = {f: e["evenings"] - (last.get("night") == night) for f, e in evening_short(last).items()}
@@ -8105,7 +8114,7 @@ def evening_turns(schedule, key, dev, args, start, end):
         if not dry:
             # what is there for tonight, and of every pending retake: no cleanup of the night takes it
             before, there = there, {}
-            for f in dict.fromkeys([p.cells for p, _ in runs if p.kind == RETAKE] + [p.cells for p in plan]):
+            for f in dict.fromkeys([p.cells for p, *_ in runs if p.kind == RETAKE] + [p.cells for p in plan]):
                 lacks = phone.lacks(f)
                 files = {c.prefix for c in part_copies(f, dev)} - {c.prefix for c, _ in lacks or []}
                 there[f] = (before.get(f, set()) if lacks is None else

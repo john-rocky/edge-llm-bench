@@ -2007,12 +2007,11 @@ No row runs twice in the three nights, with two exceptions: the GPU row of an `n
 same session, and LiteRT-LM's CPU row of Gemma 4 E2B on the S26, which stands beside other files of llama.cpp in `native-cpu-e2b`
 and in `native-cpu-gemma`.
 
-The order follows from two things. The evening step sends the files of the lists that fit into the night one behind the other,
-and stops at the first that does not: a long list keeps the shorter ones behind it from the phone when their files are missing.
-So a list stands where it still fits behind the ones before it, also when a text task takes two passes a launch. A lost night
-moves the order by one: the next night starts with the first list that has not run, and what the third night would have had is
-left over. And the CPU
-lists stand first on the S26, because a night that cannot start its GPU rows would otherwise be empty.
+The evening step reckons which lists the night holds, one behind the other under one anchor phase, and sends their files. A list
+that would end after `release_by` is passed over with a line in the log, and the next one that fits takes its hours, as in the night
+itself. It keeps its place, so it is before those lists again in the next night. A lost night moves the order by one: the next night
+starts with the first list that has not run, and what the third night would have had is left over. Lists with CPU rows stand first
+on the S26, because a night that cannot start its GPU rows would otherwise be empty.
 
 The text list `t` is in `again` on all three phones: when lines of a newer release come into it, it runs once more, though it has
 run this week already (twice on the S26). On the Pixels it is the first list of the first night after that, on the S26 it stands
