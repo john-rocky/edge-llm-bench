@@ -463,7 +463,7 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   `length` (`stop-<reason>`), a record's `status` (`status-failed`), an endurance session's
   `status` (`endurance-<status>`), and token counts other than a `native-benchmark-<P>x<D>` task
   names (`prompt-token-count-mismatch`, `decode-token-count-mismatch`).
-- On Windows a launch during which somebody logged into the PC over SSH is out too, with all its passes
+- On Windows a launch is out too, with all its passes, when somebody logged into the PC over SSH while it ran or in the second before it
   (`login-while-running`): a login starts programs of its own for some seconds. The job reads it from Windows'
   own OpenSSH log after each launch (`conditions.sshConnections`); where that log is missing the record says
   nothing of it, and the rule does not apply. A cell whose launches all had one keeps its number: the middle of those
