@@ -675,10 +675,12 @@ def checked_upstream(temp, case):
 def phone_weeks(temp, case):
     """Which phone runs which line beside, by the time its week has, and what the request says of it."""
     page, text, native, stress = ("matrices/page.cells", "matrices/dashboard-text-v1-android-t.cells",
-                                  "matrices/dashboard-native-v1-android-s26.cells", "matrices/dashboard-stress-v1.cells")
+                                  "matrices/dashboard-tracked-v1-android-1.cells", "matrices/dashboard-stress-v1.cells")
     gpu, cpu, twins = GPU.replace("0.19.0", "0.20.0"), CPU + " exclude-on=nophone:no-memory", {}
     big = "android litert-lm example/big short-chat backend=cpu file=big.litertlm exclude-on=s26:no-memory"
-    task = "android litert-lm example/cpu native-benchmark-1024x256 backend=cpu file=cpu.litertlm context-tokens=2048"
+    # of a model the weekly table does not have, in a list with text lines of its own
+    task = "android litert-lm example/other native-benchmark-1024x256 backend=cpu file=other.litertlm context-tokens=2048"
+    followed = "android litert-lm example/other short-chat backend=cpu file=other.litertlm exclude-on=s26:no-memory"
     long = "android llama.cpp example/long{} short-chat file=long.gguf runs=1"
 
     def twin(line, build="v0.21.0", left=""):
@@ -703,11 +705,12 @@ def phone_weeks(temp, case):
             "cells": page, "anchors": "matrices/anchors.cells", "slots": [{"at": "02:00", "only": key} for key in seconds],
             "devices": {"pixel8a": phone, "s26": dict(phone, extra_cells=extra)}})
         put(root, "matrices/anchors.cells", "android llama.cpp example/anchor short-chat file=anchor.gguf anchor=1\n")
-        for file, rows in ((page, [cpu, gpu, big, task]), (text, [cpu, gpu, big]), (native, [task]), (stress, [cpu, gpu])):
+        for file, rows in ((page, [cpu, gpu, big, task]), (text, [cpu, gpu, big]), (native, [followed, task]),
+                           (stress, [cpu, gpu, task.replace("2048", "4096 exclude-on=s26:no-memory")])):
             put(root, file, "\n".join(rows) + "\n")
         lengths = {key: {"launches": {f"{arm} short-chat|1": [s] for arm in (
             "litert-lm/cpu example/cpu", "litert-lm/gpu example/gpu", "litert-lm/cpu example/big")}
-            | {"litert-lm/cpu example/cpu native-benchmark-1024x256|1": [s], "llama.cpp example/anchor short-chat|3": [600]}
+            | {"litert-lm/cpu example/other native-benchmark-1024x256|1": [s], "llama.cpp example/anchor short-chat|3": [600]}
             | {f"llama.cpp example/long{n} short-chat|1": [18000] for n in range(longs)},
             "stages": {}, "leads": {}, "rounds": {"seen": [1]}} for key, s in seconds.items()}
         got = version_trigger.queue_twins(root, "litert-lm", "v0.21.0", "v0.20.0", DAY, root / "no-logs", lengths)
@@ -717,12 +720,13 @@ def phone_weeks(temp, case):
     rows = lambda file: [line for line in (root / file).read_text().splitlines() if not line.startswith("#")]
     assert rows(text) == [cpu, twin(cpu), gpu, twin(gpu, "v0.21.0-pregpu", "pixel8a"), big], rows(text)
     assert rows(page) == [cpu, twin(cpu), gpu, twin(gpu, "v0.21.0-pregpu", "pixel8a"), big, task, twin(task)]
-    assert rows(native) == [task, twin(task)]
+    assert rows(native) == [followed, task, twin(task)]
     case("a line beside runs on the phones whose night still holds it, and exclude-on= names the others in every list")
-    assert rows(stress) == [cpu, gpu] and stress not in files
-    assert platforms["android"]["reasons"] == {"a list that gets the new release with the pin move": 2,
+    assert rows(stress)[:2] == [cpu, gpu] and stress not in files
+    assert platforms["android"]["reasons"] == {"a line that gets the new release with the pin move": 4,
                                                "no phone has time for it in its week": 2}
-    case("only the weekly table and the forced-count lists take lines beside; a line no phone has time for is not queued")
+    case("every line of the weekly table and the forced-count lines of any other list of the week but the stress list take a "
+         "line beside; one no phone has time for is not queued")
     s26, pixel = phones["s26"], phones["pixel8a"]
     assert list(phones) == ["s26", "pixel8a"]
     assert (s26["lines"], s26["runs"], s26["added_s"], s26["nights"], s26["left_out"]) == (
@@ -744,7 +748,7 @@ def phone_weeks(temp, case):
     _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1700}, longs=5)
     assert (phones["s26"]["nights"], phones["s26"]["left_out"]) == ([7, 7], [
         "t: litert-lm-gpu example/gpu short-chat (the run would not end in one night)",
-        "native: litert-lm-cpu example/cpu native-benchmark-1024x256 (the week would take more than 7 nights)"]), phones["s26"]
+        "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)"]), phones["s26"]
     case("a week that is full takes no line that would need one more night")
 
 

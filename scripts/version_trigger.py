@@ -52,8 +52,9 @@ WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
 # some minutes at the firing's time would lose the pinned lines of the run too.
 LATE_START_S = 900
-NATIVE_LIST = re.compile(r"(^|/)dashboard-native-v1-android-\w+\.cells$")
 WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"      # a run's folders, and the mark in the first
+FORCED_TASK = "native-benchmark-1024x256"
+STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
 # What the scan of a run reads, taken from HEAD (pin_watch.report and the competitor pins).
 SCAN_PATHS = ("environment.lock.json", "android/engine-pins.json", "ios/BenchmarkApp/scripts/bootstrap.sh",
@@ -356,13 +357,14 @@ def twin_of(line, options):
 
 
 def phone_tables(schedule):
-    """The phones' lists that take lines beside the pinned ones: the weekly table, whole and in its parts, and the
-    lists of the task with forced token counts. In the others (stress, same bits, followed models, NPU, other
-    runtimes) the new release comes with the pin move."""
+    """Where the phones' lists take lines beside the pinned ones -> (the lists where every line may, those where only a
+    line of the task with forced token counts may): the weekly table, whole and in its parts, and every other list of a
+    phone's week but the stress list, whatever its name and its models. What else is in those (the text lines of the
+    followed models, same bits, NPU, other runtimes) gets the new release with the pin move."""
     phones = [device for device in schedule["devices"].values() if device["platform"] == "android"]
-    return {schedule["cells"], *(entry["cells"] for phone in phones for entry in phone.get("split", [])),
-            *(entry["cells"] for phone in phones for entry in phone.get("extra_cells", [])
-              if NATIVE_LIST.search(entry["cells"]))}
+    whole = {schedule["cells"], *(entry["cells"] for phone in phones for entry in phone.get("split", []))}
+    return whole, {entry["cells"] for phone in phones for entry in phone.get("extra_cells", [])
+                   if entry.get("tag") != STRESS} - whole
 
 
 def fit_phones(root, twins, logs, given=None):
@@ -413,7 +415,7 @@ def fit_phones(root, twins, logs, given=None):
 def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices = weekly_files(root)
-    tables = phone_tables(read_json(root / pin_watch.SCHEDULE))
+    whole, forced = phone_tables(read_json(root / pin_watch.SCHEDULE))
     android = read_optional(root / "android/engine-pins.json")
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
@@ -435,8 +437,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
             stats = platforms.setdefault(platform, dict(lines=0, twins=0, already_queued=0, reasons={}))
             stats["lines"] += 1
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock)
-            if options and platform == "android" and file not in tables:
-                options, reason = None, "a list that gets the new release with the pin move"
+            if options and platform == "android" and file not in whole and (file not in forced or task != FORCED_TASK):
+                options, reason = None, "a line that gets the new release with the pin move"
             if options:
                 twin = twin_of(raw.partition("#")[0].rstrip(), options)
                 if identity(twin) in present:
@@ -446,7 +448,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
                     twins[file][number] = twin, identity(twin)
             if reason:
                 count(platform, reason)
-    phones, left, kept = fit_phones(root, twins, logs, lengths) if tables & twins.keys() else ({}, {}, {})
+    phones, left, kept = fit_phones(root, twins, logs, lengths) if (whole | forced) & twins.keys() else ({}, {}, {})
     files, twinned, builds = {}, defaultdict(set), defaultdict(set)
     note = (f"# beside twins ({day}): each line with beside={version} runs the {version} release "
             "in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "

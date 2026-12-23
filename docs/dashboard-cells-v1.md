@@ -347,8 +347,9 @@ and the session's pin check stamps the tag only when the tools and every `so_fil
 them apart) and the entry is of that release (`engine_version`). `conditions.engineBuild` names the build.
 
 `scripts/version_trigger.py` writes the beside lines of a new release on a person's word ([releases/README.md](../releases/README.md),
-"Version trigger"). On the phones they go into the weekly table and the lists of the task with forced token counts, not into
-the stress, same-bits, followed-model, NPU or other runtimes' lists. A line that a phone has no time for in its week has
+"Version trigger"). On the phones every line of the weekly table gets one, and every `native-benchmark-1024x256` line of the
+other lists of a phone's week, whatever the list and the model; the stress list, the NPU lines and the text lines of the
+other lists wait for the pin move. A line that a phone has no time for in its week has
 `exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
 anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
 takes its beside lines out; the records stay.
