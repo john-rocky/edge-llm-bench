@@ -2,6 +2,7 @@
 """Offline tests for version trigger requests and their approval gate, and for the finder's file they start from
 (scripts/release_watch.py --json): its GitHub is a made-up server on 127.0.0.1."""
 
+import contextlib
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -16,9 +17,16 @@ import tarfile
 import tempfile
 import threading
 import time
+import types
 from unittest import mock
 
+import mac_program
+import pin_bump
+import pin_watch
+from release_manifest import write_json
 import release_watch
+import side_build_fetch
+import upstream_index
 import version_trigger
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -412,6 +420,175 @@ def llama_builds(temp, root, prepare, case):
     said, folder = road("llama-dry", version_trigger.NOTHING_TO_RUN, extra=("--no-download",))
     assert "1 no side build b300 in android/engine-pins.json" in said and not folder.exists()
     case("a dry run downloads nothing and writes no request")
+
+
+def checked_upstream(temp, case):
+    """upstream_index.py: a release of llama.cpp enters releases/index.json with what was checked of each archive."""
+    hub, root, found = GitHub(temp), temp / "upstream-root", temp / "upstream-found.json"
+    page = "/ggml-org/llama.cpp/releases/download/b300"
+    names = {p: n.format(tag="b300") for p, n in release_watch.LLAMA_ARCHIVES.items()}
+    inside = {name: hashlib.sha256(data).hexdigest() for name, data in hub.llama("v1.3.0", "b300", "1" * 40).items()}
+    hub.tags(("b300", "1" * 40))
+    index, columns = root / "releases/index.json", ("platform", "timestamp", "runtime", "engine_version", "engine_stamped",
+                                                    "decode_tps", "device", "text_check", "engine_artifact")
+
+    def tree(rows, entered="b300", **entry):
+        files = {"artifact": names["android-arm64"], "llama_bench_sha256": inside["llama-bench"],
+                 "llama_cli_sha256": inside["llama-cli"], "so_files": {"libggml-cpu-a.so": inside["libggml-cpu-a.so"]}}
+        put(root, "android/engine-pins.json", {"llama.cpp": {entered: {**files, **entry}}})
+        put(root, "windows/engine-pins.json", {"llama.cpp": {"b300-win-vulkan-x64": {"sha256": "1" * 64}, "b300-win-cpu-x64": {
+            "sha256": hashlib.sha256(hub.files[f"{page}/{names['windows-x64']}"]).hexdigest()}}})
+        put(root, "ops/dashboard-v1/schedule.json", {"devices": {"s26": {"identifier": "SM-1", "display": "Galaxy S26"}}})
+        put(root, "results/summary/device-runs.csv", "\n".join(",".join(row) for row in (columns, *rows)) + "\n")
+
+    def record(platform="android", day="2026-12-20", version="b300", tps="9", device="SM-1", text="PASS:screen", stamped=None):
+        return platform, f"{day}T01:00:00Z", "llama.cpp", version, stamped or version, tps, device, text, names["macos-arm64"]
+
+    def add(expected):
+        hub.asked.clear()
+        out = io.StringIO()
+        with mock.patch.object(upstream_index, "DOWNLOAD", f"http://127.0.0.1:{hub.server.server_port}{page.rpartition('/')[0]}"), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = upstream_index.main(["add", "--from", str(found), "--index", str(index), "--root", str(root), "--date", DAY])
+        assert code == expected, (code, out.getvalue())
+        assert not list(index.parent.glob(".index*"))
+        return out.getvalue(), [path.rpartition("/")[2] for path in hub.asked]
+
+    run([sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(found)], temp, 1, hub.env)
+    index.parent.mkdir(parents=True)
+    write_json(index, index_data())
+    before = index.read_text()
+    tree([record(day="2026-12-18"), record(day="2026-12-20"), record(device="Pixel 8a"), record("mac", device="Mac16,9"),
+          record("windows", version="b300-win-cpu-x64", device="PC")])
+    said, asked = add(10)
+    got = read(index)
+    entry = got["upstream_releases"]["llama.cpp"]["b300"]
+    assert got["upstream"] == {"llama.cpp": "b300"}
+    of = {a["platform"]: a for a in entry["archives"]}
+    assert (entry["release"], entry["published"], entry["checked"]) == ("v1.3.0", "2026-12-16", DAY)
+    for platform, name in names.items():
+        data = hub.files[f"{page}/{name}"]
+        assert (of[platform]["name"], of[platform]["bytes"], of[platform]["sha256"]) == (name, len(data), hashlib.sha256(data).hexdigest())
+    assert sorted(asked) == sorted(names.values()) and upstream_index.problems(got) == []
+    assert upstream_index.more_than_added(json.loads(before), got) is None
+    case("a llama.cpp release enters the index: release, build, days, and one archive a platform, each downloaded and summed here")
+    assert of["android-arm64"]["checked"] == "ran" and of["android-arm64"]["ran_on"] == [
+        {"device": "Galaxy S26", "date": "2026-12-18"}, {"device": "Pixel 8a", "date": "2026-12-20"}]
+    assert of["windows-x64"]["ran_on"] == [{"device": "PC", "date": "2026-12-20"}]
+    assert [of[p]["checked"] for p in ("linux-x64", "macos-arm64")] == ["hash", "hash"], of
+    case("ran comes from the records, with each device's first day; the Mac's records are of another archive")
+
+    text = index.read_text()
+    said, asked = add(0)
+    assert said == "nothing to add\n" and not asked and index.read_text() == text
+    tree([record(device="Pixel 8a", day="2026-12-01"), record(device="Pixel 11 Pro", day="2026-12-19")])
+    said, asked = add(10)
+    again = read(index)["upstream_releases"]["llama.cpp"]["b300"]["archives"]
+    assert asked == [names["android-arm64"]] and again[0]["ran_on"] == of["android-arm64"]["ran_on"] + [
+        {"device": "Pixel 11 Pro", "date": "2026-12-19"}] and again[1:] == entry["archives"][1:], again
+    case("a later look adds the devices that ran it since, and nothing else of the entry changes")
+    write_json(index, {**json.loads(before), **{key: json.loads(json.dumps(read(index)[key]).replace("b300", "b1000"))
+                                                for key in ("upstream", "upstream_releases")}})
+    add(10)
+    assert read(index)["upstream"] == {"llama.cpp": "b1000"} and len(read(index)["upstream_releases"]["llama.cpp"]) == 2
+    index.write_text(text)
+    case("upstream names the newest checked release by its number, not the one checked last")
+
+    for label, rows, more in (
+            ("the registry's files are other files than the archive's", [record()], dict(llama_cli_sha256="0" * 64)),
+            ("the registry has no libraries for the build", [record()], dict(so_files={})),
+            ("the registry has no such build", [record()], dict(entered="b299")),
+            ("a record whose files were not the registry's", [record(stamped="unknown (llama-cli unmatched)")], {}),
+            ("a record of another build", [record(version="b299")], {}), ("a run that gave no number", [record(tps="")], {}),
+            ("a run whose text failed", [record(text="FAIL:loop")], {})):
+        index.write_text(before)
+        tree(rows, **more)
+        add(10)
+        assert {a["checked"] for a in read(index)["upstream_releases"]["llama.cpp"]["b300"]["archives"]} == {"hash"}, label
+    case("nothing counts as ran without a record of these very files")
+
+    index.write_text(before)
+    path = f"{page}/{names['linux-x64']}"
+    data = hub.files[path]
+    for fault, words in (("other", "its SHA-256 is"), ("short", "ended"), ("long", "longer than"), ("gone", "404")):
+        hub.faults = {path: fault} if fault != "long" else {}
+        if fault == "long":
+            hub.files[path] += b"more"
+        if fault == "gone":
+            del hub.files[path]
+        said, _ = add(2)
+        assert "nothing written" in said and words in said.lower() + said and index.read_text() == before, said
+        hub.files[path], hub.faults = data, {}
+    whole = read(found)
+    for change, words in ((lambda f: f.pop("llama.cpp"), "was not read"), (lambda f: f.pop("releases"), "only its version"),
+                          (lambda f: f["releases"]["llama.cpp"]["archives"].pop(names["windows-x64"]), "has no llama-b300-bin-win")):
+        less = json.loads(json.dumps(whole))
+        change(less)
+        put(temp, found.name, less)
+        said, asked = add(2)
+        assert index.read_text() == before and not asked and (words in said or "more of the release" in said), said
+    put(temp, found.name, whole)
+    case("one archive that is damaged, cut or missing, or a file that says too little: the index stays as it was")
+
+    good = json.loads(text)
+
+    def changed(change):
+        new = json.loads(text)
+        change(new, new["upstream_releases"]["llama.cpp"]["b300"])
+        return new
+    android = lambda e: e["archives"][0]        # noqa: E731
+    for change in (lambda n, e: e.pop("release"), lambda n, e: e.update(published="2026-12-31"), lambda n, e: e["archives"].pop(),
+                   lambda n, e: android(e).update(sha256="1"), lambda n, e: android(e).update(checked="hash"),
+                   lambda n, e: e["archives"][1].update(checked="ran"), lambda n, e: android(e)["ran_on"][0].pop("date"),
+                   lambda n, e: n["upstream_releases"].update(other={}), lambda n, e: e.update(note="x"),
+                   lambda n, e: n["upstream"].update(other="v1"), lambda n, e: n["upstream"].update({"llama.cpp": "b301"}),
+                   lambda n, e: n.pop("upstream"), lambda n, e: n["upstream_releases"]["llama.cpp"].update(b301=e),
+                   lambda n, e: n["upstream_releases"]["llama.cpp"].update({"v1.3.0": e}),
+                   lambda n, e: n["upstream_releases"]["llama.cpp"].clear(),
+                   lambda n, e: e["archives"][1].update(name=android(e)["name"])):
+        assert upstream_index.problems(changed(change)), change
+    case("the check names a wrong form")
+    for change in (lambda n, e: n["releases"].pop(), lambda n, e: n["upstream_releases"]["llama.cpp"].pop("b300"),
+                   lambda n, e: e.update(checked="2026-12-30"), lambda n, e: android(e)["ran_on"].pop(0),
+                   lambda n, e: android(e)["ran_on"][0].update(date="2026-12-19"), lambda n, e: e["archives"][1].update(bytes=1)):
+        assert upstream_index.more_than_added(good, changed(change)), change
+    assert upstream_index.more_than_added(good, changed(lambda n, e: n["upstream_releases"]["llama.cpp"].update(b301=e))) is None
+    old = put(temp, "index-before.json", text)
+    write_json(index, changed(lambda n, e: e.update(checked="2026-12-30")))
+    here = [sys.executable, "-B", str(SCRIPTS / "upstream_index.py"), "check", "--index", str(index)]
+    assert run(here, temp) == "" and run([*here, "--before", str(old)], temp, 1) == "b300 changed\n"
+    case("an index may only add releases and runs to what it said")
+
+    real = read(SCRIPTS.parent / "releases/index.json")
+    ours = {key: good[key] for key in ("upstream", "upstream_releases")}
+    bare = {key: value for key, value in real.items() if key not in ours}
+    full = {**bare, **ours}
+    latest = max(bare["latest"]["android-arm64"], key=pin_watch.version_key)
+    target = max(set(bare["latest"]["android-arm64"]) & set(bare["latest"]["macos-arm64"]) & set(bare["latest"]["ios-arm64"]),
+                 key=pin_watch.version_key)
+    build = types.SimpleNamespace(engine="litert-lm", label=latest)
+    readers = {"pin-watch": lambda i: pin_watch.report(i, SCRIPTS.parent), "pin_bump": lambda i: pin_bump.weekly_archives(i, target),
+               "side_build_fetch": lambda i: side_build_fetch.source(build, i)[:2]}
+
+    def program(i):
+        write_json(put(temp, "mac/releases/index.json", "{}"), i)
+        put(temp, "mac/environment.lock.json", (SCRIPTS.parent / "environment.lock.json").read_text())
+        return mac_program.released_archive(temp / "mac")
+    readers["mac_program"] = program
+    for reader, ask in readers.items():
+        assert ask(full) == ask(bare), reader
+    out, data = temp / "made-index.json", SCRIPTS / "testdata/release_manifest/github-releases.json"
+    make = [sys.executable, "-B", str(SCRIPTS / "release_manifest.py")]
+    run([*make, "index", "--releases", str(data), "--out", str(out)], temp)
+    first = read(out)
+    assert not ours.keys() & first.keys()
+    write_json(out, {**first, **ours})
+    run([*make, "check", "--releases", str(data), "--index", str(out)], temp)
+    run([*make, "index", "--releases", str(data), "--out", str(out)], temp)
+    assert read(out) == {**first, **ours}
+    case("every reader of the index answers as before with the new part in it, and the index made anew keeps it")
+    assert upstream_index.problems(real) == [], upstream_index.problems(real)
+    case("the repository's own index has the form")
 
 
 def phone_weeks(temp, case):
@@ -995,6 +1172,7 @@ if '--beside' in sys.argv:
         case("the move applies on the base or on the beside tree only")
         finder(temp, case)
         llama_builds(temp, root, prepare, case)
+        checked_upstream(temp, case)
         phone_weeks(temp, case)
     print(f"OK {cases} cases")
 

@@ -446,7 +446,9 @@ def index(args):
         entry.update(tag=tag, assets=assets, published_at=release.get("published_at"),
                      prerelease=bool(release.get("prerelease")), source=source)
         entries.append(entry)
-    write_json(args.out, dict(schema=1, releases=entries, latest=latest_releases(entries)))
+    # the checked releases of other projects (scripts/upstream_index.py) are no releases of this repository: they stay
+    kept = {key: value for key, value in (read_json(args.out) if args.out.exists() else {}).items() if key.startswith("upstream")}
+    write_json(args.out, dict(schema=1, releases=entries, latest=latest_releases(entries), **kept))
 
 
 def differences(tag, expected, indexed):
