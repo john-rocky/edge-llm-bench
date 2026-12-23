@@ -54,7 +54,8 @@ The job never edits a cells file and never deletes a raw record. Since
 (`scripts/dashboard_post.py`, `docs/dashboard-autopilot-v1.md`) when every one
 of its campaign dirs passes the session checker: one local commit of those dirs
 and `results/summary` rebuilt from the git index, by path (other staged
-and untracked files stay as they are). Pushing the bench, pushing the dashboard
+and untracked files stay as they are). When a part was cut, the parts that came home whole go
+without it (the same doc, §2). Pushing the bench, pushing the dashboard
 page and publishing it are off until the checkout's own
 `ops/autopilot/switch.local.json` turns them on (`docs/dashboard-autopilot-v1.md`
 §3; the page is published only after every page check passed; with the bench push on, `main` is first fast-forwarded to

@@ -557,6 +557,107 @@ def android_prune_cases(tmp, dj):
         hold_path.unlink(missing_ok=True)
 
 
+def cut_night_cases(tmp, dj):
+    """What goes to the post when a sitting was cut: the parts that came home whole, without the others."""
+    print("--- a sitting that was cut: its whole parts go to the post")
+    D = datetime.datetime
+    nb = NightBench(tmp, dj, "cut")
+    nb.stage(nb.anchors, nb.whole, nb.x)
+    night = D(2099, 1, 6, 2, 0)
+    post, calls = os.path.join(nb.base, "post.py"), os.path.join(nb.base, "posts.txt")
+    with open(post, "w") as fh:     # the check holds what it is given with a dir named in HOLD: REVIEW.md in each, exit 1
+        fh.write("import os, sys\n"
+                 f"open({calls!r}, 'a').write(' '.join(sys.argv[1:]) + chr(10))\n"
+                 "dirs = [a for a in sys.argv[1:] if not a.startswith('--')]\n"
+                 "held = any(h and d.endswith(h) for d in dirs for h in os.environ.get('HOLD', '').split(','))\n"
+                 "for d in dirs if held else []:\n    open(os.path.join(d, 'REVIEW.md'), 'w').close()\n"
+                 "sys.exit(1 if held or os.environ.get('FAIL') else 0)\n")
+    short = lambda line: [re.sub(r"^.*-nb-|-android$", "", w) for w in line.split()]
+
+    def posts():
+        try:
+            with open(calls) as fh:
+                return [short(ln) for ln in fh]
+        except FileNotFoundError:
+            return []
+        finally:
+            if os.path.exists(calls):
+                os.unlink(calls)
+
+    def lost():
+        raw = os.path.join(nb.base, "results", "raw")
+        newest = max((os.path.join(raw, d) for d in os.listdir(raw)), key=lambda d: os.stat(d).st_mtime_ns)
+        with open(os.path.join(newest, "DEVICE_LOST.txt"), "w") as fh:
+            fh.write("two launches refused\n")
+        return 1
+
+    def fired(runs=None, records=None, hold="", **env):
+        nb.runs, nb.records = runs or {}, {getattr(nb, k): v for k, v in (records or {}).items()}
+        with mock.patch.dict(os.environ, HOLD=hold, **env):
+            code, made, _ = nb.fire(night, post_sitting=real, POST=post)
+        return code, made, posts()
+    real = dj.post_sitting
+    code, made, got = fired()
+    everything = got[0] if got else []
+    ok(code == dj.EXIT_OK and len(got) == 1 and "--allow-subset" not in everything and len(everything) == len(made) >= 3,
+       f"a whole night goes as one, as before ({code}, {made}, {got})")
+    tags = everything[1:]
+    first, last = tags[0], tags[-1]
+    code, made, got = fired({last: lost}, {last: (18, 7)})
+    ok(code != dj.EXIT_OK and got == [["--allow-subset", *[t for t in everything if t != last]]],
+       f"the phone gone in the last part: the anchor phase and the whole parts go without it ({code}, {got})")
+    code, made, got = fired({t: lost for t in tags}, {t: (18, 7) for t in tags})
+    ok(code != dj.EXIT_OK and got == [], f"no part whole: nothing goes ({code}, {got})")
+    code, made, got = fired({last: 1}, {last: (18, 7)}, hold=f"-{last}-android")
+    ok(code == dj.EXIT_OK and got == [everything, ["--allow-subset", *[t for t in everything if t != last]]],
+       f"the last part short and the sitting held for it: the whole ones go without it ({code}, {got})")
+    code, made, got = fired(records={last: (18, 14)})
+    ok(code == dj.EXIT_OK and got == [everything],
+       f"fewer rows than the list has, and the check lets it pass: as one, as before ({code}, {got})")
+    code, made, got = fired(hold=f"-{first}-android")
+    ok(got == [everything], f"every part whole and one held: nothing goes without it ({got})")
+    code, made, got = fired({last: lost}, {last: (18, 7)}, hold=f"-{first}-android")
+    ok(got == [["--allow-subset", *[t for t in everything if t != last]]],
+       f"a whole part that the check holds after a cut: held, nothing more ({got})")
+    code, made, got = fired({last: 1}, {last: (18, 7)}, FAIL="1")
+    ok(got == [everything], f"a post that failed without a hold is not made again ({got})")
+
+    # the shared firing: a phone that went away is passed over, an aborted sitting is made once more
+    path = os.path.join(nb.base, "schedule.json")
+    with open(path, "w") as fh:
+        json.dump(nb.schedule, fh)
+
+    def sitting(name, **tail):
+        dirs = [f"results/raw/{name}-nb-{p}-android" for p in ("anchor", "one", "two")]
+        for d, s in zip(dirs, ({}, {}, tail)):
+            os.makedirs(os.path.join(nb.base, d))
+            with open(os.path.join(nb.base, d, "SESSION.json"), "w") as fh:
+                json.dump({"admitted": True, "verdict": "COMPLETED", "runner_exit": 0, "cells_expected": 3,
+                           "cells_with_records": 3, **s}, fh)
+        return dirs
+    gone = sitting("gone", verdict="DEVICE", device_lost=["x"], runner_exit=1, cells_with_records=1)
+    refused = sitting("refused", admitted=False)
+    again = sitting("again")
+    report = [{"key": "nb", "state": "candidate", "detail": "x"}]
+    clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+    clock.sleep = lambda s: None
+
+    def shared(device, chosen, *attempts):
+        with nb.on(night, post_sitting=real, POST=post, resolve_device=mock.Mock(side_effect=chosen), time=clock,
+                   log_report=lambda *a: None, attempt=mock.Mock(side_effect=attempts), queue_sittings=lambda *a, **k: None,
+                   own_firings=lambda *a, **k: {}, _try_lock=lambda n: None, retake_sitting=lambda *a, **k: None,
+                   morning_check_missed=lambda: None), \
+                mock.patch.object(sys, "argv", ["dashboard_job.py", device, "--schedule", path, "--no-ddp", "--no-retake"]):
+            code = dj.main()
+        return code, posts()
+    left = [{"key": "nb", "state": "done", "detail": "x"}]
+    code, got = shared("auto", [("nb", nb.dev, report), (None, None, left)], (dj.EXIT_DEVICE, "device", gone[-1], gone))
+    ok(got == [["--allow-subset", "anchor", "one"]], f"a phone passed over: its whole part goes, once ({code}, {got})")
+    code, got = shared("nb", [("nb", nb.dev, report)], (dj.EXIT_ABORTED, "aborted", refused[-1], refused), (dj.EXIT_OK, "ok", again[-1], again))
+    ok(code == dj.EXIT_OK and got == [["--allow-subset", "anchor", "one"], ["anchor", "one", "two"]],
+       f"an aborted sitting that is made once more: its whole part goes before that ({code}, {got})")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="dashboard-job-selftest-")
     state = os.path.join(tmp, "state")
@@ -1911,6 +2012,7 @@ def main():
     unknown_flag_cases(tmp, dj)
     hold_estimate_cases(tmp, dj)
     release_by_cases(tmp, dj)
+    cut_night_cases(tmp, dj)
     gate_deadline_cases(tmp, dj)
     ios_gate_cases(tmp, dj)
     missing_id_cases(tmp, dj)

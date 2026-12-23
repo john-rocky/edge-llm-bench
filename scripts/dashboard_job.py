@@ -93,7 +93,8 @@ campaign dirs locally when every one passes scripts/session_check.py, rebuilds
 results/summary from the git index into the same commit and the dashboard page from
 that commit, and pushes or publishes only what this checkout's switches turn on
 (ops/autopilot/switch.json, all off, and its own switch.local.json: scripts/switches.py);
-its exit code never changes the sitting's. A dry run prints that command only, and so does
+its exit code never changes the sitting's. When a part was cut, its whole parts go without it
+(whole_parts, --allow-subset). A dry run prints that command only, and so does
 --no-post (a sitting by hand whose commit and push wait for a person's review: the person runs
 the printed command after it).
 
@@ -3741,14 +3742,36 @@ def post_args(args, dirs):
     return out
 
 
-def post_sitting(code, dirs, dry, extra=(), *, gate=None):
-    """Hand a sitting that exited 0 to scripts/dashboard_post.py over the campaign dirs it wrote
-    SESSION.json in (docs/dashboard-autopilot-v1.md) -> the command, or None when there is
-    nothing to hand over (another exit code, no dir). A dry run prints the command and runs
+def came_whole(rel_path):
+    """Whether a payload run came home whole, by its SESSION.json: admitted, the runner at its end without an error, the
+    phone there to the last, a record for every row."""
+    s = read_session_json(rel_path)
+    return (s.get("admitted") is True and s.get("verdict") == "COMPLETED" and s.get("runner_exit") == 0
+            and not s.get("device_lost") and bool(s.get("cells_expected"))
+            and s.get("cells_with_records") == s["cells_expected"])
+
+
+def whole_parts(dirs):
+    """A sitting's campaign dirs without the parts that did not come home whole; [] when none did."""
+    parts = payload_dirs(dirs)
+    whole = [d for d in parts if came_whole(d)]
+    return [d for d in dirs if d in whole or d not in parts] if whole else []
+
+
+def post_sitting(code, dirs, dry, extra=(), *, gate=None, whole_only=False):
+    """Hand a sitting to scripts/dashboard_post.py over the campaign dirs it wrote SESSION.json in
+    (docs/dashboard-autopilot-v1.md) -> the command, or None when there is nothing to hand over.
+    A sitting that exited 0 goes as one. After another exit code, and when the check holds the
+    sitting while one of its parts came home short, the anchor phase and the whole parts go
+    without the others (whole_parts), which stay for a person. A dry run prints the command and runs
     nothing. The post's output goes to this job log; its exit code, a HOLD or a failure is one
     line here and its own ledger line (logs/dashboard-job/autopilot-ledger.tsv), never the
     sitting's exit code or ledger line. `extra`: post_args."""
-    if code != EXIT_OK or not dirs:
+    given, whole_only = dirs, whole_only or code != EXIT_OK
+    if whole_only:
+        dirs = whole_parts(given)
+        extra = [*extra, *(["--allow-subset"] if len(dirs) < len(given) else [])]
+    if not dirs:
         return None
     cmd = [PY, POST] + list(extra) + list(dirs)
     log("post: $ " + " ".join(cmd) + ("   [dry-run: printed, not run]" if dry else
@@ -3770,6 +3793,11 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None):
             124: f"killed after {POST_TIMEOUT_S} s"}.get(rc, "?")
     log(f"post exit {rc} ({what}; logs/dashboard-job/autopilot-ledger.tsv) — the sitting's exit "
         f"{code} stands")
+    if rc == 1 and not whole_only:
+        short = [d for d in dirs if d not in whole_parts(dirs)]
+        if len(short) < len(dirs) and any(os.path.exists(os.path.join(ROOT, d, "REVIEW.md")) for d in short):
+            log(f"held with a part that came home short ({', '.join(map(os.path.basename, short))}): the whole ones go without it")
+            post_sitting(code, dirs, dry, extra, gate=gate, whole_only=True)
     return cmd
 
 
@@ -4399,7 +4427,7 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
                 "exit": code, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
     log(f"=== retake done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
     post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
-                 gate=phone_gate_env(dev, args, after_release=True) if code == EXIT_OK and sitting and not NO_POST else {})
+                 gate=phone_gate_env(dev, args, after_release=True) if sitting and not NO_POST else {})
     return code
 
 
@@ -6039,8 +6067,7 @@ def own_firing(schedule, args):
                     "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
         log(f"=== sitting done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
         post_sitting(code, sitting, False, post_args(largs, sitting),
-                     gate=phone_gate_env(dev, largs, after_release=True) if code == EXIT_OK and sitting and not NO_POST
-                     else {})
+                     gate=phone_gate_env(dev, largs, after_release=True) if sitting and not NO_POST else {})
         _unlock(f".job.lock.{k}")
         open_log("auto")
         if noroom or left_none:
@@ -6215,6 +6242,14 @@ def main():
     t0 = time.time()
     attempt_no, code, reason, camp = 1, EXIT_CONFIG, "", ""
     sitting = []      # the campaign dirs of the last attempt (its SESSION.json dirs), for the post step
+
+    def post_cut():
+        """The whole parts of an attempt that another one follows go to the post before it starts."""
+        nonlocal sitting
+        post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
+                     gate=phone_gate_env(dev, args, after_release=True) if sitting and not NO_POST else {})
+        sitting = []
+
     started = time.strftime("%F %T")
     tried = {}        # auto: key -> (state, detail) for devices passed over this firing
     pinned = False    # auto: an abort retry stays on the device it aborted on
@@ -6344,6 +6379,7 @@ def main():
         if auto and not pinned and code in (EXIT_BUSY, EXIT_DEVICE):
             # pass over this device now; a busy one is reconsidered after the poll
             tried[key] = ("busy" if code == EXIT_BUSY else "not-ready", reason)
+            post_cut()
             _unlock(f".job.lock.{key}")
             open_log("auto")
             continue
@@ -6361,6 +6397,7 @@ def main():
                 log("max attempts reached — giving up this slot")
                 break
             wait = float(abort_wait.get(reason, 30)) * 60
+            post_cut()
             log(f"aborted ({reason}) — retrying once in {wait/60:.0f} min")
             time.sleep(wait)
             attempt_no += 1
@@ -6379,7 +6416,7 @@ def main():
     # after the ledger line and outside the hold (attempt() released it): the sitting's
     # campaign dirs to the post step; nothing it does changes `code` or the line above
     post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
-                 gate=phone_gate_env(dev, args, after_release=True) if code == EXIT_OK and sitting and not NO_POST else {})
+                 gate=phone_gate_env(dev, args, after_release=True) if sitting and not NO_POST else {})
     if auto and not args.no_ddp and args.only is None:
         # the lab units after the attached device's sitting: that device is free again first (the shared
         # firing only: a phone's own firing runs none, §12)
