@@ -1747,9 +1747,11 @@ lines in the same session, and the nights count them:
   since are taken off (`hold_eta.history`, `made`).
 - Space: LiteRT-LM writes a second weight cache for a file that the release
   runs on the CPU, in the side build's own folder. It counts for the run on top
-  of its footprint. When a later run lacks room, it goes once no list left of
-  the week runs that build on that file; the pinned release's own cache and the
-  file stay for the runs that need them.
+  of its footprint. When a list with such lines has ended, clean or not, the
+  caches of that build go from the phone with their firstEver markers, and only
+  those: the pinned release's caches and the files stay. What a stopped run left
+  goes when the next session closes. So the first launch of each such line
+  builds its cache anew every week and is labelled firstEver.
 - A phone needs only the side builds of the lines it runs: a line that
   `exclude-on=` leaves out there does not count.
 - The anchor is judged on the pinned line's records alone (§4).

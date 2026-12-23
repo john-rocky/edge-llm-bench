@@ -3664,6 +3664,32 @@ def android_drop(serial, names, dry):
             sh(adb_cmd(serial, "shell", cmd), timeout=120)
 
 
+def drop_beside_caches(schedule, dev, files, dry=False, hold=None):
+    """Delete what the lines of a newer LiteRT-LM release beside the pinned rows (beside=) of the runs `files` cached on
+    the phone, in that build's own folder (run_cell.side_model_path), with its firstEver markers: such a run comes once
+    a week and builds them again in minutes, and the later runs of the week need the room. The caches of a build that a
+    weekly row without beside= runs on the same file stay, as those of the pinned release do."""
+    def caches(files, beside):
+        return {(phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["file"]), c["opts"]["engine-build"])
+                for f in files for c, _ in part_rows(f, dev, every=True)
+                if c["runtime"] == "litert-lm" and "file" in c["opts"] and "engine-build" in c["opts"]
+                and ("beside" in c["opts"]) == beside}
+    gone = caches(files, True)
+    gone -= caches(weekly_files(schedule, dev), False) if gone else set()
+    if not gone or not (dry or android_prune_has_hold(hold)):
+        return
+    held = android_sizes(dev["serial"]) or {}
+    gb = sum(size for name, size in held.items() if of_models(name, {f"{file}@{build}" for file, build in gone}))
+    words = [f"{ANDROID_DEV_DIR}/{at}" for file, build in sorted((shlex.quote(f), shlex.quote(b)) for f, b in gone)
+             for at in (f"markers/{file}.*.{build}.sidecache*.cachebuilt", f"engines/{build}/models/{file}_*cache*")]
+    log(("[dry-run] " if dry else "") + f"the caches of {', '.join(sorted({build for _, build in gone}))} go, the runs "
+        f"beside the pinned release are over: {gb:.1f} GB of weight caches")
+    if not dry:
+        rc, out = sh(adb_cmd(dev["serial"], "shell", "rm -rf " + " ".join(words)), timeout=120)
+        if rc != 0:
+            log(f"WARN they could not be deleted ({rc}): {out.strip()[-200:]}")
+
+
 def weekly_files(schedule, dev):
     """Every cells file of the device's week, its anchors' included: the runs whose models stay on the phone (the prune
     at a sitting's close, the cleanup before a run that lacks space)."""
@@ -3702,7 +3728,9 @@ def android_prune(serial, dev, dry, schedule=None, hold=None):
         keep.update(android_models_of(cells_file, dev))
     keep.update(*sent_ahead(device_key_of(dev)).values())    # a retake's file need not be a weekly one
 
+    beside = weekly_files(schedule, dev)     # what a run that was stopped left: the others' went when they ended
     if dry:
+        drop_beside_caches(schedule, dev, beside, dry)
         _android_prune_files(serial, keep, dry)
         return
     # Retain the phone hold while waiting for an interrupted capture's driver
@@ -3729,6 +3757,7 @@ def android_prune(serial, dev, dry, schedule=None, hold=None):
                     reason = "engine processes running"
                 else:
                     if android_prune_has_hold(hold):
+                        drop_beside_caches(schedule, dev, beside, hold=hold)
                         _android_prune_files(serial, keep, dry, hold=hold)
                     return
             if reason != waiting:
@@ -4780,6 +4809,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     else f"free after {tag}: unknown")
                 log(f"{tag} used {used} this sitting; on-device footprint of {tag}: {foot:.1f} GB "
                     "(models + caches — the measured floor for min_free_gb)")
+            if platform == "android" and rc != 124:     # after a timeout an engine may still run: the prune waits for it
+                drop_beside_caches(schedule, dev, [cells_file], hold=hold)
             created.append(rel_path)
             rung_rows = None
             if rung:

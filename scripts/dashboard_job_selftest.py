@@ -514,6 +514,14 @@ def android_prune_cases(tmp, dj):
            and "[dry-run] android prune: free before:" in output and "[dry-run] android prune: free after:" in output,
            "prune: dry run logs the deletions and free space without changing files")
         lock_path = Path(dj.ANDROID_LOCK_DIR) / f"edge-llm-bench-android-{dev['serial']}.lock"
+        base, was = "org_extra_extra.litertlm", Path(extra).read_text()
+        Path(extra).write_text(was + "android litert-lm org/extra short-chat backend=cpu engine-build=v9.0.0 beside=v9.0.0 "
+                                     "file=extra.litertlm\n")
+        new = [f"{dev_dir}/engines/v9.0.0/models/{base}_1_2.xnnpack_cache", f"{dev_dir}/markers/{base}.cpu.v9.0.0.sidecache.cachebuilt"]
+        output = prune(inventory=dict(initial, **{p: 1024 for p in new}))
+        Path(extra).write_text(was)
+        ok(read_files() == expected and "the caches of v9.0.0 go" in output,
+           f"prune: what a stopped run left of a release beside the pinned one goes ({sorted(read_files() ^ expected)})")
 
         # Exercise the actual sitting finalizer with fake adb. The models must
         # still exist during every launch, and the hold release observes pruning.
@@ -2341,6 +2349,32 @@ def beside_night_cases(tmp, dj):
        f"room: the cache of the release beside a file goes with it, or alone while a run left of the week needs only the "
        f"file; another build's is not counted, nor one another run left for a file this run has on the GPU only, or that the "
        f"phone leaves out ({needs}; {has}; {drops}; {phone.removed})")
+
+    # a list has ended: what the release beside it cached goes with its markers, and nothing else does
+    side = lambda build, what: f"{rc.ENGINES_DIR}/{build}/models/{name}_1_2{what}"
+    mark = lambda what: f"{rc.DEV_DIR}/markers/{name}.{what}.cachebuilt"
+    program = "_mldrift_program_cache.bin"
+    new = [side("v2.0.0", ".xnnpack_cache"), side("v2.0.0-pregpu", program), mark("cpu.v2.0.0.sidecache"),
+           mark("cpu.v2.0.0.sidecache.v2.0.0.ctx2048"), mark("gpu.v2.0.0-pregpu.sidecache")]
+    old = [FakePhone.MODELS + name, FakePhone.MODELS + cache, side("v1.0.0-pregpu", program), side("v0.9.0", ".xnnpack_cache"),
+           f"{rc.ENGINES_DIR}/v2.0.0/litert_lm_advanced_main", mark("cpu"), mark("gpu.v1.0.0-pregpu.sidecache")]
+    own = os.path.join(top, "own.cells")
+    with open(own, "w") as fh:
+        fh.write(cpu + " engine-build=v2.0.0\n")
+    hold, left = dj.PhoneHold("hold_cli.py", os.path.join(top, "hold")), {}
+    for case, files, week, pid in (("ended", [both], [both], os.getpid()), ("another list", [plain], [both], os.getpid()),
+                                   ("its own row", [both], [both, own], os.getpid()), ("not ours", [both], [both], 1)):
+        phone.files = {p: (10 ** 9, 1, "0") for p in new + old}
+        with open(hold.path, "w") as fh:
+            json.dump({"pid": pid}, fh)
+        with mock.patch.object(dj, "sh", phone.sh), contextlib.redirect_stdout(io.StringIO()):
+            dj.drop_beside_caches({"anchors": plain, "cells": plain}, dict(big, extra_cells=[{"cells": f, "tag": "x"} for f in week]), files,
+                                  hold=hold)
+        left[case] = [p for p in new + old if p in phone.files]
+    ok(left == {"ended": old, "another list": new + old, "its own row": [p for p in new if "v2.0.0-pregpu" not in p] + old,
+                "not ours": new + old},
+       f"room: when a list has ended the caches of the release beside it go, GPU and CPU, with their markers; the pinned "
+       f"ones, those of a weekly row that runs on that build itself, and all of a phone that is no longer ours stay ({left})")
 
     # the anchor's cell measured on another build in the same session, or in an earlier one, is no anchor run
     stem = "llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat"
@@ -5233,7 +5267,7 @@ class FakePhone:
         elif "du -sk ./*" in cmd:
             sizes = {}
             for path, f in self.files.items():
-                if "/markers/" in path:
+                if "/markers/" in path or "/engines/" in path and "xnnpack_cache" not in path:
                     continue
                 name = "./" + path[len(self.MODELS):].split("/")[0] if path.startswith(self.MODELS) else (
                     path[path.index("engines/"):])
@@ -7117,6 +7151,7 @@ class WeekBench(NightBench):
         self.tags = {e["cells"]: tag for plan in plans for tag, e in dj.tagged_lists(plan).items()}
         self.envs = {}          # tag -> the environment of its last run
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
+        self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
         self.real_copies = self.rc.cell_copies
@@ -7254,6 +7289,7 @@ class WeekBench(NightBench):
         if cells not in self.tags and cells != self.schedule["anchors"]:
             self.took.setdefault("retake", []).append((begin, self.clock.now(), len(missing)))
         self.low = min(self.low, self.phone.gb - self.used())
+        self.beside += any("/engines/" in p for p in self.phone.files)
         os.makedirs(os.path.join(self.base, rel), exist_ok=True)
         if cells in self.tags:
             self.envs[self.tags[cells]] = dict(env)
@@ -7308,6 +7344,7 @@ class WeekBench(NightBench):
         with self.week_on(at, time=clock, device_lock_holder=lambda k: None, launchd_loaded=lambda label: True):
             self.dj.own_firing(self.schedule, args)
         self.note(self.NIGHT)
+        self.stayed += [at] if any("/engines/" in p for p in self.phone.files) else []
         shutil.rmtree(os.path.join(self.base, "results", "raw"))
         os.makedirs(os.path.join(self.base, "results", "raw"))
 
@@ -7711,7 +7748,7 @@ def whole_weeks(tmp, dj, share=0, shares=1):
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
            and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
-           and (not released or released[1][key]["lines"] > 0) and not w.unlabelled,
+           and (not released or released[1][key]["lines"] > 0 and w.beside > 0) and not w.unlabelled and not w.stayed,
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
            f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
            f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
