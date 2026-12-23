@@ -7510,6 +7510,12 @@ def protocol_rows(dj, cells, key):
             for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c)}
 
 
+def npu_partners(rows):
+    """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file, build and task: its partners,
+    measured in its session."""
+    return {(arm, *row) for arm, *row in rows if arm.endswith("-gpu") and (arm.removesuffix("-gpu") + "-npu", *row) in rows}
+
+
 def both_engines(cells, key):
     """Whether a list has LiteRT-LM and llama.cpp for one task at one place of compute on the phone `key`."""
     import run_campaign as rc
@@ -7600,6 +7606,10 @@ def native_nights(tmp, dj):
         lost = {t: rows[t] - set().union(*(rows[o] for o, e in ours.items() if t in e.get("instead_of", ())))
                 for t in resting if t not in (change.get("rests") or {})}
         ok(not any(lost.values()), f"native nights: {key}: every row of the lists that rest is in the lists that run instead ({lost})")
+        pairs = {t: (sum(a.endswith("-npu") for a, *_ in rows[t]), len(npu_partners(rows[t]))) for t in rows}
+        ok(all(npu == gpu for t, (npu, gpu) in pairs.items() if t.startswith("npu1k-")) and not any(pairs[t][1] for t in ours),
+           f"native nights: {key}: the GPU row of an npu1k- list is the partner of its NPU row, no row of these nights' own lists is one "
+           f"({ {t: n for t, n in pairs.items() if any(n)} })")
         # two engines can be compared on a phone's CPU only when one sitting has both; on the Pixels' GPU LiteRT-LM runs alone
         alone = []
         for tag, e in ours.items():
@@ -7641,7 +7651,8 @@ def native_nights(tmp, dj):
                     w.a_night(at)
             nights.append([w.tags[f] for f, _ in list(w.done.values())[before:]])
         ran = [t for night in nights for t in night]
-        rows = collections.Counter(r for t in ran for r in protocol_rows(dj, files[t], key))
+        rows = [protocol_rows(dj, files[t], key) for t in ran]
+        rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
         twice = sorted(" ".join(r) for r, n in rows.items() if n > 1)
         first_night = [t for t in nights[0] if t in halves][:1] == ["t"]
         late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
@@ -7652,7 +7663,7 @@ def native_nights(tmp, dj):
            and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
-           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once, over by "
+           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner, over by "
            f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
            f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f})")
         # the change is over: the next evening and night are the standing week's

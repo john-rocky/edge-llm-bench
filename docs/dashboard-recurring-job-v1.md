@@ -1849,6 +1849,8 @@ file: on the S26's CPU it ran a Q4_0 file faster than a Q4_K_M file. A list has 
 are compared on a phone's CPU only within one sitting; with too little room on the phone a whole model waits a night.
 `native-t` rests on the S26 and the Pixel 11 Pro, where its rows have just run. Both Pixels get Qwen3 0.6B, which no weekly
 list has in this task.
+No row runs twice in the three nights, except the GPU row of an `npu1k-` list: there it is the NPU row's partner in the same
+session.
 
 On the Pixel 8a the text list `t` stands first and in `again`: when lines of a newer release come into it, its first night
 after that measures them beside the pinned rows, though the list may have run in the night of 12-24. The other nights hold
