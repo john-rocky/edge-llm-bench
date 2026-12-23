@@ -403,7 +403,7 @@ class VersionsTest(unittest.TestCase):
         self.addCleanup(signal.signal, signal.SIGINT, seen)
 
         def stop():
-            while len(self.records()) < 3:
+            while len(list((self.work / "results").glob("raw/*/app-path-android/*.json"))) < 3:     # counted, not read: one may be half written
                 time.sleep(0.05)
             self.set("slow", 60)
             while not (self.state / "running").exists():
