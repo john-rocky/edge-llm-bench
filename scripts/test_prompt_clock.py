@@ -94,6 +94,20 @@ class PromptClock(unittest.TestCase):
         rows = [row("android", "litert-lm-gpu", 2000, minute=i, step=s, reply=r) for i, (s, r) in enumerate(((5, 100), (5, 100), ("", "")))]
         self.assertIsNone(board.arm_row(rows)["prefill_ordered"])
 
+    def test_nobody_is_the_fastest_beside_a_higher_number_in_no_order(self):
+        """ranks names the best of the numbers that can be ranked. A sentence calls it the fastest only where no other one is as high."""
+        two = {"b": number("android", "llama.cpp-gpu", [1000] * 3), "c": number("android", "llama.cpp-gpu", [500] * 3)}
+        for rate, above in ((2000, {"a": [prompt_clock.NO_STEP]}), (1000, {"a": [prompt_clock.NO_STEP]}), (900, {})):
+            line = {"a": number("android", "litert-lm-gpu", [rate] * 3), **two}
+            self.assertEqual(board.ranks("android", NATIVE, line, "prefill_tps"), {"b": "best", "c": "worst"})
+            self.assertEqual(board.fastest("android", NATIVE, line, "prefill_tps"), ("b", above), rate)
+        # shown higher and in an order: its lead is only its early clock
+        early = {"a": number("android", "litert-lm-gpu", [1100] * 3, step=200), **two}
+        self.assertEqual(early["a"][1]["prefill"], 1100)
+        self.assertEqual(board.fastest("android", NATIVE, early, "prefill_tps"), ("b", {}))
+        # without a best one there is nobody to be called so
+        self.assertEqual(board.fastest("android", NATIVE, {"a": line["a"], "b": line["b"]}, "prefill_tps"), (None, {}))
+
     def test_a_short_prompt_has_no_speed(self):
         ours = number("mac", "litert-lm", [900] * 3, task=SHORT, tokens=20, most=5)
         rival = number("mac", "llama.cpp", [300] * 3, task=SHORT, tokens="")

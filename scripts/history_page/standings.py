@@ -4,6 +4,7 @@ Nothing here decides which sitting or run counts or which number is ahead. That 
   render_leaderboard.latest_session       which sitting stands behind a number, of all with one version of the runtime
   render_leaderboard.arm_row              which runs of a sitting count, their medians and their ranges
   render_leaderboard.order, ranks         which of two numbers is better, which of a row is the fastest and the slowest
+  render_leaderboard.fastest              whether a sentence may call the first one of a row the fastest
   render_leaderboard.not_ranked           why two numbers have no order
 
 The words used here:
@@ -321,10 +322,20 @@ def equals(row):
 def ranking(row, metric):
     """{runtime: 'best' or 'worst'} of the numbers of one row (render_leaderboard.ranks). Memory has no order here: the
     programs do not hold their files in the same kind of memory (methodology/memory.md)."""
+    return _of_the_line(judge.ranks, row, metric) or {}
+
+
+def fastest(row, metric):
+    """(the best runtime of `ranking` or None, {a runtime whose number is as high or higher: [why it is in no order]}). Only where the
+    second part is empty does a sentence or a count call the first one the fastest (render_leaderboard.fastest)."""
+    return _of_the_line(judge.fastest, row, metric) or (None, {})
+
+
+def _of_the_line(rule, row, metric):
     points = {rt: p for rt, p in equals(row).items() if regression_value(p, metric)}
     if metric == "mem_peak_mb" or len(points) < 2:
-        return {}
-    return judge.ranks(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items()}, metric, decimals(points.values(), metric))
+        return None
+    return rule(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items()}, metric, decimals(points.values(), metric))
 
 
 def faster_form(point):
@@ -375,11 +386,16 @@ def higher_unranked(row, metric, stands):
     return out
 
 
+def stands(row, runtime, metric):
+    """order() of the row's reference and this runtime, with the replies as the whole row settles them."""
+    points = settled(row)
+    return order(points[row["against"]], points[runtime], metric)
+
+
 def no_order(row, runtime, metric):
     """Why the reference's number and this runtime's have no order: [(why, the reference's words, the other's)]; [] =
     they have one, or there is nothing to compare."""
-    points = settled(row)
-    return order(points[row["against"]], points[runtime], metric)[1] if compared(row, row["cells"][runtime]) else []
+    return stands(row, runtime, metric)[1] if compared(row, row["cells"][runtime]) else []
 
 
 # ---------------------------------------------------------------- rows and tables

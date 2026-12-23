@@ -1212,6 +1212,26 @@ def ranks(plat, task, line, metric="decode_tps", digits=2):
     return out
 
 
+def fastest(plat, task, line, metric="decode_tps", digits=2):
+    """line: the numbers of one place, as ranks takes them -> (the key of its best one or None, {the key of a number that is shown as high
+    or higher: [why it is in no order]}). ranks leaves a number that is in no order out and names the best of the others, which is right
+    for a colour that says so. A sentence or a count calls that one the fastest only where the second part is empty."""
+    best = next((k for k, rank in ranks(plat, task, line, metric, digits).items() if rank == "best"), None)
+    if best is None:
+        return None, {}
+    line, name = settled(plat, task, line), {"prefill_tps": "prefill", "ttft_ms": "ttft"}.get(metric)
+
+    def shown(a):
+        value = a[name or ("warm" if _reads_warm(plat, task, a) else "cold_median")]
+        return value and round(value, digits) * (1 if metric.endswith("_tps") else -1)
+
+    def why(arm, a):
+        asked, told = _asked(plat, task, arm, a, metric), "" if a.get("every_reply") else headline_reply(plat, task, a, "told")
+        return [told] * bool(told) + (asked["words"] if asked.get("times", 1) is None else [])
+    return best, {k: words for k, one in line.items() if k != best and shown(one[1]) and shown(one[1]) >= shown(line[best][1])
+                  and (words := why(*one))}
+
+
 # Open questions: what is not measured yet and could move a number. A caller can give a JSON file of them, with each cell in
 # that file's own words (question_cell). One line of its "holds":
 #   which   filters, all of which must match (QUESTION_FILTERS; from, before: releases, or builds of llama.cpp; measured_from,

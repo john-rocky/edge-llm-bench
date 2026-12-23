@@ -237,6 +237,7 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
     "a launch did not start at the heat state nominal": "the phone was not cool at the start of every run",
     "the prompt timers stop at different places": "the programs stop the clock for the prompt at different places",
     "too few prompt tokens for a speed": "the question is too short for a speed",
+    "LiteRT-LM's first output token was not timed, and nothing on record says how long it took": "LiteRT-LM's first output token was not timed",
     "not the same kind of number": "the two numbers do not count the same repetition",
     "an older export of this model": "one file is an older export of this model",
     "not started on the same cores": "the two programs were not started on the same CPU cores",

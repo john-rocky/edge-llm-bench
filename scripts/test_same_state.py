@@ -1333,6 +1333,23 @@ class SameState(unittest.TestCase):
         self.assertEqual(board.ranks("android", NATIVE, line), {})
         self.assertEqual(board.order("android", NATIVE, line["a"], line["c"]), (0, board.SAME_BITS))
 
+    def test_a_number_in_no_order_stands_in_the_way_of_the_fastest(self):
+        """A reply that repeats itself is in no order, and its number may still be the highest one, or the first token the earliest."""
+        side = lambda arm, v, metric="decode_tps", **extra: cell("android", arm, [v] * 3, NATIVE, cold=False, metric=metric, **extra)  # noqa: E731
+        two = {"b": side("llama.cpp-gpu", 30), "c": side("llama.cpp-gpu", 20)}
+        for value, above in ((40, {"a": ["the reply repeats itself"]}), (30, {"a": ["the reply repeats itself"]}), (29, {})):
+            line = {"a": side("litert-lm-gpu", value, run_flags="reply-repeats-itself"), **two}
+            self.assertEqual(board.ranks("android", NATIVE, line), {"b": "best", "c": "worst"})
+            self.assertEqual(board.fastest("android", NATIVE, line), ("b", above), value)
+        # the same number as the page shows it, without decimals
+        line = {"a": side("litert-lm-gpu", 299.8, run_flags="reply-repeats-itself"), "b": side("llama.cpp-gpu", 300.2), "c": two["c"]}
+        self.assertEqual([board.fastest("android", NATIVE, line, digits=d)[1] != {} for d in (0, 1)], [True, False])
+        # the lower, the better
+        first = {"b": side("llama.cpp-gpu", 600, "ttft_ms"), "c": side("llama.cpp-gpu", 900, "ttft_ms")}
+        for value, stands in ((500, True), (700, False)):
+            best, above = board.fastest("android", NATIVE, {"a": side("llama.cpp-gpu", value, "ttft_ms", run_flags="reply-repeats-itself"), **first}, "ttft_ms")
+            self.assertEqual((best, list(above)), ("b", ["a"] * stands))
+
     def test_the_order_takes_its_prompt_speed_from_one_place(self):
         numbers = lambda: {k: cell("android", "litert-lm-gpu", v, NATIVE, cold=False, metric="prefill_tps")  # noqa: E731
                            for k, v in (("a", [300, 310, 320]), ("b", [200, 210, 220]))}

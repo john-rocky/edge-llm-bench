@@ -177,8 +177,11 @@ def headline(data):
         return f"With {task}: {' '.join(case_words(data, row) + '.' for row in rows)}"
     places = {m: [place(row, m) for row in rows] for m in S.SPEEDS}
     if not any(filter(None, places["decode_tps"] + places["prefill_tps"])):
-        return (f"With {task} the runtimes cannot be ranked in any of {plural(len(rows), 'case')} (model and processor), "
-                f"most often for this reason: {common_reason(rows)}.")
+        some = any(S.ranking(row, m) for row in rows for m in S.SPEEDS)     # two of three may have an order, and still nobody is the fastest
+        who = (" the runtimes cannot be ranked" if not some else f", {subject} cannot be ranked against the fastest other runtime" if subject else
+               ", no runtime can be called the fastest")
+        return (f"With {task}{who} in any of {plural(len(rows), 'case')} (model and processor), "
+                f"most often for this reason: {common_reason(rows)}.{in_the_way(data, rows)}")
     parts = []
     for metric, found in places.items():
         count = collections.Counter(found)
@@ -186,7 +189,7 @@ def headline(data):
                  else [(rt, rt) for rt in sorted(filter(None, count), key=lambda rt: (-count[rt], rt))])
         words = [f"{word} {count[key]}" for key, word in named] + ([f"not ranked in {count[None]}"] if count[None] else [])
         parts.append(f"{METRIC[metric][0].lower()} {', '.join(words)}")
-    return f"With {task}, {who_counts(subject)} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}{_faster_count(rows)}"
+    return f"With {task}, {who_counts(subject)} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}{in_the_way(data, rows)}{_faster_count(rows)}"
 
 
 def who_counts(subject):
@@ -209,33 +212,80 @@ def left_out(rows):
     return out
 
 
+def in_the_way(data, rows):
+    """' LFM3 1.7B on the iPhone 16 Pro, GPU: prompt speed LiteRT-LM 601 and llama.cpp 557 tokens per second, LiteRT-LM not ranked: its first
+    output token was not timed.': where a number in no order is as high as the best of the others, so that the count names nobody."""
+    words, count = "", collections.Counter()
+    for row in [] if data["subject"] else rows:
+        for metric in S.SPEEDS:
+            best, above = S.fastest(row, metric)
+            if not above:
+                continue
+            what, speeds = METRIC[metric][0].lower(), _speeds(row, metric, [best, *above])
+            why = {rt: listing(dict.fromkeys(map(shorter, found))).replace(f"{rt}'s ", "its ") for rt, found in above.items()}
+            both = listing(f"{rt} {number(metric, speeds[rt])}" for rt in sorted(speeds, key=lambda rt: -speeds[rt]))
+            words += f" {case_name(data, row)}: {what} {both} tokens per second, {'; '.join(f'{rt} not ranked: {why[rt]}' for rt in above)}."
+            first = max(above, key=speeds.get)
+            count[first, what, why[first]] += 1
+    if sum(count.values()) <= FEW:
+        return words
+    return "".join(f" {rt} has the highest {what} number in {n} of them, but it is not ranked: {why}." for (rt, what, why), n in count.most_common())
+
+
+def _speeds(row, metric, names):
+    """{runtime: its number}, without the runtimes that have none."""
+    found = ((rt, S.regression_value(row["cells"][rt]["current"], metric)) for rt in names)
+    return {rt: value for rt, value in found if value}
+
+
 def place(row, metric):
-    """Where the subject stands against the fastest other runtime; without a subject, which runtime is the fastest."""
+    """Where the subject stands against the fastest other runtime; without a subject, which runtime is the fastest, and none where a number
+    in no order is as high."""
     if row["subject"]:
         return S.against_fastest(row, metric)
-    return next((rt for rt, rank in S.ranking(row, metric).items() if rank == "best"), None)
+    best, above = S.fastest(row, metric)
+    return None if above else best
+
+
+def case_name(data, row):
+    return f"{(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}"
 
 
 def case_words(data, row):
-    """'Qwen 3 0.6B on the Galaxy S26, GPU: decode LiteRT-LM 40.0 and llama.cpp 30.0, prompt speed 1,000 and 800 tokens per
-    second; not ranked: files of different bits'. One reason is enough here, the page has them all."""
-    names = S.named(row)
-    parts, reasons = [], []
-    for count, metric in enumerate(S.SPEEDS):
-        have = [(rt, S.regression_value(row["cells"][rt]["current"], metric)) for rt in names]
-        have = [(rt, value) for rt, value in have if value]
-        if not have:
+    """'Qwen 3 0.6B on the Galaxy S26, GPU: LiteRT-LM is ahead of llama.cpp in decode (40.0 to 30.0 tokens per second) and prompt speed
+    (1,000 to 800)'. Where the judge does not order them all one way, the numbers and what he says of them: 'decode LiteRT-LM 40.0 and
+    llama.cpp 30.0 tokens per second, prompt speed 1,000 and 800; not ranked: files of different bits'. One reason is enough here, the
+    page has them all."""
+    names, first, unit = S.named(row), row["against"], "\0"        # the unit stands once, behind the numbers that come first in the end
+    verdicts, before, listed, reasons, turned = [], None, [], [], False
+    for metric in S.SPEEDS:
+        speeds = _speeds(row, metric, names)
+        if not speeds:
             continue
-        said = listing(f"{rt} {number(metric, v)}" if count == 0 or len(have) < len(names) else number(metric, v) for rt, v in have)
-        reasons.append(_without_order(row, metric, [rt for rt, _ in have if rt != row["against"]]))
-        parts.append(f"{METRIC[metric][0].lower()} {said}")
-    same = len(set(reasons)) == 1
-    if not same:
-        parts = [part + (f" ({why})" if why else "") for part, why in zip(parts, reasons)]
+        what, others = METRIC[metric][0].lower(), [rt for rt in speeds if rt != first]
+        ways = {rt: S.stands(row, rt, metric)[0] for rt in others}
+        turned |= any(way in WAYS and (speeds[first] > speeds[rt]) != (way == "ahead") for rt, way in ways.items())
+        if set(ways.values()) in ({"ahead"}, {"behind"}):
+            one, way, rest = first, ways[others[0]], others
+            if way == "behind" and not (row["subject"] or verdicts or others[1:]):      # told from no side: the one that is ahead comes first
+                one, way, rest = others[0], "ahead", [first]
+            what += f" ({number(metric, speeds[one])} to {listing(number(metric, speeds[rt]) for rt in rest)}{unit})"
+            if before and before[1] == rest:
+                verdicts[-1] += f" and {what if before[0] == way else f'{way} in {what}'}"
+            else:
+                verdicts.append(f"{one} is {WAYS[way]} {listing(rest)} in {what}")
+            before = way, rest
+        else:
+            named = not listed or len(speeds) < len(names)
+            listed.append(f"{what} {listing((f'{rt} ' if named else '') + number(metric, v) for rt, v in speeds.items())}{unit}")
+            reasons.append(_judged(row, metric, others))
+    once = f"; {reasons[0]}" if not verdicts and len(set(reasons)) == 1 and reasons[0] else ""
+    listed = ", ".join(part if once or not why else f"{part} ({why})" for part, why in zip(listed, reasons))
+    said = "; ".join(filter(None, (*verdicts, listed))).replace(unit, " tokens per second", 1).replace(unit, "") + once
+    if turned:
+        said += "; the order counts the first output token too, which LiteRT-LM's prompt speed leaves out"
     drop = max((line["current"]["capped"][1] or 0 for line in row["cells"].values() if row["processor"] == "CPU"), default=0)
-    return (f"{(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}: {', '.join(parts)}"
-            + " tokens per second" + (f" (CPU clock up to {drop:.0f} % down)" if drop else "")
-            + (f"; {reasons[0]}" if same and reasons[0] else "") + _faster_words(row))
+    return f"{case_name(data, row)}{f' (clock up to {drop:.0f} % down)' if drop else ''}: {said}{_faster_words(row)}"
 
 
 def not_fastest(row):
@@ -259,26 +309,32 @@ def _faster_count(rows):
     return f" In {sum(map(bool, found))} of them a faster public form of a runtime is known: {named}."
 
 
-def _without_order(row, metric, others):
-    """Which of these runtimes have no order with the row's reference, each with its reason, or that their numbers are too near each
-    other: 'not ranked: ...', 'no clear difference to llama.cpp; ExecuTorch not ranked: ...'. '' where all have an order."""
-    level, unranked = [], collections.defaultdict(list)
+def _judged(row, metric, others):
+    """What the judge says of the row's reference and these runtimes, where it does not stand one way to them all: 'no clear difference',
+    'not ranked: ...', 'LiteRT-LM is ahead of llama.cpp; ExecuTorch not ranked: ...'."""
+    first, points, ways, unranked = row["against"], S.settled(row), collections.defaultdict(list), collections.defaultdict(list)
     for rt in others:
-        if why := S.no_order(row, rt, metric):
-            unranked[why_no_order(why[:1], row["against"], rt, own_files=False)].append(rt)
-        elif _level(row, rt, metric):
-            level.append(rt)
-    if len(level) == len(others) or [others] == list(unranked.values()):
-        return NO_DIFFERENCE if level else f"not ranked: {next(iter(unranked))}" if unranked else ""
-    parts = [f"{NO_DIFFERENCE} to {listing(level)}"] if level else []
-    return "; ".join(parts + [f"{listing(names)} not ranked: {why}" for why, names in unranked.items()])
+        way, why = S.stands(row, rt, metric)
+        if way:
+            ways[way].append(rt)
+        elif why:
+            unranked[why_no_order(why[:1], first, rt, own_files=False)].append(rt)
+    if unranked and not ways:       # the others may have an order among themselves
+        head = max(others, key=lambda rt: points[rt][metric])
+        behind = [rt for rt in others if rt != head and S.order(points[head], points[rt], metric)[0] == "ahead"]
+        if behind:
+            return f"{first} not ranked: {next(iter(unranked))}; {head} is ahead of {listing(behind)}"
+        if len(unranked) == 1:
+            return f"not ranked: {next(iter(unranked))}"
+    if ways["level"] == others:
+        return NO_DIFFERENCE if others else ""
+    stood = " and ".join(f"{word} {listing(ways[way])}" for way, word in WAYS.items() if ways[way])
+    return "; ".join(filter(None, (f"{first} is {stood}" if stood else "", f"{NO_DIFFERENCE} to {listing(ways['level'])}" if ways["level"] else "",
+                                   *(f"{listing(names)} not ranked: {why}" for why, names in unranked.items()))))
 
 
 NO_DIFFERENCE = "no clear difference"
-
-
-def _level(row, runtime, metric):
-    return S.order(row["cells"][row["against"]]["current"], row["cells"][runtime]["current"], metric)[0] == "level"
+WAYS = {"ahead": "ahead of", "behind": "behind"}
 
 
 def common_reason(rows):
@@ -287,7 +343,8 @@ def common_reason(rows):
     for row in rows:
         for metric in S.SPEEDS:
             for rt in S.named(row)[1:]:
-                count.update([why for why, _, _ in S.no_order(row, rt, metric)] or [f"their numbers show {NO_DIFFERENCE}"] * _level(row, rt, metric))
+                way, why = S.stands(row, rt, metric)
+                count.update([words for words, _, _ in why] or [f"their numbers show {NO_DIFFERENCE}"] * (way == "level"))
     return shorter(count.most_common(1)[0][0]) if count else "a number is missing on one side"
 
 

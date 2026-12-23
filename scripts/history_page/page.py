@@ -845,7 +845,7 @@ def task_block(data, rows):
     if drawn:
         shown = dict.fromkeys(rt for row in rows for rt in chart_pair(row, data["last"]))
         keys = " &nbsp; ".join(f'<span class="key {colour(rt)}"></span>{esc(rt)}' for rt in shown)
-        first = esc(data["subject"]) if data["subject"] else "the fastest runtime"
+        first = esc(data["subject"]) if data["subject"] else "the runtime with the highest decode number"
         said = [f"Each chart shows {first} and, of the other runtimes in the last run, the one measured on the most days: "
                 "decode, tokens per second, by date. A version is written at the large dot where it starts."]
         said += [words for mark, words in (('class="value end', "A number stands at the newest point of its line, with its day when that was not the last run."),
@@ -1057,7 +1057,7 @@ GAP = 13   # two points of one line stand at least this far apart, also on one d
 
 
 def chart_pair(row, last=()):
-    """The runtimes a chart shows: the subject (without one the fastest in decode) and, of the other families, the one of the
+    """The runtimes a chart shows: the subject (without one the highest in decode) and, of the other families, the one of the
     last run with the most days of its own; among equals the faster."""
     numbers = sorted(((line["current"]["decode_tps"], rt) for rt, line in row["cells"].items() if line["current"]["decode_tps"]), reverse=True)
     first = row["subject"] if row["subject"] in row["cells"] else numbers[0][1] if numbers else None

@@ -277,6 +277,8 @@ that passed every timing check.
   "In no order": never the fastest or the slowest, no sentence and no count that says faster, and below the others in
   the leaderboard. It holds where only one engine ran the row too. Where several engines ran the model and the same reason
   stands beside every one, the model does it: the order stands and the rows say so (`render_leaderboard.settled`).
+  Beside a number in no order, for this reason or another, no sentence and no count calls a lower one the fastest
+  (`render_leaderboard.fastest`): it is not known to be.
 - **A reply goes round in circles** when fewer than half of its pieces of six characters are different and fewer than
   12 % of the words in the last third of its characters are new, numbers aside, when it is one word again and again, or when it
   ends in a passage of a quarter of its words that stands in it before, word for word (a long round whose second turn the token

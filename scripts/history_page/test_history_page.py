@@ -76,7 +76,8 @@ class Results:
                            "rows_without_number": [], **extra}, fh)
         return name
 
-    def record(self, arm, version, decode, prompt, at, task=HEAD, memory=900.0, sha="", start_mhz=3600.0, model="", bits="", build="", source=None, gpu=None, **conditions):
+    def record(self, arm, version, decode, prompt, at, task=HEAD, memory=900.0, sha="", start_mhz=3600.0, model="", bits="", build="", source=None, gpu=None,
+               first_step=None, **conditions):
         self.count += 1
         cold = conditions.pop("cold", False)
         repo, name, label = FILES[next(k for k in FILES if arm.startswith(k))]
@@ -96,7 +97,8 @@ class Results:
                 "conditions": {"contextTokens": 2048, "cpuMaxFreqMHz": clock, "engineCommand": f"./{arm} --fixture" + " -t 4" * arm.startswith(("llama.cpp", "executorch")), "protocolFlags": [], **conditions},
                 "metrics": {"decodeTokensPerSecond": decode, "promptTokensPerSecond": prompt, "firstTokenLatencyMS": asked / prompt * 1000,
                             "promptTokenCount": asked, "generatedTokenCount": given, "coldRun": cold, "harnessStamp": "fixture+llama-bench-d",
-                            "memoryMedianResidentMB": memory, "memoryPeakResidentMB": memory, **held}}
+                            "memoryMedianResidentMB": memory, "memoryPeakResidentMB": memory, **held,
+                            **({"firstStepMS": first_step} if first_step else {})}}
 
     def weeks(self, versions, **changes):
         """One sitting a week, the same rows each time: versions = LiteRT-LM's version of every week."""
@@ -127,6 +129,21 @@ class HistoryPage(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     subject = ("--subject", "litert-lm")
+
+    def fresh(self):
+        """A new, empty results folder."""
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.results = Results(scratch.name)
+
+    def same_bits(self, *files):
+        """These files, (repository, name), have the bits of the LiteRT-LM file here."""
+        by_sha, by_name = judge._known_bits()
+        ours = by_name["litert-community/qwen3-0.6b", "qwen3-0.6b_dynamic_wi4b32_afp32.litertlm"]
+        made = {**by_name, **{(repo.lower(), name.lower()): ours for repo, name in files}}
+        patch = unittest.mock.patch.object(judge, "_known_bits", lambda: (by_sha, made))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_a_number_says_what_is_known_to_hold_it_down(self):
         """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
@@ -1349,7 +1366,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("llama.cpp (general build)", re.sub(r"<[^>]+>", "", page).replace("\u00a0", " "))
         self.assertIn("b13368-snapdragon", page)
         self.subject = ["--subject", "llama.cpp"]       # the number of the newest run stands for it, beside the other runtime's
-        self.assertIn("decode llama.cpp 45.0 and LiteRT-LM 35.0", re.sub(r"\s+", " ", self.digest()[0].replace("\u00a0", " ")))
+        self.assertIn("llama.cpp is ahead of LiteRT-LM in decode (45.0 to 35.0 tokens per second)", re.sub(r"\s+", " ", self.digest()[0].replace("\u00a0", " ")))
 
     def test_a_snapdragon_row_whose_runs_ended_early_is_one_row(self):
         row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf engine-build=b13368-snapdragon"
@@ -1780,7 +1797,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn('Against older versions: <a href="#changed">there is no older version to compare with yet</a>.', page)
         # a new version that reads the same: a release week says so too
         self.results.session("2026-12-09", [("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 100, 1000), self.theirs], run="0002")
-        self.assertIn(" tokens per second. Nothing changed (3 comparisons with an older version).", self.digest()[0])
+        self.assertIn("). Nothing changed (3 comparisons with an older version).", self.digest()[0])
         # its file has a new name: nothing it could stand beside, whatever the other runtime has
         self.results.session("2026-12-16", [("litert-lm-gpu", "v1.5.0", 50, 500, {"source": ("org/Qwen3-0.6B", "another_int4.litertlm")}), self.theirs], run="0003")
         self.assertIn(f"N{none}.", self.digest()[0])
@@ -2101,6 +2118,119 @@ class HistoryPage(unittest.TestCase):
 
 
 
+    third = ("onnxruntime-genai-gpu", "0.9.0", 50, 400)
+
+    def test_nobody_is_called_the_fastest_beside_a_higher_number_in_no_order(self):
+        """LiteRT-LM's prompt speed is in no order without the time of its first output token. llama.cpp is ahead of the third one then,
+        and not the fastest: the count names nobody, and the text says why."""
+        self.same_bits(FILES["onnxruntime"][:2])
+        self.subject = ()
+        timed, loop = (*self.ours, {"first_step": 1}), (*self.ours, {"first_step": 1, "protocolFlags": ["text-repetition-loop"]})
+        case, lower = "Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: ", (*self.ours[:3], 700)
+        for ours, words in (
+                ([self.ours] * 3, "decode LiteRT-LM 3; prompt speed not ranked in 3. LiteRT-LM has the highest prompt speed number in 3 of them, "
+                                  "but it is not ranked: its first output token was not timed."),
+                ([self.ours, timed, timed], "decode LiteRT-LM 3; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "prompt speed LiteRT-LM 1,000 and llama.cpp "
+                                            "800 tokens per second, LiteRT-LM not ranked: its first output token was not timed."),
+                ([loop, timed, timed], "decode LiteRT-LM 2, not ranked in 1; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "decode LiteRT-LM 100 and "
+                                       "llama.cpp 80.0 tokens per second, LiteRT-LM not ranked: the reply repeats itself. " + case + "prompt speed LiteRT-LM "
+                                       "1,000 and llama.cpp 800 tokens per second, LiteRT-LM not ranked: the reply repeats itself."),
+                ([lower] * 3, "decode LiteRT-LM 3; prompt speed llama.cpp 3. ")):       # a lower one is in nobody's way
+            self.fresh()
+            for mine, phone in zip(ours, self.phones):
+                self.results.session("2026-12-23", [mine, self.theirs, self.third], run="0001", **phone)
+            text = self.digest()[0]
+            self.assertIn(f"the fastest runtime among files of the same bits in 3 cases (model and processor): {words}", text)
+            self.assertEqual(text.count("not ranked: "), words.count("not ranked: "))
+            self.assertIn(words.strip(), html.unescape(self.page()))
+
+    def test_the_count_above_a_table_names_nobody_beside_a_higher_number_in_no_order(self):
+        rows = []
+        for model in ("One-1B", "Two-2B"):
+            self.same_bits((f"litert-community/{model}", f"{model}_int4.litertlm"), (f"ggml-org/{model}-GGUF", f"{model}-Q4_0.gguf"))
+            rows += [(*row, {"model": model}) for row in (self.ours, self.theirs, self.third)]
+        for run, day in enumerate(("2026-12-16", "2026-12-23")):
+            self.results.session(day, rows, run=f"000{run}")
+        self.subject = ()
+        page = self.page()
+        self.assertIn("<p>The fastest runtime among files of the same bits, 2 models: decode LiteRT-LM on 2; prompt speed not ranked on 2.</p>", page)
+        # nor does the legend of the charts, which show the highest number and not the fastest runtime
+        self.assertIn("Each chart shows the runtime with the highest decode number and, of the other runtimes in the last run, ", page)
+
+    def test_an_order_without_a_fastest_one_is_not_denied(self):
+        """Two are as fast as each other and the third is behind both: "the runtimes cannot be ranked" would be wrong."""
+        self.same_bits(FILES["onnxruntime"][:2])
+        for phone in self.phones:
+            self.results.session("2026-12-23", [self.ours, (*self.theirs[:2], 101, 1000), self.third], run="0001", **phone)
+        why = "in any of 3 cases (model and processor), most often for this reason: "
+        self.subject = ()
+        text = self.digest()[0]
+        self.assertIn(f"With 1,024 tokens in, 256 tokens out, no runtime can be called the fastest {why}", text)
+        self.assertIn(" LiteRT-LM has the highest prompt speed number in 3 of them, but it is not ranked: its first output token was not timed.", text)
+        self.fresh()
+        for phone in self.phones:       # LiteRT-LM is in no order, the two others are
+            self.results.session("2026-12-23", [(*self.ours, {"protocolFlags": ["text-repetition-loop"]}), self.theirs, self.third], run="0001", **phone)
+        self.subject = ("--subject", "litert-lm")
+        self.assertIn(f"With 1,024 tokens in, 256 tokens out, LiteRT-LM cannot be ranked against the fastest other runtime {why}", self.digest()[0])
+
+    def test_a_first_run_says_who_is_ahead(self):
+        """Two numbers without a word leave it to the reader who is ahead, and the judge has said it."""
+        step, case = {"first_step": 1}, "Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: "
+        # without a subject the one that is ahead comes first
+        from_no_side = {(60, 600): "llama.cpp is ahead of LiteRT-LM in decode (80.0 to 60.0 tokens per second) and prompt speed (800 to 600)",
+                        (78, 1000): "LiteRT-LM is ahead of llama.cpp in prompt speed (1,000 to 800 tokens per second); decode llama.cpp 80.0 and LiteRT-LM 78.0 (no clear difference)",
+                        (78, 600): "llama.cpp is ahead of LiteRT-LM in prompt speed (800 to 600 tokens per second); decode llama.cpp 80.0 and LiteRT-LM 78.0 (no clear difference)"}
+        for ours, words in (
+                ((100, 1000, step), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and prompt speed (1,000 to 800)"),
+                ((60, 600, step), "LiteRT-LM is behind llama.cpp in decode (60.0 to 80.0 tokens per second) and prompt speed (600 to 800)"),
+                ((100, 600, step), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and behind in prompt speed (600 to 800)"),
+                ((78, 1000, step), "LiteRT-LM is ahead of llama.cpp in prompt speed (1,000 to 800 tokens per second); "
+                                   "decode LiteRT-LM 78.0 and llama.cpp 80.0 (no clear difference)"),
+                ((78, 600, step), "LiteRT-LM is behind llama.cpp in prompt speed (600 to 800 tokens per second); "
+                                  "decode LiteRT-LM 78.0 and llama.cpp 80.0 (no clear difference)"),
+                ((100, 1000, {}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second); "
+                                  "prompt speed LiteRT-LM 1,000 and llama.cpp 800 (not ranked: LiteRT-LM's first output token was not timed)"),
+                # shown higher, and behind by the clock that the order reads
+                ((100, 840, {"first_step": 300}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and behind in prompt speed (840 to 800); "
+                                                  "the order counts the first output token too, which LiteRT-LM's prompt speed leaves out")):
+            for self.subject in ((), ("--subject", "litert-lm")):
+                self.fresh()
+                self.results.session("2026-12-23", [(*self.ours[:2], *ours), self.theirs], run="0001")
+                said = words if self.subject else from_no_side.get(ours[:2], words)
+                self.assertIn(f"With 1,024 tokens in, 256 tokens out: {case}{said}. There is no older version", self.digest()[0])
+                self.assertIn(f"{case}{said}.</p>", html.unescape(self.page()))
+        # two cases: a list on the page, with the same words
+        self.fresh()
+        self.results.session("2026-12-23", [(*self.ours, step), self.theirs, ("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 40, 400)], run="0001")
+        text, page = self.digest()[0], html.unescape(self.page())
+        said = f"{case}LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and prompt speed (1,000 to 800)."
+        self.assertIn(said, text)
+        self.assertIn(f"<li>{said}</li>", page)
+
+    def test_three_runtimes_and_who_is_ahead_of_whom(self):
+        self.same_bits(FILES["onnxruntime"][:2])
+        step, unknown = {"first_step": 1}, ("executorch-vulkan", "v1.5.1", 200, 400)
+        for rows, words in (
+                ([(*self.ours, step), self.theirs, self.third], "LiteRT-LM is ahead of llama.cpp and ONNX Runtime in decode (100 to 80.0 and 50.0 tokens per second) "
+                                                                "and prompt speed (1,000 to 800 and 400)."),
+                ([(*self.ours[:2], 60, 600, step), self.theirs, self.third], "decode LiteRT-LM 60.0, llama.cpp 80.0 and ONNX Runtime 50.0 tokens per second, prompt speed 600, "
+                                                                             "800 and 400; LiteRT-LM is ahead of ONNX Runtime and behind llama.cpp."),
+                ([(*self.ours, step), self.theirs, unknown], "decode LiteRT-LM 100, ExecuTorch 200 and llama.cpp 80.0 tokens per second, prompt speed 1,000, 400 and 800; "
+                                                             "LiteRT-LM is ahead of llama.cpp; ExecuTorch not ranked: the files are not known to have the same bits."),
+                # the one it is about is in no order, the two others are
+                ([(*self.ours, {"first_step": 1, "protocolFlags": ["text-repetition-loop"]}), self.theirs, self.third],
+                 "decode LiteRT-LM 100, llama.cpp 80.0 and ONNX Runtime 50.0 tokens per second, prompt speed 1,000, 800 and 400; LiteRT-LM not ranked: "
+                 "a reply repeats itself or does not address the question; llama.cpp is ahead of ONNX Runtime.")):
+            self.fresh()
+            self.results.session("2026-12-23", rows, run="0001")
+            self.assertIn(f"GPU: {words}", self.digest()[0])
+        # told from no side, and behind both: it stays the one they are held against
+        self.fresh()
+        self.results.session("2026-12-23", [(*self.ours[:2], 51, 300, step), (*self.theirs[:2], 50.5, 800), self.third], run="0001")
+        self.subject = ()
+        self.assertIn("GPU: LiteRT-LM is behind llama.cpp and ONNX Runtime in prompt speed (300 to 800 and 400 tokens per second); decode LiteRT-LM 51.0, "
+                      "llama.cpp 50.5 and ONNX Runtime 50.0 (no clear difference).", self.digest()[0])
+
     def test_every_runtime_of_a_case_has_its_own_reason(self):
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100), ("executorch-xnnpack", "v1.5.1", 30, 200)], run="0001")
         self.results.session("2026-12-23", [("llama.cpp", "b13500", 40, 400)], run="0001", tag="later", at="12:00")
@@ -2112,7 +2242,7 @@ class HistoryPage(unittest.TestCase):
         """100 beside 88 reads as faster. Where the runs overlap the sentence says that it is not."""
         wide = {"spread": 0.4}
         self.results.session("2026-12-23", [(*self.ours, wide), (*self.theirs[:2], 88, 880, wide)], run="0001")
-        self.assertIn("decode LiteRT-LM 100 and llama.cpp 88.0 (no clear difference), prompt speed", self.digest()[0])
+        self.assertIn("decode LiteRT-LM 100 and llama.cpp 88.0 tokens per second (no clear difference), prompt speed", self.digest()[0])
         self.results.session("2026-12-30", [(*self.ours, wide), ("llama.cpp-gpu", "b13600", 88, 880, wide), ("executorch-vulkan", "v1.5.1", 50, 500)], run="0002")
         self.assertIn("(no clear difference to llama.cpp; ExecuTorch not ranked: the files are not known to have the same bits)", self.digest()[0])
     def test_two_context_sizes_are_two_rows(self):
@@ -2275,7 +2405,7 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual(self.ranked(fh.read()), (["120"], ["20.0"]))
         # told from one side, its second setting is not another runtime
         self.subject = ("--subject", "litert-lm")
-        self.assertIn("decode LiteRT-LM 20.0 and llama.cpp 40.0", self.digest()[0])
+        self.assertIn("LiteRT-LM is behind llama.cpp in decode (20.0 to 40.0 tokens per second)", self.digest()[0])
 
     def test_a_change_between_single_runs_says_so(self):
         for n in range(6):
@@ -2862,7 +2992,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn('<td class="worst">20.0 <span class="cap">◇ 28 %</span>', stand)      # held alike on both sides: an order
         self.assertIn('<td class="best">25.0 <span class="cap">◇ 28 %</span>', stand)
         self.assertIn('<td>50.0<sup>1</sup> <span class="cap">◇ 28 %</span>', stand)         # the prompt speeds have none
-        self.assertIn(" tokens per second (CPU clock up to 28 % down)", self.digest()[0])
+        self.assertIn("CPU (clock up to 28 % down): LiteRT-LM is behind llama.cpp in decode (20.0 to 25.0 tokens per second); ", self.digest()[0])
 
     def test_one_runtime_only(self):
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
