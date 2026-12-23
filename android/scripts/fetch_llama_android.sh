@@ -20,7 +20,7 @@
 # llama.cpp-npu / llama.cpp-gpu arms (cells engine-build=<tag>-snapdragon;
 # docs/dashboard-cells-v1.md "NPU and Android GPU rows"). The lock's pin does
 # not move. An already-unpacked dir is not fetched again: the script then only
-# hashes it and (re)writes its pin.
+# hashes it, and writes its pin when that differs.
 #
 # Env:
 #   LLAMA_TAG     release tag (default: b13368 — keep in lockstep with the Apple arm)

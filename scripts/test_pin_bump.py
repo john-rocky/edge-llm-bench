@@ -4,11 +4,13 @@ from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import struct
 import tarfile
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -406,6 +408,37 @@ class PinBumpTest(unittest.TestCase):
         self.assertIn("--require-anchor", error)
         self.assertEqual(self.snapshot(), before)
         self.assertFalse((self.root / pin_bump.BIN).exists())
+
+
+class LlamaPin(unittest.TestCase):
+    """android/scripts/fetch_llama_android.sh on a build that is unpacked already, so nothing is downloaded."""
+
+    def test_the_pins_file_changes_only_with_the_build(self):
+        with TemporaryDirectory() as work:
+            build, pins = Path(work) / "llama-b1", Path(work) / "pins.json"
+            build.mkdir()
+            for tool in ("llama-bench", "llama-cli"):
+                (build / tool).write_text(tool)
+                (build / tool).chmod(0o755)
+            shutil.copy2(ROOT / pin_bump.PINS, pins)
+            before = json.loads(pins.read_text())
+
+            def run():
+                os.utime(pins, ns=(10 ** 18, 10 ** 18))
+                done = subprocess.run(["bash", str(ROOT / "android/scripts/fetch_llama_android.sh")], capture_output=True, text=True,
+                                      env=dict(os.environ, BENCH_BIN_ROOT=work, LLAMA_TAG="b1", LLAMA_FLAVOR="", LLAMA_PINS_FILE=str(pins)))
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return pins.read_text(), pins.stat().st_mtime_ns != 10 ** 18
+
+            first, written = run()
+            entry = json.loads(first)["llama.cpp"]["b1"]
+            before["llama.cpp"]["b1"] = entry
+            self.assertEqual((first, written), (json.dumps(before, indent=2) + "\n", True))
+            self.assertEqual(run(), (first, False))
+            (build / "llama-cli").write_text("another build")
+            second, written = run()
+            self.assertTrue(written and second.endswith("}\n"))
+            self.assertNotEqual(json.loads(second)["llama.cpp"]["b1"]["llama_cli_sha256"], entry["llama_cli_sha256"])
 
 
 if __name__ == "__main__":
