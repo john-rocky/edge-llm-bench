@@ -72,6 +72,12 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 fi
 android litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm runs=4 cooldown=45 context-tokens=2048 turns=nemotron-3.5-bolt-e4b-b
 android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf runs=3 cooldown=45 context-tokens=2048 turns=nemotron-3.5-bolt-e4b-b
 
+# --- Bonsai 2 2B (Q2_0) w4e8: followed from release to release, not ranked between runtimes
+#   llama.cpp: no file with the same bits is in the model list
+android litert-lm litert-community/Ternary-Bonsai-2-2B native-benchmark-1024x256 backend=cpu regime=warm file=Ternary-Bonsai-2-2B_int4.litertlm runs=4 cooldown=30 context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+android litert-lm litert-community/Ternary-Bonsai-2-2B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Ternary-Bonsai-2-2B_int4.litertlm runs=4 cooldown=30 context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+android llama.cpp prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+
 # --- Granite 4.2 3B w4e8
 android litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 backend=cpu regime=warm file=granite-4.2-3b_int4.litertlm runs=4 cooldown=30 context-tokens=2048 turns=granite-4.2-3b
 android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 file=granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=granite-4.2-3b
@@ -201,8 +207,7 @@ android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu
 #   LFM3-VL-2B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   MiniCPM-V-4.7-1B: not chosen for the weekly run yet; give it a place with `week`
 #   Xiaomi-OCR-0: not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   Bonsai 2 9B (Q2_0): the answer check of its LiteRT-LM files has not run yet
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   K2 Horizon 7B: its files with the same bits are 9.6 GB; this run takes files of up to 4.5 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 4.5 GB

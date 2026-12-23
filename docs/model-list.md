@@ -67,6 +67,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `files[].answers` | per backend: pass (all four right), cut (the token limit ended a reply, a long thought for example, and the other answers are right) or fail, how many are right (`right`), whether a table may run the file (`usable`), the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
 | `sets` | per set and runtime: the files in it, or `missing` with the reason and the nearest files |
 | `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
+| `same_weights` | other packages of the model on the Hub, each with how a person saw that its weights are the same (`add --same-weights ORG/NAME "HOW"`). A LiteRT-LM repo whose card names such a package belongs to this model |
 | `mlx_repos` | MLX repos of accounts the search does not read for MLX, each read by a person (`add --mlx-repo`); the name must still be the model's |
 | `skip` | devices that do not run this model, each with its reason |
 | `not_made` | why the bench makes no file of its own for this model where no listed file matches (optional); the table prints it beside the missing set |

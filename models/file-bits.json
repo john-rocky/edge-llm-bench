@@ -14080,6 +14080,49 @@
   },
   "model_type": "gemma4"
  },
+ "a586a89d52486dc8ea081d39370d1ecf0d4caf722c269c21d0103d3a4536ba15": {
+  "read_from": "litert-community/Ternary-Bonsai-2-9B/Ternary-Bonsai-2-9B_int2_gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 3.022,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 2.127,
+    "width": "2",
+    "widths": {
+     "2": 0.9991,
+     "4": 0.0009
+    },
+    "forms": {
+     "INT2 block 128": 0.9991,
+     "INT4 block 128": 0.0009
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 128": 1.0
+    }
+   }
+  }
+ },
  "a5d329392574fd050af89231ca64eb004121ed51e373c441c4c748599f3cf489": {
   "read_from": "bartowski/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q4_0.gguf",
   "format": "gguf",
@@ -15845,6 +15888,49 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "ba76c33b8886c0fe178d00ab649af0c30fd5d70f5a5f9de0d7ef418f81038090": {
+  "read_from": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.961,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1372258304,
+    "bpw": 4.14,
+    "width": "4",
+    "widths": {
+     "4": 0.9995,
+     "32": 0.0005
+    },
+    "forms": {
+     "INT4 block 128": 0.9995,
+     "FLOAT32": 0.0005
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 508559360,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 128": 1.0
     }
    }
   }
@@ -20661,6 +20747,49 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "f31197d6f10129c343b9dc04140c9c671de0afc871ca258b52d43313e53a00a6": {
+  "read_from": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 3.388,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1372258304,
+    "bpw": 2.141,
+    "width": "2",
+    "widths": {
+     "2": 0.9995,
+     "32": 0.0005
+    },
+    "forms": {
+     "INT2 block 128": 0.9995,
+     "FLOAT32": 0.0005
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 508559360,
+    "bpw": 2.125,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "INT2 block 128": 1.0
     }
    }
   }

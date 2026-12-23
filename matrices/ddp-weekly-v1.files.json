@@ -223,6 +223,13 @@
    "revision": "f6dc96112135577cf8e37b039b061da9dbe0a4bb"
   }
  },
+ "litert-community/Ternary-Bonsai-2-2B": {
+  "Ternary-Bonsai-2-2B_int4.litertlm": {
+   "bytes": 2149400576,
+   "sha256": "ba76c33b8886c0fe178d00ab649af0c30fd5d70f5a5f9de0d7ef418f81038090",
+   "revision": "06a358d111720495355c051628ca6ebf787e3307"
+  }
+ },
  "litert-community/granite-4.2-3b": {
   "granite-4.2-3b_int4.litertlm": {
    "bytes": 2190819328,

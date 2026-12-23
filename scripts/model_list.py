@@ -324,9 +324,11 @@ LIST_BEGAN = "2026-12-01"  # a file last committed before this day was published
 dated: dict[str, str] = {}  # {ref: the day of its last commit}, filled by published()
 
 
-def published() -> tuple[dict, dict]:
-    """({ref: content} of every .litertlm on the two accounts, {repo: its card's one base, "" when none or several, None when not a text model})."""
+def published(d: dict | None = None) -> tuple[dict, dict]:
+    """({ref: content} of every .litertlm on the two accounts, {repo: its card's one base, "" when none or several, None when not a text model}).
+    A card that names a package in `same_weights` of a listed model names that model, and counts as a text model's."""
     hub, base_of, text = {}, {}, set()
+    same = {repo.lower(): m["base"] for m in (d or {"models": []})["models"] for repo in m.get("same_weights", {})}
     dated.clear()
     for author in model_files.LITERT_ORGS:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
@@ -344,15 +346,21 @@ def published() -> tuple[dict, dict]:
             hub.update({f"{m['id']}/{p}": o for p, o in files.items()})
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
             # None: not a text model, so its files are compared with the list but never taken in as new
-            base_of[m["id"]] = bases[0] if len(bases) == 1 else ""
-            if m.get("pipeline_tag") == "text-generation":
+            base_of[m["id"]] = same.get(bases[0].lower(), bases[0]) if len(bases) == 1 else ""
+            if m.get("pipeline_tag") == "text-generation" or len(bases) == 1 and bases[0].lower() in same:
                 text.add(m["id"])
     return hub, base_of, text
 
 
+def litert_repos_of(packages) -> list[str]:
+    """The repos of the two accounts whose card names one of these packages as its base."""
+    return sorted({x["id"] for author in model_files.LITERT_ORGS for package in packages
+                   for x in model_bits.hub_pages(f"models?author={author}&filter=base_model:{urllib.parse.quote(package)}&limit=1000")})
+
+
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     """(the models the reading changed, whether nothing is left to do). See the comment above."""
-    hub, base_of, text = published()
+    hub, base_of, text = published(d)
     repo_of = lambda r: "/".join(r.split("/")[:2])  # noqa: E731
     retired = [x["base"] for x in d["models"] if x.get("retired")]
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
@@ -427,7 +435,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     for r in open_refs:
         print(f"{r}: published, not in the list", file=sys.stderr)
     if not broken:  # the LiteRT-LM files as published at the end of the run: a file replaced under the reading
-        after, base_after, _ = published()
+        after, base_after, _ = published(d)
         broken += [f"{ref_of(f)}: replaced on the Hub during this run" for x in d["models"] if not x.get("retired")
                    for f in x["files"] if f["runtime"] == "litert-lm" and after.get(ref_of(f)) != f["sha256"]]
         broken += [f"{r}: its card changed during this run" for r in sorted(base_of) if base_after.get(r) != base_of[r]]
@@ -1892,6 +1900,12 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             errors.append(f"{where}: rows_in_sets names sets of the table in rows_in")
         if "not_made" in m and not (isinstance(m["not_made"], str) and m["not_made"].strip()):
             errors.append(f"{where}: not_made needs its reason as text")
+        same = m.get("same_weights", {})
+        if not isinstance(same, dict) or not all(re.fullmatch(r"[\w.-]+/[\w.-]+", k) and isinstance(v, str) and v.strip() for k, v in same.items()):
+            errors.append(f"{where}: same_weights is {{ORG/NAME: how a person saw that its weights are those of this model}}")
+        errors += [f"{where}: same_weights names {k}, a model of this list" for k in same if find(d, k)]
+        errors += [f"{where}: same_weights names {k}, and so does {x['base']}" for x in d["models"] if x is not m
+                   for k in same if k.lower() in map(str.lower, x.get("same_weights") or ())]
         for x in m.get("litert_repos", []):
             if model_files.made_repo(x):
                 errors.append(f"{where}: litert_repos names {x}, a repo made for the bench, which holds no LiteRT-LM file")
@@ -2117,6 +2131,8 @@ def main() -> int:
     p.add_argument("--why", action="append", required=True, choices=sorted(WHY))
     p.add_argument("--name")
     p.add_argument("--mlx-repo", action="append", default=[], help="an MLX repo of another account that a person read")
+    p.add_argument("--same-weights", nargs=2, metavar=("ORG/NAME", "HOW"), help="another package of the model whose weights a person compared, "
+                   "and how: the LiteRT-LM repos whose card names it belong to this model")
     p = sub.add_parser("answer")
     p.add_argument("records", nargs="+", type=Path, help="records of scripts/answer_check.py, inside this repo")
     p = sub.add_parser("intake", help="propose: what the Hub would add to or change in the list; writes nothing")
@@ -2154,9 +2170,15 @@ def main() -> int:
         # the Hub's own spelling; a repo that is not there stops here, before anything is written
         try:
             named = [model_bits.hub_json(f"models/{x}")["id"] for x in a.mlx_repo]
-            m = add(d, a.base, a.why, a.name, today, known=known, mlx_repos=named)
+            litert, same = None, dict((find(d, a.base) or {}).get("same_weights", {}))
+            if a.same_weights:
+                same[model_bits.hub_json(f"models/{a.same_weights[0]}")["id"]] = a.same_weights[1]
+                litert = litert_repos_of(same) + (find(d, a.base) or {}).get("litert_repos", [])
+            m = add(d, a.base, a.why, a.name, today, litert, known=known, mlx_repos=named)
+            if same:
+                m["same_weights"] = same
         except (ValueError, urllib.error.URLError, ConnectionError, TimeoutError) as e:
-            print(f"nothing written: {hub_said(e, [a.base, *a.mlx_repo])}", file=sys.stderr)
+            print(f"nothing written: {hub_said(e, [a.base, *a.mlx_repo, *(a.same_weights or [])[:1]])}", file=sys.stderr)
             return 1
         say(m)
         if not m["weekly_round"]:

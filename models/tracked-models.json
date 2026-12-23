@@ -73,19 +73,68 @@
     "tag": "apache-2.0",
     "file": "prism-ml/Ternary-Bonsai-2-2B-gguf/LICENSE",
     "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
-    "read": "2026-12-18",
-    "declared": null,
-    "note": "the standard apache-2.0 text",
     "texts": {
-     "LICENSE": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b"
-    }
+     "LICENSE": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
+     "NOTICE.txt": "316012fa6094c03c7b0600bec258bffb675a9261d86f37bc86e15763a1fabc99"
+    },
+    "read": "2026-12-23",
+    "declared": null,
+    "note": "Apache-2.0. LICENSE and NOTICE.txt read 2026-12-23: the NOTICE asks, as a wish, for a credit line on public deployment or redistribution; nothing limits measuring or publishing. Base: Qwen3.5-2B, Apache-2.0 (as the NOTICE states).",
+    "history": [
+     {
+      "tag": "apache-2.0",
+      "file": "prism-ml/Ternary-Bonsai-2-2B-gguf/LICENSE",
+      "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
+      "read": "2026-12-18",
+      "declared": null,
+      "note": "the standard apache-2.0 text",
+      "texts": {
+       "LICENSE": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b"
+      }
+     }
+    ]
    },
    "thinking": null,
-   "files": [],
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ternary-Bonsai-2-2B",
+     "file": "Ternary-Bonsai-2-2B_int2_gpu.litertlm",
+     "revision": "06a358d111720495355c051628ca6ebf787e3307",
+     "sha256": "f31197d6f10129c343b9dc04140c9c671de0afc871ca258b52d43313e53a00a6",
+     "shards": 1,
+     "bytes": 1679376384,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ternary-Bonsai-2-2B",
+     "file": "Ternary-Bonsai-2-2B_int4.litertlm",
+     "revision": "06a358d111720495355c051628ca6ebf787e3307",
+     "sha256": "ba76c33b8886c0fe178d00ab649af0c30fd5d70f5a5f9de0d7ef418f81038090",
+     "shards": 1,
+     "bytes": 2149400576,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Ternary-Bonsai-2-2B_Ternary-Bonsai-2-2B_int4.litertlm__cpu__2026-12-23T134501.594046.json"
+      }
+     }
+    }
+   ],
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu.litertlm (body 2, embedding 8, head 2)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -96,7 +145,10 @@
     },
     "w8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu.litertlm (body 2, embedding 8, head 2)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -106,9 +158,9 @@
      }
     },
     "w4e8": {
-     "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
-     },
+     "litert-lm": [
+      "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
      },
@@ -118,7 +170,10 @@
     },
     "w4h8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int2_gpu.litertlm (body 2, embedding 8, head 2)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -131,7 +186,13 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "a6032a5089ac27e96be3a80c7b42d1ad0bd89887"
+   "base_revision": "a6032a5089ac27e96be3a80c7b42d1ad0bd89887",
+   "litert_repos": [
+    "litert-community/Ternary-Bonsai-2-2B"
+   ],
+   "same_weights": {
+    "prism-ml/Ternary-Bonsai-2-2B-mlx-2bit": "2026-12-23, against Ternary-Bonsai-2-2B-Q2_0.gguf: the 151 tensors at 2 bits have the same codes and scales in the first 24 rows of each, the 151 others are equal byte for byte"
+   }
   },
   {
    "id": "ternary-bonsai-2-9b-gguf",
@@ -147,19 +208,49 @@
     "tag": "apache-2.0",
     "file": "prism-ml/Ternary-Bonsai-2-9B-gguf/LICENSE",
     "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
-    "read": "2026-12-18",
-    "declared": null,
-    "note": "the standard apache-2.0 text",
     "texts": {
-     "LICENSE": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b"
-    }
+     "LICENSE": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
+     "NOTICE.txt": "faeae3bdec6f2b0188734dcb7ddd06f60635625718ce30b0a6233370282776c6",
+     "USAGE.md": "53d1469c5f37db1b6f34c2116a74d3e39062e66262838f200249e60199d8c752"
+    },
+    "read": "2026-12-23",
+    "declared": null,
+    "note": "Apache-2.0. LICENSE, NOTICE.txt and USAGE.md read 2026-12-23: the NOTICE asks, as a wish, for a credit line on public deployment or redistribution; USAGE.md is run instructions; nothing limits measuring or publishing. Base: Qwen3.5-9B, draft model z-lab/Qwen3.5-9B-DFlash, both Apache-2.0 (as the NOTICE states).",
+    "history": [
+     {
+      "tag": "apache-2.0",
+      "file": "prism-ml/Ternary-Bonsai-2-9B-gguf/LICENSE",
+      "sha256": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b",
+      "read": "2026-12-18",
+      "declared": null,
+      "note": "the standard apache-2.0 text",
+      "texts": {
+       "LICENSE": "69849221bfb90053de2134ef5e6d540287b4b98062326492f1f96f5da685524b"
+      }
+     }
+    ]
    },
    "thinking": null,
-   "files": [],
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ternary-Bonsai-2-9B",
+     "file": "Ternary-Bonsai-2-9B_int2_gpu.litertlm",
+     "revision": "8f7c53985c9243279b6c4f0f82e0ecc8fd4d1eaf",
+     "sha256": "a586a89d52486dc8ea081d39370d1ecf0d4caf722c269c21d0103d3a4536ba15",
+     "shards": 1,
+     "bytes": 4297097216,
+     "set": null,
+     "answers": {}
+    }
+   ],
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-9B/Ternary-Bonsai-2-9B_int2_gpu.litertlm (body 2, embedding 8, head 4)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -170,7 +261,10 @@
     },
     "w8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-9B/Ternary-Bonsai-2-9B_int2_gpu.litertlm (body 2, embedding 8, head 4)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -181,7 +275,10 @@
     },
     "w4e8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-9B/Ternary-Bonsai-2-9B_int2_gpu.litertlm (body 2, embedding 8, head 4)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -192,7 +289,10 @@
     },
     "w4h8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/Ternary-Bonsai-2-9B/Ternary-Bonsai-2-9B_int2_gpu.litertlm (body 2, embedding 8, head 4)"
+      ]
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -205,7 +305,13 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "82265ccc78ddaac4700286a35e9badcc32376dd9"
+   "base_revision": "82265ccc78ddaac4700286a35e9badcc32376dd9",
+   "litert_repos": [
+    "litert-community/Ternary-Bonsai-2-9B"
+   ],
+   "same_weights": {
+    "prism-ml/Ternary-Bonsai-2-9B-mlx-2bit": "2026-12-23, against Ternary-Bonsai-2-9B-Q2_0.gguf: the 202 tensors at 2 bits, the output head among them, have the same codes and scales in the first 24 rows of each; of 201 others, 105 are equal byte for byte and 96 hold the same rows in another order; the 24 ssm_a are -exp(A_log) of the MLX package"
+   }
   },
   {
    "id": "lfm2.5-230m",

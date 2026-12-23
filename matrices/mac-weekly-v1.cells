@@ -177,6 +177,15 @@ mac mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit short-cha
 mac litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
+# --- Bonsai 2 2B (Q2_0) w4e8: followed from release to release, not ranked between runtimes ---
+# From a Mac with 8 GB, 2.1 GB of files:
+#   litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4.litertlm revision 06a358d11172
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+
 # --- K2 Horizon 7B w8: followed from release to release, not ranked between runtimes ---
 # From a Mac with 16 GB, 18.6 GB of files:
 #   mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm revision a0b16b0380e0
@@ -554,8 +563,7 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   LFM3-VL-2B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   MiniCPM-V-4.7-1B: not chosen for the weekly run yet; give it a place with `week`
 #   Xiaomi-OCR-0: not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   Bonsai 2 9B (Q2_0): the answer check of its LiteRT-LM files has not run yet
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes

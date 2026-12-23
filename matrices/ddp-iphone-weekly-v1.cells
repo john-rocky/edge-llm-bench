@@ -64,6 +64,14 @@ ios litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4 native-benchmark
 ios llama.cpp XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=spark-x2.6-4b
 ios mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=spark-x2.6-4b
 
+# --- Bonsai 2 2B (Q2_0) w4e8: followed from release to release, not ranked between runtimes
+#   llama.cpp: no file with the same bits is in the model list
+#   MLX: no file with the same bits is in the model list
+ios litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 short-chat runs=4 context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+ios litert-lm litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+ios llama.cpp prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+ios mlx-swift prism-ml/Ternary-Bonsai-2-2B-gguf native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ternary-bonsai-2-2b-ggu
+
 # --- Granite 4.2 3B w4e8
 ios litert-lm litert-community/granite-4.2-3b short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
@@ -198,8 +206,7 @@ ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wa
 #   MiniCPM-V-4.7-1B: not chosen for the weekly run yet; give it a place with `week`
 #   Nemotron 3.5 Bolt E4B: its files with the same bits are 4.4 GB; this run takes files of up to 3.4 GB
 #   Xiaomi-OCR-0: not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   Bonsai 2 9B (Q2_0): the answer check of its LiteRT-LM files has not run yet; the smallest is 4.3 GB, over the 3.4 GB of this run
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   K2 Horizon 7B: its files with the same bits are 9.6 GB; this run takes files of up to 3.4 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 3.4 GB

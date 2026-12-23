@@ -550,6 +550,17 @@
    "parameterCountB": 4.11
   },
   {
+   "id": "litert-community/Ternary-Bonsai-2-2B/Ternary-Bonsai-2-2B_int4",
+   "displayName": "Bonsai 2 2B (Q2_0) (w4e8)",
+   "quantization": "body INT4 block 128; embedding INT8 per channel; head INT4 block 128",
+   "hfRepoId": "litert-community/Ternary-Bonsai-2-2B",
+   "hfFilePatterns": [
+    "Ternary-Bonsai-2-2B_int4.litertlm"
+   ],
+   "primaryFile": "Ternary-Bonsai-2-2B_int4.litertlm",
+   "onDiskSizeMB": 2149
+  },
+  {
    "id": "mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8",
    "displayName": "K2 Horizon 7B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",

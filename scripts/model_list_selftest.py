@@ -123,6 +123,7 @@ def add_cases() -> None:
     eq(said(missing, "test/typo"), (1, "nothing written: test/typo: the Hugging Face Hub has no such model, or it is gated (HTTP 401)\n"),
        "add: a mistyped name ends in one sentence")
     eq(said(missing, "test/Toy", "--mlx-repo", "other/Toy-4bit")[1].split(": ")[1], "other/Toy-4bit", "... a mistyped --mlx-repo too, by its own name")
+    eq(said(missing, "test/Toy", "--same-weights", "other/Toy-2bit", "compared")[1].split(": ")[1], "other/Toy-2bit", "... a mistyped package of --same-weights too")
     code, words = said(lambda path: urllib.error.URLError("no route to host"), "test/toy")
     eq((code, "did not answer" in words and "run the command again" in words, words.count("\n")), (1, True, 1), "add: no network is said as that")
 
@@ -131,7 +132,7 @@ def intake_cases() -> None:
     """The Hub replaced by a table. After each healthy step: no listed file names content its path no longer holds, no
     published readable file is missing, and the intake exits well only when nothing is left."""
     hub = {"litert-community/A": {"a.litertlm": "1"}, "mlboydaisuke/B": {"b.litertlm": "2"}}
-    tags = {"litert-community/A": "x/A", "mlboydaisuke/B": "x/B"}
+    tags, kinds = {"litert-community/A": "x/A", "mlboydaisuke/B": "x/B"}, {}
     transient, lasting = {"litert-community/A/a.litertlm"}, set()
     real = mb.hub_pages, ml.add, ml.save, ml.validate
     d = {"models": [], "intake_skip": {}}
@@ -139,11 +140,12 @@ def intake_cases() -> None:
     def pages(path: str):
         if "/tree/" in path:
             return [{"path": p, "lfs": {"oid": o}} for p, o in hub["/".join(path.split("/")[1:3])].items()]
-        return [{"id": r, "sha": "c", "tags": [f"base_model:{tags[r]}"] if tags.get(r) else [], "pipeline_tag": "text-generation",
+        return [{"id": r, "sha": "c", "tags": [f"base_model:{tags[r]}"] if tags.get(r) else [], "pipeline_tag": kinds.get(r, "text-generation"),
                  "siblings": [{"rfilename": p} for p in f]} for r, f in hub.items() if f"author={r.split('/')[0]}&" in path]
 
     def add(d, base, why, name, today, repos, quiet=False, exclude=frozenset()):
-        m = {"base": base, "files": [], "unread": [], "litert_repos": list(repos)}
+        m = {"base": base, "files": [], "unread": [], "litert_repos": list(repos),
+             **{k: v for x in d["models"] if x["base"] == base for k, v in x.items() if k == "same_weights"}}
         for r in repos:
             for p, o in hub.get(r, {}).items():
                 ref = f"{r}/{p}"
@@ -201,6 +203,15 @@ def intake_cases() -> None:
             eq(run()[1:], (False, []), "a published file no model takes leaves work")
             tags["mlboydaisuke/F"] = "x/A"
             eq((run(), run()), ((1, True, []), (0, True, [])), "until a card names its base")
+            hub["litert-community/A2"], tags["litert-community/A2"], kinds["litert-community/A2"] = {"q.litertlm": "11"}, "x/A-mlx-2bit", "image-text-to-text"
+            eq(run()[1:], (True, []), "a card of another package that is no text model's brings nothing in")
+            a = next(x for x in d["models"] if x["base"] == "x/A")
+            eq("litert-community/A2" in a["litert_repos"], False, "... and belongs to no model")
+            a["same_weights"] = {"x/A-mlx-2bit": "compared"}
+            eq((run(), run()), ((1, True, []), (0, True, [])), "a package with the same weights: its LiteRT-LM files belong to the model")
+            a = next(x for x in d["models"] if x["base"] == "x/A")
+            eq(("litert-community/A2" in a["litert_repos"], "11" in {f["sha256"] for f in a["files"]}, [x["base"] for x in d["models"] if "2bit" in x["base"]]),
+               (True, True, []), "... and stay with it at the next intake, and no second model comes in")
         finally:
             mb.hub_pages, ml.add, ml.save, ml.validate = real
             mf.sets_of = sets_of
@@ -1454,6 +1465,13 @@ def main() -> int:
     eq(broken(lambda m: m.update(why=[])), True, "a model with no reason is an error")
     own = "other/" + d["models"][i]["base"].split("/")[1]
     eq(broken(lambda m: m.update(mlx_repos=[own + "-MLX-4bit", own.upper() + "-MLX-4bit"])), True, "one repo in two spellings is refused")
+    for bad, what in ((["x/Y"], "a list"), ({"x/Y": " "}, "a package without how it was seen"), ({"Y": "compared"}, "a name without its account"), ({d["models"][i]["base"]: "compared"}, "the model itself")):
+        eq(broken(lambda m, bad=bad: m.update(same_weights=bad)), True, f"same_weights: {what} is refused")
+    eq(broken(lambda m: m.update(same_weights={"x/Y": "compared"})), False, "same_weights: a package and how it was seen is taken")
+    twins = copy.deepcopy(d)
+    for m, package in zip(twins["models"], ("x/Y", "X/y")):
+        m["same_weights"] = {package: "compared"}
+    eq(sum("and so does" in error for error in ml.validate(twins)), 2, "same_weights: one package under two models is refused, in any letter case")
     for repo, bad in ((own + "-MLX-4bit", False), ("other/Another-Model-MLX-4bit", True), (own + "-MLX-4bit/", True), (own, True),
                       (own + "-MLX-4bit/tree/main", True), (own.split("/")[1] + "-MLX-4bit", True), (d["models"][i]["base"], True),
                       (mf.made_name(d["models"][i]["base"], "mlx-swift", "w4"), True)):
