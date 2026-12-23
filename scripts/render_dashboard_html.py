@@ -43,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
                               rel, rising_mark, same_file)
-from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD  # noqa: E402
+from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside, with_place,  # noqa: E402
                                 run_ended_reason, text_fail_reason, ttft_note, would_pool)
@@ -442,7 +442,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         if engines:
             L.append(f" · engines observed: {esc(', '.join(short_engine(e) for e in engines))}")
         if bw.get("gbps"):
-            L.append(f"<br>Memory-bandwidth ceiling for bw: {bw['gbps']} GB/s ({esc(bw.get('basis'))})")
+            L.append(f"<br>Memory-bandwidth ceiling for bw: {bw['gbps']} GB/s ({esc(bw.get('basis'))})"
+                     + "".join(f". {esc(said.replace('`', '').rstrip('.'))}" for said in bandwidth_beside(ident)))
         elif bw:
             L.append(f"<br>Memory-bandwidth ceiling for bw: n/a ({esc(bw.get('basis'))}) — no vendor figure")
         L.append("</p></div>")

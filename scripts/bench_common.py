@@ -265,13 +265,29 @@ def another_chip(record):
     return bool(ours and device.get("processorCount") and ours != device["processorCount"])
 
 
-def bandwidth_ceiling(device_identifier: str):
+def bandwidth_ceiling(device_identifier: str, arm: str = ""):
     """-> (gbps, basis, source) for a record's device.modelIdentifier, or
-    (None, basis, source) when the registry says nothing citable exists."""
-    d = _load_json(BANDWIDTH_JSON).get("devices", {}).get(device_identifier)
-    if not d:
-        return None, "unregistered", ""
-    return d.get("gbps"), d.get("basis", ""), d.get("source", "")
+    (None, basis, source) when the registry says nothing citable exists.
+    arm: which memory of a device with two (a laptop's graphics card has its
+    own); an arm that such a device's entry does not place has no ceiling."""
+    d = _load_json(BANDWIDTH_JSON).get("devices", {}).get(device_identifier) or {}
+    for memory in (d, d.get("own_memory") or {}):
+        if memory and (not arm or "arms" not in memory or arm in memory["arms"]):
+            return memory.get("gbps"), memory.get("basis", ""), memory.get("source", "")
+    return None, "unregistered", ""
+
+
+def bandwidth_beside(device_identifier: str):
+    """What the tables say beside a device's ceiling, as sentences: what our own
+    program read from the memory, and the ceiling of a second memory."""
+    d = _load_json(BANDWIDTH_JSON).get("devices", {}).get(device_identifier) or {}
+    said, read, own = [], d.get("read_test"), d.get("own_memory")
+    if read:
+        said.append(f"Read by our own program on {read['date']}, best of {read['windows']} windows: {read['gbps']:g} GB/s with "
+                    f"{read['threads']} threads (mean {read['mean_gbps']:g}). `bw` is not counted from it.")
+    if own:
+        said.append(f"The {own['of']} has its own memory, and `bw` of its rows is counted from that: {own['gbps']:g} GB/s ({own['basis']}).")
+    return said
 
 
 def file_is(model_file: str, files) -> bool:
@@ -367,7 +383,7 @@ def bandwidth_utilization(decode_tps, arm: str, model_id: str,
     e = artifact_entry(arm, model_id, platform, model_file, captured,
                        device=device_identifier if arm.startswith("litert-lm") else "",
                        session_file=session_file)
-    gbps, basis, _ = bandwidth_ceiling(device_identifier)
+    gbps, basis, _ = bandwidth_ceiling(device_identifier, arm)
     nbytes = (e.get("streamed_bytes") or e.get("bytes")) if e else None
     if not nbytes or not gbps:
         return None

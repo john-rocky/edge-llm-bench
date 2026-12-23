@@ -2575,6 +2575,38 @@ class WindowsSshWait(unittest.TestCase):
         self.assertIsNotNone(procs[0].poll())
 
 
+class BandwidthRegistry(unittest.TestCase):
+    PC = "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)"
+
+    def test_each_arm_of_a_pc_with_two_memories_is_counted_from_its_own(self):
+        for arm in ("litert-lm-cpu", "litert-lm-gpu-igpu", "litert-lm-npu", "llama.cpp"):
+            self.assertEqual(bench_common.bandwidth_ceiling(self.PC, arm)[:2], (89.6, "derived-from-vendor-spec"), arm)
+        for arm in ("litert-lm-gpu", "llama.cpp-gpu", "llama.cpp-cuda"):
+            self.assertEqual(bench_common.bandwidth_ceiling(self.PC, arm)[:2], (896, "vendor"), arm)
+        self.assertEqual(bench_common.bandwidth_ceiling(self.PC, "another-gpu"), (None, "unregistered", ""))
+        # a device with one memory: whatever the arm
+        self.assertEqual(bench_common.bandwidth_ceiling("Mac16,9", "llama.cpp-cpu")[0], 546)
+
+    def test_every_arm_of_the_windows_matrix_has_its_memory(self):
+        cells = render_dashboard.load_cells(os.path.join(render_dashboard.ROOT, "matrices", "dashboard-windows-v1.cells"))
+        arms = {c["arm"] for c in cells}
+        self.assertIn("litert-lm-gpu-igpu", arms)
+        self.assertEqual([arm for arm in sorted(arms) if not bench_common.bandwidth_ceiling(self.PC, arm)[0]], [])
+
+    def test_the_share_is_of_the_ceiling_and_not_of_what_our_program_read(self):
+        model, file = "unsloth/Qwen3-4B-GGUF", "Qwen3-4B-Q4_K_M.gguf"
+        for arm, gbps in (("llama.cpp", 89.6), ("llama.cpp-cuda", 896)):
+            used = bench_common.bandwidth_utilization(27.0, arm, model, self.PC, "windows", file)
+            self.assertAlmostEqual(used["pct"], 27.0 * used["bytes"] / (gbps * 1e9) * 100)
+
+    def test_what_our_program_read_stands_beside_the_ceiling(self):
+        read, card = bench_common.bandwidth_beside(self.PC)
+        self.assertTrue(read.startswith("Read by our own program on 2026-12-23, best of 15 windows: 80.4 GB/s with 12 threads (mean 79.8)."))
+        self.assertIn("RTX 5080 Laptop GPU has its own memory", card)
+        self.assertEqual(bench_common.bandwidth_beside("Mac16,9"), [])
+        self.assertEqual(bench_common.bandwidth_beside("no such device"), [])
+
+
 class ArtifactRegistry(unittest.TestCase):
     def test_the_mac_studio_dated_entry_requires_its_device_and_file(self):
         model = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"

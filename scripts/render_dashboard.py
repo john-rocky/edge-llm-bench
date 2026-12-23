@@ -72,7 +72,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwidth_ceiling,  # noqa: E402
+from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
                           bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
@@ -866,7 +866,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                  + (f"; engines observed: {', '.join(engines)}" if engines else "") + ".")
         gbps, basis, source = bandwidth_ceiling(ident)
         if gbps:
-            L.append(f"Memory-bandwidth ceiling for `bw`: {gbps:g} GB/s ({basis}) — {source}")
+            L.append(" ".join([f"Memory-bandwidth ceiling for `bw`: {gbps:g} GB/s ({basis}) — {source}", *bandwidth_beside(ident)]))
         else:
             L.append(f"Memory-bandwidth ceiling for `bw`: n/a ({basis}) — {source or 'no entry in devices/memory-bandwidth.json'}")
         L.append("")
