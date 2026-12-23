@@ -145,6 +145,7 @@ class Week:
                   **first_look.alone(claim)}
         self.own_price = bool(s["dollars_per_minute"])
         self.log, self.store, self.run, self.claim, self.lease = log, store, run, claim, lease
+        self.name = run                     # its files in the bucket, page/<name>.*
         self.runs, self.index, self.dry_run = runs, index, dry_run
         self.series = s["name"] if claim["kind"] == "week" else claim["kind"]      # the word in the names of its results folders
         self.made, self.unmade = [], {}     # the files of the page folder and the table that this start wrote; {what it could not: why}
@@ -264,11 +265,14 @@ class Week:
         about += ["--next", self.next_session()] if self.next_session() else []
         self.make("the summary table", ["summary/device-runs.csv"], os.path.join(settings.ROOT, "scripts", "build_summary.py"),
                   "--raw-dir", os.path.join(results, "raw"), "--out-dir", os.path.join(results, "summary"))
+        if self.s["cloud"]:     # what an earlier start of this run left in the bucket stays as it is, and a text names files of its own start
+            self.name = next(n for n in (self.run, *(f"{self.run}-{k}" for k in range(2, 100))) 
+                             if all(self.store.size(f"page/{n}{end}") is None for end in (".html", ".json")))
         if self.make("the page", ["page/index.html"], BENCH, "page", *about):
             link = self.s["page_url"] or (self.page_link() if self.s["cloud"] else "")
         # the newest changes.json is another one after the next run: a command in the text names the file that stays
-        file = (f"gs://{self.store.bucket}/{self.store.at(f'page/{self.run}.json')}" if self.s["cloud"] and not self.s["page_url"] else
-                typed(os.path.join(folders[0], "changes.json")))
+        file = (f"gs://{self.store.bucket}/{self.store.at(f'page/{self.name}.json')}" if self.s["cloud"] and not self.s["page_url"] else
+                typed(os.path.join(folders[0] if folders else os.path.join(results, "page"), "changes.json")))
         told = self.make("the short text", ["page/digest.txt", "page/changes.json"], BENCH, "digest", *about, "--changes", file,
                          *(["--link", link] if link else []), good=(0, CHANGED))
         if told:
@@ -293,7 +297,7 @@ class Week:
                 with open(os.path.join(results, "page", name)) as fh:
                     text = fh.read()
                 with open(os.path.join(folder, name), "w") as fh:       # a folder may be published: without the bucket
-                    text = text.replace(link, f"page/{self.run}.html") if link else text
+                    text = text.replace(link, f"page/{self.name}.html") if link else text
                     fh.write(text.replace(file, typed(os.path.join(folder, "changes.json"))))
         return kind
 
@@ -304,7 +308,7 @@ class Week:
 
     def page_link(self):
         """The page's address for a person with access to the bucket."""
-        return f"https://storage.cloud.google.com/{self.store.bucket}/{self.store.at(f'page/{self.run}.html')}"
+        return f"https://storage.cloud.google.com/{self.store.bucket}/{self.store.at(f'page/{self.name}.html')}"
 
     def into_bucket(self, folders):
         """The folders, and what this start made: the table, the page, the short text with its data. page/<run>.* stays as it is;
@@ -322,7 +326,7 @@ class Week:
             with open(os.path.join(self.s["results"], path), "rb") as fh:
                 data = fh.read()
             folder, end = os.path.dirname(path), os.path.splitext(path)[1]
-            self.store.create(f"{folder}/{self.run}{end}", data, KINDS[end])
+            self.store.create(f"{folder}/{self.name}{end}", data, KINDS[end])
             if folder == "page" and not self.store.replace(path, data, KINDS[end]):
                 old.append(path)
         if old:

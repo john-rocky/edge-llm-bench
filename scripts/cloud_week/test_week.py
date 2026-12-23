@@ -2169,9 +2169,18 @@ class WeekTest(unittest.TestCase):
         self.week()
         self.assertNotIn("bench bisect", self.told(), "not decided yet")
         self.fake.ahead += 7 * DAY
+        # the run made a page and a text at an earlier start, for another device, and one start died between its two files: nothing there is written over
+        earlier = {"edge-llm-bench/week/page/0002.json": b'{"schema": "bench-changes.v1", "cells": []}', "edge-llm-bench/week/page/0002-2.html": b"half a start"}
+        self.fake.objects.update(earlier)
         self.week()
+        self.assertEqual({name: self.fake.objects[name] for name in earlier}, earlier)
+        page = (self.folder / "cloud-week-results" / "page" / "index.html").read_bytes()
+        self.assertEqual(self.fake.objects["edge-llm-bench/week/page/0002-3.html"], page)
+        told = "\n".join(self.lines("told.txt"))
+        self.assertIn("/edge-llm-bench/week/page/0002-3.html", told, "the page of the same start")
+        self.assertIn("page/0002-3.html", sorted((self.folder / "cloud-week-results" / "raw").glob("*/digest.txt"))[-1].read_text())
         slower, command = re.search(r"(?m)^(Slower: LiteRT-LM v0\.22\.0 is .*)\n(Which change in v0\.22\.0 made it slower\? .*)$", self.told()).groups()
-        name, number = re.search(r": \./bench bisect gs://made-up-bucket/(edge-llm-bench/week/page/0002\.json):(\d+) --route ddp:m1q-36 --dry-run$", command).groups()
+        name, number = re.search(r": \./bench bisect gs://made-up-bucket/(edge-llm-bench/week/page/0002-3\.json):(\d+) --route ddp:m1q-36 --dry-run$", command).groups()
         with tempfile.TemporaryDirectory() as scratch:
             path = os.path.join(scratch, "0002.json")
             Path(path).write_bytes(self.fake.objects[name])

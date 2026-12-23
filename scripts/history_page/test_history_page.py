@@ -1748,13 +1748,17 @@ class HistoryPage(unittest.TestCase):
         self.assertTrue(first.startswith("Slower: LiteRT-LM v0.21.0 is 30 % slower in decode than v0.20.0 with Qwen 3 0.6B"), first)
         self.assertEqual(second, self.NEXT.format("gs://a-bucket/page/0001.json:1"))
         file = os.path.join(self.results.path, "page", "changes.json")
-        code, printed = self.run_command("digest", *self.subject)       # the file as it was written, where nothing else is said
+        with unittest.mock.patch.dict("os.environ", CI=""):
+            code, printed = self.run_command("digest", *self.subject)       # the file as it was written, where nothing else is said
         self.assertEqual((code, printed.splitlines()[-1]), (10, self.NEXT.format(f"{file}:1")), "the last line of the command")
         row, _, alert = engine_bisect.listed_fall(file, 1)
         self.assertEqual((alert["good"], alert["bad"], alert["metric"], alert["decided"], "beside=v0.21.0" in row), ("v0.20.0", "v0.21.0", "decode_tps", True, True))
         with unittest.mock.patch.dict("os.environ", CI=""):
             printed = self.run_command("digest", *self.subject, "--print")[1]
         self.assertEqual(printed.count("./bench bisect"), 1, "said once on one screen")
+        with unittest.mock.patch.dict("os.environ", CI="true"):     # a log that may be public names no version, no phone and no bucket
+            for show in ((), ("--print",)):
+                self.assertNotRegex(self.run_command("digest", *self.subject, "--changes", "gs://a-bucket/page/0001.json", *show)[1], r"bisect|v0\.21|bucket|m1q")
 
     def test_the_command_counts_the_falls_as_the_tool_does(self):
         """The largest fall is the third of the file; the ones of other runtimes and the rises have no number."""
@@ -1794,7 +1798,8 @@ class HistoryPage(unittest.TestCase):
         for day, run in (("2026-12-23", "0001"), ("2026-12-24", "0002"), ("2026-12-25", "0003")):
             self.pair_of_a_list(day, run, new=60, arm="litert-lm-cpu")
             text, changes = self.digest()
-            printed = self.run_command("digest", *self.subject)[1]
+            with unittest.mock.patch.dict("os.environ", CI=""):
+                printed = self.run_command("digest", *self.subject)[1]
             with self.subTest(run):
                 if "ot decided yet" in text:
                     self.assertNotIn("bench bisect", text + printed)

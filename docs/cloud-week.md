@@ -200,7 +200,7 @@ No speed in these results uses speculative decoding, where a small helper model 
 
 Under a line that says "Slower" stands a command: it searches for the release, the library or the commit behind the fall ([guide](engine-bisect-guide.md)). As printed, it shows the plan and the price and bills nothing.
 
-The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. A record that comes back damaged is named and does not count; the other records of the phone do.
+The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. Where a run makes its page again at a later start, that one is `page/0001-2.html`, and so on. A record that comes back damaged is named and does not count; the other records of the phone do.
 
 What a run adds is mostly the phones' own logs: `automation/sessions/` in the bucket, and the folders `ddp` and `ddp-raw` of each run on your computer. Nothing reads them after the run has ended, so you can delete them then. `automation/inputs/` holds the models and the engine programs; what is missing there is copied again. Keep all of `edge-llm-bench/week/`: every run reads the records of all runs before it. Old ones count too: the last run of the version before, and repeated runs of one version, which show how much a number moves by itself.
 

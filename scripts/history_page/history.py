@@ -165,7 +165,7 @@ def write_digest(args, data, target, atomic_write):
     count = len(found["cells"])
     print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json ({summary(data)})")
     step = digest.step_line(data, at, still=True)
-    if step and not (args.show and step in text and not os.environ.get("CI")):
+    if step and not os.environ.get("CI") and not (args.show and step in text):
         print(step)
     if args.show:
         print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data, at), end="" if not os.environ.get("CI") else "\n")

@@ -1530,7 +1530,10 @@ def test_command(world, root):
     lines = []
     report.money(small, argparse.Namespace(turns=2), lines.append)
     check("a limit below one session: said at the start", lines[1] == "no session starts: the limit of 1 dollars (--max-dollars) is below that", str(lines))
-    for wrong in ("0", "-3", "nan"):
+    with redirect_stdout(io.StringIO()) as said_:
+        code = eb.main(["--good", "a", "--bad", "b", "--cells", "c", "--row", "1", "--verdict", "text:contains=x", "--route", "ddp:m1q-36", "--max-dollars", "5"])
+    check("a search for a changed answer has no limit in dollars: said, not passed over", code == 2 and "--max-sessions" in said_.getvalue(), said_.getvalue())
+    for wrong in ("0", "-3", "nan", "inf", "1e400"):
         with redirect_stdout(io.StringIO()):
             code, out = run(found, "--max-dollars", wrong, "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
         check(f"--max-dollars {wrong}: refused", code == 2 and "--max-dollars" in out, out[:200])
