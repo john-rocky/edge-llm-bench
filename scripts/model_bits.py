@@ -1268,8 +1268,11 @@ def _coreai_asset(path):
     _require(asset.suffix == ".aimodel" and source.is_file(), "Core AI: missing source asset")
     digest = asset / "main.hash"
     if digest.exists():
+        found = hashlib.sha256()        # hashlib.file_digest is new in Python 3.11
         with source.open("rb") as f:
-            _require(hashlib.file_digest(f, "sha256").digest() == digest.read_bytes(), "Core AI: main.hash mismatch")
+            for block in iter(lambda: f.read(1 << 22), b""):
+                found.update(block)
+        _require(found.digest() == digest.read_bytes(), "Core AI: main.hash mismatch")
     return asset, base
 
 

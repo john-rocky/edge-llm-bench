@@ -48,6 +48,8 @@ windows/engine-pins.json nor BENCH_EXTRA_PINS, or when the files in <root>\\engi
 its records would name no engine.
 """
 
+from __future__ import annotations
+
 import base64
 import datetime
 import functools

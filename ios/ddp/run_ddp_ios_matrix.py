@@ -21,6 +21,8 @@ as `--model-file` to `run_ddp_ios_lm.py`; public Hub entries without a local dir
 by `run_ddp_ios_lm.py` as usual.
 """
 
+from __future__ import annotations
+
 import argparse
 import concurrent.futures
 import dataclasses

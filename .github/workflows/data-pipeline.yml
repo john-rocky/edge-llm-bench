@@ -427,6 +427,21 @@ jobs:
         run: python ios/ddp/test_published_app.py
       # end of the tests
 
+  python39-selftest:
+    name: bench on Python 3.9, the oldest one it runs on
+    runs-on: ubuntu-24.04        # GitHub has no Python 3.9 for a newer Ubuntu
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.9"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: ./bench on Python 3.9, the one macOS brings (the tracked files read for what 3.9 does not have; every command started, nothing measured)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_python39.py
+      # end of the tests
+
   macos-selftest:
     name: tests that need macOS
     runs-on: macos-15

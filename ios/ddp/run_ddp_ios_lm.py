@@ -45,6 +45,8 @@ ended; 4 the job did not pass (whatever records came back are written); 5 the jo
 record or no yardstick.done came back (also when the download failed); 130 interrupted, with the
 session named so it can be cancelled.
 """
+from __future__ import annotations
+
 import argparse
 import contextlib
 import datetime

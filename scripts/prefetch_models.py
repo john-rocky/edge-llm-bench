@@ -8,6 +8,8 @@ both completeness and the disk guard. No model bytes are fetched until the
 whole sitting's downloads and estimated runtime caches fit with 50 GB to spare
 (BENCH_PREFETCH_MIN_FREE, in bytes, sets another reserve for a host).
 """
+from __future__ import annotations
+
 import argparse
 from dataclasses import dataclass
 from fnmatch import fnmatchcase

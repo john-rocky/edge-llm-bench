@@ -24,6 +24,8 @@ Another harness (e.g. a remote Windows RTX lab executor) registers its transport
   sys.exit(run_windows_matrix.main(["--executor", "lab", ...]))
 """
 
+from __future__ import annotations
+
 import argparse
 import dataclasses
 import datetime

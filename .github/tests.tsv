@@ -95,6 +95,7 @@ apple-driver-selftest	20	python scripts/weekly_mac/selftest.py	the Mac's weekly 
 apple-driver-selftest	60	python scripts/cloud_week/test_this_mac.py	the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
 apple-driver-selftest	2	python ios/ddp/test_published_app.py	the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
 
+python39-selftest	60	python scripts/test_python39.py	./bench on Python 3.9, the one macOS brings (the tracked files read for what 3.9 does not have; every command started, nothing measured)
 macos-selftest	3	python scripts/test_ortgenai_mac.py	ONNX Runtime GenAI on the Mac: the staged copy of a model folder and the overlay (no engine)
 macos-selftest	4	bash scripts/test_engine_clock.sh	the first token of a later pass on one engine is not charged for the passes before it (Swift compiler; no engine)
 macos-selftest	10	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"	how MLX cuts a prompt into chunks (Swift compiler; no tensors, no model)
