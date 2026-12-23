@@ -150,6 +150,52 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama(), iphone()):
             self.planted(made, "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond="97,90"))
 
+    def test_a_speed_the_runs_own_clock_does_not_allow(self):
+        """The runner's clock runs from the prompt to the last token: a tenth is more than it strays, a second is far too much."""
+        self.planted(iphone(), "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond=121.0, totalGenerationTimeSeconds=2.2))
+        self.planted(iphone(), "speed-time", lambda r: r["metrics"].update(totalGenerationTimeSeconds=2.3))
+
+    def test_the_label_of_a_file_known_by_its_name_only(self):
+        asked = 0
+        for runtime, model, right, wrong in (
+                ("mlx-swift", {"id": "mlx-community/Qwen3-0.6B-4bit"}, "Q4", "Q8"),
+                ("litert-lm", {"id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "primaryFile": iphone()[0]["model"]["primaryFile"]}, "INT4", "INT8")):
+            def say(label):
+                return truth.file_label(truth.Run("r.json", {"runtime": runtime, "model": {**model, "quantization": label}}))
+            if say(right) is None: continue     # no list knows this file's bits
+            asked += 1
+            self.assertEqual(say(right), "")
+            self.assertIn("most weights of the file have 4 bits", say(wrong))
+        self.assertGreater(asked, 0)
+        self.assertIsNone(truth.file_label(truth.Run("r.json", {"runtime": "x", "model": {"id": "nobody/knows", "quantization": "Q4"}})))
+
+    def test_memory_in_another_unit(self):
+        record, log = iphone()
+        record["device"]["physicalMemoryMB"] = 11700
+        record["metrics"]["memoryMedianMB"] = 1450.0
+        self.planted((record, log), "memory-size", lambda r: r["metrics"].update(memoryMedianMB=1450.0 * 1024))
+
+    def test_two_clocks_of_one_cell(self):
+        def cell(runtime, own=(4600.0, 110.0), clock=(4500.0, 109.0), tokens=1355, **over):
+            out = []
+            for i in range(4):
+                r = iphone()[0]
+                r.update({"runtime": runtime, "timestamp": f"2026-12-18T03:0{i}:00Z", **over})
+                r["metrics"].update(coldRun=i == 0, promptTokenCount=tokens, **dict(zip(("promptTokensPerSecond", "decodeTokensPerSecond"), own)),
+                                    **dict(zip(("promptTokensPerSecondWallClock", "decodeTokensPerSecondWallClock"), clock)))
+                out.append(truth.Run("r.json", r))
+            return out
+        for runtime in ("litert-lm", "llama.cpp", "mlx-swift", "core-ai", "onnxruntime-genai-cpu"):
+            self.assertEqual(truth.two_clocks(cell(runtime)), [], runtime)
+            self.assertIn("reply speed 220 by the engine's clock, 109 by the runner's", truth.two_clocks(cell(runtime, own=(4600.0, 220.0)))[0])
+            self.assertIn("prompt speed 6700 by the engine's clock", truth.two_clocks(cell(runtime, own=(6700.0, 110.0)))[0])
+        self.assertEqual(truth.two_clocks(cell("litert-lm", own=(6700.0, 110.0), tokens=19)), [])       # 19 tokens give no steady prompt speed
+        one = cell("litert-lm")
+        one[2].metrics["decodeTokensPerSecond"] = 200.0       # one pass of three is the median's to leave out
+        self.assertEqual(truth.two_clocks(one), [])
+        # llama.cpp's prompt clock before the app was repaired is marked, and that speed is in no number
+        self.assertEqual(truth.two_clocks(cell("llama.cpp", own=(6700.0, 110.0), timestamp="2026-11-18T03:00:00Z")), [])
+
     def test_a_cut_prompt(self):
         """A third of the prompt at 1.6 times the speed: the launch is over 14 seconds sooner."""
         def cut(r):

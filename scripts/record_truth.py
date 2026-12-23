@@ -20,9 +20,11 @@ import functools
 import json
 import os
 import re
+import statistics
 
 import build_summary
 import parsers
+import run_flags
 from bench_common import bandwidth_utilization
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +42,8 @@ SAME_SPEED = 0.01           # a record's speed against the one its log prints
 FIRST_TOKEN = (0.5, 2.0)    # the first token's time over the prompt's tokens / its speed, from LONG_PROMPT tokens on (a cold pass: up to 1.82)
 LONG_PROMPT = 128
 CLOCK_SLACK = (1.02, 1.0)   # the launch's own clock: 2 % and one second
+RUN_SLACK = (1.05, 0.0)     # the Mac and iPhone runners' clock starts with the prompt and stops with the last token (up to 1.007)
+TWO_CLOCKS = (0.8, 1.25)    # the engine's speed over the runner's own for one cell, median of the later passes (0.90 to 1.17)
 GPU_SHARE = 0.9             # of a GPU row's graph nodes, how many the GPU has to hold
 LETTERS_A_TOKEN = 2.0       # a reply of N tokens in Latin letters has at least twice as many letters; in other scripts 0.5
 MEMORY_CEILING = 100.0      # % of the memory's bandwidth that reading the weights once a token may take
@@ -146,13 +150,14 @@ def file_name(run):
 
 def file_label(run):
     """The bits in the row's label are the bits most of the file's body has (Q4_K_M: 4, with some layers wider)."""
-    known = known_files().get(run.model.get("sha256") or "")
+    # a Mac or iPhone record without a sha256: what every file the lists know under its name has
+    shas = [run.model["sha256"]] if run.model.get("sha256") else files_by_name().get(run.file, ())
     label = re.match(r"(?:INT|Q|IQ)(\d)(?!\d)", str(run.model.get("quantization") or ""))
-    widths = ((known or {}).get("bits") or {}).get("groups", {}).get("body", {}).get("widths")
-    if not (label and widths): return None
-    width = max(widths, key=widths.get)
-    return "" if label.group(1) == width else (f"the label says {run.model['quantization'][:40]!r}, "
-                                               f"most weights of the file have {width} bits")
+    widths = [((known_files().get(sha) or {}).get("bits") or {}).get("groups", {}).get("body", {}).get("widths") for sha in shas]
+    width = {max(w, key=w.get) for w in widths if w}
+    if not label or len(width) != 1 or not all(widths): return None
+    return "" if label.group(1) in width else (f"the label says {run.model['quantization'][:40]!r}, "
+                                               f"most weights of the file have {min(width)} bits")
 
 
 # ---------------------------------------------------------------- the engine
@@ -255,14 +260,16 @@ def speed_time(run):
     if any(v is not None and v <= 0 for v in (prompt, reply)): return f"a speed of {min(v for v in (prompt, reply) if v is not None):g} tokens a second"
     asked = False
     first = run.number("firstTokenLatencyMS")
-    if first is not None and prompt and tokens and tokens >= LONG_PROMPT:
+    # an endurance run counts the prompts of all its turns together
+    if first is not None and prompt and tokens and tokens >= LONG_PROMPT and not str(run.record.get("task")).startswith("endurance"):
         asked, need = True, tokens / prompt * 1000
         if not FIRST_TOKEN[0] <= first / need <= FIRST_TOKEN[1]:
             return f"the first token after {first:g} ms, but {tokens:g} prompt tokens at {prompt:g} a second take {need:.0f} ms"
-    wall = run.number("elapsedSeconds", "launchWallSeconds", "wallSeconds", "totalGenerationTimeSeconds")
+    wall, slack = run.number("elapsedSeconds", "launchWallSeconds", "wallSeconds"), CLOCK_SLACK
+    if wall is None: wall, slack = run.number("totalGenerationTimeSeconds"), RUN_SLACK
     if wall and reply and made:
         asked, need = True, made / reply + (tokens / prompt if tokens and prompt else 0)
-        if need > wall * CLOCK_SLACK[0] + CLOCK_SLACK[1]:
+        if need > wall * slack[0] + slack[1]:
             return f"{made:g} tokens at {reply:g} a second and the prompt take {need:.1f} s, but the whole run took {wall:.1f} s"
     used = bandwidth_utilization(reply, run.runtime, run.model.get("id") or "", (run.record.get("device") or {}).get("modelIdentifier") or "",
                                  run.platform, str(run.model.get("file") or ""), str(run.record.get("timestamp") or "")[:10]) if reply else None
@@ -271,6 +278,15 @@ def speed_time(run):
         if used["pct"] > MEMORY_CEILING:
             return f"{reply:g} tokens a second would read {used['pct'] / 100:.1f} times what this device's memory can deliver"
     return "" if asked else None
+
+
+def memory_size(run):
+    """No run holds more memory than its device has (the most any stored run held: 51 %)."""
+    has = (run.record.get("device") or {}).get("physicalMemoryMB")
+    held = [(v, k) for k, v in run.metrics.items() if k.startswith("memory") and k.endswith("MB") and run.number(k) is not None]
+    if not (has and held): return None
+    most, name = max(held)
+    return "" if most <= has else f"{name} is {most:g} MB, the device has {has:g} MB"
 
 
 def prompt_whole(run):
@@ -312,8 +328,22 @@ def _tool(run):
 
 QUESTIONS = (("file-unknown", file_known), ("file-name", file_name), ("file-label", file_label),
              ("engine-file", engine_file), ("engine-log", engine_log), ("engine-place", engine_place),
-             ("speed-log", speed_log), ("speed-time", speed_time), ("prompt-cut", prompt_whole), ("reply-cut", reply_whole))
-RULES = tuple(name for name, _ in QUESTIONS) + ("changed-midway",)
+             ("speed-log", speed_log), ("speed-time", speed_time), ("memory-size", memory_size), ("prompt-cut", prompt_whole), ("reply-cut", reply_whole))
+RULES = tuple(name for name, _ in QUESTIONS) + ("two-clocks", "changed-midway")
+
+
+def two_clocks(runs):
+    """The engine's clock and the runner's own give one cell the same speeds -> [words]. Read over the later passes together:
+    a single pass strays further."""
+    out = []
+    for what, name, least in (("prompt", "promptTokensPerSecond", LONG_PROMPT), ("reply", "decodeTokensPerSecond", 0)):
+        both = [(own, clock) for r in runs if r.metrics.get("coldRun") is False and (r.number("promptTokenCount") or 0) >= least
+                and (own := r.number(name)) and (clock := r.number(name + "WallClock"))
+                and not (what == "prompt" and run_flags.PROMPT_CLOCK_EARLY in run_flags.flags_of(r.record))]
+        if both and not TWO_CLOCKS[0] <= (ratio := statistics.median(a / b for a, b in both)) <= TWO_CLOCKS[1]:
+            own, clock = (statistics.median(x) for x in zip(*both))
+            out.append(f"{what} speed {own:g} by the engine's clock, {clock:g} by the runner's ({ratio:.2f} times)")
+    return out
 
 
 def changed_midway(runs):
@@ -347,4 +377,5 @@ def doubts(cells):
                 elif said: words[said] += 1
             for text, n in list(words.items())[:1]:
                 found.append((rule, f"{cell}: {sum(words.values())} of {len(runs)} runs: {text}"))
+        found += [("two-clocks", f"{cell}: {text}") for text in two_clocks(runs)]
     return found + [("changed-midway", text) for text in changed_midway([r for runs in cells.values() for r in runs])], unasked
