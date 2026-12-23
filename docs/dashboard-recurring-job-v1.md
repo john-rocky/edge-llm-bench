@@ -2019,8 +2019,9 @@ On the Pixel 11 Pro the first night holds `t` and `native-qwen06`, the second th
 `native-qwen4b` and, as far as there is room, `qwen4b-1k` and `qwen4b-chat`. These two are the text list `b1` (Qwen3 4B, LiteRT-LM
 on the CPU and the GPU, and llama.cpp) cut by task: whole it takes 2.3 hours, and it had not run on this phone since 2026-11-23.
 
-The Pixel 8a's week has no `b1` and `b2` since 2026-12-24: all their rows are too large for it (`exclude-on=`), so each of them
-measured the anchor row alone.
+A list whose files are all above the largest one a phone loads (`exclude-on=`) is not in that phone's week since 2026-12-24: it
+would measure the anchor row alone. On the Pixel 8a these are `b1`, `b2`, `native-e2b` and `tracked5`, on the Pixel 11 Pro `b2` and
+`native-b2`, on the S26 `npu1k-gemmae4b`. `_left_out_doc` in `schedule.json` names them.
 
 Not every list of the week fits into these nights: the S26 leaves `t`, `b1`, `b2`, `npu`, the tracked table and ExecuTorch to
 the hours by day or to the next week. A run that the last night of a week does not start is said as "not this week" in its ledger line, any other as "left for a later firing this week" (`later_words`).

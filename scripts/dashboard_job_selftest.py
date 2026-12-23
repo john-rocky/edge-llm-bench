@@ -3261,7 +3261,8 @@ def parts_cases(tmp, dj):
         tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
         expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"],
                     "ios": ["t", "b1", "b2", "a"]}[platform]
-        expected = ["t", "a"] if key == "pixel8a" else expected       # it runs no row of b1 and b2
+        # the Pixel 8a runs no row of b1 and b2, the Pixel 11 Pro none of b2
+        expected = {"pixel8a": ["t", "a"], "pixel11pro": ["t", "a", "b1"]}.get(key, expected)
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
@@ -3276,13 +3277,22 @@ def parts_cases(tmp, dj):
     # the Android protocol list (less what the phone's exclude-on= drops); the tracked parts
     # take the task for the models of list a, Gemma 4 E2B apart, at the same bits on every runtime
     protocol = payload_rows("matrices/dashboard-protocol1024-v1-android.cells")
-    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["e2b", "t"]), ("pixel11pro", ["e2b", "t", "b1", "b2"])):
+    # a list that has no row for a phone but the anchor would measure that alone
+    nights = real["for_now"]["devices"]
+    empty = [f"{key} {e['cells']}" for key in ("s26", "pixel8a", "pixel11pro")
+             for e in (*real["devices"][key]["split"], *real["devices"][key]["extra_cells"],
+                       *(e for e in nights[key]["first"] if isinstance(e, dict)))
+             if not any(c["platform"] == "android" and not c["exclude"] and "anchor" not in c["opts"] and key not in c["exclude_on"]
+                        for c in dj.load_cells(os.path.join(dj.ROOT, e["cells"])))]
+    ok(not empty, f"every list of a phone's week, and of its change for some days, has a row that the phone runs ({empty})")
+    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["t"]), ("pixel11pro", ["e2b", "t", "b1"])):
         extra = [e["cells"] for e in real["devices"][key]["extra_cells"]]
         lists, parts = extra[:len(tags)], [f for f in extra if "-tracked-v1-android-" in f]
         rows = [r for f in lists for r in payload_rows(f)]
         have = {(r[1], r[2], r[4] if r[4].startswith("backend=") else "", file_of(r)) for r in rows}
         want = {(r[1], r[2], r[4] if r[4].startswith("backend=") else "", file_of(r)) for r in protocol
-                if not any(w.startswith(f"exclude-on={key}:") for w in r)}
+                if not any(key in group.partition(":")[0].split(",") for w in r if w.startswith("exclude-on=")
+                           for group in w[len("exclude-on="):].split(";"))}
         model = lambda ref, f: next(m for m in ("Qwen3-0.6B", "Qwen3-1.7B", "Qwen3.5-0.8B", "LFM3-1.7B", "Qwen3-4B",  # noqa: E731
                                                 "gemma-4-E2B", "gemma-4-E4B") if m in ref + (f or ""))
         took = collections.Counter((r[1], model(r[2], file_of(r)), r[4] if r[4].startswith("backend=") else "")
@@ -8638,8 +8648,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
             ("pixel11pro", 232.6, (), None, None),
             # less room than its measured footprints ask for, enough for its files (min_free_gb of part a: 18)
             ("s26", 75.0, (), None, None),
-            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30, no room for part a: its hours go to the next one
-            ("pixel8a", 21.5, ("a",), None, None), ("pixel8a", 21.8, ("a",), None, None),
+            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30: room for part a too, since it has no file of Gemma 4 E2B
+            ("pixel8a", 21.5, (), None, None), ("pixel8a", 21.8, (), None, None),
             ("pixel8a", 25.3, (), red, None), ("s26", 86.2, (), red, None),
             ("pixel8a", 25.3, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 232.6, (), None, 2)]
     alone, beside = str(pinned_tree(tmp, "week-pinned")), released_tree(tmp, "week-released")

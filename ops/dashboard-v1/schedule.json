@@ -474,10 +474,9 @@
         },
         {
           "cells": "matrices/dashboard-native-v1-android-b2.cells",
-          "env": {"GATE_RETRY": "0"},
           "tag": "native-b2",
           "min_free_gb": 13,
-          "expected_hours": 1.6,
+          "expected_hours": 0.7,
           "timeout_hours": 4,
           "every_week": true,
           "_doc": "Gemma 4 E4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b2). expected_hours 1.6: its rows' seconds on record with the runner's rests, 1.34 h (scripts/testdata/native-row-seconds.json), and a fifth for the waits; the anchor phase is apart. Not yet measured as one run: the job takes this figure as the run's length until a log has one. min_free_gb 13: the files of the text half b2."
@@ -486,7 +485,7 @@
           "cells": "matrices/dashboard-executorch-v1-android.cells",
           "tag": "executorch",
           "min_free_gb": 16,
-          "expected_hours": 2.4,
+          "expected_hours": 1.75,
           "timeout_hours": 5,
           "_doc": "ExecuTorch v1.5.1 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the forced-prefill ones (since 2026-12-23). The runners are the ones of the public release android-executorch-v1.5.1 (the three binaries hash the same as android/bin/executorch-v1.5.1/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first weekly run. The job looks for the exports where the runner does (ET_MODEL_DIR; since 2026-12-23, docs/dashboard-recurring-job-v1.md section 13) for their size, for the free-space check and for the evening step. Limits: a run of extra files only does not delete the halves' models to make room, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
         },
@@ -598,14 +597,6 @@
           "expected_hours": 1.5,
           "timeout_hours": 3,
           "_doc": "Qwen3 4B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23), the last runs of the week. It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 300 s of cooldown before each launch; expected_hours 1.5: from the pass times on record with one warm-up and one counted pass a launch 1.2 h (1.22 h with five counted passes), times 1.25; not measured as one run."
-        },
-        {
-          "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-gemmae4b.cells",
-          "tag": "npu1k-gemmae4b",
-          "min_free_gb": 5.5,
-          "expected_hours": 1.5,
-          "timeout_hours": 3,
-          "_doc": "Gemma 4 E4B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23), the last runs of the week. It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 300 s of cooldown before each launch; expected_hours 1.5: the Qwen3 4B list's figure, as no NPU run of this model is on record."
         }
       ],
       "monthly": [
@@ -635,6 +626,7 @@
         }
       ],
       "_monthly_doc": "Since 2026-12-23: long inputs (4K and 8K) of two same-bits models on LiteRT-LM and llama.cpp, GPU and CPU, once a month in hours the week leaves free, one file per sitting. No run of this job reads the key yet: python3 scripts/long_inputs.py prints what is due with its command. The model files are the tracked list's own. expected_hours are estimates (no run has used the files yet), with llama-bench's repetitions cut to the counted ones; with its five they are 1.8, 2.2, 2.1 and 2.9.",
+      "_left_out_doc": "Not in this week since 2026-12-24: the list npu1k-gemmae4b. All its rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so it would measure the anchor row alone",
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the Snapdragon build of the pinned llama.cpp release in /data/local/tmp/llmbench/engines/<engine-build> on the phone",
       "expected_hours": 16.7,
       "_beside_doc": "13.5 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 30.6 min (2026-12-20), a 65.9 (2026-12-14), b1 51.9 (2026-12-14), b2 41.7 (2026-12-20) = 3.17 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
@@ -668,16 +660,6 @@
       ],
       "extra_cells": [
         {
-          "cells": "matrices/dashboard-native-v1-android-e2b.cells",
-          "env": {"GATE_RETRY": "0"},
-          "tag": "native-e2b",
-          "min_free_gb": 7.6,
-          "expected_hours": 1.6,
-          "timeout_hours": 3,
-          "every_week": true,
-          "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours 1.6: its launches counted on this phone take 1.43 h. min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
-        },
-        {
           "cells": "matrices/dashboard-native-v1-android-t.cells",
           "env": {"GATE_RETRY": "0"},
           "tag": "native-t",
@@ -691,7 +673,7 @@
           "cells": "matrices/dashboard-executorch-v1-android.cells",
           "tag": "executorch",
           "min_free_gb": 6.5,
-          "expected_hours": 1.6,
+          "expected_hours": 0.65,
           "timeout_hours": 3,
           "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23); the 4B class is excluded on this phone (exclude-on=), so three models. The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the .pte files of 0.6B, 1.7B and E2B (5.6 GB) with their tokenizers. expected_hours from the driver's launch estimates for those six rows, not measured on this phone."
         },
@@ -728,13 +710,6 @@
           "_doc": "the same-bits table of models/tracked-models.json, part 4 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23: the whole table is longer than a night). expected_hours: its launches at their lengths in this phone's logs; a launch with none at the phone's typical one, plus its cooldown over 120 s, and a llama-bench row at two launches a run. A log's own length takes its place."
         },
         {
-          "cells": "matrices/dashboard-tracked-v1-android-5.cells",
-          "tag": "tracked5",
-          "expected_hours": 0.9,
-          "timeout_hours": 2,
-          "_doc": "the same-bits table of models/tracked-models.json, part 5 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23: the whole table is longer than a night). expected_hours: its launches at their lengths in this phone's logs; a launch with none at the phone's typical one, plus its cooldown over 120 s, and a llama-bench row at two launches a run. A log's own length takes its place."
-        },
-        {
           "cells": "matrices/dashboard-tracked-v1-android-6.cells",
           "env": {"GATE_RETRY": "0"},
           "tag": "tracked6",
@@ -743,6 +718,7 @@
           "_doc": "the same-bits table of models/tracked-models.json, part 6 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23: the whole table is longer than a night). expected_hours: its launches at their lengths in this phone's logs; a launch with none at the phone's typical one, plus its cooldown over 120 s, and a llama-bench row at two launches a run. A log's own length takes its place."
         }
       ],
+      "_left_out_doc": "Not in this week since 2026-12-24: the halves b1 and b2, the lists native-e2b and tracked5. All their rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); storage-limited, so the set runs as two sessions (t and a; b1 and b2 hold no row for this phone) with pushed models rotated out between them",
       "expected_hours": 16.8,
       "_beside_doc": "14.3 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 47.6 min (estimate, see its split), a 102.6 (2026-12-15); b1 and b2 twin only 4B-class lines this phone skips (exclude-on) = 2.5 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
@@ -778,21 +754,14 @@
           "min_free_gb": 10,
           "expected_hours": 2.25,
           "_doc": "expected_hours: the last run on record took 8,080 s. No log the job looks at has it any more, and counted by launches it was 1.0 h."
-        },
-        {
-          "cells": "matrices/dashboard-text-v1-android-b2.cells",
-          "min_free_gb": 13,
-          "expected_hours": 2.35,
-          "_doc": "expected_hours: the last run on record took 8,459 s. No log the job looks at has it any more, and counted by launches it was 1.0 h."
         }
       ],
       "extra_cells": [
         {
           "cells": "matrices/dashboard-native-v1-android-e2b.cells",
-          "env": {"GATE_RETRY": "0"},
           "tag": "native-e2b",
           "min_free_gb": 9,
-          "expected_hours": 1.4,
+          "expected_hours": 0.7,
           "timeout_hours": 3,
           "every_week": true,
           "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours 1.4: the E2B share of -native-a's estimate. min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
@@ -818,19 +787,10 @@
           "_doc": "Qwen3 4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b1). expected_hours 1.9: from the pass times on record with one warm-up and one counted pass a llama-bench launch, the cooldown before every launch included, 1.48 h (1.83 h with the five counted passes of before 2026-12-23), times 1.25 for the waits; the anchor phase is apart. Not yet measured as one run: the job takes this figure as the run's length until a log has one. min_free_gb 10: the files of the text half b1."
         },
         {
-          "cells": "matrices/dashboard-native-v1-android-b2.cells",
-          "tag": "native-b2",
-          "min_free_gb": 13,
-          "expected_hours": 0.8,
-          "timeout_hours": 4,
-          "every_week": true,
-          "_doc": "Gemma 4 E4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b2). expected_hours 0.8: its two LiteRT-LM rows, 0.63 h from the pass times on record with the cooldown before every launch, times 1.25 for the waits; the anchor phase is apart. Its llama.cpp row is not in this phone's week: 0.4 to 1.2 tokens a second after a 1,024-token input (exclude-on= in the list). Not yet measured as one run: the job takes this figure as the run's length until a log has one. min_free_gb 13: the files of the text half b2."
-        },
-        {
           "cells": "matrices/dashboard-executorch-v1-android.cells",
           "tag": "executorch",
           "min_free_gb": 16,
-          "expected_hours": 2.4,
+          "expected_hours": 1.25,
           "timeout_hours": 5,
           "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23). The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the five .pte files, 14.0 GB with their tokenizers, rounded up. timeout_hours as on the S26 (about 143 min for the ten rows, 252 with one gate re-run each)."
         },
@@ -889,7 +849,8 @@
           "_doc": "the same-bits table of models/tracked-models.json, part 6 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23: the whole table is longer than a night). expected_hours: its launches at their lengths in this phone's logs; a launch with none at the phone's typical one, plus its cooldown over 120 s, and a llama-bench row at two launches a run. A log's own length takes its place."
         }
       ],
-      "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a, b1, b2 under release_by 08:00 (459.1 GB free on /data at registration as the job reads it, 2026-10-27, 458.3 GB at that day's sitting: far above every half's floor, so no copy is rotated out); every launch under taskset 7c (chosen on llama.cpp's anchor row, devices/pixel-11-pro.md)",
+      "_left_out_doc": "Not in this week since 2026-12-24: the half b2 and the list native-b2. All their rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
+      "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a, b1 under release_by 08:00 (459.1 GB free on /data at registration as the job reads it, 2026-10-27, 458.3 GB at that day's sitting: far above every half's floor, so no copy is rotated out); every launch under taskset 7c (chosen on llama.cpp's anchor row, devices/pixel-11-pro.md)",
       "expected_hours": 16.6,
       "_beside_doc": "13.4 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 33.3 min (estimate, see its split), a 71.7 (2026-12-10), b1 39.4 (2026-11-24), b2 47.8 (2026-11-29) = 3.2 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
       "timeout_hours": 26.7,
