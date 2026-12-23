@@ -215,6 +215,11 @@ BANDWIDTH_JSON = _os.path.join(_ROOT, "devices", "memory-bandwidth.json")
 ARTIFACT_BYTES_JSON = _os.path.join(_ROOT, "models", "artifact-bytes.json")
 
 
+def plain_arm(arm):
+    """Return the engine and processor without the helper model setting."""
+    return _re.sub(r"-drafter-(on|off)(?= |$)", "", arm or "")
+
+
 def left_out_records(root, *under):
     """The committed files of results/raw, or of the folders and files `under`, that this clone keeps off the disk, as repo
     paths. The small clone of the README and of docs/cloud-week.md is a sparse checkout without results/raw, that of

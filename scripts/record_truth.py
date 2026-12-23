@@ -27,7 +27,7 @@ import build_summary
 import parsers
 import prompt_clock
 import run_flags
-from bench_common import bandwidth_utilization
+from bench_common import bandwidth_utilization, plain_arm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHA = re.compile(r"[0-9a-f]{64}")
@@ -204,7 +204,8 @@ def engine_log(run):
 
 def engine_place(run):
     """The engine worked on the processor the row names."""
-    gpu, cpu = run.runtime.endswith("-gpu"), "-cpu" in run.runtime or run.runtime == "llama.cpp" and run.platform == "android"
+    arm = plain_arm(run.runtime)
+    gpu, cpu = arm.endswith("-gpu"), "-cpu" in arm or arm == "llama.cpp" and run.platform == "android"
     if not (gpu or cpu): return None
     lines = run.conditions.get("backendRegistered")
     lines = "\n".join(map(str, lines)) if isinstance(lines, list) else ""
