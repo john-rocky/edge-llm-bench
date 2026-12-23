@@ -1373,6 +1373,87 @@ def move_cases(tmp):
        f"both readings went in and the post was killed after its commit: the next one closes it (exit {code}, {[e['status'] for e in b.held()]}, {b.numbers(A)})")
 
 
+def stopped_cases(tmp):
+    print("--- the post: a commit that the pre-push hook stops goes off the branch again, and its rows wait as they did before")
+    b = Bench(tmp, "stopped")
+    b.post(sitting(b.top, "2026-11-01"))
+    w2 = sitting(b.top, "2026-11-08", {A: 60.0})
+    b.post(w2)
+    waits, h2, name = b.held(), b.head(), b.named(w2[1])
+    ruled, hook = os.path.join(tmp, "stopped.words"), os.path.join(b.top, ".git", "hooks", "pre-push")
+    # `pass`: how often it lets everything through first: once = it is asked before the commit and stops only the push
+    write(hook, f"#!/bin/sh\nn=$(cat {ruled}.pass)\n[ $n -gt 0 ] && {{ echo $((n - 1)) > {ruled}.pass; exit 0; }}\nwhile read -r l new r old; do\n"
+          f"  git diff $old $new -- results/raw | grep '^+' | grep -qf {ruled} && {{ echo 'stopped: one line'; exit 1; }}\ndone\nexit 0\n")
+    os.chmod(hook, 0o755)
+
+    def night(day, speeds, word="", passes=0, **kw):
+        write(ruled + ".pass", f"{passes}\n")
+        w = sitting(b.top, day, speeds, **kw)
+        write(os.path.join(b.top, w[1], "notes.txt"), word + "\n")
+        code, out = b.post(w)
+        return w, code, b.ledger()[-1]["note"]
+
+    def there(*sittings):
+        """Which of these sittings origin's main holds."""
+        held_ = b.tree(remote_main(b.remote))
+        return [f"{w[1]}/SESSION.json" in held_ for w in sittings]
+    text = lambda w: open(os.path.join(b.top, w[1], held.WITHHELD)).read() if os.path.exists(os.path.join(b.top, w[1], held.WITHHELD)) else None  # noqa: E731
+    names = lambda t: [ln for ln in (t or "").splitlines() if not ln.startswith("#")]  # noqa: E731
+    write(ruled, "red\n")
+    w0, code, note = night("2026-11-14", {A: 62.0}, "red", passes=1)
+    ok(code == 1 and b.head() == h2 and b.held() == waits and os.path.exists(os.path.join(b.top, w0[1], "REVIEW.md")),
+       f"a sitting without a bad row of its own is stopped at the push: the older row waits on, its REVIEW.md stays (exit {code})")
+    w3, code, note = night("2026-11-15", {A: 62.0, B: 60.0}, "red", passes=1)
+    ok(code == 1 and b.head() == h2 and "is off main again" in note and "in now, held before" not in note and "held back" not in note,
+       f"stopped at the push: off main again, and the ledger names no row as in or back (exit {code}; {note[-150:]})")
+    ok(b.held() == waits and names(text(w2)) == name and text(w3) is None and os.path.exists(os.path.join(b.top, w3[1], "REVIEW.md")),
+       f"the older sitting's row waits as before, the stopped sitting names none of its own ({[(e['group'][1], e['status']) for e in b.held()]}, {names(text(w2))}, {names(text(w3))})")
+    w4, code, note = night("2026-11-22", {A: 61.0})
+    ok(code == 0 and there(w3, w4) == [False, True] and b.numbers(A) == [("2026-11-01", 100.0), ("2026-11-08", 60.0), ("2026-11-22", 61.0)]
+       and [e["status"] for e in b.held()] == ["out"] and not any("11-15" in f for f in b.tree()),
+       f"the next sitting settles it, and no file of the stopped one goes along (exit {code}; {b.numbers(A)}; {[e['status'] for e in b.held()]})")
+    write(ruled, "blue\n")
+    code, out = b.post(w3)
+    ok(code == 0 and there(w3) == [True] and ("2026-11-15", 60.0) not in b.numbers(B) and b.named(w3[1]) == ["litert-lm-cpu fake/mb short-chat: prompt speed far below its last run"]
+       and [(e["group"][1], e["status"]) for e in b.held()] == [("fake/ma", "out"), ("fake/mb", "again")],
+       f"once the hook lets it through its sound rows go out and its own bad one is held (exit {code}; {b.numbers(B)}; {[(e['group'][1], e['status']) for e in b.held()]})")
+
+    # its commit waits for a remote that is away; then the hook learns a word of it, and the next post takes it off
+    waits = b.held()
+    os.rename(b.remote, b.remote + ".away")
+    w5, code5, note = night("2026-11-29", {B: 61.0}, "green")
+    inside = [(e["group"][1], e["status"]) for e in b.held()]
+    os.rename(b.remote + ".away", b.remote)
+    write(ruled, "green\n")
+    w6, code, note = night("2026-12-06", {D: 60.0})
+    ok(code5 == 1 and inside == [("fake/ma", "out"), ("fake/mb", "out")] and code == 0 and there(w5, w6) == [False, True],
+       f"a commit nobody has is stopped by a later rule: off again before the next one ({code5}, {inside}, {code}, {there(w5, w6)})")
+    ok([(e["group"][1], e["status"]) for e in b.held()] == [("fake/ma", "out"), ("fake/mb", "back"), ("fake/md", "again")] and b.held()[0] == waits[0]
+       and [d for d, _ in b.numbers(B)] == ["2026-11-01", "2026-11-08", "2026-11-22", "2026-12-06"],
+       f"the row it had let out waited again, and the next sitting, clean there, set it aside ({[(e['group'][1], e['status']) for e in b.held()]}; {b.numbers(B)})")
+
+    # the same, and main moved meanwhile: the waiting commit is made again on it, then the hook stops it at that push
+    waits = b.held()
+    os.rename(b.remote, b.remote + ".away")
+    w7, code7, _ = night("2026-12-13", {D: 60.5}, "yellow")
+    inside = b.held()[2]["status"]
+    os.rename(b.remote + ".away", b.remote)
+    pushed(b, "stopped-other", {"scripts/other.py": "# another change\n"})
+    write(ruled, "yellow\n")
+    w8, code, note = night("2026-12-20", {}, passes=2, rows=tuple(r for r in ALL if r != D))
+    ok((code7, inside) == (1, "out") and there(w7, w8) == [False, True] and b.held() == waits and [d for d, _ in b.numbers(D)][-1] == "2026-11-22",
+       f"a commit that was made again on a newer main is stopped: its row waits again too ({code7}, {inside}, {there(w7, w8)}, "
+       f"{[(e['group'][1], e['status'], len(e['sittings'])) for e in b.held()]}, {b.numbers(D)})")
+
+    old = [{"id": "a", "status": "again"}, {"id": "b", "status": "again"}, {"id": "c", "status": "again"}]
+    new = [{"id": "a", "status": "out"}, {"id": "b2", "status": "out"}, {"id": "c", "status": "again"}, {"id": "d", "status": "again"}, {"id": "e", "status": "again"}]
+    step = held.step(old, new)
+    ok(held.without_step(new, step) == [old[0], old[2], old[1]], "the state without one step: an entry it renamed has its name again, its own are gone")
+    by_hand = [dict(e, status="back") if e["id"] == "d" else e for e in new]
+    ok(held.without_step(by_hand, step) == [old[0], old[2], by_hand[3], old[1]], "what was decided by hand after it stays")
+
+
+
 def main():
     part = sys.argv[1] if len(sys.argv) > 1 else "all"
     tmp = tempfile.mkdtemp(prefix="held-rows-selftest-")
@@ -1398,6 +1479,8 @@ def main():
         wait_cases(tmp)
     if part in ("all", "moves"):
         move_cases(tmp)
+    if part in ("all", "stopped"):
+        stopped_cases(tmp)
     if _fails:
         print(f"\nFAIL: {len(_fails)} (kept: {tmp})")
         return 1

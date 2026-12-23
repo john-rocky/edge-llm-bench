@@ -45,7 +45,8 @@ repo it commits to. In this order:
            so other staged and untracked files stay as they are; refused while a merge,
            rebase, cherry-pick or revert is in progress; with push_bench on the pre-push hook is asked
            first, and a commit it would stop is not made: that sitting is held (REVIEW.md, exit 1) and
-           the later ones go out; a generated message with a percentage or
+           the later ones go out; one that lies on the branch already goes off it again. A held sitting
+           is posted again after the next one that goes out, once a day; a generated message with a percentage or
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
            held, one ledger line, exit 1, no REVIEW.md (the generator is at fault, not the dirs)
   push     push the bench when the switch is on. When origin/main advances, replay a linear chain
@@ -134,7 +135,7 @@ SUMMARY_REL = "results/summary"
 BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "coverage.md", "device-runs.csv", "history.csv", "quality.csv"))
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
-IN_NOW = "in now, held before: "    # the ledger note of rows a post let in
+IN_NOW, HELD_NOW = "in now, held before: ", "held back: "    # the ledger note of rows a post let in, and of those it held back
 LOOK_MAX_S = 120        # the second look begins with no other sitting after this time: the post's lock is held, and a firing waits 300 s for it
 WAITS = {"reference-uncommitted", "pair-incomplete", "unknown-flag"}     # a sitting held for these alone waits for another dir or a line
 ROWS_KEY = "held_rows"          # off: a sitting with a finding is held whole, and the ledger says what rows would do
@@ -334,6 +335,9 @@ def make_index_commit(top, index, head, msg_file):
     return new.strip(), None
 
 
+HOOK_STOPS = "the pre-push check stops it: "       # a ledger note with these words: a sitting to post again (stopped_sittings)
+
+
 def reason_lines(out):
     """The lines of what a hook or a refused push said that give the reason: from the first that says it stops on, else the
     last ones, without git's own closing lines."""
@@ -342,49 +346,51 @@ def reason_lines(out):
     return short("\n".join(lines[at:at + 4]), 400)
 
 
-def push_stopped(top, head, new):
-    """What the pre-push hook says against `new`, or None. It is asked before the branch moves, with the line git gives it at
-    the push: a commit it stops lies under every later push from this checkout, the other devices' too. None as well when it
-    stops `head` already (an older commit's doing), when it gives no answer in time, and with a git that runs no hook by
-    itself (exit 129): the push decides then, as before."""
+def hook_says(top, sha):
+    """All the pre-push hook says when it stops `sha`, asked with the line git gives it at the push, else None. None as well
+    when it gives no answer in time, and with a git that runs no hook by itself (exit 129): the push decides then."""
     base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") or "0" * 40
     url = git(top, "remote", "get-url", "--push", "origin")[1].strip()
+    with tempfile.NamedTemporaryFile("w", suffix=".refs") as refs:
+        refs.write(f"{sha} {sha} refs/heads/{PUSH_BRANCH} {base}\n")
+        refs.flush()
+        rc, out = git(top, "hook", "run", "--ignore-missing", f"--to-stdin={refs.name}", "pre-push", "--", "origin", url,
+                      timeout=600)
+    return None if rc in (0, 127, 129) else out.strip() or f"exit {rc}"
 
-    def said(sha):
-        with tempfile.NamedTemporaryFile("w", suffix=".refs") as refs:
-            refs.write(f"{sha} {sha} refs/heads/{PUSH_BRANCH} {base}\n")
-            refs.flush()
-            rc, out = git(top, "hook", "run", "--ignore-missing", f"--to-stdin={refs.name}", "pre-push", "--", "origin", url,
-                          timeout=600)
-        return None if rc in (0, 127, 129) else reason_lines(out) or f"exit {rc}"
-    why = said(new)
-    if not why or said(head):
+
+def push_stopped(top, head, new):
+    """hook_says(new), asked before the branch moves: a commit the hook stops lies under every later push from this checkout,
+    the other devices' too. None when it stops `head` already: an older commit's doing."""
+    said = hook_says(top, new)
+    if not said or hook_says(top, head):
         return None
-    log(f"the pre-push check stops {new[:8]}: {why}")
-    return why
+    log(f"the pre-push check stops {new[:8]}: {reason_lines(said)}")
+    return said
 
 
 def commit_index(top, index, head, branch, msg_file, reset_paths, pushes=False):
     """Commit the tree of `index` on top of `head` and move `branch` there only if it is still at
-    `head` (update-ref compare-and-swap) -> (new sha, None) or (None, why). The checkout's own
-    index then takes the new HEAD's entries for `reset_paths` (git reset -- <paths>): every
-    other staged entry, every untracked file and the working tree are left as they are. `pushes`: the commit is to be
-    pushed next, so one that the push would stop is not made (push_stopped)."""
+    `head` (update-ref compare-and-swap) -> (new sha, None, None) or (None, why, all the hook said
+    when it is the hook that stops it). The checkout's own index then takes the new HEAD's entries for
+    `reset_paths` (git reset -- <paths>): every other staged entry, every untracked file and the working
+    tree are left as they are. `pushes`: the commit is to be pushed next, so one that the push would
+    stop is not made (push_stopped)."""
     new, why = make_index_commit(top, index, head, msg_file)
     if not new:
-        return None, why
+        return None, why, None
     stopped = push_stopped(top, head, new) if pushes else None
     if stopped:
-        return None, f"the pre-push check stops it: {stopped}"
+        return None, HOOK_STOPS + reason_lines(stopped), stopped
     subject = open(msg_file).read().split("\n", 1)[0]
     rc, out = git(top, "update-ref", "-m", "commit: " + subject[:200], f"refs/heads/{branch}", new, head)
     if rc != 0:
-        return None, f"moved: {short(out, 200)}"
+        return None, f"moved: {short(out, 200)}", None
     rc, out = git(top, "reset", "-q", "--", *reset_paths)
     if rc != 0:
         log(f"WARN the index was not updated for the committed paths (git status shows them staged "
             f"as removed until `git reset -- <paths>`): {short(out, 200)}")
-    return new, None
+    return new, None, None
 
 
 # ---------------------------------------------------------------- the dirs
@@ -646,9 +652,9 @@ def flag_step(results, held, dirs):
             + " ".join(dirs)) if flags else ""
 
 
-def write_reviews(top, dirs, results, verdicts, why):
+def write_reviews(top, dirs, results, verdicts, why, said=None):
     """REVIEW.md in every dir of a sitting that was not committed: its findings with what a
-    person does, the other dirs' verdicts, how to post again."""
+    person does, the other dirs' verdicts, how to post again. `said`: all the pre-push hook said."""
     by_name = {r["name"]: r for r in results}
     stamp = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
     names = [os.path.basename(d) for d in dirs]
@@ -659,6 +665,10 @@ def write_reviews(top, dirs, results, verdicts, why):
              f"Held by scripts/dashboard_post.py at {stamp}: nothing of this sitting was committed.",
              "", "Why: " + why, "", "The dirs of this post: " + ", ".join(f"{n} {verdicts.get(n, '?')}" for n in names),
              ""]
+        if said:
+            L += ["What the pre-push check said:", "", *("    " + ln for ln in said.splitlines()), "",
+                  "While this file is here, the post step tries the sitting again by itself, once a day, after another one went",
+                  "out. Take the file away, or put a note of your own in its place, and the sitting stays back.", ""]
         live = [f for f in r["findings"] if not f.get("allowed_by") and not f.get("waived")]
         if live:
             L += ["| severity | rule | detail | what a person does |", "|---|---|---|---|"]
@@ -686,14 +696,8 @@ def remove_reviews(top, dirs):
     """A REVIEW.md this step wrote at an earlier hold goes before the commit (a person's own
     REVIEW.md, without the mark, stays)."""
     for d in dirs:
-        p = os.path.join(top, d, REVIEW)
-        try:
-            with open(p) as fh:
-                mine = fh.readline().strip() == REVIEW_MARK
-        except OSError:
-            continue
-        if mine:
-            os.remove(p)
+        if own_review(top, d):
+            os.remove(os.path.join(top, d, REVIEW))
 
 
 # ---------------------------------------------------------------- the commit's tree
@@ -1279,7 +1283,7 @@ def page_commit(repo, page_out, msg_for, tmp):
     msg_file = os.path.join(tmp, "page-message.txt")
     with open(msg_file, "w") as fh:
         fh.write(msg)
-    sha, why = commit_index(repo, index, head, branch, msg_file, ["dist"])
+    sha, why, _ = commit_index(repo, index, head, branch, msg_file, ["dist"])
     return (sha, None) if sha else undo(why)
 
 
@@ -1369,6 +1373,139 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
     except (OSError, ValueError, AttributeError, KeyError, TypeError, RecursionError) as e:
         return f"red: error (its output unreadable: {e})", False
     return note, equal
+
+
+# ---------------------------------------------------------------- what the pre-push hook stops
+
+STEPS_NAME = "held-rows-steps.json"      # what the commits that origin does not have yet changed in the rows' state
+AGAIN_S = 1200      # the daily tries of the held sittings begin no other one once they took this long
+
+
+def off_main(top, branch, own=()):
+    """Results commits that nobody has and that the pre-push hook stops go off `branch` again, the newest first, until it lets
+    the rest through: they would lie under every later push of this checkout and keep it from following origin/main. The
+    files stay where they are, untracked, each sitting gets its REVIEW.md and a ledger line. -> (the note's words when the
+    sitting `own` is the one it stops, else None; the names of the sittings that only lay above it, to be posted again now).
+    Origin is asked first who has them: a commit it has under files that are untracked here would stop every later fast-forward."""
+    off, said = [], None
+    if not git(top, "rev-list", "-1", f"refs/remotes/origin/{PUSH_BRANCH}..HEAD")[1].strip() or fetch_main(top)[0] != 0:
+        return None, []     # nothing waits here, or origin does not answer: everything stays
+    while branch in ff_branches() and branch_of(top) == branch and not git_busy(top):
+        head, target = rev(top, "HEAD"), rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+        commits = local_results(top, target, head)[1] if head and target else None
+        words = hook_says(top, head) if commits else None
+        if not words:
+            break
+        dirs = sorted({"/".join(p.split("/")[:3]) for p in commits[-1][2] if p.startswith("results/raw/")})
+        if not dirs:
+            break
+        rc, out = git(top, "update-ref", "-m", f"the pre-push check stops {head[:8]}", f"refs/heads/{branch}", f"{head}^", head)
+        if rc != 0:
+            log(f"{head[:8]} stays on {branch}: {short(out, 160)}")
+            break
+        rc, out = git(top, "reset", "-q", "--", *dirs, SUMMARY_REL)
+        if rc != 0:
+            log(f"WARN the index still holds {' '.join(dirs)}: git reset -- <paths> ({short(out, 160)})")
+        said = words
+        # a dir that HEAD still holds is no sitting of this commit: it only let out rows of it, and they wait again
+        new = [d for d in dirs if not rev(top, f"HEAD:{d}")]
+        rows_wait_again(top, head, new, [d for d in dirs if d not in new])
+        off.append((head, new or dirs, bool(new)))
+    mine, now = None, []
+    for n, (sha, dirs, new) in enumerate(off, 1):
+        names, last = [os.path.basename(d) for d in dirs], n == len(off)
+        why = f"held: {sha[:8]} is off {branch} again: {HOOK_STOPS}" + (reason_lines(said) if last else "an older commit under it")
+        log(f"{' '.join(names)}: {why}")
+        if new:
+            write_reviews(top, dirs, [], dict.fromkeys(names, "PASS"), why, said if last else None)
+            if not last:
+                now.append(" ".join(names))
+        if set(dirs) <= set(own):
+            mine = why
+        else:
+            write_ledger(top, {"started": now_text(), "ended": now_text(), "dirs": " ".join(names),
+                               "check": " ".join(f"{n}=PASS" for n in names), "note": why})
+    return mine, now
+
+
+def steps_of(top):
+    """{results commit: what it changed in the rows' state} (remember_step); a file that does not read says nothing."""
+    try:
+        with open(os.path.join(top, LOG_REL, STEPS_NAME), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def remember_step(top, sha, before, after):
+    """What the results commit `sha` changed in the rows' state, kept until origin has the commit: rows_wait_again needs it."""
+    rc, out = git(top, "rev-list", f"refs/remotes/origin/{PUSH_BRANCH}..HEAD")
+    save_steps(top, dict({k: v for k, v in steps_of(top).items() if rc != 0 or k in out.split()}, **{sha: held.step(before, after)}))
+
+
+def save_steps(top, steps):
+    path = os.path.join(top, LOG_REL, STEPS_NAME)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "w", encoding="utf-8") as fh:
+        json.dump(steps, fh, ensure_ascii=False)
+    os.replace(path + ".new", path)
+
+
+def carry_steps(top, made):
+    """`made`: {a results commit: the same one, made again on a newer main}: what the old one changed is what the new one did. Called
+    before the branch moves; the old names go when the next commit is remembered."""
+    steps = steps_of(top)
+    if set(steps) & set(made):
+        save_steps(top, dict(steps, **{new: steps[old] for old, new in made.items() if old in steps}))
+
+
+def rows_wait_again(top, sha, new, there):
+    """The rows once the results commit `sha` is off the branch: the state as it was before it. What it let out of an older
+    sitting (`there`: its dirs, which HEAD holds) waits again, and what it held back of its own (`new`) is the sitting's again."""
+    step = steps_of(top).get(sha)
+    if step:
+        held.save(top, held.without_step(held.load(top), step))
+    write_withheld(top, {os.path.basename(d): None for d in new})
+    for d in there:
+        if rev(top, f"HEAD:{d}/{held.WITHHELD}"):
+            git(top, "checkout", "-q", "HEAD", "--", f"{d}/{held.WITHHELD}")
+
+
+def own_review(top, d):
+    """REVIEW.md of dir d is one this step wrote, not a person's."""
+    try:
+        with open(os.path.join(top, d, REVIEW), errors="replace") as fh:
+            return fh.readline().strip() == REVIEW_MARK
+    except OSError:
+        return False
+
+
+def stopped_sittings(top):
+    """[(its dirs' names, the day of its last post)]: the sittings the pre-push hook stopped at their last post, that no
+    commit of this checkout holds and that no person keeps back (own_review), the one that waits longest first."""
+    path, last = os.path.join(top, LOG_REL, LEDGER_NAME), {}
+    if os.path.exists(path):
+        with open(path) as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                if (r.get("note") or "").startswith("busy: "):
+                    continue        # that post had no turn: its line says nothing of the sitting
+                last.pop(r["dirs"], None)
+                last[r["dirs"]] = r
+    return [(names, r["started"][:10]) for names, r in last.items() if names and HOOK_STOPS in (r.get("note") or "")
+            and all(own_review(top, f"results/raw/{n}") for n in names.split())
+            and not git(top, "ls-tree", "--name-only", "HEAD", "--", *(f"results/raw/{n}" for n in names.split()))[1].strip()]
+
+
+def post_again(top, args, today):
+    """After a post that went out: the sittings the pre-push hook stopped, each by a post of its own, once a day (`args.now`:
+    at once). One that is stopped again holds no other, and has its ledger line."""
+    t0 = time.monotonic()
+    for names, day in stopped_sittings(top):
+        if names in args.now or day != today and time.monotonic() - t0 < AGAIN_S:
+            log(f"the pre-push check stopped {names}: posted again")
+            subprocess.run([sys.executable, os.path.abspath(__file__), *(os.path.join(top, "results", "raw", n) for n in names.split()),
+                            "--allow-subset", "--alone", "--user", args.user, *(["--switch", args.switch] if args.switch else [])],
+                           cwd=top)
 
 
 # ---------------------------------------------------------------- the switch
@@ -1555,7 +1692,7 @@ def bench_rebase(top, branch, sha, target, work):
     os.makedirs(work)
     index, tree = os.path.join(work, "index"), os.path.join(work, "tree")
     parent, original_parent = target, base
-    replayed = set()
+    replayed, made = set(), {}
     for commit, subject, _ in commits:
         for args in (["read-tree", "-m", "-i", "--aggressive", original_parent, parent, commit],
                      ["reset", "-q", parent, "--", SUMMARY_REL]):
@@ -1580,6 +1717,7 @@ def bench_rebase(top, branch, sha, target, work):
         if not new:
             return None, why
         replayed.add(new)
+        made[commit] = new
         original_parent, parent = commit, new
     lock, holder = take_move_lock(top)
     if lock is None:
@@ -1587,6 +1725,10 @@ def bench_rebase(top, branch, sha, target, work):
     with lock:
         if running_drivers(top) != []:
             return None, "a sitting or campaign driver may be running from this checkout"
+        try:
+            carry_steps(top, made)
+        except OSError as e:
+            return None, f"what the local commits changed in the rows' state could not be kept ({short(str(e), 120)})"
         # after a held sitting the summary on disk is its own rebuild, and git moves no checkout over it: set aside, and back after
         saved = {}
         try:
@@ -2792,8 +2934,8 @@ def post(top, dirs, sw, args, row, tmp):
         check_user = ""
         log("dry-run: the user-name rule is read as the scrub would leave the dirs")
 
-    # a commit was made; or HEAD held all of it already; what fast_forward set aside
-    did = {"commit": False, "there": False, "aside": None}
+    # a commit was made; or HEAD held all of it already; what fast_forward set aside; the commit went off the branch again
+    did = {"commit": False, "there": False, "aside": None, "off": False}
     try:
         return post_checked(top, dirs, sw, args, row, tmp, notes, check_user, git_busy(top), branch_of(top), did)
     finally:
@@ -2806,6 +2948,8 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     """The post from the check on -> its exit code."""
     names = [os.path.basename(d) for d in dirs]
     release, again = getattr(args, "release", None) or set(), getattr(args, "again", False)
+    if sw["push_bench"] and not args.dry_run and not again and not busy and branch:
+        args.now += off_main(top, branch)[1]    # what the hook stops by now would hold back this sitting and the fast-forward
     entries = held.load(top)
 
     def looked():
@@ -2909,14 +3053,15 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
         for text in the_plan.anchor:
             log("rows: " + text)
 
-    def hold_git(why):
+    def hold_git(why, said=None):
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
         # REVIEW.md marks a sitting that waits for a decision by hand: a second look that took it away (remove_reviews) writes it again
-        if not args.dry_run and not (again and all(os.path.exists(os.path.join(top, d, REVIEW)) for d in dirs)):
-            write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)" * (not held_dirs))
+        if not args.dry_run and not (again and not said and all(os.path.exists(os.path.join(top, d, REVIEW)) for d in dirs)):
+            write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)" * (not held_dirs), said)
         log("held: " + why)
-        hold_whole([why], always=True)
+        if not said or again:       # what the pre-push hook stops is tried again by post_again, once a day
+            hold_whole([why], always=True)
         return 1
 
     def hold_message(why):
@@ -2963,7 +3108,7 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
             write_withheld(top, before)
             if not remembered:
                 held.save(top, entries)
-        elif rows and not args.dry_run:
+        elif rows and not args.dry_run and not did["off"]:
             write_row_reviews(top, dirs, results, rows)
 
 
@@ -2984,9 +3129,11 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
         for e in rows.last:
             if sha and e["kind"] == "row" and {x["dir"] for x in e["sittings"]} & set(names):
                 e["commit"] = sha
+        if sha:
+            remember_step(top, sha, rows.entries, rows.last)
         held.save(top, rows.last)
         notes.extend(f"beside {tag}: {lines_of(n)} held, {why}" for tag, n, why in rows.releases)
-        for text, what in (("held back: ", [f"{t} ({w})" for t, w in rows.said_back]),
+        for text, what in ((HELD_NOW, [f"{t} ({w})" for t, w in rows.said_back]),
                            (IN_NOW, [f"{t} of {n}" for t, n in rows.said_in])):
             if what:
                 notes.append(text + ", ".join(what))
@@ -3055,12 +3202,12 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
         msg_file = os.path.join(work, "message.txt")
         with open(msg_file, "w") as fh:
             fh.write(msg)
-        sha, why = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL] + also, sw["push_bench"])
+        sha, why, said = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL] + also, sw["push_bench"])
         if sha:
             did["commit"] = True
             break
         if not why.startswith("moved:") or attempt == 3:
-            return hold_git(f"not committed: {why}")
+            return hold_git(f"not committed: {why}", said)
         log(f"HEAD moved while the summary was built ({why}); building again on the new HEAD")
     row["bench_commit"] = sha
     row["summary_lines"] = f"{lines_a} -> {lines_b}"
@@ -3102,6 +3249,12 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
         log(f"{key}: {row[key]}")
         if sw[key] and re.match(r"(push refused|push failed|publish failed)", row[key]):
             code = 1
+    if sw["push_bench"] and row["push_bench"].startswith("push failed") and "rejected]" not in row["push_bench"]:     # not by the remote
+        why, now = off_main(top, branch, dirs)
+        args.now += now
+        if why:
+            did["off"] = True
+            notes[:] = [n for n in notes if not n.startswith((IN_NOW, HELD_NOW))] + [why]     # its rows are the sitting's again
     row["note"] = "; ".join(notes)
     return code
 
@@ -3125,6 +3278,8 @@ def main(argv=None):
     ap.add_argument("--page-again", action="store_true",
                     help="by hand, after a page check failed and was fixed: with nothing to commit, build, check, push and "
                          "publish the page from HEAD (no retake is queued); with a page host: scripts/page_job.py --again")
+    ap.add_argument("--alone", action="store_true",
+                    help="after this post, try none of the sittings again that the pre-push hook stopped earlier")
     ap.add_argument("--user", default=getpass.getuser(),
                     help="the account name the scrub replaces and the checker looks for (default: this account)")
     ap.add_argument("--page-lock-timeout", type=float, default=PAGE_LOCK_TIMEOUT,
@@ -3143,7 +3298,7 @@ def main(argv=None):
         for x in held_rows():
             print(f"{x['since']}  {x['device']}  {x['what']}: {x['why']}\n    {x['next']}" + "".join(f"\n    {step}" for step in x["step"].split("   or   ") if step))
         return 0
-    started = now_text()
+    started, args.now = now_text(), []
     try:
         top, dirs = resolve(args.dirs) if args.dirs else (os.path.realpath(ROOT), [])
         sw = load_switch(args.switch or os.path.join(top, SWITCH_REL))
@@ -3209,6 +3364,8 @@ def main(argv=None):
     log(f"exit {code}" + (f": {'bench commit' if 'nothing to commit' in row.get('note', '') else 'committed'} "
                                f"{row['bench_commit'][:8]}" if row.get("bench_commit") else "")
         + (f"; {row['note']}" if row.get("note") else ""))
+    if not args.dry_run and not args.alone and (args.now or (row.get("push_bench") or "").startswith("pushed")):
+        post_again(top, args, started[:10])
     return code
 
 

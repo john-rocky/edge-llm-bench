@@ -430,6 +430,18 @@ def checkout_tools(tmp):
             lines = fh.read().splitlines()
         return dict(zip(lines[0].split("\t"), lines[-1].split("\t")))
 
+    def rows_of(b):
+        path = os.path.join(b, "logs", "dashboard-job", "autopilot-ledger.tsv")
+        if not os.path.exists(path):
+            return []
+        with open(path) as fh:
+            return list(csv.DictReader(fh, delimiter="\t"))
+
+    def untracked(b, path):
+        """The file is there, and no commit of this checkout holds it."""
+        rel = os.path.relpath(path, b)
+        return os.path.exists(path) and f"?? {rel}" in porcelain(b)
+
     def at(b, name="HEAD"):
         return sh(b, "git", "rev-parse", name)
 
@@ -454,7 +466,7 @@ def checkout_tools(tmp):
         return page, remote, switch, os.path.join(root, "published.txt")
 
     return (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
-            post_in, last_row, at, porcelain, page_fixture)
+            post_in, last_row, rows_of, at, porcelain, untracked, page_fixture)
 
 
 def ff_cases(tmp, tools):
@@ -463,7 +475,7 @@ def ff_cases(tmp, tools):
     results commit with its summary, and a script)."""
     import dashboard_post as dp
     (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
-     post_in, last_row, at, porcelain, page_fixture) = tools
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
 
     print("--- (ix) which processes count as a sitting or a campaign driver (dashboard_post.driver_script)")
     for args, want in (
@@ -773,7 +785,7 @@ def ff_cases(tmp, tools):
             off = os.path.join(tmp, "asked-older-off.json")
             write(off, json.dumps({"push_bench": False, "push_page": False, "publish": False}))
             post_in(b, first, off)
-            base, first = at(b), second
+            remote0, first = remote_main(r), second
         rc1, _ = post_in(b, first, sw)
         row1, after1, review = last_row(b), at(b), os.path.join(b, first[0], "REVIEW.md")
         if case == "held":
@@ -788,11 +800,112 @@ def ff_cases(tmp, tools):
             ok(rc3 == 0 and remote_main(r) == at(b) and not os.path.exists(review),
                f"asked: without the line the held sitting goes out ({rc3}, {last_row(b)['push_bench']})")
         elif case == "older":
-            ok(rc1 == 1 and after1 != base and "stopped: one line" in row1["push_bench"] and not os.path.exists(review),
-               f"asked: a line in an older commit is not this sitting's: committed as before, the push says it "
-               f"({rc1}, {row1['push_bench'][:80]})")
+            old, told = rows_of(b)[-2], os.path.join(b, os.path.dirname(stopped[len(b) + 1:]), "REVIEW.md")
+            ok(rc1 == 0 and remote_main(r) == after1 and at(b, "HEAD^") == remote0 and not os.path.exists(review),
+               f"asked: a line in an older commit is not this sitting's: it goes out alone ({rc1}, {row1['push_bench']})")
+            ok(old["dirs"].split()[0] in stopped and "is off main again: the pre-push check stops it: stopped: one line" in old["note"]
+               and "    98" in open(told).read() and untracked(b, stopped), f"asked: the older one is held, its files stay ({old['note'][:120]})")
         else:
             ok(rc1 == 0 and after1 != base, f"asked: not where nothing is pushed ({rc1}, {row1['push_bench'][:60]})")
+
+    print("--- a commit the hook stops after all, and the held sitting tried again")
+    b, r, w, raw = repo("again")
+    ruled = os.path.join(tmp, "again.words")      # the lines the hook stops: they can change between two posts, and between the question and the push
+    hook = os.path.join(b, ".git", "hooks", "pre-push")
+    write(hook, f"#!/bin/sh\nwhile read -r l new r old; do\n  [ -e {ruled}.push ] && [ \"$l\" = \"$new\" ] && [ ! -e {ruled}.asked ] && {{ touch {ruled}.asked; exit 0; }}\n"
+          f"  git diff $old $new -- results/raw | grep '^+' | grep -qf {ruled} && {{ echo 'stopped: one line'; exit 1; }}\ndone\nexit 0\n")
+    os.chmod(hook, 0o755)
+
+    def names(s):
+        return " ".join(os.path.basename(d) for d in s)
+
+    def night(n, word=""):
+        """The sitting of day n, with a line in its folder, posted as a night posts it -> (its dirs, exit code, the ledger's new lines)."""
+        s = sitting(raw, n)
+        write(os.path.join(b, s[0], "notes.txt"), word + "\n")
+        before = len(rows_of(b))
+        return s, post_in(b, s, sw_on)[0], rows_of(b)[before:]
+
+    def yesterday():
+        """Every ledger line of this checkout becomes one of the day before."""
+        path = os.path.join(b, "logs", "dashboard-job", "autopilot-ledger.tsv")
+        with open(path) as fh:
+            text = fh.read()
+        write(path, re.sub(r"(?m)^20\d\d-\d\d-\d\d", "2026-01-01", text))
+
+    def out(*sittings):
+        """Which of these sittings origin's main holds."""
+        held = sh(b, "git", "--git-dir", r, "ls-tree", "-r", "--name-only", "main", "results/raw")
+        return [s[0] + "/" in held for s in sittings]
+    write(ruled, "red\n")
+    write(ruled + ".push", "")
+    base = at(b)
+    one, rc, rows = night(1, "red")
+    ok(rc == 1 and at(b) == base and rows[-1]["push_bench"].startswith("push failed: stopped") and "is off main again: the pre-push check stops it" in rows[-1]["note"]
+       and len(rows) == 1 and untracked(b, os.path.join(b, one[0], "notes.txt")) and os.path.exists(os.path.join(b, one[0], "REVIEW.md")),
+       f"again: refused at the push itself: the commit is off main again, one ledger line, the files stay ({rc}, {rows[-1]['note'][:110]})")
+    os.remove(ruled + ".push")
+    two, rc, rows = night(2)
+    ok(rc == 0 and out(one, two) == [False, True] and len(rows) == 1, f"again: the next sitting goes out by itself, the held one is not tried twice a day ({rc}, {len(rows)} line)")
+    w1 = (sh(w, "git", "pull", "-q"), win_commit(w, "another commit", {"other.txt": "x\n"}))[1]
+    with open(os.path.join(b, "logs", "dashboard-job", "autopilot-ledger.tsv"), "r+") as fh:      # a try of it that waited too long for another post
+        cols = fh.readline().rstrip("\n").split("\t")
+        fh.seek(0, 2)
+        fh.write("\t".join({"started": "2026-01-02 02:00:00", "dirs": names(one), "note": "busy: another post holds the lock"}.get(c, "") for c in cols) + "\n")
+    yesterday()
+    three, rc, rows = night(3)
+    ok(rc == 0 and out(one, three) == [False, True] and [x["dirs"] for x in rows] == [names(three), names(one)] and "stops it" in rows[1]["note"]
+       and sh(b, "git", "merge-base", "HEAD", w1) == w1, "again: the day after it is tried behind the next one, stopped once more, and main follows origin meanwhile")
+    yesterday()
+    write(ruled, "blue\n")
+    four, rc, rows = night(4)
+    ok(rc == 0 and out(one, four) == [True, True] and [x["dirs"] for x in rows] == [names(four), names(one)] and rows[1]["push_bench"].startswith("pushed")
+       and not os.path.exists(os.path.join(b, one[0], "REVIEW.md")) and at(b) == remote_main(r), "again: once the hook lets it through it goes out behind the next one, by itself")
+    # two sittings nobody could push (the remote away), then the hook learns a word of the older one: the younger one goes out
+    os.rename(r, r + ".away")
+    five, rc5, _ = night(5, "green")
+    six, rc6, _ = night(6)
+    os.rename(r + ".away", r)
+    kept = sh(b, "git", "rev-list", "--count", f"{remote_main(r)}..HEAD")
+    write(ruled, "green\n")
+    seven, rc, rows = night(7)
+    ok((rc5, rc6, kept) == (1, 1, "2"), f"again: a remote that is away takes no commit off main ({rc5}, {rc6}, {kept})")
+    ok(rc == 0 and out(five, six, seven) == [False, True, True] and [x["dirs"] for x in rows] == [names(six), names(five), names(seven), names(six)],
+       f"again: of two waiting commits only the one with the word stays back ({rc}, {out(five, six, seven)}, {[x['dirs'][:10] for x in rows]})")
+    eight, review = sitting(raw, 8), os.path.join(b, five[0], "REVIEW.md")
+    yesterday()
+    rc, _ = post_in(b, eight, sw_on, "--alone")
+    ok(rc == 0 and rows_of(b)[-1]["dirs"] == names(eight), "again: --alone tries no other")
+    write(ruled, "blue\n")
+    write(review, "kept back: a note of a person\n")
+    yesterday()
+    nine, rc, rows = night(9)
+    ok(rc == 0 and out(five, nine) == [False, True] and len(rows) == 1 and open(review).read().startswith("kept back"),
+       "again: a sitting whose REVIEW.md is a person's note stays back, though the hook would let it through")
+    ten, rc, _ = night(10, "blue")
+    write(ruled, "red\n")
+    sh(b, "git", "add", "--", *ten)
+    sh(b, "git", "commit", "-qm", "results by hand", "--", *ten)
+    sh(b, "git", "push", "-q", "origin", "main")
+    yesterday()
+    eleven, rc2, rows = night(11)
+    ok((rc, rc2) == (1, 0) and out(ten, eleven) == [True, True] and [x["dirs"] for x in rows] == [names(eleven)],
+       f"again: a held sitting that was committed by hand is not posted again ({rc}, {rc2}, {len(rows)} line)")
+    # the remote away: two nights stay here. The first one reaches it from another clone, and only then this checkout asks again
+    os.rename(r, r + ".away")
+    twelve, rc12, _ = night(12, "yellow")
+    first = at(b)
+    sh(w, "git", "fetch", "-q", b, "main")
+    write(ruled, "yellow\n")
+    thirteen, rc13, _ = night(13)
+    kept = sh(b, "git", "rev-list", "--count", f"{first}^..HEAD")
+    os.rename(r + ".away", r)
+    sh(w, "git", "push", "-q", "origin", f"{first}:refs/heads/main")
+    fourteen, rc, rows = night(14)
+    ok((rc12, rc13, kept) == (1, 1, "2"), f"again: while origin does not answer nothing goes off main, whatever the hook says ({rc12}, {rc13}, {kept})")
+    ok(rc == 0 and out(twelve, thirteen, fourteen) == [True] * 3 and len(rows) == 1 and at(b) == remote_main(r)
+       and not os.path.exists(os.path.join(b, twelve[0], "REVIEW.md")),
+       f"again: a commit origin has by now stays, though the hook stops its line ({rc}, {out(twelve, thirteen, fourteen)}, {rows[-1]['note'][:120]})")
 
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
@@ -1169,7 +1282,7 @@ def page_lock_cases(tmp, tools):
     in checkouts of its own."""
     import dashboard_post as dp
     (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
-     post_in, last_row, at, porcelain, page_fixture) = tools
+     post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
 
     print("--- shared page checkout lock across two bench checkouts")
     b, r, w, raw = repo("shared-page-bench")

@@ -66,6 +66,11 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     with one final summary rebuild (at most three push attempts)
   push_left()       in place of it when this post committed nothing (held, or stopped by an error): the results
                     commits earlier posts left here go out the same way (§2)
+  off_main()        after a push the hook refused, and before the next post's fast-forward: a results commit
+                    nobody has that the hook stops goes off the branch again; its files stay, held as above
+  post_again()      after a post that went out: each sitting the hook stopped, once a day, by a post of its
+                    own (at once for one that only lay above the stopped commit); a sitting whose
+                    REVIEW.md is gone or a person's own stays back
   -- with a page host's keys in ops/local-paths.json: red_step(), the ledger line, the end; the page is the
      page job's (§2, "The page job") --
   page lock         exclusive lock in the page checkout's Git directory (20-minute wait)

@@ -615,6 +615,25 @@ def close(entry, status, why, now=None):
     entry.update(status=status, ended_why=why, ended=now_text(now))
 
 
+def step(before, after):
+    """What one commit changed in the state: the entries that differ, as they were and as it left them."""
+    was, now = ({e["id"]: e for e in x} for x in (before, after))
+    return {"before": [e for i, e in was.items() if now.get(i) != e], "after": [e for i, e in now.items() if was.get(i) != e]}
+
+
+def without_step(entries, step):
+    """The state without that one step: its commit is off the branch again. What was changed after it, by hand, stays."""
+    was, left = ({e["id"]: e for e in step[k]} for k in ("before", "after"))
+    out = []
+    for e in entries:
+        if left.get(e["id"]) != e:
+            out.append(e)
+        elif e["id"] in was:
+            out.append(was[e["id"]])
+    have = {e["id"] for e in out}
+    return out + [e for i, e in was.items() if i not in left and i not in have]
+
+
 def close_committed(entries, tree, now=None):
     """What HEAD holds (`tree`: its files) is not held any more: a post that ended between its commit and its state, or a commit
     by hand. Closes such entries, takes such a reading out of an entry that has another -> were there any?"""
