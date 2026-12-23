@@ -27,6 +27,7 @@ import hashlib
 import http.client
 import json
 import math
+import statistics
 import os
 from pathlib import Path
 import platform
@@ -51,8 +52,11 @@ import compare_screen
 import compare_starts
 import gen_task_prompts
 import linux_engines as engines
+import litertlm_context
+import mac_program
 import model_bits
 import model_list
+import no_winner
 import render_leaderboard
 import run_mac_matrix as matrix
 import stored_reply
@@ -65,7 +69,7 @@ PLATFORM = "linux-cpu"      # the cells' platform column and compare.py's --devi
 RECORD_PLATFORM = "linux"   # the records' platform
 TEXT, NATIVE = compare.TASKS
 PROMPT, BUDGET = gen_task_prompts.PROMPTS[TEXT]
-CONTEXT = 2048
+CONTEXT = 2048  # tokens; in the benchmark another length where LiteRT-LM's file is made for one (context_of)
 RUNS, STARTS = compare_starts.RUNS, compare_starts.STARTS
 # A quiet machine: other programs take at most this part of the engine's cores, right before a start and in each of its runs
 # that count. The load of the last minute also counts what waits for a core or a disk. It is read before the first start
@@ -76,8 +80,9 @@ MAX_WAIT = 3600  # seconds a measurement waits for a quiet machine
 LOOK_EVERY, SAY_EVERY = 10, 60  # seconds that one look at the machine takes while it waits, and between two lines about it
 ANSWER_SECONDS, START_SECONDS = 600, 3600  # the longest one answer of llama.cpp and one start of LiteRT-LM may take
 # How long a measurement takes, roughly: loading, and per run a second plus so many thread-seconds per GB of the file (1,024
-# tokens in, 256 out). A guess from the arithmetic of such a run on a CPU with AVX2, not read from a measurement.
-LOAD_SECONDS, RUN_SECONDS, THREAD_SECONDS_PER_GB = 5, 1, 200
+# tokens in, 256 out). Read from three comparisons with files of 0.2 to 0.4 GB on eight cores of a Ryzen 7 5800X: 4 to 5 minutes
+# each, where this says 5 to 6.
+LOAD_SECONDS, RUN_SECONDS, THREAD_SECONDS_PER_GB = 5, 1, 100
 QUESTION_SECONDS = 15  # for each engine: it loads the file and answers four short questions
 USUAL_THREADS = 8  # for a plan that is made on another machine
 PROC, CPUS, CGROUPS = Path("/proc"), Path("/sys/devices/system/cpu"), Path("/sys/fs/cgroup")
@@ -96,6 +101,23 @@ TAKEN_AT_LEAST = 0.5  # of a graph's operations. In the logs of five model files
 
 
 # ---------------------------------------------------------------- planning (compare.py --device linux-cpu)
+def fixed_context(file):
+    """The context length a LiteRT-LM file was made for, None where it takes the length that is asked for or that is not known:
+    from the list (models/litertlm-context.json), else from the file when it is here."""
+    known = litertlm_context.listed().get(file["sha256"])
+    if known:
+        return known["tokens"] if known["fixed"] else None
+    source = compare.published_source(file) if "local" not in file else None
+    path = file.get("local") or source and source / file["file"]
+    return litertlm_context.fixed(path) if path else None
+
+
+def context_of(files, task):
+    """The context length a task asks the engines for. A LiteRT-LM file that is made for one length keeps it, whatever is asked
+    for, so in the benchmark, which both engines run, llama.cpp gets the same."""
+    return next((file["fixed_context"] for file in files if task == NATIVE and file.get("fixed_context")), CONTEXT)
+
+
 def make_cells(model, files, campaign):
     """(cells text, its cells). LiteRT-LM runs the native benchmark only (the module's docstring says why)."""
     compiled = None
@@ -122,7 +144,7 @@ def make_cells(model, files, campaign):
             options = [f"runs={RUNS}"]
             if heavy:
                 options.append("cooldown=60")
-            options.append(f"context-tokens={CONTEXT}")
+            options.append(f"context-tokens={context_of(files, task)}")
             if "local" in file:
                 options.append("local=1")
             rows.append(" ".join([PLATFORM, file["runtime"], file["model_id"], task, *options]))
@@ -216,6 +238,9 @@ def plan_and_run(args, model, known, screen):
         print(f"{file['runtime']}: {file['ref']} ({file['set']}; {compare.bit_label(file['bits'])})")
     if len(files) < 2:
         raise compare.too_few(model, args.set, runtimes, PLATFORM)
+    for file in files:
+        if file["runtime"] == engines.LITERT and (length := fixed_context(file)):
+            file["fixed_context"] = length
     slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
     label = f"compare-{slug}-{args.set}"
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-{PLATFORM}"
@@ -225,10 +250,16 @@ def plan_and_run(args, model, known, screen):
     starts = plan_starts([task for _, _, task in requested], rounds)
     host, conditions = machine() if on_linux() else (None, {})
     threads = conditions.get("cpuThreads")
+    nobody = compare.no_winner_lines(args, model, known, PLATFORM, runtimes, files, starts=rounds)
+    print("\n".join(nobody))
     screen.plan(model, args.set, files, left_out, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files},
                 "".join(f"{lines[place]} start={number}\n" for place, number in starts),
                 f"on this CPU: {cpu_name()}" if on_linux() else "", threads and threads_line(host, conditions), threads,
-                usual_seconds(files, [requested[place][0] for place, _ in starts], threads or USUAL_THREADS), args.now)
+                usual_seconds(files, [requested[place][0] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody)
+    for file in files:
+        if file.get("fixed_context", CONTEXT) < no_winner.NEEDED:
+            raise ValueError(f"{file['ref']} is made for {file['fixed_context']:,} tokens, and the benchmark needs {no_winner.NEEDED:,}. "
+                             "Choose another file with --file, or other bits with --set")
     if not args.dry_run:
         if not on_linux():
             raise ValueError(f"{PLATFORM} measures on Linux x86-64 only; use --dry-run here")
@@ -286,10 +317,13 @@ def read_cells(path):
         except ValueError as exc:
             raise ValueError(f"{path}:{number}: {exc}") from exc
         if (plat != PLATFORM or rt not in (engines.LLAMA, engines.LITERT) or task not in compare.TASKS
-                or (rt, task) == (engines.LITERT, TEXT) or opts.get("runs") != str(RUNS) or opts.get("context-tokens") != str(CONTEXT)
-                or set(opts) - CELL_OPTIONS):
+                or (rt, task) == (engines.LITERT, TEXT) or opts.get("runs") != str(RUNS)
+                or not re.fullmatch(r"\d+", opts.get("context-tokens", ""))
+                or int(opts["context-tokens"]) < (no_winner.NEEDED if task == NATIVE else CONTEXT) or set(opts) - CELL_OPTIONS):
             raise ValueError(f"{path}:{number}: unsupported {PLATFORM} comparison cell: {line}")
         rows.append((plat, rt, mid, task, opts))
+    if len({opts["context-tokens"] for *_, task, opts in rows if task == NATIVE}) > 1:
+        raise ValueError(f"{path}: the engines are asked for more than one context length in the benchmark")
     return rows
 
 
@@ -464,7 +498,7 @@ def why_busy(runs):
         found.append(f"before it started (load {runs[0]['loadAverage'][0]:.1f}, {runs[0].get('busyCoresBeforeLaunch', 0):.1f} busy threads)")
     others = max((run.get("othersCpuPercent") or 0 for run in runs[1:]), default=0)
     if others > OTHERS_PERCENT:
-        found.append(f"while it ran (other programs took {others:.0f} % of the engine's cores)")
+        found.append(f"while it ran (other programs took {others:.1f} % of the engine's cores)")
     return " and ".join(found)
 
 
@@ -507,7 +541,9 @@ def llama_request(task, thinking):
 
 def llama_result(task, response):
     t = response["timings"]
-    if t.get("cache_n") or response.get("truncated"):
+    # In a context of just the benchmark's length the server says "truncated" with the last token, and nothing is missing.
+    whole = task == NATIVE and (t.get("prompt_n"), t.get("predicted_n")) == (1024, BUDGET)
+    if t.get("cache_n") or response.get("truncated") and not whole:
         raise ValueError("prompt cached or truncated")
     metrics = dict(promptTokenCount=t["prompt_n"], generatedTokenCount=t["predicted_n"],
                    promptTokensPerSecond=t["prompt_per_second"],
@@ -526,7 +562,7 @@ def llama_server(argv, env, log, wait):
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
         cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
-               "-np", "1", "-c", str(CONTEXT), "--no-warmup", "--no-cache-prompt",
+               "-np", "1", "--no-warmup", "--no-cache-prompt",
                "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none"]
         launch = wait()
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
@@ -587,8 +623,7 @@ def llama_answers(argv, env, log):
 def litert_answers(argv, env, log):
     """The same of LiteRT-LM, from a process of its own (litertlm_answers.py)."""
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
-        engine = Popen([*argv, "--context", str(CONTEXT)], env=env, cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                       text=True, errors="replace")
+        engine = Popen(argv, env=env, cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         try:
             output, _ = engine.communicate(timeout=ANSWER_SECONDS)
         except subprocess.TimeoutExpired as exc:
@@ -615,7 +650,8 @@ def ask(directory, file, program, path, conditions):
     answers = compare_starts.judged_answers(texts)
     with (directory / f"{runtime}.answers.json").open("x") as stream:
         json.dump({"runtime": runtime, "file": file["ref"], "answers": answers}, stream, indent=2)
-    print(f"answers: {sum(answer['right'] for answer in answers)} of {len(answers)} are right.", flush=True)
+    wrong = "".join(f' Wrong: {compare_starts.said(answer)} to "{answer["question"]}"' for answer in answers if not answer["right"])
+    print(f"answers: {sum(answer['right'] for answer in answers)} of {len(answers)} are right.{wrong}", flush=True)
     why = compare_starts.wrong_answer({answer["question"]: answer for answer in answers}, {})
     return why and f"{name} with {file['ref']}: {why}"
 
@@ -637,17 +673,18 @@ def cpu_libraries(output):
     return found
 
 
-def made_context(output):
-    """The context length LiteRT-LM made, from its log; None when the log names none. Most model files hold a placeholder for
-    it, and the engine writes the length it was asked for in its place. Another file keeps the length it was made with: the
-    log names it when it is shorter than asked for."""
+def made_context(output, asked=CONTEXT, fixed=None):
+    """(the context length LiteRT-LM made, what says so), (None, None) when nothing does. Most model files hold a placeholder for
+    it, and the engine writes the length it was asked for in its place, which its log names. Another file keeps the length it
+    was made for (`fixed`, read from the file): the log names it only when it is shorter than asked for."""
     if shorter := SHORTER_CONTEXT.search(output):
-        return int(shorter[1])
-    made = {int(number) for number in MADE_CONTEXT.findall(output)}
-    return CONTEXT if CONTEXT in made else max(made, default=None)
+        return int(shorter[1]), "log"
+    if made := {int(number) for number in MADE_CONTEXT.findall(output)}:
+        return asked if asked in made else max(made), "log"
+    return (fixed, "model file") if fixed == asked else (None, None)
 
 
-def launch_checks(output):
+def launch_checks(output, asked=CONTEXT, fixed=None):
     """The launch's own log lines: every model signature the engine named was taken by a CPU delegate
     (parsers.litert_backend_conditions), and by more than half. Returns what the records keep of them."""
     if re.search(r"Invalid decode", output, re.IGNORECASE):
@@ -660,14 +697,15 @@ def launch_checks(output):
     others = sorted(delegates.difference(parsers.CPU_DELEGATES))
     if others:
         raise ValueError(f"LiteRT-LM ran model signatures on {', '.join(others)} for a CPU cell")
-    libraries, made = cpu_libraries(output), made_context(output)
+    libraries, (made, source) = cpu_libraries(output), made_context(output, asked, fixed)
     for graph, taken in libraries.items():
         took, of = sum(took for took, _ in taken.values()), next(iter(taken.values()))[1]
         if took < TAKEN_AT_LEAST * of:
             raise ValueError(f"LiteRT-LM's CPU library took {took} of the {of} operations of {graph}. The rest ran in slow code, "
                              "so this is not LiteRT-LM's speed")
     return dict({key: evidence[key] for key in ("ynnpackRequested", "ynnpackMode", "ynnpackLines") if key in evidence},
-                contextTokens=made or CONTEXT, contextRead=made is not None, cpuLibraries=libraries)
+                contextTokens=made or asked, contextRead=made is not None, **({"contextReadFrom": source} if source else {}),
+                cpuLibraries=libraries)
 
 
 def litert_results(output):
@@ -683,10 +721,10 @@ def litert_results(output):
                    firstTokenLatencyMS=row["time_to_first_token_in_second"] * 1000)
 
 
-def litert_runs(argv, env, log, wait, cpus):
+def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
     """Four runs of the package's own benchmark in one process, which reads and writes no weight cache. What the other
-    programs did in a run is read when its line comes."""
-    cmd = [*argv, "--context", str(CONTEXT), "--prefill", "1024", "--decode", str(BUDGET), "--runs", str(RUNS)]
+    programs did in a run is read when its line comes. asked, fixed: made_context."""
+    cmd = [*argv, "--prefill", "1024", "--decode", str(BUDGET), "--runs", str(RUNS)]
     output, seen = [], []
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         launch = wait()
@@ -711,27 +749,37 @@ def litert_runs(argv, env, log, wait, cpus):
         raise ValueError(f"LiteRT-LM did not finish its {RUNS} runs in {compare_screen.minutes(START_SECONDS)}")
     if code or len(seen) < RUNS:
         raise StartDied(f"LiteRT-LM ended after {len(seen)} of its {RUNS} runs (exit code {code})")
-    launch = dict(launch, **launch_checks("".join(output)))
+    launch = dict(launch, **launch_checks("".join(output), asked, fixed))
     for i, (metrics, run) in enumerate(zip(list(litert_results("".join(output))), seen)):
         yield metrics, None, dict(launch, **run), i == 0
 
 
 def text_check(text):
-    """parsers.text_integrity, with the loop screen session_check.reply_rules adds for the Mac and iPhone
-    replies (stored_reply.repeats): a loop on one line has no repeated lines to count."""
+    """parsers.text_integrity, with the rules by which the report reads a reply (stored_reply: whether it repeats itself and
+    whether it names what was asked; a loop on one line has no repeated lines to count), and one for words in random order."""
     verdict, slips = parsers.text_integrity(text), len(word_slips(text))
-    shared = len(QUESTION & set(re.findall("[a-z]+", text.lower())))
-    for flag, found in (("text-empty-or-degenerate", slips >= 2 and slips * WORDS_PER_SLIP > len(text.split())),
-                        ("text-off-task-screen", shared < 2),
-                        ("text-repetition-loop", stored_reply.repeats(text))):
-        if found and flag not in verdict["flags"]:
-            verdict = dict(verdict, status="FAIL", flags=[*verdict["flags"], flag])
-    return dict(verdict, wordSlips=slips, questionWords=shared)
+    flags = [flag for flag, found in (
+        ("text-empty-or-degenerate", "text-empty-or-degenerate" in verdict["flags"]
+         or slips >= 2 and slips * WORDS_PER_SLIP > len(text.split())),
+        ("text-off-task-screen", stored_reply.off_task(text) or no_answer_in_words(text)),
+        ("text-repetition-loop", "text-repetition-loop" in verdict["flags"] or stored_reply.repeats(text))) if found]
+    return dict(verdict, status="FAIL" if flags else "PASS", flags=flags, wordSlips=slips)
 
 
-# The words of the question that stands behind the filler text. A reply to it shares some with it: of 102 long ones, each has 5
-# or more.
-QUESTION = set(re.findall("[a-z]{4,}", PROMPT.rsplit("\n\n", 1)[-1].lower()))
+FILLER, QUESTION = (set(re.findall("[a-z]{4,}", part.lower())) for part in PROMPT.rsplit("\n\n", 1))
+SMALL = set("a an and are as at be but by can for from in into is it its of on or that the they this to when with without you your".split())
+
+
+def no_answer_in_words(text):
+    """Does a reply name the subject by chance only? It shares fewer than two words with the question, and it is the filler text
+    again or tokens in random order, with one small word in 25 or fewer. A short list of good points can share as few words with
+    the question. Of 283 different replies in results/raw, the seven of random tokens had one small word in 31 or fewer, every
+    other one had one in 11 or more."""
+    words = re.findall("[a-z]+", text.lower())
+    return stored_reply.latin(text) and len(QUESTION & set(words)) < 2 and (
+        2 * sum(word in FILLER for word in words) > len(words) or 25 * sum(word in SMALL for word in words) <= len(words))
+
+
 # A reply of up to 199 words fails with two different slips, one of up to 299 words with three. Of 1,946 pieces of plain English
 # with 190 words each, one had two.
 WORDS_PER_SLIP = 100
@@ -774,10 +822,11 @@ def check_metrics(metrics, task):
 
 
 def engine_command(runtime, program, path, conditions, script=INSTRUMENT):
-    """(how an engine starts with a file on the comparison's cores, its environment). script: what drives LiteRT-LM."""
-    threads = str(conditions["cpuThreads"])
-    words = ([str(program), "-m", str(path), "-t", threads, "-tb", threads] if runtime == engines.LLAMA else
-             [sys.executable, str(script), "--model", str(path), "--threads", threads])
+    """(how an engine starts with a file on the comparison's cores and with its context, its environment). script: what drives
+    LiteRT-LM."""
+    threads, context = str(conditions["cpuThreads"]), str(conditions["contextTokens"])
+    words = ([str(program), "-m", str(path), "-t", threads, "-tb", threads, "-c", context] if runtime == engines.LLAMA else
+             [sys.executable, str(script), "--model", str(path), "--threads", threads, "--context", context])
     return ["taskset", "-c", conditions["cpusAllowedList"], *words], engines.engine_env(runtime, program)
 
 
@@ -797,7 +846,7 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         conditions["promptCache"] = False
         instrument = program.name
     else:
-        runs = litert_runs(cmd, env, log, wait, cpus)
+        runs = litert_runs(cmd, env, log, wait, cpus, conditions["contextTokens"], file.get("fixed_context"))
         sampler = "engine-default"
         instrument = INSTRUMENT.name
     if task == NATIVE:
@@ -886,6 +935,8 @@ def measure(args, directory, plan, manifest, files, rows):
         if releases.get(rt) != manifest["engines"].get(rt):
             raise ValueError(f"{rt}: release changed since preparation")
     device, conditions = machine()
+    lengths = {task: int(opts["context-tokens"]) for *_, task, opts in rows}
+    conditions["contextTokens"] = lengths.get(NATIVE, CONTEXT)
     print(device, conditions, flush=True)
     hashes = {}
     with tempfile.TemporaryDirectory() as temp:
@@ -900,7 +951,7 @@ def measure(args, directory, plan, manifest, files, rows):
             if i > 1:
                 time.sleep(int(opts.get("cooldown", PAUSE)) - LOOK_EVERY)  # gate() looks for the rest of the pause
             try:
-                records = capture(directory, plan, files[rt, mid], task, conditions, device,
+                records = capture(directory, plan, files[rt, mid], task, dict(conditions, contextTokens=lengths[task]), device,
                                   manifest.get("thinking"), releases[rt], binaries[rt], args.max_wait, args.now,
                                   dict(start=number, starts=1 if task == TEXT else manifest["starts"], repeated=again, startPlace=i))
             except StartDied as exc:
@@ -1048,16 +1099,20 @@ def orders(found):
                 continue
             if found.marked:
                 return False, [f"LiteRT-LM / {other[0]}: {compare_screen.NOT_A_RESULT}"]
-            if found.manifest.get("starts", 1) < STARTS:
-                return False, [compare_starts.ONE_START]
             a, b = (compare_starts.Side(cell[0], [start.row for start in found.counts[cell]], "", files[cell[:2]], True,
                                         [start.place for start in found.counts[cell]]) for cell in (one, other))
-            made = contexts(a.runs + b.runs)
-            why = (unanswered(one[0], found.answers) or unanswered(other[0], found.answers)
-                   or compare_starts.no_order(a, b, "machine") or short_text_reply(found) or told_reply((one, other), cells, found)
-                   or (compare_starts.NO_CONTEXT if NOT_KNOWN in made else None if made.isdigit() else
-                       f"their context lengths are {made}")
-                   or unsteady(found.counts[one]) or unsteady(found.counts[other]))
+            # Under these the numbers cannot be set against each other, however often an engine starts.
+            made, once = contexts(a.runs + b.runs), found.manifest.get("starts", 1) < STARTS
+            apart = short_text_reply(found) or told_reply((one, other), cells, found) or (
+                compare_starts.NO_CONTEXT if NOT_KNOWN in made else None if made.isdigit() else f"their context lengths are {made}")
+            if once and not apart:
+                first, wrote = (statistics.median(compare_starts.speeds(a, reading) or [math.nan]) / statistics.median(
+                    compare_starts.speeds(b, reading)) for reading in (True, False))
+                return False, [f"LiteRT-LM / {other[0]}: {first:.2f}x up to the first token, decode {wrote:.2f}x",
+                               compare_starts.ONE_START]
+            why = apart if once else (
+                unanswered(one[0], found.answers) or unanswered(other[0], found.answers) or compare_starts.no_order(a, b, "machine")
+                or apart or unsteady(found.counts[one]) or unsteady(found.counts[other]))
             if why:
                 return False, [f"On the CPU, no order between LiteRT-LM and {other[0]}: {why}."]
             lines = [f"On the CPU, {compare_starts.faster(a, b, reading)}" for reading in (True, False)]
@@ -1066,21 +1121,57 @@ def orders(found):
     return bool(lines), lines
 
 
+def checks(manifest, found):
+    """(the lines that say whether every check passed, are they the reason when a row has no number)."""
+    problems = compare.speed_problems(manifest, found.records)
+    arms = {cell: compare.warm_arm([start.row for start in starts]) for cell, starts in found.counts.items() if starts}
+    rows = {cell: compare_screen.Measurement(" ".join((PLATFORM, *cell, f"runs={RUNS}", "start=1"))) for cell in found.requested}
+    runs = {cell: min(len(start.runs) for start in found.starts.values() if start.cell == cell)
+            for cell in {start.cell for start in found.starts.values()}}
+    more = [f"For {row.subject()}, {len(found.counts[cell])} of the {found.planned[cell]} starts "
+            f"count{'s' if found.planned[cell] == 1 else ''}. The lines under the tables say why."
+            for cell, row in rows.items() if cell in lacking_cells(found) and cell not in problems]
+    lines = compare_screen.verdict(list(rows.values()), arms, problems, {}, sum(again for _, _, again in found.starts), runs, set(),
+                                   orders(found)[0], found.marked, more, "table")
+    return lines, bool(problems or more or found.marked)
+
+
+def engines_line(found):
+    """The engine versions the records name, and what this checkout would run instead."""
+    ran = {row["runtime"]: row["engine_version"] for row, _ in found.records if row["engine_version"]}
+    now = {runtime: release["tag"] for runtime, release in engines.releases().items() if ran.get(runtime) not in (None, release["tag"])}
+    return f"Engines: {mac_program.text(ran) or 'not named'}." + (f" This checkout expects {mac_program.text(now)}." if now else "")
+
+
+def stopped(directory, manifest):
+    """The one line about a comparison that ended before its last measurement, or None."""
+    if (directory / "artifact_hashes.json").is_file():
+        return None
+    done = {path.stem.removesuffix("-again") for path in directory.glob("*.jsonl")}
+    planned = plan_starts([task for _, _, task in compare.requested_cells(manifest)], manifest.get("starts", 1))
+    return f"stopped after {len(done)} of {len(planned)} measurements; there is no report"
+
+
 def report(directory, manifest):
-    """The tables of one comparison and the lines under them. A number is the median of the starts that count."""
+    """Whether all checks passed, the tables of one comparison and the lines under them. A number is the median of the starts
+    that count."""
+    if why := stopped(directory, manifest):
+        raise ValueError(why)
     found = read_results(directory, manifest)
     files = {(file["runtime"], file["model_id"]): file for file in manifest["files"]}
     mark = f" ({compare_screen.NOT_A_RESULT})" if found.marked else ""
     told = compare.reply_words(found.records)
-    for task in compare.TASKS:
+    print("\n" + "\n".join(checks(manifest, found)[0]))
+    for task in (NATIVE, TEXT):  # first the table with both engines
         rows = [row for row, _ in found.records if row["task"] == task]
         if not rows:
             continue
-        print(f"\n{manifest['base']} {manifest['set']} | {RECORD_PLATFORM} {rows[0]['device']} | {task} | ctx={contexts(rows)} | "
+        alone = f", {compare_screen.NAMES[engines.LLAMA]} only" if task == TEXT else ""
+        print(f"\n{manifest['base']} {manifest['set']} | {RECORD_PLATFORM} {rows[0]['device']} | {task}{alone} | ctx={contexts(rows)} | "
               f"prompt={rows[0]['prompt_version'] or 'default'} | {directory.name}{mark}")
-        print("| Runtime | Warm prefill tok/s | Prefill spread % | Warm decode tok/s | Decode spread % | Starts | Text check | File "
-              "| Bits |")
-        print("|---|---:|---:|---:|---:|---:|---|---|---|")
+        print("| Runtime | Warm prefill tok/s | Prefill spread % | First token ms | Warm decode tok/s | Decode spread % | Starts "
+              "| Text check | File | Bits |")
+        print("|---|---:|---:|---:|---:|---:|---:|---|---|---|")
         whole = {}
         for cell in sorted(cell for cell in found.requested if cell[2] == task):
             ran = [row for start in found.starts.values() if start.cell == cell for row in start.runs.values()]
@@ -1091,17 +1182,19 @@ def report(directory, manifest):
             text, tail = compare.text_label(arm, flags=True), f"{file['ref']} | {compare.bit_label(file['bits'])} |"
             if cell in found.refused:
                 own = task == TEXT and compare.only_text_failed(arm)
-                print(f"| {cell[0]} | — | — | — | — | 0 | {text if own else found.refused[cell]} | {tail}")
+                print(f"| {cell[0]} | — | — | — | — | — | 0 | {text if own else found.refused[cell]} | {tail}")
                 continue
             counts = found.counts[cell]
             if not counts:
                 lost = "busy" if any(start.why for start in found.starts.values() if start.cell == cell) else "—"
-                print(f"| {cell[0]} | {lost} | — | {lost} | — | 0 | {text} | {tail}")
+                print(f"| {cell[0]} | {lost} | — | {lost} | {lost} | — | 0 | {text} | {tail}")
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told), "warm"))
             arm = compare.warm_arm([start.row for start in counts])
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
-            print(f"| {cell[0]}{mark} | {compare.number(arm['prefill'])} | {spreads[0]} | {compare.number(arm['warm'])}{words} | {spreads[1]} | "
+            first = compare_starts.first_token_ms(compare_starts.Side(cell[0], [start.row for start in counts], "", file, True, ()))
+            print(f"| {cell[0]}{mark} | {compare.number(arm['prefill'])} | {spreads[0]} | "
+                  f"{compare.number(statistics.median(first) if first else None)} | {compare.number(arm['warm'])}{words} | {spreads[1]} | "
                   f"{len(counts)} | {text} | {tail}")
         compare.print_left_out(whole)
         if task == NATIVE:
@@ -1112,7 +1205,10 @@ def report(directory, manifest):
     if found.marked:
         raise ValueError(f"{compare_screen.NOT_A_RESULT}. Close the other programs, then measure again without --now")
     if short := lacking_cells(found):
-        raise ValueError(compare_starts.lacking(len(short), len(found.requested), any(start.why for start in found.starts.values())))
+        names = ", ".join(f"{runtime} {task} ({len(found.counts[runtime, mid, task])} of {found.planned[runtime, mid, task]})"
+                          for runtime, mid, task in short)
+        why = compare_starts.lacking(len(short), len(found.requested), any(start.why for start in found.starts.values()))
+        raise ValueError(f"too few starts count: {names}. {why}")
     return bool(found.records)
 
 
@@ -1137,8 +1233,8 @@ def notes(directory, found):
     if found.manifest.get("starts", 1) >= STARTS and any(cell[2] == TEXT for cell in found.requested):
         print(f"{TEXT} ran in one start: only one engine reads a text on Linux, so there is nobody to take turns with.")
     if orders(found)[0]:
-        print("Which engine is faster at reading the prompt is judged up to the first token of the answer. LiteRT-LM's own prefill "
-              "speed, in the table, stops one step earlier.")
+        print("Which engine is faster at reading the prompt is judged by the time to the first token of the answer, in the table. "
+              "LiteRT-LM's own prefill speed stops one step earlier, so the ratio of the prefill speeds can differ a little.")
     how = {}
     for row, record in found.records:
         how.setdefault(row["runtime"], record["conditions"])
@@ -1165,29 +1261,20 @@ def notes(directory, found):
         (first, (took, of)), *rest = taken.items()
         counts = [f"{first} took {took} of the {of} operations", *(f"{name} {n} of the rest" for name, (n, _) in rest)]
         print(f"LiteRT-LM on the CPU ran {' and '.join(taken)}. In the log's count for writing the answer, {', '.join(counts)}.")
+    print(engines_line(found))
 
 
 def show_report(directory, manifest, screen):
-    """The checks in a few lines, the report, and where the log is -> the exit code (compare.show_report on Linux)."""
-    found = read_results(directory, manifest)
-    problems = compare.speed_problems(manifest, found.records)
-    arms = {cell: compare.warm_arm([start.row for start in starts]) for cell, starts in found.counts.items() if starts}
-    rows = list({row.key: row for row in screen.rows}.values())
-    runs = {cell: min(len(start.runs) for start in found.starts.values() if start.cell == cell)
-            for cell in {start.cell for start in found.starts.values()}}
-    more = [f"For {row.subject()}, {len(found.counts[row.key])} of the {found.planned[row.key]} starts "
-            f"count{'s' if found.planned[row.key] == 1 else ''}. The lines under the tables say why."
-            for row in rows if row.key in lacking_cells(found) and row.key not in problems]
-    screen.say()
-    for line in compare_screen.verdict(rows, arms, problems, {}, screen.repeats, runs, set(), orders(found)[0], found.marked, more, "table"):
-        screen.say(line)
+    """The report and where the log is -> the exit code (compare.show_report on Linux). The last line of a report that lacks a
+    number names the engine and the task."""
     try:
         with contextlib.redirect_stdout(screen.out):
             report(directory, manifest)
-    except ValueError:
-        if not problems and not more and not found.marked:
+    except ValueError as exc:
+        if not checks(manifest, read_results(directory, manifest))[1]:
             raise
         screen.closing()
+        print(f"compare: {exc}", file=sys.stderr)
         return 2
     screen.closing()
     return 0

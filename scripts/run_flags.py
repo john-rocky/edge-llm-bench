@@ -100,8 +100,8 @@ TABLE = [
     (r"reply-not-an-answer", TELLS, NONE,
      "a person read the reply: it does not answer. The number stands with that reason beside it, in no order (told_words)"),
     (r"reply-in-other-words", TELLS, NONE,
-     "the check on Linux finds fewer than two words of the question in the reply, which can be a good one: the number stands with that "
-     "reason beside it, in no order (told_words)"),
+     "the check on Linux finds fewer than two words of the question in the reply, and the filler text again or hardly a small word "
+     "such as \"the\": the number stands with that reason beside it, in no order (told_words)"),
     (r"reply-in-(chinese|portuguese)", TELLS, NONE,
      "the reply is in that language, to an English question: these words stand beside the number (noted_words), its order stays"),
     (r"reply-not-kept-whole", TELLS, NONE,

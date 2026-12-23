@@ -228,8 +228,9 @@ class Screen:
             raise
 
     def plan(self, model, set_name, files, left_out, versions, cells="", machine=None, note=None, threads=None, seconds=None,
-             at_once=False):
-        """The first lines: the model, this machine, each runtime with its version, its CPU threads and its file."""
+             at_once=False, no_winner=()):
+        """The first lines: the model, this machine, each runtime with its version, its CPU threads and its file, and what this
+        comparison will not decide (no_winner.py)."""
         self.planned = True
         self.threads, self.seconds, self.at_once = threads, seconds, at_once
         self.rows = [Measurement(row) for row in cells.splitlines()]
@@ -255,6 +256,8 @@ class Screen:
             self.say(f"  {NAMES.get(runtime, runtime)} is left out: {reason}")
         if note:
             self.say(f"  {note}")
+        for line in no_winner:
+            self.say(line)
         self.say()
 
     def usual(self):
@@ -267,7 +270,7 @@ class Screen:
         if limit is None:
             starts = max(row.start for row in self.rows)
             how = (f"For its own benchmark each engine starts {starts} times, and the engines take turns." if starts > 1 else
-                   "Each engine starts once for a task, so the report will not say who is faster.")
+                   "Each engine starts once for a task.")
             self.say(f"{len(self.rows)} measurements. {how}\nEach measurement runs its file {runs} times. The first run is a warm-up "
                      f"and does not count.\nOn a quiet machine this takes roughly {minutes(self.seconds)}: a guess from the size "
                      f"of the files{f' and the {self.threads} threads' if self.threads else ''}.\nBefore the first one, each "

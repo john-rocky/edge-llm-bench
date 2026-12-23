@@ -71,6 +71,7 @@ cloud-week-selftest	5	python scripts/cloud_week/test_sign_in.py	the sign-in of t
 own-computer-selftest	13	python scripts/test_bench_setup.py	bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
 own-computer-selftest	40	python scripts/test_compare.py	bench compare from the choice of files to the report (stand-in engines)
 own-computer-selftest	4	python scripts/test_compare_screen.py	what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
+own-computer-selftest	1	python scripts/test_no_winner.py	what bench compare says before a run about who will not be called faster, held against the report's own rules
 own-computer-selftest	15	python scripts/test_compare_extra.py	ExecuTorch and Core AI in bench compare, from the choice of files to the report (stand-in engines, no network)
 own-computer-selftest	3	python scripts/test_linux_cpu.py	the engines' own programs on Linux (stand-ins)
 own-computer-selftest	2	python scripts/run_windows_matrix_selftest.py	the Windows matrix: plan, command lines and records (no PC)

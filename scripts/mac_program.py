@@ -16,6 +16,7 @@ BENCH_ENGINE_PINS_FILE, when set, names the file for any program.
 """
 import contextlib
 import json
+import mmap
 import os
 from pathlib import Path
 import re
@@ -122,6 +123,18 @@ def released(program):
     """A program out of a published archive, wherever it lies. It puts LiteRT-LM's caches into $BENCH_LITERT_CACHE_DIR;
     an own build does not read that name (MediaPipeRuntime.swift, YARDSTICK_MAC_RELEASE)."""
     return (program.path.parent / "BUNDLE.sha256").is_file()
+
+
+def keeps_the_model(program):
+    """Does LiteRT-LM's own benchmark keep its model loaded from run to run in this program, as the other engines' do? Such a
+    program writes that into its records, with a word that stands in its file. None = the file cannot be read."""
+    import prompt_clock  # here, not above: the shell runners take this file alone
+    word = prompt_clock.ONE_ENGINE.lstrip("+").encode()
+    try:
+        with program.path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return data.find(word) >= 0
+    except (OSError, ValueError):  # ValueError: an empty file
+        return None
 
 
 def temporary_folder():

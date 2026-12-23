@@ -345,6 +345,9 @@ jobs:
       - name: what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
         if: ${{ !cancelled() }}
         run: python scripts/test_compare_screen.py
+      - name: what bench compare says before a run about who will not be called faster, held against the report's own rules
+        if: ${{ !cancelled() }}
+        run: python scripts/test_no_winner.py
       - name: ExecuTorch and Core AI in bench compare, from the choice of files to the report (stand-in engines, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_compare_extra.py

@@ -183,7 +183,7 @@ class LinuxTest(unittest.TestCase):
         run = {"quietHost": True, "loadAverage": [1, 1, 1], "othersCpuPercent": 0}
         self.assertEqual(cpu.why_busy([dict(run, othersCpuPercent=90), run, dict(run, othersCpuPercent=10)]), "")
         self.assertEqual(cpu.why_busy([dict(run, quietHost=False, busyCoresBeforeLaunch=3), run, dict(run, othersCpuPercent=10.4), run]),
-                         "before it started (load 1.0, 3.0 busy threads) and while it ran (other programs took 10 % of the engine's cores)")
+                         "before it started (load 1.0, 3.0 busy threads) and while it ran (other programs took 10.4 % of the engine's cores)")
 
     def test_an_engine_that_is_not_steady_within_its_starts(self):
         """No run comes after the last one, so it shows whether the numbers still climb."""
@@ -302,12 +302,23 @@ class LinuxTest(unittest.TestCase):
                         "linux-cpu llama.cpp org/m short-chat runs=4 context-tokens=2048",
                         "linux-cpu litert-lm org/m long-context-1024-gen256 runs=4 context-tokens=2048",
                         "linux-cpu llama.cpp org/m long-context-1024-gen256 runs=3 context-tokens=2048",
-                        "linux-cpu llama.cpp org/m long-context-1024-gen256 runs=4 context-tokens=4096",
+                        "linux-cpu llama.cpp org/m long-context-1024-gen256 runs=4 context-tokens=1280",
+                        "linux-cpu llama.cpp org/m long-context-1024-gen256 runs=4 context-tokens=long",
                         "linux-cpu llama.cpp org/m long-context-1024-gen256 runs=4 context-tokens=2048 anchor=1"):
                 with self.subTest(bad=bad):
                     path.write_text(bad + "\n")
                     with self.assertRaisesRegex(ValueError, "compare.cells:1"):
                         cpu.read_cells(path)
+            # The benchmark takes the length that LiteRT-LM's file is made for, the same for both engines.
+            native = "linux-cpu {} org/m native-benchmark-1024x256 runs=4 context-tokens={}\n"
+            path.write_text(good + native.format("llama.cpp", 4096) + native.format("litert-lm", 4096))
+            self.assertEqual([row[-1]["context-tokens"] for row in cpu.read_cells(path)], ["2048", "4096", "4096"])
+            path.write_text(good + native.format("llama.cpp", 2048) + native.format("litert-lm", 4096))
+            with self.assertRaisesRegex(ValueError, "more than one context length"):
+                cpu.read_cells(path)
+            path.write_text(good + native.format("llama.cpp", 1279))
+            with self.assertRaisesRegex(ValueError, "compare.cells:2"):
+                cpu.read_cells(path)
 
     def test_no_answer_in_time(self):
         """llama.cpp under a heavy load: the reason in words, and the server is ended."""
@@ -324,6 +335,12 @@ class LinuxTest(unittest.TestCase):
         for response in ({"timings": {"cache_n": 200}}, {"truncated": True, "timings": {}}):
             with self.assertRaises(ValueError):
                 cpu.llama_result(cpu.TEXT, response)
+        # What llama-server b13368 says of 1,024 tokens in and 256 out in a context of 1,280: whole. With a token less it is not.
+        for n, whole in ((256, True), (255, False)):
+            timings = {"prompt_n": 1024, "predicted_n": n, "prompt_per_second": 300, "predicted_per_second": 30}
+            with contextlib.nullcontext() if whole else self.assertRaisesRegex(ValueError, "truncated"):
+                metrics, _ = cpu.llama_result(cpu.NATIVE, {"truncated": True, "stop_type": "limit", "timings": timings})
+                self.assertEqual(metrics["generatedTokenCount"], n)
         for p, d, rate in ((1023, 256, 200), (1024, 255, 200), (1024, 256, float("nan"))):
             with self.assertRaises(ValueError):
                 cpu.check_metrics(dict(promptTokenCount=p, generatedTokenCount=d,
@@ -338,6 +355,10 @@ class LinuxTest(unittest.TestCase):
         line = "INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number={}, signature_prefix=null\n"
         self.assertTrue(cpu.launch_checks(line.format(2048) + console)["contextRead"])
         self.assertEqual(cpu.launch_checks(line.format(4096) + console)["contextTokens"], 4096)
+        # A file that is made for the length asked for has none in the log; what the log says goes before what the file says.
+        self.assertEqual(cpu.made_context(console, 4096, 4096), (4096, "model file"))
+        self.assertEqual(cpu.made_context(console, 2048, 4096), (None, None))
+        self.assertEqual(cpu.made_context(line.format(2048) + console, 4096, 4096), (2048, "log"))
         # YNNPACK first, and XNNPACK of what it left: 9 of 400 operations is not what the engine can do.
         both = ("VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 "
                 "(decode).\nVERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions "
@@ -458,7 +479,7 @@ class Engine:
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / "litert_lm.py").write_text(stand_in)
             env = engines.engine_env(engines.LITERT, Path(temp))
-            texts = cpu.litert_answers([sys.executable, str(cpu.ASKS), "--model", "m", "--threads", "3"], env, Path(temp) / "log")
+            texts = cpu.litert_answers([sys.executable, str(cpu.ASKS), "--model", "m", "--threads", "3", "--context", "2048"], env, Path(temp) / "log")
             printed = (Path(temp) / "log").read_text()
             self.assertEqual(texts, [["What is the ", False], ["What is 12 p", False], ["What day com", True], ["What is the ", False]])
             self.assertIn('made ["m", 3, {"max_num_tokens": 2048, "cache_dir": ":nocache"}]\n', printed)
@@ -470,12 +491,10 @@ class Engine:
     def test_words_in_random_order_fail_the_text_check(self):
         salad = ("The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline zebra "
                  "when stone under it privacy makes river nine tall.")
-        latin = " ".join(cpu.PROMPT.split()[:39]) + " phone"
-        tokens = ('ial corn_BYTE ", dough calculation final ambit final beauty server mandest meter sphere card messageairedIp mac phone '
-                  "offline pieces DT thumbverter bottom avoid nu cultural corn deputy appoint consum retail")
-        for text, flag in ((salad, "text-empty-or-degenerate"), (latin, "text-off-task-screen"), (tokens, "text-off-task-screen")):
+        self.assertEqual(cpu.parsers.text_integrity(salad)["status"], "PASS")
+        latin = " ".join(cpu.PROMPT.split()[:39])  # the filler text again
+        for text, flag in ((salad, "text-empty-or-degenerate"), (latin, "text-off-task-screen")):
             with self.subTest(text=text[:30]):
-                self.assertEqual(cpu.parsers.text_integrity(text)["status"], "PASS")
                 verdict = cpu.text_check(text)
                 self.assertEqual((verdict["status"], verdict["flags"]), ("FAIL", [flag]))
         # Good English is none of it, with one slip in a whole reply too.
@@ -498,10 +517,20 @@ class Engine:
                 verdict = cpu.text_check(text + " An in app chat and a to do list work too.")
                 self.assertEqual((verdict["status"], verdict["wordSlips"]), ("PASS", 1), verdict)
 
-    def test_an_answer_in_another_language(self):
-        """The question is in English. The check marks an answer that shares no word with it: its speed stands, in no order."""
+    def test_what_counts_as_an_answer_to_the_question(self):
+        """The check asks the rule by which the report reads a reply, so a short list, one in German and one in other letters are none off it."""
+        short = "\n".join(f"{n}. {what}" for n, what in enumerate((
+            "AI-powered chatbots for customer support", "Real-time translation services", "Automated document editing",
+            "Voice assistant integration", "Image recognition for product scanning", "Smart home automation systems",
+            "Personalized workout plans", "Natural language processing for sentiment analysis"), 1))
         german = "Die KI auf dem Telefon \u00fcbersetzt Sprache offline, sortiert Fotos und filtert Ger\u00e4usche in einem Anruf, ganz ohne ein Netz."
-        self.assertEqual(cpu.text_check(german)["flags"], ["text-off-task-screen"])
+        chinese = "\u624b\u673a\u53ef\u4ee5\u5728\u6ca1\u6709\u7f51\u7edc\u65f6\u7ffb\u8bd1\u8bed\u97f3\uff0c\u6574\u7406\u7167\u7247\uff0c\u4e5f\u80fd\u9605\u8bfb\u90ae\u4ef6\u3002"
+        story = "The weather in Rome is sunny in the morning. Pasta is made of wheat and water, and most people eat it at noon with a salad."
+        for text, off in ((short, False), (german, False), (chinese, False), (story, True)):
+            with self.subTest(text=text[:20]):
+                self.assertEqual("text-off-task-screen" in cpu.text_check(text)["flags"], off)
+                self.assertEqual(cpu.stored_reply.off_task(text), off)
+        self.assertEqual([cpu.text_check(text)["status"] for text in (short, german)], ["PASS", "PASS"])
 
     def test_one_line_loop_fails_the_text_check(self):
         line = "On-device AI keeps the recording on the phone instead of a cloud server."

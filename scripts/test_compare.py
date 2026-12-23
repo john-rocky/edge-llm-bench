@@ -2426,9 +2426,9 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 0, error)
         self.assertIn("prefill 2.00x, decode 2.00x", output)
         path.unlink()
-        rc, _, error = self.cli("--report", str(campaign))
-        self.assertEqual(rc, 2)
-        self.assertIn("no speed for", error)
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual((rc, output), (2, ""))
+        self.assertRegex(error, r"^compare: \S+-mac: stopped after 2 of 3 measurements; there is no report\n$")
 
     def test_report_requires_matching_record_artifact(self):
         campaign = self.report_fixture()
@@ -2934,7 +2934,7 @@ class CompareTest(unittest.TestCase):
     RIGHT = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
 
     def linux_run(self, *args, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
-                  thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, written=256,
+                  thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256,
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
                          "service."):
         """compare.py on Linux from the plan to the report, with stand-ins for the engines. Of each start, in the order they run:
@@ -2942,8 +2942,9 @@ class CompareTest(unittest.TestCase):
         Of each start of an engine's own benchmark: litert, llama: how fast it is, against 600 and 60 or 300 and 30 tokens per
         second. made: the context length each start of llama.cpp makes. log: LiteRT-LM's lines before its runs. replies: to
         the long text, of the four runs. answers: {runtime: its answers to the short questions}. server_log: what llama.cpp
-        writes when it starts. dies: {place of a start: how many of its runs the engine finishes before it ends}. answer: the
-        reply that fits. written: its tokens -> rc, output, error, (how each start began: (runtime, first look), the pauses)."""
+        writes when it starts. dies: {place of a start: how many of its runs the engine finishes before it ends}. context: the
+        length both engines have to be asked for. answer: the reply that fits. written: its tokens -> rc, output, error, (how
+        each start began: (runtime, first look), the pauses)."""
         pins = linux_engines.releases()
         quiet, others, litert, llama, made = map(iter, (quiet, others, litert, llama, made))
         began, clock = [], [0.0]
@@ -2980,7 +2981,7 @@ class CompareTest(unittest.TestCase):
             if route == "/health":
                 return {"status": "ok"}
             if route == "/props":
-                return {"default_generation_settings": {"n_ctx": next(made, 2048)}}
+                return {"default_generation_settings": {"n_ctx": next(made, context if len(began) > 1 else 2048)}}
             if (runs := dies.get(len(began))) is not None and len(calls) % 4 == runs:
                 calls[:] = calls[:len(calls) - runs]
                 raise linux.http.client.RemoteDisconnected("Remote end closed connection without response")
@@ -3009,6 +3010,8 @@ class CompareTest(unittest.TestCase):
             engine.wait.return_value = 0
             self.assertEqual(cmd[:3], ["taskset", "-c", "1,3,5"])
             runtime = "litert-lm" if {str(linux.INSTRUMENT), str(linux.ASKS)} & set(cmd) else "llama.cpp"
+            text = runtime == "llama.cpp" and len(began) == 1  # the long text, which only this engine reads
+            self.assertEqual(cmd[cmd.index("--context" if runtime == "litert-lm" else "-c", 3) + 1], str(2048 if text else context))
             if began:
                 began[-1][0] = runtime
             if len(began) in dies:
@@ -3028,7 +3031,7 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(cmd[:5], ["taskset", "-c", "1,3,5", sys.executable, str(linux.INSTRUMENT)])
             options = dict(zip(cmd[5::2], cmd[6::2]))
             self.assertTrue(Path(options.pop("--model")).is_file())
-            self.assertEqual(options, {"--threads": "3", "--context": "2048", "--prefill": "1024", "--decode": "256",
+            self.assertEqual(options, {"--threads": "3", "--context": str(context), "--prefill": "1024", "--decode": "256",
                                        "--runs": "4"})
             self.assertEqual(kwargs["env"]["PYTHONPATH"], "package")
             speed = next(litert, 1)
@@ -3113,6 +3116,7 @@ class CompareTest(unittest.TestCase):
                       "tokens per second.\n4 of 7  llama.cpp ", output)
         self.assertIn("All checks passed: ", output)
         self.assertIn("The speeds below can be compared with each other.\n", output)
+        self.screen_checks = "\n" + output[output.index("All checks passed: "):output.index("\ntest/toy w8 | ")]
         self.assertTrue(output.endswith(f"Everything the programs printed is in {directory / 'compare.log'}\n"))
         log = (directory / "compare.log").read_text()
         self.assertIn("run_linux_cpu.py", log)
@@ -3141,10 +3145,14 @@ class CompareTest(unittest.TestCase):
         rc, output, error = self.cli("--report", str(directory))
         self.assertEqual(rc, 0, error)
         self.assertRegex(output, r"\ntest/toy w8 \| linux Example CPU \| native-benchmark-1024x256 \| ctx=2048 \| ")
-        self.assertIn("| llama.cpp | 300.00 | — | 30.00 | — | 1 | 1 fail / 4 checked", output)
+        # What the screen said of the checks is there again, and the table with both engines comes first.
+        checked = self.screen_checks
+        self.assertTrue(output.startswith(checked), output)
+        self.assertLess(output.index(" | native-benchmark-1024x256 | "), output.index(" | long-context-1024-gen256, llama.cpp only | "))
+        self.assertIn("| llama.cpp | 300.00 | — | 4516.67 | 30.00 | — | 1 | 1 fail / 4 checked", output)
         # The median of runs 2 to 4, then of the starts.
-        self.assertIn("| llama.cpp | 300.00 | 0.00 | 30.00 | 0.00 | 3 | unchecked", output)
-        self.assertIn("| litert-lm | 600.00 | 0.00 | 60.00 | 0.00 | 3 | unchecked", output)
+        self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 | unchecked", output)
+        self.assertIn("| litert-lm | 600.00 | 0.00 | 1723.33 | 60.00 | 0.00 | 3 | unchecked", output)
         # LiteRT-LM names its first token 1/60 s after the prompt.
         self.assertIn("|\nOn the CPU, LiteRT-LM is 1.98 times as fast as llama.cpp at reading the prompt.\n"
                       "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.\n", output)
@@ -3154,8 +3162,8 @@ class CompareTest(unittest.TestCase):
             "\nWarm: each engine started 3 times for a task, the engines in turns. The number of a start is the median of its runs 2 to "
             "4; the first run never counts. The speeds are the medians of the starts.\n"
             "long-context-1024-gen256 ran in one start: only one engine reads a text on Linux, so there is nobody to take turns with.\n"
-            "Which engine is faster at reading the prompt is judged up to the first token of the answer. LiteRT-LM's own prefill speed, "
-            "in the table, stops one step earlier.\n"
+            "Which engine is faster at reading the prompt is judged by the time to the first token of the answer, in the table. "
+            "LiteRT-LM's own prefill speed stops one step earlier, so the ratio of the prefill speeds can differ a little.\n"
             "CPU threads: litert-lm 3, llama.cpp 3.\n"
             "Right answers to four short questions: litert-lm 4, llama.cpp 4.\n"
             "litert-lm: on Linux it runs the benchmark task only, so nothing else of its answers is checked.\n"
@@ -3164,7 +3172,11 @@ class CompareTest(unittest.TestCase):
             "t...\"\n"
             "Sampler of the benchmark task: litert-lm engine-default, llama.cpp greedy.\n"
             "LiteRT-LM on the CPU ran YNNPACK and XNNPACK. In the log's count for writing the answer, YNNPACK took 90 of the 100 "
-            "operations, XNNPACK 7 of the rest.\n"), output)
+            "operations, XNNPACK 7 of the rest.\n"
+            f"Engines: LiteRT-LM {pins['litert-lm']['tag']}, llama.cpp {pins['llama.cpp']['tag']}.\n"), output)
+        newer = {**pins, "llama.cpp": {**pins["llama.cpp"], "tag": "b99999"}}
+        with patch.object(linux_engines, "releases", return_value=newer):
+            self.assertIn(f"llama.cpp {pins['llama.cpp']['tag']}. This checkout expects llama.cpp b99999.\n", self.cli("--report", str(directory))[1])
         # llama.cpp's replies all broken: no number and no ratio on the benchmark task either.
         path = directory / f"llama.cpp-{linux.TEXT}-1.jsonl"
         runs = [json.loads(line) for line in path.read_text().splitlines()]
@@ -3174,8 +3186,8 @@ class CompareTest(unittest.TestCase):
         # llama.cpp's replies all repeat themselves: its numbers stand on both tasks with the words beside them, in no order
         rc, output, error = self.cli("--report", str(directory))
         self.assertEqual(rc, 0, error)
-        self.assertIn("| llama.cpp | 300.00 | — | 30.00 (the reply repeats itself) | — | 1 | 1 fail / 4 checked", output)      # one was broken
-        self.assertIn("| llama.cpp | 300.00 | 0.00 | 30.00 (the reply repeats itself) | 0.00 | 3 | unchecked", output)      # its benchmark, which prints none
+        self.assertIn("| llama.cpp | 300.00 | — | 4516.67 | 30.00 (the reply repeats itself) | — | 1 | 1 fail / 4 checked", output)      # one was broken
+        self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 (the reply repeats itself) | 0.00 | 3 | unchecked", output)      # its benchmark, which prints none
         self.assertIn("\nOn the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp: the reply repeats itself.\n", output)
         self.assertNotIn("times as fast", output)
         for run in runs:
@@ -3183,8 +3195,8 @@ class CompareTest(unittest.TestCase):
         path.write_text("\n".join(map(json.dumps, runs)) + "\n")
         rc, output, error = self.cli("--report", str(directory))
         self.assertEqual(rc, 2)
-        self.assertIn("| llama.cpp | — | — | — | — | 0 | no number: long-context-1024-gen256 has 4 fail / 4 checked |", output)
-        self.assertIn("| litert-lm | 600.00 | 0.00 | 60.00 | 0.00 | 3 | unchecked", output)
+        self.assertIn("| llama.cpp | — | — | — | — | — | 0 | no number: long-context-1024-gen256 has 4 fail / 4 checked |", output)
+        self.assertIn("| litert-lm | 600.00 | 0.00 | 1723.33 | 60.00 | 0.00 | 3 | unchecked", output)
         self.assertNotIn("On the CPU, ", output)
 
     def test_now_on_a_busy_linux_machine_gives_no_result(self):
@@ -3192,7 +3204,7 @@ class CompareTest(unittest.TestCase):
         self.on_linux()
         mark = "not a result: the machine was busy"
         rc, output, error, (began, _) = self.linux_run("test/toy", "--now", quiet=(True, False), others=(0, 0, 40))
-        self.assertEqual((rc, error), (2, ""))
+        self.assertEqual((rc, error), (2, f"compare: {mark}. Close the other programs, then measure again without --now\n"))
         self.assertEqual(len(began), 7)  # nothing runs once more
         self.assertIn(f"With --now nothing waits. When the machine is busy, the numbers are marked: {mark}.\n", output)
         self.assertIn("2 of 7  LiteRT-LM runs its own benchmark: 1,024 tokens in, 256 out\n"
@@ -3225,25 +3237,33 @@ class CompareTest(unittest.TestCase):
     def linux_order(self, *args, code=0, **how):
         """The screen of a Linux comparison with these stand-ins, and its lines on who is faster."""
         rc, output, error, (began, _) = self.linux_run("test/toy", *args, **how)
-        self.assertEqual((rc, error), (code, ""), output)
-        self.assert_plain(output)
+        self.assertEqual(rc, code, output + error)
+        self.assertRegex(error, r"^compare: .+\n$" if code else "^$")
+        self.last = error
+        self.assert_plain(output + error)
         self.began = [name for name, _ in began]
         shutil.rmtree(self.private_campaign())
         return output, [line for line in output.splitlines() if line.startswith(("On the CPU, ", "One start of ", "LiteRT-LM / "))]
 
     def test_an_answer_in_other_words_than_the_question_s_on_linux(self):
-        """It was checked, so the engine has its numbers and the comparison ends well. Nobody is called faster: words in random order,
-        and the filler text again, can look the same to the check."""
+        """It is a right answer, so the comparison has its order. The filler text again and tokens in random order share no more words
+        with the question: they were checked, so the engine has its numbers, and nobody is called faster."""
         self.on_linux()
-        for answer, written in ((OTHER_WORDS, 224), (" ".join(linux.PROMPT.split()[:39]) + " phone", 256)):
+        output, order = self.linux_order(answer=OTHER_WORDS, written=224)
+        self.assertIn("30.00 (the reply ended after 224 tokens (limit 256)) | — | 1 | 0 fail / 4 checked |", output)
+        self.assertEqual(order, ["On the CPU, LiteRT-LM is 1.98 times as fast as llama.cpp at reading the prompt.",
+                                 "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer."])
+        for answer in (" ".join(linux.PROMPT.split()[:39]) + " phone",
+                       'ial corn_BYTE ", dough calculation final ambit final beauty server mandest meter sphere card messageairedIp mac phone '
+                       "offline pieces DT thumbverter bottom avoid nu cultural corn deputy appoint consum retail"):
             with self.subTest(answer=answer[:30]):
-                self.assertEqual((linux.text_check(answer)["flags"], linux.text_check(answer)["questionWords"] < 2), (["text-off-task-screen"], True))
-                output, order = self.linux_order(answer=answer, written=written)
+                self.assertEqual(linux.text_check(answer)["flags"], ["text-off-task-screen"])
+                output, order = self.linux_order(answer=answer)
                 self.assertNotIn("no speed", output)
-                early = "; the reply ended after 224 tokens (limit 256)" if written < 256 else ""
-                self.assertIn(f"| llama.cpp | 300.00 | — | 30.00 (the reply uses almost no word of the question{early}) | — | 1 | 0 fail / 4 "
-                              "checked |", output)
-                self.assertIn("| llama.cpp | 300.00 | 0.00 | 30.00 (the reply uses almost no word of the question) | 0.00 | 3 | unchecked |", output)
+                self.assertRegex(output, r"\| llama\.cpp \| 300\.00 \| — \| \S+ \| 30\.00 \(the reply uses almost no word of the question\) \| — "
+                                         r"\| 1 \| 0 fail / 4 checked \|")
+                self.assertRegex(output, r"\| llama\.cpp \| 300\.00 \| 0\.00 \| \S+ \| 30\.00 \(the reply uses almost no word of the question\) "
+                                         r"\| 0\.00 \| 3 \| unchecked \|")
                 self.assertEqual(order, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp: the reply uses almost no word of the "
                                          "question."])
 
@@ -3267,12 +3287,21 @@ class CompareTest(unittest.TestCase):
         # One start each: numbers, and nobody is faster.
         output, lines = self.linux_order("--quick")
         self.assertEqual(self.began, ["llama.cpp", "litert-lm", "llama.cpp"])
-        self.assertEqual(lines, ["One start of each engine, so this does not say who is faster. Without --quick each engine has 3."])
-        self.assertIn("3 measurements. Each engine starts once for a task, so the report will not say who is faster.\n", output)
+        self.assertEqual(lines, ["LiteRT-LM / llama.cpp: 1.98x up to the first token, decode 2.00x",
+                                 "One start of each engine, so this does not say who is faster. Without --quick each engine has 3."])
+        beforehand = ("\nNo faster engine will be named for this: each engine starts once for a task, and one start does not show who is "
+                      "faster. Without --quick each engine starts 3 times.\n")
+        self.assertLess(output.index(beforehand), output.index("\n3 measurements. Each engine starts once for a task.\n"))
         self.assertIn("All checks passed: every run finished, and every answer that was checked passed the text check.\n", output)
         self.assertIn("\nWarm: the number of a start is the median of its runs 2 to 4; the first run never counts.\n", output)
         self.assertNotIn("times as fast", output)
+        # What takes the order from three starts takes the ratio from one, and three would not bring it back.
+        for how, why in ((dict(answer="The phone keeps the recording. " * 40), "llama.cpp: the reply repeats itself"),
+                         (dict(made=(2048, 1280)), "their context lengths are 2048 (litert-lm), 1280 (llama.cpp)")):
+            with self.subTest(why=why):
+                self.assertEqual(self.linux_order("--quick", **how)[1], [f"On the CPU, no order between LiteRT-LM and llama.cpp: {why}."])
         rc, output, _ = self.cli("test/toy", "--quick", "--dry-run")
+        self.assertIn(beforehand, output)
         self.assertTrue(output.endswith("Nothing was measured. To measure: ./bench compare test/toy --set w8 --quick\n"), output)
         rc, _, error = self.cli("test/toy", "--quick", "--device", "m4max")
         self.assertEqual((rc, error), (2, "compare: --quick is for a Linux computer, and this comparison runs on m4max\n"))
@@ -3314,7 +3343,7 @@ class CompareTest(unittest.TestCase):
                 shutil.rmtree(self.private_campaign())
         # A small model can miss one of the four.
         output, lines = self.linux_order(answers={"litert-lm": ("Paris", "36", "Tuesday", "H2O")})
-        self.assertIn("        3 of 4 are right.\n", output)
+        self.assertIn('        3 of 4 are right. Wrong: "36" to "What is 12 plus 30? Answer with the number only."\n', output)
         self.assertIn('\nWrong answer: litert-lm said "36" to "What is 12 plus 30? Answer with the number only." A small model can miss one, '
                       "so the row keeps its speed.\n", output)
         self.assertEqual(len(lines), 2)
@@ -3391,17 +3420,17 @@ class CompareTest(unittest.TestCase):
     def test_a_program_that_starts_while_an_engine_runs(self):
         """That start does not count. Its round runs once more, with both engines."""
         self.on_linux()
-        busy = "The machine was busy while it ran (other programs took 40 % of the engine's cores)."
+        busy = "The machine was busy while it ran (other programs took 40.0 % of the engine's cores)."
         output, lines = self.linux_order(others=(0, 0, 0, 40), llama=(1, 0.4))
         self.assertEqual(self.began, ["llama.cpp", "litert-lm", "llama.cpp", "llama.cpp", "litert-lm", "litert-lm", "llama.cpp",
                                       "llama.cpp", "litert-lm"])
         self.assertIn("4 of 7  llama.cpp runs its own benchmark: 1,024 tokens in, 256 out\n"
                       "        Reads 120 and writes 12 tokens per second. Not counted: the machine was busy while it ran (other programs "
-                      "took 40 % of the engine's cores). It runs once more at the end, together with the other engine.\n", output)
+                      "took 40.0 % of the engine's cores). It runs once more at the end, together with the other engine.\n", output)
         self.assertIn("Once more  llama.cpp runs its own benchmark: 1,024 tokens in, 256 out\n        Reads 300 and writes 30 tokens per "
                       "second.\nOnce more  LiteRT-LM runs ", output)
         self.assertIn(f"\nNot counted: llama.cpp, native-benchmark-1024x256, start 2. {busy} It ran once more.\n", output)
-        self.assertIn("| llama.cpp | 300.00 | 0.00 | 30.00 | 0.00 | 3 |", output)
+        self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 |", output)
         self.assertEqual(lines[1], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.")
         # Up to 10 % is quiet, and what happens in the first run is in no number.
         self.linux_order(others=[10] * 7)
@@ -3414,10 +3443,11 @@ class CompareTest(unittest.TestCase):
                       "say why.\n", output)
         output, lines = self.linux_order(others=[40] * 14, code=2)
         self.assertEqual(lines, [])
-        self.assertIn("| llama.cpp | busy | — | busy | — | 0 |", output)
+        self.assertIn("| llama.cpp | busy | — | busy | busy | — | 0 |", output)
         # One answer of the three that count is empty: the start has no number, and the command says so.
         output, _ = self.linux_order(replies=("fits", "fits", "", "fits"), code=2)
-        self.assertIn("| llama.cpp | — | — | — | — | 0 | 1 fail / 4 checked", output)
+        self.assertIn("| llama.cpp | — | — | — | — | — | 0 | 1 fail / 4 checked", output)
+        self.assertIn("llama.cpp long-context-1024-gen256", self.last)
         self.assertIn("Not counted: llama.cpp, long-context-1024-gen256, start 1. An answer failed the text check.\n", output)
 
     def test_a_linux_start_that_is_no_measurement(self):
@@ -3447,8 +3477,101 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: LiteRT-LM's log does not say how long a context "
                                  "it made."])
         self.assertIn(" | native-benchmark-1024x256 | ctx=not known (litert-lm), 2048 (llama.cpp) | ", output)
-        self.assertIn("| litert-lm | 600.00 | 0.00 | 60.00 |", output)
+        self.assertIn("| litert-lm | 600.00 | 0.00 | 1723.33 | 60.00 |", output)
         self.assertIn("Not every two of the speeds below can be compared", output)
+
+    def test_a_litertlm_file_made_for_one_context(self):
+        """Its length is read before the run: llama.cpp gets the same, and an engine is named. A file too short for the task is refused
+        before anything is measured, and the list marks it."""
+        self.on_linux()
+        sha = next(file["sha256"] for file in self.model["files"] if file["runtime"] == "litert-lm")
+        silent = ["VERBOSE: Replacing 390 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 9 partitions for subgraph 2 "
+                  "(decode).\n"]
+
+        def made_for(tokens, fixed=True):
+            return patch.object(linux.litertlm_context, "listed", return_value={sha: {"tokens": tokens, "fixed": fixed}})
+
+        for tokens in (4096, 1280):
+            with self.subTest(tokens=tokens), made_for(tokens):
+                output, lines = self.linux_order(log=silent, context=tokens)
+                self.assertNotIn("will be named", output)
+                self.assertEqual(lines[1], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.")
+                self.assertIn(f" | native-benchmark-1024x256 | ctx={tokens} | ", output)
+                self.assertIn(" | long-context-1024-gen256, llama.cpp only | ctx=2048 | ", output)
+                rc, output, _ = self.cli("--list")
+                self.assertNotIn("*", output)
+                self.linux_run("test/toy", log=silent, context=tokens)
+                litert, = {(how["contextTokens"], how["contextRead"], how["contextReadFrom"])
+                           for _, record, _ in run_mac_matrix.campaign_records(self.private_record_dir())
+                           if record["runtime"] == "litert-lm" for how in [record["conditions"]]}
+                self.assertEqual(litert, (tokens, True, "model file"))
+                shutil.rmtree(self.private_campaign())
+        with made_for(32770, fixed=False):
+            self.linux_order()
+        short = "No faster engine will be named for this: LiteRT-LM's file is made for {} tokens and the benchmark needs 1,280."
+        with made_for(1024), patch.object(linux, "write_plan", side_effect=AssertionError):
+            for flags in ([], ["--dry-run"], ["--fetch"]):
+                rc, output, error = self.cli("test/toy", *flags)
+                self.assertIn(short.format("1,024") + " The models for which one is named: ./bench compare --list\n", output)
+                self.assertEqual((rc, error), (2, "compare: test/toy-litert/toy.litertlm is made for 1,024 tokens, and the benchmark needs 1,280. "
+                                                  "Choose another file with --file, or other bits with --set\n"))
+            rc, output, _ = self.cli("--list")
+            self.assertIn("  w8* (2100 MB)\n", output)
+            self.assertIn("\n* " + short.format("1,024") + "\n", output)
+            self.assertNotIn("To download", output)
+
+    def test_what_a_mac_will_not_name(self):
+        """Said before the first run, before a download too, and in the list: by the program, the model's size and its files."""
+        self.no_local_tools()
+        old = "No faster engine will be named for the engines' own benchmark: "
+        heavy = ("No faster engine will be named for this: a model file of 12 GB or more heats the Mac, and the engines do not take turns "
+                 "here. The models for which one is named: ./bench compare --list\n")
+        ways = (["--dry-run"], ["--fetch"], [])
+
+        def said(*flags):
+            with patch.object(compare, "fetch_missing"), patch.object(compare.sys, "platform", "darwin"), \
+                    patch.object(compare, "missing_models", return_value=[] if "--fetch" in flags else [self.model["files"][0]]):
+                return self.cli("test/toy", *flags)[1]
+
+        def listed():
+            data = json.loads(self.list_file.read_text())  # its stand-in for the reference model has no bits
+            with patch.object(model_list, "load", return_value=dict(data, models=data["models"][:1])):
+                rc, output, error = self.cli("--list")
+            self.assertEqual((rc, error), (0, ""))
+            return output
+
+        for words, expected in ((b"an older program", 1), (b"stamp +litert-one-engine", 0), (b"", 0)):
+            self.stand_in.write_bytes(words)
+            for flags in ways:
+                with self.subTest(words=words, flags=flags):
+                    output = said(*flags)
+                    self.assertEqual((output.count(old), output.count("will be named")), (expected, expected))
+                    self.assert_plain(output)
+            self.assertEqual(old in listed(), bool(expected))
+        self.assertNotIn("will be named", said("--dry-run"))
+        for file in self.model["files"]:
+            file["bytes"] = 12_000_000_000
+        known = json.loads(self.bits_file.read_text())
+        self.bits_file.write_text(json.dumps({sha: {key: value for key, value in bits.items() if key != "groups"} | {"groups": {
+            name: dict(group, weights=2_000_000_000_000) for name, group in bits["groups"].items()}} for sha, bits in known.items()}))
+        data = json.loads(self.list_file.read_text())
+        self.list_file.write_text(json.dumps(dict(data, models=[self.model, *data["models"][1:]])))
+        for flags in ways:
+            with self.subTest(flags=flags):
+                self.assertIn(heavy, said(*flags))
+        output = listed()
+        self.assertIn("  w8* (24000 MB)\n", output)
+        self.assertNotIn("To download", output)
+
+    def test_the_report_of_a_stopped_linux_comparison(self):
+        self.on_linux()
+        self.linux_run("test/toy")
+        directory = self.private_record_dir()
+        (directory / "artifact_hashes.json").unlink()
+        for path in directory.glob("*native*.jsonl"):
+            path.unlink()
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual((rc, output, error), (2, "", f"compare: {directory.name}: stopped after 1 of 7 measurements; there is no report\n"))
 
     def test_a_linux_start_that_dies(self):
         """An engine that ends early costs its round, not the comparison. When the repeat ends early too, the row lacks a start."""
@@ -3467,6 +3590,7 @@ class CompareTest(unittest.TestCase):
         # Start 2 of LiteRT-LM is the fifth, and its repeat the ninth: llama.cpp goes first in that round.
         output, lines = self.linux_order(dies={5: 0, 9: 0}, code=2)
         self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: 2 of the 3 starts of LiteRT-LM count."])
+        self.assertTrue(self.last.startswith("compare: too few starts count: litert-lm native-benchmark-1024x256 (2 of 3). 1 of 3 rows "), self.last)
         self.assertIn(", start 2, the repeat: LiteRT-LM ended after 0 of its 4 runs (exit code 1).\n", output)
         self.assertNotIn("open an issue", output)
         # The long text has one start, and it comes again too.
@@ -3516,7 +3640,7 @@ class CompareTest(unittest.TestCase):
                                              r"more\.\n")
                     if always:
                         self.assertEqual(lines, [])
-                        self.assertIn(f"| {runtime} | — | — | — | — | 0 |", output)
+                        self.assertIn(f"| {runtime} | — | — | — | — | — | 0 |", output)
                         self.assertNotIn("Close other programs", output)
                     else:
                         self.assertEqual(lines[1], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.")
@@ -3792,9 +3916,9 @@ class PhoneCompareTest(unittest.TestCase):
         self.catalog.parent.mkdir()
         with patch.object(model_list, "week", lambda platform, d: {"jobs": []}):  # the toy list has no weekly run
             self.catalog.write_text(model_list.catalog({**data, "models": [self.model]}, known))
-        catalog = patch.object(model_list, "CATALOG", self.catalog)
-        catalog.start()
-        self.addCleanup(catalog.stop)
+        for patched in (patch.object(model_list, "CATALOG", self.catalog), patch.object(compare, "on_a_mac", return_value=True)):
+            patched.start()
+            self.addCleanup(patched.stop)
 
     def write_size_line(self, **lines):
         lines = {"s26": 4_535_463_776, "pixel8a": 2_150_790_720, **lines}
@@ -3812,9 +3936,9 @@ class PhoneCompareTest(unittest.TestCase):
                 block.append(line)
         return table[table.index("") + 1], block
 
-    def dry(self, device):
+    def dry(self, device, *more):
         with patch.object(compare, "submit_phone") as submit, patch.object(compare, "submit_queue") as queue:
-            rc, output, error = self.cli("test/toy", "--set", "w8", "--device", device, "--dry-run")
+            rc, output, error = self.cli("test/toy", "--set", "w8", "--device", device, "--dry-run", *more)
         submit.assert_not_called()
         queue.assert_not_called()
         return rc, output, error
@@ -3823,7 +3947,7 @@ class PhoneCompareTest(unittest.TestCase):
         anchor, block = self.list_block("android")
         self.assertEqual(len(block), 3)  # LiteRT-LM CPU and GPU, llama.cpp; no MLX on Android
         self.assertTrue(all("exclude-on=pixel8a:" in row for row in block))
-        rc, output, error = self.dry("s26")
+        rc, output, error = self.dry("s26", "--verbose")
         self.assertEqual(rc, 0, error)
         listed = [line[2:] for line in output.splitlines() if line.startswith("  android ")]
         cells = [line for line in output.splitlines() if line.startswith("android ")]
@@ -3839,7 +3963,7 @@ class PhoneCompareTest(unittest.TestCase):
 
     def test_rows_excluded_on_the_device_are_reasons_not_cells(self):
         _, block = self.list_block("android")
-        rc, output, error = self.dry("pixel8a")
+        rc, output, error = self.dry("pixel8a", "--verbose")
         self.assertEqual(rc, 2)
         # A device that cannot hold every file of the set is excluded from all its rows (model_list.platform_rows).
         self.assertIn("0 runtime left", error)
@@ -3849,19 +3973,19 @@ class PhoneCompareTest(unittest.TestCase):
 
     def test_size_line_holds_a_file_before_queueing(self):
         self.write_size_line(pixel11pro=2_000_000_000)
-        rc, output, error = self.dry("pixel11pro")
+        rc, output, error = self.dry("pixel11pro", "--verbose")
         self.assertEqual(rc, 2)
         self.assertIn("held on pixel11pro: test/toy-litert/toy.litertlm is 2100000000 bytes, above the phone's size "
                       "line of 2000000000 bytes", output)
         self.assertIn("1 runtime left", error)
         self.write_size_line(pixel11pro=2_754_166_784)
-        rc, output, error = self.dry("pixel11pro")
+        rc, output, error = self.dry("pixel11pro", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertNotIn("held on", output)
 
     def test_android_without_a_size_line_queues_nothing(self):
         self.size_line.write_text("s26\t4535463776\tx\n")
-        rc, _, error = self.dry("pixel8a")
+        rc, _, error = self.dry("pixel8a", "--verbose")
         self.assertEqual(rc, 2)
         self.assertIn("pixel8a: no readable size line", error)
 
@@ -3869,22 +3993,22 @@ class PhoneCompareTest(unittest.TestCase):
         paths = self.work / "local-paths.json"
         with patch.dict(os.environ), patch.object(dashboard_job, "LOCAL_PATHS", str(paths)):
             del os.environ["BENCH_PHONE_SIZE_LINE"]
-            rc, _, error = self.dry("s26")
+            rc, _, error = self.dry("s26", "--verbose")
             self.assertEqual(rc, 2)
             self.assertEqual(len(error.splitlines()), 1)
             for words in ("nothing is queued", "BENCH_PHONE_SIZE_LINE", '"phone_size_line" in ops/local-paths.json'):
                 self.assertIn(words, error)
             # The iPhone's limit is the model list's: it needs no table.
-            self.assertEqual(self.dry("iphone18pro")[0], 0)
+            self.assertEqual(self.dry("iphone18pro", "--verbose")[0], 0)
             paths.write_text(json.dumps({"phone_size_line": str(self.size_line)}))
-            rc, output, error = self.dry("s26")
+            rc, output, error = self.dry("s26", "--verbose")
             self.assertEqual(rc, 0, error)
             self.assertIn(f"Size line s26: 4535463776 bytes ({self.size_line})", output)
 
     def test_iphone_rows_and_catalog(self):
         anchor, block = self.list_block("ios")
         self.assertEqual(len(block), 6)  # three runtimes, two tasks
-        rc, output, error = self.dry("iphone18pro")
+        rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertEqual([line[2:] for line in output.splitlines() if line.startswith("  ios ")], block)
         self.assertEqual([line for line in output.splitlines() if line.startswith("ios ")], [anchor, *block])
@@ -3899,7 +4023,7 @@ class PhoneCompareTest(unittest.TestCase):
         catalog["llama.cpp"] = [entry for entry in catalog["llama.cpp"] if entry["id"] != "test/toy-gguf/toy"]
         self.catalog.write_text(json.dumps(catalog))
         _, block = self.list_block("ios")
-        rc, output, error = self.dry("iphone18pro")
+        rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
         cells = [line for line in output.splitlines() if line.startswith("ios ")]
         self.assertEqual(cells[1:], [row for row in block if " llama.cpp " not in row])
@@ -3913,7 +4037,7 @@ class PhoneCompareTest(unittest.TestCase):
         catalog["llama.cpp"] = [entry for entry in catalog["llama.cpp"] if entry not in moved]
         catalog.setdefault("litert-lm", []).extend(moved)
         self.catalog.write_text(json.dumps(catalog))
-        rc, output, error = self.dry("iphone18pro")
+        rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertFalse([line for line in output.splitlines() if line.startswith("ios llama.cpp ")])
         self.assertIn("have no llama.cpp id test/toy-gguf/toy", output)
@@ -3929,7 +4053,7 @@ class PhoneCompareTest(unittest.TestCase):
         # Toy is not in the weekly round: its rows are the on-change table's, and the weekly table's entry is not its.
         schedule.write_text(json.dumps({"devices": {"iphone18pro": {"parts": [
             {"tag": "k", "cells": "matrices/dashboard-tracked-v1-ios.cells", "extra_catalog": "models/own-catalog.json"}]}}}))
-        rc, output, error = self.dry("iphone18pro")
+        rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertEqual([line for line in output.splitlines() if line.startswith("ios ")][1:], block)
         self.assertNotIn("BENCH_EXTRA_CATALOG", next(line for line in output.splitlines() if line.startswith("Queue: ")))
@@ -3937,7 +4061,7 @@ class PhoneCompareTest(unittest.TestCase):
                       "./matrices/dashboard-tracked-onchange-v1-ios.cells"):
             schedule.write_text(json.dumps({"devices": {"iphone18pro": {"parts": [
                 {"tag": "k", "cells": cells, "extra_catalog": "models/own-catalog.json"}]}}}))
-            rc, output, error = self.dry("iphone18pro")
+            rc, output, error = self.dry("iphone18pro", "--verbose")
             self.assertEqual(rc, 0, error)
             self.assertEqual([line for line in output.splitlines() if line.startswith("ios ")][1:],
                              [row for row in block if " mlx-swift " not in row])
@@ -3957,7 +4081,8 @@ class PhoneCompareTest(unittest.TestCase):
                           if line.startswith("ios ") and "anchor=1" not in line], block)
         manifest = json.loads((plan / "compare.json").read_text())
         self.assertEqual((manifest["device"], manifest["rows"]), ("iphone18pro", block))
-        self.assertIn("Sitting pid: 4242", output)
+        self.assertIn("\nThe measurement runs in the background: process 4242, log ", output)
+        self.assertIn("\nThe report, when it has ended: ./bench compare --report results/raw/<date>-dashboard-v1-iphone18pro-compare-toy-w8-", output)
         self.assertFalse((self.repo / "results").exists())
 
     def phone_folder(self, device, platform):
@@ -4190,15 +4315,15 @@ class PhoneCompareTest(unittest.TestCase):
 
     def test_phone_needs_no_local_tool(self):
         self.no_local_tools()
-        rc, output, error = self.dry("iphone18pro")
+        rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertIn("scripts/dashboard_job.py iphone18pro --cells", output)
         # An Android phone needs one thing of the user's own: the largest file it has run.
-        rc, _, error = self.dry("s26")
+        rc, _, error = self.dry("s26", "--verbose")
         self.assertEqual(rc, 2)
         self.assertIn("BENCH_PHONE_SIZE_LINE", error)
         with patch.dict(os.environ, {"BENCH_PHONE_SIZE_LINE": str(self.size_line)}):
-            rc, output, error = self.dry("s26")
+            rc, output, error = self.dry("s26", "--verbose")
             self.assertEqual(rc, 0, error)
             command = self.printed_command(output, "Queue")
             self.assertIn(str(self.repo / "scripts/dashboard_job.py"), command)
@@ -4211,7 +4336,7 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertEqual(rc, 0, error)
         self.assertEqual(run.call_args.args[0], [*popen.call_args.args[0], "--dry-run"])
         self.assertIn(str(self.repo / "scripts/dashboard_job.py"), popen.call_args.args[0])
-        self.assertIn("Sitting pid: 7", output)
+        self.assertIn("The measurement runs in the background: process 7, log ", output)
 
     def test_phone_refuses_now(self):
         rc, _, error = self.cli("test/toy", "--set", "w8", "--device", "s26", "--dry-run", "--now")
@@ -4239,9 +4364,35 @@ class PhoneCompareTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"did not start; the job's last lines say why \(exit 5\)"):
                 compare.submit_phone(["job", "s26"], plan)
         popen.assert_not_called()
-        with patch.object(compare.sys, "platform", "linux"):
-            with self.assertRaises(ValueError):
-                compare.submit_phone(["job"], plan)
+
+    def test_a_phone_plan_for_a_reader(self):
+        """No word of ours, no model that nobody asked for; and off a Mac the first line says where a phone is measured."""
+        for device, name, engines in (
+                ("s26", "s26", "  LiteRT-LM on the CPU: toy.litertlm from test/toy-litert, 2100 MB\n"
+                               "  LiteRT-LM on the GPU: toy.litertlm from test/toy-litert, 2100 MB\n"
+                               "  llama.cpp on the CPU: toy.gguf from test/toy-gguf, 0 MB\n"),
+                ("iphone18pro", "iphone18pro", "  LiteRT-LM: toy.litertlm from test/toy-litert, 2100 MB\n  llama.cpp: toy.gguf from "
+                                               "test/toy-gguf, 0 MB\n  MLX: test/toy-mlx-8bit, 0 MB\n")):
+            with self.subTest(device=device):
+                rc, output, error = self.dry(device)
+                self.assertEqual((rc, error), (0, ""))
+                self.assertEqual(output, f"test/toy with 8-bit weights, on the phone {name}\n{engines}\nNothing was measured. To measure: "
+                                         f"./bench compare test/toy --set w8 --device {device}\n")
+        self.write_size_line(pixel11pro=2_000_000_000)
+        rc, output, error = self.dry("pixel11pro")
+        self.assertEqual((rc, error), (2, "compare: pixel11pro: 1 runtime left on this phone; at least two are needed for a comparison\n"))
+        self.assertNotRegex(output, r"(?i)sitting|anchor|dashboard|queue|Qwen")
+        self.assertIn("  Left out: held on pixel11pro: test/toy-litert/toy.litertlm is 2100000000 bytes", output)
+        with patch.object(compare, "on_a_mac", return_value=False):
+            rc, output, _ = self.dry("s26")
+            self.assertEqual(rc, 0)
+            self.assertTrue(output.endswith("To measure on the Mac that has the phone on its USB cable: ./bench compare test/toy --set w8 "
+                                            "--device s26\n"), output)
+            with patch.object(compare, "submit_phone") as submit:
+                rc, output, error = self.cli("test/toy", "--set", "w8", "--device", "s26")
+            submit.assert_not_called()
+        self.assertEqual((rc, output, error), (2, "", "compare: a phone is measured from a Mac, with the phone on its USB cable: type this "
+                                                      "line there. Here --dry-run shows the plan\n"))
 
 
 class StoppedRunTest(unittest.TestCase):

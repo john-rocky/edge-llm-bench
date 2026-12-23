@@ -22,7 +22,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 | Mac | the six lines above | Apple silicon, macOS 27 or newer |
 | Linux | the six lines above; they measure its CPU | an x86-64 processor, Python 3.11 or newer |
 | Windows | [`windows/README.md`](windows/README.md) has the lines | a build of LiteRT-LM, about an hour |
-| Android phone on a USB cable | `./bench setup android`, which prints the next line | `adb` on the computer |
+| Android phone on a USB cable | `./bench setup android`, which prints the next line | a Mac with `adb` |
 
 `setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet.
 

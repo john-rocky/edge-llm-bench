@@ -271,7 +271,7 @@ that passed every timing check.
   | goes round in circles | `reply-repeats-itself` | the number, "the reply repeats itself" beside it, in no order |
   | never mentions what was asked | `reply-off-task` | the number, "the reply never mentions what was asked" beside it, in no order |
   | does not answer the question, as a person read it | `reply-not-an-answer` | the number, "the reply does not answer the question" beside it, in no order |
-  | is on the subject, but uses fewer than two words of the question (checked on Linux only, by `./bench compare`) | `reply-in-other-words` | the number, "the reply uses almost no word of the question" beside it, in no order |
+  | has a word of the subject, but fewer than two of the question, and is the filler text again or has hardly a small word such as "the" (checked on Linux only, by `./bench compare`) | `reply-in-other-words` | the number, "the reply uses almost no word of the question" beside it, in no order |
   | is coherent, but in Chinese or Portuguese to an English question | `reply-in-chinese`, `reply-in-portuguese` | the number, "the reply is in Portuguese, to an English question" beside it; its order stays |
 
   "In no order": never the fastest or the slowest, no sentence and no count that says faster, and below the others in

@@ -1,0 +1,767 @@
+{
+ "01af83106fee8d2494c4821bd3df524348c5b7c5e056be3d0811157b9b7cd435": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200.litertlm"
+ },
+ "0223231e1033d41f574b92faf39e34a3e07f09d697759cf9a1c10ed7f458df83": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int8_v0200.litertlm"
+ },
+ "02cdcef47ca2b74ac0fcd9804ecb784f42fba0e4d31f6e1239c10aa7874f5611": {
+  "tokens": 32768,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm"
+ },
+ "032169e7ae7a154b181c08736dc2f2b78505b43966c7d58cd515d34c24bde465": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm"
+ },
+ "03e2b787357f34c165fb0e4e7fb2b1e1f0bf09dc21f9981065fdd10939b5c9ac": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4_gpu_composite_v0190.litertlm"
+ },
+ "0427c38a291913c4ada3ac0819ec1af3fde30caee0fcc434a6a92b96649533d4": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4_v0200.litertlm"
+ },
+ "04d420cb65fb3a5c34ea7dc23543eadf724b74cd714871d26a8ede510a24665f": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8.litertlm"
+ },
+ "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm"
+ },
+ "05f3285fc8ec23f0207d4b6beaf3384878412752eafa254ac0959c21f6a82532": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8_v0200.litertlm"
+ },
+ "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4.litertlm"
+ },
+ "0c5786603301c2aadd7c29ceca4c6d062215794d9f2c17996fc6254ee3a17b9b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nanbeige4.2-3B/model.litertlm"
+ },
+ "0d312bd44e2613cae32a7dc235364fb06c150f15d313e2dc598c719cd752381b": {
+  "tokens": 1048582,
+  "fixed": false,
+  "read_from": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm"
+ },
+ "11252e0fae6ac0bdad7ad66417bd46fc361ffc9c8134dd66d5558c7e220cd063": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm"
+ },
+ "11a1d763418ae0a9382678ee6137db2092579faf06ecfea7583b0aa9e681d9e7": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200.litertlm"
+ },
+ "13ec3c4372dd41720ecf62ba07557514d7d0fff92f5fb058295742b4b9c3786b": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32.litertlm"
+ },
+ "15c19b48a2739adf6461bc967ff4f46d24499d84171d89a27c923f258d8524c5": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm"
+ },
+ "18ef9e32a82ba6c45818275c53253bbac80e7e8f826092228e3d446816fb5ae7": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4_gpu_composite_v0190.litertlm"
+ },
+ "1a7bcdb55f762dbd695e8108160132b1ee04547422872a52bc971f9876a402f6": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4.litertlm"
+ },
+ "1a90bcdd9e61ef0145e908f90cf7830293e209d17bde64260d05430a5867e90f": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200.litertlm"
+ },
+ "1d7a59af01abe14fbb378d4bbbffd9f2721d50a7648bcc75dffc70b0183ab92a": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm"
+ },
+ "1daff49ce91983f18e7f55eaa55e61e370ca960435d390dad2d962fb75bc8f30": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200.litertlm"
+ },
+ "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm"
+ },
+ "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048.litertlm"
+ },
+ "205d91f525baf236c25adef4a1e3bfe23785a5e5dec72d906fe97e598548380b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/G9v3-3B/G9v3-3B_int8.litertlm"
+ },
+ "229d569b1fe6d761967b11503afa11955e52f8abaa86ef005ccf242c8b8e2c63": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
+ },
+ "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8.litertlm"
+ },
+ "266a2d72564599aff2684ea04d44e1945584bd4eadf9288f5468a34be6f93317": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm"
+ },
+ "2a34894a724103a1b14fc2d28f294c94175b7fd764d89cf129eb3296be0e5a9c": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/G9v3-3B/G9v3-3B_int4.litertlm"
+ },
+ "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-1.7B/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+ },
+ "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
+ },
+ "2bb3ecc360523afc420895f1d5fd1b490dbe93608add532bae9e004b880f6c56": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8.litertlm"
+ },
+ "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm"
+ },
+ "30b9c28dbcfd63d32cda5e170ad093596b4e25cb6f8651b11bec08f85df7a301": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int4.litertlm"
+ },
+ "3310d2c2694c7a452e07100802d0e47bd19586be597ad2c3ff8af2cfcce17de7": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
+ },
+ "385aaee10f4152bb88b9663721fe995f4a8e171e40c9003d26c6fc2d70e18771": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_ekv2048.litertlm"
+ },
+ "3a63098e66eced123aa364348e17e5d5fbf51d5b85c3129805cceb846e2a820d": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int4_gpu.litertlm"
+ },
+ "3aadc995be7d50cdbaa76dc3bc3e782a2dccdac332fa1287bb267269a384824b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int4_v0200.litertlm"
+ },
+ "3b40427a970bfebbed6f87e795d60bc717485a53671d6597ee3ea0fc231d15cf": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4_v0200.litertlm"
+ },
+ "3f85ee21ad6b1b86991a5510ec4669098cea54763a9c46b6aad4d8936d265963": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm"
+ },
+ "404b3f1227cf7fdfe13255871ba532d30da9491f4da45e598fca901820949e61": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_ekv2048.litertlm"
+ },
+ "40ffba999ca45223c1713f130299e69b798b72fd561ea420300beb0adb49e191": {
+  "tokens": 1024,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm"
+ },
+ "4276ba7d3936355f2e856baee1e44d00ff456acc5b18a37c32624b5d72f6fb53": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm"
+ },
+ "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200.litertlm"
+ },
+ "458a7fef09df6f761e8319d6114db2993f0d858b5adc536b93bf8b51a597bc7e": {
+  "tokens": 65536,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm"
+ },
+ "4718ef18a3e2e7b9aadd7684536c06867cae9bfc2b5d0ab79f8c2d437710fd70": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm"
+ },
+ "48088627bda42d447c67d0df05cc31b3befddf17f64d33ebc315911de00a87b7": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm"
+ },
+ "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm"
+ },
+ "4ad578ede8f4d8c92889512c68a382bcbb1c2bfcea4e1cad4cc1b3d73f19e160": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm"
+ },
+ "4f33e388582e62e8419bf78f77e25fab0bfd136914831d42cfd00195a5c02a6a": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_gpu.litertlm"
+ },
+ "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm"
+ },
+ "50f3f2a3b6cd1957fe5a5b8d40f1982340f3f25bf4e11837ace1dba248ad0131": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200.litertlm"
+ },
+ "52261a4bf8bf8f5a9da2a55373868da7c89fa083911ea571c71744a5d88222c4": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4.litertlm"
+ },
+ "55d2d9a00e381ade19f58398067993b352b7ce148928e97aee39ba55bcbcd696": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4_v0200.litertlm"
+ },
+ "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm"
+ },
+ "58fd31b778ca2c21c80d634fb34fc5a89d11d563a38dfd3cbf1b40dbf252a8b6": {
+  "tokens": 131070,
+  "fixed": false,
+  "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it.litertlm"
+ },
+ "5900744188c534bc20738ea31099b99caf7dc045f9671af2b5bf57baf4d5dfcb": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int4.litertlm"
+ },
+ "59943d0f1e40212a1ffac9c172eb5eedff0f2bfcb02410389ddae3382ad66760": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_ekv2048.litertlm"
+ },
+ "5a3bfad2493c71434d5b30f24dbd12c0646c3f5800bdeca57aa5d5c006e2e9b2": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0190.litertlm"
+ },
+ "5abcf699ce75520e56fc263846d3f3c5139ca2a59719f170e9acbcdebd537fe5": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int4.litertlm"
+ },
+ "5c2802cf05ff84576aa9c1ac17ce7bcb6df2a10b1f7a36023b46123c25e44f27": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm"
+ },
+ "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm"
+ },
+ "5ed8ab74ec36d2c78267c1e676eb32d888d826df469df78955e42cec46fb5b94": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm"
+ },
+ "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm"
+ },
+ "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm"
+ },
+ "62cb69ea46f2dc1fca7a82289f63858a8bdf081387617c6d2981331b2aa1f403": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int8.litertlm"
+ },
+ "62e42907b1b496a3e35a07e8d5a0c27cacda7816d280ae6a0f3baa68072f9dc5": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm"
+ },
+ "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+ },
+ "653a2952162c2739a86dd78d59fd18a754666deb3d314bb106b9d093933240fc": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm"
+ },
+ "7021869d1c9dfb554c7ef9ac772886c906293865d926f7db939346ba6a363428": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT/model.litertlm"
+ },
+ "702b28cf111bedd26c328bc8ec60f1ccd2dfdac6300b416bffc49617c70be709": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int8.litertlm"
+ },
+ "7234c22920b42798d27a6d10521b150c6bbfd2a2ec727df65d69bdba0f9d9fcb": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm"
+ },
+ "7ae099650ece657727346a4acba8a91f66a344786086b92af3aedb5c7051b26a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int4.litertlm"
+ },
+ "7b1e36f01371b0ec4cd75e83290cc142e2ef3d01796e36b414ad0af162db0302": {
+  "tokens": 8192,
+  "fixed": true,
+  "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm"
+ },
+ "7cf17764e801dfc221476a585cf2fb2c3687b3ffabec201c76b1862439fdbc3b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0200.litertlm"
+ },
+ "7f32184dba549025e054e51eaa64661bc1b60dadc555515557ef495f90304e7d": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8_ekv2048.litertlm"
+ },
+ "7fd5dc3f31f6dcddf9ceaad02c0dee90195e65c431b45668e7d238fe10428879": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4.litertlm"
+ },
+ "7fe785dbbac4ac33d4af225b0de7eee179d21094467d62618d083e2bac17bbe8": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int4_v0200.litertlm"
+ },
+ "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm"
+ },
+ "865465c513cc1e87ded7bad233bb2846c3392968e8339db0ddaf76a4a5c66f1b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm"
+ },
+ "86ec4d2d36b3a3b982fc90ff7a95b673f85444d6cfc70d926320d9e460b66d53": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200.litertlm"
+ },
+ "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm"
+ },
+ "886d04aabec7715438189ff64f62b489b033e072bcc0fbdfd9f484d57f52ae3e": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8.litertlm"
+ },
+ "893769f8e834e60fe4a82b15acc015c07c9cd4b415dc53d0eb9f787f6166be3e": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_ekv2048.litertlm"
+ },
+ "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870": {
+  "tokens": 8192,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-2B/minicpm_wi8_afp32.litertlm"
+ },
+ "8cf87a5596a01012dced29a32fce46f301802e7b92384aa30ad3955ac3d01da9": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200.litertlm"
+ },
+ "8d3a4d73e121166ad377e9c51148d38ee383c223661f4219e01f22a0fe1d4a1a": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_gpu.litertlm"
+ },
+ "8d533f72ca539739f403d392cbf12d07c3801e2c5d962908f643980ba236eefa": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4.litertlm"
+ },
+ "8ff356115e7d4704e1798af5b0f94af1bfe2d788efae25369aac63e31086269e": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8.litertlm"
+ },
+ "91c0783b97ab477fdb90a00a63146cd05e6e999b48e02cc143ecc7fa3f7c0250": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8.litertlm"
+ },
+ "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm"
+ },
+ "921388ae832dad358e3198a7db45f292095beb644cee8b719ee3aadd64565afc": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm"
+ },
+ "92d7d2e57b9d9bf9b3cba2cdcb2434578a0168721c06fa224dc75755701aad2a": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B_int8.litertlm"
+ },
+ "93b43cc888ab1d59de09acf5f72023ea7dd75657f90924c3d632e323e867cf9e": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8.litertlm"
+ },
+ "94867fc29ccf3e1fe422ddede11f6c858ec063af181ce59251fc602c3e99ded6": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_wi4b32_32k.litertlm"
+ },
+ "97129cb622ef2f9c1c64f62501a6789f2b2b2757922da9dce57c141269f46db5": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8.litertlm"
+ },
+ "98b3e9bdb2ead54776c067ed4e53143380070ac33b1a2e7957a7d8d6bb7367b5": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm"
+ },
+ "995d9d285dfbf37a9eb8f6b96d1ebe90919343919216b8955aa1fa1aa6ab3ba3": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200.litertlm"
+ },
+ "9b27bafc5626db0cc540811a514d529e9b6f5af62b2634666cbd62145f66aa85": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int4_v0200.litertlm"
+ },
+ "9d4515508027cbf2b3db38e2f14c326676439d00ad2d3096bd51f68de6fced8e": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_gpu.litertlm"
+ },
+ "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4.litertlm"
+ },
+ "9e4dba63891773e1ebcfb977004d709235535a5b5518936acc7eca92ec4728e0": {
+  "tokens": 16384,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm"
+ },
+ "9f2b18d2caa4a1b8f849dd8bcdcdd9bf8ad8f379fc77506704112621637783c4": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int8.litertlm"
+ },
+ "a29080bf6d171c4ede6085aa6acc90bdfc706e55d4e925535f31c00df3468c46": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8.litertlm"
+ },
+ "a3dadf41fdb0165149ec2e226125ff65b37e605b09c4763267b652ff64802220": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm"
+ },
+ "a461e78574278f178d348b8fb83a9e4a8cb978728ce25a9dfcefe87e096061c6": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0190.litertlm"
+ },
+ "a84c192e0051fe45fbdfbc4be9645d2e1dc039ac5779b73a31b8310885e7f02a": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm"
+ },
+ "a97c3b2e48ebbb5f7b0bcbcff5e7ce835f92f877852702f10704f7f8e3311fb3": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8.litertlm"
+ },
+ "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm"
+ },
+ "abcc434c5cb37d38cd1bedf3e8495fe2befa46be4e34fbd3a53ea325c1d7b2ef": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm"
+ },
+ "abefa73d81b2dcb880db6909ccf04413867f14b8b4e3abd368b9340442564e5d": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8.litertlm"
+ },
+ "ae42ea189a16962329a0d1573421f4f66fcd11d0ad71af8c8b111e752dacfa26": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu.litertlm"
+ },
+ "aedfa27316a66f6e312410e28ec75dfdddbafab5448ca3ea1d29acedabd2adb8": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_ekv2048.litertlm"
+ },
+ "af873216eca7b7ccabebf7d8ba072ef1e321f4e343afe460527bdafe7ba42b2d": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4_gpu_composite_v0190.litertlm"
+ },
+ "b0d12ee6d1afdcabe0822b5315e707b2fa99625646d596ad7666630bdd2e57ee": {
+  "tokens": 8192,
+  "fixed": true,
+  "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite.litertlm"
+ },
+ "b3cb155924a5b60e82063bcfc1e3cdd14914ea58da6667b28ab633121f102e1b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"
+ },
+ "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm"
+ },
+ "ba910ba515525841480ad160a7977424e997c9c059b0e0f7b0d3077b6916df54": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-micro/granite-4.0-micro_int8.litertlm"
+ },
+ "bb1dcd5b1f7616fc94b60965394352497f1941ae161f88ef662e3bd2c7620f3b": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm"
+ },
+ "bd33140d429e67bd73ef50f642cc95256925ae8f6ab6b3c9613b20ee5740ef36": {
+  "tokens": 32768,
+  "fixed": true,
+  "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k.litertlm"
+ },
+ "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+ },
+ "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm"
+ },
+ "c3a33a2c17b57d198849adda94298728375e4d30d5fa522b03e8a5ccb620032e": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm"
+ },
+ "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm"
+ },
+ "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76": {
+  "tokens": 1280,
+  "fixed": true,
+  "read_from": "litert-community/granite-4.0-350m-litert-lm/granite-4.0-350m_q8_ekv1280.litertlm"
+ },
+ "c91be6d1377bf3b457a2742a71931ced78c0cf9bb068fb2e2a7800ccacee8d28": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4_c2048.litertlm"
+ },
+ "c9321fc2cd2d459c77155e5a375b7c5f6624a4ea0a2af249d41e2aae9284ab1a": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm"
+ },
+ "cde1ef6d6c0e9e52c81c376b9cc4a6b04ff3f34cf95597b85db16992f86939c4": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int4.litertlm"
+ },
+ "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4.litertlm"
+ },
+ "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4.litertlm"
+ },
+ "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm"
+ },
+ "d7169bb801340048557177d3e31d151bda5fdc63feabe71628738bf27b0d2dc6": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_gpu.litertlm"
+ },
+ "d904a5318be7e65d06e0018e0fcfd4b98f65d4b75495665bb130e2078d27e1f2": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2-700M/LFM2-700M_int8.litertlm"
+ },
+ "d9dd8077bb4777bcd28e9ddeb5e68828eb5b88b13d479aa45ecc3da5324f6a82": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-1.2B-JP-202606/LFM2.5-1.2B-JP-202606_int8_ekv2048.litertlm"
+ },
+ "db758a1df202c8190e7bc4dd527ff00e4f8478e662977fbe5b471f7e652028fb": {
+  "tokens": 16410,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm"
+ },
+ "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096.litertlm"
+ },
+ "e146bbc25f099c13f9e149ea1b74b03a57583ad4e481e6bcd3067cfb44139b19": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8.litertlm"
+ },
+ "e2a215d8238dc35790b80bfc698dbc13628394c5304b75dfb07f59dbe050c5b0": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200.litertlm"
+ },
+ "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461": {
+  "tokens": 32770,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm"
+ },
+ "e6e1117b59b41f911d85b476019d2275463f60c55192370b4015118d377ad7f9": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4.litertlm"
+ },
+ "e904729a8a8a0160658cb7cd22992e270a0547c05cc45b08c47ece5c0e29425b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm"
+ },
+ "ed0c92df29ea582624ab21680ee085acc462fe11b046a946c33cfdc5e0cabd2b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200.litertlm"
+ },
+ "ed8201f88a1a116218bf03cf7cc5c33accdc2f6f502aa8d682f616beea1ec870": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm"
+ },
+ "edca94b195d5d2e88a6066d219df5168a619c92b63e81958e6efc4a03e335b21": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/LFM2.5-230M/LFM2.5-230M_int4.litertlm"
+ },
+ "edf14464839660206b1604dbaa6ca500fc7c88c63e5a070f9ea248aa1458ffc0": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"
+ },
+ "ee1b70697ef583c46d26df5772055946d4ca2a9a80b059149bb51f4ab9646863": {
+  "tokens": 1024,
+  "fixed": true,
+  "read_from": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32.litertlm"
+ },
+ "eeac8a676fb8905205de14c8693e3038f8ab3d9f536822bda1c57d0402e8706f": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm"
+ },
+ "f04cff86142c0ce56b767f655ab41c20f41ce6c3373a053eb717939ec5e27242": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm"
+ },
+ "f09a238b612ad58a69eff00ac498ab97bf10f9b28eab61a760ce127c7dbab2d1": {
+  "tokens": 4096,
+  "fixed": true,
+  "read_from": "mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm"
+ },
+ "f2834e91fa1dbf72af07c9431674fab8f038b1892ef944c281a05b3a0c838b4b": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0190.litertlm"
+ },
+ "fd8c56d1062d0cc473f6e181f70e461ec0f0140265a1946088f64a7a212a612d": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_mixed_int4_gpu_composite_v0190.litertlm"
+ },
+ "fe080106b5304a0fdcda2ec0b0f223e383ec6310a992d54994ae2ea5bb9c723b": {
+  "tokens": 2048,
+  "fixed": true,
+  "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_ekv2048.litertlm"
+ },
+ "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0": {
+  "tokens": 8192,
+  "fixed": true,
+  "read_from": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite.litertlm"
+ },
+ "ffb51b359d28bc024b2da0fd7197e5ad8f7d8b491c68cbe3ec150da1852ca798": {
+  "tokens": 4098,
+  "fixed": false,
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200.litertlm"
+ }
+}

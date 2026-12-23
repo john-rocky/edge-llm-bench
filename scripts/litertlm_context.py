@@ -5,6 +5,7 @@
     python3 scripts/litertlm_context.py /local/path/model.litertlm
     python3 scripts/litertlm_context.py --sets                # every LiteRT-LM file of a complete same-bits set
     python3 scripts/litertlm_context.py --need 8448 REF ...   # exit 1 when a file cannot hold that many tokens
+    python3 scripts/litertlm_context.py --sets --write        # read the listed files that models/litertlm-context.json lacks
 
 Hub files are read by HTTP range requests (scripts/model_bits.py), without a full download. Per file:
 
@@ -27,6 +28,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+TABLE = HERE.parent / "models" / "litertlm-context.json"
 sys.path.insert(0, str(HERE))
 import model_bits as mb  # noqa: E402
 
@@ -154,6 +156,37 @@ def one(ref: str) -> dict:
         return {"file": ref, "error": f"{type(e).__name__}: {e}"}
 
 
+def fixed(path) -> int | None:
+    """The context length a file was made for; None where LiteRT-LM sizes it at load, and where the file cannot be read."""
+    try:
+        with mb.local_files([path]) as (src,):
+            found = summary(read(src))
+    except (ValueError, struct.error, IndexError, OSError):
+        return None
+    return found["limit"] if found["form"] == "fixed" else None
+
+
+def listed() -> dict:
+    """models/litertlm-context.json: {sha256 of a file: {"tokens": the most it holds, "fixed": was it made for that length}}."""
+    return json.loads(TABLE.read_text()) if TABLE.exists() else {}
+
+
+def write(results, shas) -> int:
+    """Put what was read into models/litertlm-context.json, by the sha256 the model list has for the file -> how many are new."""
+    table = listed()
+    new = {shas[r["file"]]: {"tokens": r["limit"], "fixed": r["form"] == "fixed", "read_from": r["file"]}
+           for r in results if "error" not in r and r["file"] in shas}
+    TABLE.write_text(json.dumps(dict(sorted({**table, **new}.items())), indent=1) + "\n")
+    return len(new.keys() - table.keys())
+
+
+def listed_shas() -> dict:
+    """{REF: sha256} of the LiteRT-LM files in the model list."""
+    models = json.loads((HERE.parent / "models/tracked-models.json").read_text())["models"]
+    return {f"{f['repo']}/{f['file']}": f["sha256"] for m in models for f in m["files"]
+            if f["runtime"] == "litert-lm" and f.get("sha256")}
+
+
 def set_files() -> list[str]:
     out = []
     for m in json.loads((HERE.parent / "models/tracked-models.json").read_text())["models"]:
@@ -179,16 +212,22 @@ def main() -> int:
     ap.add_argument("--sets", action="store_true", help="every LiteRT-LM file of a complete same-bits set")
     ap.add_argument("--need", type=int, help="tokens the file must hold; exit 1 when one does not")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--write", action="store_true", help="read only what models/litertlm-context.json lacks, and put it there")
     a = ap.parse_args()
     refs = a.refs + (set_files() if a.sets else [])
     if not refs:
         ap.error("name a file, or --sets")
-    bad = 0
+    bad, results, shas = 0, [], listed_shas() if a.write else {}
+    if a.write:
+        refs = [ref for ref in refs if shas.get(ref) not in listed()]
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         for r in pool.map(one, refs):
             print(line(r, a.json), flush=True)
+            results.append(r)
             short = a.need and r.get("limit") is not None and r["limit"] < a.need
             bad += bool("error" in r or short)
+    if a.write:
+        print(f"{TABLE.name}: {write(results, shas)} new")
     return 1 if bad else 0
 
 

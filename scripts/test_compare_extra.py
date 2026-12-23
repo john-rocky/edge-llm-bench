@@ -1117,7 +1117,7 @@ class ExtraPhoneTest(unittest.TestCase):
         return {line.split()[1] for line in output.splitlines() if line.startswith(platform + " ") and "anchor=1" not in line}
 
     def test_an_android_phone_has_no_core_ai_and_runs_executorch_when_its_inputs_are_here(self):
-        rc, output, error = self.dry("s26")
+        rc, output, error = self.dry("s26", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertEqual(self.arms(output, "android"), {"litert-lm", "llama.cpp"})
         self.assertNotIn("core-ai", output)
@@ -1132,7 +1132,7 @@ class ExtraPhoneTest(unittest.TestCase):
         env = patch.dict(os.environ, {"ET_MODEL_DIR": str(folder), "BENCH_EXTRA_RECIPES": str(recipes)})
         env.start()
         self.addCleanup(env.stop)
-        rc, output, error = self.dry("s26")
+        rc, output, error = self.dry("s26", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertEqual(self.arms(output, "android"), {"litert-lm", "llama.cpp", "executorch"})
         self.assertNotIn("held on", output)
@@ -1141,7 +1141,7 @@ class ExtraPhoneTest(unittest.TestCase):
     def test_an_android_phone_does_not_run_another_file_under_the_listed_name(self):
         folder = self.test_an_android_phone_has_no_core_ai_and_runs_executorch_when_its_inputs_are_here()
         self.write(folder, {f"{STEM}.pte": b"own", f"{STEM}.recipe.json": json.dumps(self.recipe(b"own")).encode()})
-        rc, output, error = self.dry("s26")
+        rc, output, error = self.dry("s26", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertEqual(self.arms(output, "android"), {"litert-lm", "llama.cpp"})
         self.assertIn(f"held on s26: {folder}/{STEM}.pte is another file than mlboydaisuke/Qwen3-toy-ExecuTorch-w8/{STEM}.pte: "
@@ -1178,7 +1178,7 @@ class ExtraPhoneTest(unittest.TestCase):
         self.assertTrue(compare_extra.names_listed_file({"runtime": "litert-lm-gpu", "model": {}}, files))
 
     def test_an_iphone_has_no_executorch_and_holds_core_ai(self):
-        rc, output, error = self.dry("iphone18pro")
+        rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
         self.assertEqual(self.arms(output, "ios"), {"litert-lm", "llama.cpp", "mlx-swift"})
         self.assertNotIn("executorch", output)

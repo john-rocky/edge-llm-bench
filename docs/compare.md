@@ -14,6 +14,10 @@ is small, and its report can say which engine is faster. The others follow by si
 first column as well as the full name. It also takes the full name of any other model on the Hugging Face Hub, and looks
 for its files there.
 
+Some comparisons cannot say which engine is faster, whatever the numbers are. Where that is known before the run, you read
+it before you wait: the list has a star at the set and the reason under the table, and `--dry-run`, `--fetch` and the first
+lines of a run say `No faster engine will be named for this`, why, and what to type instead.
+
 ## Files of your own
 
 Give one file for each runtime and any name you like. Nothing is asked of the Hugging Face Hub then, and the report has
@@ -136,7 +140,8 @@ Two things are different while it runs:
   be those of the limit. Give the container whole cores: `docker run --cpuset-cpus=0-7`.
 
 First each engine answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
-answer does not end, the command stops before it measures anything: the speed of such a file says nothing.
+answer does not end, the command stops before it measures anything: the speed of such a file says nothing. Both engines take
+the likeliest word at each step, so a file gives the same answers each time on the same computer.
 
 For its own benchmark, `native-benchmark-1024x256`, each engine starts three times, and the two take turns: the one that
 goes first changes with every round. A start runs the benchmark four times. Its number is the median of runs 2 to 4; the
@@ -147,19 +152,20 @@ The report names a faster engine only when all of this holds:
 - three starts of each engine count, and they took turns;
 - the slowest start of the faster engine is above the fastest start of the other one;
 - the medians are more than 5 % apart; two times to the first token are also more than 10 ms apart;
-- both engines made the same context length. The title of the table says which: some files for LiteRT-LM are made for a
-  shorter one than the 2,048 tokens asked for, and with some its log does not say which one it made;
+- both engines had the same context length. The usual one is 2,048 tokens. Many files for LiteRT-LM are made for another
+  one, such as 4,096, and keep it. The command reads it from the file before the run and gives llama.cpp the same in the
+  benchmark. The title of the table says which one it was;
 - no reply is shorter than 32 tokens;
 - no engine was still getting faster, or slower, in all three of its starts (its last run more than 5 % away from the first
   one that counts).
 
 Other programs are also watched while an engine runs. When they take more than 10 % of its cores in one of the runs that
 count, that start does not count, and its round runs once more at the end, with both engines. When a row still lacks a
-start, no engine is called faster and the command exits with 2.
+start, no engine is called faster, the command exits with 2, and its last line names the engine and the task.
 
 Two words change this:
 
-- `--quick` starts each engine once. The report then has the numbers and does not say who is faster.
+- `--quick` starts each engine once. The report then has the numbers and their ratio, and does not say who is faster.
 - `--now` does not wait. When the computer is busy, the engines run all the same, but every line of the report says `not a
   result: the machine was busy`, no engine is called faster, and the command exits with 2.
 
@@ -171,6 +177,8 @@ code. The report says how many operations the library took.
 
 The report differs from the one on a Mac:
 
+- The first table is the benchmark, with both engines. `First token ms` is the time from the start of the prompt to the first
+  token of the answer. Which engine reads faster is judged by it.
 - llama.cpp also has a table for the long text, from one start. LiteRT-LM does not: its Python package does not report how
   fast it reads a text.
 - So of LiteRT-LM's answers only those to the four short questions are checked. The report says how many were right, and
@@ -184,6 +192,8 @@ To print the report again:
 ```bash
 ./bench compare --report ~/.cache/edge-llm-bench/compare/<date>-compare-<model>-<set>-<id>-linux-cpu
 ```
+
+For a comparison that was stopped it says after how many measurements. There is no report then.
 
 ## On a phone
 
@@ -260,7 +270,9 @@ numbers do not decide it, for example `reply: mlx-swift is faster (same bits)` o
 3 counted passes`. A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
 
 With the Mac and iPhone programs released up to 19 December 2026, the benchmark task names no faster runtime against
-LiteRT-LM: there LiteRT-LM's own benchmark loads the model again for every run, the others do not.
+LiteRT-LM: there LiteRT-LM's own benchmark loads the model again for every run, the others do not. On a Mac no runtime is
+called faster for a model file of 12 GB or more either: it heats the Mac, and the runtimes do not take turns. LiteRT-LM is
+set against each of the others, so a set without a file for it has speeds and no ratio.
 
 Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 to 1,650 tokens long, depending on the
 model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark

@@ -20,6 +20,7 @@ import csv
 from collections import defaultdict
 import contextlib
 import datetime
+import functools
 from http.client import HTTPException
 import itertools
 import json
@@ -48,11 +49,13 @@ import compare_extra
 import compare_screen
 import compare_starts
 import dashboard_plan
+import litertlm_context
 import mac_program
 import measured_files
 import model_bits
 import model_files
 import model_list
+import no_winner
 import render_dashboard
 import render_leaderboard
 import run_flags
@@ -249,15 +252,43 @@ def too_few(model, target_set, runtimes, platform):
                                               "What can be compared: ./bench compare --list") + "".join(closed))
 
 
-# The model and the bits that --list begins with, as ./bench setup and the README do. The very smallest models can end without an
-# order: the answer of one shares no word with the question, or the engine's log does not name the context length it made.
+def named_beforehand(files, known, platform, **facts):
+    """no_winner.beforehand for files of the model list. known: models/file-bits.json."""
+    lengths = litertlm_context.listed()
+    return no_winner.beforehand(platform, [
+        {"bits": known.get(file["sha256"]), **file, "fixed_context": file.get("fixed_context") or (
+            length["tokens"] if (length := lengths.get(file["sha256"])) and length["fixed"] else None)} for file in files], **facts)
+
+
+def no_winner_lines(args, model, known, platform, runtimes, files, **facts):
+    """What this comparison will not decide, in sentences, each with what to type for one that does: another set of the model,
+    else the list."""
+    better = [name for name, found in comparable(model, runtimes, platform).items()
+              if name != args.set and not any(not one.of for one in named_beforehand(found, known, platform))]
+    return no_winner.lines(named_beforehand(files, known, platform, **facts), "To see which is faster, take other files of the model: "
+                           f"{shlex.join(['./bench', 'compare', args.model, '--set', better[0]])}" if better else
+                           "The models for which one is named: ./bench compare --list")
+
+
+def mac_benchmark():
+    """The benchmark program of this Mac, None without one."""
+    try:
+        return mac_program.find(ROOT)
+    except ValueError:  # $YS_BIN names no file: the run itself says so
+        return None
+
+
+# The model and the bits that --list begins with, as ./bench setup and the README do: small, and comparisons of it have named a
+# faster engine on Linux and on a Mac.
 FIRST = bench_setup.FIRST_MODEL, "w4"
 
 
 def print_models(device):
     """What can be compared on this computer: each model of the list with tested files of two runtimes at the same bits, and
-    what their download takes. The smallest first, behind the one to begin with (FIRST)."""
+    what their download takes. The smallest first, behind the one to begin with (FIRST). A star stands at the sets that will name
+    no faster engine."""
     data = model_list.load()
+    known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
     if device == "linux-cpu":
         import linux_engines
         where, platform = "this Linux computer", device
@@ -267,17 +298,20 @@ def print_models(device):
     else:
         raise ValueError("--list shows what a Mac or a Linux computer can compare. For a phone, ./bench compare MODEL --device "
                          f"{device} --dry-run says whether it can.")
-    limit, rows, large = MEMORY_SHARE * memory_bytes(), [], 0
+    limit, rows, large, marks, named = MEMORY_SHARE * memory_bytes(), [], 0, {}, []
     for model in data["models"]:
         sets = comparable(model, runtimes, platform)
         fits = {name: sum(file["bytes"] for file in files) for name, files in sets.items()
                 if max(file["bytes"] for file in files) <= limit}
         large += bool(sets) and not fits
         if fits:
-            first = model["base"] == FIRST[0] and FIRST[1] in fits
-            names = sorted(fits, key=lambda name: first and name != FIRST[1])  # its set to begin with stands first too
-            rows.append((not first, min(fits.values()), model["id"], model["base"],
-                         ", ".join(f"{name} ({bench_setup.megabytes(fits[name])})" for name in names)))
+            star = {name: "".join(marks.setdefault(line, "*" * (len(marks) + 1)) for line in no_winner.lines(
+                named_beforehand(sets[name], known, platform))) for name in fits}
+            begin = model["base"] == FIRST[0] and FIRST[1] in fits and not star[FIRST[1]]
+            names = sorted(fits, key=lambda name: begin and name != FIRST[1])  # its set to begin with stands first too
+            named.extend((not begin or name != FIRST[1], size, model["id"], name) for name, size in fits.items() if not star[name])
+            rows.append((not begin, min(fits.values()), model["id"], model["base"],
+                         ", ".join(f"{name}{star[name]} ({bench_setup.megabytes(fits[name])})" for name in names)))
     rows.sort()
     wide = [max((len(row[column]) for row in rows), default=0) for column in (2, 3)]
     print(f"{len(rows)} models can be compared on {where}. Type the short name or the full one.")
@@ -288,8 +322,12 @@ def print_models(device):
         print(f"{short:<{wide[0]}}  {full:<{wide[1]}}  {sets}")
     if large:
         print(f"\n{large} more need more memory than this computer has.")
-    if rows:
-        print(f"\nTo download the first one: ./bench compare {rows[0][2]} --set {rows[0][4].split()[0]} --fetch")
+    general = no_winner.lines(no_winner.beforehand(platform, program=mac_benchmark() if platform == "mac" else None))
+    if marks or general:
+        print("\n" + "\n".join([*(f"{star} {line}" for line, star in marks.items()), *general]))
+    if named:
+        other, _, short, name = min(named)
+        print(f"\nTo download the {'smallest' if other else 'first'} one: ./bench compare {short} --set {name} --fetch")
     print(f"For files of your own: ./bench compare myteam/MyModel --set w4 {file_words(runtimes)}")
 
 
@@ -1458,8 +1496,6 @@ def phone_command(device, plan, suffix, catalog=None):
 def submit_phone(command, plan):
     """Check the sitting with the job's own --dry-run, which ends here when the phone is busy or absent, then start
     it on its own; it logs to the plan folder."""
-    if sys.platform != "darwin":
-        raise ValueError("phone sittings start on the Mac the phones are attached to; use --dry-run here")
     rc = subprocess.run([*command, "--dry-run"], cwd=ROOT).returncode
     if rc:
         raise ValueError(f"the phone run did not start; the job's last lines say why (exit {rc})")
@@ -1468,13 +1504,45 @@ def submit_phone(command, plan):
                                 start_new_session=True).pid
 
 
+FROM_A_MAC = "a phone is measured from a Mac, with the phone on its USB cable: type this line there. Here --dry-run shows the plan"
+
+
+def phone_plan(screen, args, data, model, kept, notes):
+    """The first lines: the model, the phone, each engine with its file, and what is left out."""
+    label = data["devices"][args.device].get("label") or args.device
+    screen.planned = True
+    screen.say(f"{model['base']} with {compare_screen.SETS.get(args.set, args.set)}, on the phone {label}")
+    engines = {}  # one line for each, also where it runs more than one task
+    for row, file in kept:
+        platform, runtime, _, _, *options = row.split()
+        where = next((word[8:].upper() for word in options if word.startswith("backend=")), "CPU" if platform == "android" else "")
+        engines[f"  {compare_screen.NAMES.get(runtime, runtime)}{where and f' on the {where}'}: {compare_screen.name_of(file)}"] = None
+    for line in engines:
+        screen.say(line)
+    for note in notes:
+        screen.say(f"  Left out: {note}")
+    screen.say()
+
+
+def on_a_mac():
+    return sys.platform == "darwin"
+
+
 def prepare_phone(args, data, model):
+    if not on_a_mac() and not args.dry_run:
+        raise ValueError(FROM_A_MAC)
+    screen = compare_screen.Screen(args.verbose)
+    with screen.planning():
+        return plan_phone(args, data, model, screen)
+
+
+def plan_phone(args, data, model, screen):
     device = data["devices"][args.device]
     platform = device["platform"]
-    for given, why in ((args.file, "--file: a phone sitting runs the model list's files only"),
-                       (args.private, "--private: a phone sitting writes its records as every dashboard-job sitting"),
-                       (args.fetch, "--fetch: stages Mac inputs only"),
-                       (args.now, "--now: for the Mac's queue; a phone run always starts at once")):
+    for given, why in ((args.file, "--file: a phone runs the files of the model list only"),
+                       (args.private, "--private: the records of a phone go to results/raw"),
+                       (args.fetch, "--fetch: a phone run downloads its files itself"),
+                       (args.now, "--now: a phone run always starts at once")):
         if given:
             raise ValueError(why)
     anchor, rows, reasons = device_rows(data, model, args.set, platform)
@@ -1483,11 +1551,13 @@ def prepare_phone(args, data, model):
     for reason in reasons:
         print(f"  {reason}")
     if not rows:
-        raise ValueError(f"{args.device}: the model list writes no {args.set} row of {model['base']}")
+        raise ValueError(f"{args.device}: the model list has no {args.set} files of {model['base']} for this phone")
     for row, file in rows:
         print(f"  {row}\n    file: {model_list.ref_of(file)} ({file['bytes']} bytes)")
     catalog = tracked_catalog(args.device, platform, bool(model.get("weekly_round")))
     kept, notes = screen_rows(data, rows, args.device, catalog)
+    words = [next((note[:-len(row) - 2] for row, _ in rows if note.endswith(f": {row}")), note) for note in notes]
+    phone_plan(screen, args, data, model, kept, words)
     if platform == "android":
         print(f"Size line {args.device}: {size_line(args.device)} bytes ({size_line_path()})")
     else:
@@ -1496,8 +1566,7 @@ def prepare_phone(args, data, model):
         print(f"  {note}")
     runtimes = {row.split()[1] for row, _ in kept}
     if len(runtimes) < 2:
-        raise ValueError(f"{args.device}: {len(runtimes)} runtime left after the screen above; "
-                         "at least two are needed for a comparison")
+        raise ValueError(f"{args.device}: {len(runtimes)} runtime left on this phone; at least two are needed for a comparison")
     slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
     suffix = f"compare-{slug}-{args.set}-{uuid.uuid4().hex[:8]}"
     plan = run_mac_matrix.comparison_root(f"{datetime.date.today()}-{suffix}-{args.device}")
@@ -1510,6 +1579,10 @@ def prepare_phone(args, data, model):
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
     print(f"Queue: {shlex.join(command)}")
     if args.dry_run:
+        where = "" if on_a_mac() else " on the Mac that has the phone on its USB cable"
+        said = f"Nothing was measured. To measure{where}: {bench_command(args)}"
+        print(said)     # with --verbose this is the screen, else the log
+        screen.say(said)
         return
     plan.mkdir(mode=0o700, parents=True, exist_ok=False)
     (plan / "compare.cells").write_text(cells)
@@ -1522,9 +1595,12 @@ def prepare_phone(args, data, model):
                 "not_run": notes, "files": [{key: f[key] for key in ("runtime", "repo", "file", "revision", "sha256",
                                                                        "bytes")} for f in files.values()]}
     (plan / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"Sitting pid: {submit_phone(command, plan)} (log {plan / 'sitting.log'})")
-    print(f"Report after it ends: compare.py --report results/raw/<date>-dashboard-v1-{args.device}-{suffix}-{platform} "
-          f"(after the job's retry: ...-r2-{platform})")
+    with contextlib.redirect_stdout(screen.out):  # the checks before the start speak for themselves
+        process = submit_phone(command, plan)
+    folder = f"results/raw/<date>-dashboard-v1-{args.device}-{suffix}"
+    print(f"The measurement runs in the background: process {process}, log {plan / 'sitting.log'}\n"
+          f"The report, when it has ended: ./bench compare --report {folder}-{platform}\n"
+          f"If it had to start again, the folder ends with -r2-{platform}.", file=screen.out)
 
 
 def prepare(args):
@@ -1562,15 +1638,16 @@ def prepare(args):
         # A run in the foreground holds the timing lock from the first check that reads whole model files to the report.
         direct = not queue and not args.dry_run and not args.fetch and sys.platform == "darwin"
         with timing_window(args.device, label) if direct else contextlib.nullcontext():
-            return prepare_mac(args, data, device, model, files, not_extra, queue, label, campaign, screen)
+            return prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen)
 
 
-def prepare_mac(args, data, device, model, files, not_extra, queue, label, campaign, screen):
+def prepare_mac(args, data, device, model, known, files, not_extra, queue, label, campaign, screen):
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
     absent = left_out(model, args.set, files) + not_extra
+    nobody = functools.partial(no_winner_lines, args, model, known, "mac", model_files.RUNTIMES, program=mac_benchmark())
     if args.fetch:
-        screen.plan(model, args.set, files, absent, engine_versions(files))
+        screen.plan(model, args.set, files, absent, engine_versions(files), no_winner=nobody(files))
         fetch_missing(files, args, screen, anchor_file(files))
     dropped = unsupported_mlx(files, args) + other_contexts(files)
     reasons = [(file["runtime"], "this version of it cannot run this type of model" if file["runtime"] == "mlx-swift" else
@@ -1582,7 +1659,8 @@ def prepare_mac(args, data, device, model, files, not_extra, queue, label, campa
         cells, catalog = make_cells(model, files, campaign)
         absent = [*absent, *reasons]
     if not args.fetch:
-        screen.plan(model, args.set, files, absent, engine_versions(files), cells)
+        screen.plan(model, args.set, files, absent, engine_versions(files), cells, no_winner=nobody(files))
+    print("\n".join(nobody(files)))
     for runtime, why in reasons if args.fetch else ():
         screen.say(f"{compare_screen.NAMES[runtime]} is left out of the measurement: {why}.")
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
@@ -1993,6 +2071,11 @@ def report_campaign(directory):
         return run_linux_cpu.report(directory, manifest)
     files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
+    if not (directory / "artifact_hashes.json").is_file():  # the run writes it at its end
+        done = {(record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task"))
+                for _, record, _ in run_mac_matrix.campaign_records(directory)}
+        planned = len(requested_cells(manifest)) + bool(manifest.get("anchor"))
+        raise ValueError(f"stopped after {min(len(done), planned)} of {planned} measurements; there is no report")
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
     refused, told, doubted = refused_cells(requested_cells(manifest), records), reply_words(records), doubts(records)
     groups = defaultdict(lambda: defaultdict(list))
