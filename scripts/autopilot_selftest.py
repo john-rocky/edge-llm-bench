@@ -94,7 +94,7 @@ if os.environ.get("FAKE_RECORDS") != "0":
                    "device": {"modelIdentifier": os.environ.get("FAKE_MODEL", "Fake 8a"), "systemName": "Android",
                               "ddp": {"deviceId": ddp_id, "serialSha256": hashlib.sha256(b"FAKEUNIT1").hexdigest()}},
                    "parameters": {"maxTokens": 128},
-                   "metrics": {"decodeTokensPerSecond": 20.0, "promptTokenCount": 19, "generatedTokenCount": 128,
+                   "metrics": {"decodeTokensPerSecond": 20.0, "promptTokenCount": 19, "generatedTokenCount": 24,
                                "coldRun": True, "firstEver": i == 0},
                    "conditions": {"protocolFlags": [], "ddp": {"sessionId": "session-fake0001", "deviceId": ddp_id}},
                    "provenance": {"rawLog": log, "modelShaSource": "device"}}
