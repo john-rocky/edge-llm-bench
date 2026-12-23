@@ -100,7 +100,7 @@ jobs:
           tail -n 1 "$RUNNER_TEMP/cloud-week.txt" >> "$GITHUB_STEP_SUMMARY"
           # The text for the setting tell is written only when there is news. It holds speeds, so only this line says that it is there.
           if [ -n "$(find . -path '*/log/*-news-*.txt' -newer "$RUNNER_TEMP/start")" ]; then
-              echo "A number changed, may have fallen, is missing or came late: see the page." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "A number changed, may have changed, is missing or came late: see the page." | tee -a "$GITHUB_STEP_SUMMARY"
               [ "$code" != 0 ] || code=10
           fi
           exit "$code"

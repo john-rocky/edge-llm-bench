@@ -26,6 +26,7 @@ import test_week
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES, WORKFLOW = ROOT / "docs/examples", ROOT / ".github/workflows/cloud-week.yml"
 CLOUD = {"BENCH_CLOUD_PROJECT": "made-up-project", "BENCH_CLOUD_BUCKET": "made-up-bucket"}
+FIRST_NIGHT = r"Not decided yet: 5\.1 times as high in one session; .* llama\.cpp prompt speed .* with b14000"
 TEXT = "Slower: \"made up\" is 38 % slower.\nÜber 2 nights\n"
 
 
@@ -118,7 +119,7 @@ class ExamplesTest(unittest.TestCase):
         return done.returncode, log, summary.splitlines()
 
     def faster_llama(self):
-        """A week later there is a new llama.cpp, much faster: the bench tells that on its first night."""
+        """A week later there is a new llama.cpp, much faster: the bench tells that on its first night, as not decided yet."""
         self.fake.llama("b14000", 822.5, 91.25)
         self.fake.llama("b14000-snapdragon", 4701.25, 151.25)     # the same release has both builds
         self.cloud.index(litert=["v0.21.0"], llama="b14000")
@@ -134,27 +135,33 @@ class ExamplesTest(unittest.TestCase):
         self.assertIn("nothing due", summary[0])
         self.faster_llama()
         code, log, summary = self.caller()
-        self.assertEqual((code, summary[1:]), (10, ["A number changed, may have fallen, is missing or came late: see the page."]), log)
+        self.assertEqual((code, summary[1:]), (10, ["A number changed, may have changed, is missing or came late: see the page."]), log)
         self.assertIn("complete", summary[0])
         self.assertIn(summary[1], log)
         self.assertEqual(len(chat.got), 1)
-        self.assertRegex(chat.got[0][1]["text"], r"Faster: llama\.cpp b14000 .*\d")
+        first = chat.got[0][1]["text"]
+        self.assertRegex(first, FIRST_NIGHT)
+        self.assertNotIn("Faster", first)
         code, log, summary = self.caller()      # the same day again: the old text is no news
         self.assertEqual((code, len(summary), len(chat.got)), (0, 1, 1), log)
+        self.fake.ahead += 7 * test_week.DAY    # the second night shows the same
+        code, log, summary = self.caller()
+        self.assertEqual((code, len(chat.got)), (10, 2), log)
+        self.assertRegex(chat.got[1][1]["text"], r"Faster: llama\.cpp b14000 .*\d")
 
     def test_a_chat_that_refuses_does_not_hide_the_news(self):
         self.env(TELL_TO=Chat(self, 500).address)
         self.assertEqual(self.caller()[0], 0)
         self.faster_llama()
         code, log, summary = self.caller()
-        self.assertEqual((code, summary[1:]), (1, ["A number changed, may have fallen, is missing or came late: see the page."]), log)
+        self.assertEqual((code, summary[1:]), (1, ["A number changed, may have changed, is missing or came late: see the page."]), log)
         self.assertIn("the command of the setting tell failed", log)
         chat = Chat(self)
         self.env(TELL_TO=chat.address)      # the next start reaches the chat
         for _ in range(2):
             code, log, summary = self.caller()
             self.assertEqual((code, len(summary), len(chat.got)), (0, 1, 1), log)
-        self.assertRegex(chat.got[0][1]["text"], r"Faster: llama\.cpp b14000 .*\d")
+        self.assertRegex(chat.got[0][1]["text"], FIRST_NIGHT)
 
     def test_a_daily_run_beside_the_weekly_one(self):
         daily = json.loads((EXAMPLES / "cloud-daily.json").read_text())

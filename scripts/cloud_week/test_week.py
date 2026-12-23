@@ -1387,15 +1387,16 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(said), 1)
 
     def test_the_second_week_answers_the_first(self):
-        """A release that is much slower is told after one night. The next week confirms it, the one after that has nothing to tell, and
-        where the next week does not show the fall that is told too: each once. The end of a fall is no red job (cloud-week.yml looks for
+        """A release that is much slower is told after one session, as not decided yet. The next week calls it, the one after that has nothing
+        to tell, and where the next week does not show the fall that is told too: each once. The end of a fall is no red job (cloud-week.yml looks for
         */log/*-news-*.txt)."""
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
-        for name, course in (("holds", ((120.0, "one night so far", True), (120.0, "Confirmed on a second night: ", True), (120.0, "", False),
+        once = "Not decided yet: 70 % lower in one session; "
+        for name, course in (("holds", ((120.0, once, True), (120.0, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", True), (120.0, "", False),
                                         (402.0, "No longer slower: ", False))),
-                             ("gone", ((120.0, "one night so far", True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False)))):
+                             ("gone", ((120.0, once, True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False)))):
             self.settings(devices=["m1q-36"], name=name, results=f"results-{name}")
             for week, (speed, said, red) in enumerate(course):
                 self.fake.litert("v0.22.0", speed, 31.75, pinned=False)      # the reply is as fast as the older one's
@@ -1561,6 +1562,9 @@ class WeekTest(unittest.TestCase):
         self.settings(devices=["m1q-36"], engines=[{"label": "tenth", "archive": "gs://made-up-builds/builds/tenth.tar.gz",
                                                   "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        self.week()
+        self.assertRegex(self.told(), r"Not decided yet: 90 % lower in one session; .* LiteRT-LM \(own build tenth\) ")
+        self.fake.ahead += 7 * DAY
         self.week()
         self.assertRegex(self.told(), r"Slower: LiteRT-LM \(own build tenth\) is 90 % slower in ")
 

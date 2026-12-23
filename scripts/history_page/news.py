@@ -24,7 +24,7 @@ from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read
 import prompt_clock
 from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
 from regression_watch import diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
-from render_leaderboard import first_full_pass, headline_state, same_start, slowed_start
+from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, stand_in, why_empty
 from words import number, shorter
@@ -189,16 +189,23 @@ def _side_by_side(line, engine, metric, last):
     alike = [(old, new) for old, new in pairs if not _not_judged(line, old, new, metric)]
     place, known = (changed.place_limit(*_where(line, metric)), changed.known(*_where(line, metric))) if metric in SPEEDS else (changed.ONE_NIGHT, True)
 
+    # such a phone slows its processor down while it runs, not by the same amount every time: one session there decides nothing, whatever the size
+    lab = metric in SPEEDS and line["processor"] == "CPU" and on_lab_phone(line["current"]["rows"][0])
+
     def judge(some):
-        return changed.verdict([(min(a["began"], b["began"]), _side(a, metric), _side(b, metric)) for a, b in some], place,
-                               first=metric in SPEEDS and any(answer_of(b) for _, b in some))
+        found = changed.verdict([(min(a["began"], b["began"]), _side(a, metric), _side(b, metric)) for a, b in some], place,
+                                first=metric in SPEEDS and any(answer_of(b) for _, b in some))
+        return dict(found, alone=True, sign=0, one_night=False) if lab and found["one_night"] else dict(found, alone=False)
 
     def one_order(some):     # an iPhone starts each version once in a run, and can be slower in the second of two starts
         return line["platform"] == "ios" and len({a["began"] < b["began"] for a, b in some}) < 2
 
     def heard(some):
-        """What the last of these sessions told somebody: the sign of a change, "fall" where only the next one can decide, or 0."""
+        """What the last of these sessions told somebody: the sign of a change, "fall" where only the next one can decide,
+        "large" where any other machine would call it, or 0."""
         said = judge(some)
+        if said["alone"]:
+            return "large"
         if said["sign"] and not one_order(some):
             return said["sign"]
         return "fall" if (said["sign"] or said["under"] is not None) and _step(*some[-1], metric)["pct"] < -SPREAD_FLAG else 0
@@ -224,17 +231,21 @@ def _side_by_side(line, engine, metric, last):
     verdict = "faster" if now["sign"] * up > 0 else "slower" if now["sign"] else "small"
     step["times"] = max(now["nights"], 1)
     # what the number had to pass: a loss is the same move as the gain it is the other way round, and a smaller percent
-    limit = (changed.MORE_NIGHTS if step["times"] > 1 else None if now["open"] or now["first"] else
+    limit = (changed.MORE_NIGHTS if step["times"] > 1 else None if now["open"] or now["first"] or now["alone"] else
              changed.least(place, changed.percent(_side(old, metric), _side(new, metric))))
     if verdict in CALLED and one_order(telling):      # the run with the other order decides
         verdict, step["waits"] = "open", len({b["sitting"] for _, b in telling})
         step["why"] = [f"{version_name(min(telling[-1], key=lambda p: p['began'])['engine'])} ran first; the other order is not measured yet"]
+    elif now["alone"]:      # told in both directions and for every runtime: everywhere else a change of this size is called
+        verdict, step["why"] = "open", [changed.ONE_NIGHT_WORDS]
+        step["waits"], step["large"] = len({b["sitting"] for _, b in telling}), True
     elif verdict == "small" and abs(step["pct"]) > SPREAD_FLAG:       # not called, and not equal either
         verdict, step["why"] = "open", [changed.words(now, known) or _disagree(telling, metric)]
         # the runs lie apart, only the second night is missing: in how many sessions it was seen
         step["waits"] = len({b["sitting"] for _, b in telling}) if now["under"] is not None else 0
     if verdict not in CALLED and not step.get("waits") and before:
-        step["back"] = _was(*earlier[-1], metric, called=before != "fall", times=nights)
+        step["back"] = _was(*earlier[-1], metric, called=before in (1, -1), times=nights)
+        step["heard"] = before == "large"
     if verdict in CALLED and before == now["sign"] and nights == 1 and now["nights"] > 1:
         step["confirmed"] = _was(*earlier[-1], metric, called=True, times=1)
     return dict(step, verdict=verdict, limit=limit, news=now["sign"] != before if verdict in CALLED else new["sitting"] in last)
@@ -459,7 +470,8 @@ def changes(tables, last, subject=None):
     back   what an earlier run told and the last one does not show any more. tell: it was a fall, and whoever heard of it hears its end
     open   past 5 %, but nothing may be said: why says what is missing, in every run until it is decided. tell: a number fell in one
            session, every run of the new version below every run of the old one, and only the second night is missing: whoever reads
-           the text hears of it in the run that saw it first
+           the text hears of it in the run that saw it first. On a lab phone's processor also a rise, and another runtime's move, that one
+           session would call anywhere else
     unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
     gaps   the distance between two runtimes, where a new change moved it
     worse  (of an item) the number got worse; with a subject: worse for it, so also another runtime that got faster
@@ -483,8 +495,9 @@ def changes(tables, last, subject=None):
                     again = own and not line["own"] and metric in line["again"] and len(own_sessions(line, metric)) > 1
                     out["again"], out["checked"] = out["again"] + again, out["checked"] + again
                     for step in [*line["steps"][metric], *filter(None, [fall])]:
-                        waits = bool(step.get("waits")) and step["news"] and step["pct"] < 0 and own
-                        gone = "back" in step and diff_pct(step["back"]["value"], step["back"]["prev_value"], BETTER[metric] == "higher") < 0
+                        waits = bool(step.get("waits")) and step["news"] and (step["pct"] < 0 and own or step.get("large", False))
+                        ends = "back" in step and (own or step["back"]["called"] or step.get("heard", False))      # somebody was told of it
+                        gone = ends and (step.get("heard", False) or diff_pct(step["back"]["value"], step["back"]["prev_value"], BETTER[metric] == "higher") < 0)
                         sure = "confirmed" in step and step["pct"] < 0 and own
                         item = {**step, "row": row, "runtime": runtime, "line": line, "worse": (step["pct"] < 0) == own,
                                 "tell": waits or sure or gone}
@@ -493,7 +506,7 @@ def changes(tables, last, subject=None):
                             continue
                         met = not line["own"] and step is not fall and step.get("judged", True)
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
-                        if "back" in step and (own or step["back"]["called"]):
+                        if ends:
                             out["back"].append(item)
                         elif step["verdict"] in CALLED and step["news"]:
                             out["new"].append(item)

@@ -297,11 +297,13 @@ def told(data):
 
 
 def told_line(data, items):
-    c = _largest(data, items)
+    side = [c for c in items if c["pct"] < 0] or items      # a fall is never hidden behind a rise
+    c = _largest(data, side)
     name, unit, row = speed_name(c), METRIC[c["metric"]][1], c["row"]
     new = "the own build" if c["line"]["own"] else version_name(c["point"]["engine"])
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
-    more, rest = numbers(items) - 1, numbers(others([x for x in data["changes"]["open"] if x["beside"]], items))
+    more, turned = numbers(side) - 1, others(items, side)
+    rest = numbers(others([x for x in data["changes"]["open"] if x["beside"]], items))
     old, now = number(c["metric"], c["prev_value"]), number(c["metric"], c["value"])
     values = (f" read {now} {unit}, the run before ({day(c['prev']['captured'], short=True)}) {old}" if c["same"] else
               f": {old} with {version_name(c['prev_engine'])}, {now} {unit} with {new}")
@@ -309,6 +311,7 @@ def told_line(data, items):
     return (f"{sentence(not_decided_yet(c, data['next_session']))} {who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} "
             f"on the {device(data, row['device'])}, {row['processor']}{task}{values}."
             + (f" {plural(more, 'more number')} like this." if more else "")
+            + (f" {plural(numbers(turned), 'number')} moved the other way ({by_runtime(data, turned)})." if turned else "")
             + (f" Not decided for another reason: {plural(rest, 'number')}; the page says why." if rest else ""))
 
 
@@ -352,8 +355,9 @@ def back_line(data):
     items = data["changes"]["back"]
     if not items:
         return ""
-    c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], not c["line"]["own"], c["metric"] != "mem_peak_mb",
-                                  abs(natural_change(c["back"]["prev_value"], c["back"]["value"]))))
+    side = [c for c in items if (c["back"]["value"] > c["back"]["prev_value"]) != (S.BETTER[c["metric"]] == "higher")] or items    # falls first, as in told_line
+    c = max(side, key=lambda c: (c["line"]["family"] == data["subject"], not c["line"]["own"], c["metric"] != "mem_peak_mb",
+                                 abs(natural_change(c["back"]["prev_value"], c["back"]["value"]))))
     name, unit, row, own = speed_name(c), METRIC[c["metric"]][1], c["row"], c["line"]["own"]
     new = "the own build" if own else version_name(c["point"]["engine"])
     up, called = c["back"]["value"] > c["back"]["prev_value"], (c["beside"] or c["same"]) and c["back"]["called"]
@@ -365,12 +369,13 @@ def back_line(data):
     then, today = ("" if c["prev"]["sitting"] == c["point"]["sitting"] else f" ({day(p['captured'], short=True)})" for p in (c["prev"], c["point"]))
     values = f" read {now} {unit}" if c["same"] else f": {before} with {version_name(c['prev_engine'])}{then}, {now} {unit} with {new}{today}"
     who = f"{c['runtime']} {new}" if c["same"] and not own else c["runtime"]
-    more, once = others(items, [c]), c["back"]["times"] == 1
+    more, turned, once = others(side, [c]), others(items, side), c["back"]["times"] == 1
     if c["verdict"] == "open":
         values += f"; {'; '.join(c['why'])}"
     number_ = f"{who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
     return (f"Not confirmed: {was_words(c)}. {number_}." if once else f"No longer {head}: {number_}; {was_words(c)}.") + (
-        f" {plural(numbers(more), 'more number')} like this." if more else "")
+        f" {plural(numbers(more), 'more number')} like this." if more else "") + (
+        f" The same goes for {plural(numbers(turned), 'number')} that had moved the other way ({by_runtime(data, turned)})." if turned else "")
 
 
 def confirmed(data):

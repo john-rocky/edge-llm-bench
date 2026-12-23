@@ -91,7 +91,7 @@ def when(moment):
 
 
 def not_decided_yet(c, next_session):
-    """A fall that only a second night can decide. It is told at once, and never called slower."""
+    """What only a second night can decide. It is told at once, and never called slower or faster."""
     return (f"not decided yet: {change_words(c['metric'], c['prev_value'], c['value'], beside=False)} in one {'session' if c['waits'] == 1 else 'night'}; "
             + (f"the next session is {when(next_session)}" if next_session else "no session is planned"))
 
@@ -134,7 +134,9 @@ def rule_sentences():
             f"two nights or more, {changed.NEW_NIGHT} hours or more apart, {changed.MORE_NIGHTS:g} % on each of them are enough. A device "
             f"without enough history takes the largest limit of the others. A rise and the fall that takes it back are the same move, so a "
             f"fall counts from a smaller percentage than a rise. Where one version alone has doubled or halved, one night decides nothing. "
-            f"A fall of more than {SPREAD_FLAG:g} % that only a second night can decide is told at once, as not decided yet.",
+            f"A fall of more than {SPREAD_FLAG:g} % that only a second night can decide is told at once, as not decided yet. "
+            f"The processor of a phone in a device lab is slowed down while it runs, and not by the same amount every time: there one session "
+            f"decides nothing, and what it would decide elsewhere, a rise too, is told as not decided yet.",
             f"Two versions measured on different days: the number moved by more than {SPREAD_FLAG:g} % and by more than repeats of one version "
             f"usually differ on that row (of 4 to 9 repeats the second-largest difference, of 10 or more the one that 90 % stay under; with "
             f"fewer than {MIN_SPREAD_SAMPLES}, the repeats of the same device and task). Both versions have {changed.MIN_RUNS} runs or more, the runs "

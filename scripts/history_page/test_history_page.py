@@ -263,7 +263,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(self.digest()[1]["cells"], [])
 
     def test_three_versions_side_by_side(self):
-        rows = [("litert-lm-cpu", "v1.3.0", 20.0, 100.0), ("litert-lm-cpu", "v1.4.2", 20.2, 50.0), ("litert-lm-cpu", "v1.5.0", 19.6, 60.0)]
+        rows = [("litert-lm-gpu", "v1.3.0", 20.0, 100.0), ("litert-lm-gpu", "v1.4.2", 20.2, 50.0), ("litert-lm-gpu", "v1.5.0", 19.6, 60.0)]
         self.results.session("2026-12-23", rows, run="0001", runs=4)
         text, changes = self.digest()
         self.assertEqual([(c["metric"], c["direction"], c["before"]["version"], c["measured"], c["times"]) for c in changes["cells"]],
@@ -310,6 +310,61 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-30", [*older, ("litert-lm-cpu", "v1.5.0", 40, 560)], run="0002", runs=4)
         self.results.session("2027-01-06", [*older, ("litert-lm-cpu", "v1.5.0", 40, 560)], run="0003", runs=4)
         self.assertIn("Still worse, as an earlier run said, with no newer version measured: 1</summary>", self.page())
+
+    def test_one_session_on_a_lab_phones_processor_calls_nothing_and_is_told(self):
+        """Past the limit of the place, down and up, for the subject and for another runtime; the second night calls it, as news."""
+        for arm, old, new, prompt, said, called in (("litert-lm-cpu", "v1.4.0", "v1.5.0", 550.0, "45 % lower", "slower"), ("litert-lm-cpu", "v1.4.0", "v1.5.0", 1700.0, "70 % higher", "faster"),
+                                                    ("llama.cpp", "b13000", "b13500", 550.0, "45 % lower", "slower"), ("llama.cpp", "b13000", "b13500", 1700.0, "70 % higher", "faster")):
+            with self.subTest(arm=arm, said=said), tempfile.TemporaryDirectory() as folder:
+                self.results = Results(folder)
+                self.place(57.9, False)
+                rows = [(arm, old, 100.0, 1000.0), (arm, new, 100.0, prompt)]
+                self.results.session("2026-12-23", rows, run="0001")
+                text, changes = self.digest("--subject", "litert-lm")
+                self.assertEqual((changes["cells"], changes["tell"]), ([], True))
+                self.assertEqual([(c["metric"], c["tell"], c["limit_pct"], c["why_open"]) for c in changes["open"]], [("prefill_tps", True, None, ["one night so far"])])
+                self.assertIn(f"Not decided yet: {said} in one session; no session is planned.", text)
+                self.assertNotRegex(text, "[Ss]lower|[Ff]aster")
+                self.results.session("2026-12-24", rows, run="0002")
+                self.assertEqual([(c["metric"], c["direction"], c["times"]) for c in self.digest("--subject", "litert-lm")[1]["cells"]], [("prefill_tps", called, 2)])
+
+    def test_who_heard_of_one_session_on_a_lab_phone_hears_that_it_did_not_hold(self):
+        for arm, old, new, prompt, head in (("litert-lm-cpu", "v1.4.0", "v1.5.0", 550.0, "45 % fall"), ("llama.cpp", "b13000", "b13500", 1700.0, "70 % rise")):
+            with self.subTest(arm=arm), tempfile.TemporaryDirectory() as folder:
+                self.results = Results(folder)
+                self.place(57.9, False)
+                for day, run, speed in (("2026-12-23", "0001", prompt), ("2026-12-24", "0002", 1000.0)):
+                    self.results.session(day, [(arm, old, 100.0, 1000.0), (arm, new, 100.0, speed)], run=run)
+                text, changes = self.digest("--subject", "litert-lm")
+                self.assertEqual((changes["cells"], changes["open"], [(c["metric"], c["tell"]) for c in changes["back"]], changes["tell"]), ([], [], [("prefill_tps", True)], True))
+                self.assertFalse(changes["back"][0]["was"]["called"])
+                self.assertIn(f"Not confirmed: the {head} of 23 Dec did not come back. ", text)
+
+    def test_two_sessions_that_disagree_wait_for_nothing_where_nobody_was_told(self):
+        self.place(57.9, False)
+        for day, run, now in (("2026-12-23", "0001", 92.0), ("2026-12-24", "0002", 170.0)):
+            self.results.session(day, [("llama.cpp", "b13000", 100.0, 1000.0), ("llama.cpp", "b13500", now, 1000.0)], run=run)
+            text, changes = self.digest("--subject", "litert-lm")
+            self.assertEqual((changes["tell"], changes["back"]), (False, []))
+        self.assertEqual([c["why_open"] for c in changes["open"]], [["the 2 sessions do not agree"]])
+        self.assertNotIn("Not decided yet", text)
+
+    def test_a_fall_is_named_before_a_larger_rise_of_the_same_session(self):
+        self.place(57.9, False)
+        for day, run, now in (("2026-12-23", "0001", (300.0, 550.0)), ("2026-12-24", "0002", (100.0, 1000.0))):
+            self.results.session(day, [("litert-lm-cpu", "v1.4.0", 100.0, 1000.0), ("litert-lm-cpu", "v1.5.0", *now)], run=run)
+            text = self.digest("--subject", "litert-lm")[0]
+            if run == "0001":
+                self.assertIn("Not decided yet: 45 % lower in one session; no session is planned. LiteRT-LM prompt speed ", text)
+                self.assertIn(" 1 number moved the other way (LiteRT-LM 1).", text)
+        self.assertIn("Not confirmed: the 45 % fall of 23 Dec did not come back. LiteRT-LM prompt speed ", text)
+        self.assertIn(" The same goes for 1 number that had moved the other way (LiteRT-LM 1).", text)
+        self.assertNotIn("like this", text)
+
+    def test_one_session_elsewhere_still_calls_a_change_past_the_limit_of_the_place(self):
+        self.place(57.9, False)
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v1.4.0", 100.0, 1000.0), ("litert-lm-gpu", "v1.5.0", 100.0, 550.0)], run="0001")
+        self.assertEqual([(c["metric"], c["direction"], c["times"]) for c in self.digest()[1]["cells"]], [("prefill_tps", "slower", 1)])
 
     def test_a_phone_without_history_needs_a_second_night(self):
         """One night does not call what one version alone may do on that kind of place; two do, also within one UTC day."""
@@ -1497,6 +1552,8 @@ class HistoryPage(unittest.TestCase):
 
     def test_the_later_answers_speak_where_both_versions_have_them(self):
         """With the new version the first answer reads the prompt slower, the second one faster."""
+        changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})[1]
+        self.assertEqual((self.called(changes), self.waiting(changes)), ([], [("prefill_tps", 40.0, True, news.changed.ONE_NIGHT_WORDS)]))
         text, changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})
         self.assertEqual((self.called(changes), changes["tell"]), ([("prefill_tps", "faster", 40.0, "later")], False))
         self.assertIn("LiteRT-LM v1.4.0 is 40 % faster in prompt speed of the later answers than v1.3.0 with ", text)
