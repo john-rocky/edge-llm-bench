@@ -1426,9 +1426,10 @@ def _rows(data, head, found, first=""):
 
 
 def first_runs(rows):
-    """Whose first run after an install is left out: the programs with such a run in these records. The others' first runs count."""
+    """Which runs are left out as the first after an install: those with that mark, and whose they are. A first run without it counts."""
     whose = sorted({f"{runtime_of(r['platform'], r['runtime'])[0]} on {SYSTEMS.get(r['platform'], r['platform'].capitalize())}" for r in rows if r["first_ever"] == "True"})
-    return f" The first run of {listing(whose)} after an install is left out: the program writes its cache in it." if whose else ""
+    return (f" Left out are the runs that the records mark as the first after an install ({listing(whose)}): the program writes its cache "
+            "in them.") if whose else ""
 
 
 def foot(data):

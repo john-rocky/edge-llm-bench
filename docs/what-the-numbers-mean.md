@@ -21,8 +21,9 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
 
 - A number is the median of the counted runs of one device, engine, processor, model and task, from the newest run folder of
   the newest engine version. Runs of two folders are not mixed.
-- Never counted: the first launch after an install (it builds caches), a run that ended badly (a crash, a timeout, a wrong
-  number of tokens), a run on another processor than the one asked for, and a run that failed the text check.
+- Never counted: a launch that the records mark as the first after an install (the program builds its caches in it), a run
+  that ended badly (a crash, a timeout, a wrong number of tokens), a run on another processor than the one asked for, and a
+  run that failed the text check.
 - On the CPU of an Android phone, a run does not count when the phone lowered the CPU's clock limit by more than 15 % during
   it. It does count, with the fall shown, for an input of 1,024 tokens or more (in an engine's own benchmark from LiteRT-LM
   v0.21.0, llama.cpp b13368, ExecuTorch v1.5.1 and ONNX Runtime GenAI 0.17.0 on) and, on the page of `./bench page`, on a
@@ -38,7 +39,7 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
 
 | Word | The pass it means | It is the number shown for |
 |---|---|---|
-| First ever | The first launch after an install. | nothing, or a cell without other launches, with a note |
+| First ever | The first launch after an install, where the program builds its caches in it. | nothing, or a cell without other launches, with a note |
 | Cold | The first pass of a new process. | text tasks on Android, and on Windows in launches of fewer than four passes |
 | Warm | A later pass in the same process. | Mac, iPhone and Linux; text tasks on Windows in launches of four passes or more (option `--passes 5`): the middle one of passes 2 to 4; an engine's own benchmark (`native-benchmark-…`) where the run has a later pass |
 

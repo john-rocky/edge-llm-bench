@@ -2979,7 +2979,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("after an install", self.page())
         self.change_record("*_litert-lm-gpu_run1.json", lambda conditions: conditions.update(launchFirstEver=True))
         page = self.page()
-        self.assertIn("The first run of LiteRT-LM on Android after an install is left out: the program writes its cache in it.</p>", page)
+        self.assertIn("Left out are the runs that the records mark as the first after an install (LiteRT-LM on Android): the program writes its cache in them.</p>", page)
         self.assertIn("3\u00a0runs counted of 4.", page)
         self.assertIn("4\u00a0runs counted of 4.", page)
 
