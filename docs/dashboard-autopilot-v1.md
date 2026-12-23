@@ -850,6 +850,8 @@ session ran to its end, every line of `FAILURES.txt` names a release and every p
 `beside v1.1.0: 8 lines held, exit 139` (the code from the records' `conditions.exitCode`), `REVIEW.md` in the dir has the findings.
 A row that never started (no record, no line in `FAILURES.txt`) says nothing about its release: it alone stays out.
 Without the switch such a row is not measured again out of turn: its next weekly run decides.
+Where the table below says "a person", a row of a release beside the pinned one is a finding about that release instead: it stays
+out, the morning check says so once, with the model, and nobody is called. `--held` keeps naming it with both commands.
 
 **The anchor row** holds the whole sitting, with one exception: a launch of it that failed (its line in `FAILURES.txt`) holds nothing
 when the job admitted the session on at least two good launches of that row (`Dir.anchor_stands`, `admission.min_anchor_runs`).

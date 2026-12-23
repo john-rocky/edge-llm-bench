@@ -68,6 +68,7 @@ OPEN_DAYS = 14                              # not measured again by then: a pers
 RUNTIME_VARIANT = re.compile(r"-(?:ynnpack|xnnpack)$")
 SIDE_ARMS = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
 OPEN = ("again", "person")
+DOWN_WHY = "the release failed as a whole in this run; its next run is judged by itself"
 ANCHOR_RUNS = 2         # good launches of the anchor row that a session is admitted with (schedule.json min_anchor_runs)
 
 
@@ -566,7 +567,7 @@ def row_entry(row, dirs, number=prompt_speed, now=None, counted=gave_number):
          "why_public": row.why(), "fell": sorted([list(k) for k in row.fell]), "builds": sorted(row.builds),
          "status": "again" if row.repeat else "person", "lines": row.lines, "unrun": row.unrun, "exits": sorted(row.exits)}
     if row.down:
-        close(e, "back", "the release failed as a whole in this run; its next run is judged by itself", now)
+        close(e, "back", DOWN_WHY, now)
     return e
 
 
@@ -728,7 +729,8 @@ def again_rows(root, now=None):
 
 def listing(top, now=None):
     """What is held now, oldest first -> [{"id", "device", "what", "why", "since", "next", "person", "step"}]. `person`: only a
-    person can end it, `step` the command that does; otherwise `next` says what will. A release that is only measured
+    person can end it, `step` the command that does; otherwise `next` says what will. A row of a release beside the pinned one that
+    no second reading decides is a finding about that release (`finding`: its version), not a person's. A release that is only measured
     once more is not held and not listed."""
     now = now or datetime.datetime.now()
     taken = {(c, r) for c, x in again_rows(top, now).items() for r in x["rows"]}
@@ -738,7 +740,8 @@ def listing(top, now=None):
             continue
         since = parse_now(e.get("since"))
         late = since is None or (now - since).days >= OPEN_DAYS
-        person = e["status"] == "person" or late
+        about = e["group"][3] if e["kind"] == "row" and len(e["group"]) > 3 and (e["status"] == "person" or late) else ""
+        person = not about and (e["status"] == "person" or late)
         back = f'python3 scripts/dashboard_post.py --keep-back {e["id"]} --why "<reason>"'
         if e["kind"] == "sitting":
             what = " ".join(e["dirs"])
@@ -747,7 +750,7 @@ def listing(top, now=None):
             step = "python3 scripts/dashboard_post.py " + " ".join(f"results/raw/{d}" for d in e["dirs"])
         else:
             what = f"{group_text(e['group'])} of " + " and ".join(s["dir"] for s in e["sittings"])
-            nxt = ("a person lets it out or keeps it back" if person else
+            nxt = (f"a finding about {about}: it stays out, nobody is asked" if about else "a person lets it out or keeps it back" if person else
                    "measured again at the device's next sitting" if any((e["campaign"], r) in taken for r in e["rows"]) else
                    "decided by the device's next sitting that measures it")
             step = f'python3 scripts/dashboard_post.py --let-out {e["id"]} --why "<reason>"'
@@ -755,5 +758,26 @@ def listing(top, now=None):
                 nxt, step, back = "a person closes it, or has it measured by hand" if person else nxt, back, ""
         why = e["why"] + (f"; not settled in {OPEN_DAYS} days" if late and e["status"] == "again" else "")
         out.append({"id": e["id"], "device": e.get("device"), "since": e.get("since"), "person": person, "next": nxt,
-                    "what": what, "why": why, "step": "   or   ".join(x for x in (step, back) if x) if person else ""})
+                    "what": what, "why": why, "finding": about,
+                    "step": "   or   ".join(x for x in (step, back) if x) if person or about else ""})
     return sorted(out, key=lambda x: x["since"] or "")
+
+
+def release_findings(top, now=None, cut=None):
+    """What the runs since `cut` (else of the last day) found about releases beside the pinned one, a line for each release and run -> [{"id", "device",
+    "what", "why", "since", "next", "person", "step"}] as listing() has them. A fact of that version and nobody's step: the morning
+    check says it once."""
+    cut, runs = cut or (now or datetime.datetime.now()) - datetime.timedelta(days=1), collections.OrderedDict()
+    for e in load(top):
+        since = parse_now(e.get("settled") or e.get("since"))
+        if (e.get("kind") == "row" and len(e["group"]) > 3 and (e["status"] == "person" or e.get("ended_why") == DOWN_WHY)
+                and since and since >= cut):
+            runs.setdefault((e.get("device"), e["sittings"][-1]["dir"], e["group"][3]), []).append(e)
+    out = []
+    for (device, name, tag), es in runs.items():
+        _, n, why = release_words(es)[0]
+        rows = ", ".join(group_text(e["group"][:3]) for e in es) if n < TOGETHER else f"{n} lines"
+        out.append({"id": es[0]["id"], "device": device, "what": f"{tag} beside the pinned version, {rows} of {name}", "why": why,
+                    "since": es[0].get("settled") or es[0]["since"],
+                    "next": f"a finding about {tag}: it stays out, nobody is asked", "person": False, "step": ""})
+    return out

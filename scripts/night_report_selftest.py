@@ -494,9 +494,11 @@ def main_cases(nr):
     held = nr.held_now(*args(), nr.Probes(w.save()), nr.choices(MON, at(2)))[0]
     ok([(x["device"], x["what"], x["person"]) for x in held] == [("p1", b, True)], "held_now lists what is held back, for whoever asks")
 
+    told = []
+
     def kept(entries, listed):
         """The post's own list (held_rows.py) in the place of this checkout's."""
-        return mock.patch.object(nr, "held_rows", mock.Mock(load=lambda top: entries, listing=lambda top, now: listed))
+        return mock.patch.object(nr, "held_rows", mock.Mock(load=lambda top: entries, listing=lambda top, now: listed, release_findings=lambda top, now, cut: told.append(cut) or []))
     row = {"id": "x-row", "device": "p1", "what": "litert-lm-cpu m/r2 short-chat of r1", "why": "prompt speed far below its last run", "since": stamp(at(1)),
            "next": "measured again at the device's next sitting", "person": False, "step": ""}
     with kept([{"id": "x-row", "kind": "row", "status": "again"}], [row]):
@@ -505,6 +507,7 @@ def main_cases(nr):
         f = w.facts(at(2))
         ok(not [x for x in f["findings"] if x.person and row["what"] in x.what] and any("measured again at the device's next sitting" in x for x in f["stopped"]),
            "a row that is measured again by itself: in the sheet, nobody is called")
+        ok(told[-1] is not None and told[-1] <= at(1, "08:30"), f"what runs found about a release is asked for since the last sheet ({told})")
     whole = dict(row, id="x", what=b, why="the anchor failed", person=True, step="python3 scripts/dashboard_post.py " + b)
     with kept([{"id": "x", "kind": "sitting", "status": "person", "dirs": [b]}], [whole]):
         c = w.calls(at(2))

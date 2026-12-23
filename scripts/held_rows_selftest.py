@@ -894,6 +894,13 @@ def beside_cases(tmp):
     b = post("one", speeds=fine, text=[(A, NEW)], failures=[line(A)])
     ok(b.code == 0 and rows_of(b) == set(ALL) and rows_of(b, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, " in b.note
        and [e["status"] for e in b.held()] == ["person"], "one model fails alone: its row stays, the release's others go in")
+    import night_report
+    sheet = lambda b, days=0: night_report.held_list(datetime.datetime.now() + datetime.timedelta(days=days), b.top)[0]  # noqa: E731
+    got = [sheet(b), sheet(b, 1), sheet(b, 20)]
+    skipped = night_report.held_list(datetime.datetime.now() + datetime.timedelta(days=2), b.top, datetime.datetime.now() - datetime.timedelta(hours=1))[0]
+    ok(skipped == got[0], f"after a morning without a sheet the next one says it ({skipped})")
+    ok([[x["person"] for x in xs] for xs in got] == [[False], [], []] and " ".join(A) in got[0][0]["what"] and NEW in got[0][0]["what"]
+       and got[0][0]["next"] == f"a finding about {NEW}: it stays out, nobody is asked", f"the morning check says it once, with the model, and calls nobody ({got})")
 
     more = f" launches=1 build={NEW}", f" since=2026-11-01 launches=0 build={NEW}-pregpu", f" limit=300 launches=1 build={NEW} regime=warm"
     left = [f"CELL_LEFT_OUT {' '.join(r)} beside={NEW} cause=crashed exit=139{more[i % 3]}" for i, r in enumerate(ALL)]
@@ -902,6 +909,9 @@ def beside_cases(tmp):
     b = post("left", speeds=fine, text=three, failures=[line(r) for r, _ in three], left=left, missing=gone)
     ok(b.code == 0 and rows_of(b) == set(ALL) and not rows_of(b, NEW) and f"beside {NEW}: 7 lines held, 4 of them not run, exit 139" in b.note
        and len(b.named(b.dirs[1])) == 3, f"left out after three crashes: its rows without a record are not missing ones ({b.note[:80]})")
+    got = [sheet(b), sheet(b, 1)]
+    ok(len(got[0]) == 1 and "7 lines" in got[0][0]["what"] and "exit 139" in got[0][0]["why"] and not got[0][0]["person"] and not got[1] and not held.listing(b.top),
+       f"a release that failed as a whole: one line in the sheet of that morning ({got})")
     b = post("left-sound", speeds=fine, left=left[:1])
     ok(b.code == 0 and rows_of(b) == set(ALL) and not rows_of(b, NEW), "left out part way with sound records: all of the release stays out")
     b = post("left-two", speeds={(A, NEW): 100.0, (B, NEW): 100.0}, left=left[:1])
@@ -915,11 +925,14 @@ def beside_cases(tmp):
     b = post("asked", speeds=fine, prompt={(A, NEW): 23})
     first = b.held()
     ok(b.code == 0 and rows_of(b, NEW) == set(ALL) - {A} and [e["status"] for e in first] == ["person"] and len(held.listing(b.top)) == 1,
-       f"another prompt length on one row of the release: that row, a person's ({[(e['rules'], e['status']) for e in first]})")
-    import night_report
-    rows, _ = night_report.held_list(datetime.datetime.now(), b.top)
-    ok([(x["person"], x["kind"]) for x in rows] == [(True, "row")] and f"--let-out {first[0]['id']} --why" in rows[0]["step"]
-       and f"--keep-back {first[0]['id']} --why" in rows[0]["then"], f"the morning check reads it with both commands ({rows})")
+       f"another prompt length on one row of the release: that row ({[(e['rules'], e['status']) for e in first]})")
+    x = held.listing(b.top, datetime.datetime.now() + datetime.timedelta(days=20))[0]
+    ok(x["finding"] == NEW and not x["person"] and f"--let-out {first[0]['id']} --why" in x["step"] and f"--keep-back {first[0]['id']} --why" in x["step"],
+       f"--held names it as long as it is open, with both commands ({x})")
+    c = post("asked-pinned", on=True, speeds=fine, prompt={A: 23})
+    rows = sheet(c)
+    ok([(x["person"], x["kind"]) for x in rows] == [(True, "row")] and f"--let-out {rows[0]['id']} --why" in rows[0]["step"]
+       and f"--keep-back {rows[0]['id']} --why" in rows[0]["then"], f"the same on a pinned row is a person's: the morning check reads it with both commands ({rows})")
     with open(os.path.join(b.top, "ops", "session-check", "allow-list.tsv"), "a") as fh:
         fh.write("prompt-newtag\t2026-11-08-*\t*\t0123abcd\tthe release's template\nprompt-tokens\t2026-11-08-*\t*\t0123abcd\tthe release's template\n")
     commit_paths(b.top, "a line", "ops")
@@ -930,6 +943,12 @@ def beside_cases(tmp):
     ok([(e["status"], e.get("rerun")) for e in b.held()] == [("again", False)] and not held.again_rows(b.top), "a lost run of the release: not measured out of turn while the switch is off")
     post(b, "2026-11-09", speeds=fine)
     ok([e["status"] for e in b.held()] == ["back"] and rows_of(b, NEW) == set(ALL), "its next weekly run decides it")
+    b = post("two-speeds", speeds={**fine, (A, NEW): 40.0})
+    held.save(b.top, [dict(e, since="2026-11-08 05:00:00") for e in b.held()])
+    post(b, "2026-11-09", speeds={**fine, (A, NEW): 20.0})
+    got = sheet(b)
+    ok([e["status"] for e in b.held()] == ["person"] and len(got) == 1 and "reads another speed" in b.held()[0]["why"] and not got[0]["person"],
+       f"slow twice at two speeds: the sheet after the second run says it, days after the first ({[e['status'] for e in b.held()]}, {got})")
     b = post("waits-sick", speeds=fine, failures=[line(A)])
     post(b, "2026-11-09", **crash)
     ok(b.code == 0 and rows_of(b) == set(ALL) and [e["status"] for e in b.held()][0] == "again" and not held.listing(b.top)[0]["person"],

@@ -2695,7 +2695,7 @@ def rows_step(top, dirs, entries, results, the_plan, dirs_of, on, release, why):
                 if v.row:
                     v.entry["sittings"].append(held.sitting_part(v.row, dirs_of))
                     plan_rows.pop(v.row.group)
-                v.entry.update(status="person", why=v.why)
+                v.entry.update(status="person", why=v.why, settled=held.now_text(now))
             out.log.append(f"{text}, held since {v.entry['since'][:10]}: " + {
                 "both": "both readings go in", "new": "the new reading stands, the held one is set aside",
                 "seen": "seen in two sittings", "person": "a person decides"}[v.what] + f" ({v.why})")

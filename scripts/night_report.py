@@ -1419,14 +1419,15 @@ def weekly_files(schedule):
     return out - {None}
 
 
-def held_list(now, top=ROOT):
+def held_list(now, top=ROOT, cut=None):
     """(what the post of a checkout holds back, as its own list has it: held_rows.listing, each with "kind" "row" or "sitting"; the
     campaign dirs a sitting of that list names or a person kept back for good). Without that list, or when it cannot be
     read: nothing, and the HOLD lines of the post's ledger are read."""
     try:
         entries = held_rows.load(top)
         kinds = {e["id"]: e.get("kind") for e in entries}
-        out = [dict(x, kind=kinds.get(x["id"]), since=when(x["since"]) or now) for x in held_rows.listing(top, now)]
+        listed = [x for x in held_rows.listing(top, now) if not x.get("finding")] + held_rows.release_findings(top, now, cut)
+        out = [dict(x, kind=kinds.get(x["id"]), since=when(x["since"]) or now) for x in listed]
         for x in out:
             if x["person"]:
                 x["step"], x["then"] = typed(x["step"], "logs/dashboard-job/autopilot-ledger.tsv", top)
@@ -1443,7 +1444,7 @@ def raw(names):
     return " ".join(f"results/raw/{n}" for n in names.split())
 
 
-def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None):
+def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cut=None):
     """What was captured and is not on main -> ([{"device", "what", "why", "since", "next", "person", "step", "then"}], by hand:
     [names]), or (None, []) when origin/main cannot be read. One place for both kinds: what the session check holds comes
     from the post's own list where that names it (held_list: a row that will be measured again by itself is nobody's
@@ -1451,7 +1452,7 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None):
     and not pushed, is read here, whatever the reason: admitted, not on main and not held is always said. Of a sitting by
     hand (no firing of `seen` chose it) of a list that is not the week's only a refused push is a person's (every later
     push stands behind it); a hold of it is shown. A sitting whose list was measured again since, with that one on main,
-    is no loss. `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
+    is no loss. `cut`: where the last sheet ended (what runs found about a release is said once). `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
     this checkout alone, so what is a phone's there was started by hand; what is a computer's is that checkout's work."""
     weekly = weekly_files(schedule)
     posted = {n: p for p in posts for n in (p.get("dirs") or "").split()}     # the last post that had it
@@ -1468,7 +1469,7 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None):
     for n in there:
         d = sessions[n]
         newest[same(d)] = max(d["at"], newest.get(same(d), d["at"]))
-    out, listed = held_list(now, top or ROOT) if held_rows else ([], set())
+    out, listed = held_list(now, top or ROOT, cut) if held_rows else ([], set())
     by_hand = []
     for name, d in sorted(names.items(), key=lambda x: x[1]["at"]):
         if name in there or newest.get(same(d), d["at"]) > d["at"]:
@@ -2230,7 +2231,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     stopped += [f"the firing of {r['started']:%H:%M} measured nothing: {r['verdict']} {begin(r['words'], 160)}" for r in rows
                 if r["device"] == "auto" and r["ended"] >= cut and r["verdict"] != "OK" and not (r["words"].startswith("busy: ") and all(
                     (k, r["started"].date()) in told for k in r["words"][6:].split("; ")[0].split(", ")))]
-    waiting, by_hand = held_now(with_change, now, sessions, rows, posts, probes, seen)
+    waiting, by_hand = held_now(with_change, now, sessions, rows, posts, probes, seen, cut=cut)
     for x in waiting or []:
         k, d, broke = x["device"], sessions.get(x["what"]) or {}, x["why"].startswith(("held by the session check", "never handed to the post"))
         if broke and k in plan and (d.get("runner_exit") or d.get("failures") or not whole(x["what"], d, None, None)):
@@ -2252,7 +2253,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for top in checkouts()[1:]:
         name, theirs = os.path.basename(top), ledger_rows(since, now, top)
         there = load_sessions(since, top)
-        got, hand = held_now(with_change, now, there, theirs, post_rows(since, now, top), probes, top=top)
+        got, hand = held_now(with_change, now, there, theirs, post_rows(since, now, top), probes, top=top, cut=cut)
         stopped += [f"{n}: a sitting by hand in {name}, not on main" for n in hand if there[n]["at"] >= cut]
         late += [x for x in got or [] if x["since"] >= cut]
         f = not_sent(top, got or [], bool(theirs)) or left_off(top, got or [], now)
