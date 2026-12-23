@@ -103,7 +103,7 @@ The flags named `reply-*` are read off the stored reply of a text task when this
 `reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says
 so beside its number, and no order is
 read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode
-speed. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
+speed, and for that of `reply-over-492-of-128`, a reply past the `maxTokens` of its record. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
 keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most
 often), so nobody can check it.
 
@@ -163,6 +163,13 @@ text came far later than the first token (LiteRT-LM text tasks on the Mac and iP
 
 `launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,
 where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.
+
+`gpu_mem_counter`, `gpu_mem_peak_mb`, `gpu_mem_not_resident_mb` (before `source_record`, 2026-12-23): the GPU
+memory of the engine's process, Android GPU rows run with `BENCH_GPU_MEMORY=1` only. The first names the counter
+(the record's `conditions.gpuMemory.counter`); a number is never shown or compared without it, because the counters
+do not include the same things. `gpu_mem_peak_mb` = `memoryPeakGpuMB`, never added to `mem_resident_peak_mb`: a part
+of it can be in both. `gpu_mem_not_resident_mb` = `memoryGpuNotInResidentMB`, the part that is not. All three are
+empty where there is no number; the record says why. `methodology/android.md` "GPU memory and VmRSS".
 
 Stored numbers known to read wrong until they are measured again:
 
