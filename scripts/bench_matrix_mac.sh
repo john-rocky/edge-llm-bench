@@ -440,8 +440,12 @@ mac_cells(){
   # (session_check never counts its records towards the yardstick's litert-lm).
   # A beside= line of a runtime other than executorch and mlx-lm is dropped here, before the yardstick
   # check, the dry run and the round list read the cells (its reason on stderr = SKIPPED.txt).
-  cells_for mac "$1" | awk '
+  # So is a line whose model files are not here: BENCH_CELLS_LEFT_OUT names a file with "<line><tab><what it lacks>"
+  # each (scripts/prefetch_models.py --left-out). It is no failure: scripts/not_run.py.
+  cells_for mac "$1" | LEFT_OUT="${BENCH_CELLS_LEFT_OUT:-}" awk '
+    BEGIN { out = ENVIRON["LEFT_OUT"]; if (out != "") while ((getline l < out) > 0) { i = index(l, "\t"); lacks[substr(l, 1, i - 1)] = substr(l, i + 1) } }
     { sub(/\r$/, "") }
+    $0 in lacks { print "CELL_NO_FILE mac " $0 " | " lacks[$0] > "/dev/stderr"; next }
     $1 != "executorch" && $1 != "mlx-lm" && / beside=[^ ]+/ {
       b = $0; sub(/.* beside=/, "", b); sub(/ .*/, "", b)
       print "SKIPPED " $1 " " $2 " " $3 " beside=" b " reason=beside-not-supported (executorch and mlx-lm only on the Mac)" > "/dev/stderr"

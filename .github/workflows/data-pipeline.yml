@@ -261,6 +261,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: a row whose model file is not here is left out, the rest of its list stands (no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_rows_without_file.py
       - name: dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
         if: ${{ !cancelled() }}
         run: python scripts/dashboard_job_selftest.py

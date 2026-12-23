@@ -2000,6 +2000,12 @@ def passed_cases(nr):
     with mock.patch.object(nr.Forecast, "cost", lambda self, plan: [plan[k].update(lost=[]) for k in plan] and []):
         c = w.calls(at(6))
         ok([i for i in c if i.startswith("passed")] and "r2 (1 night)" in next(x.what for i, x in c.items() if i.startswith("passed")), "... where that one is silent, a run left out once and with no night left is called for by itself")
+    w = Week(nr, files=5)
+    w.night(0, "r1", words="ok; left out, model file not here: m/gone gone.litertlm (1 row of b.cells)")
+    c = w.calls(at(0))
+    w.night(1, "r3")
+    ok("hf download m/gone gone.litertlm" in c["file:m/gone gone.litertlm"].step and not [i for i in w.calls(at(1)) if i.startswith("file:")],
+       "a model file that is not here: a person, with the command that fetches it, in that night alone")
     w = Week(nr, files=7)
     w.night(0, "r1", words=floor)
     for n, tag in enumerate(("r3", "r4", "r5", "r6", "r7"), 1):

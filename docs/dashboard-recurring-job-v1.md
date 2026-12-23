@@ -1616,10 +1616,9 @@ is open the job sends no model file from this host to any phone:
 
 - before the anchor phase, the anchors' copies must be on the phone;
 - a file this host has no copy of cannot come at all, since nothing is
-  downloaded. One log line names it; its rows stay out (the runner fails them at
-  once, and the session's `cells_with_records` shows it) and the rest of the part
-  runs. Only a part of which nothing is left, or whose anchor lacks its file,
-  does not run;
+  downloaded. One log line names it, its rows stay out and the rest of the part
+  runs (below, "A row without its model file"). Only a part of which nothing is
+  left, or whose anchor lacks its file, does not run;
 - a part with any other copy missing waits for the window's end or another
   night, and the log names the copies. A copy counts as missing when the runner would send
   it: it is not there, its size or its checksum differs, or one file of a
@@ -1869,6 +1868,18 @@ same session. A word the check does not know counts as excused and is named in i
 A row that the runner skipped (`CELL_SKIP`) is in no list. The check counts rows, not
 entries, and a row that has a record all the same is marked `recorded`, so none counts
 twice.
+
+**A row without its model file.** A row whose model file is not on this host is not
+started while nothing is downloaded (an ExecuTorch export, which never is, at any
+time). It is no failure: the runner writes one `CELL_NO_FILE <row> | <file>` line into
+`SKIPPED.txt`, the row stands in `not_run` as `no-file`, the check of the
+sitting makes a note of it, and the rest of the list is posted. The ledger line says
+`left out, model file not here: <file> (<rows> of <list>)`, and the morning check names
+each file once with the command that fetches it. A row that was not started was not
+tried: it stays due in the rerun run until a sitting starts it, and while its file is
+still away that run does not take the phone. On the Mac the rows are left out by the
+download before the sitting (docs/weekly-mac.md, "Rows left out"); they come again with
+the next week's list.
 
 **A sitting that was cut.** A sitting that ended before its `SESSION.json` (a crash,
 a restart, a kill) counts for nothing: its lists are still due, and the phone's next

@@ -660,7 +660,8 @@ def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
     for n, sha in sorted(names.items()):
         entry = os.path.join(local, n) if local else None
         real = os.path.realpath(entry) if entry and os.path.isfile(entry) else None
-        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None)))
+        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None),
+                        "" if real else measured_files.ABSENT))
     return out
 
 
@@ -675,7 +676,8 @@ def _executorch_copies(path, prefix, pte_file):
     except (OSError, ValueError):
         pass
     sha = recipe.get("pte_sha256") if isinstance(recipe, dict) else None
-    return [Copy(path, prefix, pte if os.path.isfile(pte) and sha else None, sha)]
+    return [Copy(path, prefix, pte if os.path.isfile(pte) and sha else None, sha,
+                 "" if os.path.isfile(pte) else measured_files.ABSENT)]
 
 
 # dev_path -> the sha256 push_verified checked the phone holds there (this process): the

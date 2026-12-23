@@ -35,6 +35,8 @@ Order and discipline (fairness rules as code):
     an exclude-on=<device key>[,<key>…]:<reason> cell is skipped only on the
     devices it names (ops/dashboard-v1/schedule.json key -> serial, matched
     against the serial this driver locks), logged with its key.
+  - a payload cell whose model file is not on this host, while nothing is downloaded, is not
+    started: one CELL_NO_FILE line in SKIPPED.txt (no_file), no failure;
   - capture gate (scripts/cell_gate.py; mac/iPhone parity): a flagged cell is
     quarantined in raw (*.json.attempt1, outside build_summary's glob) and
     re-runs ONCE as a block after GATE_COOLDOWN s; a flagged retry stands
@@ -78,6 +80,7 @@ from run_cell import (arm_name, capture_stem, context_prompt, engine_command, la
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 sys.path.append(os.path.join(ROOT, "scripts"))
+import run_cell  # noqa: E402
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
 from bench_common import tilde  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
@@ -89,6 +92,7 @@ GATE_RETRY = os.environ.get("GATE_RETRY", "1") == "1"
 # job's release_by less what it does after this runner exits (scripts/dashboard_job.py GATE_RESERVE_S)
 GATE_DEADLINE = float(os.environ.get("BENCH_GATE_DEADLINE") or "inf")
 LAUNCH_WALL = {}   # cell id -> seconds of each of its one-run launches this session (run_cell_once)
+NO_FILE = {}       # id(row) -> the row, for those of this run that lack a model file on this host (no_file)
 SERIAL = os.environ.get("BENCH_ANDROID_SERIAL")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
 
@@ -297,6 +301,29 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
                         + (f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""))
             fh.write(f"{identity} rc={rc}\n")
     return rc
+
+
+def left_out(cell):
+    """Whether this row runs no more in this run: it lacks its model file (no_file), or drop_row took it out."""
+    return id(cell) in NO_FILE or bool(cell.get("left_out"))
+
+
+def no_file(cell, out_dir):
+    """Take a row out of the run when its launch would find no model file on this host: while nothing is downloaded (the
+    dashboard job's no-send window), and an ExecuTorch export, which is never downloaded, at any time. Asked of
+    run_cell.cell_copies, as the launch does, so a row whose files cannot be told beforehand is tried. It is no failure: one
+    CELL_NO_FILE line in SKIPPED.txt has the row as its list has it and the file, and scripts/not_run.py
+    keeps the row due."""
+    if id(cell) in NO_FILE or not (cell["runtime"] == "executorch" or run_cell.no_send_window()):
+        return
+    file, revision = cell["opts"].get("file"), cell["opts"].get("revision")
+    why = next((c.why for c in run_cell.cell_copies(cell["model_id"], cell["runtime"], file, revision) if not c.local and c.why), None)
+    if why is None:
+        return
+    NO_FILE[id(cell)] = cell
+    at = revision or (run_cell.measured_files.recorded(cell["model_id"], file) or {}).get("revision")
+    note(out_dir, "SKIPPED.txt", f"CELL_NO_FILE {cell['row']} | {cell['model_id']} {file}" + ("/*" if cell["runtime"] == "onnxruntime-genai" else "")
+         + (f"@{at}" if at else "") + (f" ({why})" if why != run_cell.measured_files.ABSENT else ""))
 
 
 def launch_label(cell):
@@ -691,6 +718,9 @@ def main():
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:
             fh.write(line + "\n")
+    for cell in payload:
+        no_file(cell, out_dir)
+    payload = [c for c in payload if not left_out(c)]
     if not anchors and not payload:
         print("no android cells in this file")
         return 0
@@ -809,21 +839,24 @@ def main():
     schedule = list(payload_schedule(payload))
     before = own_rest(anchors[-1]) if anchors else 0
     for rnd, place, of, cell in schedule:
-        if not cell.get("left_out"):
+        if rnd == 1:        # the window may have opened since the run began
+            no_file(cell, out_dir)
+        if not left_out(cell):
+            here = [id(c) for r, _, _, c in schedule if r == rnd and not left_out(c)]
             rest, whose = rest_before(cell, before)
             time.sleep(rest)
-            os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": place, "of": of})  # conditions.roundPlace
+            os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": here.index(id(cell)) + 1, "of": len(here)})  # conditions.roundPlace
             os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
             rc = run_payload_once(cell, out_dir, rnd - 1)
             # a launch that failed may have stopped before the engine ran: then the heat of the one before it still counts
             before = max(before, own_rest(cell)) if rc else own_rest(cell)
-            if rnd == int(cell["opts"].get("runs", "3")) and not cell.get("left_out"):
+            if rnd == int(cell["opts"].get("runs", "3")) and not left_out(cell):
                 gate_ahead(cell, out_dir, rnd)
         if place == of:
             print(f"--- round {rnd}/{schedule[-1][0]} complete (publish every round)")
     for name in ("BENCH_ROUND_PLACE", "BENCH_REST_BEFORE"):  # a block re-run stands in no round and has a rest of its own
         os.environ.pop(name, None)
-    payload = [c for c in payload if not c.get("left_out")]
+    payload = [c for c in payload if not left_out(c)]
     gate_plan(payload, out_dir)
     for cell in payload:  # a payload cell is complete only after its last round
         apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")), deadline=GATE_DEADLINE)

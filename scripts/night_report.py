@@ -235,6 +235,7 @@ PASSED = ((re.compile(r"skipped, too little free space on the phone \(needs a hu
           (re.compile(r"not started, model copies not on the phone in the no-send window: ([^;]+)"), "its model copies are not on the phone", 2))
 OWN_SITTING = re.compile(r"a (dashboard )?sitting (is running|started) on it \(pid")      # the job's words for a phone another firing of it has
 SKIPPED = re.compile(r"skipped, side build not on the phone: ([^;]+)")
+NOT_HERE = re.compile(r"left out, model file not here: ([^;]+)")       # dashboard_job.no_file_words
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
 NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
 # `step`: the one command to type next, whole, with its folder; or "no command: look at <file>". `then`: what follows on it.
@@ -932,6 +933,27 @@ def passed_over(words):
     for rx, why, nights in (*PASSED, (SKIPPED, "its side build is not on the phone", 1)):
         m = rx.search(words)
         out.update({x.strip(): (why, nights) for x in re.sub(r" \([^)]*\)", "", m.group(1)).split(", ")} if m else {})
+    return out
+
+
+def files_wanted(rows, cut):
+    """[Finding]: the model files this computer lacked in the night, each once, whatever number of lists and phones it kept rows
+    from. The night downloads nothing for a phone, so a person fetches the file; its rows then run by themselves."""
+    where = {}
+    for r in rows:
+        for m in NOT_HERE.finditer(r["words"]) if r["ended"] >= cut else ():
+            for name, said in re.findall(r"(\S+ \S+) \(([^()]*)\)", m[1]):
+                where.setdefault(name, []).append(f"{r['device']}: {said}")
+    out = []
+    for name, said in where.items():
+        repo, file = name.split(" ", 1)
+        file, _, at = file.partition("@")
+        step = (look("docs/executorch-arm-v1.md") if file.endswith(".pte") else
+                here(f"hf download {shlex.quote(repo)} " + ("--include " if file.endswith("/*") else "") + shlex.quote(file)
+                     + (f" --revision {shlex.quote(at)}" if at else "")))
+        out.append(Finding(f"file:{repo} {file}", True, f"the model file {repo} {file} is not on this computer, so its rows were left out and "
+                           f"the rest of the lists was measured: {'; '.join(dict.fromkeys(said))}", step, "not here",
+                           "its rows run by themselves in the next night of the week that finds the file"))
     return out
 
 
@@ -2030,6 +2052,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                 f"{tag} ({free:.1f} GB free, {needs:.1f} GB needed, {n} evenings in a row)" for tag, free, needs, n in short),
                 look(f"logs/dashboard-job/{r['started']:%F}-{k}-evening.log"), "; ".join(tag for tag, *_ in short),
                 f"free {', '.join(f'{needs - free:.1f} GB for {tag}' for tag, free, needs, n in short)} on {k}; it then runs by itself the next night"))
+    findings += files_wanted(rows, cut)
     if old and old[-1]["ended"] >= cut:
         why = job.one_line(old[-1]["words"].split(STAYED, 1)[1].lstrip(": "), 200)
         stopped.append(f"the checkout {STAYED} at the firing of {old[-1]['started']:%m-%d %H:%M}, so it measured the lists it had: {why}")

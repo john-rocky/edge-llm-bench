@@ -4143,8 +4143,8 @@ def part_copies(cells_file, dev=None):
 def host_lacks(cells_file, dev=None):
     """([the model files of a run that this host has no copy of], whether the rest of the run can go on: its session
     anchor has its files, and one other row at least, when it has others). In the no-send window and in the evening
-    nothing is downloaded, so such a file comes only when someone fetches it: its rows fail in the runner, at once, and
-    the other rows of the run do not wait for it."""
+    nothing is downloaded, so such a file comes only when someone fetches it: the runner leaves its rows out
+    (run_campaign.no_file, not_run.NO_FILE), and the other rows of the run do not wait for it."""
     names, anchor, others = [], True, []
     for c, repo in part_rows(cells_file, dev):
         out = [copy_name(x) + (f" ({x.why})" if x.why not in ("", measured_files.ABSENT) else "")
@@ -4746,6 +4746,19 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
         for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]])]
     return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
+
+
+def no_file_words(lists):
+    """What the ledger says of the rows that did not start for want of their model file, `lists`: [(cells file, its not_run.NO_FILE
+    entries)]: each file once, with the lists that lack it. The morning check calls for the file by these words
+    (night_report.files_wanted)."""
+    by = {}
+    for cells_file, rows in lists:
+        for d in rows:
+            name, _, why = d["said"].partition(" (")
+            by.setdefault(name, (re.sub(r"[;()]", " ", why).strip(), collections.Counter()))[1][cells_file] += 1
+    return ", ".join(f"{name} (" + ", ".join(([why] if why else []) + [f"{n} row{'s' if n > 1 else ''} of {f}" for f, n in of.items()]) + ")"
+                     for name, (why, of) in by.items())
 
 
 def mac_rung_cells(cells_file):
@@ -5448,6 +5461,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
+        no_files = []       # (list, its rows that did not start for want of their model file)
         came_short = []     # the lists that left rows without a number or with too few runs (not_run.ONCE)
         no_number = []  # an iPhone run's cells without a record, each with the app's own reason
         lost_hold = ""
@@ -5624,6 +5638,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 iphone_model_files(dev, rel_path, cells_file, env)
             lacking = rows_not_run(rel_path, cells_file, platform, dev["identifier"], key, rows_out,
                                    platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells, not rc)
+            no_file = [d for d in lacking if d["why"] == not_run.NO_FILE]
+            if no_file:
+                no_files.append((cells_file, no_file))
+                log(f"{tag}: {len(no_file)} of {expected} rows not started, their model file is not here: {no_file_words(no_files[-1:])}")
             no_tool = [d["cell"] for d in lacking if d["why"] == not_run.NO_TOOL]
             if no_tool:
                 log(f"{tag}: {len(no_tool)} of {expected} rows not run, their engine is not on the phone; left for a later "
@@ -5714,6 +5732,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 reason += f"; {said}: " + ", ".join(os.path.basename(p.cells) if word == NO_BUILD else p.tag
                                                     for p in out[word])
         reason += "".join(f"; not started, {p.tag}: {info['long'][p.cells]}" for p in out[TOO_LONG])
+        if no_files:
+            reason += f"; left out, model file not here: {no_file_words(no_files)}"
         if came_short:
             reason += f"; rows without all their runs, due again this week: {', '.join(came_short)}"
         if errors:
