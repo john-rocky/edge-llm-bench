@@ -22,7 +22,7 @@ CELLS = ROOT / "matrices" / "mac-weekly-v1.cells"
 # estimated from its size (this_mac.Item).
 SECONDS = {  # one launch of four runs with loading, the mean over tasks and runtimes
     "Qwen/Qwen3.5-0.8B": 12, "LiquidAI/LFM3-1.7B": 17, "Qwen/Qwen3-1.7B": 17, "google/gemma-4-E2B-it": 20,
-    "google/gemma-4-26B-A4B-it": 35, "Qwen/Qwen3.8-27B": 65, "Qwen/Qwen4-35B-A3B": 37}
+    "google/gemma-4-26B-A4B-it": 35, "Qwen/Qwen3.8-27B": 65}
 HELD = {  # GiB of memory, without file pages, which macOS can drop (memoryAtTotalPeak, methodology/memory.md)
     "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm": 1.6,
     "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf": 1.6,
@@ -36,8 +36,6 @@ HELD = {  # GiB of memory, without file pages, which macOS can drop (memoryAtTot
     "litert-community/Qwen3.8-27B/Qwen3.8-27B_wi4b32_32k.litertlm": 16.0,
     "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf": 16.5,
     "mlx-community/Qwen3.8-27B-4bit": 16.3,
-    "litert-community/Qwen4-35B-A3B/qwen4-35b-a3b.litertlm": 18.3,
-    "bartowski/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_0.gguf": 21.1,
 }
 MEMORY_SIZES = (8, 16, 24, 32, 36, 48, 64, 96, 128)  # GB, as Macs are sold
 GPU_SHARE = 0.75    # of the Mac's memory, about what macOS gives the GPU: the most a file with `needs` may hold
