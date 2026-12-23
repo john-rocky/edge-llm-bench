@@ -454,6 +454,9 @@ jobs:
       - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_bench_setup.py
+      - name: where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_where.py
       - name: bench compare from the choice of files to the report (stand-in engines)
         if: ${{ !cancelled() }}
         run: python scripts/test_compare.py

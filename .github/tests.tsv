@@ -106,6 +106,7 @@ cloud-week-selftest	551	python scripts/cloud_week/test_week.py	bench cloud-week 
 cloud-week-selftest	5	python scripts/cloud_week/test_sign_in.py	the sign-in of the cloud week without a key (gcloud and gh that only remember)
 
 own-computer-selftest	13	python scripts/test_bench_setup.py	bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
+own-computer-selftest	15	python scripts/test_where.py	where a row stands and when it is measured next (a made-up schedule, lists and records; no device, no network)
 own-computer-selftest	18	python scripts/test_compare.py	bench compare from the choice of files to the report (stand-in engines)
 own-computer-selftest	4	python scripts/test_compare_screen.py	what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
 own-computer-selftest	1	python scripts/test_no_winner.py	what bench compare says before a run about who will not be called faster, held against the report's own rules

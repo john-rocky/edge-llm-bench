@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""scripts/where_row.py (./bench where): a made-up schedule, lists and records in a temporary folder; then the lists of this repository.
+No device, no network.
+
+  python3 scripts/test_where.py [-k name]
+"""
+import contextlib
+import csv
+import datetime
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import where_row as where  # noqa: E402
+import validate_cells  # noqa: E402
+
+ROOT = Path(where.ROOT)
+with open(ROOT / "results/summary/device-runs.csv", encoding="utf-8", newline="") as header:
+    COLUMNS = next(csv.reader(header))
+WEDNESDAY = datetime.date(2027, 1, 20)       # its week: Monday 18 to Sunday 24 January; the month's first Monday: the 4th
+
+SCHEDULE = {
+    "cells": "matrices/whole.cells",
+    "slots": [{"at": "02:00", "device": "auto"}, {"at": "05:30", "device": "auto"}, {"at": "03:15", "device": "auto", "only": "one"}],
+    "devices": {
+        "one": {"platform": "android", "display": "Phone One", "identifier": "P-1", "cpu_mask": "f0",
+                "split": [{"cells": "matrices/set-a.cells"}, {"cells": "matrices/set-b.cells"}],
+                "extra_cells": [{"cells": "matrices/extra.cells"}, {"cells": "matrices/first.cells", "every_week": True}],
+                "monthly": [{"cells": "matrices/long-phone.cells"}]},
+        "desk": {"platform": "mac", "display": "Desk", "identifier": "D-1", "queue": {"lane": "desk", "mem_gb": 1}, "env": {"BENCH_EXTRA_CATALOG": "models/x.json"},
+                 "parts": [{"cells": "matrices/desk.cells"}], "monthly": [{"cells": "matrices/long-desk.cells"}]},
+        "hand": {"platform": "iphone", "display": "Phone Two", "identifier": "P-2", "auto": False},
+        "lab": {"platform": "ddp", "display": "Phone One (DDP p1-36)", "identifier": "P-1U (DDP p1-36)",
+                "cells": "matrices/lab.cells", "interval_days": 6}}}
+ANCHOR = "android llama.cpp acme/Base-1B-GGUF short-chat anchor=1 runs=3 file=Base-1B-Q4_K_M.gguf\n"
+LISTS = {
+    "whole": "ios mlx-swift acme/Tiny-1B-4bit short-chat\n",
+    "set-a": "# the first half\n" + ANCHOR + "\nandroid litert-lm acme/Tiny-1B short-chat backend=cpu file=Tiny-1B.litertlm\n"
+             "android litert-lm acme/Tiny-1B short-chat backend=gpu file=Tiny-1B.litertlm exclude-on=one:no-driver\n",
+    "set-b": ANCHOR + "android litert-lm acme/Tiny-1B long-context-1024-gen256 backend=cpu file=Tiny-1B.litertlm context-tokens=2048\n",
+    "extra": "android llama.cpp acme/Tiny-1B-GGUF short-chat file=Tiny-1B-Q8_0.gguf\n"
+             "android llama.cpp acme/Tiny-1B-GGUF short-chat file=Tiny-1B-Q4_0.gguf\n"
+             "android llama.cpp acme/Tiny-1B-GGUF energy file=Tiny-1B-Q8_0.gguf manual=1\n",
+    "first": "android llama.cpp acme/Tiny-1B-GGUF native-benchmark-1024x256 file=Tiny-1B-Q8_0.gguf\n",
+    "long-phone": "android llama.cpp acme/Tiny-1B-GGUF long-context-8192-gen256 file=Tiny-1B-Q8_0.gguf\n",
+    "desk": "mac mlx-swift acme/Tiny-1B-4bit short-chat\n",
+    "long-desk": "mac mlx-swift acme/Tiny-1B-4bit long-context-8192-gen256\n",
+    "lab": "android litert-lm acme/Tiny-1B short-chat backend=cpu file=Tiny-1B.litertlm\n",
+    "dashboard-tracked-onchange-v1-mac": "\n\nmac mlx-swift acme/Small-2B-4bit short-chat\n"
+                                         "mac mlx-swift acme/Lone-3B-4bit short-chat exclude=too-big\n",
+}
+
+
+class Where(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        for name in ("results/summary", "matrices", "ops/dashboard-v1"):
+            (self.root / name).mkdir(parents=True)
+        (self.root / "ops/dashboard-v1/schedule.json").write_text(json.dumps(SCHEDULE))
+        for name, text in LISTS.items():
+            (self.root / f"matrices/{name}.cells").write_text(text)
+        self.runs = []
+        patch = mock.patch.object(where, "ROOT", str(self.root))
+        patch.start()
+        self.addCleanup(patch.stop)
+        where.session_of.cache_clear()
+
+    def measured(self, campaign, day, speeds, device="P-1", runtime="litert-lm-cpu", model="acme/Tiny-1B", file="acme_Tiny-1B_Tiny-1B.litertlm",
+                 task="short-chat", platform="android", engine="v0.21.0", context="", cells=None, admitted=True, **more):
+        """One session: a run for each speed; with `cells`, its SESSION.json as well."""
+        for i, speed in enumerate(speeds):
+            run = {**dict.fromkeys(COLUMNS, ""), "campaign": f"results/raw/{campaign}", "platform": platform, "timestamp": f"{day}T12:0{i}:00Z",
+                   "source": f"results/raw/{campaign}/app-path-android/{runtime}_{task}_run{i}.json", "runtime": runtime, "engine_version": engine,
+                   "model_id": model, "model_file": file, "task": task, "decode_tps": str(speed), "prefill_tps": str(10 * speed), "device": device,
+                   "context_tokens": context, "quantization": "INT8", "cold_run": "True" if platform == "android" else "False", **more}
+            self.runs.append(run)
+        if cells:
+            (self.root / f"results/raw/{campaign}").mkdir(parents=True)
+            (self.root / f"results/raw/{campaign}/SESSION.json").write_text(json.dumps({"cells": cells, "admitted": admitted}))
+
+    def ask(self, *words, today=WEDNESDAY):
+        """-> (exit code, what it says)"""
+        with open(self.root / "results/summary/device-runs.csv", "w", newline="", encoding="utf-8") as fh:
+            writer = csv.DictWriter(fh, COLUMNS)
+            writer.writeheader()
+            writer.writerows(self.runs)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = where.main(list(words), today=today)
+        return code, out.getvalue()
+
+    def line(self, label, *words, **more):
+        """What stands behind one label of the one row that fits."""
+        code, text = self.ask(*words, **more)
+        self.assertEqual((code, len(re.findall(r"^  Page ", text, re.M))), (0, 1), text)
+        return "\n".join(re.sub(r"^ {12}", "", x) for x in re.search(rf"^  {label} +(.*(?:\n {{12}}.*)*)", text, re.M).group(1).split("\n"))
+
+    CHAT = ("Tiny-1B", "Phone One", "litert-lm-cpu", "short-chat")
+
+    # ---- the number and its records
+
+    def test_the_number_is_the_one_of_the_tables(self):
+        self.measured("2027-01-05-old", "2027-01-05", [30, 31, 32])
+        self.measured("2027-01-12-new", "2027-01-12", [5, 20, 22, 21], first_ever="")
+        self.runs[3]["first_ever"] = "True"    # the launch that built the cache
+        self.assertEqual(self.line("Number", *self.CHAT), "21.0 tok/s decode, 210 tok/s prompt, from 3 runs: Tuesday 12 January, LiteRT-LM v0.21.0")
+        self.assertEqual(self.line("Records", *self.CHAT), "results/raw/2027-01-12-new/app-path-android/litert-lm-cpu_short-chat_run0.json\n"
+                         "and 3 more in the same folder; 3 of its 4 runs count")
+        self.assertEqual(self.line("Others", *self.CHAT), "1 other session since Tuesday 5 January")
+
+    def test_a_session_that_failed_its_check_does_not_count(self):
+        self.measured("2027-01-05-old", "2027-01-05", [30, 31, 32])
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22], cells="matrices/set-a.cells", admitted=False)
+        self.assertIn("31.0 tok/s decode", self.line("Number", *self.CHAT))
+        self.runs = self.runs[3:]
+        self.assertEqual(self.line("Number", *self.CHAT), "none that counts: the check before the run failed in every session (3 runs)")
+
+    def test_a_row_without_a_valid_run_says_why(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21], run_flags="timeout")
+        self.assertRegex(self.line("Number", *self.CHAT), r"^none: .*timeout \(2 of 2 runs\).*; Tuesday 12 January, ")
+        self.assertIn('line "Tiny-1B", column "LiteRT-LM"', self.line("Page", *self.CHAT))
+
+    def test_the_newest_version_is_the_number_as_on_the_page(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        self.measured("2027-01-13-older-version", "2027-01-13", [40, 41, 42], engine="v0.20.0")
+        self.assertIn("21.0 tok/s decode", self.line("Number", *self.CHAT))
+        self.assertEqual(self.line("Others", *self.CHAT), "1 other session since Wednesday 13 January")
+
+    def test_a_task_without_a_table(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        self.measured("2027-01-13-speech", "2027-01-13", [""], task="asr-rtf-x")
+        words = ("Tiny-1B", "one", "asr-rtf-x")
+        self.assertEqual(self.line("Number", *words), "the page has no table for asr-rtf-x; last measured on Wednesday 13 January")
+        self.assertEqual(self.line("Page", *words), "nowhere: the page has no table for asr-rtf-x")
+
+    # ---- the page
+
+    def test_its_place_on_the_page(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        self.assertEqual(self.line("Page", *self.CHAT), '`./bench page` writes it. Section "Phone One (P-1)", part "CPU", table "Short question", '
+                         'line "Tiny-1B", column "LiteRT-LM"')
+        self.assertIn("a page shows measured rows only", self.line("Page", "Tiny-1B", "Phone One", "long-context-1024-gen256"))
+
+    def test_a_file_that_the_table_does_not_show(self):
+        self.measured("2027-01-05-old", "2027-01-05", [30, 31, 32], file="acme_Tiny-1B_Tiny-1B-old.litertlm")
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        self.assertTrue(self.line("Page", "one", "Tiny-1B-old").endswith(
+            'line "Tiny-1B", below the table at "commands, runs and earlier numbers", as another model file: the column "LiteRT-LM" shows Tiny-1B.litertlm'))
+        self.assertIn("31.0 tok/s decode", self.line("Number", "one", "Tiny-1B-old"))
+
+    def test_a_row_the_page_folds_away(self):
+        self.measured("2026-11-10-old", "2026-11-10", [30, 31, 32], engine="v0.19.0")
+        self.assertNotIn("weeks before the last run", self.line("Page", *self.CHAT))
+        self.measured("2027-01-12-other", "2027-01-12", [20, 21, 22], model="acme/Other-2B", file="Other-2B.litertlm")
+        self.assertIn('table "Short question", under "last measured more than 8 weeks before the last run", line "Tiny-1B"', self.line("Page", *self.CHAT))
+
+    # ---- when it is measured next
+
+    def test_this_week(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22], cells="matrices/set-a.cells")
+        self.assertEqual(self.line("Next", *self.CHAT), "this week, by Sunday 24 January. The nights start at 03:15.\nList: matrices/set-a.cells, line 4")
+
+    def test_next_week_once_its_turn_was_there(self):
+        self.measured("2027-01-19-week", "2027-01-19", [20, 21, 22], cells="/Users/USER/code/bench/matrices/set-a.cells")
+        self.assertIn("in the week that begins on Monday 25 January; this week it was measured on Tuesday 19 January.", self.line("Next", *self.CHAT))
+
+    def test_a_run_of_another_list_is_not_its_turn(self):
+        self.measured("2027-01-19-dashboard-v1-one-x", "2027-01-19", [20, 21, 22], cells="matrices/other.cells")
+        self.assertIn("this week, by Sunday 24 January.", self.line("Next", *self.CHAT))
+
+    def test_a_session_that_failed_is_not_its_turn(self):
+        self.measured("2027-01-19-week", "2027-01-19", [20, 21, 22], cells="matrices/set-a.cells", admitted=False)
+        self.assertIn("this week, by Sunday 24 January.", self.line("Next", *self.CHAT))
+
+    def test_a_clone_without_the_records_goes_by_the_name_of_the_session(self):
+        self.measured("2027-01-19-dashboard-v1-one-a-android", "2027-01-19", [20, 21, 22])
+        self.assertIn("in the week that begins on Monday 25 January", self.line("Next", *self.CHAT))
+
+    def test_a_list_the_nights_may_have_no_room_for(self):
+        room = "what the nights have no room for is among the first of the next week"
+        self.assertIn(room, self.line("Next", "Tiny-1B-Q8_0", "Phone One", "short-chat"))
+        self.assertNotIn(room, self.line("Next", "Tiny-1B-Q8_0", "Phone One", "1024x256"))
+        self.assertNotIn(room, self.line("Next", *self.CHAT))
+
+    def test_once_a_month(self):
+        words = ("Tiny-1B", "desk", "long-context-8192-gen256")
+        self.assertRegex(self.line("Next", *words), r"^this month, by Sunday 31 January\. The nights start at 02:00 and 05:30 and put it into this Mac's queue")
+        self.measured("2027-01-05-l", "2027-01-05", [50, 51], device="D-1", platform="mac", runtime="mlx-swift", model="acme/Tiny-1B-4bit", file="",
+                      task="long-context-8192-gen256", cells="matrices/long-desk.cells")
+        self.assertIn("in the month that begins on Monday 1 February; this month it was measured on Tuesday 5 January.", self.line("Next", *words))
+        self.assertIn("once a month, when a person starts it: `python3 scripts/long_inputs.py`", self.line("Next", "Tiny-1B", "one", "long-context-8192-gen256"))
+
+    def test_a_cloud_phone_and_a_device_measured_by_hand(self):
+        self.measured("2027-01-17-lab", "2027-01-17", [20, 21], device="P-1U (DDP p1-36)")
+        self.assertIn("from Saturday 23 January on, every 6 days, where the switch ddp_weekly is on", self.line("Next", "Tiny-1B", "DDP"))
+        self.assertIn("by hand only (`./bench dashboard-job hand` runs its list)", self.line("Next", "Tiny-1B", "Phone Two"))
+
+    def test_a_row_the_list_leaves_out(self):
+        words = ("Tiny-1B", "one", "litert-lm-gpu")
+        self.assertIn("never: the list leaves it out here (no-driver).", self.line("Next", *words))
+        self.assertEqual(self.line("Now", *words), "not by its list: a runner leaves this line out too (no-driver)")
+
+    def test_a_line_is_of_its_own_file_and_context_size(self):
+        self.assertIn("matrices/extra.cells, line 1", self.line("Next", "Tiny-1B-Q8_0", "one", "short-chat"))
+        self.assertIn("matrices/extra.cells, line 2", self.line("Next", "Tiny-1B-Q4_0", "one", "short-chat"))
+        self.measured("2027-01-12-long", "2027-01-12", [20, 21, 22], task="long-context-1024-gen256", context="4096")
+        self.assertIn("no schedule runs this row", self.line("Next", "Tiny-1B", "one", "long-context-1024-gen256", "ctx4096"))
+        self.assertIn("nobody has measured", self.line("Number", "Tiny-1B", "one", "long-context-1024-gen256", "ctx2048"))
+        self.assertIn('No name here has "energy" in it.', self.ask("Tiny-1B", "one", "energy")[1])      # manual=1: no runner takes the line
+
+    def test_a_line_that_measures_another_version_comes_after_the_rows_own(self):
+        """Its own list says when the row's number is measured again, wherever that list stands in the schedule."""
+        line = LISTS["set-a"].splitlines(keepends=True)[3]
+        (self.root / "matrices/set-a.cells").write_text(line.replace("\n", " beside=v0.22.0\n"))
+        (self.root / "matrices/set-b.cells").write_text(LISTS["set-b"] + line)
+        self.assertTrue(self.line("Next", *self.CHAT).endswith("List: matrices/set-b.cells, line 3"))
+        self.assertIn("sed -n 3p matrices/set-b.cells", self.line("Now", *self.CHAT))
+        self.assertEqual(self.ask(*self.CHAT)[1].count("  Next "), 1)
+
+    def test_the_row_every_sitting_starts_with(self):
+        self.assertIn("Every sitting on this device starts with this row.\nList: matrices/set-a.cells, line 2", self.line("Next", "Base-1B", "one"))
+
+    def test_a_row_no_schedule_runs(self):
+        small = {"device": "D-1", "platform": "mac", "runtime": "mlx-swift", "file": ""}
+        self.measured("2027-01-12-s", "2027-01-12", [40, 41], model="acme/Small-2B-4bit", **small)
+        self.measured("2027-01-12-t", "2027-01-12", [40, 41], model="acme/Lone-3B-4bit", **small)
+        said = self.line("Next", "Small-2B", "desk")
+        self.assertIn("no schedule runs this row; a person starts it. It is due when its model enters the list and when a runtime's version changes.", said)
+        self.assertIn("List: matrices/dashboard-tracked-onchange-v1-mac.cells, line 3", said)
+        self.assertIn("No list runs it.", self.line("Next", "Lone-3B", "desk"))
+        self.assertIn("./bench profile 'Desk", self.line("Now", "Lone-3B", "desk").replace("'D-1", "'Desk"))
+
+    # ---- the command
+
+    def test_the_command_measures_this_row(self):
+        for words, wanted, line in (
+                (self.CHAT, "BENCH_CPU_MASK=f0 ./bench matrix /tmp/row.cells", "android litert-lm acme/Tiny-1B short-chat backend=cpu"),
+                (("Tiny-1B", "desk", "short-chat"), "BENCH_EXTRA_CATALOG=models/x.json ./bench matrix /tmp/row.cells", "mac mlx-swift acme/Tiny-1B-4bit short-chat"),
+                (("Tiny-1B", "Phone Two"), "BENCH_UDID=<the phone's id> ./bench matrix /tmp/row.cells", "ios mlx-swift acme/Tiny-1B-4bit short-chat"),
+                (("Tiny-1B", "DDP"), "./bench matrix /tmp/row.cells --ddp p1-36 --dry-run", "android litert-lm acme/Tiny-1B short-chat")):
+            with self.subTest(words):
+                take, run = self.line("Now", *words).split("\n")[:2]
+                self.assertEqual(run, wanted)
+                self.assertTrue(take.endswith(" > /tmp/row.cells"))
+                got = subprocess.run(take.rsplit(" > ", 1)[0].split(), cwd=self.root, capture_output=True, text=True).stdout
+                self.assertTrue(got.startswith(line), got)
+                self.assertEqual(got.count("\n"), 1)
+
+    # ---- words
+
+    def test_the_ways_to_name_a_row(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22])
+        record = "results/raw/2027-01-12-new/app-path-android/litert-lm-cpu_short-chat_run1.json"
+        self.assertIn("matrices/first.cells", self.line("Next", "Tiny-1B-Q8_0", "one", "1024"))
+        for words in (self.CHAT, ("litert-lm", "cpu", "tiny", "1b", "P-1", "short-chat"), ("one", "Tiny-1B.litertlm", "CPU", "short"),
+                      ("Phone One litert-lm-cpu acme/Tiny-1B Tiny-1B.litertlm short-chat",), (record,), (str(self.root / record),)):
+            with self.subTest(words):
+                self.assertIn("21.0 tok/s", self.line("Number", *words))
+
+    def test_a_phone_at_hand_comes_before_the_cloud_phone_of_its_name(self):
+        self.assertIn("set-a.cells", self.line("Next", *self.CHAT))
+        self.assertIn("lab.cells", self.line("Next", *self.CHAT, "DDP"))
+
+    def test_a_line_without_a_context_size_is_the_newest_runs(self):
+        for context, day in (("2523", "2027-01-05"), ("2554", "2027-01-12")):
+            self.measured(f"{day}-{context}", day, [50, 51], device="D-1", platform="mac", runtime="mlx-swift", model="acme/Tiny-1B-4bit", file="",
+                          task="long-context-8192-gen256", context=context)
+        words = ("Tiny-1B", "desk", "long-context-8192-gen256")
+        self.assertIn("matrices/long-desk.cells", self.line("Next", *words, "ctx2554"))
+        self.assertIn("no schedule runs this row", self.line("Next", *words, "ctx2523"))
+
+    def test_words_that_fit_no_row(self):
+        self.measured("2027-01-12-new", "2027-01-12", [20, 21], model="acme/Large-4B", file="Large-4B.litertlm", device="P-9")
+        for words, said in (
+                (("Tiny-1C", "one"), 'No name here has "Tiny-1C" in it. The nearest names: Tiny-1B'),
+                (("Tiny-1B", "Phone", "Onne"), 'No name here has "Onne" in it. The nearest names: Phone One'),
+                (("Tiny-1B", "one", "llama"), 'No name here has "llama" in it. The nearest names: llama.cpp'),
+                (("Tiny-1B", "one", "mlx-swift"), "There is no row of mlx-swift for Tiny-1B one. For Tiny-1B one there is: litert-lm-cpu, litert-lm-gpu, llama.cpp"),
+                (("Base-1B", "desk"), "There is no row of desk for Base-1B. For Base-1B there is: Phone One"),
+                (("Tiny-4B", "one"), 'No name here has "Tiny-4B" in it. The nearest names: Tiny-1B'),     # 4B is in another model's name
+                (("results/raw/x/y.json",), "results/summary/device-runs.csv holds no record results/raw/x/y.json. After a run of your own: "
+                                            "python3 scripts/build_summary.py"),
+                (("Zzzzzzzzzz", "one"), 'No name here has "Zzzzzzzzzz" in it. `cut'),
+                (("--", "-"), "Say at least a model and a device")):
+            with self.subTest(words):
+                code, text = self.ask(*words)
+                self.assertEqual(code, 2)
+                self.assertTrue(text.startswith(said), text)
+
+    def test_more_rows_than_can_be_told(self):
+        for i in range(20):
+            self.measured(f"2027-01-12-{i}", "2027-01-12", [20, 21], task=f"native-benchmark-{i + 1}x9")
+        code, text = self.ask("Tiny-1B", "one", "litert-lm-cpu")
+        self.assertEqual(code, 0)              # the two that the schedule runs are told, the others named
+        self.assertEqual(len(re.findall("^  Next ", text, re.M)), 2)
+        self.assertIn("20 more rows of these words, which no schedule runs:", text)
+        self.assertIn("  ... and 8 more", text)
+        code, text = self.ask("Tiny-1B")
+        self.assertEqual(code, 2)
+        self.assertRegex(text, r"^\d+ rows fit\. Add a word, or name one")
+        name = re.search(r"\./bench where '(.*)'", text).group(1)
+        self.assertEqual(self.ask(name)[0], 0)
+        self.assertEqual(len(re.findall("^  Next ", self.ask("Tiny-1B", "one", "litert-lm-cpu", "--all")[1], re.M)), 22)
+
+
+class ThisRepository(unittest.TestCase):
+    """The schedule, the lists and the summary as they are here."""
+
+    def test_every_row_of_the_schedule_is_found_by_its_name(self):
+        lists = where.Lists(str(ROOT))
+        rows = where.load(str(ROOT), lists)
+        live = [r for r in rows if r.lists]
+        self.assertGreater(len(live), 200)
+        names = {}
+        for r in rows:
+            names.setdefault(r.name.lower(), []).append(r)
+        self.assertEqual({r.name.lower() for r in live if len(names[r.name.lower()]) > 1}, set())
+        for row in live[::25]:
+            self.assertEqual(where.find([row.name], rows, lists.keys), ([row], ""))
+        page = where.Page(rows, lists)
+        for row in live:
+            text = where.describe(row, page, datetime.date.today(), lists)
+            for label in ("Number", "Page", "Next", "Now"):
+                self.assertIn(f"\n  {label} ", text)
+
+    def test_the_line_of_each_command_is_a_valid_list(self):
+        lists = where.Lists(str(ROOT))
+        for row in [r for r in where.load(str(ROOT), lists) if r.lists and not where.left_out(r.lists[0][0], r.lists[0][3])][::10]:
+            taken = re.match(r"sed -n (\d+)p (\S+) > ", where.now_line(row, lists))
+            text = (ROOT / taken.group(2)).read_text(encoding="utf-8").splitlines()[int(taken.group(1)) - 1]
+            platform, runtime, model_id, task, opts = validate_cells.parse_line(text.split("#")[0])
+            self.assertEqual((platform, where.arm_of(platform, runtime, opts), model_id, task), (row.platform, row.arm, row.model_id, row.task))
+
+    def test_it_is_quick_and_asks_no_network(self):
+        code = ("import socket, sys, time\n"
+                "def no(*a, **k): raise SystemExit('network')\n"
+                "socket.socket.connect = socket.create_connection = no\n"
+                "opened = []\n"
+                "sys.addaudithook(lambda event, args: opened.append(1) if event == 'open' and 'results/raw' in str(args[0]) else None)\n"
+                f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\nimport where_row as where\n"
+                "rc = where.main(['Qwen3-0.6B', 'Pixel 8a', 'litert-lm-cpu'])\n"
+                "print('files', len(opened), 'seconds', time.process_time())\nsys.exit(rc)\n")
+        run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        files, seconds = re.search(r"files (\d+) seconds ([\d.]+)\n$", run.stdout).groups()
+        self.assertLess(int(files), 1000)       # it reads the records of its row, never all of them
+        self.assertLess(float(seconds), 60)     # of the processor: it did not hang
+
+    def test_the_command_of_bench(self):
+        run = subprocess.run([sys.executable, str(ROOT / "bench"), "where", "Qwen3-0.6B", "no-such-phone"], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn('No name here has "no-such-phone" in it.', run.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

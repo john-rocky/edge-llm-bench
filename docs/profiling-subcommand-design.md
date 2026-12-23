@@ -66,6 +66,29 @@ sentence on speed comes only from the launches without a profiler, and only wher
 (`render_leaderboard.py`, `methodology/fairness-rules.md` same-state-rule). One launch a side never does; `--controls 2` (a
 phone's CPU) or `--controls 3` (its GPU) runs more of them in turns.
 
+## The row behind a number: `./bench where`
+
+```
+./bench where Qwen3-0.6B "Pixel 8a" litert-lm-cpu
+```
+
+It answers from this checkout alone, in under two seconds: no network, no phone, nothing is measured. The words name the model,
+the device, the runtime, CPU or GPU, the task or the file, in any order; a record file works too. For each row that fits:
+
+| line | what it says |
+|---|---|
+| Number | the speed as the page shows it, from how many runs, the day and the version, or why there is none |
+| Records | the first record file behind it, and how many lie beside it. `Others`: in how many other sessions the row was measured |
+| Page | section, table, line and column on the page that `./bench page` writes |
+| Next | when the schedule measures the row again, with the list and the line that hold it (`ops/dashboard-v1/schedule.json`, `matrices/*.cells`). A row that no schedule runs says so: a person starts it |
+| Now | the command that measures this one row |
+| Why slow | the `./bench profile` line for the same row |
+
+The numbers come from `results/summary/device-runs.csv`; after a run of your own, `python3 scripts/build_summary.py` brings it up to
+date. A row that a list names and nobody has measured yet is found as well. Words that fit no row are answered with the nearest names.
+`Next` is the plan: a night that is lost moves a row back. What each night did stands in `./bench night-report`, on the computer
+that measures.
+
 ## What runs
 
 Per side on Android: one launch to warm the caches (LiteRT-LM), the row's own command, the same under a sampling profiler, and

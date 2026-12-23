@@ -18,6 +18,8 @@
                   # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
   ./bench memory  <record | row>            # one stored run's memory over time: load, prompt and reply apart
                   # (docs/memory-of-one-run.md)
+  ./bench where <model> <device> [runtime]  # of one row: its records, its place on the page, when it is measured next, and
+                  # the command that measures it now (docs/profiling-subcommand-design.md)
   ./bench compare --list
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
                   # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
@@ -470,6 +472,10 @@ def main():
     sub.add_parser("memory", help="one stored run's memory over time: is it the load, the prompt or the reply")
     if forwarded[:1] == ["memory"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "memory_over_time.py"), *forwarded[1:]])
+
+    sub.add_parser("where", help="of one row: its records, its place on the page, when it is measured next, how to measure it now")
+    if forwarded[:1] == ["where"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "where_row.py"), *forwarded[1:]])
 
     sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
     if forwarded[:1] == ["compare"]:
