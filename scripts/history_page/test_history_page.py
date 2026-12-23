@@ -16,9 +16,11 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -4272,6 +4274,64 @@ class HistoryPage(unittest.TestCase):
         os.environ.pop("CI")
         self.assertIn("LiteRT-LM", self.run_command("digest", "--print")[1])
 
+    def test_the_runs_of_a_comparison_are_told_by_its_own_report(self):
+        name = self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13368", 20, 100)])
+        self.note(name, "compare.json", "{}")
+        count = len(glob.glob(os.path.join(self.results.path, "raw", name, "app-path-android", "*.json")))
+        for command in ("page", "digest"):
+            code, said = self.run_command(command)
+            self.assertEqual((code, sum(x.startswith("bench: ") for x in said.splitlines())), (2, 1), said)
+            self.assertIn(f"{self.results.path} holds {count} records of ./bench compare. What they say: `./bench compare --report {self.results.path}`.", said)
+        self.assertFalse(os.path.exists(os.path.join(self.results.path, "page")))
+        self.results.path, whole = os.path.join(self.results.path, "raw", name), self.results.path      # the comparison's folder itself
+        self.assertEqual(self.run_command("page")[0], 2)
+        self.results.path = os.path.join(whole, "my copy")      # somebody can take the printed line as it is
+        shutil.copytree(os.path.join(whole, "raw", name), self.results.path)
+        self.assertIn(f"`./bench compare --report '{self.results.path}'`", self.run_command("page")[1])
+        shutil.rmtree(self.results.path)
+        self.results.path = whole
+        self.results.session("2026-12-24", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
+        code, said = self.run_command("page")
+        self.assertEqual((code, "1 folder of ./bench compare left out" in said), (0, True), said)
+
+    def test_a_stray_file_beside_a_comparison_is_no_run(self):
+        raw = os.path.join(self.results.path, "raw")
+        folder = os.path.join(raw, "2026-12-23-compare-x-mac")
+        os.makedirs(folder)
+        self.note(folder, "compare.json", "{}")
+        self.note(raw, "notes.txt", "mine")
+        for name in ("page", "digest"):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(history.main([name, "--results", self.results.path]), 2)
+            self.assertIn("is from ./bench compare and holds no record", err.getvalue())
+        self.note(raw, "runs.jsonl", "")        # a file of this kind can hold runs of a list
+        self.assertEqual(records.only_comparisons(self.results.path), [])
+
+    def test_the_first_line_counts_the_cases_with_an_order(self):
+        for day, theirs, count in ((16, 40, "1 of 1 case"), (23, 100, "0 of 1 case")):
+            self.results.session(f"2026-12-{day}", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13368", theirs, theirs * 10)], run=f"{day:04d}")
+            for subject in ((), self.subject):
+                said = io.StringIO()
+                with contextlib.redirect_stdout(said), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(history.main(["page", *subject, "--results", self.results.path]), 0)
+
+    def test_a_long_command_says_how_far_it_is(self):
+        out = io.StringIO()
+        with unittest.mock.patch.multiple(history.Progress, FIRST=0.01, NEXT=0.01), contextlib.redirect_stderr(out):
+            with history.Progress() as say:
+                say("read 1 of 2 folders")
+                while out.getvalue().count("read 1 of 2") < 2:
+                    time.sleep(0.01)
+                say("writing the page")
+                while "writing" not in out.getvalue():
+                    time.sleep(0.01)
+        self.assertRegex(out.getvalue(), r"^bench: (begun|read 1 of 2 folders) \(0 s\)\n")
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
+        told = []
+        records.read(self.results.path, told.append)
+        self.assertIn("of 1 of 1 folders", told[-2])
+
     def test_a_clone_without_the_records_names_the_line_that_brings_them(self):
         def git(*args, cwd):
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True)
@@ -4296,6 +4356,13 @@ class HistoryPage(unittest.TestCase):
             for name in ("page", "digest"):
                 code, said = command(name)
                 self.assertEqual((code, f"`{line}` first" in said, len(said.splitlines())), (2, True, 1), said)
+            # the same after a ./bench compare in it, whose records are then the only ones
+            own = os.path.join(small, "results", "raw", "2026-12-23-compare-x-mac")
+            os.makedirs(own)
+            self.note(own, "compare.json", "{}")
+            code, said = command("page")
+            self.assertEqual((code, line in said, "is from ./bench compare and holds no record" in said), (2, True, True), said)
+            shutil.rmtree(os.path.join(small, "results", "raw"))
         # somebody's own folder without records is no matter of the clone
         os.makedirs(os.path.join(full, "mine"))
         code, said = command("page", "--results", os.path.join(full, "mine"))

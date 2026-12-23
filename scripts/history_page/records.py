@@ -46,11 +46,27 @@ class Folder:
         self.note = " ".join(_lines(os.path.join(self.results, "page-note.txt")))
 
 
-def read(results):
-    """-> Folder. A record that cannot be read or used is listed in .broken or .unusable and never stops the rest."""
+def only_comparisons(results):
+    """The folders that ./bench compare wrote, where a results folder holds nothing else or is one of them; [] where it holds more."""
+    raw = os.path.join(results, "raw")
+    names = [name for name in sorted(os.listdir(raw)) if not name.startswith(".") and (name.endswith(".jsonl") or os.path.isdir(os.path.join(raw, name)))
+             ] if os.path.isdir(raw) else []
+    folders = [results] if is_comparison(results) else [os.path.join(raw, name) for name in names]
+    return folders if all(map(is_comparison, folders)) else []
+
+
+def is_comparison(folder):
+    return os.path.isfile(os.path.join(folder, "compare.json"))
+
+
+def read(results, say=lambda words: None):
+    """-> Folder. A record that cannot be read or used is listed in .broken or .unusable and never stops the rest. say: is told how
+    far it is."""
     folder = Folder(results)
     if not os.path.isdir(folder.raw):
         return folder
+    waiting = {name for name in os.listdir(folder.raw) if os.path.isdir(os.path.join(folder.raw, name))}
+    every = len(waiting)
     admitted = load_admission(raw_dirs=[folder.raw])
     for path in sorted(glob.glob(os.path.join(folder.raw, "*", "SESSION.json"))):
         name = os.path.basename(os.path.dirname(path))
@@ -65,6 +81,8 @@ def read(results):
     for path, record, key in build_summary.iter_device_records(raw_dirs=[folder.raw], with_source_key=True,
                                                                exclude_comparisons=True):
         seen.add(path)
+        waiting.discard(path[len(folder.raw) + 1:].split(os.sep, 1)[0])
+        say(f"read {len(seen):,} files of records, of {every - len(waiting):,} of {every:,} folders")
         try:
             row = build_summary.device_row(path, record, screens, raw_dirs=[folder.raw])
             if row is None:
@@ -92,6 +110,7 @@ def read(results):
             folder.rows.append(row)
     build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
     build_summary.cpu_library.fill(folder.rows)
+    say("looking for files that cannot be read")
     folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
     for name in sorted(set(os.listdir(folder.raw))):
         if os.path.isdir(os.path.join(folder.raw, name)):
