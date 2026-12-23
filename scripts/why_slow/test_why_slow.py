@@ -421,7 +421,7 @@ class WithoutTheRecords(unittest.TestCase):
 
     def test_and_a_clone_that_cannot_get_it_says_how(self):
         shutil.rmtree(os.path.join(self.tmp, "results"))
-        with self.assertRaisesRegex(rows_mod.CannotProfile, r"git sparse-checkout add '/results/raw/2026-12-01-x-android/' fetches its folder"):
+        with self.assertRaisesRegex(rows_mod.CannotProfile, r"run `git sparse-checkout add '/results/raw/2026-12-01-x-android/'` first"):
             rows_mod.read_record(self.rows[0])
 
 
@@ -830,6 +830,32 @@ class Launches(unittest.TestCase):
                     self.assertFalse(os.path.exists(out))
             finally:
                 why.shutil.which = which
+
+    def test_a_clone_without_the_summary_says_how_to_get_it(self):
+        import why
+        with tempfile.TemporaryDirectory() as tmp:
+            def git(*argv):
+                subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.com", *argv], check=True, capture_output=True)
+            summary = os.path.join(tmp, "results", "summary", "device-runs.csv")
+            os.makedirs(os.path.dirname(summary))
+            for path in (summary, os.path.join(tmp, "README.md")):
+                pathlib.Path(path).write_text("source,decode_tps\n", encoding="utf-8")
+            for argv in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"], ["sparse-checkout", "set", "--no-cone", "/*", "!/results/"]):
+                git(*argv)
+            root, runs = rows_mod.ROOT, rows_mod.RUNS
+            rows_mod.ROOT, rows_mod.RUNS = tmp, summary
+            try:
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    self.assertEqual(why.main(["Pixel 8a", "litert-lm-cpu"]), 2)
+                self.assertEqual(said.getvalue(), "error: this clone leaves out results/summary/device-runs.csv: "
+                                                  "run `git sparse-checkout add '/results/summary/'` first\n")
+                subprocess.run(said.getvalue().split("`")[1], shell=True, cwd=tmp, check=True)
+                self.assertEqual(rows_mod.load(), [])
+                with self.assertRaisesRegex(rows_mod.CannotProfile, "there is no .*none.csv; python3 scripts/build_summary.py writes it"):
+                    rows_mod.load(os.path.join(tmp, "none.csv"))
+            finally:
+                rows_mod.ROOT, rows_mod.RUNS = root, runs
 
     def test_a_record_this_clone_does_not_have_says_how_to_get_it(self):
         with self.assertRaises(rows_mod.CannotProfile) as caught:

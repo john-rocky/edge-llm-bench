@@ -16,7 +16,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import DEVICE_DISPLAY, logical_model  # noqa: E402
+from bench_common import DEVICE_DISPLAY, get_records, left_out_here, logical_model  # noqa: E402
 
 RUNS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 CONFIG = ("platform", "device", "runtime", "model_id", "model_file", "task", "context_tokens")
@@ -70,9 +70,13 @@ def _config(row):
     return tuple(row[k] for k in CONFIG)
 
 
-def load(path=RUNS):
-    with open(path, newline="", encoding="utf-8") as fh:
-        return [r for r in csv.DictReader(fh) if r["decode_tps"]]
+def load(path=None):
+    path = path or RUNS
+    try:
+        with open(path, newline="", encoding="utf-8") as fh:
+            return [r for r in csv.DictReader(fh) if r["decode_tps"]]
+    except FileNotFoundError:
+        raise CannotProfile(left_out_here(path, root=ROOT) or f"there is no {path}; python3 scripts/build_summary.py writes it") from None
 
 
 def _group(rows):
@@ -164,8 +168,8 @@ def read_record(row):
             text = subprocess.run(["git", "-C", ROOT, "show", f"HEAD:{source}"], stdin=subprocess.DEVNULL, capture_output=True, check=True,
                                   timeout=120).stdout.decode("utf-8")
         except (OSError, subprocess.SubprocessError):
-            raise CannotProfile(f"the row's record is not in this clone, and git did not get it: {source}. "
-                                f"git sparse-checkout add '/{'/'.join(source.split('/')[:3])}/' fetches its folder") from None
+            raise CannotProfile(f"the row's record is not in this clone, and git did not get it: {source}: "
+                                + get_records([source])) from None
     if not source.endswith(".jsonl"):
         return json.loads(text)
     records = [json.loads(line) for line in text.split("\n") if line.strip()]

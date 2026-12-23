@@ -208,11 +208,12 @@ BANDWIDTH_JSON = _os.path.join(_ROOT, "devices", "memory-bandwidth.json")
 ARTIFACT_BYTES_JSON = _os.path.join(_ROOT, "models", "artifact-bytes.json")
 
 
-def left_out_records(root):
-    """The committed files of results/raw that this clone keeps off the disk (the README's small clone is a sparse
-    checkout without them), as repo paths. Empty in a full clone and outside git."""
+def left_out_records(root, *under):
+    """The committed files of results/raw, or of the folders and files `under`, that this clone keeps off the disk, as repo
+    paths. The README's small clone is a sparse checkout without results/raw, that of docs/cloud-week.md one without
+    results. Empty in a full clone and outside git."""
     try:
-        listed = _subprocess.run(["git", "-C", str(root), "ls-files", "-t", "-z", "--", "results/raw"],
+        listed = _subprocess.run(["git", "-C", str(root), "--literal-pathspecs", "ls-files", "-t", "-z", "--", *(under or ("results/raw",))],
                                  stdout=_subprocess.PIPE, stderr=_subprocess.DEVNULL)
     except OSError:
         return set()
@@ -226,11 +227,23 @@ GET_ALL_RECORDS = "run `git sparse-checkout disable` first (it downloads every r
 
 
 def get_records(paths):
-    """What a command that needs only these records says there: their folders by name, or all when they are many."""
-    folders = sorted({"/".join(str(p).split("/")[:3]) for p in paths})
-    if not folders or len(folders) > 3 or any(f.count("/") < 2 for f in folders):
+    """What a command that needs only these records says there: their folders by name, or all when they are many. A file
+    beside results/raw, as results/summary/device-runs.csv, comes with its folder."""
+    parts = [str(p).split("/") for p in paths]
+    folders = sorted({tuple(p[:3] if p[:2] == ["results", "raw"] else p[:2]) for p in parts})
+    if not folders or len(folders) > 3 or any(len(f) < 2 or f == ("results", "raw") for f in folders):
         return GET_ALL_RECORDS
-    return "run `git sparse-checkout add " + " ".join(f"'/{f}/'" for f in folders) + "` first"
+    return "run `git sparse-checkout add " + " ".join(f"'/{'/'.join(f)}/'" for f in folders) + "` first"
+
+
+def left_out_here(*paths, root=_ROOT):
+    """Why files or folders of this repository are not on the disk, when it is that this clone leaves them out: their names
+    and the command that gets them. None when that is not the reason."""
+    absent = {_os.path.relpath(_os.path.abspath(p), root).replace(_os.sep, "/") for p in paths if not _os.path.exists(p)}
+    absent = sorted(x for x in absent if x.split("/")[0] != "..")
+    left = left_out_records(root, *absent) if absent else ()
+    absent = [x for x in absent if any(r == x or r.startswith(x + "/") for r in left)]
+    return f"this clone leaves out {' and '.join(absent)}: {get_records(absent)}" if absent else None
 
 
 def _load_json(path):

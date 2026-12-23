@@ -10,6 +10,8 @@ import email.message
 import fcntl
 import hashlib
 import http.client
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -27,6 +29,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
+import bench_common
 import bench_setup
 import build_summary
 import compare
@@ -1104,6 +1107,48 @@ class SmallCloneTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "git sparse-checkout disable"):
             self.summary(self.small)
         self.assertEqual(path.read_bytes(), before)
+
+    def clone_without_results(self):
+        """The clone of docs/cloud-week.md."""
+        self.git("sparse-checkout", "set", "--no-cone", "/*", "!/results/", cwd=self.small)
+        self.assertFalse((self.small / "results").exists())
+
+    def test_the_line_gets_what_is_missing(self):
+        summary, record = "results/summary/device-runs.csv", "results/raw/2099-01-01-a-mac/app-path/one.json"
+        self.assertIsNone(bench_common.left_out_here(self.small / summary, root=str(self.small)))
+        self.clone_without_results()
+        for path, folder in ((summary, "results/summary"), (record, "results/raw/2099-01-01-a-mac"), (os.path.dirname(record), None)):
+            said = bench_common.left_out_here(self.small / path, root=str(self.small))
+            if folder is None:      # the folder came with the record in it
+                self.assertIsNone(said)
+                continue
+            self.assertEqual(said, f"this clone leaves out {path}: run `git sparse-checkout add '/{folder}/'` first")
+            subprocess.run(said.split("`")[1], shell=True, cwd=self.small, check=True)
+            self.assertTrue((self.small / path).exists())
+        self.assertFalse((self.small / "results/raw/2099-01-03-c-mac").exists())
+        both = bench_common.left_out_here(self.small / "results/raw/2099-01-03-c-mac", self.small / "results/none.csv", self.full / summary, root=str(self.small))
+        self.assertEqual(both.count(" and "), 0, both)
+        for path, root in ((self.small / "results/none.csv", self.small), (self.full / "none", self.full), (self.full / "none", self.small), (self.full.parent, self.small)):
+            self.assertIsNone(bench_common.left_out_here(path, root=str(root)))
+        self.assertIn("git sparse-checkout disable", bench_common.get_records(["results"]))
+
+    def test_a_clone_without_results_builds_its_summary(self):
+        self.clone_without_results()
+        self.record(self.small, "2099-01-02-b-mac", "two", 2)
+        self.assertEqual([speed for _, speed in self.summary(self.small)[1]], ["1", "2", "3"])
+
+    def test_regress_takes_a_campaign_that_is_left_out(self):
+        """The comparison reads the summary, which keeps the rows of the campaign."""
+        loader = importlib.machinery.SourceFileLoader("bench_command", str(REPO / "bench"))
+        bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_command", loader))
+        loader.exec_module(bench)
+        with patch.object(bench, "ROOT", str(self.small)), patch.dict(os.environ):
+            os.environ.pop("BENCH_RAW_ROOT", None)
+            self.assertEqual(bench.baseline_misses("campaign:01-03-c"), "")
+            self.assertIn("no directory", bench.baseline_misses("campaign:2098"))
+            self.assertIn("no directory", bench.baseline_misses("campaign:three"))   # the name of a file, not of a campaign
+            os.environ["BENCH_RAW_ROOT"] = str(self.small)
+            self.assertIn("no directory", bench.baseline_misses("campaign:01-03-c"))
 
     def test_the_dashboard_asks_for_the_records(self):
         err = io.StringIO()

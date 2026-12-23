@@ -45,7 +45,7 @@ from types import SimpleNamespace
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows, left_out_records  # noqa: E402
+from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
 from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
 from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
@@ -2206,12 +2206,10 @@ def parser():
 
 
 def in_this_clone(*paths):
-    """Stops with the command that gets them when a path given is one that a clone without the raw records leaves out."""
-    absent = {p: os.path.relpath(os.path.abspath(p), ROOT) for p in paths if not os.path.exists(p)}
-    left = left_out_records(ROOT) if absent else ()
-    absent = {p: x for p, x in absent.items() if any(r == x or r.startswith(x + os.sep) for r in left)}
-    if absent:
-        raise CannotCompare(f"this clone leaves out {' and '.join(absent)}: {get_records(absent.values())}")
+    """Stops with the command that gets them when a path is one that this clone leaves out."""
+    why = left_out_here(*paths, root=ROOT)
+    if why:
+        raise CannotCompare(why)
 
 
 def run(argv):

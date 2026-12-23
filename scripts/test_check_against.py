@@ -1603,6 +1603,29 @@ class SmallClone(Case):
         self.assertIn("git sparse-checkout disable", get_records([f"results/raw/{i}/x.json" for i in range(4)]))
         self.assertIn("git sparse-checkout disable", get_records(["results/raw"]))
 
+    def test_the_clone_without_results(self):
+        """docs/cloud-week.md: the summary is missing too. The printed command brings it, and the comparison comes."""
+        def git(*args, cwd=None):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+        row = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["decode_tps"] and r["cold_run"] == "True")
+        full, small = os.path.join(self.dir, "full"), os.path.join(self.dir, "small")
+        self.table("full/results/summary/device-runs.csv", [row])
+        self.file("full/README.md", "x")
+        theirs = self.table("t.csv", [dict(row, source="results/raw/mine/a.json", campaign="mine", timestamp="2026-12-21T00:00:00Z")])
+        git("init", "-q", cwd=full)
+        git("add", ".", cwd=full)
+        git("commit", "-q", "-m", "x", cwd=full)
+        git("clone", "-q", "--sparse", full, small)
+        git("sparse-checkout", "set", "--no-cone", "/*", "!/results/", cwd=small)
+        with mock.patch.object(ca, "ROOT", small), mock.patch.object(ca, "OURS", os.path.join(small, "results", "summary", "device-runs.csv")):
+            code, text, _ = self.bench(theirs)
+            self.assertEqual((code, text.strip()), (2, "could not compare: this clone leaves out results/summary/device-runs.csv: "
+                                                       "run `git sparse-checkout add '/results/summary/'` first"))
+            subprocess.run(text.split("`")[1], shell=True, cwd=small, check=True)
+            code, text, rows = self.bench(theirs)
+        self.assertIn("decode", {r["number"] for r in rows}, text)
+        self.assertNotIn("could not compare", text)
+
     def test_a_row_without_its_record(self):
         row = dict(next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["decode_tps"] and r["cold_run"] == "True"),
                    source=self.RUN, campaign="2026-12-23-none-android")
@@ -1617,14 +1640,14 @@ class SmallClone(Case):
                     self.assertEqual("`git sparse-checkout add '/results/raw/2026-12-23-none-android/'`" in text, want, text)
 
     def test_a_folder_that_is_not_there(self):
-        with mock.patch.object(ca, "left_out_records", lambda root: {self.RUN}):
+        with mock.patch("bench_common.left_out_records", lambda root, *under: {self.RUN}):
             code, text, _ = self.bench(os.path.join(ROOT, "results/raw/2026-12-23-none-android"))
             self.assertEqual((code, "`git sparse-checkout add '/results/raw/2026-12-23-none-android/'` first" in text), (2, True), text)
             code, text, _ = self.bench(os.path.join(ROOT, os.path.dirname(self.RUN)), "--ours", os.path.join(ROOT, "results/raw/2026-12-22-gone-android"))
             self.assertEqual((code, text.count("2026-12-22-gone")), (2, 0), text)   # a name that is in no record is no left out folder
             code, text, _ = self.bench(os.path.join(ROOT, "results/raw/2026-12-24-none-android"))
             self.assertEqual((code, "sparse" in text), (2, False), text)
-        with mock.patch.object(ca, "left_out_records", lambda root: {self.RUN, self.RUN.replace("12-23", "12-20")}):
+        with mock.patch("bench_common.left_out_records", lambda root, *under: {self.RUN, self.RUN.replace("12-23", "12-20")}):
             code, text, _ = self.bench(*(x for day in ("23", "20") for x in ([] if day == "23" else ["--ours"]) + [
                 os.path.join(ROOT, f"results/raw/2026-12-{day}-none-android")]))
             self.assertIn("`git sparse-checkout add '/results/raw/2026-12-20-none-android/' '/results/raw/2026-12-23-none-android/'` first", text)

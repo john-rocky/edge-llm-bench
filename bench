@@ -280,6 +280,11 @@ def baseline_misses(selector):
         return f"--baseline {selector}: want campaign:<part of a directory name under results/raw> or engine:<version>"
     raw = os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw")
     if kind == "campaign" and not glob.glob(os.path.join(raw, f"*{glob.escape(value)}*")):
+        from bench_common import left_out_records
+
+        # a small clone keeps the records off the disk; the comparison reads their rows in the summary
+        if not os.environ.get("BENCH_RAW_ROOT") and any(value in path.split("/")[2] for path in left_out_records(ROOT)):
+            return ""
         return f"--baseline {selector}: no directory under {raw} has that in its name"
     return ""
 
