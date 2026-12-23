@@ -201,6 +201,11 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 ## Known on this version
 
 - On an Android phone a row counts as one with a number as soon as one of its runs printed a speed. If no run of it counts, for example because the replies have fewer tokens than asked for, the last line still says "complete", the exit code is 0 and `tell` gets no text. The page and `digest.txt` name the row; the page says why.
-- On an iPhone the long row of llama.cpp or MLX can stay without a number when the row before it is the short chat of the same runtime: the phone then ran the short chat a second time. In the first week on a real iPhone this happened in three of the five such places. The page names the row and the last line its job, with a reason that is wrong: "the app ended before its first run was over".
+- On an iPhone the long row of llama.cpp or MLX can stay without a number when the row before it is the short chat of the same runtime: the phone then ran the short chat a second time. In the first week on a real iPhone this happened in three of the five such places. The page names the row and the last line its job, both with the reason: "the phone ran the row before it a second time instead".
 - On an iPhone, with 1,024 tokens in and 256 out, the page names no faster runtime between LiteRT-LM and another one: in the published app LiteRT-LM loads the model anew before every run, and the others do not.
-- On real phones this command has measured one model at a time on a cloud Galaxy S26, and the five models of the week on a cloud iPhone 16 Pro: 92 minutes, a number for 29 of 32 rows. The week on all three phones, the Pixel 9, a new release beside the old one and the job on GitHub have run against a stand-in for Google's services only.
+- Not every part of this has run on real phones yet:
+  - Has run: one model at a time on a cloud Galaxy S26.
+  - Has run: the five models of the week on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
+  - Has run once: the job on GitHub, in a repository of its own, started with the **Run workflow** button and signed in [without a key](cloud-week-sign-in.md). It measured Qwen3.5 0.8B on a cloud Galaxy S26: 9 phone minutes, a number for all 4 rows; `--dry-run` prints what a run will cost you. A second start after it said "nothing due" and cost nothing.
+  - Has not run yet: that job started by its schedule, or with an iPhone.
+  - Has run only against a stand-in for Google's services: the week on all three phones, the Pixel 9, and a new release beside the old one.
