@@ -8420,6 +8420,20 @@ def owed_cases(tmp, dj):
     ok(noted == [["results/raw/2099-01-01-dashboard-v1-mac-x"]] and kept == {"mac": (2, []), "lab": (2, [])},
        f"owed post: a Mac's sitting and a lab unit's whose post gave up behind another one are posted by the next firing, once "
        f"({noted}; {kept})")
+    # --- a sitting of one command is posted once: what is owed is taken up beside it, not it again
+    nb = bench("main")
+    path, posts = os.path.join(nb.base, "schedule.json"), []
+    Path(path).write_text(json.dumps(nb.schedule))
+    with nb.on(night, post_sitting=lambda code, dirs, dry, extra=(): posts.append(len(dirs)) or (len(posts) == 1 and commits(nb, dirs)),
+               morning_check_missed=lambda: None, hold_acquire=lambda schedule, dev, line=None: nb.join(schedule, dev, None, 0, "")), \
+            mock.patch.object(sys, "argv", ["dashboard_job.py", "nb", "--once", "--no-retake", "--schedule", path]):
+        code = dj.main()
+        held = ".post.lock.nb" in dj._LOCKS
+    for name in (".post.lock.nb", ".job.lock.nb"):
+        dj._unlock(name)
+    ok(code == dj.EXIT_OK and posts == [3] and held,
+       f"owed post: a sitting by hand is posted once, and no other firing takes its note while it runs ({code}; {posts}; {held})")
+
     # --- the shared firing goes on after a sitting that was cut (to the next phone, or once more): its whole part is posted
     cut, now = {}, {"DEVICE": (dj.EXIT_DEVICE, "device"), "ABORTED": (dj.EXIT_ABORTED, "aborted")}
     for name, how in now.items():

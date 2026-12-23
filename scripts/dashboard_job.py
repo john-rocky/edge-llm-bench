@@ -4538,6 +4538,8 @@ def owe_post(key, args, code, dirs):
     """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
     if NO_POST or args.dry_run or not dirs:
         return
+    if f".post.lock.{key}" not in _LOCKS:
+        _try_lock(f".post.lock.{key}")      # no other firing takes them up while this process lives (take_owed)
     _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= set(dirs)]
                 + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in sitting_posts(args, code, dirs)])
 
@@ -4562,14 +4564,15 @@ def owing_phones(schedule, key, own=None):
     return [k for k in schedule["devices"] if k == key or (own is not None and not own.get(k, {}).get("loaded"))]
 
 
-def take_owed(key, dev, args):
+def take_owed(key, dev, args, sitting=()):
     """What earlier firings of this device still owe goes to this firing's own work after it (after_phone). None while the
-    firing that owes it is still at it: that one keeps .post.lock.<key> until its process ends, however it ends."""
+    firing that owes it is still at it: that one keeps .post.lock.<key> until its process ends, however it ends.
+    `sitting`: the campaign dirs this command measured itself; leave_post posts them."""
     name = f".post.lock.{key}"
     if args.dry_run or NO_POST or (name not in _LOCKS and _try_lock(name) is not None):
         return
     for owed in owed_posts(key):
-        if owed["tries"] < POST_TRIES:
+        if owed["tries"] < POST_TRIES and not set(owed["dirs"]) <= set(sitting):
             log(f"the post of {' '.join(owed['dirs'])} had not ended: it follows, try {owed['tries'] + 1} of {POST_TRIES}")
             _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
                            functools.partial(post_noted, key, owed["dirs"], owed["extra"])))
@@ -7422,7 +7425,7 @@ def main():
     # after the ledger line and outside the hold (attempt() released it): the sitting's
     # campaign dirs to the post step; nothing it does changes `code` or the line above
     for k in owing_phones(schedule, key, own if auto and args.only is None else None):
-        take_owed(k, schedule["devices"][k], args)
+        take_owed(k, schedule["devices"][k], args, sitting)
     leave_post(key, dev, args, code, sitting)
     after_phone()
     if auto and not args.no_ddp and args.only is None:
