@@ -9,10 +9,12 @@ import subprocess
 import sys
 
 from bench_common import atomic_write
+import program_names
 
 
-def busy_others(exclude_pids=()):
-    """Return other processes at >= 20% CPU, excluding the given process trees."""
+def busy_others(exclude_pids=(), log=None):
+    """Return other processes at >= 20% CPU, excluding the given process trees, each as "<name>:<percent>%" with a name
+    a record may hold (program_names.py; the exact ones go to `log`, else to the file program_names.log_beside named)."""
     output = subprocess.run(["ps", "-Ao", "pcpu=,pid=,ppid=,comm="],
                             capture_output=True, text=True, errors="replace", check=True, timeout=10,
                             env=dict(os.environ, LC_ALL="C")).stdout
@@ -31,9 +33,8 @@ def busy_others(exclude_pids=()):
         if not children:
             break
         excluded.update(children)
-    return [f"{os.path.basename(command)}:{pc:.0f}%"
-            for pc, pid, _, command in sorted(processes, reverse=True)
-            if pc >= 20.0 and pid not in excluded]
+    return program_names.shares([(os.path.basename(command), pc) for pc, pid, _, command in sorted(processes, reverse=True)
+                                 if pc >= 20.0 and pid not in excluded], log)
 
 
 def annotate_records(output, busy, offset=0):
@@ -72,6 +73,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     snapshot = commands.add_parser("snapshot")
     snapshot.add_argument("exclude_pids", type=int, nargs="*")
+    snapshot.add_argument("--log", help=f"where the exact names go ({program_names.LOCAL_LOG} of the run's folder)")
     merge = commands.add_parser("merge")
     merge.add_argument("output", type=Path)
     merge.add_argument("busy", type=json.loads)
@@ -79,7 +81,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "snapshot":
-            print(json.dumps(busy_others(args.exclude_pids)))
+            print(json.dumps(busy_others(args.exclude_pids, args.log)))
         else:
             annotate_records(args.output, args.busy, args.offset)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:

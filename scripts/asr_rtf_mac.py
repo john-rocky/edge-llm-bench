@@ -47,6 +47,8 @@ import time
 import uuid
 import wave
 
+import program_names
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HARNESS_STAMP = "asr-rtf-v1-2026-09-19"
 
@@ -115,8 +117,8 @@ def host_snapshot():
         except ValueError:
             continue
         if pc >= 20.0 and pid != me:
-            others.append(f"{os.path.basename(parts[2])}:{pc:.0f}%")
-    return {"load": load, "thermal": thermal, "cpuSpeedLimit": limit, "others": others}
+            others.append((os.path.basename(parts[2]), pc))
+    return {"load": load, "thermal": thermal, "cpuSpeedLimit": limit, "others": program_names.shares(others)}
 
 
 def device_info():
@@ -358,6 +360,7 @@ def main():
     ap.add_argument("--pause", type=float, default=5.0, help="seconds between runs")
     ap.add_argument("--timeout", type=float, default=1800.0)
     args = ap.parse_args()
+    program_names.log_beside(os.path.dirname(os.path.abspath(args.output)))
 
     if args.task not in TASK_SETS:
         sys.exit(f"unknown asr task {args.task!r}; known: {sorted(TASK_SETS)}")

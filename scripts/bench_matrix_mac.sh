@@ -303,7 +303,7 @@ run_ys_cell(){
       fi
       if [ -n "$offset" ]; then
         # The runner and its descendants include the launch wrappers and engine tree.
-        busy=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$") || busy=""
+        busy=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$" --log "$OUT/other-programs.local.txt") || busy=""
       fi ;;
   esac
   ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
@@ -629,7 +629,9 @@ guard(){
   pat="$pat|$py"'(-m executorch\.extension\.llm\.export|[^ ]*export_gemma4\.py|[^ ]*scripts/executorch/(export_|run_gemma4_export))'
   while found="$(running "$pat")"; [ -n "$found" ]; do
     if [ "$t" -ge "${GUARD_WAIT:-180}" ]; then
-      echo "refusing to start: heavy pipeline running (unified-memory contention): ${found:0:600}" >&2; exit 1
+      # the command line stays out of the message: the output of a run is kept with its records
+      echo "refusing to start: heavy pipeline running (unified-memory contention): a Core AI or ExecuTorch build, export or"\
+        "benchmark (\`ps -Awwo pid=,command=\` shows it)" >&2; exit 1
     fi
     local nap=$(( ${GUARD_WAIT:-180} - t )); [ "$nap" -le 10 ] || nap=10
     sleep "$nap"; t=$((t + nap))
@@ -1079,7 +1081,9 @@ cmd_run(){
       log "ROUND $round/$rounds ($(date +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"
       # Host-idleness audit trail (the ynnpack A/B logged the same): load and
       # the top CPU consumers at every round start, next to the records.
-      { echo "== round $round $(date '+%F %T')"; uptime; ps -Ao pcpu,pid,comm -r | head -5; } >> "$OUT/host_load.log"
+      { echo "== round $round $(date '+%F %T')"; uptime
+        ps -Ao pcpu,pid,comm -r | head -5 | python3 "$REPO/scripts/program_names.py" ps --log "$OUT/other-programs.local.txt"
+      } >> "$OUT/host_load.log"
     fi
     for ((k = 0; k < n; k++)); do
       if [ "$rounds" -gt 1 ] && [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ]; then

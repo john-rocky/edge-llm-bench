@@ -36,6 +36,7 @@ import time
 import uuid
 
 from mac_host_busy import busy_others
+import program_names
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "android" / "bench"))
@@ -281,6 +282,7 @@ def main():
         ap.error("runs and timeout must be positive, pause nonnegative")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
+    program_names.log_beside(args.campaign_dir)
     runner_dir = args.runner_dir or runner_directory(args.backend)
     try:
         inputs = parsers.executorch_inputs(str(args.model_dir), args.file, args.task, args.recipe, str(REPO))

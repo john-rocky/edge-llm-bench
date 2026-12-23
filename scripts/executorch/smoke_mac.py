@@ -45,6 +45,8 @@ import time
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "android/bench"))
 from parsers import text_integrity  # noqa: E402
+sys.path.insert(0, str(REPO / "scripts"))
+import program_names  # noqa: E402
 
 TIME_KEYS = {"maximum resident set size": "maxRSSBytes", "peak memory footprint": "peakFootprintBytes",
              "involuntary context switches": "involuntaryCtxSwitches",
@@ -84,8 +86,8 @@ def busy_others():
         except (ValueError, IndexError):
             continue
         if pc >= 20.0 and pid != os.getpid():
-            out.append(f"{os.path.basename(parts[2])}:{pc:.0f}%")
-    return out
+            out.append((os.path.basename(parts[2]), pc))
+    return program_names.shares(out)
 
 
 def parse_time(stderr):
@@ -237,6 +239,7 @@ def main():
     ap.add_argument("--quiet-lock", default=os.path.expanduser("~/code/coreai/_GPU_LOCK"))
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    program_names.log_beside(args.out_dir)
     budgets = dict(line.split() for line in (REPO / "prompts/text/budgets.tsv").read_text().splitlines()
                    if line.strip() and not line.startswith("#"))
     manifest = {"llamaMain": str(args.llama_main), "llamaMainSha256": sha256(args.llama_main),

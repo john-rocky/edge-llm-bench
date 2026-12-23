@@ -40,6 +40,9 @@ Pods/
 # Per-instance results — keep raw/ structure but ignore device-private dumps unless contributed via PR
 results/raw/local-*
 
+# The exact names of other programs beside a run (scripts/program_names.py): on this computer only
+other-programs.local.txt
+
 # ./bench cloud-week: your settings name your project and bucket, the results hold speeds
 cloud-week.json
 cloud-week-results/

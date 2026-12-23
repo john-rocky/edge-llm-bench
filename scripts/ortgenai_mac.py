@@ -107,6 +107,7 @@ import traceback
 import uuid
 
 import ortgenai_recipe
+import program_names
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "android" / "bench"))
@@ -283,11 +284,11 @@ def host_snapshot(engine_pid=None):
         except (ValueError, IndexError):
             continue
         if pc >= 20.0 and pid not in (os.getpid(), engine_pid):
-            others.append(f"{os.path.basename(parts[2])}:{pc:.0f}%")
+            others.append((os.path.basename(parts[2]), pc))
     return {"device": device_info(),
             "snapshot": {"thermal": thermal, "lowPowerMode": low_power, "loadAverage": loads[0],
                          "loadAverages": list(loads), "loadSource": "os.getloadavg",
-                         "others": others, "quietWindow": quiet_window(),
+                         "others": program_names.shares(others), "quietWindow": quiet_window(),
                          "sampledAt": dt.datetime.now(dt.timezone.utc).isoformat()},
             "source": "sysctl / sw_vers / NSProcessInfo / ps, read by the harness"}
 
@@ -1026,6 +1027,7 @@ def main():
         ap.error("--output <cell.jsonl> is required")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
+    program_names.log_beside(args.campaign_dir)
     args.logs = args.campaign_dir / "ortgenai-logs"
     args.logs.mkdir(parents=True, exist_ok=True)
     args.model_files = ortgenai_recipe.folder_files(str(args.model_dir))

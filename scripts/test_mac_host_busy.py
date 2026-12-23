@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 from mac_host_busy import annotate_records, busy_others, main
+import program_names
 
 
 class SnapshotTests(unittest.TestCase):
@@ -31,7 +32,41 @@ class SnapshotTests(unittest.TestCase):
 """
         with patch("mac_host_busy.os.getpid", return_value=106), \
              patch("mac_host_busy.subprocess.run", return_value=subprocess.CompletedProcess([], 0, ps)):
-            self.assertEqual(busy_others([101, 104]), ["Other App:120%", "edge:20%"])
+            self.assertEqual(busy_others([101, 104]), ["another app:120%", "another app:20%"])
+
+    def test_the_system_and_the_engines_keep_their_names(self):
+        ps = "90.0 1 0 /usr/libexec/mds_stores\n60.0 2 0 /x/llama-server\n50.0 3 0 (backupd)\n40.0 4 0 /x/Example App\n"
+        with tempfile.TemporaryDirectory() as folder, \
+             patch("mac_host_busy.os.getpid", return_value=99), \
+             patch("mac_host_busy.subprocess.run", return_value=subprocess.CompletedProcess([], 0, ps)):
+            log = Path(folder) / program_names.LOCAL_LOG
+            self.assertEqual(busy_others(log=log), ["mds_stores:90%", "llama-server:60%", "(backupd):50%", "another app:40%"])
+            self.assertIn("Example App (40.0)", log.read_text())
+        for name in ("bash", "(grep)", "NVDisplay.Container", "WindowServer", "kernel_task", "mdworker_shared", "com.apple.Example", "MsMpEng", "TiWorker", "kworker/0:1"):
+            self.assertTrue(program_names.known(name), name)
+        for name in ("Python", "node", "git", "Example App", "msedge", "Safari"):
+            self.assertFalse(program_names.known(name), name)
+
+    def test_a_log_that_cannot_be_written_stops_nothing(self):
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(program_names.hide([("Example App", 30.0)], Path("/no/such/folder/log")), [("another app", 30.0)])
+        self.assertIn("not written", said.getvalue())
+
+    def test_the_busiest_programs_of_a_round(self):
+        out = program_names.ps_lines(" %CPU   PID COMM\n 90.0    12 /Applications/Example App\n  5.0     1 /sbin/launchd\n")
+        self.assertEqual(out, " %CPU   PID COMM\n 90.0     12 another app\n  5.0      1 launchd\n")
+
+    def test_the_lists_of_a_windows_run(self):
+        text = ('{\r\n  "before": {"cpuBusyPercent": 3.1, "topProcesses": ["ExampleSync 0.5", "Memory Compression 0.2",\r\n'
+                '    "Some Tool 0.1"]},\r\n  "after": {"topProcesses": "ExampleSync 1.25"}, "none": {"topProcesses": []}\r\n}')
+        with tempfile.TemporaryDirectory() as folder:
+            path, log = Path(folder) / "row_run1.json", Path(folder) / "exact.txt"
+            path.write_bytes(text.encode())
+            self.assertEqual(program_names.clean_windows_logs(folder, log), 1)
+            self.assertEqual(path.read_bytes().decode(), text.replace('"ExampleSync 0.5"', '"another app 0.5"')
+                             .replace('"Some Tool 0.1"', '"another app 0.1"').replace('"ExampleSync 1.25"', '"another app 1.25"'))
+            self.assertIn("Some Tool (0.1)", log.read_text())
+            self.assertEqual(program_names.clean_windows_logs(folder, log), 0)
 
     def test_idle_reading_is_empty_list(self):
         with patch("mac_host_busy.subprocess.run", return_value=subprocess.CompletedProcess([], 0, "19.9 1 0 idle\n")):

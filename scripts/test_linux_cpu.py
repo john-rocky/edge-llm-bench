@@ -141,17 +141,17 @@ class LinuxTest(unittest.TestCase):
         said = [line for line in printed if compare_screen.WAITING.match(line)]
         self.assertEqual(waited, 201)
         self.assertEqual(len(said), 4)
-        self.assertRegex(said[0], r"machine: its load is 20\.0, 23\.0 of its 24 processor threads are busy \(cc1plus 22\.4, bash "
+        self.assertRegex(said[0], r"machine: its load is 20\.0, 23\.0 of its 24 processor threads are busy \(another app 22\.4, bash "
                                   r"0\.6\)\. Quiet is a load of 2 and 0\.8 busy threads at most\. It waits until \d\d:\d\d at most\.$")
         for line, load, minute in zip(said[1:3], (26, 32), (1, 2)):
             self.assertRegex(line, rf"its load is {load}\.0, .* Waited {minute} of 60 minutes; it gives up at \d\d:\d\d\.$")
         self.assertRegex(said[3], r"machine: its load is 3\.5, it is still falling, and no program uses much of the processor now\. "
                                   r"Quiet is .* Waited 3 of 60 minutes; ")
         _, printed, _ = self.gate([(9, 3), (9, 0.1)], first=False)
-        self.assertRegex(printed[1], r"machine: 3\.0 of its 24 .* busy \(cc1plus 2\.4, bash 0\.6\)\. Quiet is 0\.8 busy threads at most\. It ")
+        self.assertRegex(printed[1], r"machine: 3\.0 of its 24 .* busy \(another app 2\.4, bash 0\.6\)\. Quiet is 0\.8 busy threads at most\. It ")
 
     def test_gate_gives_up_on_a_busy_host(self):
-        with self.assertRaisesRegex(ValueError, r"^the machine stayed busy for 1 minute: its load is 9\.0, .*\(cc1plus 8\.4, "):
+        with self.assertRaisesRegex(ValueError, r"^the machine stayed busy for 1 minute: its load is 9\.0, .*\(another app 8\.4, "):
             self.gate([(9, 9)] * 10, max_wait=60)
 
     def test_now_measures_a_busy_host_and_its_record_says_so(self):

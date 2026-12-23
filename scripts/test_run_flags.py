@@ -28,6 +28,7 @@ import build_summary  # noqa: E402
 import compare  # noqa: E402
 import dashboard_job  # noqa: E402
 import longctx_ab_report  # noqa: E402
+import program_names  # noqa: E402
 import regression_watch  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
@@ -315,6 +316,20 @@ class Table(unittest.TestCase):
 
 
 class Pool(unittest.TestCase):
+    def test_the_names_a_record_holds_change_no_number(self):
+        named = [("Example App", 80.0), ("mds_stores", 45.0), ("Some Tool", 30.0)]
+        held = program_names.shares(named)
+        self.assertEqual(held, ["another app:80%", "mds_stores:45%", "another app:30%"])
+        top = ["ExampleSync 0.5", "MsMpEng 0.2"]
+        kept = json.loads(program_names.windows_json(json.dumps({"topProcesses": top})))["topProcesses"]
+        self.assertEqual(kept, ["another app 0.5", "MsMpEng 0.2"])
+
+        def rows(names, processes):
+            host = {"cpuBusyPercent": 6.0, "topProcesses": processes}
+            return rows_of([record(0, 20.0, busyOthers=names, hostBefore=host, hostAfter=host), record(1, 22.0, busyOthers=names)])
+
+        self.assertEqual(rows(held, kept), rows([f"{n}:{p:.0f}%" for n, p in named], top))
+
     """The summary and render_leaderboard.arm_row."""
 
     def test_a_run_that_ended_badly_is_in_no_number(self):

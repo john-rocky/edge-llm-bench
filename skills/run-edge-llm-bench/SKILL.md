@@ -297,7 +297,9 @@ read the flags in the first line before the spread.
   reading (`hostBefore.gpu`, `gpuAfter`, each of `gpuSamples`) is one raw `nvidia-smi` read (name, driver, P-state,
   temperature, graphics and memory clocks, power, utilization, memory used) that the harness does not check, and no
   step of this skill reads them: graphics clocks no GPU runs at appear there (up to 41767 MHz in the committed
-  2026-11-05 host logs). `topProcesses` is a list of up to five `<process> <CPU seconds>` strings, the
+  2026-11-05 host logs). `topProcesses` is a list of up to five `<process> <CPU seconds>` strings (in
+  the records `another app` stands in place of a program that is neither the system's nor an engine of the
+  bench, `scripts/program_names.py`), the
   processes that used 0.05 s or more of CPU in one second; the 2026-11-05 records, written before the 2026-11-06
   fix, hold a bare string where one did and `{}` where none did. A process that started within that second counts
   from zero; the records written before that change (all of 2026-11-05 and the 2026-11-06 sittings up to

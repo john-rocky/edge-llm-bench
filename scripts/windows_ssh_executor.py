@@ -68,6 +68,7 @@ import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import hide_windows_account  # noqa: E402
+import program_names  # noqa: E402
 import run_windows_matrix as rwm  # noqa: E402
 
 HARNESS = "scripts/windows_ssh_executor.py"
@@ -132,13 +133,15 @@ def scp_down(remote: str, local: pathlib.Path, runner=subprocess.run) -> None:
     runner(["scp", "-q", "-r", *LINK, source, str(local)], check=True, timeout=1800)
 
 
-def bring_logs(logs_remote: str, logs_local: pathlib.Path) -> None:
+def bring_logs(logs_remote: str, logs_local: pathlib.Path, names_log: pathlib.Path | None = None) -> None:
     """The host's log folder -> logs_local, with the account name in its paths replaced by USER on the way: the copy
-    lands in a temporary folder first, so results/raw never holds the name (scripts/hide_windows_account.py)."""
+    lands in a temporary folder first, so results/raw never holds the name (scripts/hide_windows_account.py). The same
+    copy loses the names of other programs in topProcesses (scripts/program_names.py); names_log gets the exact ones."""
     with tempfile.TemporaryDirectory(prefix="winlogs-") as tmp:
         scp_down(logs_remote, pathlib.Path(tmp))
         got = pathlib.Path(tmp) / logs_local.name
         changed, paths, left = hide_windows_account.clean_folder(got)
+        program_names.clean_windows_logs(got, names_log)
         shutil.copytree(got, logs_local)
     print(f"== the account name in {paths} path(s) of {changed} log file(s) is USER here")
     for path, n in left:
@@ -593,7 +596,7 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
         for old in logs_local.iterdir():
             old.unlink()
         logs_local.rmdir()
-    bring_logs(logs_remote, logs_local)
+    bring_logs(logs_remote, logs_local, campaign_dir / program_names.LOCAL_LOG)
     clean, total = rwm.write_records(plan, campaign_dir, invocation, litert_label=args.litert_label, pins=pins,
                                      litert_pins=litert_pins, extra_catalog=args.extra_catalog, harness=HARNESS,
                                      litert_dir=env("BENCH_WINDOWS_LITERT_DIR", "litert"))

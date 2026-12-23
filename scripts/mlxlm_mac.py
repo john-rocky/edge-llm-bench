@@ -48,6 +48,7 @@ import time
 import uuid
 
 import measured_files
+import program_names
 
 REPO = Path(__file__).resolve().parents[1]
 STAMP = "mlx-lm-mac-v1-2026-12-23"
@@ -486,6 +487,7 @@ def main(argv=None):
         ap.error("runs must be positive, pause nonnegative")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
+    program_names.log_beside(args.campaign_dir)
     try:
         versions, libraries = check_environment(entry)
         folder, weights = model_folder(args.model_id, args.file, args.revision)

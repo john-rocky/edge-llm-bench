@@ -58,6 +58,7 @@ import uuid
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
+import program_names  # noqa: E402
 from asr_rtf_mac import normalize, wer_counts, host_snapshot, device_info, sh, sha256  # noqa: E402
 
 HARNESS_STAMP = "tts-rtf-v1-2026-09-24"
@@ -277,6 +278,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--threads", type=int, default=8, help="the sample's --threads default")
     args = ap.parse_args()
+    program_names.log_beside(os.path.dirname(os.path.abspath(args.output)))
 
     if args.task not in TASK_SETS:
         sys.exit(f"unknown tts task {args.task!r}; known: {sorted(TASK_SETS)}")

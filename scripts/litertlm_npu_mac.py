@@ -20,6 +20,7 @@ import traceback
 import uuid
 
 import measured_files
+import program_names
 from asr_rtf_mac import device_info, host_snapshot, sha256
 from cell_gate import degenerate
 from gen_task_prompts import PROMPTS, VERSIONS
@@ -324,6 +325,7 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--check", action="store_true", help="check staging and package versions before cooldown")
     args = ap.parse_args(argv)
+    program_names.log_beside(Path(args.output).parent)
     if args.runs < 1 or not math.isfinite(args.pause) or args.pause < 0:
         ap.error("runs must be positive and pause nonnegative")
     path = model_path()

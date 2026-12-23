@@ -57,6 +57,7 @@ import mac_program
 import model_bits
 import model_list
 import no_winner
+import program_names
 import render_leaderboard
 import run_mac_matrix as matrix
 import stored_reply
@@ -496,7 +497,8 @@ def busy_cores(during):
 def busy_words(load, busy, programs, cores, first):
     """What keeps the machine from being quiet, now, and what quiet is."""
     most = cores * OTHERS_PERCENT / 100
-    names = ", ".join(f"{name} {used:.1f}" for name, used in programs if used >= 0.1)
+    # compare.log, beside the records, keeps what is printed here: the names are those a record may hold
+    names = ", ".join(f"{name} {used:.1f}" for name, used in program_names.mask([p for p in programs if p[1] >= 0.1]))
     quiet = f"a load of {cores * LOAD_PER_CORE:g} and {most:.1f} busy threads" if first else f"{most:.1f} busy threads"
     now = (f"{busy:.1f} of its {os.cpu_count()} processor threads are busy" + (f" ({names})" if names else "") if busy > most else
            "it is still falling, and no program uses much of the processor now")
@@ -516,16 +518,19 @@ def gate(max_wait, now=False, cores=USUAL_THREADS, first=True):
         waited, (what, limits) = time.monotonic() - begun, busy_words(load, busy, programs, cores, first)
         if quiet or now:
             if not quiet:
+                program_names.hide([p for p in programs if p[1] >= 0.1])      # the exact names, beside the run
                 print(f"busy machine, measured at once: {what}. {limits}", flush=True)
             elif told is not None:
                 print("quiet machine again: measuring", flush=True)
             return dict(loadAverage=load, busyCoresBeforeLaunch=round(busy, 3), quietHost=quiet,
                         launchTime=datetime.datetime.now(datetime.timezone.utc).isoformat())
         if waited >= max_wait:
+            program_names.hide([p for p in programs if p[1] >= 0.1])
             raise ValueError(f"the machine stayed busy for {compare_screen.minutes(max_wait)}: {what}. {limits}")
         if told is None or waited - told >= SAY_EVERY:
             until = (f"It waits until {ends:%H:%M} at most" if told is None else
                      f"Waited {waited / 60:.0f} of {compare_screen.minutes(max_wait)}; it gives up at {ends:%H:%M}")
+            program_names.hide([p for p in programs if p[1] >= 0.1])
             print(f"waiting for a quiet machine: {what}. {limits} {until}.", flush=True)
             told = waited
         seconds = LOOK_EVERY
@@ -951,6 +956,7 @@ def run(args):
     manifest = json.loads((directory / "compare.json").read_text())
     if manifest.get("platform") != PLATFORM:
         raise ValueError(f"{directory}: not a {PLATFORM} comparison")
+    program_names.log_beside(directory)
     files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     rows = read_cells(args.cells)
     cells = [(rt, mid, task) for _, rt, mid, task, _ in rows]

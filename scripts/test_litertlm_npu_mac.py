@@ -155,7 +155,7 @@ class NpuTests(unittest.TestCase):
         scripts = self.root / "scripts"
         (scripts / "lib").mkdir(parents=True)
         for name in ("bench_matrix_mac.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                     "asr_rtf_mac.py", "gen_task_prompts.py", "measured_files.py", "import_native_benchmark.py"):
+                     "asr_rtf_mac.py", "gen_task_prompts.py", "measured_files.py", "import_native_benchmark.py", "program_names.py"):
             shutil.copy(ROOT / "scripts" / name, scripts / name)
         (self.root / "android/bench").mkdir(parents=True)
         shutil.copy(ROOT / "android/bench/parsers.py", self.root / "android/bench/parsers.py")
