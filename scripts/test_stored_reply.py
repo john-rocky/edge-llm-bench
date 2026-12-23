@@ -318,8 +318,7 @@ class Rule(unittest.TestCase):
             return stored_reply.flags("/none/r.json", record(
                 task=task, metrics={"generatedTokenCount": made, "promptTokenCount": 20}, decodedText=GOOD, parameters=parameters))
         self.assertEqual([over(n, maxTokens=128) for n in (492, 129, 128)], [["reply-over-492-of-128"], [], []])
-        # only the budget the record names: many phone runs of older LiteRT-LM name none
-        self.assertEqual(over(492), [])
+        self.assertEqual(over(492), ["reply-over-492-of-128"])      # the task's budget: older Android records name none
         self.assertEqual(over(4576, "endurance-chat-2m", maxTokens=256), [])      # there it is the budget of each turn
 
 
@@ -678,7 +677,7 @@ class StoredRecords(unittest.TestCase):
               "reply-not-checked": 8,
               "reply-not-kept-whole": 920,
               "reply-off-task": 6,
-              "reply-over": 2,
+              "reply-over": 299,
               "reply-repeats-itself": 11,
               "reply-stopped": 51,
               "reply-without-its-prompt": 11}

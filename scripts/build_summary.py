@@ -1197,7 +1197,7 @@ def main(argv=None):
             "`reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says\n"
             "so beside its number, and no order is\n"
             "read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode\n"
-            "speed, and for that of `reply-over-492-of-128`, a reply past the `maxTokens` of its record. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
+            "speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
             "keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most\n"
             "often), so nobody can check it.\n\n"
             "`bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on\n"

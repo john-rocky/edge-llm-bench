@@ -174,22 +174,28 @@ def off_task(reply, whole=True):
     return latin(reply) and not text_integrity(reply)["taskTerms"] and bool(whole or RE_REFUSES.match(RE_TAG.sub(" ", reply)))
 
 
-def stopped(rec):
-    """(generated tokens, token budget) of a run whose reply ended before its budget, else None. One token less is the
-    whole budget: ExecuTorch and ONNX Runtime do not count the token the prompt gives. The budget is the record's own, else
-    the task's; a record without a token count (llama-cli prints none) says nothing."""
+def counted(rec):
+    """(generated tokens, token budget) of a run. The budget is the record's own, else the task's; a record without a token
+    count (llama-cli prints none) says nothing: None."""
     made = (rec.get("metrics") or {}).get("generatedTokenCount")
     budget = ((rec.get("parameters") or {}).get("maxTokens") or (rec.get("conditions") or {}).get("outputTokenBudget")
               or task_budgets().get(rec.get("task")))
-    return (made, budget) if made and budget and made < budget - 1 else None
+    return (made, budget) if made and budget else None
+
+
+def stopped(rec):
+    """counted() of a run whose reply ended before its budget, else None. One token less is the whole budget: ExecuTorch and
+    ONNX Runtime do not count the token the prompt gives."""
+    found = counted(rec)
+    return found if found and found[0] < found[1] - 1 else None
 
 
 def over(rec):
-    """(generated tokens, token budget) of a run whose reply went past the budget its record names, else None. LiteRT-LM in the
-    Mac and iPhone app could write on past it until the engine itself got the budget (2026-11-09), and its counters then describe
-    the longer reply. One token more is the whole budget, as one less is (stopped)."""
-    made, budget = (rec.get("metrics") or {}).get("generatedTokenCount"), (rec.get("parameters") or {}).get("maxTokens")
-    return (made, budget) if made and budget and made > budget + 1 else None
+    """counted() of a run whose reply went past its budget, else None. LiteRT-LM could write on past it: in the Mac and iPhone app
+    until the engine itself got the budget (2026-11-09), in its Android program up to v0.19.0. Its counters then describe the
+    longer reply. One token more is the whole budget, as one less is (stopped)."""
+    found = counted(rec)
+    return found if found and found[0] > found[1] + 1 else None
 
 
 def cut_sample(sample):

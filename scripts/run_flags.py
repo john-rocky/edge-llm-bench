@@ -126,7 +126,7 @@ TABLE = [
     (r"reply-stopped-\d+-of-\d+", TELLS, NONE,
      "the reply ended before its token budget: the speed stands with these words beside it (stopped_words), in no order"),
     (r"reply-over-\d+-of-\d+", TELLS, NONE,
-     "the reply went past the token budget its record names: the speed stands with these words beside it (stopped_words), in no order"),
+     "the reply went past its token budget: the speed stands with these words beside it (stopped_words), in no order"),
 ]
 # the token counts the task's name asks for, which the Apple runners record and do not compare
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
