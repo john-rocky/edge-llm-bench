@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Compare upstream engine releases against this repo's pins and print the drift
 table plus the exact next command (`./bench release-watch`). WATCHED is the list: every runtime with a row in the lists, the
-places where its next release appears, and how its pinned version is read.
+places where its next release appears, and how its pinned version is read. A place that methodology/fastest-forms.tsv names
+besides (the model files on the Hub, a library without a pin of ours) is compared by its day with the day the row was checked.
 
   ./bench release-watch --json FILE    # the newest versions as a file, for `./bench version-trigger ... --upstream FILE`
 
-Uses `gh` for the GitHub API, signed in (`gh auth login`), and `curl` for PyPI and Maven. Read-only: bumping a
+Uses `gh` for the GitHub API, signed in (`gh auth login`), and `curl` for PyPI, Maven and the Hub. Read-only: bumping a
 pin stays a human decision — the flow is documented in docs/OPERATIONS.md. A program that wants the table calls look().
 
 Exit codes: 0 every engine was looked up (a drift is marked in the table); 2 at least one could not be asked, so
@@ -324,12 +325,70 @@ def newest_of(line, arms):
     return Found(line.name, line.runtime, pins, newest, day, is_behind, why, line.action.replace("{pin}", pins[-1] if pins else "?"), news)
 
 
+MODEL_FILES = (".litertlm", ".task", ".tflite", ".gguf", ".pte", ".onnx", ".onnx_data", ".safetensors", ".mlirb")
+
+
+def hub_files(name):
+    """hub:<owner>/<repository>[@<branch>]: its model files -> [(the day of the last commit that changed it, path)]."""
+    repo, _, branch = name.partition("@")
+    url, files = f"https://huggingface.co/api/models/{repo}/tree/{branch or 'main'}?recursive=true&expand=true", []
+    while url:      # fifty files an answer; the head of each names the next one
+        head, _, body = said_by(["curl", "-fsSL", "-D", "-", url], f"hub:{name}").rpartition("\n\n")
+        files += [(f["lastCommit"]["date"][:10], f["path"]) for f in json.loads(body) if f["path"].endswith(MODEL_FILES)]
+        more = re.search(r'(?im)^link: *<([^>]+)>; *rel="next"', head)
+        url = more[1] if more else None
+    if not files:
+        raise NotRead(f"hub:{name} has no model file")
+    return files
+
+
+def since_checked(place, runtime, checked):
+    """A place of the table without a line in WATCHED -> Found: did anything come out after the day (a date) its rows were checked?"""
+    newest, day, why, news = None, None, None, []
+    try:
+        if place.startswith("hub:"):
+            files = hub_files(place[len("hub:"):])
+            newest = day = max(files)[0]
+            news = [f"{path} {at}" for at, path in sorted(files, reverse=True) if at > checked.isoformat()]
+        else:
+            newest, day = newest_at(place)
+            if not day:
+                raise NotRead(f"{place} does not say when {newest} came out")
+    except NotRead as e:
+        newest, why = None, str(e)
+    except SHAPE as e:
+        why = f"an answer of another shape than expected ({type(e).__name__}: {e})"
+    return Found(place, runtime, [f"checked {checked}"], newest, day, newest is not None and day > checked.isoformat(), why,
+                 "is it a faster form? Then write the day into checked_on of every row of methodology/fastest-forms.tsv that names it", news)
+
+
+def places_of_table():
+    """{place: (runtime, the oldest day on which a row that names it was checked)} for what WATCHED does not have."""
+    import fastest_forms      # here, since --json has no need of the table
+    rows, out = fastest_forms.table(), {}
+    if not rows:
+        raise NotRead(f"{fastest_forms.TABLE} has no rows")
+    for x in rows:
+        for place in x["watch"]:
+            if not any(place in line.places for line in WATCHED):
+                runtime, day = out.get(place, (x["runtime"], x["checked_on"]))
+                out[place] = runtime, min(day, x["checked_on"])
+    return out
+
+
 def look():
-    """Our pins beside the newest versions: one Found for each line of WATCHED. What is not known costs its own line only."""
+    """Our pins beside the newest versions: one Found for each line of WATCHED, then one for each other place of the table. What is not
+    known costs its own line only."""
     with open(os.path.join(ROOT, "environment.lock.json"), encoding="utf-8") as fh:
         arms = json.load(fh)["arms"]
+    try:
+        places, broken = places_of_table(), []
+    except (ImportError, NotRead, OSError, ValueError) as e:
+        places, broken = {}, [Found("fastest-forms.tsv", "", [], None, None, False, f"the table could not be read: {e}", "", [])]
     with ThreadPoolExecutor(8) as pool:
-        return list(pool.map(lambda line: newest_of(line, arms), WATCHED))
+        lines = pool.map(lambda line: newest_of(line, arms), WATCHED)
+        besides = pool.map(lambda place: since_checked(place, *places[place]), sorted(places))
+        return [*lines, *besides, *broken]
 
 
 def others():
@@ -402,7 +461,10 @@ def main(argv=None):
     rows = look()
     print(f"{'arm':22} {'pinned':18} {'latest':12}  action")
     print("-" * 100)
+    own = {line.name for line in WATCHED}
     for r in rows:
+        if r.name not in own and r.newest and not r.behind:
+            continue        # counted below
         # a place that did not answer is not drift
         mark = "  <-- DRIFT" + (f", the newest is from {r.day}" if r.day else "") if r.behind else ""
         print(f"{r.name:22} {', '.join(r.pins):18} {r.newest or '(unknown)':12}" + mark)
@@ -410,6 +472,8 @@ def main(argv=None):
             print(f"{'':22} next: {r.action}")
             for commit in r.news:
                 print(f"{'':24} {commit}")
+    if quiet := sum(r.name not in own and r.newest is not None and not r.behind for r in rows):
+        print(f"\nNothing new since their rows were checked: {quiet} more places that methodology/fastest-forms.tsv names.")
     unknown = [r for r in rows if not r.newest]
     if unknown:
         print(f"\nCould not look up {', '.join(r.name for r in unknown)}: {unknown[0].why}. Nothing says these pins are current.")
