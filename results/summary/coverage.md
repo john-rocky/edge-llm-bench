@@ -12,7 +12,7 @@ no stored run that counts. "Newest run" is the day of the newest run that counts
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Galaxy S25 Ultra | CPU 4, GPU 5 | – | – | – | – | – | 2026-10-28 |
 | Galaxy S26 | CPU 21, GPU 24, NPU 1 | CPU 8, GPU 12, NPU 5 | – | CPU 3 | CPU 3 | – | 2026-12-23 |
-| Pixel 8a | CPU 14, GPU 16 | CPU 9 | – | CPU 3 | CPU 2 | – | 2026-12-22 |
+| Pixel 8a | CPU 15, GPU 17 | CPU 11 | – | CPU 3 | CPU 2 | – | 2026-12-23 |
 | Pixel 9 | CPU 5, GPU 5 | – | – | – | – | – | 2026-10-23 |
 | Pixel 11 Pro | CPU 14, GPU 15 | CPU 7 | – | – | – | – | 2026-12-23 |
 | iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | 2026-10-16 |

@@ -1,0 +1,131 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1487820 kB
+VmRSS:	 1487820 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3155376 kB
+VmRSS:	 3155376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4515760 kB
+VmRSS:	 4515760 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5303876 kB
+VmRSS:	 5285828 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5423940 kB
+VmRSS:	 5388996 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 5822532 kB
+VmRSS:	 5822532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6118168 kB
+VmRSS:	 6118168 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6129224 kB
+VmRSS:	 6129224 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4608000
+VmHWM:	 6129356 kB
+VmRSS:	 6129356 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6129492 kB
+VmRSS:	 6129492 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 6129756 kB
+VmRSS:	 6129756 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6129888 kB
+VmRSS:	 6129888 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 6129888 kB
+VmRSS:	 6129888 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 6130020 kB
+VmRSS:	 6130020 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 6130288 kB
+VmRSS:	 6130288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6130288 kB
+VmRSS:	 6130288 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6130704 kB
+VmRSS:	 6130704 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6130704 kB
+VmRSS:	 6130704 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6130704 kB
+VmRSS:	 6130704 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 6130984 kB
+VmRSS:	 6130984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3763200
+VmHWM:	 6131112 kB
+VmRSS:	 6131112 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6131248 kB
+VmRSS:	 6131248 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+VmHWM:	 6131508 kB
+VmRSS:	 6131508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 6131508 kB
+VmRSS:	 5347652 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4070400
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+Imagine you have a smart assistant on your phone, like Siri or Google Assistant.
+
+**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a giant computer somewhere else (the "cloud"). That big computer does the thinking, figures out the answer, and then sends the answer *back* to your phone.
+
+**On-Device AI is like having a tiny, smart brain built right inside your phone.**
+
+Here is the simple breakdown:
+
+---
+
+### 🧠 What it Means (The Simple Version)
+
+**On-Device AI means
+
+[ Prompt: 55.2 t/s | Generation: 15.6 t/s ]
+
+
+Exiting...
+EXIT_CODE=0
