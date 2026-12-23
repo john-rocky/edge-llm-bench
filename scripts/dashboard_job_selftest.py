@@ -7964,6 +7964,7 @@ class FakeIPhone:
         self.listing_fails = self.locked = 0
         self.ran, self.rate = [], 0.0       # the short chats of Core AI bundles, and what the next one gives
         self.wireless = False   # reached over Wi-Fi alone: its free space cannot be read
+        self.breaks = {}        # {bundle: the bytes of its largest file that arrive before its next copy breaks off}
         self.screen = "20:31\nPhotos\nSettings\n"     # the text on it; None: no picture of it comes
         self.items = {}         # (runtime, model): Item
 
@@ -8020,10 +8021,15 @@ class FakeIPhone:
             return (0, "") if gone else (1, "not found")
         if what == "to":
             source = arg("--source")
+            left = self.breaks.pop(os.path.basename(source), None)
             for d, _, names in os.walk(source):
                 for n in names:
                     p = os.path.join(d, n)
-                    self.files[arg("--destination") + "/" + os.path.relpath(p, source)] = os.path.getsize(p)
+                    size = os.path.getsize(p)
+                    self.files[arg("--destination") + "/" + os.path.relpath(p, source)] = (
+                        size if left is None or n != "main.mlirb" else min(left, size))
+            if left is not None:
+                return 124, f"no answer in {timeout:.0f} s"
             self.brought.append(arg("--destination"))
             return 0, ""
         if self.locked:
@@ -8324,6 +8330,33 @@ def iphone_evening_cases(tmp, dj):
        and out.get("admitted") is True and [r["cell"] for r in out.get("rows_out") or []] == ["core-ai core-ai/qwen3-4b-gpu short-chat"]
        and msaid[0] == "ok; not started: core-ai core-ai/qwen3-4b-gpu: the model bundle qwen3_4b_gpu is not on the phone",
        f"a bundle nobody has: named in the evening, its row does not start, the part is made and admitted ({said}; {msaid})")
+
+    # a copy that breaks off at its time limit leaves a bundle that looks whole by its names: its row stays out until a later
+    # evening has brought all of it
+    w = IPhoneWeek(tmp, dj, "ipe-cut", free=60)
+    w.done.update({f"results/raw/2099-01-05-dashboard-v1-iphone18pro-{t}-ios": (f, D(2099, 1, 5, 7)) for f, t in w.tags.items()
+                   if t in ("t", "b1", "native")})
+    w.iphone.breaks = {"qwen3_4b_gpu": int(0.7e9)}
+    steps, envs = [], []
+
+    def run(cells, platform, camp, env, *a, **k):
+        envs.append((w.tags.get(cells), "qwen3-4b-gpu" in env.get("BENCH_ROWS_OUT", "")))
+        return w.run(cells, platform, camp, env, *a, **k)
+    main4b = st.BUNDLES + "qwen3_4b_gpu/main.mlirb"
+    for day in (5, 6, 7):
+        code, said = w.an_evening(D(2099, 1, day, 20, 30))
+        size = w.iphone.files.get(main4b)
+        w.a_night(D(2099, 1, day + 1, 5, 30), run_matrix=run)
+        w.done = {c: v for c, v in w.done.items() if "-b2-" not in c}      # every morning makes this part again
+        steps.append((code, said, size, dict(envs).get("b2")))
+        envs.clear()
+    whole = os.path.getsize(os.path.join(w.bundles, "qwen3_4b_gpu", "main.mlirb"))
+    ok(steps[0][0] == dj.EXIT_DEVICE and "qwen3_4b_gpu is not whole on the phone and sending it failed" in steps[0][1][0]
+       and steps[0][2] == int(0.7e9) < whole and steps[0][3] is True,
+       f"a bundle copy that broke off: said that evening, its row stays out the next morning ({steps[0]})")
+    ok(steps[1][0] == dj.EXIT_OK and "qwen3-4b-gpu brought" in steps[1][1][0].replace("qwen3_4b_gpu", "qwen3-4b-gpu")
+       and steps[1][2] == whole and steps[1][3] is False and steps[2][:2] == (dj.EXIT_OK, []) and steps[2][3] is False,
+       f"the next evening sends it again, the row runs, and the evening after finds nothing to do ({steps[1:]}; {whole})")
 
     # the phone does not tell: nothing is decided, nothing kept out
     w = IPhoneWeek(tmp, dj, "ipe-unread", free=60)

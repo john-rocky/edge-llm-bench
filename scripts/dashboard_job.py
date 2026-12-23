@@ -1167,8 +1167,28 @@ def iphone_items(dev, cells_file):
         return []
 
 
-def iphone_storage(dev, env):
-    """The iphone_store.Store of a phone this process holds, or None (and why in the log)."""
+def iphone_notes(key, **changes):
+    """What the evening check leaves on this host for the phone's next firings (logs/dashboard-job/iphone-<key>.json), after
+    `changes`: "copies", {bundle: {file: bytes}} of the bundle copies that began and were not seen whole since."""
+    path = os.path.join(LOG_DIR, f"iphone-{key}.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            notes = json.load(fh)
+    except (OSError, ValueError):
+        notes = {}
+    notes = notes if isinstance(notes, dict) else {}
+    if changes:
+        notes.update(changes)
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(path + ".new", "w", encoding="utf-8") as fh:
+            json.dump(notes, fh, indent=1, sort_keys=True)
+        os.replace(path + ".new", path)
+    return notes
+
+
+def iphone_storage(key, dev, env, dry=False):
+    """The iphone_store.Store of a phone this process holds, or None (and why in the log). A bundle whose copy broke off
+    (iphone_notes) counts as missing until every file of it is there in its size."""
     try:
         with light_step("iPhone file listing", env=env, logger=log):
             files = iphone_store.read_files(dev)
@@ -1177,6 +1197,16 @@ def iphone_storage(dev, env):
     except iphone_store.Unread as e:
         log(f"storage: not read: {e}")
         return None
+    copies = iphone_notes(key).get("copies") or {}
+    cut = {bundle: sizes for bundle, sizes in copies.items() if not store.whole(bundle, sizes)}
+    store.cut = frozenset(cut)
+    if cut:
+        log(f"storage: the copy of {', '.join(sorted(cut))} broke off: not whole on the phone")
+    if cut != copies and not dry:
+        try:
+            iphone_notes(key, copies=cut)
+        except OSError as e:
+            log(f"WARN {e}: the note of a finished copy stays and is looked at again")
     log(f"storage: {len(store.files)} files of the app, {sum(store.files.values()) / 1e9:.1f} GB; free on the phone "
         + (f"{store.free / 1e9:.1f} GB" if store.free is not None else "unknown"))
     return store
@@ -1303,7 +1333,7 @@ def iphone_start(key, dev, plan, anchors, env):
     over, not measured in halves; NotReady when the storage is full whatever runs. A phone that does not tell its files
     keeps nothing out."""
     items = {i.name: i for f in dict.fromkeys([anchors, *plan]) for i in iphone_items(dev, f)}
-    store = iphone_storage(dev, env) if items else None
+    store = iphone_storage(key, dev, env) if items else None
     if store is None:
         return {}
     if store.free is not None and store.free < iphone_store.START_MARGIN:
@@ -1316,7 +1346,8 @@ def iphone_start(key, dev, plan, anchors, env):
         if store.free is not None and store.free < files + iphone_store.START_MARGIN:
             raise FloorShort(f"the phone's storage is short: {store.free / 1e9:.1f} GB free, {files / 1e9:.1f} GB of models "
                              "still to download: a person has to make room")
-    out = {i.name: (f"the model bundle {i.bundle} is not on the phone" if i.bundle else
+    out = {i.name: (f"the model bundle {i.bundle} is not whole on the phone: its copy broke off" if i.bundle in store.cut else
+                    f"the model bundle {i.bundle} is not on the phone" if i.bundle else
                     f"{i.file or i.model} is not on the phone and not on the Hub") for i in missing if not i.repo}
     neural = [i.name for i in items.values() if i.neural and i.name not in out]
     day = full_since(key) if neural else ""
@@ -7335,7 +7366,7 @@ def iphone_evening(schedule, key, dev, args, start, end):
             if box is None and not dry:
                 said = iphone_box(key, dev, env)
                 box = box_words(said) if said else ""
-            store = iphone_storage(dev, env)
+            store = iphone_storage(key, dev, env, dry)
             if store is None:
                 stop = "the phone did not tell its files"
                 break
@@ -7377,6 +7408,9 @@ def iphone_evening(schedule, key, dev, args, start, end):
                     heavy = True
                     log("a measurement runs on this host: the copy waits, the phone goes back meanwhile")
                     continue
+                # noted before the copy begins: however it ends, it counts as whole only once it was seen whole
+                iphone_notes(key, copies={**(iphone_notes(key).get("copies") or {}),
+                                          step.item.bundle: iphone_store.bundle_files(step.what)})
                 with host_stage("Core AI bundle copy", int(step.gb * 1e9), env=env, logger=log):
                     failed = iphone_store.send_bundle(dev, step.item, step.what, min(room, 1800))
                 tried[step.item.name] = failed or "the phone does not hold every file of it"

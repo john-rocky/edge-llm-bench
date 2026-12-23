@@ -1982,7 +1982,10 @@ the week that is still to make.
 2. *Core AI bundles*, of this part and then of the later ones. They are copied from the
    folder that `ops/local-paths.json` names as `coreai_bundles`. A copy waits for this
    host's timing run with the phone given back. A bundle that is on the phone with
-   other sizes is left alone.
+   other sizes is left alone, unless its own copy broke off: a copy is noted on this
+   host before it begins (`logs/dashboard-job/iphone-<key>.json`), and until every file
+   was seen on the phone in its size the bundle counts as missing. The next evening
+   sends it again, and its row stays out until then.
 3. *Models from the Hub*, of this part. The app downloads them, with one short run of
    16 tokens each.
 

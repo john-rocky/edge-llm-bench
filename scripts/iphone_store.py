@@ -82,9 +82,11 @@ class Drop:
 
 @dataclasses.dataclass
 class Store:
-    """The app's container as read: {path from its root: bytes}, and the phone's free bytes (None: not read)."""
+    """The app's container as read: {path from its root: bytes}, the phone's free bytes (None: not read), and the bundles
+    whose copy to the phone began and is not whole: they do not count as there."""
     files: dict
     free: int | None = None
+    cut: frozenset = frozenset()
 
     def under(self, folder):
         return {p: n for p, n in self.files.items() if p.startswith(folder)}
@@ -92,13 +94,17 @@ class Store:
     def size(self, folder):
         return sum(self.under(folder).values())
 
+    def whole(self, bundle, files):
+        """Whether a bundle holds `files` ({path in it: bytes}), each in its size."""
+        return all(self.files.get(f"{BUNDLES}{bundle}/{p}") == n for p, n in files.items())
+
     def caches(self, item):
         return self.under(TMP + item.cached + "_") if item.cached else {}
 
     def has(self, item):
         """Whether the row's model is there: a file of its name (or, in a listing that names no links, one of its size)."""
         if item.bundle:
-            return BUNDLES + item.bundle + "/metadata.json" in self.files
+            return item.bundle not in self.cut and BUNDLES + item.bundle + "/metadata.json" in self.files
         if item.staged and any(p.endswith("/" + item.file) if item.file else p.endswith(".safetensors")
                                for p in self.under(item.staged)):
             return True

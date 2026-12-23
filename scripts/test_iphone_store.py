@@ -49,6 +49,14 @@ class Holds(unittest.TestCase):
         self.assertTrue(Store({f"{B.staged}b.gguf": B.size}).has(B))
         self.assertFalse(Store({f"{st.BUNDLES}q_gpu/main.mlirb": GB}).has(CORE))
 
+    def test_a_bundle_whose_copy_broke_off_is_not_there(self):
+        s = store(A, CORE)
+        self.assertTrue(s.whole("q_gpu", {"metadata.json": 600, "main.mlirb": GB}))
+        for files in ({"metadata.json": 600, "main.mlirb": 3 * GB}, {"metadata.json": 600, "tokenizer/t.json": 3}):
+            self.assertFalse(s.whole("q_gpu", files))
+        s.cut = frozenset(["q_gpu"])
+        self.assertEqual((st.lacks(s, [A, CORE]), st.to_come(s, [A, CORE])), ([CORE], (CORE.size, CORE.size)))
+
     def test_another_file_of_the_same_repo_is_not_the_model(self):
         other = hub("o/b", "other.gguf", 7 * GB, "llama.cpp")
         self.assertFalse(store(other).has(B))
