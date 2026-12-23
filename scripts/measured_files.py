@@ -246,6 +246,8 @@ def missing_volume(path):
 def size_of(path):
     """The bytes behind a path, None when it leads to no file."""
     try:
+        if os.path.realpath(path).endswith(".incomplete"):
+            return None
         return os.path.getsize(path) if os.path.isfile(path) else None
     except OSError:
         return None

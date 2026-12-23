@@ -32,6 +32,11 @@ def sha(data):
 class Cache(unittest.TestCase):
     """A Hub cache in a temp folder, and a record beside it."""
 
+    def enterContext(self, manager):
+        value = manager.__enter__()
+        self.addCleanup(manager.__exit__, None, None, None)
+        return value
+
     def setUp(self):
         self.top = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory(prefix="measured-files-"))))
         self.hub = self.top / "hub"
@@ -82,6 +87,11 @@ class Cache(unittest.TestCase):
 
 
 class Lookup(Cache):
+    def test_unfinished_blob_is_never_a_hit(self):
+        self.measure(OLD)
+        self.put(R1, OLD, blob=self.repo() / "blobs" / (sha(OLD) + ".incomplete"))
+        self.assertIsNone(mf.find(REPO, NAME).path)
+
     def test_a_moved_refs_main_hides_nothing(self):
         entry = self.put(R1, OLD, main=True)
         self.put(R2, b"another file", name="other.litertlm", main=True)
