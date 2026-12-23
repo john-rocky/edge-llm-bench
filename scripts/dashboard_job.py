@@ -1363,13 +1363,15 @@ def iphone_untold(rel_path):
             if line.startswith("CELL_SKIP ios ") and line.endswith(f"reason={iphone_store.UNTOLD}")}
 
 
-def iphone_start(key, dev, plan, anchors, env, retake=False):
+def iphone_start(key, dev, plan, anchors, env, retake=False, spare=None, others=False):
     """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
     their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file), or it is
-    still to download and does not fit. The runner gets them as BENCH_ROWS_OUT.
+    still to download and does not fit, on the phone or, with `spare` ((the seconds left until the phone goes back beyond
+    the anchor phase and the first run of `plan`, that run's own seconds)), in the time. The runner gets them as BENCH_ROWS_OUT.
 
     FloorShort, and the run is passed over, when what does not fit leaves it no row but the anchors, when the evening before
-    made this morning ready for another run (iphone_notes), and for a retake, which is done or not done as a whole.
+    made this morning ready for another run (iphone_notes), and for a retake, which is done or not done as a whole; for want
+    of time also while `others` of the week are left to make: the evening check brings the models, and the run is made whole.
     NotReady when the storage is full whatever runs. A phone that does not tell its files keeps nothing out."""
     first = {i.name for i in iphone_items(dev, anchors)}
     items = {i.name: i for f in dict.fromkeys([anchors, *plan]) for i in iphone_items(dev, f)}
@@ -1393,6 +1395,20 @@ def iphone_start(key, dev, plan, anchors, env, retake=False):
             tight = iphone_store.no_room(store, list(items.values()), first, iphone_store.START_MARGIN)
             if retake or other or any(i.name in first for i in tight):
                 raise FloorShort(short)
+    late = []
+    if files and spare is not None:
+        cells = [f"{c['runtime']} {c['model_id']}" for c in load_cells(os.path.join(ROOT, plan[0]))
+                 if c["platform"] == PLATFORM_TOKEN["iphone"] and not c["exclude"]]
+        late = iphone_store.no_time(store, [i for i in items.values() if i not in tight], first, spare[0],
+                                    {name: cells.count(name) * spare[1] / len(cells) for name in cells})
+        if late:
+            slow = (f"{files / 1e9:.1f} GB of models still to download do not all come before the phone goes back: the evening "
+                    "check brings them")
+            ready = iphone_notes(key).get("morning") or {}
+            other = ready.get("day") == f"{datetime.datetime.now():%F}" and ready.get("cells") not in plan
+            if retake or other or others or any(i.name in first for i in late):
+                raise FloorShort(slow)
+            short = short or slow
     out = {i.name: (f"the model bundle {i.bundle} is not whole on the phone: its copy broke off" if i.bundle in store.cut else
                     f"the model bundle {i.bundle} is not on the phone" if i.bundle else
                     f"{i.file or i.model} is not on the phone and not on the Hub") for i in missing if not i.repo}
@@ -1403,7 +1419,9 @@ def iphone_start(key, dev, plan, anchors, env, retake=False):
                     for name in neural})
     out.update({i.name: f"its model does not fit on the phone, {store.free / 1e9:.1f} GB free: a person has to make room"
                 for i in tight})
-    if tight and not set(items) - first - set(out):
+    out.update({i.name: "its model is still to download and does not come before the phone goes back: the evening check brings it"
+                for i in late})
+    if (tight or late) and not set(items) - first - set(out):
         raise FloorShort(short)
     if out:
         env["BENCH_ROWS_OUT"] = "\n".join(f"{name} {why}" for name, why in out.items())
@@ -5045,7 +5063,15 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     rows_out = {}
     if platform == "iphone" and not dry:
         runs = [p.cells for p in payload_plan(schedule, dev, args, info)]
-        rows_out = iphone_start(key, dev, runs, schedule["anchors"], env, retake=bool(getattr(args, "retake", None)))
+        spare = None
+        if fit is not None and runs:
+            anchor_s, run_s = first_need(fit, runs[0])
+            spare = ((deadline - datetime.datetime.now()).total_seconds() - anchor_s - run_s - hold_eta.GATE_RESERVE_S, run_s)
+        # in a firing that goes on with the next part (own_firing)
+        others = getattr(args, "one_part", False) and any(
+            p["cells"] not in {*runs, *skip_tonight} for p in week_parts(schedule, key, dev, datetime.datetime.now().astimezone())[0])
+        rows_out = iphone_start(key, dev, runs, schedule["anchors"], env, retake=bool(getattr(args, "retake", None)), spare=spare,
+                                others=others)
         iphone_tell(key, dev, runs, env)
     for name, why in rows_out.items():
         log(f"{name}: does not start: {why}")

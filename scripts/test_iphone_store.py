@@ -85,6 +85,19 @@ class Holds(unittest.TestCase):
         self.assertEqual(out(B.size, items=(B, twin), there=()), [])               # one file for two rows
         self.assertEqual(out(B.size - 1, items=(B, twin), there=()), [B, twin])
 
+    def test_what_does_not_come_in_time(self):
+        def out(spare, first=(), items=(A, B, C, CORE), there=(CORE,), rows=100):
+            return st.no_time(store(*there), list(items), first, spare, {i.name: rows for i in items})
+        a, b, c = (i.size / st.DOWNLOAD_BPS for i in (A, B, C))
+        self.assertEqual(out(a + b + c), [])
+        self.assertEqual(out(a + b + c - 1), [C])               # the smallest come first, a row left out gives its time back
+        self.assertEqual(out(a + b - 101), [B, C])
+        self.assertEqual(out(a - 1 - 200), [A, B, C])           # nothing comes, though the rows left out give back 300 s
+        self.assertEqual(out(c - 200, first={C.name}), [A, B])
+        self.assertEqual(out(0, there=(A, B, C, CORE)), [])
+        twin = dataclasses.replace(B, runtime="other")
+        self.assertEqual(out(b, items=(B, twin), there=()), [])     # one file for two rows
+
     def test_the_neural_engine_rows_by_their_ids(self):
         rows = [Item("core-ai", "core-ai/qwen3-0.6b-ane"), Item("core-ai", "core-ai/qwen3-0.6b-ane-june"),
                 Item("core-ai-ane", "core-ai/x"), Item("core-ai", "core-ai/qwen3-4b-gpu"), Item("mlx-swift", "o/x-ane")]

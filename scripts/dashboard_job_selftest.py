@@ -7964,6 +7964,7 @@ class FakeIPhone:
         self.listing_fails = self.locked = 0
         self.ran, self.rate = [], 0.0       # the short chats of Core AI bundles, and what the next one gives
         self.wireless = False   # reached over Wi-Fi alone: its free space cannot be read
+        self.speed = None       # bytes a second of the app's downloads during a run; None: they take no time
         self.breaks = {}        # {bundle: the bytes of its largest file that arrive before its next copy breaks off}
         with open(os.path.join(ROOT, "models", "extra-catalog.json"), encoding="utf-8") as fh:
             self.beyond = self.names(json.load(fh))     # the models the app's build does not name
@@ -8162,8 +8163,15 @@ class IPhoneWeek(WeekBench):
     def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
         lacks = [i.name for i in self.items[cells] if not self.has(i)]
-        self.pass_time(self.lengths["stages"][f"matrix|{cells}"][0])
-        self.ran(cells, "\n".join([env.get("BENCH_ROWS_OUT", ""), *(f"{name} not_in_catalog" for name in self.iphone.unknown)]))
+        out = "\n".join([env.get("BENCH_ROWS_OUT", ""), *(f"{name} not_in_catalog" for name in self.iphone.unknown)])
+        seconds = self.lengths["stages"][f"matrix|{cells}"][0]
+        if self.iphone.speed:
+            gone = {i.name for i in self.items[cells] if any(line.startswith(i.name + " ") for line in out.splitlines())}
+            names = [f"{c['runtime']} {c['model_id']}" for c in self.dj.load_cells(os.path.join(ROOT, cells)) if c["platform"] == "ios"]
+            seconds = (seconds * sum(n not in gone for n in names) / len(names)
+                       + sum(i.size or 0 for i in self.items[cells] if i.name in lacks and i.name not in gone) / self.iphone.speed)
+        self.pass_time(seconds)
+        self.ran(cells, out)
         self.missed = getattr(self, "missed", {})
         self.missed.setdefault(self.tags.get(cells), []).append(env.get("BENCH_ROWS_OUT", "").splitlines())
         self.low = min(self.low, self.iphone.free / 1e9)
@@ -8541,6 +8549,50 @@ def iphone_length_cases(tmp, dj):
     ok(len(parts) >= 5 and not short, f"no part is planned shorter than its rows ({short or {t: round(h, 2) for t, h in rows.items()}})")
 
 
+def iphone_time_cases(tmp, dj):
+    """A morning that finds none of part k's models on the phone (no evening check before it): the phone goes back by
+    release_by whatever the turn, as long as the downloads have DOWNLOAD_BPS. While another part is left this week it gets
+    the morning, and k is made whole after the next evening check; with none left the rows that come in time run."""
+    print("--- the iPhone's downloads count in the morning's time")
+    D = datetime.datetime
+
+    def week(name, speed, left):
+        """Friday, 2099-01-09, with the parts `left` still to make this week."""
+        w = IPhoneWeek(tmp, dj, "ipt-" + re.sub(r"\W", "", name), free=60)
+        w.done.update({f"results/raw/2098-12-30-dashboard-v1-iphone18pro-{t}-ios": (f, D(2098, 12, 30, 7)) for f, t in w.tags.items()
+                       if t != "k"})       # k is the one measured longest ago
+        w.done.update({f"results/raw/2099-01-0{5 + n % 3}-dashboard-v1-iphone18pro-{t}-ios": (f, D(2099, 1, 5 + n % 3, 7, n))
+                       for n, (f, t) in enumerate(w.tags.items()) if t not in left})
+        w.iphone.speed = speed
+        return w, next(f for f, t in w.tags.items() if t == "k")
+    day, got = D(2099, 1, 9), {}
+    for name, there, speed, at in (("there", True, 8e6, (5, 30)), ("05:30", False, 8e6, (5, 30)), ("05:30 fast", False, 25e6, (5, 30)),
+                                   ("05:50", False, 8e6, (5, 50)), ("06:40", False, 8e6, (6, 40))):
+        w, k = week(name, speed, ("k",))
+        if there:
+            w.ran(k)
+        code, said = w.a_night(day.replace(hour=at[0], minute=at[1]))
+        out = getattr(w, "missed", {}).get("k", [[]])[0]
+        got[name] = (sorted(w.took), max((e for t in w.took.values() for _, e, _ in t), default=day), len(w.items[k]) - len(out), said)
+    total = len(w.items[k])
+    told = "; ".join(f"{n}: {', '.join(t) or 'nothing'} until {e:%H:%M}, {r} of {total} models ({s[:1]})" for n, (t, e, r, s) in got.items())
+    ok(got["there"][0] == ["k"] and got["there"][2] == total and got["there"][1] <= day.replace(hour=7, minute=40)
+       and all(e <= day.replace(hour=8) for _, e, _, _ in got.values()), f"the phone is back by 08:00 whatever is missing ({told})")
+    ok(got["05:30"][0] == ["k"] and total / 2 < got["05:30"][2] < total
+       and got["05:30"][3][0].count("does not come before the phone goes back: the evening check brings it") == 1,
+       "the last part of the week: the rows whose models come in time run, the others are named once")
+    ok(not got["06:40"][0], f"a turn that comes too late for part k does not begin it ({got['06:40'][3]})")
+
+    w, k = week("others", 8e6, ("k", "b1"))
+    code, said = w.a_night(day.replace(hour=5, minute=30))
+    ok(list(w.took) == ["b1"] and said[0].startswith("k: ") and "do not all come before the phone goes back" in said[0]
+       and w.took["b1"][0][1] <= day.replace(hour=8), f"another part is left: it gets the morning ({code}; {sorted(w.took)}; {said})")
+    w.an_evening(day.replace(hour=20, minute=30))
+    code, said = w.a_night(day.replace(day=10, hour=5, minute=30))
+    ok(list(w.took) == ["b1", "k"] and w.took["k"][0][2] == [] and not w.missed["k"][0],
+       f"after the evening check part k is made whole ({code}; {said})")
+
+
 def iphone_list_cases(tmp, dj):
     """Models that only models/extra-catalog.json names (§17): the app gets that list before their download in the evening and
     before the anchor phase in the morning; when it does not take it, the part waits and another one gets the morning."""
@@ -8576,11 +8628,13 @@ def iphone_list_cases(tmp, dj):
     ok(code == dj.EXIT_BUSY and len(said) == 1 and f"stopped: {st.UNTOLD}" in said[0] and "error 7000" in said[0]
        and not any(w.has(i) for i in new) and w.iphone.lists == 2,
        f"evening: the app does not take the list: said once, no download is begun that would end as unknown ({code}; {said})")
+    w.ran(k)    # its models are on the phone, the list is not
     code, said = w.a_night(morning)
     ok("k" not in w.took and len(w.took) == 1 and said[0].startswith(f"k: {st.UNTOLD} (") and "--evening-send --part k" in said[0]
        and len(said) == 2 and not [t for t in w.missed if t == "k"],
        f"morning: the part waits, the ledger has the command, the next part gets the morning ({code}; {sorted(w.took)}; {said})")
     w.iphone.refuses = 0
+    w.an_evening(evening + datetime.timedelta(days=1))
     w.a_night(morning + datetime.timedelta(days=1))
     ok("k" in w.took and not w.missed["k"][0], f"the morning after: the part is made whole ({sorted(w.took)})")
 
@@ -8591,6 +8645,7 @@ def iphone_list_cases(tmp, dj):
 
     # the runner could not send it (the phone took it minutes before): the rows that need it stay out, the others stand
     w, k = week("runner")
+    w.ran(k)
     cells = {(c["arm"], c["model_id"], c["task"], None): f"{c['runtime']} {c['model_id']}" for c in dj.load_cells(os.path.join(ROOT, k))
              if c["platform"] == "ios"}
     lost = {c for c, name in cells.items() if name in w.iphone.beyond}
@@ -9920,7 +9975,7 @@ GROUPS = {
     "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
-               iphone_model_file_cases, iphone_list_cases, iphone_length_cases),
+               iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
 }
 
 if __name__ == "__main__":

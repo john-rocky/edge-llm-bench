@@ -2007,6 +2007,11 @@ way, a stop of the job and an error leave their line too, with what was done bef
   part gives the morning to the next one when only its anchors would run, or when the
   evening check has made this morning ready for another part (it leaves a note of it). A
   retake is made whole or not at all.
+- The same when they do not all come in time. The phone goes back at `release_by`, and the start test before the hold
+  counts the part's rows only, since the phone was not read yet. Here the downloads count too, at
+  8 MB/s (`DOWNLOAD_BPS`: a little under the slowest first launch on record, 1.44 GB in 165 s on 2026-12-19;
+  the others had 12 MB/s and more). While another part is left this week, that one gets the morning and the evening
+  check brings the models. With none left, the rows that do come in time run; a row that stays out gives its own time back.
 - With less than 0.5 GB free nothing starts.
 - A phone that does not tell its files is measured as before.
 

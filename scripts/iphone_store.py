@@ -49,6 +49,9 @@ BUNDLE_CACHE_RATIO = 1.0
 MARGIN = 2.0e9          # records, logs, the other engines' caches
 START_MARGIN = 0.5e9    # what a run's downloads must leave at its start
 CALL_S = 120
+# What the app downloads at least: 8.7 MB/s was the slowest of the iPhone 18 Pro's first launches since 2026-10 (1.44 GB in
+# 165 s, 2026-12-19); the others had 12 MB/s and more.
+DOWNLOAD_BPS = 8.0e6
 
 
 class Unread(Exception):
@@ -210,6 +213,22 @@ def no_room(store, items, first, spare):
             fits[file] = need <= left
             left -= need if fits[file] else 0
         if not fits[file]:
+            out.append(i)
+    return out
+
+
+def no_time(store, items, first, spare, rows):
+    """The models of `items` that a run would download and that do not come in time, in no_room's order: the anchors'
+    (`first`), then the smallest. `spare`: the seconds the run may take beyond its rows; `rows`: {item name: seconds of its
+    rows}, which a model left out gives back."""
+    missing = [i for i in lacks(store, items) if i.repo]
+    left, come, out = spare + sum(rows.get(i.name, 0) for i in missing), set(), []
+    for i in sorted(missing, key=lambda i: (i.name not in first, i.size or 0)):
+        need = rows.get(i.name, 0) + (0 if (i.repo, i.file) in come else (i.size or 0) / DOWNLOAD_BPS)
+        if need <= left:
+            left -= need
+            come.add((i.repo, i.file))
+        else:
             out.append(i)
     return out
 
