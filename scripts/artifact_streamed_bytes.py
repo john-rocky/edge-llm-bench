@@ -18,6 +18,10 @@ bytes, minus tables that are GATHERED per token rather than read whole:
     text decode signature does not run (the MTP drafter only under speculative
     decoding, which the rows here do not enable).
 Tied embeddings (Qwen3, Gemma 4) are streamed as the LM head and stay in.
+Where the output head has weights of its own (`output.weight` in GGUF, `lm_head.*` in safetensors), the
+input table is only looked up and does not count; in a .litertlm, neither does a table that no operator
+reads except as the table of a lookup, whatever it is called. The vision and audio towers inside a
+safetensors file are not run by text decode.
 What is left is an estimate of bytes per token, not a bus counter; a
 container's own headers and a GGUF's metadata are not tensor bytes and are
 not counted.
@@ -48,6 +52,11 @@ GGML_TYPE = {0: ("F32", 1, 4), 1: ("F16", 1, 2), 2: ("Q4_0", 32, 18), 3: ("Q4_1"
              30: ("BF16", 1, 2), 34: ("TQ1_0", 256, 54), 35: ("TQ2_0", 256, 66)}
 GATHERED_GGUF = ["per_layer_token_embd.weight"]
 GATHERED_SAFETENSORS = ["*embed_tokens_per_layer.*"]
+# the input table, gathered where a separate output head is in the file (GGUF output.weight, safetensors lm_head)
+INPUT_TABLE_SAFETENSORS = ["*embed_tokens.*"]
+NOT_TEXT_SAFETENSORS = ["*vision_tower*", "*audio_tower*", "*embed_vision*", "*embed_audio*", "*vision_embedder*",
+                        "*multi_modal_projector*"]
+LOOKUP_TABLE_MIN = 1 << 20      # a .litertlm constant that is only looked up counts as a table from here on
 # .litertlm: only the section carrying the `decode` signature streams; inside
 # it, an input-embedding lookup table that is separate from the output head
 # (the mixed_int4 Qwen3 bundles keep an int8 lookup table beside an int4 head;
@@ -149,6 +158,40 @@ def safetensors_tensors(paths):
     return out
 
 
+def lookup_tables(m, tfl):
+    """-> the constants of a TFLite model that every operator reading them takes as the table of a lookup (the
+    values of EMBEDDING_LOOKUP, the params of GATHER; a DEQUANTIZE on the way is looked through), as
+    {buffer index or external buffer id}. A tied table is also read by the output layer, so it is not one."""
+    op = tfl.BuiltinOperator
+    table_of = {op.EMBEDDING_LOOKUP: 1, op.GATHER: 0}
+    codes = []
+    for k in range(m.OperatorCodesLength()):
+        c = m.OperatorCodes(k)
+        codes.append(max(c.BuiltinCode(), c.DeprecatedBuiltinCode()))
+    looked, other = set(), set()
+    for g in range(m.SubgraphsLength()):
+        sg = m.Subgraphs(g)
+        readers = {}
+        for k in range(sg.OperatorsLength()):
+            o = sg.Operators(k)
+            for j in range(o.InputsLength()):
+                readers.setdefault(o.Inputs(j), []).append((codes[o.OpcodeIndex()], j, o))
+
+        def uses(tensor, depth=0):
+            for code, place, o in readers.get(tensor, []):
+                if code == op.DEQUANTIZE and depth < 2:
+                    yield from uses(o.Outputs(0), depth + 1)
+                else:
+                    yield table_of.get(code) == place
+
+        for k in range(sg.TensorsLength()):
+            tn = sg.Tensors(k)
+            key = tn.Buffer() or ("ext", tn.ExternalBuffer() if hasattr(tn, "ExternalBuffer") else 0)
+            for as_table in uses(k):
+                (looked if as_table else other).add(key)
+    return looked - other
+
+
 def litertlm_sections(path):
     """-> [(index, type, size, signature names, tensor bytes)] of a .litertlm.
     Needs flatbuffers + the LiteRT-LM header schema + ai_edge_litert."""
@@ -186,6 +229,7 @@ def litertlm_sections(path):
                     eb = m.ExternalBuffers(k)
                     ext[eb.Id()] = (eb.Group(), eb.Offset(), eb.Length())
             seen, total, gathered = set(), 0, []
+            only_looked_up = lookup_tables(m, tfl)
             for g in range(m.SubgraphsLength()):
                 sg = m.Subgraphs(g)
                 for t in range(sg.TensorsLength()):
@@ -208,7 +252,9 @@ def litertlm_sections(path):
                         seen.add(b)
                         total += n
                         name = tn.Name().decode() if tn.Name() else ""
-                        if any(fnmatch.fnmatchcase(name, p) for p in GATHERED_LITERTLM_TENSORS):
+                        key = tn.Buffer() or ("ext", tn.ExternalBuffer() if hasattr(tn, "ExternalBuffer") else 0)
+                        if any(fnmatch.fnmatchcase(name, p) for p in GATHERED_LITERTLM_TENSORS) or (
+                                n >= LOOKUP_TABLE_MIN and key in only_looked_up):
                             gathered.append({"name": name[-80:], "bytes": n})
             out.append((i, dtype, size, sigs, total, gathered))
     return out
@@ -229,6 +275,8 @@ def main():
         tensors = gguf_tensors(args[0])
         total = sum(t[3] for t in tensors)
         gathered = [t for t in tensors if any(fnmatch.fnmatchcase(t[0], p) for p in GATHERED_GGUF)]
+        if any(t[0] == "output.weight" for t in tensors):
+            gathered += [t for t in tensors if t[0] == "token_embd.weight"]
         if dump:
             for t in sorted(tensors, key=lambda x: -x[3])[:20]:
                 print(f"  {t[3]:>13,} {t[1]:<6} {t[2]} {t[0]}")
@@ -241,7 +289,10 @@ def main():
             paths += sorted(glob.glob(os.path.join(a, "model*.safetensors"))) if os.path.isdir(a) else [a]
         tensors = safetensors_tensors(paths)
         total = sum(t[3] for t in tensors)
-        gathered = [t for t in tensors if any(fnmatch.fnmatchcase(t[0], p) for p in GATHERED_SAFETENSORS)]
+        patterns = GATHERED_SAFETENSORS + NOT_TEXT_SAFETENSORS
+        if any(fnmatch.fnmatchcase(t[0], "*lm_head.*") for t in tensors):
+            patterns = patterns + INPUT_TABLE_SAFETENSORS
+        gathered = [t for t in tensors if any(fnmatch.fnmatchcase(t[0], p) for p in patterns)]
         if dump:
             for t in sorted(tensors, key=lambda x: -x[3])[:20]:
                 print(f"  {t[3]:>13,} {t[1]:<5} {t[2]} {t[0]}")
