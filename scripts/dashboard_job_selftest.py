@@ -2019,15 +2019,28 @@ def hold_estimate_cases(tmp, dj):
     calls = []
     real_update = note.update
 
+    # the command ends when it was polled three times, not after a time: a busy host polls late
+    polled = hold + ".polled-3-times"
+
     def counted(now=None, force=False):
         calls.append(1)
-        return real_update(now=now, force=force)
+        out = real_update(now=now, force=force)
+        if len(calls) == 3:
+            open(polled, "w").close()
+        return out
     note.update = counted
     real_poll = dj.WATCH_POLL_S
     dj.WATCH_POLL_S = 0.2
     try:
-        rc = dj.run_logged([sys.executable, "-c", "import time, sys; time.sleep(1.0); sys.exit(3)"],
+        rc = dj.run_logged([sys.executable, "-c",
+                            "import os, sys, time\n"
+                            "end = time.monotonic() + 120\n"
+                            "while not os.path.exists(sys.argv[1]) and time.monotonic() < end:\n"
+                            "    time.sleep(0.05)\n"
+                            "sys.exit(3)", polled],
                            dict(os.environ), watch=note)
+        if os.path.exists(polled):
+            os.remove(polled)
     finally:
         dj.WATCH_POLL_S = real_poll
         note.update = real_update
