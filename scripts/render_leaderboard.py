@@ -1479,7 +1479,7 @@ def arm_row(rows, include_cpu_capped=False):
         p_launched, "ttft_ms", lambda r: first_text(r) and (prompt_clock.first_token(r, prompt_speed(r)),))])
     ttft_launches = _by_launch(p_launched, "ttft_ms", first_text)
     # one value for each counted row, like warm, cold and prefill: a caller can read these four by their names at arm_row's return
-    ttft = [v for r in p_runs if (v := fnum(r["ttft_ms"]))]
+    ttft = [v for r in p_runs if (v := first_text(r))]
     ttft_number, ttft_ends = prompt_clock.middle(ttft_launches) if ttft_launches else (None, None)
     # why no time to first token is left, though runs were made (build_summary.first_text_late); .get: older summaries
     late = [r["ttft_left_out"] for r in p_runs if r.get("ttft_left_out")] if not ttft_launches else []

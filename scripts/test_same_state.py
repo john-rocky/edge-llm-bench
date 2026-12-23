@@ -1207,6 +1207,9 @@ class SameState(unittest.TestCase):
                 for m in range(3) for n in range(1, 6)]
         a, found = pools(five)
         self.assertEqual((found["warm"], found["prefill"], found["ttft"], a["ttft"]), ([23] * 3, [100] * 3, [103] * 3, 103))
+        # first tokens of two clocks: the list has the newest run's clock only, as the number does
+        a, found = pools([row("mac", "litert-lm", LONG, n == 0, 20, minute=n, ttft_ms=str(100 + n), ttft_clock="" if n < 2 else "program") for n in range(4)])
+        self.assertEqual((found["ttft"], a["ttft"]), ([102, 103], 102.5))
 
     def test_the_version_pattern(self):
         """A caller takes the numbers of a match apart by itself, so a llama.cpp build is no match here."""
