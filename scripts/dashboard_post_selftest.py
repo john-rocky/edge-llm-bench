@@ -1351,6 +1351,20 @@ def main():
        and not dp.STANDING_WORDS.search(msg) and re.search(r"message guard: no '%' and no standing word .*: OK", out),
        f"the message names the cell, its runs off and no percentage or standing word: {msg[:60]}…")
 
+    print("--- a run flag no reader knows: the sitting is committed, the ledger note names the flag and the record")
+    m1 = sitting(raw, 28)
+    melted = mac_record("litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1", 9,
+                        conditions={"protocolFlags": ["engine-melted"]})
+    write(os.path.join(bench, m1[1], "app-path-mac", "melted.json"), json.dumps(melted))
+    h = head()
+    rc, out = post(m1, "off")
+    note = ledger()[-1]["note"]
+    ok(rc == 0 and sh(bench, "git", "rev-parse", "HEAD~1") == h
+       and f"{m1[1]}/app-path-mac/melted.json" in committed_files()
+       and "run flag 'engine-melted' is not in TABLE of scripts/run_flags.py" in note
+       and f"({os.path.basename(m1[1])}/app-path-mac/melted.json)" in note and "WARN run flag 'engine-melted'" in out,
+       f"committed, and the note names it (exit {rc}): {note[:200]}")
+
     print("--- a page check FAIL: the bench commit stands, the page repo is left as it was")
     f1 = sitting(raw, 8)
     page_before = sh(page, "git", "rev-parse", "HEAD")

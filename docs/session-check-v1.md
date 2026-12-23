@@ -97,7 +97,6 @@ that sets it. A finding carries the rule id and a detail; one finding per cell o
 | `model-sha-source` | HOLD | job doc §4 "Model bytes on the phone (correction, 2026-10-15)"; f41b3661 (`push_verified` hashes the phone's copy); 0efecb01, d6077c6b ("modelShaSource device") | Android records after f41b3661: `provenance.modelShaSource` | `device` (the bytes on the phone were hashed) |
 | `debug-build` | HOLD | fairness-rules §7 same-build-config; 5ad10ba8 (a Debug-build launch set aside) | `device.buildConfiguration` | not a Debug build |
 | `raw-log-missing` | HOLD | ca5dfe6e, 0a6717bd (stored-report-rule: a number without a stored report is not a measurement) | `provenance.rawLog` beside the record, in the dir, or at its `results/raw/` path | every named log is there |
-| `unknown-flag` | HOLD | 2026-12-23: a flag no reader knows was passed over, so a run that had ended badly could count | `conditions.protocolFlags`, `exitCode`, `metrics.stopReason`, `status`, `endurance.status` of each record | `scripts/run_flags.py` knows every flag. The fix is a line there: does the flag end the run or tell something about it |
 | `record-unreadable` | HOLD | c32f4705, 43fe4ffb (a record the summary cannot parse is never read: the Mac native line is lifted into `app-path-native/`); `build_summary.py` skips what it cannot parse | the record files | every one parses |
 | `native-import` | HOLD | 2026-12-20: the weekly job's Core AI stock native cells left console lines and no records, so their rows were missing | `NATIVE_IMPORT_PENDING.txt` (the Mac runner writes a line when it cannot import a native cell's lines) | no line |
 | `pair-incomplete` | HOLD | e998c56c, 936c5ca3, 422983c7 (the anchor and payload dirs of a sitting committed together) | `anchor_phase` both ways; git index | the other half is committed or in the same check |
@@ -110,6 +109,12 @@ Notes, never a verdict: HOT / SPREAD / DEAD / COLLAPSE retries, `SKIPPED.txt` li
 admission on a non-nominal start, cpu-capped runs (past the 15 % line or counted — the
 renderer's cpu-cap-rule already pools or drops each run), `firstEver` runs, cells with no prompt
 history, arms with no registry entry, a committed dir with untracked files beside it.
+
+One more note: a run flag `scripts/run_flags.py` does not know, with its record (`unknown_flags` in the
+JSON). Its run is in no number (fairness-rules §14, run-ended-rule), so it holds nothing: the night job
+admits and posts the sitting on its other runs and repeats the note in its two ledger lines. What a
+person does: add a line to the table there that says whether the flag ends the run, and rebuild the
+summary.
 
 ## The allow-list
 

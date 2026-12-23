@@ -335,6 +335,10 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
 - A number over the runs that are left carries `✕ left out: <flags> (k of N runs)`; a cell left
   with none shows `— (no valid run: <flags> (k of N runs))`, never the rate. The record and its log
   stay (failed-runs-stay).
-- A flag the table does not know stops the reader with the flag's name, and the session check holds
-  the sitting (`unknown-flag`). `scripts/test_run_flags.py` reads the runners' code and fails on a
-  flag without a line in the table.
+- A flag the table does not know costs its own run and no other: every reader leaves the run out as
+  if it had ended badly, until the table says what the flag does. The weekly job goes on. It admits
+  and posts the sitting on its other runs, and its ledger reason, `SESSION.json`, the session check's
+  notes and the post's ledger note name the flag and the record. An anchor left with too few runs is
+  still not admitted, and the reason names the flag. `build_summary.py` prints it too.
+- `scripts/test_run_flags.py` collects the flags, the stop reasons and the statuses from the code of
+  the runners and fails on one without a line in the table.

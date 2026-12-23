@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Device-free checks of the run-ended-rule: scripts/run_flags.py and every reader that uses its table.
 
-The runners' code is read for the flags it can write, so a new flag without a line in the table fails here before a
-record carries it. Fixtures live in temp dirs; results/ is neither read nor written.
+The runners' code is read for the flags it can write and for what it says elsewhere of a run's end (stop reasons, an
+endurance session's or a record's status), so a new one without a line in the table fails here before a record carries
+it. Fixtures live in temp dirs; results/ is neither read nor written.
 
   python3 scripts/test_run_flags.py
 """
@@ -33,7 +34,6 @@ import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import render_leaderboard  # noqa: E402
 import run_flags  # noqa: E402
-import session_check  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -48,7 +48,8 @@ READERS = ["android/bench/run_campaign.py", "scripts/build_summary.py", "scripts
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
-          "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang", "status-failed",
+          "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
+          "stop-max_length", "status-failed",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
@@ -131,6 +132,47 @@ def flags_written(path):
     return found
 
 
+# what a runner's code says of a run's end outside its flags -> the values that say the run is good
+ENDS_STATED = {"stop": {"stop", "length"}, "endurance": {"completed"}, "status": {"ok"}}
+
+
+def ends_stated(path):
+    """{(stop | endurance | status, word)} a runner's code can write: metrics.stopReason, an endurance session's status,
+    a record's status. The text check's own PASS and FAIL are not a record's status."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    status = "endurance" if "ndurance" in path or path.endswith("MediaPipeRuntime.swift") else "status"
+    found = set()
+    if not path.endswith(".py"):
+        text = re.sub(r'[=!]= "[^"]*"', "", text)
+        for line in re.findall(r'stop_?[rR]eason"?\]? ?[=:](.*)', text):
+            found |= {("stop", word) for word in re.findall(r'"([\w-]+)"', line)}
+        for cases in re.findall(r"enum StopReason.*?\{(.*?)\}", text, re.S):
+            found |= {("stop", word) for word in re.findall(r"case (\w+)", cases)}
+        return found | {(status, word) for word in re.findall(r'(?:session_status = |status: |"status", )"([\w-]+)"', text)}
+    nodes = list(ast.walk(ast.parse(text)))
+    tables = {node.targets[0].id: node.value.values for node in nodes if isinstance(node, ast.Assign)
+              and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Dict)}
+    for node in nodes:
+        pairs = []
+        if isinstance(node, ast.Dict):
+            pairs = [(ast.unparse(key), value) for key, value in zip(node.keys, node.values) if key]
+        elif isinstance(node, ast.keyword):
+            pairs = [(repr(node.arg), node.value)]
+        elif isinstance(node, ast.Assign):
+            target = node.targets[0]
+            pairs = [(ast.unparse(target.slice if isinstance(target, ast.Subscript) else target), node.value)]
+        for key, value in pairs:
+            kind = {"'stopReason'": "stop", "'status'": status}.get(key)
+            if key == "status" and status == "endurance":  # the endurance driver's record takes it from this variable
+                kind = status
+            # a value looked up in a dict of the file can be any of that dict's
+            of_table = isinstance(value, ast.Subscript) and tables.get(ast.unparse(value.value))
+            for word in (word for v in (of_table or [value]) for word in written(v)) if kind else ():
+                if word not in ("PASS", "FAIL"):
+                    found.add((kind, word))
+    return found
+
+
 class Table(unittest.TestCase):
     def test_each_flag_has_one_line_and_its_verdict(self):
         for flags, verdict in ((ENDING, (run_flags.ENDS, run_flags.RUN_ENDED)),
@@ -144,12 +186,19 @@ class Table(unittest.TestCase):
         for pattern, *_ in run_flags.TABLE:
             self.assertTrue([f for f in ENDING + OFF_DEVICE + OFF_TEXT + TELLING if re.fullmatch(pattern, f)], pattern)
 
-    def test_an_unknown_flag_stops_with_its_name(self):
-        for flag in ("engine-melted", "cpu-capped-twice", "x-engine-exit-1", ""):
-            with self.subTest(flag), self.assertRaisesRegex(run_flags.UnknownFlag, re.escape(repr(flag))):
-                run_flags.lookup(flag)
-        # a reader that passes over a file it cannot parse does not pass over this
-        self.assertFalse(issubclass(run_flags.UnknownFlag, (ValueError, KeyError, OSError)))
+    def test_an_unknown_flag_leaves_its_run_out_and_is_named(self):
+        for flag in ("engine-melted", "cpu-capped-twice", "x-engine-exit-1"):
+            with self.subTest(flag):
+                self.assertEqual(run_flags.lookup(flag), (run_flags.UNKNOWN, run_flags.RUN_ENDED))
+                self.assertFalse(run_flags.counts(flag))
+                self.assertEqual(run_flags.left_out({"run_flags": f"cpu-capped,{flag}"}), [flag])
+                self.assertEqual(run_flags.ended({"run_flags": flag}), [flag])
+                self.assertEqual(run_flags.ended({"run_flags": flag}, run_flags.TEXT), [])
+        self.assertEqual(run_flags.unknown([("a.json", ["timeout", "cpu-capped"]), ("b.json", [])]), [])
+        self.assertEqual(run_flags.unknown([("a.json", ["timeout"]), ("b.json", ["x", "cpu-capped"]), ("c.json", ["x"]),
+                                            ("d.json", ["y"])]),
+                         [f"run flag '{flag}' is not in TABLE of scripts/run_flags.py, so no number counts its run: say "
+                          f"there whether it ends the run ({where})" for flag, where in (("x", "b.json and 1 more"), ("y", "d.json"))])
 
     def test_every_flag_of_the_runners_is_in_the_table(self):
         by_file = {path: flags_written(path) for path in RUNNERS}
@@ -165,7 +214,7 @@ class Table(unittest.TestCase):
                     names = [flag]
                 for name in names:
                     with self.subTest(f"{path}:{line} {name}"):
-                        run_flags.lookup(name)
+                        self.assertNotEqual(run_flags.lookup(name)[0], run_flags.UNKNOWN)
         # nothing in the table that no runner writes, but the names flags_of gives to a record's other fields
         every = {flag for flags in by_file.values() for flag in flags} | {"run raised"}
         for pattern, *_ in run_flags.TABLE:
@@ -178,13 +227,33 @@ class Table(unittest.TestCase):
                   if "test" not in path.name and "protocolFlags" in path.read_text(encoding="utf-8")]
         self.assertEqual(sorted(naming), sorted(RUNNERS + READERS))
 
-    def test_the_apps_stop_reasons_are_in_the_table(self):
-        source = (ROOT / "ios/BenchmarkApp/Sources/Runtimes/LLMRuntime.swift").read_text(encoding="utf-8")
-        reasons = re.findall(r"case (\w+)", re.search(r"enum StopReason.*?\{(.*?)\}", source, re.S)[1])
-        self.assertLessEqual({"stop", "length", "error"}, set(reasons))
-        for reason in reasons:
-            flags = run_flags.flags_of({"metrics": {"stopReason": reason}})
-            self.assertEqual(flags, [] if reason in ("stop", "length") else [f"stop-{reason}"])
+    def test_every_end_a_runner_states_is_in_the_table(self):
+        folders = ("android/bench", "android/ddp", "android/native", "apple/YardstickCLI/Sources", "ios/BenchmarkApp/Sources")
+        paths = [str(path.relative_to(ROOT)) for folder in folders for path in sorted((ROOT / folder).rglob("*"))
+                 if path.suffix in (".py", ".swift", ".cc") and "test" not in path.name]
+        paths += [f"scripts/{path.name}" for path in sorted((ROOT / "scripts").glob("*_mac.py")) if "test" not in path.name]
+        by_file = {path: ends_stated(path) for path in paths}
+        # the writers known today are read, each for what it states
+        for path, some in (("android/bench/parsers.py", {("stop", "max_length")}),
+                           ("android/bench/endurance_cell.py", {("stop", "error"), ("endurance", "hang")}),
+                           ("android/native/litert_lm_endurance_main.cc", {("stop", "hang"), ("endurance", "empty-output")}),
+                           ("ios/BenchmarkApp/Sources/Runtimes/LLMRuntime.swift", {("stop", "cancelled")}),
+                           ("ios/BenchmarkApp/Sources/Runtimes/MediaPipeRuntime.swift", {("stop", "hang"), ("endurance", "crash")}),
+                           ("ios/BenchmarkApp/Sources/Benchmark/EnduranceSession.swift", {("stop", "error")}),
+                           ("scripts/ortgenai_mac.py", {("stop", "max_length"), ("status", "failed")})):
+            self.assertLessEqual(some, by_file[path], path)
+        stated = {end: path for path, ends in by_file.items() for end in ends}
+        for (kind, word), path in stated.items():
+            with self.subTest(f"{path}: {kind} {word}"):
+                flags = run_flags.flags_of({"stop": {"metrics": {"stopReason": word}}, "status": {"status": word},
+                                            "endurance": {"endurance": {"status": word}}}[kind])
+                self.assertEqual(flags, [] if word in ENDS_STATED[kind] else [f"{kind}-{word}"])
+                self.assertEqual(run_flags.unknown([(path, flags)]), [])
+        # and the table names none that no runner states
+        for pattern, *_ in run_flags.TABLE:
+            if pattern.startswith(("stop-", "status-", "endurance-")):
+                for word in re.fullmatch(r"\w+-\(?([^)]*)\)?", pattern)[1].split("|"):
+                    self.assertIn((pattern.partition("-")[0], word), stated)
 
     def test_what_a_record_says_without_a_flag(self):
         for rec, want in (
@@ -210,12 +279,17 @@ class Table(unittest.TestCase):
                 ({"conditions": {"protocolFlags": ["run raised: ValueError: a, b: c"]}}, ["run raised"])):
             with self.subTest(rec):
                 self.assertEqual(run_flags.flags_of(rec), want)
+        # what the table does not know comes out as a flag it does not know, also through the summary's column
         for rec, name in (({"conditions": {"protocolFlags": ["engine-melted"]}}, "engine-melted"),
+                          ({"status": "failed", "conditions": {"protocolFlags": ["engine-melted"]}}, "engine-melted"),
                           ({"metrics": {"stopReason": "melted"}}, "stop-melted"),
                           ({"status": "partial"}, "status-partial"),
-                          ({"conditions": {"protocolFlags": "cpu-capped"}}, "not a list")):
-            with self.subTest(rec), self.assertRaisesRegex(run_flags.UnknownFlag, name):
-                run_flags.flags_of(rec)
+                          ({"conditions": {"protocolFlags": "cpu-capped"}}, "protocolFlags-not-a-list"),
+                          ({"conditions": {"protocolFlags": [""]}}, "empty-flag"),
+                          ({"conditions": {"protocolFlags": [",cpu-capped"]}}, ";cpu-capped")):
+            with self.subTest(rec):
+                self.assertEqual(run_flags.flags_of(rec), [name])
+                self.assertEqual(run_flags.left_out({"run_flags": ",".join(run_flags.flags_of(rec))}), [name])
 
 
 class Pool(unittest.TestCase):
@@ -262,23 +336,24 @@ class Pool(unittest.TestCase):
         old = [{k: v for k, v in r.items() if k != "run_flags"} for r in rows]
         self.assertEqual(arm_row(old), arm_row(rows))
 
-    def test_an_unknown_flag_stops_the_summary_and_the_pool(self):
+    def test_an_unknown_flag_costs_its_own_run_in_the_summary_and_the_pool(self):
         with tempfile.TemporaryDirectory(prefix="run-flags-") as tmp:
             folder = pathlib.Path(tmp, CAMPAIGN, "app-path-android")
             folder.mkdir(parents=True)
             out = pathlib.Path(tmp, "summary")
             out.mkdir()
             (folder / "good.json").write_text(json.dumps(record(0, 20.0, ["cpu-capped", "timeout"])))
-            with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", str(out)):
+            (folder / "melted.json").write_text(json.dumps(record(1, 90.0, ["engine-melted"])))
+            (folder / "clean.json").write_text(json.dumps(record(2, 20.0)))
+            with (patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", str(out)),
+                  contextlib.redirect_stdout(io.StringIO()) as said):
                 path, n = build_summary.build_device()
-                with open(path, newline="") as fh:
-                    self.assertEqual([r["run_flags"] for r in csv.DictReader(fh)], ["cpu-capped,timeout"])
-                (folder / "bad.json").write_text(json.dumps(record(1, 20.0, ["engine-melted"])))
-                with self.assertRaisesRegex(run_flags.UnknownFlag, r"bad\.json: .*'engine-melted'"):
-                    build_summary.build_device()
-        self.assertEqual(n, 1)
-        with self.assertRaisesRegex(run_flags.UnknownFlag, "engine-melted"):
-            arm_row([dict(rows_of([record()])[0], run_flags="engine-melted")])
+            with open(path, newline="") as fh:
+                rows = list(csv.DictReader(fh))
+        self.assertEqual((n, [r["run_flags"] for r in rows]), (3, ["cpu-capped,timeout", "engine-melted", ""]))
+        self.assertRegex(said.getvalue(), r"^WARN run flag 'engine-melted' is not in TABLE .*/melted\.json\)\n$")
+        a = arm_row(rows)
+        self.assertEqual((a["cold_median"], a["cold_n"], a["run_ended_flags"]), (20.0, 1, "engine-melted, timeout"))
 
 
 CELLS = """android llama.cpp org/model short-chat backend=gpu engine-build=b1 context-tokens=2048
@@ -404,18 +479,9 @@ class Surfaces(unittest.TestCase):
             self.assertEqual([(r["decode"], r["flags"]) for r in rows],
                              [(None, ["engine-exit-1"]), (20.0, ["end-state-unavailable"]), (20.0, ["◇cpu-capped"]),
                               (None, ["reviewed-out"])])
-            (folder / "9.json").write_text(json.dumps(record(9, 20.0, ["engine-melted"])))
-            with self.assertRaisesRegex(run_flags.UnknownFlag, "engine-melted"):
-                longctx_ab_report.load(tmp, "short-chat")
-
-    def test_the_session_check_holds_an_unknown_flag(self):
-        check = session_check.Check.__new__(session_check.Check)
-        check.path, check.findings = "/camp", []
-        check.add = lambda rule, detail: check.findings.append((rule, detail))
-        known = ("/camp/a.json", record(0, flags=["engine-timeout"]))
-        self.assertEqual(check.known_flags([known, ("/camp/b.json", record(1, flags=["engine-melted"]))]), [known])
-        self.assertEqual([rule for rule, _ in check.findings], ["unknown-flag"])
-        self.assertRegex(check.findings[0][1], r"^b\.json: .*'engine-melted'")
+            (folder / "4.json").write_text(json.dumps(record(4, 20.0, ["engine-melted"])))
+            unknown = longctx_ab_report.load(tmp, "short-chat")[-1]
+            self.assertEqual((unknown["decode"], unknown["flags"]), (None, ["engine-melted"]))
 
 
 if __name__ == "__main__":

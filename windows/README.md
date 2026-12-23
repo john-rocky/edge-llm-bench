@@ -194,9 +194,10 @@ neither the CPU nor the GPU. The executor does not rebuild `results/summary/`; t
 
 A stopped job picks up again with `BENCH_WINDOWS_INVOCATION=<invocation>` and keeps the runs it has. Give it the cells
 file, the `--model-file` words and the `BENCH_WINDOWS_LITERT_DIR` it was started with: the job knows a finished run by its
-row number alone. Before it starts again, and before any record is written, the model file, the engine folder and the prompt
-file of every finished run (its JSON's `command` and its start line in `job.log`) are compared with its row's; a difference
-stops the command with both names. Other rows, another file or another build are a new invocation.
+row number alone. Before it starts again, and before any record is written, the model file, the engine folder, the prompt
+file and llama.cpp's context size (`-c`) of every finished run (its JSON's `command` and its start line in `job.log`) are
+compared with its row's; a difference stops the command with both names. Other rows, another file, context size or build
+are a new invocation.
 
 ### 1,024 prompt tokens, 256 generated tokens
 

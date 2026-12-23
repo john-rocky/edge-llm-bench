@@ -678,7 +678,8 @@ def tool_folder(words: str) -> str:
 
 
 def command_file(command: str, options: tuple) -> str:
-    """The file name an option of a run's command names ("--model_path=<path>" or "-m <path>"), "" when it names none."""
+    """The value an option of a run's command names ("--model_path=<path>" or "-m <path>"), a path cut to its file
+    name; "" when it names none."""
     words = [word.strip('"') for word in re.findall(r'"[^"]*"|\S+', command)]
     for n, word in enumerate(words):
         for option in options:
@@ -694,9 +695,10 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
 
     A resumed job keeps the runs it finished by their row number alone (run_job.ps1), so with another cells file, model
     file or engine folder than at its first start an old run would be recorded as another model's. Each run's model
-    file (its JSON's command), engine folder (its start line in job.log, which holds the whole path) and prompt file are
-    compared with its row's. litert_dir is the LiteRT-LM folder of this start; without it the folders of the runs have
-    to be one, since host.json holds the sha256s of the last start's only."""
+    file (its JSON's command), engine folder (its start line in job.log, which holds the whole path), prompt file and
+    llama.cpp context size (-c) are compared with its row's; a LiteRT-LM run's own log says its allocation, which the
+    import reads against the row's (allocation-witness-mismatch). litert_dir is the LiteRT-LM folder of this start;
+    without it the folders of the runs have to be one, since host.json holds the sha256s of the last start's only."""
     job_log = logs / "job.log"
     lines = job_log.read_text(encoding="utf-8-sig", errors="replace").splitlines() if job_log.is_file() else []
     # the last start of a run is the one that finished: a finished run is never started again
@@ -721,6 +723,8 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                 if not row.native:
                     wanted.append(("prompt file", command_file(command, ("--input_prompt_file=", "-f")),
                                    prompt_file(row.task).name))
+                    if row.runtime == "llama.cpp":
+                        wanted.append(("context size", command_file(command, ("-c",)), str(row.ctx)))
                 for what, ran, planned in wanted:
                     if not ran:
                         unread.append(f"{name} {what}")

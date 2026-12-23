@@ -444,6 +444,12 @@ class KeptRuns(Case):
         self.refused(self.plan(self.TEXT.replace("short-chat", "long-context-1024-gen256")), logs,
                      "prompt file is short-chat.txt, the row's is long-context-1024-gen256.txt")
 
+    def test_another_context_size(self):
+        logs = self.logs_of(self.TEXT, "context")
+        self.refused(self.plan(self.TEXT.replace("context-tokens=2048", "context-tokens=4096")), logs,
+                     "r00_run1: the run's context size is 2048, the row's is 4096",
+                     "r00_run2: the run's context size is 2048, the row's is 4096")
+
     def test_what_the_logs_do_not_name_is_said(self):
         logs = self.logs_of(SIX, "unread")
         (logs / "job.log").unlink()

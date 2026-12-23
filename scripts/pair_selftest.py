@@ -276,8 +276,9 @@ def run_tests(tmp):
             "regime-mixed": "regime per run", "bits-unmatched": "model.bits or manifest groups.text_decoder_blocks",
             "failed-run": "conditions.exitCode"}.get(slug))
 
-    # a flag that ends the run blocks the pair, one that tells something about it does not (run_flags.py)
-    for flag, blocked in (("engine-timeout", ["MISMATCH:failed-run"]), ("end-state-unavailable", [])):
+    # a flag that ends the run, or that no reader knows, blocks the pair; one that tells something does not (run_flags.py)
+    for flag, blocked in (("engine-timeout", ["MISMATCH:failed-run"]), ("engine-melted", ["MISMATCH:failed-run"]),
+                          ("end-state-unavailable", [])):
         recs = copy.deepcopy(original)
         recs[0]["conditions"]["protocolFlags"] = [flag]
         check(blocked, records=recs, field="flags that end the run (run_flags.py)" if blocked else None)

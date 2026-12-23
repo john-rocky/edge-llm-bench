@@ -409,7 +409,9 @@ points)` or `red: mismatch …`, then one phrase per eligible drop in the sittin
 `not its cell's newest sitting`, `retake <id> (pending) covers it`), per retake verdict (`retake
 <id>: red-stays (decode -7.10 % vs <campaign>)`) and per request (`bisect request <id>: v0.16.0 ->
 v0.18.0, speed:decode<=-5%, route ddp:m1q-36 (tooling not on this branch …)`); `page cells: …` as
-§4. The state files and drafts are local (`logs/` is ignored); the retake sittings' campaigns are
+§4. Before all of these stands `run flag '<flag>' is not in TABLE of scripts/run_flags.py … (<record>)`
+when a run carries a flag no reader knows: that run is in no number until the table says what the flag
+does. The state files and drafts are local (`logs/` is ignored); the retake sittings' campaigns are
 committed as any sitting's.
 
 **Where a person is needed.** Running a bisect request (billed lab sessions: the GO, after a look at

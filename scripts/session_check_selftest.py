@@ -580,7 +580,7 @@ def check_gpu_gate(tmp):
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    # unknown-flag: one record of a sitting carries a flag scripts/run_flags.py does not know, another a known one
+    # one record of a sitting carries a flag scripts/run_flags.py does not know, another a known one
     flagged = gate_unit(raw, f"{day}1-dashboard-v1-s26-ddp-m1q-36-gflag-android", "fake/gflag", [900, 1000, 1000],
                         accel="field-dynamic")
     folder = os.path.join(flagged, "app-path-android")
@@ -594,10 +594,11 @@ def check_gpu_gate(tmp):
     rc, res, out = run(checked, history=hist)
     got = {n: rules(r) for n, r in res.items()}
     r = res[os.path.basename(flagged)]
-    unknown = [f for f in r["findings"] if f["rule"] == "unknown-flag"]
-    ok(len(unknown) == 1 and unknown[0]["severity"] == "HOLD" and "'engine-melted'" in unknown[0]["detail"]
-       and any("engine-timeout x1" in n for n in r["notes"]),
-       f"a flag no reader knows holds the sitting, a known one is a note ({[f['detail'][:80] for f in unknown]})")
+    unknown = r["unknown_flags"]
+    ok(len(unknown) == 1 and "'engine-melted'" in unknown[0] and f"({r['name']}/app-path-android/" in unknown[0]
+       and set(unknown) <= set(r["notes"]) and any("engine-timeout x1" in n for n in r["notes"])
+       and not any("melted" in f["detail"] for f in r["findings"]),
+       f"a flag no reader knows is a note that names its record, not a finding, and so is a known one ({unknown})")
     find = lambda d, rule: [f for f in res[os.path.basename(d)]["findings"] if f["rule"] == rule]
     acc = lambda d: "gpu-accelerator-static" in got.get(os.path.basename(d), set())
     ok(not acc(g["1"]) and not acc(g["5"]),

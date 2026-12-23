@@ -29,7 +29,8 @@ windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads Ope
   BENCH_WINDOWS_VK_DEVICES    GGML_VK_VISIBLE_DEVICES for the Vulkan llama.cpp rows (a host with two GPUs)
   BENCH_WINDOWS_LITERT_DIR    the dir under <root>\\engines of the LiteRT-LM build to run (default litert)
   BENCH_WINDOWS_INVOCATION    an invocation to resume (its finished runs are kept; the job does not start when one of
-                              them ran another model file, engine folder or prompt than its row names today)
+                              them ran another model file, engine folder, prompt or context size than its row
+                              names today)
   BENCH_WINDOWS_GPU_SAMPLE_SECONDS  N: the job reads the NVIDIA GPU every N s while a GPU row's engine runs
                               (run_job.ps1 -GpuSampleSeconds; default 0 = no read while it runs)
   BENCH_WINDOWS_ENGINE_QOS    on | off | alt: High QoS on each run's engine process, none, or every other run of a

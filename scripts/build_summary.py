@@ -566,9 +566,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "mem_overlap_at_total_peak_mb": (m.get("memoryAtTotalPeak") or {}).get("overlapMB"),
         # initial CPU frequency cap at launch start (empty on pre-start records)
         "cpu_cap_start_drop_pct": cpu_cap_start_drop_of(d),
-        # every flag of the run (2026-12-23), each known to scripts/run_flags.py, which says whether it
-        # ends the run; an unknown one stops the build here with its name
-        "run_flags": run_flags.column(d, source),
+        # what the record says went wrong with the run, as flags (2026-12-23): scripts/run_flags.py says which
+        # of them leave it out of every number
+        "run_flags": ",".join(run_flags.flags_of(d)),
     }
 
 
@@ -616,6 +616,8 @@ def build_device(raw_dirs=None, out_dir=None):
     with atomic_write(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader(); w.writerows(rows)
+    for text in run_flags.unknown((r["source"], run_flags.row_flags(r)) for r in rows):
+        print(f"WARN {text}")
     return path, len(rows)
 
 
@@ -739,11 +741,11 @@ def main(argv=None):
             "empty where they were not read. `render_leaderboard.arm_row` keeps a `cpu_capped`\n"
             "`true` run out of every number when it is above `CPU_CAP_MAX_DROP_PCT` (15) and pools\n"
             "it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule).\n\n"
-            "`run_flags` (before `source_record`, 2026-12-23) is every flag of the run, comma-separated: the record's\n"
+            "`run_flags` (before `source_record`, 2026-12-23) is the run's flags, comma-separated: the record's\n"
             "`conditions.protocolFlags`, and what other fields say about how it ended (`engine-exit-<n>`, `stop-<reason>`,\n"
             "`status-failed`, `endurance-<status>`, a `native-benchmark-<P>x<D>` run's other token counts). The table in\n"
             "`scripts/run_flags.py` says which of them end the run: such a run stays a row here and in raw but pools into no number (`render_leaderboard.arm_row`;\n"
-            "`methodology/fairness-rules.md` run-ended-rule). A flag the table does not know stops the build.\n\n"
+            "`methodology/fairness-rules.md` run-ended-rule). So does a run with a flag the table does not know.\n\n"
             "Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,\n"
             "MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =\n"
             "`memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +\n"

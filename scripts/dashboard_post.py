@@ -1867,6 +1867,11 @@ def post(top, dirs, sw, args, row, tmp):
     row["check"] = " ".join(f"{n}={verdicts.get(n, '?')}" for n in names)
     for n, left, what in waived:
         log(f"--allow-subset: {n}: {left} ({what}) left out of this commit")
+    # a flag no reader knows costs its own runs, never the sitting: the ledger note names it and the record
+    unknown = [text for r in results for text in r.get("unknown_flags") or []]
+    notes += unknown
+    for text in unknown:
+        log("WARN " + text)
     held = [n for n in names if verdicts.get(n) != "PASS"]
     if held:
         rules = sorted({f["rule"] for r in results if r["name"] in held for f in r["findings"]

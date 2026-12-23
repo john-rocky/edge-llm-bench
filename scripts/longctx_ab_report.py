@@ -51,7 +51,7 @@ def load(campaign, task, review=None):
             reviewed = set((review or {}).get(d.get("id"), []))
             own = set(run_flags.flags_of(d))
             flags = sorted(own | reviewed)
-            voided = reviewed or any(run_flags.lookup(flag)[0] == run_flags.ENDS for flag in own)
+            voided = reviewed or not all(map(run_flags.counts, own))
             rows.append({
                 "arm": d.get("runtime"), "model": d.get("model", {}).get("id"),
                 "quant": d.get("model", {}).get("quantization"),

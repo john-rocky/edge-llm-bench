@@ -879,7 +879,10 @@ class Check:
             left = sorted(rel for rel, _, m in files if m == "untracked")
             self.note(f"committed dir ({self.counts['tracked']} tracked files); untracked beside them: "
                       + ", ".join(left[:3]) + (f" and {len(left) - 3} more" if len(left) > 3 else ""))
-        recs = self.known_flags(recs)
+        # a flag no reader knows keeps its own run out of every number (run_flags.lookup) and holds nothing
+        self.unknown_flags = run_flags.unknown((os.path.join(self.name, os.path.relpath(p, self.path)),
+                                                run_flags.flags_of(r)) for p, r in recs)
+        self.notes += self.unknown_flags
         self.check_files(files)
         self.check_stopped()
         for p, r in self.records:
@@ -901,19 +904,6 @@ class Check:
         self.ledger_row = self.find_ledger()
         self.apply_allow_list()
         return self
-
-    def known_flags(self, recs):
-        """unknown-flag: the records whose run flags scripts/run_flags.py all knows; any other is a finding, since no
-        reader can say whether its run counts."""
-        known = []
-        for p, r in recs:
-            try:
-                run_flags.flags_of(r)
-            except run_flags.UnknownFlag as e:
-                self.add("unknown-flag", f"{os.path.relpath(p, self.path)}: {e}")
-            else:
-                known.append((p, r))
-        return known
 
     # ------------------------------------------------------------ rules: every kind
     def check_files(self, files):
@@ -1094,7 +1084,7 @@ class Check:
         rows = [{"first_ever": str(bool((r.get("metrics") or {}).get("firstEver"))),
                  "cold_run": str(bool((r.get("metrics") or {}).get("coldRun"))),
                  "decode_tps": str((r.get("metrics") or {}).get("decodeTokensPerSecond") or 0),
-                 "run_flags": run_flags.column(r),
+                 "run_flags": ",".join(run_flags.flags_of(r)),
                  "thermal_initial": (r.get("metrics") or {}).get("initialThermalState") or ""}
                 for _, r in recs
                 if r.get("runtime") == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
@@ -1691,6 +1681,7 @@ class Check:
         return {
             "dir": self.path, "name": self.name, "kind": self.kind, "verdict": self.verdict(),
             "findings": self.findings, "notes": self.notes, "samples": self.samples,
+            "unknown_flags": self.unknown_flags,
             "files": {"tracked": self.counts.get("tracked", 0), "untracked": self.counts.get("untracked", 0),
                       "ignored": self.counts.get("ignored", 0)},
             "records": len([1 for _, r in self.records if r is not None]),

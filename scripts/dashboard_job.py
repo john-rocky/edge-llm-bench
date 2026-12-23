@@ -3005,6 +3005,11 @@ def session_stats(rows, regime):
     return (statistics.median(vals) if vals else None), len(vals), sorted(states)
 
 
+def unknown_flags(rows):
+    """What scripts/run_flags.py says of the flags it does not know on these summary rows, one text a flag."""
+    return run_flags.unknown((r.get("source"), run_flags.row_flags(r)) for r in rows)
+
+
 def anchor_cells(schedule, platform):
     plat = PLATFORM_TOKEN[platform]
     cells = [c for c in load_cells(os.path.join(ROOT, schedule["anchors"]))
@@ -3055,6 +3060,8 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     session's on the same device whose anchor ran the same engine build.
     `sitting`: the campaign dirs this sitting has written (the post commits them together);
     when git can list the index, a reference is a committed dir or one of these.
+    details["unknown_flags"], when this dir's runs carry flags scripts/run_flags.py does not know: they cost
+    their own runs, and an anchor they leave short says so in its reason.
     Returns (admitted, reason, details)."""
     adm = schedule.get("admission", {})
     min_runs = int(adm.get("min_anchor_runs", 2))
@@ -3069,6 +3076,9 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     regime = REGIME[PLATFORM_TOKEN[platform]]
     ident = dev["identifier"]
     details = {"regime": regime, "anchors": []}
+    unknown = unknown_flags(r for r in rows if r["campaign"] == campaign_rel_path)
+    if unknown:
+        details["unknown_flags"] = unknown
     anchors = anchor_cells(schedule, platform)
     if not anchors:
         return True, "no anchor cell defined for this platform", details
@@ -3080,6 +3090,8 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
                    and not is_beside_capture(r["platform"], c["arm"], c["model_id"], c["task"], r.get("source"))]
         mine = [r for r in of_cell if r["campaign"] == campaign_rel_path]
         med, n, states = session_stats(mine, regime)
+        if c is primary:
+            unknown_anchor = unknown_flags(mine)
         engine = engine_version_of(mine)
         # candidates: every admitted earlier session with this cell on this
         # device, newest first
@@ -3134,7 +3146,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
                                    "ratio": (med / ref["median"]) if med and ref else None})
     p = details["anchors"][0]
     if p["median"] is None or p["n"] < min_runs:
-        return False, "anchor-short", details
+        return False, "; ".join(["anchor-short", *unknown_anchor]), details
     if p["reference"] and p["median"] < collapse * p["reference"]["median"]:
         return False, "anchor-collapse", details
     hot = [s for s in p["thermal"] if s not in ("nominal", "")]
@@ -3864,6 +3876,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             window_test(fit, first, dev, args, deadline)
     created = []
     planned = []    # a dry run: the campaign dirs the sitting would create
+    unknown = []    # the run flags scripts/run_flags.py does not know, as admit() reads them
 
     def sitting_dirs():
         return (list(planned) if dry else
@@ -3934,6 +3947,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                        "reason": reason, "anchor": details,
                                        "runner_exit": rc, **campaign_notes(anchor_rel)})
             log(f"admission: {'ADMITTED' if admitted else 'ABORTED'} — {reason}")
+            unknown += details.get("unknown_flags", [])
             if not admitted:
                 return EXIT_ABORTED, reason, anchor_rel, sitting_dirs()
 
@@ -4128,6 +4142,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             # so a contention that began after phase A is not admitted blindly
             own_ok, own_reason, own_details = phone_host_step(
                 "admission scan", gate, admit, schedule, dev, rel_path, platform, sitting=created)
+            unknown += own_details.get("unknown_flags", [])
             verdict = "TIMEOUT" if rc == 124 else "COMPLETED"
             # the iPhone runner ends a session whose phone stopped accepting
             # launches (two refusals in a row) and says so in DEVICE_LOST.txt:
@@ -4173,6 +4188,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if out[NO_SPACE] and not one_part:
             worst = max(worst, EXIT_DEVICE)     # an own firing goes on with its other parts: its reason says it
         reason = "ok" if worst == EXIT_OK else VERDICT_NAME[worst].lower()
+        # a flag no reader knows costs its own runs, not the sitting: the ledger names it for the person who adds it
+        reason += "".join(f"; {text}" for text in unknown)
         for word, said in ((NO_BUILD, "skipped, side build not on the phone"),
                            (NO_SPACE, "skipped, too little free space on the phone (needs a human look)"),
                            (UNDER_FLOOR, "skipped tonight, the free space during the part would fall below the phone's "

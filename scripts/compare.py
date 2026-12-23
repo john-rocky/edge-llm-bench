@@ -1665,7 +1665,7 @@ def main(argv=None):
             if not args.model:
                 parser.error("ORG/NAME is required")
             return prepare(args) or 0
-    except (ValueError, OSError, KeyError, run_flags.UnknownFlag, subprocess.CalledProcessError) as exc:
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         print(f"compare: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

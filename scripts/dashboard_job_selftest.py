@@ -1863,6 +1863,7 @@ def main():
     comparison_sitting_cases(tmp, dj)
     comparison_twice_case(tmp, dj)
     beside_night_cases(tmp, dj)
+    unknown_flag_cases(tmp, dj)
     hold_estimate_cases(tmp, dj)
     release_by_cases(tmp, dj)
     gate_deadline_cases(tmp, dj)
@@ -2417,15 +2418,75 @@ def rung_sitting_cases(tmp, dj, now):
 def comparison_host(dj, root, run_matrix, load_rows):
     """dashboard_job in a stand-in repository with a stand-in phone: `run_matrix` is its runner."""
     with contextlib.ExitStack() as stack:
-        stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda *a: {}}))
+        stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda *a: {}, "android": lambda *a: {}}))
         for name, value in {"ROOT": str(root), "HOLD_KEEPER": None, "hold_acquire": lambda *a, **kw: None,
                             "hold_release": lambda *a: None, "phone_gate_env": lambda *a, **kw: {},
                             "release_estimate": lambda *a: None, "load_admission": lambda *a: {},
+                            "android_free_gb": lambda *a: 99.0, "android_push_need_gb": lambda *a: (0.0, []),
                             "tracked_campaign_dirs": lambda *a: None, "sh": lambda *a, **kw: (0, ""),
                             "load_rows": load_rows, "run_matrix": run_matrix}.items():
             stack.enter_context(mock.patch.object(dj, name, value))
         stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         yield
+
+
+def unknown_flag_cases(tmp, dj):
+    """Records with a flag scripts/run_flags.py does not know, through the real summary builder: each costs its own
+    run, the sitting is admitted on its good runs and goes on to the post, and the ledger's reason names it."""
+    print("--- a run flag no reader knows: its own runs are lost, the sitting is not")
+    root = Path(tmp) / "unknown-flag"
+    summary = root / "results/summary"
+    (root / "matrices").mkdir(parents=True)
+    anchor = "android llama.cpp m/anchor short-chat anchor=1 runs=3 file=a.gguf"
+    (root / "matrices/anchors.cells").write_text(anchor + "\n")
+    cells = root / "matrices/set.cells"
+    cells.write_text(f"{anchor}\nandroid llama.cpp m/A short-chat runs=3 file=a.gguf\n")
+    schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/set.cells"}
+    dev = {"platform": "android", "display": "Galaxy S26", "identifier": "SM-S942Q", "serial": "FAKE", "prune": False}
+    real_rows, started = dj.load_rows, []
+
+    def attempt(suffix, melted):
+        """A sitting whose runs melted(is the anchor phase, model, run) carry the flag."""
+        def run_matrix(cells_file, platform, camp, *args, **kwargs):
+            out = root / dj.campaign_rel(camp, platform) / "app-path-android"
+            out.mkdir(parents=True)
+            started.append(camp)
+            for line in (root / cells_file).read_text().splitlines():
+                model = line.split()[2]
+                for run in range(3):
+                    flags = ["engine-melted"] if melted(camp.endswith("-anchor"), model, run) else []
+                    (out / f"{model[2:]}-{run}.json").write_text(json.dumps(
+                        {"id": f"{camp}-{model}-{run}", "runtime": "llama.cpp", "engineVersion": "b1", "task": "short-chat",
+                         "timestamp": f"2026-12-23T06:{len(started):02d}:0{run}Z", "model": {"id": model},
+                         "device": {"systemName": "Android", "modelIdentifier": "SM-S942Q"},
+                         "conditions": {"protocolFlags": flags},
+                         "metrics": {"decodeTokensPerSecond": 50 + run, "coldRun": True,
+                                     "initialThermalState": "nominal"}}))
+            with mock.patch.object(dj.build_summary, "ROOT", str(root)):
+                dj.build_summary.build_device(out_dir=str(summary))
+            return 0
+
+        with comparison_host(dj, root, run_matrix, lambda: real_rows(str(summary / "device-runs.csv"))):
+            code, reason, _, dirs = dj.attempt(schedule, "s26", dev, 1, argparse.Namespace(
+                suffix=suffix, dry_run=False, cells="matrices/set.cells"))
+            return code, reason, dirs, [dj.read_session_json(d) for d in dirs]
+
+    named = "; run flag 'engine-melted' is not in TABLE of scripts/run_flags.py, so no number counts its run: say there "
+    code, reason, dirs, docs = attempt("one", lambda anchor_phase, model, run: not anchor_phase and run == 1)
+    ok(code == dj.EXIT_OK and len(dirs) == 2 and [d["admitted"] for d in docs] == [True, True]
+       and docs[1]["anchor"]["anchors"][0]["n"] == 2 and docs[1]["cells_with_records"] == 2,
+       f"one run of each payload cell with the flag: both dirs admitted, the anchor on its other 2 runs ({code}, {reason})")
+    ok(reason.startswith("ok" + named) and reason.endswith("/app-path-android/A-1.json and 1 more)")
+       and reason[3:].strip() == docs[1]["anchor"]["unknown_flags"][0] and "unknown_flags" not in docs[0]["anchor"],
+       f"the ledger's reason and SESSION.json name the flag and the record ({reason})")
+    code, reason, dirs, docs = attempt("next", lambda *run: False)
+    ref = docs[0]["anchor"]["anchors"][0]["reference"]
+    ok(code == dj.EXIT_OK and reason == "ok" and (ref["campaign"].endswith("-s26-one-android"), ref["n"]) == (True, 2),
+       f"the next sitting goes on, its reference is the good runs of the one before ({code}, {reason})")
+    code, reason, dirs, docs = attempt("all", lambda anchor_phase, model, run: run > 0)
+    ok(code == dj.EXIT_ABORTED and len(dirs) == 1 and reason.startswith("anchor-short" + named)
+       and dirs[0] in reason and docs[0]["reason"] == reason,
+       f"an anchor the flag leaves short: not admitted, and the reason is the flag, not only anchor-short ({reason})")
 
 
 def comparison_twice_case(tmp, dj):

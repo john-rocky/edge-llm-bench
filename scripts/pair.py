@@ -718,7 +718,7 @@ def check_run(audit, run, arm, pair, registry):
     audit.add("capped", run, "CPU clock ceilings", {"flag": flag, "MHz": clocks, "drop_pct": drop},
               "pools under cpu-cap-rule", (flag == "false" or pools) if flag and drop else None)
     # the exit code has its own line below, and token counts the record holds without a flag are tokens-off
-    ended = [name for name in run_flags.flags_of(r) if run_flags.lookup(name)[0] == run_flags.ENDS
+    ended = [name for name in run_flags.flags_of(r) if not run_flags.counts(name)
              and (c.get("exitCode") is None or name != f"engine-exit-{c['exitCode']}")
              and (name in flags or name not in run_flags.COUNT_FLAGS)]
     audit.add("failed-run", run, "flags that end the run (run_flags.py)", ended, [], not ended)
