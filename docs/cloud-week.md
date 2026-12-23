@@ -166,6 +166,8 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 
 No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
 
+`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no number changed, 10 when one did (no error), and 2 when it cannot read the folder.
+
 The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. A record that comes back damaged is named and does not count; the other records of the phone do.
 
 What a run adds is mostly the phones' own logs: `automation/sessions/` in the bucket, and the folders `ddp` and `ddp-raw` of each run on your computer. Nothing reads them after the run has ended, so you can delete them then. `automation/inputs/` holds the models and the engine programs; what is missing there is copied again. Keep all of `edge-llm-bench/week/`: every run reads the records of all runs before it. Old ones count too: the last run of the version before, and repeated runs of one version, which show how much a number moves by itself.

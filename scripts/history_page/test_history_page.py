@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -2698,6 +2699,36 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("LiteRT-LM", self.run_command("digest", "--print")[1])
         os.environ.pop("CI")
         self.assertIn("LiteRT-LM", self.run_command("digest", "--print")[1])
+
+    def test_a_clone_without_the_records_names_the_line_that_brings_them(self):
+        def git(*args, cwd):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True)
+
+        def command(name, *more):
+            out = io.StringIO()
+            with unittest.mock.patch.object(records, "ROOT", small), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                return history.main([name, *more]), out.getvalue()
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
+        full = os.path.dirname(self.results.path)
+        small, line = os.path.join(full, "small"), "git sparse-checkout disable"
+        os.makedirs(os.path.join(self.results.path, "summary"))
+        with open(os.path.join(self.results.path, "summary", "device-runs.csv"), "w") as fh:
+            fh.write("source\n")
+        git("init", "-q", cwd=full)
+        git("add", "results", cwd=full)
+        git("commit", "-q", "-m", "x", cwd=full)
+        git("clone", "-q", "--sparse", full, small, cwd=full)
+        for left_out in ("!/results/raw/", "!/results/"):       # the README's clone, and the cloud week's
+            git("sparse-checkout", "set", "--no-cone", "/*", left_out, cwd=small)
+            for name in ("page", "digest"):
+                code, said = command(name)
+                self.assertEqual((code, f"`{line}` first" in said, len(said.splitlines())), (2, True, 1), said)
+        # somebody's own folder without records is no matter of the clone
+        os.makedirs(os.path.join(full, "mine"))
+        code, said = command("page", "--results", os.path.join(full, "mine"))
+        self.assertEqual((code, line in said, "has no raw/ folder" in said), (2, False, True), said)
+        git(*line.split()[1:], cwd=small)
+        self.assertEqual([command(name)[0] for name in ("page", "digest")], [0, 0])
 
 
 if __name__ == "__main__":

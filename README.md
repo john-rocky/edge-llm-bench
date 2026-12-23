@@ -61,6 +61,8 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench profile "<row>"` runs one row again on an Android phone with a profiler, and writes one page that says where the time went. A row is a record file, or its device, engine, model and task. It needs a phone on a USB cable, or `--ddp` for a phone of a device lab, which is billed to your Cloud project. [docs/profiling-subcommand-design.md](docs/profiling-subcommand-design.md) explains it and starts with a stored example, `results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm`.
 
+`./bench page` writes one HTML file with the newest numbers, their history and what changed. `./bench digest --print` shows what changed in at most five lines. Both read the raw records, so they need a full clone, or a results folder of your own: `--results <folder>` ([what they write](docs/cloud-week.md#where-the-results-are)).
+
 ## Setup
 
 You can read the records without any setup. To measure, set up the device once. `./bench doctor` says what is missing and how to fix it.

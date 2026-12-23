@@ -55,9 +55,13 @@ def main(argv=None):
     import names
     import news
     import records
-    from bench_common import atomic_write
+    from bench_common import GET_ALL_RECORDS, atomic_write, left_out_records
     own = os.path.join(records.ROOT, "results")
     results = os.path.abspath(args.results or own)
+    mine = os.path.realpath(results) == os.path.realpath(own)
+    if mine and not os.path.isdir(os.path.join(results, "raw")) and left_out_records(records.ROOT):
+        return stop(f"this clone leaves out the records in results/raw, which ./bench {args.command} reads: {GET_ALL_RECORDS}. "
+                    "For a results folder of your own, add --results <folder>")
     if not os.path.isdir(results):
         return stop(f"there is no folder {results}")
     if not os.path.isdir(os.path.join(results, "raw")):
@@ -65,8 +69,7 @@ def main(argv=None):
     subject = names.runtime_named(args.subject) if args.subject else None
     if args.subject and not subject:
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
-    target = os.path.join(records.ROOT, ".dashboard", "history") if os.path.realpath(results) == os.path.realpath(own) \
-        else os.path.join(results, "page")
+    target = os.path.join(records.ROOT, ".dashboard", "history") if mine else os.path.join(results, "page")
     data = news.compute(records.read(results), subject, args.next or "")
     if args.command == "page":
         return write_page(args, data, target, atomic_write)

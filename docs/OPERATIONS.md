@@ -2,7 +2,7 @@
 
 The runbooks to operate this repo continuously: release
 regressions, adding models/arms/devices, and the parts that stay manual. The
-measurement rules live in `methodology/fairness-rules.md` (11 rules + the
+measurement rules live in `methodology/fairness-rules.md` (with the
 working-rule slug table); this file is only *how to run the machine*.
 
 ## The core loop
@@ -13,6 +13,8 @@ working-rule slug table); this file is only *how to run the machine*.
 ./bench matrix  <cells>      # standing matrix -> summary -> RESULTS -> LEADERBOARD
 ./bench regress <cells> --engine <arm> --version <v> --baseline <selector>
 ./bench profile <row> [--beside <version>]  # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
+./bench page                 # the newest numbers, their history, what changed: .dashboard/history/index.html
+./bench digest --print       # what changed, in at most five lines; exit 0 = nothing, 10 = a number changed (no error)
 ```
 
 `doctor` exists so a run never dies mid-capture on a missing tool, binary, or
