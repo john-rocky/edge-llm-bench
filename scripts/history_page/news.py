@@ -123,7 +123,12 @@ def compare(lines, last):
         _link(line, line["current"])
     apply_verdicts(lines, JUDGED)
     releases = {_place(line): line for line in lines if not line["own"]}
+    beside = collections.defaultdict(list)
     for line in lines:
+        beside[_place(line)[:-1], line["own"]].append(line)
+    for line in lines:
+        files = None if line["own"] else _files(line, beside[_place(line)[:-1], line["own"]], last)
+        line["files"] = {m: _file_step(files, m, last) for m in JUDGED if files and _compared(line, m)}
         release = releases.get(_place(line)) if line["own"] else None
         line["steps"] = {m: () if not _compared(line, m) else _own_steps(line, release, m, last) if line["own"] else _steps(line, m, last)
                          for m in JUDGED}
@@ -149,7 +154,43 @@ def _mark(line, point, metric, vp):
 
 
 def _place(line):
-    return tuple(line[k] for k in ("platform", "device", "arm", "repo", "file", "task", "context"))
+    return tuple(line[k] for k in ("platform", "device", "arm", "repo", "task", "context", "file"))
+
+
+OLDER_FILE = re.compile(r"_at-[0-9a-f]{7,40}(?=\.|$)")      # the older file of one name runs beside the newer one as name_at-<its commit>
+
+
+def _files(line, lines, last):
+    """The line with its model files in the place of its versions, None where one file is all there is: every set of runs that this version of
+    the runtime made here (lines) with a file of this name, or of the one name with the same bits that the run before had in its place.
+    A file is as old as its first session here."""
+    new, name, first = line["current"], OLDER_FILE.sub("", line["file"]), {}
+    found = sorted(((p["began"], p["sitting"], OLDER_FILE.sub("", other["file"]), p) for other in lines for p in other["every"] if p["sha256"] and " / " not in p["sha256"]
+                    and same_version(p["engine"], new["engine"]) and (other is line or p["bits"]["class"] == new["bits"]["class"])), key=lambda x: x[:3])
+    earlier = [x for x in found if x[1] not in last]
+    before = {x[2] for x in earlier if x[1] == earlier[-1][1]}
+    names = {name, *before} if len(before) == 1 and {x[2] for x in found if x[1] in last} == {name} and new["bits"]["class"] else {name}
+    points = [(p, called if len(names) > 1 else p["sha256"][:8]) for _, _, called, p in found if called in names]
+    # what is read from the later answers is made again: it has the name of the runtime's version
+    tagged = [{**{k: v for k, v in p.items() if k != "later"}, "engine": f"file {called}", "ran": p["engine"], "of": p["sha256"], "sha256": ""} for p, called in points]
+    for p in tagged:
+        first.setdefault(p["engine"], p["began"])
+    current = next((copy for (p, _), copy in zip(points, tagged) if p is new), None)
+    return dict(line, points=tagged, every=tagged, current=current, first_seen=first) if current and len(first) > 1 else None
+
+
+def _file_step(line, metric, last):
+    """The file of such a line (_files) against the one directly before it, or None: side by side it is judged as a version is. Without that it
+    is said once, in the run that has another file than the run before, and nothing is called: the two ran on two days."""
+    older, new, before = older_versions(line), line["current"], before_run(line, last)
+    fresh = new["sitting"] in last and bool(before) and new["engine"] not in {p["engine"] for p in before if p["sitting"] == before[-1]["sitting"]}
+    step = _side_by_side(line, older[0], metric, last) if older else None
+    if not step and fresh and metric in SPEEDS and regression_value(new, metric):
+        old = next((p for p in reversed(before) if regression_value(p, metric)), new)
+        step = old["engine"] != new["engine"] and (_moved(line, None, metric, last)
+                                                   or _step(old, new, metric, beside=False, times=1, verdict="small", news=True, limit=None))
+        step = step and dict(step, why=[*step["why"], "the two files were not measured side by side"])
+    return dict(step, file=True, fresh=fresh) if step else None
 
 
 def _link(line, current):
@@ -228,10 +269,10 @@ def _moved(line, release, metric, last):
     if ratio and (max(ratio, 1 / ratio) - 1) * 100 <= limit:
         return None
     beside = (f"the release beside it, {version_name(same)}, read {number(metric, today)}" + (" both times" if number(metric, then) == number(metric, today) else
-              f", and {number(metric, then)} then") if same else "no release was measured beside both")
+              f", and {number(metric, then)} then") if same else "no release was measured beside both" if line["own"] else "")
     first = FIRST_ANSWERS if answer_of(old) or answer_of(new) else _start(line, old, new, metric)
     return _step(old, new, metric, beside=False, times=1, verdict="open", news=True, limit=changed.least(limit, 1 if now["median"] > was["median"] else -1),
-                 why=[*filter(None, [first]), beside, *(["one version can move as far there from one night to the next"] if changed.swing(was, now) < place else [])],
+                 why=[*filter(None, [first, beside]), *(["one version can move as far there from one night to the next"] if changed.swing(was, now) < place else [])],
                  waits=int(not first))
 
 
@@ -625,6 +666,8 @@ def changes(tables, last, subject=None):
            the release beside it says nothing of it. tell: it fell
     first_only  the later answers of a pair of versions have not fallen, and the first ones after the start have, night after night. It is no
            change, and nobody is told
+    files  the model file is another one than before, and new, still, back and open do not have it: both numbers. Files that ran side by side
+           are judged as versions are, and stand there. tell: another day, and it fell as far as `moved` asks
     unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
     gaps   the distance between two runtimes, where a new change moved it
     worse  (of an item) the number got worse; with a subject: worse for it, so also another runtime that got faster
@@ -632,7 +675,7 @@ def changes(tables, last, subject=None):
     compared, again: how many numbers met one of an older version, and one of an earlier run of the same version. checked: both, for
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
-    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
+    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
@@ -649,7 +692,8 @@ def changes(tables, last, subject=None):
                     again = own and not line["own"] and metric in line["again"] and len(own_sessions(line, metric)) > 1
                     out["again"], out["checked"] = out["again"] + again, out["checked"] + again
                     falls = bool(fall) and "back" not in fall and fall["news"] and (fall["verdict"] in CALLED or bool(fall["waits"]))
-                    for step in [*line["steps"][metric], *filter(None, [fall])]:
+                    file = line["files"].get(metric)
+                    for step in [*line["steps"][metric], *filter(None, [fall, file if file and file["beside"] else None])]:
                         waits = bool(step.get("waits")) and step["news"] and (step["pct"] < 0 and own or step.get("large", False))
                         ends = "back" in step and (own or step["back"]["called"] or step.get("heard", False))      # somebody was told of it
                         gone = ends and (step.get("heard", False) or diff_pct(step["back"]["value"], step["back"]["prev_value"], BETTER[metric] == "higher") < 0)
@@ -661,7 +705,7 @@ def changes(tables, last, subject=None):
                         if step["verdict"] == "unlike":
                             out["unlike"].append(item)
                             continue
-                        met = not line["own"] and step is not fall and step.get("judged", True) and not step["past"]
+                        met = not line["own"] and step is not fall and step is not file and step.get("judged", True) and not step["past"]
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
                         if falls and step is not fall and not step["beside"] and step["verdict"] in CALLED and step["pct"] < 0:
                             continue        # it fell in this run: not "still" lower than on another day, and not told twice
@@ -673,6 +717,9 @@ def changes(tables, last, subject=None):
                             out["still"].append(item)
                         elif step["verdict"] == "open" and abs(step["pct"]) > SPREAD_FLAG:
                             out["open"].append(item)
+                    if file and file["fresh"] and not (file["beside"] and (file["verdict"] in CALLED or abs(file["pct"]) > SPREAD_FLAG)):
+                        out["files"].append({**file, "row": row, "runtime": runtime, "line": line, "worse": (file["pct"] < 0) == own,
+                                             "tell": own and not file["beside"] and bool(file.get("waits")) and file["pct"] < 0})
                     step = line["moved"].get(metric) if own else None
                     if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0)
                                         for s in (*line["steps"][metric], *([fall] if fall and fall.get("recovered") else []))):
@@ -680,7 +727,7 @@ def changes(tables, last, subject=None):
                                              "tell": bool(step["waits"]) and step["pct"] < 0})
             if any(line["current"]["sitting"] in last for line in row["cells"].values()):
                 out["gaps"] += _gaps(row, subject)
-    for key in ("new", "still", "back", "open", "moved", "first_only"):
+    for key in ("new", "still", "back", "open", "moved", "first_only", "files"):
         out[key].sort(key=lambda c: (not c["worse"], c["runtime"] != subject, JUDGED.index(c["metric"]), -abs(c["pct"])))
     out["gaps"].sort(key=lambda g: (not g["grew"], g["metric"], -abs(g["now_pct"] - g["before_pct"])))
     return out

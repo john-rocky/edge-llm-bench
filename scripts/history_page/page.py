@@ -213,9 +213,13 @@ def top(data):
     if own:
         down, up = (digest.numbers([c for c in own if (c["pct"] < 0) is side]) for side in (True, False))
         more += f' <a href="#changed">Your own build against the release beside it</a>: {plural(down, "number")} worse, {up} better.'
+    against = ""
     if moved := data["changes"]["moved"]:
         down, up = (digest.numbers([c for c in moved if (c["pct"] < 0) is side]) for side in (True, False))
-        more += f' <a href="#changed">Your own build against the one of the run before</a>: {plural(down, "number")} lower, {up} higher.'
+        against += f'<a href="#changed">Your own build against the one of the run before</a>: {plural(down, "number")} lower, {up} higher. '
+    if files := digest.other_files(data):
+        down, up = (digest.numbers([c for c in files if (c["pct"] < 0) is side and abs(c["pct"]) > SPREAD_FLAG]) for side in (True, False))
+        against += f'<a href="#changed">Another model file than before</a>: {plural(down, "number")} more than {SPREAD_FLAG:g} % lower, {up} higher. '
     if found:
         worse, better = (digest.numbers([c for c in found if (c["pct"] < 0) is side]) for side in (True, False))
         beside = digest.numbers([c for c in found if c["beside"]])
@@ -223,10 +227,14 @@ def top(data):
                "none of them with both versions side by side yet" if not beside else f"{beside} of them with both versions side by side")
         memory = worse and all(c["metric"] == "mem_peak_mb" for c in found if c["pct"] < 0)
         of_what = (", of memory" if worse == 1 else ", all of them memory") if memory else ""
-        out.append(f'<p>Against older versions: <a href="#changed"><b>{plural(worse, "number")} worse</b>{of_what}, {better} better</a>, {how}.'
+        files = " and model files" if any(c.get("file") for c in found) else ""
+        more = f"{more} {against}".rstrip()
+        out.append(f'<p>Against older versions{files}: <a href="#changed"><b>{plural(worse, "number")} worse</b>{of_what}, {better} better</a>, {how}.'
                    f'{f" Known before: {sure}." if sure else ""}{more}</p>')
     else:
-        out.append(f'<p>Against older versions: {f"{sure}; " if sure else ""}<a href="#changed">{esc(digest.state(data)[0])}</a>.{more}</p>')
+        words = digest.state(data)[0]
+        first, more = (against, more) if "else" in words and not sure else ("", f"{more} {against}".rstrip())     # "nothing else" follows what it leaves out
+        out.append(f'<p>{first}Against older versions: {f"{sure}; " if sure else ""}<a href="#changed">{esc(words)}</a>.{more}</p>')
     entries = (("Decode", "how fast the answer is written, in tokens per second. A token is about three quarters of a word. Higher is better."),
                ("Prompt speed", "how fast the question is read, in tokens per second. Higher is better."),
                ("First token", "the time from the question to the first piece of the answer, in milliseconds. Lower is better."),
@@ -532,8 +540,15 @@ def changed(data):
     told = digest.told(data)
     if sure := digest.confirmed(data):
         out.append(change_block(data, f"Confirmed on a second night: {digest.numbers(sure)}", sure))
+    others = []
+    if found["files"]:
+        others.append(change_block(data, f"The model file is another one than before: {digest.numbers(found['files'])}", found["files"]))
+    if found["moved"]:
+        others.append(change_block(data, f"Your own build against the one of the run before: {digest.numbers(found['moved'])}", found["moved"]))
     if not found["new"] and not told:
         words, basis = digest.state(data)
+        if "else" in words:     # after what it leaves out
+            out, others = out + others, []
         out.append(f"<p><b>{esc(sentence(words))}</b> {esc(basis)}</p>")
     if found["unlike"]:
         said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
@@ -562,8 +577,7 @@ def changed(data):
         out.append(change_block(data, f"Slower in the first answer after the start only: {digest.numbers(found['first_only'])}", found["first_only"])
                    + "<p>The later answers of the same starts are not slower. They are what two versions are compared on, so no version is called slower "
                      "here. The tables show the first answer.</p>")
-    if found["moved"]:
-        out.append(change_block(data, f"Your own build against the one of the run before: {digest.numbers(found['moved'])}", found["moved"]))
+    out += others
     if other := digest.archives_line(data):
         out.append(f"<p>{esc(other)}</p>")
     if found["gaps"]:
@@ -616,7 +630,7 @@ def change_table(data, items):
 def limit_words(data, c):
     if "back" in c:
         return digest.was_words(c)
-    if c["tell"] and c["verdict"] == "open":
+    if c["tell"] and c["verdict"] == "open" and (c["beside"] or c["same"]):      # a later session decides it
         said = not_decided_yet(c, data["next_session"])
     else:
         said = "; ".join(c["why"]) if c["why"] or c["limit"] is None else f"a change counts from {c['limit']:.0f} %"
@@ -817,7 +831,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "")
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
-    small = [step_words(step) for step in (*line["steps"].get(metric, []), line["again"].get(metric)) if step and step["verdict"] in CALLED]
+    small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
     if metric in S.SPEEDS and (apart := runs_apart(point, metric)):
         small.append(esc(apart))
     if metric == "decode_tps":
@@ -904,7 +918,7 @@ def legend(data, rows, notes):
     text = []
     points = [line["current"] for row in rows for line in row["cells"].values()]
     steps = [step for row in rows for line in row["cells"].values() for found in line["steps"].values() for step in found if step["verdict"] in CALLED]
-    steps += [step for row in rows for line in row["cells"].values() for step in line["again"].values() if step and step["verdict"] in CALLED]
+    steps += [step for row in rows for line in row["cells"].values() for step in (*line["again"].values(), *line["files"].values()) if step and step["verdict"] in CALLED]
     if any(S.ranking(row, m) for row in rows for m in S.METRICS):
         text.append('<span class="best">&nbsp;Green&nbsp;</span> the fastest, <span class="worst">&nbsp;red&nbsp;</span> the slowest of the numbers of a line '
                     "that can be ranked. A number with a note is not one of them.")
@@ -912,7 +926,7 @@ def legend(data, rows, notes):
     if past:
         text.append("A day and an older version under a number: both ran side by side on that day, and this number is newer.")
     if steps:
-        how = [words for words, kind in (("vs a version: that older version was measured side by side", (True, False)),
+        how = [words for words, kind in (("vs a version, or a model file: the older one was measured side by side", (True, False)),
                                          ("vs a day: the older version ran on that day, so the day may be the reason", (False, False)),
                                          ("same version: its own number of that day", (False, True)))
                if any((step["beside"], step["same"]) == kind for step in steps)]

@@ -84,6 +84,8 @@ def version_name(engine):
         return OWN_BUILD.fullmatch(engine).group(2)
     if re.fullmatch(r"[0-9a-f]{40}", engine or ""):
         return _TAGS.get(engine, engine[:8])
+    if (engine or "").startswith("file "):       # a model file in the place of a version (news._files)
+        return engine
     first = re.search(r"\d+(?:\.\d+)+", engine or "") if " " in (engine or "") else None
     return first.group() if first else engine or "version not recorded"
 

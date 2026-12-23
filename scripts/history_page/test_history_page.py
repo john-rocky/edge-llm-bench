@@ -472,13 +472,11 @@ class HistoryPage(unittest.TestCase):
 
     def test_what_is_no_fall_of_one_version(self):
         for what, limit, weeks, options in (("this place moves by more than that by itself", 30, (400, 320), {}), ("the runs overlap", 5, (400, 300), {"spread": 0.5}),
-                                            ("a rise", 5, (400, 800), {}), ("another file", 5, (400,), {"sha": "e" * 64})):
+                                            ("a rise", 5, (400, 800), {})):
             with self.subTest(what), tempfile.TemporaryDirectory() as scratch:
                 self.results, self.week = Results(scratch), 0
                 self.place(limit, True)
                 found = self.again(*weeks, **options)[1]
-                if what == "another file":
-                    found = self.again(200, sha="f" * 64)[1]
                 self.assertEqual((found["cells"], found["tell"]), ([], False))
 
     def test_a_loss_of_a_third_is_told_where_one_version_alone_has_moved_more(self):
@@ -824,6 +822,77 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-30", [("litert-lm-gpu", "v0.21.0", 80, 1000, {"sha": "b" * 64})], run="0003")
         self.assertNotIn("Not comparable", self.digest()[0])       # it stays another file: said once in the text
         self.assertIn("Not comparable with v0.20.0", self.page())
+
+    def files(self, *weeks, limit=5.0, names=()):
+        """One runtime version with a model file that changes: weeks = ({the first letter of a file: decode}). Of two in one week the older one has
+        its commit in its name. names: {letter: a name of its own}."""
+        self.results, (repo, name) = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), FILES["litert-lm"][:2]
+        self.place(limit, True)
+        for n, found in enumerate(weeks, 1):
+            rows = [("litert-lm-gpu", "v0.21.0", speed, 1000, {"sha": sha * 64, "source": (repo, dict(names).get(sha) or (
+                name if sha == max(found) else name.replace(".litertlm", "_at-1234567.litertlm")))}) for sha, speed in found.items()]
+            rows.append(("litert-lm-cpu", "v0.21.0", 50, 500))       # its file stays what it is
+            self.results.session(str(datetime.date(2026, 12, 2) + datetime.timedelta(days=7 * n)), rows, run=f"{n:04d}")
+        return self.digest()
+
+    def test_another_model_file_on_another_day(self):
+        """It takes the older one's place, and no run has both. Said once with both numbers, told where it fell."""
+        text, changes = self.files({"a": 100}, {"b": 60})
+        self.assertTrue(text.startswith("The model file changed: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with file aaaaaaaa (9 Dec), 60.0 tokens per "
+                                        "second with file bbbbbbbb (16 Dec), 40 % lower; the two files were not measured side by side. 1 more number with another file than before.\nLiteRT-LM v0.21.0 on "), text)
+        self.assertNotRegex(text, "othing changed|lower than|slower")
+        self.assertEqual((changes["changed"], changes["tell"], changes["open"], changes["cells"]), (False, True, [], []))
+        fall = changes["other_files"][0]
+        self.assertEqual((fall["metric"], fall["before"]["version"], fall["before"]["sha256"], fall["now"]["sha256"], fall["now"]["file"], fall["tell"]),
+                         ("decode_tps", "v0.21.0", "a" * 64, "b" * 64, FILES["litert-lm"][1], True))
+        page = self.page()
+        self.assertIn('<p><a href="#changed">Another model file than before</a>: 1 number more than 5 % lower, 0 higher. Against older versions: <a href="#changed">nothing else changed</a>.</p>',
+                      page)
+        self.assertRegex(page, r"(?s)<h3>The model file is another one than before: 2</h3>.*40.% lower.*no change.*<b>Nothing else changed\.</b>")
+        self.assertNotIn("not decided yet:", page)
+        # said and not told: small, inside what this place moves by itself, higher
+        for now, limit, words in ((99, 5.0, "99.0 tokens per second with file bbbbbbbb (16 Dec), 1 % lower; the two"), (85, 40.0, "(16 Dec), 15 % lower; "), (140, 5.0, "(16 Dec), 40 % higher; ")):
+            text, changes = self.files({"a": 100}, {"b": now}, limit=limit)
+            self.assertRegex(text, r"^LiteRT-LM v0\.21\.0 on .*: nothing changed except model files \(2 comparisons .*\)\. The model file changed: LiteRT-LM decode with .*" + re.escape(words))
+            self.assertEqual((changes["tell"], changes["changed"], len(changes["other_files"])), (False, False, 2))
+        # said once; a file that takes the place of a newer one is another file, too
+        text, changes = self.files({"a": 100}, {"b": 60}, {"b": 60})
+        self.assertEqual((changes["tell"], changes["other_files"]), (False, []))
+        self.assertIn("nothing changed (", text)
+        text, changes = self.files({"a": 60}, {"b": 100}, {"a": 60})
+        self.assertTrue(text.startswith("The model file changed: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with file bbbbbbbb (16 Dec), 60.0 tokens "), text)
+        self.assertTrue(changes["tell"])
+
+    def test_a_model_file_of_another_name_in_the_place_of_the_one_before(self):
+        other = {"b": "Qwen3-0.6B_new.litertlm"}
+        text, changes = self.files({"a": 100}, {"b": 60}, names=other)
+        self.assertTrue(text.startswith("The model file changed: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm "
+                                        "(9 Dec), 60.0 tokens per second with file Qwen3-0.6B_new.litertlm (16 Dec), 40 % lower; the two files were not measured side by side. "), text)
+        self.assertEqual((changes["changed"], changes["tell"], changes["other_files"][0]["now"]["file"]), (False, True, other["b"]))
+        # a second file beside the first takes nobody's place, neither does the one of two that is left, nor one of other bits
+        for name, *weeks in ((other["b"], {"a": 100}, {"a": 100, "b": 60}), (other["b"], {"a": 100, "b": 60}, {"b": 60}), ("Qwen3-0.6B.litertlm", {"a": 100}, {"b": 60})):
+            changes = self.files(*weeks, names={"a": FILES["litert-lm"][1], "b": name})[1]
+            self.assertEqual((changes["tell"], changes["changed"], changes["other_files"]), (False, False, []))
+
+    def test_a_newer_model_file_beside_the_older_one(self):
+        """In turns in one run they are judged as two versions are."""
+        text, changes = self.files({"a": 100}, {"a": 100, "b": 60})
+        self.assertTrue(text.startswith("Slower: LiteRT-LM with file bbbbbbbb is 40 % slower in decode than with file aaaaaaaa for Qwen 3 0.6B 4-bit on the Galaxy S26 (cloud), GPU: 100 to 60.0 "
+                                        "tokens per second, measured side by side, one night so far.\n"), text)
+        (cell,) = changes["cells"]
+        self.assertEqual((cell["before"]["sha256"][0], cell["now"]["sha256"][0], cell["now"]["version"], changes["new_versions"]), ("a", "b", "v0.21.0", []))
+        page = self.page()
+        self.assertIn("40\u00a0% vs file aaaaaaaa", page)
+        self.assertRegex(page, "Against older versions and model files: <a href=.#changed.><b>1 number worse</b>, 0 better</a>, all with both versions side by side\.</p>")
+        self.assertNotIn("The model file changed", text)     # its other numbers stand in changes.json
+        self.assertEqual({c["metric"] for c in changes["other_files"]}, {"prefill_tps", "mem_peak_mb"})
+        text = self.files({"a": 100}, {"a": 100, "b": 60}, {"a": 100, "b": 60})[0]
+        self.assertTrue(text.startswith("Confirmed on a second night: LiteRT-LM with file bbbbbbbb is 40 % slower in decode than with file aaaaaaaa for "), text)
+        text, changes = self.files({"a": 100}, {"a": 100, "b": 101})
+        self.assertIn("nothing changed except model files (", text)
+        self.assertIn("101 tokens per second with file bbbbbbbb, 1 % higher, no clear difference.", text)
+        self.assertFalse(changes["tell"] or changes["changed"])
+        self.assertEqual(self.files({"a": 100}, {"a": 100, "b": 101}, {"a": 100, "b": 101})[1]["other_files"], [])     # said in the first run of the two
 
     def test_a_line_in_the_chart_joins_only_what_may_be_compared(self):
         for n, sha in enumerate("aaabb"):

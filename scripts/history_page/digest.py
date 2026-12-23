@@ -25,6 +25,8 @@ def text(data, link=""):
     found, own = data["changes"], own_lines(data)
     said = {c["line"]["own"] for c in (*found["new"], *found["moved"])} | {own_build(m["version"]) for m in data["missing"]}
     archives = archives_line(data, said)        # the others stand in the line of their build
+    files, heard = file_line(data), any(c["tell"] for c in found["files"])
+    own, archives = own + [files] * heard, _joined(archives, "" if heard else files)
     released = [c for c in found["new"] if not c["line"]["own"]]
     if not released and not found["versions"]:
         first = list(filter(None, (confirmed_line(data), failed_line(data, True), " ".join(own))))
@@ -85,8 +87,9 @@ def state(data):
     yet = " yet" if any(c.get("waits") for c in found["open"]) else ""        # only where a later night can decide it
     nothing = "no number changed" if data["failed_runs"] else "nothing changed"
     words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if found["open"] else (
-        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] else nothing)
-    words += " except first answers" if found["first_only"] and not found["open"] else ""
+        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] or any(c["tell"] for c in found["files"]) else nothing)
+    but = ["first answers"] * bool(found["first_only"]) + ["model files"] * (bool(found["files"]) and not any(c["tell"] for c in found["files"]))
+    words += f" except {listing(but)}" if but and not found["open"] else ""
     return words, f"({', '.join(filter(None, (older, again if found['again'] else '')))})"
 
 
@@ -293,7 +296,8 @@ def change_sentence(data, c):
     sure = c["beside"] and c["verdict"] in CALLED
     what = change_words(metric, c["prev_value"], c["value"], beside=sure)
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
-    where = f"with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
+    label = row["label"].replace(f", {c['line']['file']}", "") if c.get("file") else row["label"]     # the sentence names both files itself
+    where = f"with {(row['model'] + ' ' + label).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
     before, now = number(metric, c["prev_value"]), number(metric, c["value"])
     if c["same"] and c["verdict"] in CALLED:
         what = change_words(metric, c["prev_value"], c["value"])
@@ -302,10 +306,12 @@ def change_sentence(data, c):
     if not sure:
         then, today = ("" if c["beside"] and not c["past"] else f" ({day(p['captured'], short=True)}{few_runs(n)})"
                        for p, n in zip((c["prev"], c["point"]), c["runs"]))
-        rest = "; " + "; ".join(c["why"]) if c["why"] else ", not confirmed side by side yet"
+        rest = "; " + "; ".join(c["why"]) if c["why"] else ", not confirmed side by side yet" if not c["beside"] else ", no clear difference" if round(c["pct"]) else ""
         return f"{c['runtime']} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}."
     needs, is_ = ("needed", "was") if c["past"] else ("needs", "is")
     verb = f"{needs} {what} than" if metric == "mem_peak_mb" else f"{is_} {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
+    if c.get("file"):       # "with file 0f9e8d7c is 37 % slower in decode than with file a1b2c3d4 for Qwen 3 0.6B on ..."
+        old, new, where = f"with {old}", f"with {new}", where.replace("with ", "for ", 1)
     how = f"on {c['times']} nights" if c["past"] and c["times"] > 1 else "on one night" if c["past"] else how_measured(c)
     return f"{c['runtime']}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}."
 
@@ -486,6 +492,24 @@ def moved_line(data, items):
     more = others(items, [c])
     return (f"{'Lower' if c['pct'] < 0 else 'Higher'} than in the run before: {change_sentence(data, c)}"
             + (f" {plural(numbers(more), 'more number')} like this." if more else ""))
+
+
+def other_files(data):
+    """The numbers of the rows whose model file is another one than in the run before, without the rows whose two files a verdict names."""
+    found = data["changes"]
+    said = {id(c["line"]) for key in ("new", "still", "back", "open") for c in found[key] if c.get("file")}
+    return [c for c in found["files"] if id(c["line"]) not in said]
+
+
+def file_line(data):
+    """The rows whose model file is another one than in the run before: the largest fall or else the largest change with both numbers, the
+    others counted."""
+    items = other_files(data)
+    if not items:
+        return ""
+    c = max(items, key=lambda c: (c["tell"], c["line"]["family"] == data["subject"], c["pct"] < -SPREAD_FLAG, abs(c["pct"])))
+    more = numbers(others(items, [c]))
+    return f"The model file changed: {change_sentence(data, c)}" + (f" {plural(more, 'more number')} with another file than before." if more else "")
 
 
 def other_archives(data, but=()):
@@ -731,12 +755,12 @@ def first_tokens(data):
 
 def changes(data):
     found = data["changes"] if data["lines"] else {
-        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "unlike": [], "gaps": [], "versions": {}}
+        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "unlike": [], "gaps": [], "versions": {}}
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
             "next_session": data["next_session"] or None,
-            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *found["moved"], *data["failed_runs"])),
+            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *found["moved"], *found["files"], *data["failed_runs"])),
             "changed": bool(found["new"]), "cells": [_cell(data, c) for c in found["new"]],
             "open": [{**_cell(data, c), "tell": c["tell"], **({"said": not_decided_yet(c, data["next_session"])} if c["tell"] else {})}
                      for c in found["open"]], "gaps": [_gap(data, g) for g in found["gaps"]],
@@ -744,6 +768,7 @@ def changes(data):
             "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
             "moved": [{**_cell(data, c), "tell": c["tell"]} for c in found["moved"]],
             "first_answer_only": [_cell(data, c) for c in found["first_only"]],
+            "other_files": [{**_cell(data, c), "tell": c["tell"]} for c in found["files"]],
             "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
@@ -771,8 +796,9 @@ def _where(data, row):
 
 def _cell(data, c):
     def side(point, runs):
-        return {"value": round(point[c["metric"]], 2), "version": version_name(point["engine"]), "engine": point["engine"],
-                "day": point["captured"], "sitting": point["sitting"], "runs": runs}
+        engine = point.get("ran", point["engine"])       # two model files (news._files) ran on one version
+        return {"value": round(point[c["metric"]], 2), "version": version_name(engine), "engine": engine, "day": point["captured"],
+                "sitting": point["sitting"], "runs": runs, **({"file": point["file"], "sha256": point["of"]} if "of" in point else {})}
     apart = "on different days" if c["prev"]["captured"] != c["point"]["captured"] else "on one day, not side by side"
     words = ("more memory", "less memory") if c["metric"] == "mem_peak_mb" else (
         ("slower", "faster") if (c["beside"] or c["same"]) and c["verdict"] in CALLED else ("lower", "higher"))

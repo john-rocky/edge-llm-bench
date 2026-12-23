@@ -1957,6 +1957,21 @@ class WeekTest(unittest.TestCase):
         self.assertRegex(told, r"The own build nightly is another archive than on \d+ \w+ 20\d\d \(\w{8}, before \w{8}\)\.")
         self.assertNotEqual(set(self.folder.glob("*/log/*-news-*.txt")), news)
 
+    def test_a_model_file_that_changed_on_the_hub_is_told(self):
+        """The list took what the Hub has under the same name now, and no run has both files."""
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        self.settings(devices=["m1q-36"])
+        self.week()
+        files, speeds, news = json.loads((self.folder / "my.files.json").read_text()), self.fake.out / "v0.21.0.litert", set(self.folder.glob("*/log/*-news-*.txt"))
+        files["org/Tiny"]["tiny.litertlm"] = self.fake.model("org/Tiny", "tiny.litertlm", b"weights of today")
+        self.put("my.files.json", json.dumps(files))
+        speeds.write_text(speeds.read_text().replace("401.25", "240.25"))
+        self.fake.ahead += 7 * DAY
+        self.week()
+        self.assertRegex(self.told(), r"The model file changed: LiteRT-LM prompt speed with Tiny on the Galaxy S26 \(cloud\), CPU: 401 with file \w{8} \(\d+ \w+\), "
+                                      r"240 tokens per second with file \w{8} \(\d+ \w+\), 40 % lower; the two files were not measured side by side\.")
+        self.assertNotEqual(set(self.folder.glob("*/log/*-news-*.txt")), news)
+
     def test_a_first_run_between_two_weeks_hides_no_lost_number(self):
         self.week()
         (self.folder / "matrices").mkdir()
