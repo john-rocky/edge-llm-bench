@@ -2168,7 +2168,7 @@
     }
    ],
    "week": {
-    "order": 1,
+    "order": 2,
     "all_tasks": true,
     "own": {
      "files": [
@@ -4552,7 +4552,7 @@
    ],
    "base_revision": "f72dfe953f534820b0cbbbff63b003fd2d43ced5",
    "week": {
-    "order": 2,
+    "order": 3,
     "all_tasks": true,
     "own": {
      "files": [
@@ -10519,7 +10519,7 @@
     "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite"
    ],
    "week": {
-    "order": 3,
+    "order": 1,
     "files": {
      "android": [
       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",

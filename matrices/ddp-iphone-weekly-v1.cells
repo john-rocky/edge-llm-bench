@@ -3,6 +3,15 @@
 # The order: A model without `week` stands behind the models that have it, the newest first, and a limit of money or time drops from the end.
 # The files, by repository, revision, sha256 and size: ddp-iphone-weekly-v1.files.json
 
+# --- Gemma 4 E2B: followed from release to release, not ranked between runtimes
+#   MLX: needs more memory than an app gets on this phone
+#   With each runtime's own file, about 4 bits: the files do not store each weight group at the same number of bits
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b
+ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b
+ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
+ios mlx-swift google/gemma-4-E2B-it native-benchmark-1024x256 exclude=needs-more-memory-than-an-app-gets-on-this-phone context-tokens=2048 turns=gemma-4-e2b
+
 # --- Qwen3.5 0.8B w8
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=qwen3.5-0.8b
@@ -20,15 +29,6 @@ ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit short-chat runs=4 context-tokens=2048 
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
 ios litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm3-1.7b
-
-# --- Gemma 4 E2B: followed from release to release, not ranked between runtimes
-#   MLX: needs more memory than an app gets on this phone
-#   With each runtime's own file, about 4 bits: the files do not store each weight group at the same number of bits
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b
-ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 short-chat runs=4 context-tokens=2048 turns=gemma-4-e2b
-ios llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=gemma-4-e2b
-ios mlx-swift google/gemma-4-E2B-it native-benchmark-1024x256 exclude=needs-more-memory-than-an-app-gets-on-this-phone context-tokens=2048 turns=gemma-4-e2b
 
 # --- Qwen3-0.6B w4
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3-0.6b

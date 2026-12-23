@@ -6,6 +6,21 @@
 
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
+# --- Gemma 4 E2B w8 ---
+# From a Mac with 16 GB, 15.9 GB of files:
+#   mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm revision e693ad3a105c
+#   ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf revision 2a8538c2e2d4
+#   mlx-community/gemma-4-e2b-it-8bit revision 03dcf209f3f5
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite short-chat runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+
 # --- Qwen3.5 0.8B w8 ---
 # From a Mac with 8 GB, 2.6 GB of files:
 #   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 29e0c6c28418
@@ -35,21 +50,6 @@ mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 long-cont
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-8bit short-chat runs=4 context-tokens=2048
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 short-chat runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 short-chat runs=4 context-tokens=2048
-
-# --- Gemma 4 E2B w8 ---
-# From a Mac with 16 GB, 15.9 GB of files:
-#   mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm revision e693ad3a105c
-#   ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf revision 2a8538c2e2d4
-#   mlx-community/gemma-4-e2b-it-8bit revision 03dcf209f3f5
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-8bit short-chat runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3-0.6B w4 ---
 # From a Mac with 8 GB, 1.1 GB of files:
