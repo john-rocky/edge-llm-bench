@@ -1283,6 +1283,25 @@ def failed_run_cases(nr):
     ok(len(got) == 1 and "the session check holds it; 13 of 13" in got[0].what and "--suffix again" in got[0].step, f"13 of 13 rows, one run failed ({[(x.what, x.step) for x in got]})")
 
 
+def young_cut_cases(nr):
+    """A sitting that ended shortly before the sheet: one part whole, one cut. What becomes of the cut one."""
+    def morning(post, again=False, clock="07:31"):
+        w = Week(nr, files=3)
+        one = w.session("p1", "r1", at(0, "02:00"), at(0, "04:30"), cells_expected=18, cells_with_records=18, runner_exit=0)
+        two = w.session("p1", "r2", at(0, "04:31"), at(0, "07:05"), main=False, cells_expected=18, cells_with_records=17, runner_exit=124, verdict="TIMEOUT")
+        w.row("p1", at(0, "02:00"), at(0, "07:05"), "TIMEOUT", "timeout", campaign=f"results/raw/{one}")
+        if post:
+            w.post(at(0, "07:10"), [one], check=f"{one}=PASS")
+        if again:
+            w.session("p1", "r2", at(0, "07:06"), at(0, "07:20"), cells_expected=18, cells_with_records=18, runner_exit=0, cells="matrices/dashboard-text-v1-android-r2.cells")
+        f = w.facts(at(0, clock))
+        return [x for x in f["findings"] if x.person and two in f"{x.id} {x.step} {x.what} {x.names}"], next(x for x in f["parts"] if x.startswith("p1 r2: cut"))
+    calls, line = morning(True)
+    ok(len(calls) == 1 and "17 of 18" in calls[0].what and "next: a person" in line, f"its sitting's post went without it: a person, 26 minutes after its end ({line})")
+    calls, line = morning(False)
+    ok(not calls and line.endswith("next: nothing yet, its post waits or runs; when none comes, the next sheet names it"), f"no post of its sitting yet: not known as measured ({line})")
+
+
 class Record(dict):
     """A session's record that notes each name the sheet asks it for."""
     ASKED = {}
@@ -2680,7 +2699,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, record_name_cases)
+        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

@@ -784,6 +784,16 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
             return "nothing, its post is at work" if there is not None else "not known, origin/main could not be read"
         return x["next"] if not x["person"] else "a person, " + (f"look at {x['step'][len(NO_COMMAND):].removeprefix('look at ')}"
                                                                  if x["step"].startswith(NO_COMMAND) else f"`{x['step']}`")
+
+    def since(k, f, n, d):
+        """The next step of a part that is not whole, that the week does not lack and that nobody holds."""
+        if there is None:
+            return next_of(n)
+        if n in there:
+            return "nothing, what it has is on main"
+        if not d.get("admitted") or any(m != n and s.get("admitted") and s.get("device_key") == k and s.get("cells") == f and s["at"] > d["at"] for m, s in sessions.items()):
+            return "nothing, it was measured since"
+        return "nothing yet, its post waits or runs; when none comes, the next sheet names it"
     for r in rows:
         k = r["device"]
         if r["ended"] < cut or k not in plan:
@@ -801,7 +811,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
                 continue
             words, cause = cut_words(r, sessions, n, d)
             out.append(f"{k} {name(k, n, d)}: {words}; next: " + (
-                by_itself(k, plan, asked, [f], cause) if f in plan[k]["left"] else next_of(n) if n in held else "nothing, it was measured since"))
+                by_itself(k, plan, asked, [f], cause) if f in plan[k]["left"] else next_of(n) if n in held else since(k, f, n, d)))
         for n in sorted(young):       # records and no session: the sitting was cut off
             f = next((f for f, t in plan[k]["tags"].items() if f"-{k}-{t}-" in n), None)
             if f in plan[k]["left"] and f not in named[k] and r["verdict"] != "OK":
@@ -1458,8 +1468,13 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
     this checkout alone, so what is a phone's there was started by hand; what is a computer's is that checkout's work."""
     weekly = weekly_files(schedule)
     posted = {n: p for p in posts for n in (p.get("dirs") or "").split()}     # the last post that had it
+
+    def left_behind(n, d):
+        """Whether the post of its sitting has been, without it: then none is to come."""
+        mine = sitting_of(rows, d)
+        return mine is not None and any(p["at"] >= d["at"] and any(m != n and m in sessions and sitting_of(rows, sessions[m]) is mine for m in (p.get("dirs") or "").split()) for p in posts)
     names = {n: d for n, d in sessions.items() if d.get("phase") == "payload" and d.get("admitted")
-             and (n in posted or d["at"] <= now - datetime.timedelta(hours=POST_WAIT_H) and not (
+             and (n in posted or left_behind(n, d) or d["at"] <= now - datetime.timedelta(hours=POST_WAIT_H) and not (
                  top is None and now - d["at"] < datetime.timedelta(hours=POST_LONGEST_H) and probes.running(d.get("device_key"))))}     # its post waits or runs
     there = probes.on_main({n: d for n, d in sessions.items() if d.get("phase") == "payload" and d.get("admitted")})
     if there is None:
