@@ -411,7 +411,8 @@ class Probes:
         try:
             text = self.given.get("lock") if self.given is not None else self.run(["git", "show", "origin/main:environment.lock.json"])
             arms = (json.loads(text) if text else read_json(os.path.join(ROOT, "environment.lock.json"), {})).get("arms") or {}
-        except ValueError:
+            arms = arms if isinstance(arms, dict) else {}
+        except (AttributeError, ValueError):
             return {}
         out = {}
         for engine, arm in arms.items():
@@ -2056,10 +2057,13 @@ def build(schedule, now, probes, before=None, earlier=None):
     # that some lists have no room is known from the schedule, and nobody has to act on it in the morning. More of them than
     # the week before, with the same lists and hours, is news: the runs take longer
     left_out = {"week": f"{monday:%F}", "mark": lists_mark(schedule), "lists": sorted(f"{k} {plan[k]['tags'][f]}" for k in plan for f in plan[k]["never"])}
+    same = isinstance(earlier, dict) and earlier.get("mark") == left_out["mark"]
+    had = collections.Counter(x.split(" ")[0] for x in earlier.get("lists") or []) if same else {}     # by number: which ones they are changes with the order
+    most = earlier.get("most") if same and isinstance(earlier.get("most"), dict) else {}        # and the number does too: long lists come first in one week, short ones in the next
+    had = {k: max(had[k] if same else 0, most.get(k) or 0) for k in plan}
+    left_out["most"] = {k: max(had[k], len(plan[k]["never"])) for k in plan}
     if any(never.values()):
         text = "; ".join(f"{k} {', '.join(v)}" for k, v in never.items() if v)
-        same = isinstance(earlier, dict) and earlier.get("mark") == left_out["mark"]
-        had = collections.Counter(x.split(" ")[0] for x in earlier.get("lists") or []) if same else {}     # by number: which ones they are changes with the order
         more = [x for k, v in never.items() if len(v) > had[k] for x in (f"{k} {t}" for t in v) if x not in (earlier.get("lists") or [])] if same else []
         findings.append(Finding("plan", bool(more), f"the week has no room for: {text} (also when no night is lost)"
                                 + (f"; the week before had room for {', '.join(more)}, with the same lists and the same hours" if more else ""),
@@ -2204,7 +2208,11 @@ def build(schedule, now, probes, before=None, earlier=None):
         if begun and now.date() - datetime.date.fromisoformat(begun) > datetime.timedelta(days=LENT_DAYS):
             stopped.append(f"{k}: lent since {begun} (phones_lent in ops/local-paths.json); when it is back, its name goes out of that key")
     held = {k: str(((asked.get(k) or {}).get("hold") or {}).get("script") or "") for k in plan}
-    silent = [f.id for f in findings if f.id.startswith("behind:") and f.id.split(":")[1] in {"the phones", *plan}]
+    silent = []
+    for name, group in sharing:     # it counts only while the phone itself keeps losing its nights, for a cause of its own
+        night = [(c, text) for k in group for t, c, text in lost[k][-1:] if t >= cut]
+        if all(c in (HELD, "not there", "the phone went away") or AWAY.search(text) for c, text in night):
+            silent.append(f"behind:{name}:{monday:%F}")
     silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
@@ -2373,7 +2381,7 @@ def things(f):
     """What a finding is about, as names that stay the same from day to day: its captured sessions, its `names`, else its id without the week."""
     if f.id.startswith("unposted:"):
         return re.findall(r"(?<![/\w])\d{4}-\d\d-\d\d-[\w-]+", f"{f.id} {f.what}") or [f.id]
-    return [f"{f.id} {n}" for n in f.names or ()] or [re.sub(r":\d{4}-\d\d-\d\d$", "", f.id)]
+    return [re.sub(r":\d{4}-\d\d-\d\d$", "", f.id)] if f.id.startswith("behind:") else [f"{f.id} {n}" for n in f.names or ()] or [f.id]
 
 
 def standing(findings, notes, now, told=True, silent=()):
@@ -2391,7 +2399,7 @@ def standing(findings, notes, now, told=True, silent=()):
             continue
         for k in things(f):
             old = notes.get(k)
-            n = dict(old if old and since(old["seen"]) <= (QUIET_DAYS if k.startswith("behind:") else RETURN_DAYS) else {"since": f"{today}"}, seen=f"{today}")
+            n = dict(old if old and since(old["seen"]) <= (QUIET_DAYS if k.startswith("behind:") and not f.names else RETURN_DAYS) else {"since": f"{today}"}, seen=f"{today}")
             if told and since(n["since"]) >= STANDING_DAYS and (not n.get("said") or since(n["said"]) == 0 or since(n["said"]) >= QUIET_DAYS):
                 n["said"], out = f"{today}", True
             new[k] = n
@@ -2413,7 +2421,7 @@ def day_notes():
     """morning/since.json without what is no note of a day."""
     notes = read_json(os.path.join(MORNING, "since.json"), {})
     return {k: n for k, n in notes.items() if isinstance(n, dict) and {"since", "seen"} <= set(n) and all(
-        re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)) for v in n.values())} if isinstance(notes, dict) else {}
+        re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)) and when(f"{v} 00:00:00") for v in n.values())} if isinstance(notes, dict) else {}
 
 
 def call_text(calls, now, night=""):
@@ -2467,9 +2475,10 @@ def render(facts, calls, state, now, untold=""):
 def read_json(path, default):
     try:
         with open(path, encoding="utf-8") as fh:
-            return json.load(fh)
+            value = json.load(fh)
     except (OSError, ValueError):
         return default
+    return value if default is None or isinstance(value, type(default)) else default
 
 
 def told_before():

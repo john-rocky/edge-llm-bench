@@ -114,13 +114,13 @@ A night is judged by its own records alone. Whether anybody read a call, or was 
 count.
 
 The same finding is called once, again when it says something new, and again after seven days if it still stands (a release,
-a pin: after 14; a week with less room than the one before: after 28). It leaves by itself when its cause is gone. The runs a
-phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is
-lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
-neither is an old run it leaves no room for: both stand in the sheet. What the week never had room for, also when no night is
-lost, is a line as well: it is known from the schedule. A person is called when that grows against the week before while the
-schedule and the lists are the same. A list that takes longer than any firing of its phone has never starts, in no week: that
-is a call.
+a pin: after 14; a week with less room than the one before: after 28). It leaves by itself when its cause is gone. The runs
+a phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run
+is lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them,
+and neither is an old run it leaves no room for: both stand in the sheet. What the week never had room for, also when no
+night is lost, is a line as well: it is known from the schedule. A person is called when a phone leaves out more than in any
+week before with the same schedule and the same lists. A list that takes longer than any firing of its phone has never
+starts, in no week: that is a call.
 
 A question to a phone that got no answer in time says nothing about the phone: the sheet says so in one line and nobody is
 called, unless the night's own firing did not find it either. A phone under its free-space floor is a person's when the room
@@ -186,9 +186,10 @@ finding, or the finding itself. `morning/since.json` keeps the day each one was 
 is made again, when a number in its words changes and when a session is listed under another cause. One that was away for
 more than two days starts anew. `standing` is true three days after the first one, and every seven days after that. Left
 out are the kinds that stand by their nature or that nobody here can end: a release and its request, a pin, a date, a week
-without room, the nights a week has lost, and a phone somebody has taken: its hold file names other work that runs, or it
-stands in `phones_lent`. A phone that does not answer and that nobody has taken counts. A check that broke or did not
-start leaves `morning/broken.json` (`at`, `sent`), which the next whole report removes.
+without room, the nights a week has lost while the phone is away or other work holds it, and a phone somebody has taken:
+its hold file names other work that runs, or it stands in `phones_lent`. A phone that does not answer and that nobody has
+taken counts. A check that broke or did not start leaves `morning/broken.json` (`at`, `sent`), which the next whole report
+removes.
 
 ## When the check itself fails
 

@@ -209,7 +209,7 @@ def week_cases(nr):
     ok(not [x for x in f["findings"] if x.person] and "the week has no room for: p1 r8, r9 (also when no night is lost)" in plan.what,
        "a week that never had room: a line of the sheet, nobody is called, and it is not told as a night that failed")
     # the week before had room for r9: with the same lists and hours that is news, after a change of them it is not
-    probes, before = nr.Probes(w.save()), dict(f["left_out"], week="2026-02-23", lists=["p1 r8"])
+    probes, before = nr.Probes(w.save()), dict(f["left_out"], week="2026-02-23", lists=["p1 r8"], most={})
     ask = lambda **other: next(x for x in nr.build(w.schedule, at(0), probes, None, dict(before, **other))["findings"] if x.id == "plan")      # noqa: E731
     ok(f["left_out"]["lists"] == ["p1 r8", "p1 r9"] and f["left_out"]["week"] == f"{MON:%F}", "what is left out is kept with its week")
     grown = ask()
@@ -217,6 +217,8 @@ def week_cases(nr):
     ok(not ask(lists=["p1 r8", "p1 r9"]).person and not ask(lists=["p1 r7", "p1 r8", "p1 r9"]).person, "the same ones, or fewer: a line")
     ok(not ask(lists=["p1 r6", "p1 r7"]).person and not ask(lists=["p1 r5", "p1 r6", "p1 r7"]).person, "others in their place, as many or fewer: the order of the week changed, a line")
     ok(ask(lists=["p1 r7", "p2 r1", "p2 r2"]).person, "one phone leaves out more, another one fewer: a person")
+    ok(not ask(most={"p1": 2}).person, "more than the week before, and no more than in an earlier week with the same lists and hours: a line")
+    ok(ask() and f["left_out"]["most"] == {"p1": 2}, "the most a week left out is kept beside the lists")
     ok(not ask(mark="another").person, "the lists or the schedule were changed since: a line")
     w.write("matrices/dashboard-text-v1-android-r1.cells", "# one more line\n", "a")
     ok(not ask().person, "a list got another line: a line of the sheet too")
@@ -871,7 +873,23 @@ def standing_cases(nr):
         w.night(d, verdict="ABORTED", words="anchor collapse 0.41 of 104", only="p1")
     f = w.facts(at(2))
     lost = [x.id for x in f["findings"] if x.id.startswith("behind:")]
-    ok(lost == [f"behind:p1:{MON:%F}"] and lost[0] in f["silent"], "the nights a phone with timers of its own has lost: not counted either")
+    ok(lost == [f"behind:p1:{MON:%F}"] and lost[0] not in f["silent"], "the nights a phone lost for a cause of its own: they count")
+
+    def sick(nights):
+        """The mornings on which a phone whose first `nights` nights end without a run counts as taken up by nobody."""
+        w, notes, out = Week(nr, files=7, own=True, slots=("02:00",)), {}, []
+        w.given = {"installed": {LABEL + ".p1": at(-3).timestamp()}}
+        for d in range(6):
+            if d < nights:
+                w.night(d, verdict="ABORTED", words=("anchor collapse 0.41 of 104", "battery low", "the screen lock is on")[d % 3], only="p1")
+            else:
+                w.night(d, f"r{d + 1}", only="p1")
+            f = w.facts(at(d))
+            said, notes = nr.standing([x for x in f["findings"] if x.id.startswith("behind:")], notes, at(d), True, f["silent"])
+            out += [d] if said else []
+        return out
+    ok(sick(6) == [3], f"a phone that measures nothing for its own reasons, another one each night: taken up by nobody on the fourth morning ({sick(6)})")
+    ok(sick(2) == [], "two such nights, then it measures again: never, though the week still ends without some lists")
 
     # a name that is forgotten in phones_lent
     w = Week(nr, files=2)
