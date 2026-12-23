@@ -59,12 +59,13 @@ def read_index(path):
         return json.load(stream)
 
 
-def weekly_archives(index, target):
+def weekly_archives(index, target, platforms=tuple(WEEKLY)):
+    """{(platform, variant): [(release tag, archive)]} of TARGET on these platforms; one that lacks an archive is refused."""
     require(index["schema"] == 1, "unsupported release index schema")
     releases = by_key(index["releases"], "tag")
     available, missing = {}, []
-    for platform, variants in WEEKLY.items():
-        key = PLATFORMS[platform]
+    for platform in platforms:
+        key, variants = PLATFORMS[platform], WEEKLY[platform]
         builds = index["latest"].get(key, {}).get(target, {})
         for variant in variants:
             choice = builds.get(variant)
@@ -537,7 +538,11 @@ def main(argv=None):
         require(not root.is_relative_to(shared), "use a separate checkout from ~/code/edge-llm-bench")
         require((root / "scripts/validate_cells.py").is_file(), "run from the benchmark checkout root")
         with checkout_lock(root):
-            (record_beside if args.beside else move)(root, args, weekly_archives(read_index(args.index), args.target))
+            index = read_index(args.index)
+            if args.beside:     # the phones need nobody else's bundle to run it beside the pin
+                record_beside(root, args, weekly_archives(index, args.target, ("android",)))
+            else:
+                move(root, args, weekly_archives(index, args.target))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, HTTPException, EOFError, zlib.error,
             tarfile.TarError, subprocess.CalledProcessError, Refused, ReleaseError) as error:
         print(f"{parser.prog}: {error}", file=sys.stderr)

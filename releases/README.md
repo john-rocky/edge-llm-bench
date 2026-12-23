@@ -116,6 +116,19 @@ Review and commit the staged beside change before applying the move at rollout.
 The two go on in this order, or the move alone: it then brings the beside
 change with it, and the files end the same.
 
+A LiteRT-LM release is measured on each platform as soon as that platform has all
+its bundles (Android needs `standard` and `pregpu`), whether or not the others
+have theirs. `REQUEST.json` then names the platforms that have it under `out_on`,
+its lines are for those alone, and it has no `move.patch`: the pin moves only to a
+release that every platform has, as `./bench pin-watch` reports it. When more
+platforms have the release, the next `run` prepares another round in a folder of
+its own, `litert-lm-v0.21.0-round2`, from what the checkout holds by then: lines
+that are already there are counted and not added again, the lines of the platforms
+that came later are added, and once every platform has the release `move.patch` is
+there too. The files end the same as with one round, as long as the phones' times
+stay the same. When some platforms have a newer release than all have, both are
+prepared; `--release TAG` asks for one.
+
 For LiteRT-LM, `beside.patch` holds the lines that run the new release beside
 the pinned one on the phones, and the release's two Android builds in
 `android/engine-pins.json`, entered by `scripts/pin_bump.py --beside`. Nothing

@@ -376,6 +376,22 @@ class PinBumpTest(unittest.TestCase):
             path.write_bytes(data)
             self.assertEqual(pins_add.ndk_build(path), number, data[:240])
 
+    def test_the_phones_builds_need_no_other_platforms_bundle(self):
+        for platform in ("macos-arm64", "ios-arm64"):
+            self.index["latest"][platform].pop(TARGET)
+        self.write_index()
+        status, plan, error = self.run_bump("--beside", "--dry-run")
+        self.assertEqual(status, 0, error)
+        self.assertIn(f"record {TARGET} and {TARGET}-pregpu; the pin stays {OLD}", plan)
+        status, _, error = self.run_bump("--dry-run")
+        self.assertEqual(status, 2)
+        self.assertIn(f"{TARGET} is missing from the weekly release index for: macos-arm64 standard, ios-arm64 standard", error)
+        self.index["latest"]["android-arm64"][TARGET].pop("pregpu")
+        self.write_index()
+        status, _, error = self.run_bump("--beside", "--dry-run")
+        self.assertEqual(status, 2)
+        self.assertIn("index for: android-arm64 pregpu", error)
+
     def test_rows_beside_the_pin_leave_with_it(self):
         row = "android litert-lm org/m short-chat backend=cpu"
         llama = "android llama.cpp org/m short-chat engine-build=b9 beside=b9"

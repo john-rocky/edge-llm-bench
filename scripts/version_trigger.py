@@ -121,6 +121,24 @@ def version_key(runtime, tag):
     return tuple(map(int, match.groups()))
 
 
+def early_release(report):
+    """The newest LiteRT-LM release that some platforms have all bundles of, when not all of them have it yet -> dict(version,
+    platforms) or None. Those platforms measure it beside the pin at once. The pin waits for all of them (new_version)."""
+    newest = {platform: row["newest"] for platform, row in report["platforms"].items() if row["newest"]}
+    all_have, key = report["new_version"] or report["platforms"]["android"]["pinned"], pin_watch.version_key
+    version = max(newest.values(), key=key, default=all_have)
+    if key(version) <= key(all_have):
+        return None
+    return dict(version=version, platforms=[platform for platform, tag in newest.items() if tag == version])
+
+
+def releases_of(row):
+    """[(version, the platforms that have it, or None for all of them)] a row of the scan asks for."""
+    early = row.get("early")
+    return ([(row["new_version"], None)] if row.get("new_version") else []) + (
+        [(early["version"], early["platforms"])] if early else [])
+
+
 def scan(root, index_source, upstream_path):
     rows = {}
     index = upstream = None
@@ -129,6 +147,9 @@ def scan(root, index_source, upstream_path):
         report = pin_watch.report(index, root)
         rows["litert-lm"] = dict(pinned=report["platforms"]["android"]["pinned"],
                                  new_version=report["new_version"], platforms=report["platforms"])
+        early = early_release(report)
+        if early:
+            rows["litert-lm"]["early"] = early
     except ERRORS as error:
         rows["litert-lm"] = {"error": str(error)}
 
@@ -177,6 +198,10 @@ def print_scan(rows, as_json=False):
                     detail = f"new {row['new_version']}"
                     if "platforms" in row:
                         detail += " on " + ", ".join(row["platforms"])
+                if row.get("early"):
+                    have = row["early"]["platforms"]
+                    detail += (f"; {row['early']['version']} on {', '.join(have)} so far, not on "
+                               + ", ".join(platform for platform in row["platforms"] if platform not in have))
                 print(f"{runtime}: pinned {row['pinned']}, {detail}")
 
 
@@ -356,6 +381,12 @@ def twin_of(line, options):
     return line
 
 
+def beside_note(version):
+    """The start of the note that queue_twins puts over a release's lines in a list, whatever its day: a later round finds it by this,
+    and the release road takes it out with the last of the lines."""
+    return re.compile(rf"# beside twins \(\d{{4}}-\d\d-\d\d\): each line with beside={re.escape(version)} runs ")
+
+
 def phone_tables(schedule):
     """Where the phones' lists take lines beside the pinned ones -> (the lists where every line may, those where only a
     line of the task with forced token counts may): the weekly table, whole and in its parts, and every other list of a
@@ -412,7 +443,10 @@ def fit_phones(root, twins, logs, given=None):
     return phones, left, kept
 
 
-def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
+def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=None):
+    """Write the lines that run VERSION beside the pin into ROOT's weekly lists. OUT_ON: the platforms that have the release, when
+    not all of them have it yet; the lines of the others come with a later round."""
+    have = None if out_on is None else {pin_watch.WEEKLY[platform][0] for platform in out_on}
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices = weekly_files(root)
     whole, forced = phone_tables(read_json(root / pin_watch.SCHEDULE))
@@ -437,6 +471,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
             stats = platforms.setdefault(platform, dict(lines=0, twins=0, already_queued=0, reasons={}))
             stats["lines"] += 1
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock)
+            if have is not None and platform not in have and (options or reason.startswith("no side build ")):
+                options, reason = None, "the release is not out for this platform yet"
             if options and platform == "android" and file not in whole and (file not in forced or task != FORCED_TASK):
                 options, reason = None, "a line that gets the new release with the pin move"
             if options:
@@ -455,6 +491,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
             f'"A newer release beside the pinned row"); the pinned line stays on {pinned}.')
     for file, found in twins.items():
         raw_lines, output, queued = sources[file], [], 0
+        # an earlier round's note in this file speaks for the new lines too
+        noted = any(map(beside_note(version).match, raw_lines))
         for number, raw in enumerate(raw_lines):
             twin, cell = found.get(number, (None, None))
             if twin is None:
@@ -470,7 +508,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
                 twin = twin_of(twin, {"exclude-on": ";".join([*before, f"{','.join(sorted(set(left[cell])))}:{NO_TIME}"])})
             ending = raw[len(raw.rstrip("\r\n")):]
             separator = ending or ("\r\n" if "\r\n" in raw_lines[0] else "\n")
-            if not queued:
+            if not queued and not noted:
                 output.append(note + separator)
             output.extend((raw if ending else raw + separator, twin + ending))
             twinned[platform].add(file)
@@ -1033,6 +1071,10 @@ NO_MOVE = dict(patch=None, sha256=None, tree=None, reason=None, report=None)
 def prepare_move(args, scratch, folder, request, beside_commit):
     runtime, version = request["runtime"], request["version"]
     move = dict(NO_MOVE)
+    if request.get("out_on"):
+        move["reason"] = (f"the pin moves only to a release that every platform has: {version} is not out for "
+                          + ", ".join(platform for platform in request["litert_platforms"] if platform not in request["out_on"]))
+        return move, None
     if runtime != "litert-lm":
         move["reason"] = f"this repository has no pin-move writer for {runtime}; the pin moves by hand (docs/OPERATIONS.md)"
         return move, None
@@ -1066,7 +1108,7 @@ def record_builds(args, scratch, folder, request, directory):
     had raises (LiteRT-LM: once no line can run without it, prepare_request)."""
     runtime, version = request["runtime"], request["version"]
     path = scratch / PINS
-    if runtime not in ("litert-lm", "llama.cpp") or not path.exists():
+    if runtime not in ("litert-lm", "llama.cpp") or not path.exists() or "android" not in (request.get("out_on") or ["android"]):
         return
     data = path.read_bytes()
     before = json.loads(data)
@@ -1136,7 +1178,9 @@ def summary(folder, request, destination):
         lines.append(f"{PINS} has no NDK build number for {', '.join(request['no_ndk_build'])}: what compares two releases "
                      "by how they were built cannot place them.")
     if request["litert_platforms"]:
-        lines.append("Release platforms: " + ", ".join(request["litert_platforms"]) + ".")
+        lines.append("Release platforms: " + ", ".join(request.get("out_on") or request["litert_platforms"]) + ".")
+    if request.get("out_on"):
+        lines.append("The other platforms do not have it yet. Their lines, and the pin's move, come in a later round.")
     beside = request["beside"]
     lines.extend(["", f"Queued {beside['twins']} beside twins."])
     for file, count in beside["files"].items():
@@ -1193,7 +1237,7 @@ def summary(folder, request, destination):
     (folder / "SUMMARY.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory):
+def prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on=None):
     """Write the request into FOLDER -> None; or, when there is nothing to ask a person for (no line to run beside the pin and
     no pin to move), why. A build that could not be had raises: no request then, and the next run tries again."""
     scratch = (directory / "checkout").resolve()
@@ -1202,14 +1246,14 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
     version, pinned = row["new_version"], row["pinned"]
     request = dict(schema=1, runtime=runtime, version=version, pinned=pinned, base=base, date=args.date,
                    index_sha256=None, upstream=upstream, litert_platforms=row.get("platforms"),
-                   state="waiting for a person's word", word="WORD.json")
+                   state="waiting for a person's word", word="WORD.json", **({"out_on": out_on} if out_on else {}))
     if runtime == "litert-lm":
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
     platforms, files, devices, twinned, phones = queue_twins(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
-        read_json(args.lengths) if args.lengths else None)
+        read_json(args.lengths) if args.lengths else None, out_on)
     beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices,
                   tree=None, validator=dict(rc=None, output=""), phones=phones,
                   device_steps=device_steps(version, devices, twinned, phones))
@@ -1295,17 +1339,34 @@ def stopped(number, _frame):
     raise SystemExit(2)
 
 
+def round_folder(out, runtime, version, out_on):
+    """(the folder for this round's request, is it there already). The first round of a release has the folder
+    <runtime>-<version>. When that one was made before every platform had the release and more of them have it now, the next
+    round has <runtime>-<version>-round2: made from what main holds by then, so no line comes twice."""
+    n = 1
+    while True:
+        folder = out / f"{runtime}-{version}{f'-round{n}' if n > 1 else ''}"
+        if not folder.exists() or not any(folder.iterdir()):
+            return folder, False
+        had = read_optional(folder / "REQUEST.json").get("out_on")
+        if not had or (out_on and set(out_on) <= set(had)):
+            return folder, True
+        n += 1
+
+
 def run_requests(args, root, base, work, rows, index, upstream):
     """-> how many newer releases got a request, have nothing to run, and failed. One that fails costs the others nothing."""
-    candidates = {runtime: row for runtime, row in rows.items()
-                  if row.get("new_version") and (not args.only or args.only == runtime)}
+    candidates = [(runtime, dict(row, new_version=version), out_on) for runtime, row in rows.items()
+                  for version, out_on in releases_of(row)
+                  if (not args.only or args.only == runtime) and args.release in (None, version)]
     if not candidates:
         return 0, 0, 0
     out = outside(root, args.out)
     written = idle = failed = 0
-    for runtime, row in candidates.items():
-        destination = outside(root, out / f"{runtime}-{row['new_version']}")
-        if destination.exists() and any(destination.iterdir()):
+    for runtime, row, out_on in candidates:
+        destination, there = round_folder(out, runtime, row["new_version"], out_on)
+        destination = outside(root, destination)
+        if there:
             print(f"already prepared: {destination}")
             continue
         out.mkdir(parents=True, exist_ok=True)
@@ -1317,7 +1378,7 @@ def run_requests(args, root, base, work, rows, index, upstream):
                 folder = Path(staging).resolve()
                 held.write(str(folder))
                 held.flush()
-                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory)
+                nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory, out_on)
                 if not nothing:
                     folder.rename(destination)
             if nothing:
@@ -1492,6 +1553,7 @@ def main(argv=None):
     runner.add_argument("--at-once", type=int, default=1, metavar="N",
                         help="how many steps of the checks run at the same time, over the two or three trees together (default 1)")
     runner.add_argument("--only", choices=RUNTIMES)
+    runner.add_argument("--release", metavar="TAG", help="only this release (some platforms can have a newer one than all have)")
     runner.add_argument("--pin-bump", type=Path, default=ROOT / "scripts/pin_bump.py")
     runner.add_argument("--lengths", type=Path, metavar="JSON",
                         help="{phone: `hold_eta.py history <phone> --json`} in place of the job logs under the "
@@ -1524,7 +1586,7 @@ def main(argv=None):
             rows, index, upstream = scan(root, args.index, args.upstream)
             print_scan(rows, args.json)
             errors = any("error" in row for row in rows.values())
-            return 2 if errors else 10 if any(row.get("new_version") for row in rows.values()) else 0
+            return 2 if errors else 10 if any(map(releases_of, rows.values())) else 0
         if args.command == "run":
             # run reads HEAD's files only, so the request's base is exactly what was scanned
             root = checkout(args.root)

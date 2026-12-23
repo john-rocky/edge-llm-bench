@@ -354,7 +354,7 @@ def finder(temp, case):
         assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 10
     case("a server that says nothing is given up after a time")
     root = temp / "repo"
-    result = run([sys.executable, "-B", str(TRIGGER), "scan", "--root", str(root), "--index", str(temp / "blocked.json"),
+    result = run([sys.executable, "-B", str(TRIGGER), "scan", "--root", str(root), "--index", str(temp / "nothing.json"),
                   "--upstream", str(file)], temp)
     assert "executorch: not read: its newest release is called 'nightly'" in result
     case("the trigger says why a runtime was not read")
@@ -752,6 +752,93 @@ def phone_weeks(temp, case):
     case("a week that is full takes no line that would need one more night")
 
 
+def rounds(temp, root, whole, prepare, trigger, case):
+    """A release that is out for one platform first. WHOLE: the request of the same release with every platform out at once."""
+    def out_on(name, *platforms, extra=None):
+        data = index_data()
+        data["latest"] = {platform: tags if platform in platforms else {} for platform, tags in data["latest"].items()}
+        if extra:
+            for release in [dict(r, tag=r["tag"].replace("v0.21.0", extra), engines={"litert-lm": {"version": extra}})
+                            for r in data["releases"] if r["platform"] == "android-arm64"]:
+                data["releases"].append(release)
+                data["latest"]["android-arm64"].setdefault(extra, {})[release["tag"].rsplit("-", 1)[1]] = dict(
+                    tag=release["tag"], archives=[release["archives"][0]["name"]])
+        return put(temp, f"{name}.json", data)
+    everywhere = out_on("everywhere", "android-arm64", "macos-arm64", "ios-arm64")
+    android = out_on("android-first", "android-arm64")
+    out = temp / "rounds"
+    first, second = out / "litert-lm-v0.21.0", out / "litert-lm-v0.21.0-round2"
+
+    prepare(output=out, source=android)
+    req = read(first / "REQUEST.json")
+    assert req["out_on"] == ["android"] and req["beside"]["twins"] == 3 and req["record_rc"] == 0
+    assert (first / "beside.patch").read_bytes() == (whole / "beside.patch").read_bytes()
+    assert req["move"]["patch"] is None and req["move"]["reason"] == (
+        "the pin moves only to a release that every platform has: v0.21.0 is not out for macos-arm64, ios")
+    said = (first / "SUMMARY.md").read_text()
+    assert "Release platforms: android.\nThe other platforms do not have it yet." in said
+    assert "out_on" not in read(whole / "REQUEST.json") and "do not have it yet" not in (whole / "SUMMARY.md").read_text()
+    case("Android first: the phones' lines are the ones the whole release brings, byte for byte, and the pin waits for the others")
+    assert "already prepared:" in prepare(output=out, source=android, expected=0) and not second.exists()
+    case("the same platforms again make no second request")
+
+    on_main = temp / "round-main"
+    git(temp, "clone", "-q", str(root), str(on_main))
+    trigger("approve", first, "--by", "Somebody")
+    trigger("apply", first, "--checkout", on_main, "--part", "beside")
+    commit(on_main, "The first round")
+    said = prepare(output=out, source=everywhere, target=on_main)
+    req = read(second / "REQUEST.json")
+    assert "out_on" not in req and req["beside"]["twins"] == 0 and req["platforms"]["android"]["already_queued"] == 3
+    assert "already prepared:" in prepare(output=out, source=everywhere, target=on_main, expected=0)
+    trigger("approve", second, "--by", "Somebody")
+    trigger("apply", second, "--checkout", on_main, "--part", "move")
+    commit(on_main, "The pin moves")
+    at_once = temp / "round-at-once"
+    git(temp, "clone", "-q", str(root), str(at_once))
+    git(at_once, "apply", "--index", str(whole / "beside.patch"))
+    git(at_once, "apply", "--index", str(whole / "move.patch"))
+    commit(at_once, "Both at once")
+    assert git(on_main, "rev-parse", "HEAD^{tree}") == git(at_once, "rev-parse", "HEAD^{tree}")
+    case("when the others follow, a second round adds no line twice and moves the pin; the files end as with one round")
+
+    prepare(output=temp / "round-unused", source=android)
+    prepare(output=temp / "round-unused", source=everywhere)
+    late = temp / "round-unused/litert-lm-v0.21.0-round2"
+    for name in ("beside.patch", "move.patch"):
+        assert (late / name).read_bytes() == (whole / name).read_bytes(), name
+    case("a first round that nobody let onto main is whole in the second")
+
+    entered = temp / "entered"      # the release's Android builds are on main before its Android release is out
+    said = prepare(output=temp / "round-apple", source=out_on("apple-first", "macos-arm64", "ios-arm64"), target=entered,
+                   bump=temp / "failed_bump.py", expected=version_trigger.NOTHING_TO_RUN)
+    assert "3 the release is not out for this platform yet" in said and not any((temp / "round-apple").iterdir()), said
+    case("Mac and iPhone first: the phones' lines wait for the release's Android bundles, and a run without them fails nothing")
+
+    newer = out_on("newer", "android-arm64", "macos-arm64", "ios-arm64", extra="v0.22.0")
+    said = trigger("scan", "--root", root, "--index", newer, expected=10)
+    assert "new v0.21.0 on android, macos-arm64, ios; v0.22.0 on android so far, not on macos-arm64, ios\n" in said
+    said = prepare(output=temp / "round-newer", source=newer, extra=("--release", "v0.21.0"))
+    assert [folder.name for folder in (temp / "round-newer").iterdir()] == ["litert-lm-v0.21.0"], said
+    case("a release that all have and a newer one that some have are two requests, and --release asks for one")
+
+    options, lists = version_trigger.twin_options, {}
+    def with_mac(platform, runtime, *rest):     # a Mac runner that takes these lines
+        return ({"beside": "v0.21.0"}, None) if (platform, runtime) == ("mac", "litert-lm") else options(platform, runtime, *rest)
+    for name, turns in (("one", (None,)), ("two", (["android"], None)), ("other", (["macos-arm64", "ios"], None))):
+        tree = temp / f"round-lists-{name}"
+        git(temp, "clone", "-q", str(entered), str(tree))
+        file = tree / "matrices/page.cells"      # one list with the lines of both
+        file.write_text(f"mac litert-lm example/mac short-chat\n{CPU}\n{GPU}\n")
+        with mock.patch.object(version_trigger, "twin_options", with_mac):
+            for turn in turns:
+                version_trigger.queue_twins(tree, "litert-lm", "v0.21.0", "v0.19.0", DAY, temp / "no-logs", out_on=turn)
+        lists[name] = file.read_text().splitlines()
+        assert lists[name].count(HEADER) == 1 and sum("beside=v0.21.0" in line.partition("#")[0] for line in lists[name]) == 3, lists[name]
+    assert sorted(lists["one"]) == sorted(lists["two"]) == sorted(lists["other"])
+    case("two rounds in either order leave the same lines as one round, and one note")
+
+
 def main():
     cases = 0
 
@@ -817,9 +904,13 @@ if '--beside' in sys.argv:
         result = trigger("scan", "--root", root, "--index", index, expected=10)
         assert "litert-lm: pinned v0.19.0, new v0.21.0 on android, macos-arm64, ios" in result
         case("scan finds a complete LiteRT-LM release")
-        result = trigger("scan", "--root", root, "--index", blocked)
-        assert "litert-lm: pinned v0.19.0, no newer release" in result
-        case("scan requires the iOS bundle")
+        result = trigger("scan", "--root", root, "--index", blocked, expected=10)
+        assert "litert-lm: pinned v0.19.0, no newer release; v0.21.0 on android, macos-arm64 so far, not on ios\n" in result
+        assert json.loads(trigger("scan", "--root", root, "--index", blocked, "--json", expected=10))["litert-lm"]["new_version"] is None
+        nothing = index_data()
+        nothing["latest"] = {platform: {} for platform in nothing["latest"]}
+        assert "litert-lm: pinned v0.19.0, no newer release\n" in trigger("scan", "--root", root, "--index", put(temp, "nothing.json", nothing))
+        case("scan names a release that two platforms have; the pin's new version still needs the iOS bundle")
         result = trigger("scan", "--root", root, "--index", blocked, "--upstream", upstream, expected=10)
         assert "llama.cpp: pinned b100, new b200" in result and "mlx-swift: pinned 0.33.0, no newer release" in result
         case("scan compares upstream version numbers")
@@ -1488,6 +1579,7 @@ for _ in range(12):
         llama_builds(temp, root, prepare, case)
         stopped_runs(temp, root, prepare, case)
         checked_upstream(temp, case)
+        rounds(temp, root, folder, prepare, trigger, case)
         phone_weeks(temp, case)
     print(f"OK {cases} cases")
 
