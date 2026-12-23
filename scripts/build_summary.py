@@ -940,6 +940,13 @@ def main(argv=None):
     qp, qn = build_quality(out_dir=target_out)
     dp, dn = build_device(raw_dirs=args.raw_dir, out_dir=target_out)
     hp, hn = build_history(out_dir=target_out)
+    own = args.raw_dir is None and args.out_dir is None    # this repository's summary, not one of somebody's runs
+    if own:
+        import coverage_table    # here, not at the top: the names it shows come from the pages' code, which imports this file
+        coverage = os.path.join(target_out, "coverage.md")
+        with open(dp, newline="") as rows, atomic_write(coverage, "w", encoding="utf-8") as fh:
+            fh.write(coverage_table.page(csv.DictReader(rows)))
+        print(f"wrote {coverage}")
     readme = os.path.join(target_out, "README.md")
     with atomic_write(readme, "w") as fh:
         fh.write(
@@ -950,6 +957,7 @@ def main(argv=None):
             f"time with `python3 scripts/build_summary.py`.\n\n"
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
+            + ("- `coverage.md` — which runtime is measured on which device, made from `device-runs.csv`\n" if own else "") +
             f"- `history.csv` — {hn} regression verdicts flattened from "
             "`results/regression-reports/*/verdicts.json`\n\n"
             "Engine version is absent from pre-v1 rows (see the gap audit). Builds from\n"

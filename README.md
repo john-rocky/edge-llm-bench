@@ -151,7 +151,7 @@ See the [full rules](methodology/fairness-rules.md) and [how records are kept](d
 
 ## Coverage
 
-[docs/coverage.md](docs/coverage.md) lists which engine has been measured on which device, and why the others haven't. `results/summary/device-runs.csv` has every stored run.
+[results/summary/coverage.md](results/summary/coverage.md) shows which engine is measured on which device, on which processors and with how many models. The table is made from the stored runs. `results/summary/device-runs.csv` has every one of them.
 
 ## Endurance
 

@@ -1117,6 +1117,52 @@ class ProtocolRegime(unittest.TestCase):
         self.assertTrue(any("51.9 (cold first call 50.9)" in g for g in grid))
 
 
+class CoverageTable(unittest.TestCase):
+    """results/summary/coverage.md says what is measured from the rows of device-runs.csv alone."""
+
+    def lines(self, *rows):
+        import coverage_table
+        return [line.strip("| ").split(" | ") for line in coverage_table.page(rows).splitlines() if line.startswith("| ") and "---" not in line]
+
+    @staticmethod
+    def run_of(runtime, model="alpha", platform="android", device="SM-S942Q", **more):
+        return dict(row(30, False, runtime=runtime, model_id=f"org/{model}"), model_file="", platform=platform, device=device, **more)
+
+    def test_a_cell_counts_the_models_that_have_a_run_that_counts(self):
+        run = self.run_of
+        self.assertEqual(self.lines(
+            run("litert-lm-gpu"), run("litert-lm-gpu"), run("litert-lm-npu"),
+            run("litert-lm-gpu", "beta", device="SM-S942U1 (DDP m1q-36)", timestamp="2026-10-07T06:00:00Z"),    # a lab phone, one row with the own one
+            run("litert-lm-cpu", text_check=OFF), run("litert-lm-cpu", decode_tps="", prefill_tps=""),          # no number: the CPU is not in the cell
+            run("litert-lm-cpu", text_check=OFF, device="Pixel 8a"),                                            # nothing that counts: no line
+            run("llama.cpp"), run("llama.cpp", platform="mac", device="Mac16,9"), run("newer-gpu", platform="mac", device="Mac16,9"),
+            run("litert-lm", platform="ios", device="iPhone17,1 (DDP iphone16pro-18-3)"),
+            run("litert-lm-gpu", platform="windows", device="A laptop"), run("litert-lm-gpu-igpu", platform="windows", device="A laptop")), [
+                ["Device", "LiteRT-LM", "llama.cpp", "newer-gpu", "Newest run"],
+                ["Galaxy S26", "GPU 2, NPU 1", "CPU 1", "–", "2026-10-07"],
+                ["iPhone 16 Pro", "GPU 1", "–", "–", "2026-10-06"],
+                ["Mac Studio (M4 Max)", "–", "GPU 1", "GPU 1", "2026-10-06"],
+                ["A laptop", "GPU 1, integrated GPU 1", "–", "–", "2026-10-06"]])
+
+    def test_tasks_without_a_text_speed_have_a_table_of_their_own(self):
+        run, none = self.run_of, {"decode_tps": "", "prefill_tps": ""}
+        self.assertEqual(self.lines(
+            run("litert-lm-gpu", task="asr-rtf-some-set", **none), run("litert-lm-cpu", task="asr-rtf-some-set", **none),
+            run("litert-lm-gpu", task="asr-rtf-some-set", platform="ios", device="iPhone19,2", **none),
+            run("litert-cpu", task="tts-rtf-some-text", device="Pixel 11 Pro", **none), run("litert-cpu", task="tts-rtf-some-text", device="Pixel 8a", **none),
+            run("litert-lm-gpu", task="a-new-task", **none)), [
+                ["Device", "Newest run"], ["Task", "Runtime", "Devices"],
+                ["[Speech recognition](../../docs/asr-rtf-v1.md), `asr-rtf-*`", "LiteRT-LM", "Galaxy S26: CPU, GPU; iPhone 18 Pro: GPU"],
+                ["[Speech output](../../docs/tts-rtf-v1.md), `tts-rtf-*`", "LiteRT", "Pixel 8a: CPU; Pixel 11 Pro: CPU"],
+                ["`a-new-task`", "LiteRT-LM", "Galaxy S26: GPU"]])
+
+    def test_the_pages_it_names_are_there(self):
+        import coverage_table
+        top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for _, _, about in coverage_table.OTHER_TASKS:
+            self.assertTrue(os.path.isfile(os.path.join(top, about)), about)
+
+
 class CliAndUpstreamAdditions(unittest.TestCase):
     """CLI flags (--raw-dir, --out-dir, --summary-csv, --cells, --include-cpu-capped) and
     Windows matrix / cells validation."""
@@ -1133,6 +1179,11 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 reader = csv.reader(fh)
                 self.assertEqual(next(reader), build_summary.DEVICE_FIELDS)
                 self.assertEqual(list(reader), [])
+            # the page of what is measured is part of this repository's own summary only
+            self.assertFalse(os.path.exists(os.path.join(empty_out, "coverage.md")))
+            with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", os.path.join(tmp, "own")):
+                build_summary.main([])
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "own", "coverage.md")))
 
             # 2) Two-level --raw-dir (repeatable per parent) reads <raw-dir>/<campaign>/*.jsonl and
             #    app-path*/device-jsonl JSONs while ignoring deeper .jsonl files (e.g. DDP collections).

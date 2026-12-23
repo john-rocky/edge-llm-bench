@@ -103,14 +103,14 @@ def same_version(one, other):
 def device_name(ident, sessions):
     """-> (name, note). A cloud phone says so: another unit of the same phone may stand elsewhere on the page."""
     match = re.fullmatch(r"(.+) \(DDP (.+)\)", ident)
-    catalog = match.group(2) if match else None
+    bare, catalog = match.groups() if match else (ident, None)
     name = None
     for s in sessions:
         if s.get("device_identifier") == ident or (catalog and s.get("device") == catalog):
             name = s.get("device_name") or s.get("device_display") or name
     if name is None and catalog:
         name = (_registry("android/ddp/devices.json").get(catalog) or {}).get("display")
-    name = re.sub(r" \(DDP .+\)$", "", name or DEVICE_DISPLAY.get(ident) or (match.group(1) if match else ident))
+    name = re.sub(r" \(DDP .+\)$", "", name or DEVICE_DISPLAY.get(ident) or DEVICE_DISPLAY.get(bare, bare))
     if catalog:
         return name, f"cloud phone {catalog}"
     return name, "" if name == ident else ident

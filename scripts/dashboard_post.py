@@ -122,7 +122,7 @@ PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
 SUMMARY_REL = "results/summary"
 # what scripts/build_summary.py writes there, at the end of every `./bench matrix` and in every post: never somebody's change
-BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "device-runs.csv", "history.csv", "quality.csv"))
+BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "coverage.md", "device-runs.csv", "history.csv", "quality.csv"))
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
 PUSH_BRANCH = "main"

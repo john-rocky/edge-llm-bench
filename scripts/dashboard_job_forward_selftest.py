@@ -60,8 +60,8 @@ def build(where):
 
 
 def measured(where, name):
-    """A sitting's run, a quality report and a verdict NAME, and the four files built from all that lies there, as ./bench matrix leaves them."""
-    put(where / f"results/raw/{name}/app-path-android/run1.json", json.dumps(dict(RUN, id=name)))
+    """A sitting's run, a quality report and a verdict NAME, and the files built from all that lies there, as ./bench matrix leaves them."""
+    put(where / f"results/raw/{name}/app-path-android/run1.json", json.dumps(dict(RUN, id=name, task=f"chat-{name}")))
     put(where / f"results/quality/{name}.json", json.dumps(dict(mode=name, results=[], n=1, ok=1)))
     put(where / f"results/regression-reports/{name}/verdicts.json", json.dumps(dict(verdicts=[dict(cell=name)])))
     build(where)
@@ -344,10 +344,10 @@ def main():
                 assert e.code == 2
         case("it waits for the others of its minute first, and never long for a post; a caller of main() is not started again")
 
-        # every run here builds the four files of results/summary again, and every post on main changes them
+        # every run here builds the files of results/summary again, and every post on main changes them
         files = set(git(w.top, "ls-tree", "-r", "--name-only", "HEAD", "--", "results/summary").splitlines())
         assert files == set(dashboard_post.BUILT) == {f"results/summary/{p.name}" for p in (w.top / "results/summary").iterdir()}, files
-        case("the four files are what the builder writes, and all there is in results/summary")
+        case("the files the job knows are what the builder writes, and all there is in results/summary")
 
         def posted(name, *more):
             measured(w.other, name)
@@ -359,7 +359,7 @@ def main():
         def holds(*names):
             """Both sides' runs are in the files, which are what the builder makes of what lies here."""
             now = built(w.top)
-            assert all(name in now[path] for name in names for path in dashboard_post.BUILT if path.endswith(".csv")), now
+            assert all(name in now[path] for name in names for path in dashboard_post.BUILT if not path.endswith("README.md")), now
             build(w.top)
             return built(w.top) == now
         measured(w.top, "run-here")
