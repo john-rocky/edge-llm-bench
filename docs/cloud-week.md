@@ -200,6 +200,8 @@ What a run adds is mostly the phones' own logs: `automation/sessions/` in the bu
 
 On GitHub the log hides the name of your bucket. Open `https://storage.cloud.google.com/<bucket>/edge-llm-bench/week/page/index.html` in a browser that is signed in with an account that may read the bucket.
 
+`scripts/session_check.py` is not made for these folders. It checks the runs that this repository stores, and answers HOLD to any other.
+
 `./bench check-against mine.csv` says whether a table of your own numbers agrees with the numbers stored in this repository ([how](check-against.md)).
 
 ## How a run ends
