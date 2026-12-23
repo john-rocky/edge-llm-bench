@@ -404,7 +404,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do(self):
         fake, parts = self.fake, urlsplit(self.path)
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        size = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(size)
+        if len(body) < size:            # the sender was killed in the middle: a bucket keeps no half object
+            self.close_connection = True
+            return
         query = {k: v[0] for k, v in parse_qs(parts.query).items()}
         fake.calls.append((self.command, parts.path))
         if parts.path.startswith(("/storage", "/upload")):

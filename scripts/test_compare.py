@@ -3209,7 +3209,7 @@ class CompareTest(unittest.TestCase):
         self.assertIn(mark, error)
         for text in (output.partition("Not all checks passed.")[2], later):
             self.assert_plain(text)
-            self.assertNotRegex(text, r"faster|times as fast|\dx\b|no order")
+            self.assertNotRegex(text, r"faster|times as fast|\b\d[\d.,]*x\b|no order")
             lines = [line for line in text.splitlines() if re.match(r"test/toy|\| (litert-lm|llama)|LiteRT-LM / ", line)]
             self.assertEqual(len(lines), 6)  # two titles, three rows, one pair
             for line in lines:

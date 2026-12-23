@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tarfile
@@ -201,6 +202,14 @@ class WeekTest(unittest.TestCase):
         self.assertIn("has its first result", self.week("--first"))
         self.assertEqual(len(self.fake.paid), 1, "--first a second time is not a second bill")
         self.assertIn("run 0002: complete", self.week())        # the week is due all the same
+
+    def test_an_upload_that_is_cut_off_leaves_nothing(self):
+        """A start may be killed in the middle of an upload. The bucket of these tests then holds no empty file."""
+        with socket.create_connection(self.fake.server.server_address) as line:
+            line.sendall(b"POST /upload/storage/v1/b/made-up-bucket/o?uploadType=media&name=half HTTP/1.1\r\nContent-Length: 10\r\n\r\nfour")
+            line.shutdown(socket.SHUT_WR)
+            self.assertEqual(line.recv(100), b"")
+        self.assertNotIn("half", self.fake.objects)
 
     def test_cut_off_and_taken_up(self):
         self.fake.behave["m1q-36-cpu"] = self.fake.behave["cpu"] = 3
