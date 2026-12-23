@@ -13906,10 +13906,10 @@
 10-11 16:04:31.833 13080 13080 I SDHMS:RutCore: UPSM gain = 252 -> Default(245), Brightness(4), Resolution(0), PerfRestrict(3), 
 10-11 16:04:31.833  2886  3049 I ActivityManager: Changes in 10271 19 to 11, 0 to 384
 10-11 16:04:31.833  2886  3988 I DeviceBatteryInfoService: sendBroadcast : action : com.samsung.battery.ACTION_BATTERY_INFO_CHANGED / package : com.samsung.android.smartsuggestions
-10-11 16:04:31.834  2886  3988 I DeviceBatteryInfoService: Name : DaisukeさんのS26 / BatteryLevel : 79 / Status : 4
+10-11 16:04:31.834  2886  3988 I DeviceBatteryInfoService: Name : the phone / BatteryLevel : 79 / Status : 4
 10-11 16:04:31.834  2886  4010 W PermissionService: getPermissionFlags: Unknown user -1
 10-11 16:04:31.834  2886  4010 W PermissionService: getPermissionFlags: Unknown user -1
-10-11 16:04:31.834 12839 12839 I NowBrief$WearableBatteryLevelReceiver: main] [Battery] #onReceive, DeviceBatteryInfo(address='00:00:00:00:00:00', name='DaisukeさんのS26', type=2, level=79, status=4, extraBatteryLevelCradle=-1, extraBatteryLevelLeft=-1, extraBatteryLevelRight=-1)
+10-11 16:04:31.834 12839 12839 I NowBrief$WearableBatteryLevelReceiver: main] [Battery] #onReceive, DeviceBatteryInfo(address='00:00:00:00:00:00', name='the phone', type=2, level=79, status=4, extraBatteryLevelCradle=-1, extraBatteryLevelLeft=-1, extraBatteryLevelRight=-1)
 10-11 16:04:31.834  4165  4165 D KeyguardUpdateMonitor: handleBatteryUpdate
 10-11 16:04:31.834  2886  4011 I ActivityManager: Changes in 10271 11 to 19, 384 to 0
 10-11 16:04:31.835  4165  4165 D KeyguardSecIndicationController: addTrustAgentHelp false

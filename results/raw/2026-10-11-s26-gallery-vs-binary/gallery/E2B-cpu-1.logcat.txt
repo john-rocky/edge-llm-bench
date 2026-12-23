@@ -6717,7 +6717,7 @@
 10-11 15:40:52.607  4528  4815 I PdnController: handleMessage: what 111
 10-11 15:40:52.607  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
 10-11 15:40:52.608  4493  5562 D txpwrJni: sendNetworkInfo RatType 0
-10-11 15:40:52.608  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 15:40:52.608  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 15:40:52.614  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 15:40:52.622  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
 10-11 15:40:52.623  2886  3016 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
@@ -6738,7 +6738,7 @@
 10-11 15:40:52.867  4493  5562 D txpwrJni: sendNetworkInfo RatType 0
 10-11 15:40:52.868  4528  4815 I PdnController: handleMessage: what 111
 10-11 15:40:52.868  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 15:40:52.868  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 15:40:52.868  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 15:40:52.880  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
 10-11 15:40:52.901  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
 10-11 15:40:52.994  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Received IBS_WAKE_IND: 0xFD

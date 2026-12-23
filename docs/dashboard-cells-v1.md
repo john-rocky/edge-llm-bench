@@ -1644,7 +1644,7 @@ fails the text check enters no column (text-check-rule).
   4bit's first launch at 92.27 beside 112.1). The gate quarantined that launch and its re-run is the row; the
   anchor row is GATE_FAIL (SPREAD 20.4, `FLAGGED.txt`), so cross-session comparisons of this dir do not go
   through it. `host_load.log` in the dir lists the busiest processes every 30 s (StorageManagementService at
-  about one core throughout, Google Chrome renderers, WallpaperAerialsExtension); the cause of the dips is
+  about one core throughout, a browser's renderers, WallpaperAerialsExtension); the cause of the dips is
   unverified.
 
 Decision: the page keeps OptiQ for both models, measured and kept. It is the only QAT bundle that loads, so the

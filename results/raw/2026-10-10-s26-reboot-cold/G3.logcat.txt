@@ -316,7 +316,7 @@
 10-10 12:47:36.066  4528  4528 I TelephonyCallbackForPdnController<1>: onCellInfoChanged: xxxxx
 10-10 12:47:36.066  4528  4815 I RegiMgr-Handler: handleMessage: EVENT_CELL_INFO_CHANGED
 10-10 12:47:36.066  4528  4528 I ImsCallSessionManager: onCellInfoChanged, phoneId: 1
-10-10 12:47:36.068  4528  4815 I RegiMgr<1>: updatePani RegisterTask[1][mProfile=Rakuten VoLTE, mRegistrationRat=13, mPdnType=11, mState=REGISTERED, mObject=UserAgent - :
+10-10 12:47:36.068  4528  4815 I RegiMgr<1>: updatePani RegisterTask[1][mProfile=the carrier VoLTE, mRegistrationRat=13, mPdnType=11, mState=REGISTERED, mObject=UserAgent - :
 10-10 12:47:36.068  4528  4815 I RegiMgr<1>:  total records=20
 10-10 12:47:36.068  4528  4815 I RegiMgr<1>:  rec[0]: time=10-10 09:08:51.668 processed=InitialState org=InitialState dest=<null> what=1(0x1)
 10-10 12:47:36.068  4528  4815 I RegiMgr<1>:  rec[1]: time=10-10 09:08:51.674 processed=InitialState org=InitialState dest=ReadyState what=2(0x2)
@@ -341,14 +341,14 @@
 10-10 12:47:36.068  4528  4815 I RegiMgr<1>: curState=RegisteredState
 10-10 12:47:36.068  4528  4815 I RegiMgr<1>: , mReason=, mPcscfHostname=null, mDeregiReason=41]
 10-10 12:47:36.068  4528  4815 I PaniGenerator<1>: generate: subId=1, network=13, pdn=11
-10-10 12:47:36.068  4528  4815 I PaniGenerator<1>: generate: network=13, fallbackPlmn=44011
+10-10 12:47:36.068  4528  4815 I PaniGenerator<1>: generate: network=13, fallbackPlmn=<carrier code>
 10-10 12:47:36.068  4528  4815 I PdnController<1>: getAllCellInfo mNeedCellLocationUpdate : false
-10-10 12:47:36.069  4528  4815 I PaniGenerator: generate: change to NW PLMN(44011)
-10-10 12:47:36.069  4528  4815 I PaniGenerator: setLkcForLastPani: No Last PANI header for Rakuten VoLTE
+10-10 12:47:36.069  4528  4815 I PaniGenerator: generate: change to NW PLMN(<carrier code>)
+10-10 12:47:36.069  4528  4815 I PaniGenerator: setLkcForLastPani: No Last PANI header for the carrier VoLTE
 10-10 12:47:36.069  4528  4815 I UserAgent<1>: updatePani
 10-10 12:47:36.069  4528  5000 I SECIMSJ : [0023]> 140
 10-10 12:47:36.070  4528  4815 I RegiMgr<1>: tryRegister:
-10-10 12:47:36.070  4528  4815 I RegiMgr<1>: RegisterTask(s): Rakuten VoLTE (REGISTERED, rat = 13, service = [smsip, mmtel])
+10-10 12:47:36.070  4528  4815 I RegiMgr<1>: RegisterTask(s): the carrier VoLTE (REGISTERED, rat = 13, service = [smsip, mmtel])
 10-10 12:47:36.070  4528  4815 I RcsPolicyMgr<1>: pendingRcsRegister: mActiveDataPhoneId = 1
 10-10 12:47:36.072  4528  5012 I [IMS6.0]: IMS_onResponse()
 10-10 12:47:36.072  4528  5012 I StackIF : processMessage 2

@@ -286,7 +286,7 @@
 10-11 16:11:04.082  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:11:04.082  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:11:04.083  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:11:04.083  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:11:04.083  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:11:04.084  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 0
 10-11 16:11:04.088  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:11:04.093  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
@@ -315,7 +315,7 @@
 10-11 16:11:04.543  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:11:04.543  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:11:04.543  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:11:04.544  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:11:04.544  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:11:04.546  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
 10-11 16:11:04.547  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
 10-11 16:11:04.551  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
@@ -1479,7 +1479,7 @@
 10-11 16:11:34.169  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:11:34.169  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:11:34.170  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:11:34.170  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:11:34.170  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:11:34.170  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 0
 10-11 16:11:34.171  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 16:11:34.177  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
@@ -1506,7 +1506,7 @@
 10-11 16:11:34.607  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:11:34.608  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:11:34.608  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:11:34.609  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:11:34.609  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:11:34.612  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
 10-11 16:11:34.616  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 239
 10-11 16:11:34.639  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
@@ -2583,7 +2583,7 @@
 10-11 16:12:04.154  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:12:04.155  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:12:04.155  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:12:04.156  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:12:04.156  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:12:04.161  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
 10-11 16:12:04.162  2886  3016 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
 10-11 16:12:04.162  2886  3016 I DisplayDeviceRepository: Display device changed render timings: "内蔵スクリーン", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10048 frameRateHz=60.00001}, {uid=10272 frameRateHz=60.00001}]
@@ -2621,7 +2621,7 @@
 10-11 16:12:04.635  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:12:04.636  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:12:04.636  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:12:04.637  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:12:04.637  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:12:04.640  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
 10-11 16:12:04.644  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:12:04.669  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Received IBS_SLEEP_IND: 0xFE
@@ -3681,7 +3681,7 @@
 10-11 16:12:34.164  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 16:12:34.165  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:12:34.165  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:12:34.165  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:12:34.165  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:12:34.171  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
 10-11 16:12:34.172  2886  3016 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
 10-11 16:12:34.172  2886  3016 I DisplayDeviceRepository: Display device changed render timings: "内蔵スクリーン", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10048 frameRateHz=60.00001}, {uid=10272 frameRateHz=60.00001}]
@@ -3725,7 +3725,7 @@
 10-11 16:12:34.549  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:12:34.550  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:12:34.550  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:12:34.550  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:12:34.550  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:12:34.555  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 3
 10-11 16:12:34.559  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:12:34.598  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
@@ -4894,7 +4894,7 @@
 10-11 16:13:04.139  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:13:04.139  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:13:04.140  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:13:04.140  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:13:04.140  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:13:04.140  2140  4767 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
 10-11 16:13:04.144  2140  4767 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:13:04.145  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
@@ -4945,7 +4945,7 @@
 10-11 16:13:04.546  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:13:04.546  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:13:04.546  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:13:04.547  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:13:04.547  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:13:04.549  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:13:04.561  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
 10-11 16:13:04.566  1984 32346 D vendor.qti.bluetooth@1.0-wake_lock: Release wakelock is released 
@@ -7482,7 +7482,7 @@
 10-11 16:13:34.177  5800 24602 I AlarmManager: setExactAndAllowWhileIdle [name: EQMon type: 2 triggerAtMillis: 115495023]
 10-11 16:13:34.178  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:13:34.178  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:13:34.178  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:13:34.178  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:13:34.181  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 16:13:34.182  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 16:13:34.185  2886  3906 D BackgroundInstallControlService: Package event received: 0

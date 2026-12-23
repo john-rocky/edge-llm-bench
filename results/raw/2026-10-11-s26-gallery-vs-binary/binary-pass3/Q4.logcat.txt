@@ -265,7 +265,7 @@
 10-11 16:08:04.317  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:08:04.318  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:08:04.319  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:08:04.319  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:08:04.319  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:08:04.321  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
 10-11 16:08:04.321  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 16:08:04.329  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
@@ -310,7 +310,7 @@
 10-11 16:08:04.854  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:08:04.855  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
 10-11 16:08:04.855  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:08:04.856  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:08:04.856  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:08:04.859  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:08:04.862  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
 10-11 16:08:04.890  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
@@ -1977,7 +1977,7 @@
 10-11 16:08:34.392  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:08:34.393  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:08:34.393  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:08:34.393  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:08:34.393  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:08:34.394  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
 10-11 16:08:34.398  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:08:34.398  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
@@ -2014,7 +2014,7 @@
 10-11 16:08:34.743  4493  5562 D txpwrJni: sendNetworkInfo start
 10-11 16:08:34.744  4493  5562 D txpwrJni: sendNetworkInfo RatType 0
 10-11 16:08:34.744  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 3
-10-11 16:08:34.745  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:08:34.745  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:08:34.749  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:08:34.749  4131  4294 D SatelliteController: isInCarrierRoamingNbIotNtn: satellite is disabled
 10-11 16:08:34.749  4131  4294 D SatelliteController: getCarrierRoamingNtnConnectType: Falling back to global carrier config connect type: 0
@@ -3473,7 +3473,7 @@
 10-11 16:09:03.537  2886 13666 I LocationAccessPolicy: checkLocationPermission - callingUid: 10048, callingPid: 4165, resultForFine: DENIED_SOFT
 10-11 16:09:03.537  2886 13666 I LocationAccessPolicy: com.android.systemui is aware of coarse but the app-ops permission is specifically denied.
 10-11 16:09:03.537  2886 13666 I LocationAccessPolicy: checkLocationPermission - callingUid: 10048, callingPid: 4165, resultForCoarse: DENIED_SOFT
-10-11 16:09:03.538  4165  4165 D MobileDataTileUserActionInteractor: service state changed : {mVoiceRegState=0(IN_SERVICE), mDataRegState=0(IN_SERVICE), mChannelNumber=1500, duplexMode()=1, mCellBandwidths=[20000], mOperatorAlphaLong=null, mOperatorAlphaShort=null, isManualNetworkSelection=false(automatic), getRilVoiceRadioTechnology=14(LTE), getRilDataRadioTechnology=14(LTE), mCssIndicator=unsupported, NonCellular=false, Snap=0, PsOnly=false, OptRadioTech=0, MsimSubmode=0, IsVoiceCallAvailable=true, mIsEmergencyOnly=false, isUsingCarrierAggregation=false, mArfcnRsrpBoost=0, mNetworkRegistrationInfos=[NetworkRegistrationInfo{ domain=PS transportType=WLAN registrationState=UNKNOWN networkRegistrationState=UNKNOWN roamingType=NOT_ROAMING accessNetworkTechnology=IWLAN rejectCause=0 emergencyEnabled=false availableServices=[] cellIdentity=null voiceSpecificInfo=null dataSpecificInfo=null nrState=**** rRplmn= isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}, NetworkRegistrationInfo{ domain=CS transportType=WWAN registrationState=HOME networkRegistrationState=HOME roamingType=NOT_ROAMING accessNetworkTechnology=LTE rejectCause=0 emergencyEnabled=false availableServices=[VOICE,SMS,VIDEO] cellIdentity=CellIdentityLte:{ mCi=[****] mPci=[****] mTac=[****] mEarfcn=[****] mBands=[3] mBandwidth=2147483647 mMcc=440 mMnc=11 mAlphaLong=Rakuten mAlphaShort=Rakuten mAdditionalPlmns={} mCsgInfo=null} voiceSpecificInfo=VoiceSpecificRegistrationInfo { mCssSupported=false mRoamingIndicator=0 mSystemIsInPrl=0 mDefaultRoamingIndicator=0} dataSpecificInfo=null nrState=**** rRplmn=44011 isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}, NetworkRegistrationInfo{ domain=PS transportType=WWAN registrationState=HOME networkRegistrationState=HOME roamingType=NOT_ROAMING accessNetworkTechnology=LTE rejectCause=0 emergencyEnabled=false availableServices=[DATA] cellIdentity=CellIdentityLte:{ mCi=[****] mPci=[****] mTac=[****] mEarfcn=[****] mBands=[3] mBandwidth=2147483647 mMcc=440 mMnc=11 mAlphaLong=Rakuten mAlphaShort=Rakuten mAdditionalPlmns={} mCsgInfo=null} voiceSpecificInfo=null dataSpecificInfo=android.telephony.DataSpecificRegistrationInfo :{ maxDataCalls = 16 isDcNrRestricted = false isNrAvailable = true isEnDcAvailable = true mLteAttachResultType = 0 mLteAttachExtraInfo = 0 LteVopsSupportInfo :  mVopsSupport = 2 mEmcBearerSupport = 2 } nrState=**** rRplmn=44011 isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}], mNrFrequencyRange=0, mOperatorAlphaLongRaw=Rakuten, mOperatorAlphaShortRaw=Rakuten, mIsDataRoamingFromRegistration=false, mIsIwlanPreferred=false, mIsUsingNonTerrestrialNetwork=false} ,isRoaming = false
+10-11 16:09:03.538  4165  4165 D MobileDataTileUserActionInteractor: service state changed : {mVoiceRegState=0(IN_SERVICE), mDataRegState=0(IN_SERVICE), mChannelNumber=1500, duplexMode()=1, mCellBandwidths=[20000], mOperatorAlphaLong=null, mOperatorAlphaShort=null, isManualNetworkSelection=false(automatic), getRilVoiceRadioTechnology=14(LTE), getRilDataRadioTechnology=14(LTE), mCssIndicator=unsupported, NonCellular=false, Snap=0, PsOnly=false, OptRadioTech=0, MsimSubmode=0, IsVoiceCallAvailable=true, mIsEmergencyOnly=false, isUsingCarrierAggregation=false, mArfcnRsrpBoost=0, mNetworkRegistrationInfos=[NetworkRegistrationInfo{ domain=PS transportType=WLAN registrationState=UNKNOWN networkRegistrationState=UNKNOWN roamingType=NOT_ROAMING accessNetworkTechnology=IWLAN rejectCause=0 emergencyEnabled=false availableServices=[] cellIdentity=null voiceSpecificInfo=null dataSpecificInfo=null nrState=**** rRplmn= isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}, NetworkRegistrationInfo{ domain=CS transportType=WWAN registrationState=HOME networkRegistrationState=HOME roamingType=NOT_ROAMING accessNetworkTechnology=LTE rejectCause=0 emergencyEnabled=false availableServices=[VOICE,SMS,VIDEO] cellIdentity=CellIdentityLte:{ mCi=[****] mPci=[****] mTac=[****] mEarfcn=[****] mBands=[3] mBandwidth=2147483647 mMcc=<carrier code> mMnc=<carrier code> mAlphaLong=the carrier mAlphaShort=the carrier mAdditionalPlmns={} mCsgInfo=null} voiceSpecificInfo=VoiceSpecificRegistrationInfo { mCssSupported=false mRoamingIndicator=0 mSystemIsInPrl=0 mDefaultRoamingIndicator=0} dataSpecificInfo=null nrState=**** rRplmn=<carrier code> isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}, NetworkRegistrationInfo{ domain=PS transportType=WWAN registrationState=HOME networkRegistrationState=HOME roamingType=NOT_ROAMING accessNetworkTechnology=LTE rejectCause=0 emergencyEnabled=false availableServices=[DATA] cellIdentity=CellIdentityLte:{ mCi=[****] mPci=[****] mTac=[****] mEarfcn=[****] mBands=[3] mBandwidth=2147483647 mMcc=<carrier code> mMnc=<carrier code> mAlphaLong=the carrier mAlphaShort=the carrier mAdditionalPlmns={} mCsgInfo=null} voiceSpecificInfo=null dataSpecificInfo=android.telephony.DataSpecificRegistrationInfo :{ maxDataCalls = 16 isDcNrRestricted = false isNrAvailable = true isEnDcAvailable = true mLteAttachResultType = 0 mLteAttachExtraInfo = 0 LteVopsSupportInfo :  mVopsSupport = 2 mEmcBearerSupport = 2 } nrState=**** rRplmn=<carrier code> isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}], mNrFrequencyRange=0, mOperatorAlphaLongRaw=the carrier, mOperatorAlphaShortRaw=the carrier, mIsDataRoamingFromRegistration=false, mIsIwlanPreferred=false, mIsUsingNonTerrestrialNetwork=false} ,isRoaming = false
 10-11 16:09:03.538  4165  4165 W TelephonyCallback: onCallAttributesChanged(List<CallState>) should be overridden.
 10-11 16:09:03.540  4165  4165 D ZenModeController: Added callback class com.android.systemui.qs.tiles.DndTile$5
 10-11 16:09:03.540  4165  4165 I HotspotTile: onDataSaverChanged: false
@@ -3547,7 +3547,7 @@
 10-11 16:09:04.362  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:09:04.363  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:09:04.363  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:09:04.363  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:09:04.363  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:09:04.365  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:09:04.366  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 16:09:04.374  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
@@ -3575,7 +3575,7 @@
 10-11 16:09:04.644  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:09:04.645  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:09:04.645  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:09:04.645  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:09:04.645  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:09:04.647  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
 10-11 16:09:04.651  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:09:04.669  2886  3098 D PowerManagerService: displayReady: false groupId=0
@@ -5276,7 +5276,7 @@
 10-11 16:09:34.224  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:09:34.224  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:09:34.224  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:09:34.224  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:09:34.224  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:09:34.226  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 0
 10-11 16:09:34.230  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:09:34.235  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
@@ -5318,7 +5318,7 @@
 10-11 16:09:34.632  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:09:34.633  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:09:34.634  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:09:34.634  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:09:34.634  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:09:34.637  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
 10-11 16:09:34.642  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:09:34.674  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
@@ -6731,7 +6731,7 @@
 10-11 16:10:04.139  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:10:04.140  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:10:04.141  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:10:04.141  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:10:04.141  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:10:04.142  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
 10-11 16:10:04.143  1984 32346 D vendor.qti.bluetooth@1.0-wake_lock: Release wakelock is released 
 10-11 16:10:04.147  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
@@ -6762,7 +6762,7 @@
 10-11 16:10:04.546  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:10:04.547  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:10:04.547  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:10:04.548  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:10:04.548  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:10:04.549  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
 10-11 16:10:04.553  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:10:04.600  2511  2853 D SemNativeCarrierFeature_vendor: getInstance
@@ -9475,7 +9475,7 @@
 10-11 16:10:34.168  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 16:10:34.168  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:10:34.168  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:10:34.169  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:10:34.169  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:10:34.169  2140  4767 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:10:34.169  4165  4165 I VRI[StatusBar]@d0a2dd1: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[StatusBar]@d0a2dd1
 10-11 16:10:34.177  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
@@ -9513,7 +9513,7 @@
 10-11 16:10:34.538  4493  5562 D txpwrJni: sendNetworkInfo RatType 0
 10-11 16:10:34.538  4528  4815 I PdnController: handleMessage: what 111
 10-11 16:10:34.538  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 16:10:34.538  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 16:10:34.538  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 16:10:34.539  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 3
 10-11 16:10:34.543  2140  2754 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 16:10:34.597  2511  2853 D SemNativeCarrierFeature_vendor: getInstance

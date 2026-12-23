@@ -2192,7 +2192,7 @@
 10-11 15:57:32.233  4165  4165 D PowerUI : oldMisalign : false, curMisalign : false
 10-11 15:57:32.233  5800  5800 I NearbyPresence: (REDACTED) %s: Charging state changed: %b
 10-11 15:57:32.234  2886  3988 I DeviceBatteryInfoService: sendBroadcast : action : com.samsung.battery.ACTION_BATTERY_INFO_CHANGED / package : com.samsung.android.smartsuggestions
-10-11 15:57:32.234  2886  3988 I DeviceBatteryInfoService: Name : DaisukeさんのS26 / BatteryLevel : 78 / Status : 2
+10-11 15:57:32.234  2886  3988 I DeviceBatteryInfoService: Name : the phone / BatteryLevel : 78 / Status : 2
 10-11 15:57:32.234  4165  4165 D PowerUI.Notification: showChargingNotice - Battery Level : 79 -> 78, Charging Type : 0 -> 1, Charging Time : 0 -> 179, Maximum protection : true -> true, Maximum threshold : 80 -> 80
 10-11 15:57:32.235  4165  4165 I NotificationManager: com.android.systemui: notify(2114586810, charging_state, Notification(channel=CHR shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE color=0x00000000 category=sys groupKey=CHARGING vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)) as user
 10-11 15:57:32.236  2886  4644 W PermissionService: getPermissionFlags: Unknown user -1
@@ -2216,7 +2216,7 @@
 10-11 15:57:32.242  4914 17960 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.google.android.apps.photos', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 4, badge provider: 0
 10-11 15:57:32.242  4914  2735 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.sec.android.app.myfiles', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
 10-11 15:57:32.242  4914  2735 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.google.android.apps.photos', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 4, badge provider: 0
-10-11 15:57:32.242 12839 12839 I NowBrief$WearableBatteryLevelReceiver: main] [Battery] #onReceive, DeviceBatteryInfo(address='00:00:00:00:00:00', name='DaisukeさんのS26', type=2, level=78, status=2, extraBatteryLevelCradle=-1, extraBatteryLevelLeft=-1, extraBatteryLevelRight=-1)
+10-11 15:57:32.242 12839 12839 I NowBrief$WearableBatteryLevelReceiver: main] [Battery] #onReceive, DeviceBatteryInfo(address='00:00:00:00:00:00', name='the phone', type=2, level=78, status=2, extraBatteryLevelCradle=-1, extraBatteryLevelLeft=-1, extraBatteryLevelRight=-1)
 10-11 15:57:32.243  5800 19135 I NearbyPresence: (REDACTED) %s verified [==] new request %s equals to the old request
 10-11 15:57:32.243  4165  4165 D KeyguardSecIndicationController: addTrustAgentHelp false
 10-11 15:57:32.243  4165  4165 D KeyguardSecIndicationPolicy:  remove Item pos = DEFAULT, type =     TRUST_AGENT_HELP
@@ -7275,11 +7275,11 @@
 10-11 15:58:12.937  4165  4165 I AODBatteryManager: saveBatteryData : AOD BatteryData [mBatteryLevel=79, mBatteryStatus=CHARGING, mBatteryPlugType=USB, mBatteryPlugged=true, mRemainingChargeTime=168000, mBatteryChargingType=1, mBatteryChargerType=NORMAL, mBatteryOnline=NOT_DEFINED, mBatterySwellingMode=NONE, mBatteryProtectMode=false, mBatteryProtectModeType=1, mSleepChargingEvent=null, mSleepChargingEventFinishTime=null, mBatteryHealth=2, mIsDirectPowerMode=false, mIsUsbRestriction=false]
 10-11 15:58:12.937  4165  4165 I ChargingInfoManager: updateChargingInfo: newState = AOD ChargingInfo [mState=BATTERY_AND_REMAIN_TIME, mIsCharging=true, mIsPlugged=true, mIsFullyCharged=false, mIsBatteryProtectMode=false, mBetteryLevel=79, mBetteryProtectModeType1, mIsSlowChargingfalse], oldState = AOD ChargingInfo [mState=BATTERY_AND_REMAIN_TIME, mIsCharging=true, mIsPlugged=true, mIsFullyCharged=false, mIsBatteryProtectMode=false, mBetteryLevel=78, mBetteryProtectModeType1, mIsSlowChargingfalse]
 10-11 15:58:12.937  2886  3988 I DeviceBatteryInfoService: sendBroadcast : action : com.samsung.battery.ACTION_BATTERY_INFO_CHANGED / package : com.samsung.android.smartsuggestions
-10-11 15:58:12.937  2886  3988 I DeviceBatteryInfoService: Name : DaisukeさんのS26 / BatteryLevel : 79 / Status : 2
+10-11 15:58:12.937  2886  3988 I DeviceBatteryInfoService: Name : the phone / BatteryLevel : 79 / Status : 2
 10-11 15:58:12.937  2886  2886 D AdaptiveBrightnessLongtermModelBuilder[0]: Received android.intent.action.BATTERY_CHANGED
 10-11 15:58:12.937  4165  4165 D PowerUI : Remaining charging time : 168
 10-11 15:58:12.937  4165  4165 D PowerUI : Charging time is changed, check charging notification
-10-11 15:58:12.937 12839 12839 I NowBrief$WearableBatteryLevelReceiver: main] [Battery] #onReceive, DeviceBatteryInfo(address='00:00:00:00:00:00', name='DaisukeさんのS26', type=2, level=79, status=2, extraBatteryLevelCradle=-1, extraBatteryLevelLeft=-1, extraBatteryLevelRight=-1)
+10-11 15:58:12.937 12839 12839 I NowBrief$WearableBatteryLevelReceiver: main] [Battery] #onReceive, DeviceBatteryInfo(address='00:00:00:00:00:00', name='the phone', type=2, level=79, status=2, extraBatteryLevelCradle=-1, extraBatteryLevelLeft=-1, extraBatteryLevelRight=-1)
 10-11 15:58:12.938 13080 13080 I SDHMS:RutCore: PSM_OPTION_LIMIT_APPS_AND_HOME: null
 10-11 15:58:12.938 13080 13080 I SDHMS:RutCore: Current options : ScreenBrightness(90), sScreenResolutionLevel(1), PerformanceRestricted, DataRestricted(PSM), AOD(Off), 
 10-11 15:58:12.938 13080 13080 I SDHMS:RutCore: PSM gain = 108 -> Default(101), Brightness(4), Resolution(0), PerfRestrict(3), 

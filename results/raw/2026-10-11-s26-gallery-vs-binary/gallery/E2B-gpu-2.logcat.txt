@@ -14373,7 +14373,7 @@
 10-11 15:33:28.148  2075  2075 I sehhealth-service: updateLrpSysfs: write: 335
 10-11 15:33:28.148  4528  4815 I PdnController: handleMessage: what 111
 10-11 15:33:28.148  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 15:33:28.149  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 15:33:28.149  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 15:33:28.155  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
 10-11 15:33:28.156  2886  3016 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
 10-11 15:33:28.157  2886  3016 I DisplayDeviceRepository: Display device changed render timings: "内蔵スクリーン", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10048 frameRateHz=60.00001}]
@@ -14627,7 +14627,7 @@
 10-11 15:33:30.149  2886  3782 D ConnectivityService: notifyType CALLBACK_IP_CHANGED for [109 CELLULAR]
 10-11 15:33:30.150  4528  4815 I PdnController: handleMessage: what 111
 10-11 15:33:30.150  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 15:33:30.150  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 15:33:30.150  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 15:33:30.151  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
 10-11 15:33:30.155  2140  4030 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
 10-11 15:33:30.155  2140  2140 I SurfaceFlinger: [StatusBar$_4165#85] setFrameRateCategory: Normal
@@ -19077,7 +19077,7 @@
 10-11 15:35:04.367  5800  2730 I NearbySharing: NearbySharing Internal event ReceiverLost(receiverId=1)
 10-11 15:35:04.367  5800  1630 I NearbySharing: SendProvider: SendManager event Lost(receiverId=1)
 10-11 15:35:04.367  5800  2730 I NearbySharing: ShareTargetDiscoveredCallback: onShareTargetLost()
-10-11 15:35:04.374  5800  5800 I NearbySharing: ShortcutInfoManager removed shortcut Daisuke's Pixel 8a
+10-11 15:35:04.374  5800  5800 I NearbySharing: ShortcutInfoManager removed shortcut the Pixel 8a
 10-11 15:35:04.441  2006 16574 I sensors-hal: handle_sns_std_sensor_event:401, [SSC_LIGHT] P: 47(47),c:76,b:69,m:0xd,cl:13,l:47,s:45,l0:10528,l1:160,s0:7750,s1:0,acl:1,opr:0.77,f(r):106,u(bl):100,if:106,sm:15,si:0,ps:45(N:8)
 10-11 15:35:04.442  2006 12561 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 47(47),c:76,b:69,m:0xd,cl:13,l:47,s:45,l0:10528,l1:160,s0:7750,s1:0,acl:1,opr:0.77,f(r):106,u(bl):100,if:106,sm:15,si:0,ps:45(N:8)
 10-11 15:35:04.473  2886  3905 I SemExecuteManagerService: onShortcutChanged: com.google.android.gms0
@@ -19145,13 +19145,13 @@
 10-11 15:35:05.800  5800  1630 I NearbySharing: [NS_DEBUG] previous receiver info ReceiverInfo(endpointIds=[DiscoveryEndpoint(id=9LA1, origin=NEARBY_CONNECTIONS)], metadata=DeviceMetadata(version=1, deviceType=1, deviceName=<redacted>, displayName=<redacted>, modelName=Pixel 8a, imageUri=<redacted>, isSelfShare=true, isFamilyShare=false, isKnown=true, bluetoothMacAddress=<redacted>, vendorId=0, matchesLocalQrCode=false, devicePairingBindingIds=<redacted>), state=Tomb(delayedStateChangeJob=kaqn{Active}@ded0728))
 10-11 15:35:05.801  5800  1630 I NearbySharing: NearbySharing Internal event ReceiverEndpointMapping(endpointId=9LA1, receiverId=1)
 10-11 15:35:05.801  5800 31799 I NearbySharing: [NS_CONTROL] DiscoveryStateManager emitted ReportDiscovered(id=1, metadata=DeviceMetadata(version=1, deviceType=1, deviceName=<redacted>, displayName=<redacted>, modelName=Pixel 8a, imageUri=<redacted>, isSelfShare=true, isFamilyShare=false, isKnown=true, bluetoothMacAddress=<redacted>, vendorId=0, matchesLocalQrCode=false, devicePairingBindingIds=<redacted>)).
-10-11 15:35:05.801  5800 31799 I NearbySharing: NearbySharing Internal event ReceiverDiscovered(receiverId=1, deviceName=Daisuke's Pixel 8a, isKnown=true, isSelfShare=true, deviceType=1, hasMatchingQrCode=false, isExternal=false, providerName=null, providerId=null, cloudReceiverSessionId=null, cloudSharingId=null)
+10-11 15:35:05.801  5800 31799 I NearbySharing: NearbySharing Internal event ReceiverDiscovered(receiverId=1, deviceName=the Pixel 8a, isKnown=true, isSelfShare=true, deviceType=1, hasMatchingQrCode=false, isExternal=false, providerName=null, providerId=null, cloudReceiverSessionId=null, cloudSharingId=null)
 10-11 15:35:05.801  5800  2729 I NearbySharing: SendProvider: SendManager event Discovered(receiverId=1, receiverMetadata=DeviceMetadata(version=1, deviceType=1, deviceName=<redacted>, displayName=<redacted>, modelName=Pixel 8a, imageUri=<redacted>, isSelfShare=true, isFamilyShare=false, isKnown=true, bluetoothMacAddress=<redacted>, vendorId=0, matchesLocalQrCode=false, devicePairingBindingIds=<redacted>))
 10-11 15:35:05.805  5800  2729 I NearbySharing: SendProvider: SendManager event DistanceChanged(receiverId=1, distance=1, rangingData=null)
 10-11 15:35:05.805  5800 31799 I NearbySharing: ShareTargetDiscoveredCallback: onShareTargetDiscovered()
 10-11 15:35:05.805  5800 31799 I NearbySharing: ShareTargetDiscoveredCallback: onShareTargetDistanceChanged() with distance: 1, rangingData: null
 10-11 15:35:05.817  2886  3906 D BackgroundInstallControlService: Package event received: 0
-10-11 15:35:05.817  5800  5800 I NearbySharing: ShortcutInfoManager added shortcut Daisuke's Pixel 8a
+10-11 15:35:05.817  5800  5800 I NearbySharing: ShortcutInfoManager added shortcut the Pixel 8a
 10-11 15:35:05.834  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Received IBS_SLEEP_IND: 0xFE
 10-11 15:35:05.834  1984 32525 D vendor.qti.bluetooth@1.0-ibs_handler: SerialClockVote: vote for UART CLK OFF
 10-11 15:35:05.835  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Received IBS_WAKE_IND: 0xFD
@@ -30199,7 +30199,7 @@
 10-11 15:38:24.141  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Received IBS_SLEEP_IND: 0xFE
 10-11 15:38:24.141  1984 32525 D vendor.qti.bluetooth@1.0-ibs_handler: SerialClockVote: vote for UART CLK OFF
 10-11 15:38:24.141  4528  4815 I PdnController: onLinkPropertiesChanged: networkType=11
-10-11 15:38:24.141  4528  4815 I RegiGvnBase: getCurrentPcscfIp: 240b:c010:107:48e4:2958:2:13:1
+10-11 15:38:24.141  4528  4815 I RegiGvnBase: getCurrentPcscfIp: <carrier's server>
 10-11 15:38:24.150  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Received IBS_WAKE_IND: 0xFD
 10-11 15:38:24.150  1984 32525 D vendor.qti.bluetooth@1.0-ibs_handler: SerialClockVote: vote for UART CLK ON
 10-11 15:38:24.150  1984 32525 I vendor.qti.bluetooth@1.0-ibs_handler: ProcessIbsCmd: Writing IBS_WAKE_ACK
