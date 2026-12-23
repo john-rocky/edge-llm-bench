@@ -382,11 +382,11 @@ mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256
 
 # --- Qwen4-35B-A3B ---
 mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit short-chat cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B short-chat cooldown=60
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M short-chat cooldown=60
+mac litert-lm litert-community/Qwen4-35B-A3B short-chat cooldown=60 exclude=not-measured-by-this-list
+mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M short-chat cooldown=60 exclude=not-measured-by-this-list
 mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit long-context-1024-gen256 cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen4-35B-A3B long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
+mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
 
 # --- ONNX Runtime GenAI (arm onnxruntime-genai-{cpu,webgpu}; weekly since 2026-10-09): the
 # published onnx-community Qwen3 folders at the engine default (docs/ortgenai-arm-v1.md; recipes in
