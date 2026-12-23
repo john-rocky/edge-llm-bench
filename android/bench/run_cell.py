@@ -190,6 +190,9 @@ LLAMA_DEVICE_BUFFERS = {"HTP0": "HTP0", "GPUOpenCL": "OpenCL"}
 # so a new tool also needs that field in engine-pins.json).
 SNAPDRAGON_CHAT_TOOL = "llama-cli"
 SNAPDRAGON_CHAT_FLAGS = ""
+# llama.cpp's Snapdragon release file on the CPU: it holds the GPU's and the NPU's backends and takes them by itself. No layer
+# goes there and no device is named ("none = don't offload", common/arg.cpp; llama-bench reads the same two flags)
+SNAPDRAGON_CPU_FLAGS = " -ngl 0 --device none"
 # A side build's layout under {ENGINES_DIR}/<tag>: (the tool's subdir, the libs' subdir).
 # llama.cpp's release asset keeps bin/ and lib/; the LiteRT-LM NPU build sits flat, its
 # Hexagon skel in dsp/ (the pin's so_files names it dsp/<file>), and so does a LiteRT-LM
@@ -1562,14 +1565,16 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # build of the CPU arm, e.g. one built from source, laid out as a side build
             # ({ENGINES_DIR}/<tag>/{bin,lib}) so it never touches the flat pinned build. It runs
             # exactly as the flat build does (-t 4 under the CPU mask, the same flags); only
-            # the tools' path and the libraries' dir (launch_env) differ.
+            # the tools' path and the libraries' dir (launch_env) differ, and the Snapdragon
+            # file is told to stay on the CPU.
             tool_dir = f"{engine_dir}/bin"
+            stay = SNAPDRAGON_CPU_FLAGS if engine_dir.endswith("-snapdragon") else ""
             if task.startswith("native-benchmark-"):
                 return (f"{tool_dir}/llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} "
-                        "-o json"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
+                        f"-o json{stay}"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
             return (f"{tool_dir}/llama-cli -m {model_dev} -t 4 -c {ctx} -f {prompt_dev} "
-                    f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
+                    f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{stay}"), \
                 "llama-cli", "greedy", ctx
         if engine_dir:
             # Side build, the wrapper's defaults (SIDE_THREADS above). -lv 4 comes before
@@ -1822,8 +1827,10 @@ def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
         return (f'LD_LIBRARY_PATH={engine_dir} '
                 f'ADSP_LIBRARY_PATH="{engine_dir}/dsp;/system/lib/rfsa/adsp;/vendor/lib/rfsa/adsp;/dsp"')
     if not backend:
-        # a llama.cpp CPU side build: its own lib/, no device settings
-        return f"LD_LIBRARY_PATH={engine_dir}/lib"
+        # a llama.cpp CPU side build: its own lib/, no device settings; the Snapdragon file loads the Hexagon backend at its
+        # start whatever runs where, and looks for the DSP's library here
+        return f"LD_LIBRARY_PATH={engine_dir}/lib" + (f" ADSP_LIBRARY_PATH={engine_dir}/lib" if engine_dir.endswith("-snapdragon")
+                                                       else "")
     env = f"LD_LIBRARY_PATH={engine_dir}/lib ADSP_LIBRARY_PATH={engine_dir}/lib"
     if backend == "npu":
         env += f" GGML_HEXAGON_DEVICES={LLAMA_DEVICES[backend]}"
@@ -2574,6 +2581,8 @@ def main():
             # a llama.cpp CPU side build: the build and the exact command(s); it runs on the CPU
             # as the flat build does, so there is no device to witness
             side_cond = {"engineBuild": args.engine_build, "engineCommand": shown_cmd}
+            if engine_dir.endswith("-snapdragon"):  # what the command asked for: no device, no layer off the CPU
+                side_cond.update(ggmlDevice="none", nGpuLayers=0)
         elif engine_dir:
             device = LLAMA_DEVICES[args.backend]
             bench = binname == "llama-bench"
