@@ -14,7 +14,8 @@ docs/session-check-v1.md. Verdicts:
   HOLD  a person decides: a timeout, a partial sitting, a FAILURES / LEVEL / DEGENERATE line,
         a text-check FAIL, an engine stamp off the registry, a prompt that did not reach the
         engine whole, a cell's prefill more than PREFILL_DROP_PCT below its previous admitted
-        sitting on the same file (prefill-drop), an Android reply that is empty or broken, or whose prompt never arrived (one
+        sitting on the same file (prefill-drop), a Mac or iPhone sitting whose records are of another device, another
+        time or another context than it was asked for, or hold one pass twice (scripts/sitting_facts.py), an Android reply that is empty or broken, or whose prompt never arrived (one
         that repeats itself or is off the question is a note; a Mac / iPhone reply is screened into text_screen.json
         instead, a note), a dir that is not
         a job campaign
@@ -71,6 +72,7 @@ import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
 from render_dashboard import ctx_key, same_file  # noqa: E402
+import sitting_facts  # noqa: E402
 import stored_reply  # noqa: E402
 from stored_reply import read_text  # noqa: E402
 
@@ -1154,6 +1156,8 @@ class Check:
                 cells_error = f"cells file was missing ({cells_path})"
             except (OSError, ValueError) as e:
                 cells_error = f"cannot read cells file {cells_path}: {e}"
+        for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], cells):
+            self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
         beside_runtimes = {}
         unresolved_beside = set()

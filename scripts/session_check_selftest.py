@@ -295,7 +295,20 @@ def leader_record(i, model="litert-community/Qwen3-1.7B", task="short-chat", pro
     return rec
 
 
+CELL_FILES = {}     # dir -> the names of its record files
+# what a pass at another context among the passes of one launch is held for besides: a launch cannot change its context, so
+# that pass reads as a launch of its own, without a first pass and beside the other
+MIXED = {"no-first-pass", "launches-overlap"}
+
+
 def write_jsonl(d, name, records):
+    # a Mac or an iPhone runs one cell after the other: ten minutes for each file, in the order they were first written
+    files = CELL_FILES.setdefault(d, [])
+    if name not in files:
+        files.append(name)
+    late = datetime.timedelta(minutes=10 * files.index(name))
+    records = [dict(r, timestamp=(datetime.datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00")) + late).strftime("%Y-%m-%dT%H:%M:%SZ"))
+               if late and r["device"].get("systemName") in ("macOS", "iOS") else r for r in records]
     with open(os.path.join(d, name), "w") as fh:
         fh.write("".join(json.dumps(r) + "\n" for r in records))
 
@@ -314,8 +327,8 @@ def cell(runtime, model, engine, n=4, **kw):
 def session(d, phase, anchor_phase=None, **over):
     s = {"schema": "dashboard-job-session.v1", "job": "dashboard-v1", "phase": phase,
          "campaign": f"results/raw/{os.path.basename(d)}", "device_key": "m4max",
-         "device_identifier": "Mac16,9", "platform": "mac", "attempt": 1,
-         "started": "2026-10-18 02:00:00", "ended": "2026-10-18 03:00:00", "admitted": True,
+         "device_identifier": IOS_DEVICE["modelIdentifier"] if d.endswith("-ios") else "Mac16,9", "platform": "mac", "attempt": 1,
+         "started": now().replace("T", " ")[:19], "ended": now(60).replace("T", " ")[:19], "admitted": True,
          "verdict": "ADMITTED" if phase == "anchor" else "COMPLETED",
          "reason": "anchor nominal, first session on this device", "runner_exit": 0,
          "anchor": {"regime": "warm", "anchors": [{"cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
@@ -764,7 +777,8 @@ def beside_stamp_cases(tmp, raw, hist):
     for pinned_stamp, beside_stamps, expected in (
             (et_pin, [beside_tag] * 4, set()),
             (et_pin, [et_pin] * 4, {"engine-stamp"}),
-            (et_pin, [beside_tag] * 3 + [et_pin], {"engine-stamp"}),
+            # the pinned build's stamp in the middle of the other's launch: two builds at work at one time
+            (et_pin, [beside_tag] * 3 + [et_pin], {"engine-stamp", "launches-overlap"}),
             (beside_tag, [beside_tag] * 4, {"engine-stamp"})):
         write_jsonl(bp, pinned_name, cell("executorch-mlx", "m/A", pinned_stamp))
         twins = cell("executorch-mlx", "m/A", beside_tag)
@@ -1581,7 +1595,7 @@ def main():
         rc, res, out = run(dirs, history=hist)
         r = res[os.path.basename(po)]
         off = sorted(f["detail"] for f in r["findings"] if f["rule"] == "protocol-off")
-        ok(r["verdict"] == "FAIL" and clean(r, {"protocol-off"}) and len(off) == 2
+        ok(r["verdict"] == "FAIL" and clean(r, {"protocol-off"} | MIXED) and len(off) == 2
            and any("native-benchmark-1024x256" in d and "3 of 4 runs" in d and "context 1056 x1; prompt 1023 x1; "
                    "generated 128 x1" in d for d in off)
            and any("long-context-1024-gen256" in d and "4 of 4 runs" in d and "context 672 x4" in d for d in off),
@@ -1622,7 +1636,7 @@ def main():
         rc, res, out = run(dirs, history=hist)
         r = res[os.path.basename(pm)]
         off = sorted(f["detail"] for f in r["findings"] if f["rule"] == "protocol-off")
-        ok(r["verdict"] == "FAIL" and clean(r, {"protocol-off"}) and len(off) == 1
+        ok(r["verdict"] == "FAIL" and clean(r, {"protocol-off"} | MIXED) and len(off) == 1
            and "1 of 4 runs" in off[0] and "(context 4096, prompt 1024, generated 256)" in off[0]
            and "context 2048 x1" in off[0],
            f"the same cell with one run at context 2048: FAIL protocol-off against context 4096 ({off})")

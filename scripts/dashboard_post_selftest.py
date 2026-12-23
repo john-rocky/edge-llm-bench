@@ -64,6 +64,7 @@ beside the others, in two processes.
 """
 import contextlib
 import csv
+import datetime
 import fcntl
 import getpass
 import hashlib
@@ -254,9 +255,17 @@ def mac_record(runtime, model, engine, i, **extra):
     return rec
 
 
+def at(d, minute):
+    """A time inside the sitting that session() writes for `d`: 02:00 in Japan on the dir's own day (some are of a day 40)."""
+    year, month, date = map(int, re.match(r"(\d{4})-(\d\d)-(\d\d)", os.path.basename(d)).groups())
+    return f"{datetime.date(year, month, 1) + datetime.timedelta(days=date - 2)}T17:{minute:02d}:00Z"
+
+
 def cell_file(d, runtime, model, engine, n=4, **extra):
+    minute = 10 if runtime == "mlx-swift" else 20       # one cell after the other
     write(os.path.join(d, f"{runtime}_{model.replace('/', '_')}_short-chat.jsonl"),
-          "".join(json.dumps(mac_record(runtime, model, engine, i, **extra)) + "\n" for i in range(n)))
+          "".join(json.dumps(mac_record(runtime, model, engine, i, **(extra if "timestamp" in extra else {"timestamp": at(d, minute + i), **extra}))) + "\n"
+                  for i in range(n)))
 
 
 def session(d, phase, date, anchor_phase=None, reference=None, **over):
@@ -300,7 +309,7 @@ def sitting(raw, n, payloads=("",), reference=None, names=False, failures=False,
         cell_file(d, "litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1",
                   **({"outputSample": OFF_TASK} if off_task else {}))
         if names:
-            rec = mac_record("litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1", 9,
+            rec = mac_record("litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1", 9, timestamp=at(d, 29),
                              provenance={"command": f"/Users/{USER}/code/edge-llm-bench/.build/yardstick run",
                                          "trace": f"/private/var/tmp/_bazel_{USER}/x"})
             write(os.path.join(d, "app-path-mac", "litert-lm_extra_run9.json"), json.dumps(rec, indent=1))
@@ -1774,7 +1783,7 @@ def main():
 
     print("--- a run flag no reader knows: the sitting is committed, the ledger note names the flag and the record")
     m1 = sitting(raw, 28)
-    melted = mac_record("litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1", 9,
+    melted = mac_record("litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1", 9, timestamp=at(m1[1], 29),
                         conditions={"protocolFlags": ["engine-melted"]})
     write(os.path.join(bench, m1[1], "app-path-mac", "melted.json"), json.dumps(melted))
     h = head()
