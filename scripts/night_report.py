@@ -1781,6 +1781,18 @@ def call_out(text):
     return p.returncode == 0, f"called (exit {p.returncode})" + (f": {job.one_line(p.stderr, 160)}" if p.returncode else "")
 
 
+def send_heartbeat():
+    """The file that is read from outside (scripts/heartbeat.py) goes out in a process of its own, after the sheet and the call.
+    Nothing waits for it, and nothing here changes when it is missing, broken or refused. It reads last.json, so after a check
+    that broke the old time goes out."""
+    try:
+        with open(os.path.join(job.LOG_DIR, "morning-check.out"), "a") as out:
+            subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "heartbeat.py"), "--send"], cwd=ROOT,
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"the heartbeat was not started ({type(e).__name__})", file=sys.stderr)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--print-only", action="store_true", help="write no file and call nobody")
@@ -1818,6 +1830,7 @@ def main(argv=None):
             print(text, end="")
             return 0
         write_whole(os.path.join(MORNING, f"{now:%F}.md"), text)
+        sent = None         # there was nothing to tell
         if calls:
             sent, words = call_out(call_text(calls, now))
             if not sent:    # not with the person: the next report calls again
@@ -1825,7 +1838,7 @@ def main(argv=None):
                 print(words, file=sys.stderr)
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"),
-                                                                   "seconds": round(time.monotonic() - t0, 1), "called": len(calls)}))
+                                                                   "seconds": round(time.monotonic() - t0, 1), "called": len(calls), "sent": sent}))
         return 0
     except Exception as e:  # noqa: BLE001 — whatever it was, the failure leaves its line
         signal.setitimer(signal.ITIMER_REAL, 0)
@@ -1845,6 +1858,8 @@ def main(argv=None):
         return 1
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
+        if not (args.print_only or args.at):
+            send_heartbeat()
 
 
 if __name__ == "__main__":

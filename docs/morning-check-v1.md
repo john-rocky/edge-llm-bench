@@ -129,6 +129,22 @@ morning, once. All its questions to the machine together get 25 seconds of its 5
 the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
 firing that never came: each watches the other. What neither sees is a computer that is off.
 
+## Seen from outside
+
+A computer that is off tells nobody, so one small file is kept where it can be read without it: `heartbeat.json`, alone on
+the branch `heartbeat` of this repository. It holds the number of its form, when the check last ran to its end
+(`check_ended`), how that run's call to a person stands (`call_sent`) and when a firing of the night last began
+(`night_started`; a start by hand in the day is none), each time with its offset. The call is one letter: `Y` it went out,
+`N` it did not, `-` nothing new to tell. A time only moves forward: after a check that broke, the old one stays, and that is
+the sign. Either time older than 48 hours, or an `N`, means that somebody has to look. The check starts
+`scripts/heartbeat.py --send` as its last act and does not wait for it. That process looks for a moment without a timing run
+on the computer, for three hours at most, and then sends all the same; it makes its commit without the checkout's files,
+index or branch, never touches `main`, and ends by itself. Refused, away or broken, it leaves a line in
+`logs/dashboard-job/heartbeat.log`, and no night, no post and no check changes for it. It is off until
+`ops/local-paths.json` of the one checkout whose timer makes the check names the branch (`heartbeat_branch`), and while that
+checkout pushes nothing (`push_bench`); it never makes the branch. `python3 scripts/heartbeat.py --show` says what the file
+would hold now and how the last sends ended.
+
 ## As of another day
 
 `--at "YYYY-MM-DD HH:MM" --probes FILE` runs it as of another time, with the answers of the live machine (launchd, phones,

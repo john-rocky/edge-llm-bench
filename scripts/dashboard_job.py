@@ -1700,6 +1700,26 @@ def next_firing(times, now):
     return best
 
 
+NIGHT_BEGAN = "night-began"                     # in LOG_DIR: when a firing of the night last began (scripts/heartbeat.py)
+NIGHT_LATE = datetime.timedelta(hours=3)        # a start this long after a firing time still is that firing
+
+
+def night_began(schedule, args):
+    """A firing of the night leaves its time for scripts/heartbeat.py before it does anything else. A start by hand in the day
+    is none of the slots' and leaves nothing. What goes wrong here is a line in the log: no night stops for it."""
+    try:
+        at = args.started_at.astimezone()
+        due = next_firing(slot_times(schedule, args.only), at - NIGHT_LATE)
+        if args.dry_run or os.path.abspath(args.schedule) != SCHEDULE or not due or due > at:
+            return
+        path = os.path.join(LOG_DIR, NIGHT_BEGAN)
+        with open(f"{path}.{os.getpid()}", "w") as fh:
+            fh.write(at.isoformat(timespec="seconds") + "\n")
+        os.replace(f"{path}.{os.getpid()}", path)
+    except Exception as e:  # noqa: BLE001
+        log(f"the night's start is not noted ({type(e).__name__}: {e})")
+
+
 # a start this long before a firing time counts for that firing (one by hand); launchd itself starts none early
 EARLY_FIRING = datetime.timedelta(hours=1)
 
@@ -7015,6 +7035,8 @@ def main():
     open_log("auto" if auto else key)
     if not args.cells and not args.retake_only:
         say_gone(schedule, gone, args)
+    if auto:
+        night_began(schedule, args)
     if not auto and dev.get("platform") == "ddp":
         # a lab unit by hand: its sitting, ledger line and post (no retake, no busy poll, one attempt)
         return ddp_slot(schedule, key, dev, args, cells=args.cells, suffix=args.suffix)
