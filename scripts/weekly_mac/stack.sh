@@ -2,7 +2,8 @@
 # Queue the Mac's weekly parts that are still pending this week, one queue entry each.
 # Meant for launchd once a day; a part with a queued or running entry is not queued twice.
 # Each entry runs part.sh and declares its hold from origin/main's schedule.json.
-# The queue controls the order. Any failure sends a notification and stops adding entries.
+# The queue controls the order. A list that cannot be queued as the schedule holds it is left out, with a notification
+# and exit 3 at the end; any other failure sends one and stops adding entries.
 #   bash stack.sh                    queue what is missing
 #   WEEKLY_MAC_DRY=1 bash stack.sh   print what it would queue
 set -u
@@ -119,6 +120,14 @@ fi
 
 git fetch -q origin || fail "git fetch failed"
 sched=$(git show origin/main:ops/dashboard-v1/schedule.json) || fail "cannot read origin/main's schedule.json"
+entry(){ # tag, field: of the weekly part or the monthly list with this tag
+  printf '%s' "$sched" | jq -r --arg t "$1" '.devices.m4max | (.parts // []) + (.monthly // []) | .[] | select(.tag == $t) | '"$2"; }
+weekly=$(printf '%s' "$sched" | jq -r '.devices.m4max.parts // [] | .[].tag') || fail "cannot read the parts in schedule.json"
+week_owes=0
+for tag in $pending; do printf '%s\n' "$weekly" | grep -qx "$tag" && week_owes=1; done
+# A list that cannot be queued as the schedule holds it is left out with a line and a notice; the others go into the queue.
+left_out=0
+leave(){ log "LEFT OUT: $1"; notify "$1. It is not queued; the other lists are."; left_out=1; }
 # live entries = the queue's add records whose last state is queued or running (none yet = queued), read from its file
 [ -r "$BQSTATE" ] || fail "cannot read $BQSTATE"
 live=$(jq -rs '
@@ -140,21 +149,20 @@ stopped(){ # label: true (and one notice) when it failed twice today
   log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
 for tag in $pending; do
   label="weekly-mac-part-$tag"
+  if [ "$week_owes" = 1 ] && ! printf '%s\n' "$weekly" | grep -qx "$tag"; then log "$tag waits: a monthly list goes when no weekly part is pending"; continue; fi
   if printf '%s\n' "$live" | grep -qx "$label"; then log "$label already queued or running"; continue; fi
   stopped "$label" && continue
-  eh=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .expected_hours') \
-    || fail "cannot read part $tag in schedule.json"
+  eh=$(entry "$tag" .expected_hours) || { leave "cannot read part $tag in schedule.json"; continue; }
   [[ "$eh" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v h="$eh" 'BEGIN { exit !(h >= 0.01 && h <= 12) }' \
-    || fail "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"
-  rungs=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .rungs // [] | .[]') \
-    || fail "cannot read the rungs of part $tag"
+    || { leave "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"; continue; }
+  rungs=$(entry "$tag" '.rungs // [] | .[]') || { leave "cannot read the rungs of part $tag"; continue; }
   if [ -n "$rungs" ]; then
     # a part with rungs goes in short sessions, one per rung file still without an admitted session this week
     # (the job counts the part done once every rung has one); each rung's hold = its lines at the part's
     # minutes per line, plus the anchor, x 1.25
-    pcells=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .cells')
-    git cat-file -e "origin/main:$pcells" || fail "$pcells is not on origin/main"
-    plines=$(git show "origin/main:$pcells" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || fail "cannot read $pcells"
+    pcells=$(entry "$tag" .cells)
+    git cat-file -e "origin/main:$pcells" 2>/dev/null || { leave "part $tag: $pcells is not on origin/main"; continue; }
+    plines=$(git show "origin/main:$pcells" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || { leave "part $tag: cannot read $pcells"; continue; }
     today=$(date +%F); dow=$(date -j -f %F "$today" +%u); mon=$(date -j -v-$(( dow - 1 ))d -f %F "$today" +%F)
     for rf in $rungs; do
       rn=$(basename "$rf" .cells); rn=${rn#m4max-}; rlabel="weekly-mac-rung-$rn"
@@ -166,9 +174,9 @@ for tag in $pending; do
         [ "$(jq -r '"\(.cells) \(.admitted)"' "$s" 2>/dev/null)" = "$rf true" ] && done_this_week=1
       done
       [ "$done_this_week" = 1 ] && { log "$rlabel admitted this week"; continue; }
-      git cat-file -e "origin/main:$rf" || fail "$rf is not on origin/main"
-      rl=$(git show "origin/main:$rf" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || fail "cannot read $rf on origin/main"
-      [ "$rl" -gt 0 ] && [ "$plines" -gt 0 ] || fail "$rlabel: $rl of $plines measured lines"
+      git cat-file -e "origin/main:$rf" 2>/dev/null || { leave "$rlabel: $rf is not on origin/main"; continue; }
+      rl=$(git show "origin/main:$rf" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || { leave "$rlabel: cannot read $rf on origin/main"; continue; }
+      [ "$rl" -gt 0 ] && [ "$plines" -gt 0 ] || { leave "$rlabel: $rl of $plines measured lines"; continue; }
       rhold=$(awk -v h="$eh" -v n="$rl" -v p="$plines" 'BEGIN { s = (h * 3600 * n / p + 300) * 1.25; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }') \
         || fail "hold arithmetic failed for $rlabel"
       rcmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$rlabel" --hold-max "$rhold" --mem-need 24
@@ -193,3 +201,4 @@ for tag in $pending; do
   [ "$arc" = 0 ] || fail "queue add $label exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
   log "queued $label hold_max $hold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
 done
+[ "$left_out" = 0 ] || exit 3

@@ -45,20 +45,22 @@ if args[0] == '-rs':
                 print(label)
 elif args[:3] == ['-r', '--arg', 't']:
     tag, query, *files = args[3:]
-    prefix = '.devices.m4max.parts[] | select(.tag == $t) | '
+    prefix = '.devices.m4max | (.parts // []) + (.monthly // []) | .[] | select(.tag == $t) | '
     assert query.startswith(prefix), query
     prop = query[len(prefix):]
     schedule = json.loads(Path(files[0]).read_text()) if files else json.load(sys.stdin)
-    for part in schedule['devices']['m4max']['parts']:
+    for part in schedule['devices']['m4max']['parts'] + schedule['devices']['m4max'].get('monthly', []):
         if part['tag'] != tag:
             continue
         if prop == '.rungs // [] | .[]':
             for rung in part.get('rungs', []):
                 print(rung)
         elif prop in ('.cells', '.expected_hours'):
-            print(part[prop[1:]])
+            print(part.get(prop[1:], 'null'))
         else:
             raise AssertionError(query)
+elif args == ['-r', '.devices.m4max.parts // [] | .[].tag']:
+    print(*(p['tag'] for p in json.load(sys.stdin)['devices']['m4max']['parts']), sep='\n')
 else:
     assert args[0] == '-r' and len(args) == 3, args
     query, path = args[1:]
@@ -184,6 +186,9 @@ esac
         {"tag": "b", "expected_hours": 0.333333, "cells": part_b},
         {"tag": "c", "expected_hours": 1, "cells": part_c},
     ]}}}
+    month = "matrices/month.cells"
+    schedule["devices"]["m4max"]["monthly"] = [{"tag": "m1", "expected_hours": 0.6, "cells": month}, {"tag": "m2", "expected_hours": 0.7, "cells": month}]
+    write(origin / month, "mac executorch model short-chat file=model.pte recipe=int4 backend=cpu\n")
     write(origin / "ops/dashboard-v1/schedule.json", json.dumps(schedule))
     cell = "mac executorch model short-chat file=model.pte recipe=int4 backend=cpu\n"
     write(origin / "matrices/anchors.cells", cell.strip() + " anchor=1\n")
@@ -200,7 +205,7 @@ esac
 from pathlib import Path
 if '--dry-run' in sys.argv:
     assert sys.argv[1:] == ['m4max', '--dry-run', '--no-retake']
-    print('pending: a, b, c')
+    print('pending: ' + os.environ.get('TEST_PENDING', 'a, b, c'))
 else:
     with open(os.path.join(os.environ['TEST_ROOT'], 'jobs.jsonl'), 'a') as f:
         print(json.dumps({'args': sys.argv[1:], 'branch': os.environ['DASHBOARD_POST_FF_BRANCHES'],
@@ -292,6 +297,36 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert not (root / "adds.jsonl").exists()
     print("PASS stack dry: rung/whole-part holds, queued/running and admitted skips, no wait tool or adds")
 
+    # the monthly lists: queued when the week's own are measured, and not before
+    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="m1, m2")
+    assert out.splitlines() == ["would queue weekly-mac-part-m1 hold_max 2700", "would queue weekly-mac-part-m2 hold_max 3150"], out
+    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="a, m1")
+    assert out.splitlines() == ["would queue weekly-mac-rung-a-r1 hold_max 4875"], out
+    assert "m1 waits: a monthly list goes when no weekly part is pending" in Path(env["WEEKLY_MAC_LOG"]).read_text()
+    # an entry the schedule holds wrongly costs only itself, with a notice for each and exit 3
+    good = json.dumps(schedule)
+    parts, months = (schedule["devices"]["m4max"][x] for x in ("parts", "monthly"))
+    parts[1]["expected_hours"] = "soon"
+    parts[0]["rungs"][0] = "matrices/m4max-a-gone.cells"
+    months[0].pop("expected_hours")
+    def publish(text):
+        write(origin / "ops/dashboard-v1/schedule.json", text)
+        git(origin, env, "-c", "user.name=Weekly Mac Selftest", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-am", "schedule")
+    publish(json.dumps(schedule))
+    kept = Path(env["WEEKLY_MAC_QUEUE_FILE"]).read_text()
+    write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "")
+    out = run(dry_env, "stack.sh", expected=3, WEEKLY_MAC_DRY="1", TEST_PENDING="a, b, c")
+    assert out.splitlines() == ["would queue weekly-mac-rung-a-r2 hold_max 2625", "would queue weekly-mac-part-c hold_max 4500"], out
+    out = run(dry_env, "stack.sh", expected=3, WEEKLY_MAC_DRY="1", TEST_PENDING="m1, m2")
+    assert out.splitlines() == ["would queue weekly-mac-part-m2 hold_max 3150"], out
+    log = Path(env["WEEKLY_MAC_LOG"]).read_text()
+    for text in ("LEFT OUT: part b: expected_hours 'soon' is not", "LEFT OUT: weekly-mac-rung-a-gone: matrices/m4max-a-gone.cells is not on", "LEFT OUT: part m1: expected_hours 'null' is not"):
+        assert text in log, (text, log)
+    publish(good)
+    schedule = json.loads(good)
+    write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), kept)
+    print("PASS stack monthly lists: queued once no weekly part is pending; an entry that cannot be queued costs only itself")
+
     # Also inspect real add argv using the fake queue, including the delayed job environment
     # (the queue without today's failures, so part b is queued again).
     write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "".join(json.dumps(r) + "\n" for r in records[:3]))
@@ -335,6 +370,9 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert adds[1][adds[1].index("--note") + 1] == "stack.sh: expected_hours 0.333333 x 1.25"
     print("PASS stack fake queue: quoted command argv and delayed job environment including absolute TMPDIR and force")
 
+    out = run(env, "part.sh", "m1", WEEKLY_MAC_DRY="1", TEST_PENDING="m1")
+    assert "inputs: 1 executorch lines checked, 0 missing (matrices/month.cells" in out and "would run: dashboard_job.py m4max --once --part m1" in out, out
+    (root / "prefetch.jsonl").unlink()       # counted below
     out = run(env, "part.sh", "b", WEEKLY_MAC_DRY="1")
     assert "inputs: 1 executorch lines checked, 0 missing" in out, out
     assert "would run: dashboard_job.py m4max --once --part b" in out, out

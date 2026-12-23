@@ -155,7 +155,7 @@ fi
 # 5b. Require 50 GB free on the internal disk because model downloads can consume substantial space.
 ifree=$(df -g / | awk 'NR==2 {print $4}')
 [ -n "$ifree" ] && [ "$ifree" -ge 50 ] || stop "internal disk ${ifree:-?} GB free, under 50: not measured until it is freed"
-icells=${WEEKLY_MAC_CELLS:-$(jq -r --arg t "$TAG" '.devices.m4max.parts[] | select(.tag == $t) | .cells' ops/dashboard-v1/schedule.json)}
+icells=${WEEKLY_MAC_CELLS:-$(jq -r --arg t "$TAG" '.devices.m4max | (.parts // []) + (.monthly // []) | .[] | select(.tag == $t) | .cells' ops/dashboard-v1/schedule.json)}
 [ -n "$icells" ] || stop "no cells file for part $TAG in the schedule"
 icheck=$(bash "$D/inputs_check.sh" "$PWD" "$icells" 2>&1); irc=$?
 log "$(printf '%s\n' "$icheck" | tail -1)"
