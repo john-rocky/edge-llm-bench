@@ -24,9 +24,10 @@ of this page.
 ## Decided, or not yet
 
 Whether a new version is slower is said by one rule, `scripts/changed.py`, and nowhere else. A fall of a `changes.json` counts as
-decided when it stands among its `cells`, was measured side by side, and is called slower there. Any other start (an open
-change, an alert of `regression_watch.py`, a row named by hand) is not decided, and this tool then gives only its own number:
-"12.0 % lower in this session, not decided yet". `BISECT.md` and `DRAFT.md` say so too.
+decided when it stands among its `cells` (new) or its `still` (an earlier run called it, and it still holds), was measured side
+by side, and is called slower there. Any other start (an open change, an alert of `regression_watch.py`, a row named by hand) is
+not decided, and this tool then gives only its own number: "12.0 % lower in this session, not decided yet". `BISECT.md` and
+`DRAFT.md` say so too.
 
 Not decided, it goes on as far as nothing is built and nothing is billed: records on disk (`--replay`), an attached phone, the
 libraries that moved, the releases on the way. Before the first build and before any billed session it stops with exit 1. A

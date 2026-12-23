@@ -1854,13 +1854,14 @@ METRICS = {"decode_tps": "decode", "prefill_tps": "prefill"}
 
 def listed_fall(path, number):
     """(row text, where it stands, the change) of one fall in the changes.json of ./bench digest: the Nth it lists, or the only
-    one. Decided = scripts/changed.py called it: the item is among the cells, measured side by side, and slower."""
+    one. Decided = scripts/changed.py called it, now (cells) or in an earlier run and it still holds (still): the item is measured
+    side by side, and slower."""
     from engine_bisect_lib import builds
     data = load_json(path) if os.path.isfile(path) else None
     if not isinstance(data, dict) or data.get("schema") != "bench-changes.v1":
         raise Stop("usage", f"{path}: not a changes.json of ./bench digest")
-    falls = [dict(c, decided=kind == "cells" and c.get("measured") == "side by side" and c.get("direction") == "slower")
-             for kind in ("cells", "open") for c in data.get(kind, ())
+    falls = [dict(c, decided=kind != "open" and c.get("measured") == "side by side" and c.get("direction") == "slower")
+             for kind in ("cells", "still", "open") for c in data.get(kind, ())
              if c.get("runtime") == "LiteRT-LM" and c.get("metric") in METRICS and (c.get("change_pct") or 0) < 0]
     listed = [f"  {n}. {c['model']}, {c['task']}, {METRICS[c['metric']]}, {c['device_name']} {c['processor']}, {c['before']['version']} -> "
               f"{c['now']['version']}: {-c['change_pct']:.1f} % " + ("slower" if c["decided"] else "lower, not decided yet")

@@ -1032,9 +1032,9 @@ def test_command(world, root):
                 "cell": {"list": "t.cells", "line": 9, "row": ROW}, **more}
     found = os.path.join(root, "changes.json")
 
-    def changes(cells, still_open=(), schema="bench-changes.v1"):
+    def changes(cells, still_open=(), schema="bench-changes.v1", **more):
         with open(found, "w", encoding="utf-8") as fh:
-            json.dump({"schema": schema, "cells": cells, "open": still_open}, fh)
+            json.dump({"schema": schema, "cells": cells, "open": still_open, **more}, fh)
     other = [fall("prefill_tps", -30.0, runtime="llama.cpp"), fall("decode_tps", 12.0, direction="faster"), fall("mem_peak_mb", -9.0)]
     kept_changes = ([*other, fall("prefill_tps", -24.0), fall("decode_tps", -21.0, measured="on different days")],
                     [fall("prefill_tps", -23.0, direction="lower"), fall("decode_tps", -8.0, direction="lower", cell=None)])
@@ -1090,6 +1090,15 @@ def test_command(world, root):
     changes([fall("prefill_tps", -24.0)])
     code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
     check("changes.json with one fall needs no number", code == 0 and "t.cells:9" in out and "not decided" not in out, f"{code} {out[-400:]}")
+    changes([], still=[fall("prefill_tps", -24.0)])         # an earlier run called it, and the last one still shows it
+    code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+    check("changes.json, a fall that stands in `still` only: found, and decided", code == 0 and "t.cells:9" in out and "not decided" not in out, f"{code} {out[-400:]}")
+    changes([], still=[fall("prefill_tps", -24.0, direction="lower", measured="on different days")])
+    check("... measured on different days: found, not decided", eb.listed_fall(found, None)[2]["decided"] is False)
+    changes([fall("prefill_tps", -24.0)], [fall("prefill_tps", -23.0, direction="lower")], still=[fall("decode_tps", -21.0)])
+    code, out = run(found, phone=Phone(world, slow))
+    check("... beside others: its place is after the new ones and before the open ones", code == 2 and "2. Model 1B, long, decode, Phone X CPU, v1.0.0 -> v1.3.0: "
+          "21.0 % slower" in out and "3. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 23.0 % lower, not decided yet" in out, f"{code} {out}")
     changes([], [fall("prefill_tps", -24.0)])
     code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
     check("--dry-run of an open change: the whole plan, and that it needs a decision or --go", code == 0 and "expected: " in out and "or with --go" in out, f"{code} {out[-400:]}")
