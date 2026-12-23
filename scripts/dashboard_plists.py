@@ -139,7 +139,8 @@ def main():
             fh.write(text)
         print(f"\n{path}\n  install: cp {path} {agents}/ && launchctl bootstrap gui/$(id -u) {agents}/{label}.plist"
               f"\n  check:   launchctl print gui/$(id -u)/{label} | head"
-              f"\n  disable: launchctl bootout gui/$(id -u)/{label}"
+              f"\n  disable: launchctl bootout gui/$(id -u)/{label}, and move the file out of ~/Library/LaunchAgents"
+              f"\n  (launchd loads what is in that folder again at the next login)"
               f"\n  (a label already loaded keeps its old times until bootout, then bootstrap)")
     return 0
 

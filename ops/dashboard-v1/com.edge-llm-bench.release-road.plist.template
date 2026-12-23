@@ -13,6 +13,9 @@
   and unload it (lines that are on main stay there until `release_road.py drop RELEASE`):
 
     launchctl bootout gui/$(id -u)/com.edge-llm-bench.release-road
+    mv ~/Library/LaunchAgents/com.edge-llm-bench.release-road.plist ~/
+
+  Both lines: launchd loads every file in that folder again at the next login.
 
   Every half hour: what is on main by 20:25 runs the same night, because the evening step at 20:30 sends the new builds to
   the phones. A start with nothing to do takes some seconds; one that finds another still at work ends. It waits by itself

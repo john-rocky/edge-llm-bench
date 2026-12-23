@@ -14,6 +14,9 @@
   builds the page here):
 
     launchctl bootout gui/$(id -u)/com.edge-llm-bench.page-job
+    mv ~/Library/LaunchAgents/com.edge-llm-bench.page-job.plist ~/
+
+  Both lines: launchd loads every file in that folder again at the next login.
 
   A start every ten minutes, day and night. launchd starts no second one while one runs.
 -->

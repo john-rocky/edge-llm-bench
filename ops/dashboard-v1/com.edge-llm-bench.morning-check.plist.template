@@ -9,7 +9,8 @@
     sed -e "s|__REPO__|$PWD|g" -e "s|__HOME__|$HOME|g" ops/dashboard-v1/com.edge-llm-bench.morning-check.plist.template > $P
     launchctl bootstrap gui/$(id -u) $P
   check:   launchctl print gui/$(id -u)/com.edge-llm-bench.morning-check | head
-  disable: launchctl bootout gui/$(id -u)/com.edge-llm-bench.morning-check
+  disable: launchctl bootout gui/$(id -u)/com.edge-llm-bench.morning-check, and move the file out of
+           ~/Library/LaunchAgents: launchd loads what is in that folder again at the next login
 -->
 <plist version="1.0">
 <dict>
