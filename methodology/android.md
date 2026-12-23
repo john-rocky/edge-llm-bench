@@ -203,6 +203,17 @@ records have none and get none.
   `Cpus_allowed_list` during the run and the record keeps the last read in
   `conditions.cpusAllowedList` (since 2026-10-07; for a two-launch llama-bench
   run the union of its two launches' CPUs).
+- llama.cpp on the CPU, which file: a release has two Android files, a plain one and one
+  for Snapdragon phones. `android/phone-settings.json` has a line a phone that says which
+  of them its CPU rows run, the anchor row too, and with which `ubatch=`. The Galaxy S26
+  (SM-S942Q) runs the Snapdragon file, held on the CPU (`-ngl 0 --device none`): in turns
+  with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B and Gemma 4 E2B faster
+  there; the speed of the reply is not shown to differ. The record of that comparison is not
+  in this repository yet. A phone
+  without a line runs the plain file. The record names the file (`engineVersion`,
+  `conditions.engineBuild`). A row that names a build (`engine-build=`) or a step
+  (`ubatch=`) keeps it. A newer release beside the pinned one runs the same kind of file as
+  the phone's other rows.
 - llama.cpp on the CPU, prompt tokens a step: a row can name them (`ubatch=60`, the
   engine's `-ub`; `conditions.ubatch`; without it the engine's 512). On a Pixel 8a and a
   Pixel 11 Pro the plain Android file reads a 1K prompt of Qwen3 0.6B faster in steps of

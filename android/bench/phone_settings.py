@@ -34,6 +34,53 @@ CLOCK_WAIT = 1200
 ANCHOR_CLOCK_WAIT = 240
 
 
+# llama.cpp on a phone's CPU: which of a release's public Android files runs, and how many prompt tokens one step takes: one line a
+# phone in android/phone-settings.json, which says what each word means. The release is the pinned one (android_pins), so a new pin
+# takes its own file along.
+PHONES = os.path.join(ROOT, "android", "phone-settings.json")
+ENGINE_PINS = os.path.join(ROOT, "android", "engine-pins.json")
+
+
+def llama_cpu():
+    """{ro.product.model: {"file", "ubatch"}} of PHONES."""
+    with open(PHONES, encoding="utf-8") as fh:
+        return json.load(fh)["llama.cpp on the CPU"]
+
+
+LLAMA_CPU = llama_cpu()
+
+
+def llama_release():
+    """The llama.cpp release the phones' rows run (android_pins)."""
+    with open(ENGINE_PINS, encoding="utf-8") as fh:
+        return json.load(fh)["android_pins"]["llama.cpp"]
+
+
+def row_options(runtime, opts, phone, release=None):
+    """engine-build= and ubatch= of a row as it runs on this phone: the one answer to "which build does this row run here". The runner
+    asks it, and so does everything that has to agree with the runner: the step that sends the builds, the guard that takes a
+    sick release out, the step that fetches a new release. opts = the row's own options; phone = ro.product.model, None where it
+    is not known (then the row's words alone). A word in the row wins; ubatch= names the plain file. A version row (beside=<tag>
+    engine-build=<tag>) runs the same kind of file as the phone's other rows: two versions side by side differ in the version."""
+    said = {k: opts[k] for k in ("engine-build", "ubatch") if opts.get(k)}
+    own = LLAMA_CPU.get(phone)
+    if not own or runtime != "llama.cpp" or not on_cpu(opts.get("backend")) or "ubatch" in said \
+            or said.get("engine-build") not in (None, opts.get("beside")):
+        return said
+    if own["file"] and not (opts.get("beside") or "").startswith("own-"):     # own-<name>: a build of ours has one file
+        said["engine-build"] = (opts.get("beside") or release or llama_release()).removesuffix(f"-{own['file']}") + f"-{own['file']}"
+    elif own["ubatch"]:
+        said["ubatch"] = str(own["ubatch"])
+    return said
+
+
+def on_phone(rows, phone, release=None):
+    """The rows of a list as they run on this phone: each with row_options in its options (run_campaign.parse_cells and
+    render_dashboard.load_cells rows alike). An endurance row stays: its driver runs the flat build."""
+    return [row if row["task"].startswith("endurance-") else
+            {**row, "opts": {**row["opts"], **row_options(row["runtime"], row["opts"], phone, release)}} for row in rows]
+
+
 def on_cpu(backend):
     return PLACES.get(backend) == "cpu"
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """phone_settings: the cores, the threads and the start of a launch on a phone, in the commands and in the records. Every device
 function is a stand-in: no phone, no adb."""
+import collections
 import json
 import os
 from pathlib import Path
@@ -33,6 +34,121 @@ def bench(cmd):
     """llama-bench's answer to one of the row's two launches."""
     p, g, d = (0, 256, 1024) if " -d 1024 " in cmd else (1024, 0, 0)
     return json.dumps([{"n_prompt": p, "n_gen": g, "n_depth": d, "avg_ts": 50.0, "stddev_ts": 0.5, "samples_ts": [50.0, 50.0]}]) + "\n"
+
+
+class LlamaOnTheCpu(unittest.TestCase):
+    """android/phone-settings.json: which release file and which step llama.cpp's CPU rows get on a phone. The cases have a table of
+    their own: a line of that file can change without them."""
+    TABLE = {S26: {"file": "snapdragon", "ubatch": None}, "SM-S942U1": {"file": "snapdragon", "ubatch": None}}
+    ANCHOR = "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf"
+
+    def setUp(self):
+        table = patch.dict(phone_settings.LLAMA_CPU, self.TABLE, clear=True)
+        table.start()
+        self.addCleanup(table.stop)
+
+    def plan(self, line, phone, folder):
+        path = Path(folder) / "one.cells"
+        path.write_text(line + "\n")
+        anchors, payload, _ = campaign.parse_cells(path)
+        with patch.object(campaign, "CPU_MASK", ""):
+            return campaign.planned_command(*phone_settings.on_phone(anchors + payload, phone), phone=phone)[0]
+
+    def test_a_row_and_an_anchor_run_the_same_command_from_every_list_and_alone(self):
+        lists = sorted(Path(cell.ROOT, "matrices").glob("*.cells"))
+        for phone, want in ((S26, phone_settings.llama_release() + "-snapdragon"), (PIXEL_8A, None), ("Some Phone", None), (None, None)):
+            rows, commands = 0, {}
+            for path in lists:
+                if not any(line.startswith("android llama.cpp ") for line in path.read_text().splitlines()):
+                    continue
+                for one in phone_settings.on_phone(sum(campaign.parse_cells(path)[:2], []), phone):
+                    opts = one["opts"]
+                    if one["runtime"] != "llama.cpp" or opts.get("backend") or "engine-build=" in one["row"] or "ubatch=" in one["row"]:
+                        continue
+                    if one["task"].startswith("endurance-"):
+                        self.assertNotIn("engine-build", opts)
+                        continue
+                    self.assertEqual(opts.get("engine-build"), want, (path.name, one["row"], phone))
+                    key = (one["model_id"], one["task"], opts.get("file"), opts.get("context-tokens"), opts.get("max-tokens"))
+                    commands.setdefault(key, set()).add(campaign.planned_command(one, phone=phone)[0])
+                    rows += 1
+            self.assertGreater(rows, 100)
+            self.assertEqual([k for k, c in commands.items() if len(c) > 1], [], "a row runs another command in another list")
+            anchor = commands["unsloth/Qwen3-0.6B-GGUF", "short-chat", "Qwen3-0.6B-Q4_K_M.gguf", None, None]
+            # the single row, started without a list
+            with patch.object(phone_settings, "phone_of", return_value=phone), patch.object(sys, "argv", [
+                    "run_cell.py", "--runtime", "llama.cpp", "--model-id", "unsloth/Qwen3-0.6B-GGUF", "--task", SHORT, "--file",
+                    "Qwen3-0.6B-Q4_K_M.gguf", "--out", "/nowhere", "--dry-run"]), patch("builtins.print") as said:
+                cell.main()
+            alone = json.loads(said.call_args.args[0])["command"]
+            tail = lambda c: c[c.index("LD_LIBRARY_PATH="):].split(f" >{cell.DEV_DIR}/run_out.txt")[0]  # noqa: E731
+            self.assertEqual({tail(c) for c in anchor}, {tail(alone)}, phone)
+            self.assertEqual(f"/engines/{want}/bin" in alone and " -ngl 0 --device none" in alone, bool(want), alone)
+
+    def test_a_word_in_the_row_wins_and_a_version_row_runs_the_same_kind_of_file(self):
+        def got(phone, **opts):
+            return phone_settings.row_options("llama.cpp", {k.replace("_", "-"): v for k, v in opts.items()}, phone, release="b2")
+        self.assertEqual(got(S26), {"engine-build": "b2-snapdragon"})
+        self.assertEqual(got("SM-S942U1"), got(S26))      # the lab's
+        self.assertEqual(got(S26, engine_build="b1"), {"engine-build": "b1"})
+        self.assertEqual(got(S26, ubatch="60"), {"ubatch": "60"})      # names the plain file
+        self.assertEqual(got(S26, engine_build="b3", beside="b3"), {"engine-build": "b3-snapdragon"})
+        self.assertEqual(got(S26, engine_build="b3-snapdragon", beside="b3"), {"engine-build": "b3-snapdragon"})
+        self.assertEqual(got(S26, engine_build="b3-snapdragon", beside="b3-snapdragon"), {"engine-build": "b3-snapdragon"})
+        self.assertEqual(got(S26, engine_build="b2-snapdragon", backend="gpu"), {"engine-build": "b2-snapdragon"})
+        self.assertEqual(got(S26, engine_build="own-x1", beside="own-x1"), {"engine-build": "own-x1"})      # a build of ours has one file
+        self.assertEqual(phone_settings.row_options("litert-lm", {"backend": "cpu"}, S26), {})
+        for phone in (PIXEL_8A, None):
+            self.assertEqual((got(phone), got(phone, engine_build="b3", beside="b3")), ({}, {"engine-build": "b3"}))
+        with patch.dict(phone_settings.LLAMA_CPU, {PIXEL_8A: {"file": "", "ubatch": 60}}):
+            self.assertEqual(got(PIXEL_8A), {"ubatch": "60"})
+            self.assertEqual(got(PIXEL_8A, engine_build="b3", beside="b3"), {"engine-build": "b3", "ubatch": "60"})
+            self.assertEqual(got(PIXEL_8A, engine_build="b2-snapdragon"), {"engine-build": "b2-snapdragon"})
+
+    def test_two_releases_beside_each_other_run_the_same_file_on_every_phone(self):
+        """The setting is the phone's and no release's: else a newer release looks slow for the file it was given."""
+        for phone in (S26, "SM-S942U1", PIXEL_8A, None):
+            kinds = {(phone_settings.row_options("llama.cpp", opts, phone, release="b13368").get("engine-build") or "b13368").removeprefix(tag)
+                     for tag, opts in (("b13368", {}), ("b13642", {"engine-build": "b13642", "beside": "b13642"}))}
+            self.assertEqual(len(kinds), 1, (phone, kinds))
+
+    def test_a_release_without_that_file_is_not_run_with_the_other_one(self):
+        """The row keeps the name of the file it needs, and whoever looks for it says that there is no entry: nobody falls back."""
+        build = cell.side_build(cell.tool_in_own_folder("llama.cpp", "m", SHORT, phone_settings.row_options(
+            "llama.cpp", {"engine-build": "b3", "beside": "b3"}, S26)))
+        self.assertEqual((build.label, cell.side_build_pins(build, {"llama.cpp": {"b3": {"llama_cli_sha256": "0" * 64}}})), ("b3-snapdragon", {}))
+
+    def test_a_version_row_reaches_the_runner_and_the_checker_with_its_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            line = self.ANCHOR + " engine-build=b3 beside=b3"
+            self.assertIn("/engines/b3-snapdragon/bin", self.plan(line, S26, folder))
+            self.assertIn("/engines/b3/bin", self.plan(line, PIXEL_8A, folder))
+            self.assertIn("/engines/b3-snapdragon/bin", self.plan(line.replace("build=b3", "build=b3-snapdragon"), PIXEL_8A, folder))
+
+    def test_a_version_row_stamps_its_release_and_no_other_build_does(self):
+        self.assertEqual([cell.stamped_release(v, "b3") for v in ("b3", "b3-snapdragon", "b2-snapdragon", "b30", "unknown (…)")],
+                         ["b3", "b3", "b2-snapdragon", "b30", "unknown (…)"])
+
+    def test_the_pinned_release_has_the_file_of_every_phone(self):
+        """A new pin without it would leave a phone without its llama.cpp rows."""
+        with open(phone_settings.ENGINE_PINS, encoding="utf-8") as fh:
+            entries = json.load(fh)["llama.cpp"]
+        for phone, own in phone_settings.llama_cpu().items():
+            self.assertIn(own["file"], ("", "snapdragon"), phone)
+            self.assertTrue(own["ubatch"] is None or type(own["ubatch"]) is int and own["ubatch"] > 0 and not own["file"], phone)
+            entry = entries[phone_settings.llama_release() + (f"-{own['file']}" if own["file"] else "")]
+            self.assertLessEqual({"llama_cli_sha256", "llama_bench_sha256", "llama_server_sha256", "so_files"}, set(entry), phone)
+
+    def test_the_new_file_and_the_plain_one_stay_apart_and_the_newer_sitting_counts(self):
+        """Under two names (the pinned row), and under one (a version row stamps its release whichever file it ran)."""
+        def row_of(engine, day):
+            return collections.defaultdict(str, engine_version=engine, timestamp=f"2026-12-{day}T03:00:00", campaign=f"c{day}", platform="android",
+                                           runtime="llama.cpp", task=NATIVE, decode_tps="30", cold_run="True")
+        plain, new = [row_of("b13368", 20)] * 3, [row_of("b13368-snapdragon", 25)] * 3
+        sitting, day = render_leaderboard.latest_session(plain + new)
+        self.assertEqual(({r["engine_version"] for r in sitting}, day), ({"b13368-snapdragon"}, "2026-12-25"))
+        sitting, day = render_leaderboard.latest_session([row_of("b13642", 20)] * 3 + [row_of("b13642", 25)] * 3)
+        self.assertEqual(({r["campaign"] for r in sitting}, day), ({"c25"}, "2026-12-25"))
 
 
 class Commands(unittest.TestCase):

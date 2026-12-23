@@ -1061,6 +1061,9 @@ class Launches(unittest.TestCase):
         self.assertEqual([s["engine"] for s in sides], ["v0.21.0-pregpu", "v0.20.2-pregpu", "v0.20.2-pregpu", "v0.18.0"])
         self.assertEqual(sides[0]["label"], "litert-lm-gpu v0.21.0-pregpu")
         self.assertEqual([s["engine"] for s in legs_mod.sides_for(record(), ["v0.20.2"], [], pins)][1], "v0.20.2")
+        row = record("llama.cpp", "b2-snapdragon")
+        for has, want in ({"b1": {}, "b1-snapdragon": {}}, "b1-snapdragon"), ({"b1": {}}, "b1"):
+            self.assertEqual(legs_mod.sides_for(row, ["b1"], [], {"llama.cpp": {"b2-snapdragon": {}, **has}})[1]["engine"], want)
 
     def test_a_side_knows_the_cores_of_its_row(self):
         rec = record()

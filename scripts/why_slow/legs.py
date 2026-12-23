@@ -72,8 +72,9 @@ def sides_for(record, beside, all_rows, pins):
     out = [first]
     for text in beside:
         if is_engine_version(text, first["runtime"], pins):
-            gpu = f"{text}-pregpu"       # the row ran a release's GPU build: of the other release the same kind
-            out.append(side_of(record, engine=gpu if first["engine"].endswith("-pregpu") and gpu in pins.get(first["runtime"], {}) else text))
+            # the row ran a release's GPU build or its Snapdragon file: of the other release the same kind
+            kind = next((f"{text}{k}" for k in ("-pregpu", "-snapdragon") if first["engine"].endswith(k)), None)
+            out.append(side_of(record, engine=kind if kind in pins.get(first["runtime"], {}) else text))
             continue
         if path := rows_mod.model_file(text, first["runtime"]):
             out.append(rows_mod.with_file(first, path))

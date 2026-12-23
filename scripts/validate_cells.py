@@ -77,9 +77,17 @@ BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+(-snapdragon)?|own-[a-z0-9][a-z0-9
 
 def beside_builds(runtime, backend, tag):
     """The engine-build= labels an Android row with beside=<tag> can name: the side build of that release, and on the
-    GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run. android/bench/run_cell.py
-    checks that the build's entry in android/engine-pins.json names the release."""
-    return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
+    GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run; on the CPU of llama.cpp the
+    release's Snapdragon file too, the kind a phone's rows may run (android/phone-settings.json).
+    android/bench/run_cell.py checks that the build's entry in android/engine-pins.json names the release."""
+    kind = {("litert-lm", "gpu"): "-pregpu", ("llama.cpp", None): "-snapdragon"}.get((runtime, backend))
+    return (tag, tag + kind) if kind else (tag,)
+
+
+def stamped_release(version, tag):
+    """The engineVersion a row with beside=<tag> stamps when its build is `version`: the release itself for that release's
+    Snapdragon file too (conditions.engineBuild names the file), any other build's own name."""
+    return tag if version == f"{tag}-snapdragon" else version
 
 
 # context-was: the context-tokens= a row had before; the tables show its older numbers under it until the first number
@@ -666,7 +674,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             if opts.get("beside") and plat == "android" and opts.get("engine-build") not in beside_builds(
                     rt, opts.get("backend"), opts["beside"]):
                 errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label, or "
-                              "<tag>-pregpu on a litert-lm backend=gpu row (the side builds of that release, "
+                              "<tag>-pregpu on a litert-lm backend=gpu row, <tag>-snapdragon on a llama.cpp CPU row (the side builds of that release, "
                               "android/engine-pins.json)")
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")

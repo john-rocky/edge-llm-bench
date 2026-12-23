@@ -136,7 +136,7 @@ def parse_cells(path):
                                                                                opts["beside"])
                                  or ENDURANCE_TASK.match(cell["task"])):
             raise SystemExit(f"{path}:{lineno}: beside=<tag> requires engine-build=<tag> (the same label, or "
-                             "<tag>-pregpu on a litert-lm backend=gpu row) and no endurance task (its driver runs the "
+                             "<tag>-pregpu on a litert-lm backend=gpu row, <tag>-snapdragon on a llama.cpp CPU row) and no endurance task (its driver runs the "
                              "flat pinned build)")
         reason = cell["opts"].get("exclude") or ("manual" if cell["opts"].get("manual") else None)
         if reason:
@@ -721,6 +721,7 @@ def main():
     if args.dry_run:
         # no device call: exclude-on= resolves against the env's serial only
         anchors, payload, skipped_on = skip_on_device(anchors, payload, SERIAL)
+        anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(SERIAL)) for rows in (anchors, payload))
         for cell, reason in skipped:
             print(json.dumps({"skip": cell_id(cell), "reason": reason}))
         for cell, key, reason in skipped_on:
@@ -773,6 +774,8 @@ def main():
         lock_key = got if r.returncode == 0 and got and got != "unknown" else "default"
     # exclude-on= is per device: the device is the one this driver locks
     anchors, payload, skipped_on = skip_on_device(anchors, payload, lock_key)
+    # which build and which step a row gets on this phone, the anchor row too
+    anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(lock_key)) for rows in (anchors, payload))
     payload, no_tool = leave_out(payload)
     lock_dir = os.environ.get("BENCH_LOCK_DIR") or os.environ.get("BENCH_TEST_LOCK_DIR", "/tmp")
     lock = open(os.path.join(lock_dir, f"edge-llm-bench-android-{lock_key}.lock"), "w")

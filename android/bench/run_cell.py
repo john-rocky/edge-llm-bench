@@ -134,7 +134,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
-from validate_cells import beside_builds  # noqa: E402
+from validate_cells import beside_builds, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -2607,7 +2607,7 @@ def main():
         ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
     if args.beside and args.engine_build not in beside_builds(args.runtime, args.backend, args.beside):
         ap.error("--beside <tag> runs a side build of that release: pass --engine-build <tag> with the same "
-                 "label, or <tag>-pregpu for litert-lm on the GPU (its android/engine-pins.json entry; the session's "
+                 "label, <tag>-pregpu for litert-lm on the GPU or <tag>-snapdragon for llama.cpp on the CPU (its android/engine-pins.json entry; the session's "
                  "pin check reads it)")
     if args.ynnpack is not None and not (args.runtime == "litert-lm" and args.backend == "cpu" and args.engine_build):
         flag = "--ynnpack" if args.ynnpack else "--no-ynnpack"
@@ -2621,6 +2621,11 @@ def main():
     if args.runtime == "llama.cpp" and args.backend and not args.engine_build:
         ap.error("llama.cpp on npu|gpu is a side build: pass --backend and --engine-build together "
                  "(--engine-build alone is a CPU side build of the `llama.cpp` arm)")
+    if args.runtime == "llama.cpp" and not args.backend:
+        # started without the list's runner, a row gets the same build and step on this phone (phone_settings.row_options)
+        phone = phone_settings.phone_of(args.serial) or (None if args.dry_run else device_info(args.serial)["modelIdentifier"])
+        own = phone_settings.row_options(args.runtime, {"engine-build": args.engine_build, "beside": args.beside, "ubatch": args.ubatch}, phone)
+        args.engine_build, args.ubatch = own.get("engine-build"), int(own["ubatch"]) if own.get("ubatch") else None
     if args.launch_cooldown < 0:
         ap.error("--launch-cooldown takes seconds >= 0")
     if args.regime == "warm" and not warm_capable(args.runtime, args.backend, args.task):
@@ -2794,6 +2799,8 @@ def main():
                   "beside it — push that release's llama-server and libraries (android/README.md, 'Push runtime to the device')",
                   flush=True)
             return 5
+    if args.beside:
+        engine_version = stamped_release(engine_version, args.beside)
     if args.beside and (engine_tag != args.engine_build or engine_version != args.beside):
         # a beside= row stamps its own release or nothing, in a sitting or not: any other build's
         # record would land in the pinned row's cell on the page. The build it ran is conditions.engineBuild
