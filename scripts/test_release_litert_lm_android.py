@@ -25,6 +25,10 @@ import release_litert_lm_android as release
 
 FIXTURES = release.SCRIPTS / "testdata/litert_lm_release"
 TAG = "v0.20.1"
+FAKE_NOTICES = release.third_party_licenses.render(TAG, [
+    {"name": "fake", "version": "1", "licence": "MIT", "files": [("LICENSE", "a licence text\n")]}])
+FAKE_LICENSES = {name: (FAKE_NOTICES if name == release.third_party_licenses.NAME else f"{name}\n").encode()
+                 for name in release.LICENSES}
 
 
 class ReleaseDayTest(unittest.TestCase):
@@ -32,6 +36,10 @@ class ReleaseDayTest(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.work = Path(scratch.name)
+        self.read_licenses = release.read_licenses
+        licenses = patch.object(release, "read_licenses", return_value=FAKE_LICENSES)
+        licenses.start()
+        self.addCleanup(licenses.stop)
 
     def test_maven_poms(self):
         for version, gpu in (("0.19.0", None), ("0.20.0", "2.4.0"), ("0.20.1", "2.4.1")):
@@ -155,12 +163,15 @@ class ReleaseDayTest(unittest.TestCase):
         for extra in (".DS_Store", "._litert_lm_main"):
             (label / extra).write_bytes(b"macOS metadata")
         with redirect_stdout(io.StringIO()):
-            path = release.pack(release.read_build(label, TAG, TAG), self.work)
+            path = release.pack(release.read_build(label, TAG, TAG), self.work, FAKE_LICENSES)
         top = release.archive_root(TAG)
         with tarfile.open(path, "r:gz") as tar:
             members = tar.getmembers()
             self.assertEqual({m.name for m in members}, {top, f"{top}/SHA256SUMS",
-                             *(f"{top}/{name}" for name in contents)})
+                             *(f"{top}/{name}" for name in (*contents, *release.LICENSES))})
+            for name, data in FAKE_LICENSES.items():
+                with tar.extractfile(f"{top}/{name}") as stream:
+                    self.assertEqual(stream.read(), data)
             for member in members:
                 self.assertEqual((member.uid, member.gid, member.uname, member.gname), (0, 0, "root", "wheel"))
                 self.assertEqual(member.pax_headers, {})
@@ -179,6 +190,80 @@ class ReleaseDayTest(unittest.TestCase):
             release.read_build(label, TAG, TAG)
         with self.assertRaisesRegex(release.ReleaseError, "unexpected or duplicate"):
             release.checksums(f"{'a' * 64}  ../outside.so\n")
+
+    def packed(self, licenses=FAKE_LICENSES):
+        label, _ = self.fake_build()
+        build = release.read_build(label, TAG, TAG)
+        with redirect_stdout(io.StringIO()):
+            return release.pack(build, self.work, licenses), build
+
+    def test_archive_licence_files_are_checked_by_their_bytes(self):
+        path, build = self.packed()
+        top = release.archive_root(TAG)
+        self.assertTrue(release.verified_tar(path, top, build.sums, build.manifest, FAKE_LICENSES))
+        other = dict(FAKE_LICENSES, **{release.LICENSES[1]: b"another text\n"})
+        with self.assertRaisesRegex(release.ReleaseError, "LICENSE-Dawn.txt differs"):
+            release.verified_tar(path, top, build.sums, build.manifest, other)
+        with self.assertRaisesRegex(release.ReleaseError, "unexpected or duplicate"):
+            release.verified_tar(path, top, build.sums, build.manifest)
+
+    def test_a_published_archive_may_be_the_old_form_but_not_half_of_the_new(self):
+        path, build = self.packed()
+        top = release.archive_root(TAG)
+        self.assertTrue(release.verified_tar(path, top, build.sums, build.manifest, published=True))
+        old = self.work / "old.tar.gz"
+        half = self.work / "half.tar.gz"
+        for target, dropped in ((old, release.LICENSES), (half, release.LICENSES[2:])):
+            with tarfile.open(path, "r:gz") as source, tarfile.open(target, "x:gz", format=tarfile.USTAR_FORMAT) as out:
+                for member in source:
+                    if member.name.rsplit("/", 1)[-1] not in dropped:
+                        out.addfile(member, source.extractfile(member) if member.isfile() else None)
+        self.assertFalse(release.verified_tar(old, top, build.sums, build.manifest, published=True))
+        with self.assertRaisesRegex(release.ReleaseError, "missing archive members"):
+            release.verified_tar(old, top, build.sums, build.manifest, FAKE_LICENSES)
+        with self.assertRaisesRegex(release.ReleaseError, "missing archive members"):
+            release.verified_tar(half, top, build.sums, build.manifest, published=True)
+
+    def test_package_stops_without_the_tag_file(self):
+        label, _ = self.fake_build()
+        args = SimpleNamespace(tag="v9.9.9", work_dir=self.work, replay_device_notes=False)
+        with patch.object(release, "read_licenses", self.read_licenses), \
+                self.assertRaisesRegex(release.ReleaseError, r"v9\.9\.9.*third_party_licenses\.py write"):
+            release.package(args, [release.read_build(label, TAG, TAG)], (), {TAG: release.CHECKED})
+
+    def test_package_stops_on_a_library_the_file_does_not_name(self):
+        label, _ = self.fake_build()
+        (label / "libFake.so").write_bytes(b"external/a_new_library/src/x.cc")
+        lines = [f"{hashlib.sha256((label / name).read_bytes()).hexdigest()}  {name}\n"
+                 for name in (*release.TOOLS, "libFake.so")]
+        (label / "SHA256SUMS").write_text("".join(lines))
+        args = SimpleNamespace(tag=TAG, work_dir=self.work, replay_device_notes=False)
+        with self.assertRaisesRegex(release.ReleaseError, "external/a_new_library"):
+            release.package(args, [release.read_build(label, TAG, TAG)], (), {TAG: release.CHECKED})
+        self.assertFalse((self.work / (release.archive_root(TAG) + ".tar.gz")).exists())
+
+    def test_the_accelerator_notices_are_those_of_the_shipped_version(self):
+        digest = hashlib.sha256(b"accelerator").hexdigest()
+        (self.work / release.MAVEN_GPU).write_bytes(b"accelerator")
+        origin = (f"com.google.ai.edge.litert:litert-gpu:2.5.0 (Google Maven; AAR sha256 {digest}), its "
+                  f"{release.AAR_MEMBER}: the GPU accelerator that com.google.ai.edge.litertlm:litertlm-android:"
+                  f"{release.engine_version(TAG)} depends on")
+        build = SimpleNamespace(label=f"{TAG}-pregpu", directory=self.work, sums={release.MAVEN_GPU: digest},
+                                facts={"gpu_accelerator_file": f"{release.MAVEN_GPU} sha256 {digest} ({origin})"})
+
+        def licenses(version):
+            name = release.third_party_licenses.GPU_COMPONENT
+            text = release.third_party_licenses.render(TAG, [
+                {"name": name, "version": version, "licence": "Apache-2.0", "files": [("LICENSE", "a text\n")]}])
+            return {release.third_party_licenses.NAME: text.encode()}
+
+        release.check_third_party(licenses("2.5.0"), [build], TAG)
+        with self.assertRaisesRegex(release.ReleaseError, "litert-gpu 2.4.1; .*of 2.5.0"):
+            release.check_third_party(licenses("2.4.1"), [build], TAG)
+
+    def test_committed_licence_files_of_the_current_tag(self):
+        files = self.read_licenses("v0.21.0")
+        self.assertEqual(sorted(files), sorted(release.LICENSES))
 
     def test_existing_outputs_are_reused_or_refused(self):
         label, _ = self.fake_build()
@@ -329,7 +414,7 @@ class ReleaseDayTest(unittest.TestCase):
 
         def package(_args, prepared, _fixes, notes):
             for build in prepared:
-                release.pack(build, work)
+                release.pack(build, work, FAKE_LICENSES)
                 (work / f"body.{build.label}.md").write_text(notes[build.label] + "\n")
 
         actions = []

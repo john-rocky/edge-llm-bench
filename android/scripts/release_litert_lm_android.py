@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import fcntl
 import filecmp
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,7 @@ import zipfile
 import zlib
 
 from pins_add import TOOLS, is_lfs_pointer, sha256_file
+import third_party_licenses
 
 SCRIPTS = Path(__file__).resolve().parent
 BENCH = SCRIPTS.parents[1]
@@ -34,7 +36,8 @@ BUILDER = Path("android/scripts/build_litert_lm_main.sh")
 PIN_HELPER = Path("android/scripts/pins_add.py")
 PINS = Path("android/engine-pins.json")
 DASHBOARD_MATRIX = Path("matrices/dashboard-text-v1.cells")
-LICENSES = ("LICENSE-LiteRT-LM.txt", "LICENSE-Dawn.txt")
+# Attached to every release and packed inside every archive. The third one is made per tag.
+LICENSES = ("LICENSE-LiteRT-LM.txt", "LICENSE-Dawn.txt", third_party_licenses.NAME)
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 LIBRARY = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*\.so")
@@ -61,6 +64,34 @@ def require(condition, message):
 class Fix:
     patch: Path
     reason: str
+
+
+def read_licenses(tag, scripts=SCRIPTS):
+    """{name: bytes} of the licence files that go with the archives of a tag."""
+    files = {}
+    for name in LICENSES:
+        path = scripts / "release_licenses" / (tag if name == third_party_licenses.NAME else "") / name
+        require(path.is_file() and path.stat().st_size,
+                f"{path} is missing: make it from the finished build of {tag} with "
+                "android/scripts/third_party_licenses.py write (see README-release-litert-lm-android.md)")
+        files[name] = path.read_bytes()
+    return files
+
+
+def check_third_party(licenses, builds, tag, scripts=SCRIPTS):
+    """Refuse a build that carries a library the third-party file does not name, or a GPU accelerator
+    of another version than the one whose notices the file holds."""
+    text = licenses[third_party_licenses.NAME].decode("utf-8")
+    table = third_party_licenses.read_table(scripts / "release_licenses")
+    for build in builds:
+        problems = third_party_licenses.check(text, [build.directory / name for name in build.sums], table)
+        require(not problems, f"{third_party_licenses.NAME} does not cover {build.label}:\n  "
+                + "\n  ".join(problems))
+        if MAVEN_GPU in build.sums:
+            _, version = accelerator_provenance(build.facts, build.sums, tag)
+            held = third_party_licenses.accelerator_version(text)
+            require(held == version, f"{third_party_licenses.NAME} holds the notices of litert-gpu "
+                    f"{held or '(none)'}; {build.label} ships the accelerator of {version}")
 
 
 def read_fixes(scripts=SCRIPTS):
@@ -191,8 +222,11 @@ def readback_release(label, work, *, existing_build=None):
     run(["gh", "release", "download", tag, "--repo", REPO, "--dir", readback,
          "--pattern", archive.name], env=GH_ENV)
     downloaded = readback / archive.name
+    notices = True
     if existing_build is not None:
-        verified_tar(downloaded, archive_root(label), existing_build.sums, existing_build.manifest)
+        # A release made before the notices went inside has none; it still has to hold its binaries.
+        notices = verified_tar(downloaded, archive_root(label), existing_build.sums, existing_build.manifest,
+                               published=True)
         archive_check = "archive file list and SHA256SUMS"
     else:
         require(downloaded.is_file() and sha256_file(downloaded) == sha256_file(archive),
@@ -210,11 +244,18 @@ def readback_release(label, work, *, existing_build=None):
     expected_body = (work / f"body.{label}.md").read_bytes().decode("utf-8")
     require(metadata.get("body") == expected_body, f"{tag}: readback body differs; see {receipt}")
     assets = metadata.get("assets")
-    expected_names = sorted((archive.name, *LICENSES))
-    require(isinstance(assets, list) and len(assets) == len(expected_names)
-            and all(isinstance(asset, dict) and isinstance(asset.get("name"), str) for asset in assets)
-            and sorted(asset["name"] for asset in assets) == expected_names,
+    require(isinstance(assets, list)
+            and all(isinstance(asset, dict) and isinstance(asset.get("name"), str) for asset in assets),
             f"{tag}: readback assets differ; see {receipt}")
+    names = sorted(asset["name"] for asset in assets)
+    if existing_build is None or notices:
+        differ = names != sorted((archive.name, *LICENSES))
+    else:
+        differ = (archive.name not in names or len(names) != len(set(names))
+                  or not set(names) <= {archive.name, *LICENSES})
+    require(not differ, f"{tag}: readback assets differ; see {receipt}")
+    if not notices:
+        print(f"{tag}: the published archive holds no licence files", flush=True)
     print(f"Readback verified {tag}: {archive_check}, body and asset names", flush=True)
 
 
@@ -397,10 +438,14 @@ def render_body(tag, cpu_sums, facts, sums, fixes, device_note=CHECKED):
     return body
 
 
-def verified_tar(path, top, sums, manifest):
+def verified_tar(path, top, sums, manifest, licenses=None, *, published=False):
+    """Check an archive's members. LICENSES: {name: bytes} that have to be inside. PUBLISHED: an archive
+    already on GitHub, which holds all the licence files or (the older form) none; their bytes are not
+    compared. Returns whether the licence files are inside."""
     expected = {f"{top}/{name}": digest for name, digest in sums.items()}
     manifest_path = f"{top}/SHA256SUMS"
-    remaining = {top, manifest_path, *expected}
+    notice_paths = {f"{top}/{name}": name for name in LICENSES} if licenses is not None or published else {}
+    remaining = {top, manifest_path, *expected, *notice_paths}
     with tarfile.open(path, "r|gz") as tar:
         for member in tar:
             name = member.name
@@ -416,14 +461,22 @@ def verified_tar(path, top, sums, manifest):
                 if name == manifest_path:
                     require(stream.read() == manifest, f"{path}: archived SHA256SUMS differs from source")
                     continue
+                if name in notice_paths:
+                    data = stream.read()
+                    require(data if published else data == licenses[notice_paths[name]],
+                            f"{path}: licence file {name} differs from android/scripts/release_licenses")
+                    continue
                 hashed = hashlib.sha256()
                 for chunk in iter(lambda: stream.read(1 << 20), b""):
                     hashed.update(chunk)
                 require(hashed.hexdigest() == expected[name], f"{path}: checksum mismatch for {name}")
+        if published and remaining == set(notice_paths):
+            return False
         require(not remaining, f"{path}: missing archive members {sorted(remaining)}")
+    return bool(notice_paths)
 
 
-def pack(build, out):
+def pack(build, out, licenses):
     top = archive_root(build.label)
     path = out / f"{top}.tar.gz"
 
@@ -440,13 +493,17 @@ def pack(build, out):
         tar.addfile(normalized_owner(directory))
         for name in (*build.sums, "SHA256SUMS"):
             tar.add(build.directory / name, f"{top}/{name}", recursive=False, filter=normalized_owner)
-    verified_tar(path, top, build.sums, build.manifest)
+        for name in LICENSES:
+            info = tarfile.TarInfo(f"{top}/{name}")
+            info.size, info.mode = len(licenses[name]), 0o644
+            tar.addfile(normalized_owner(info), io.BytesIO(licenses[name]))
+    verified_tar(path, top, build.sums, build.manifest, licenses)
     return path
 
 
 def report_archive(path, build):
-    print(f"{path.name}: {len(build.sums)} verified artifacts + SHA256SUMS", flush=True)
-    for name in (*build.sums, "SHA256SUMS"):
+    print(f"{path.name}: {len(build.sums)} verified artifacts + SHA256SUMS + licence files", flush=True)
+    for name in (*build.sums, "SHA256SUMS", *LICENSES):
         print(f"  {archive_root(build.label)}/{name}", flush=True)
 
 
@@ -469,6 +526,8 @@ def same_output(staged, destination):
 
 def package(args, builds, fixes, device_notes):
     cpu = builds[0]
+    licenses = read_licenses(args.tag)
+    check_third_party(licenses, builds, args.tag)
     with tempfile.TemporaryDirectory(prefix="package-", dir=args.work_dir) as temp:
         staging = Path(temp)
         pins = staging / PINS.name
@@ -489,14 +548,14 @@ def package(args, builds, fixes, device_notes):
             require(not archive.is_symlink() and (not archive.exists() or archive.is_file()),
                     f"{archive}: expected a regular archive")
             if archive.exists():
-                verified_tar(archive, top, build.sums, build.manifest)
+                verified_tar(archive, top, build.sums, build.manifest, licenses)
                 print(f"Using verified {archive.name} ({sha256_file(archive)}, {archive.stat().st_size} bytes)",
                       flush=True)
             else:
-                archive = pack(build, staging)
+                archive = pack(build, staging, licenses)
             report_archive(archive, build)
-        for name in LICENSES:
-            shutil.copyfile(SCRIPTS / "release_licenses" / name, staging / name)
+        for name, data in licenses.items():
+            (staging / name).write_bytes(data)
         pending = [(path, args.work_dir / path.name) for path in sorted(staging.iterdir())
                    if not same_output(path, args.work_dir / path.name)]
         for path, destination in pending:
@@ -819,7 +878,8 @@ def dry_run(args, fixes, labels):
                          args.tag, "<BUILD_INFO describe>", "<BUILD_INFO and fixes>"))
         print(f"Verify {label}/SHA256SUMS, pack and verify {archive_root(label)}.tar.gz, "
               f"and render body.{label}.md.")
-    print("Copy the two license assets beside the archives.")
+    print(f"Check each artifact against release_licenses/{args.tag}/{third_party_licenses.NAME}; "
+          "pack the three license files inside each archive and copy them beside it.")
     for label in reversed(labels):
         show(release_command(label, args.work_dir, "<verified bench HEAD>", not_latest=args.not_latest))
     print("Dry run: zero commands executed and zero files written.")
