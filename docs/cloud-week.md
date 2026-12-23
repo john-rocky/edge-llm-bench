@@ -125,9 +125,13 @@ In a cloud week, ExecuTorch has not run yet with Qwen3 1.7B, nor on any phone bu
 
 ## Whose code runs with your sign-in
 
-The workflow runs the code of this repository at the commit whose sha you wrote. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
+The workflow runs the code of this repository at the commit whose sha you wrote. The list of models is that commit's too, and so is the cost limit if your settings name none. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
 
-Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. GitHub can still hand out the older index up to five minutes after a change, so a week that begins in these minutes does not measure a release that has just come out. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. Set the first one when you [put a model into the list](model-list.md) of your own clone: without it the public list counts, and a line of the run says so. If your version cannot read the newest list or index, or they cannot be fetched, a run goes by those of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
+Each run reads one thing from the newest state of this repository: the index of the engine programs we publish, with the size and sha256 of every file. This is how it finds a new release. GitHub can still hand out the older index up to five minutes after a change, so a week that begins in these minutes does not measure a release that has just come out. The programs run on the phone, not on the machine that holds your sign-in. A week with a new release may cost more, up to the second amount of `dollars_per_week`, unless your settings name one number for both. `"new_releases": false` turns this off.
+
+With `"new_models": true` a run also takes the newest list of models from here, so a model that we add is measured without another sha. Your limit stays the one of your settings or of your commit: when the list has grown, the last jobs of a week may no longer fit, and the run ends with exit code 3. Do not set it when you [put a model into the list](model-list.md) of your own clone: the public list then counts, and a line of the run says so.
+
+If your version cannot read the newest index or list, or it cannot be fetched, a run goes by the one of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
 
 We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. With `first_look` it does not wait for that week. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX (Swift package) are inside our app, so their versions change only when we release a new app.
 
@@ -209,7 +213,7 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 | Exit code | |
 |---|---|
 | 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example the iPhone ran an older LiteRT-LM because no app with the new one is published; you need not do anything |
-| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest list of models; or a new LiteRT-LM release was not measured, because only one of its two Android builds is published; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
+| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest index of engine programs; or a new LiteRT-LM release was not measured, because only one of its two Android builds is published; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
 | 2 | a setting, the sign-in, the bucket or a right is wrong, or the results folder lies on a disk that is not connected; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |

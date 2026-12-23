@@ -283,17 +283,18 @@ prints what never ran: run it after adding a model of more than about 2 GB. Then
 `./bench track NAME --fetch` once on the computer the phones hang on: at night the job downloads nothing.
 `--dry-run` shows all of this and writes nothing.
 
-In a clone or a fork of your own, one more step. A cloud week and a Mac's week read the newest list from this repository's
-main, wherever they start, so they leave out a model that only your list has. The first line makes them measure your list, the
-second takes that back:
+A cloud week and a Mac's week measure the list of the checkout they start in, so in a clone or a fork of your own nothing
+more is needed. Models that are added here reach your weeks when you update your clone. A [workflow](cloud-week.md) measures
+the list at the commit it names: write the name of your own repository and the full sha of one of its commits there.
 
-    ./bench track --own-list on
+The first line makes these weeks read the newest list from this repository's main instead. They then leave out a model that
+only your list has. The second line takes that back:
+
     ./bench track --own-list off
+    ./bench track --own-list on
 
-It writes `"new_models": false` into `cloud-week.json` (`--settings FILE` for another file), so run it after you have made
-that file: a copy of the example made later takes the setting away again. From then on, models that are added
-here reach your weeks when you update your clone. A [workflow](cloud-week.md) measures the list at the commit it names: write
-the sha of a commit of your own repository there.
+`off` writes `"new_models": true` into `cloud-week.json` (`--settings FILE` for another file), so run it after you have made
+that file: a copy of the example made later takes the setting away again.
 
     ./bench track --list                    # the models of the week with their places, those that left it, the versions
     ./bench track LFM3-1.7B --stop "why"    # out of every weekly run

@@ -447,11 +447,11 @@ class Command(Case):
         self.assertRegex(out, r"Versions on the phones: LiteRT-LM v\d\S+, llama.cpp b\d+\.")
 
     def test_the_change_says_whose_list_a_week_measures(self):
-        """A week reads the newest list of the bench's main, so in a clone of somebody else it would leave the model out without a word."""
+        """A week that reads the newest list of the bench's main would leave the model of somebody else's clone out without a word."""
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "cloud-week.json"
             with mock.patch.object(model_list, "write"), mock.patch.object(model_list, "check", lambda _: []):
-                for says, words in (None, "--own-list on"), ({"new_models": True}, "--own-list on"), ({"new_models": False}, "this checkout"):
+                for says, words in (None, "of this checkout."), ({"new_models": True}, "--own-list on"), ({"new_models": False}, "of this checkout."):
                     if says is not None:
                         path.write_text(json.dumps(says))
                     for change in (["--place", "2"], ["--stop", "a reason"]):
@@ -462,17 +462,18 @@ class Command(Case):
         text = '{\n  "project": "my-project",\n  "devices": ["m1q-36", "this-mac"],\n  "this-mac": {"hours": 6}\n}\n'
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "cloud-week.json"
-            for before, after in ((text, text), (None, "{}"), ("{}", "{}"), ('{"new_models": true}', "{}"),
-                                  (text.replace("{\n", '{\n  "new_models": true,\n', 1), text)):
+            for before, after in ((text, text), (None, "{}"), ("{}", "{}"), ('{"new_models": false}', "{}"),
+                                  (text.replace("{\n", '{\n  "new_models": false,\n', 1), text)):
                 path.unlink(missing_ok=True)
                 if before is not None:
                     path.write_text(before)
                 old = json.loads(before or "{}")
-                code, out, _ = self.main("--own-list", "on", "--settings", str(path))
-                self.assertEqual((code, json.loads(path.read_text())), (0, {**old, "new_models": False}), before)
-                undo = next(x for x in out.splitlines() if "to undo: ./bench track " in x).split("./bench track ")[1].split()
-                self.assertEqual(undo, ["--own-list", "off", "--settings", str(path)])
                 self.assertIn("nothing to change", self.main("--own-list", "on", "--settings", str(path))[1])
+                code, out, _ = self.main("--own-list", "off", "--settings", str(path))
+                self.assertEqual((code, json.loads(path.read_text())), (0, {**old, "new_models": True}), before)
+                undo = next(x for x in out.splitlines() if "to undo: ./bench track " in x).split("./bench track ")[1].split()
+                self.assertEqual(undo, ["--own-list", "on", "--settings", str(path)])
+                self.assertIn("nothing to change", self.main("--own-list", "off", "--settings", str(path))[1])
                 self.assertEqual(self.main(*undo)[0], 0)
                 self.assertEqual("".join(path.read_text().split()), "".join(after.split()), before)
                 if before == text:
@@ -486,7 +487,7 @@ class Command(Case):
         sys.path.insert(0, str(Path(track.__file__).parent / "cloud_week"))
         import release
         import settings
-        self.assertEqual((settings.FILE, settings.DEFAULTS[track.NEWEST]), (track.SETTINGS, True))
+        self.assertEqual((settings.FILE, settings.DEFAULTS[track.NEWEST]), (track.SETTINGS, False))
         self.assertIn(f"/{track.MAIN}/main/", release.pin_bump.PUBLIC_INDEX)
 
     def test_words_that_do_not_go_together(self):

@@ -1765,6 +1765,22 @@ class WeekTest(unittest.TestCase):
     TOO_NEW = ("The newest list of models is for a newer version of this program, so this run measures the list of its own version. "
                "Write the sha of a newer commit into your workflow, or update your clone.")
 
+    def test_the_list_is_of_the_same_commit_as_the_limit(self):
+        """A model that a later commit adds does not reach a run by itself: the longer list would meet the limit of the older version."""
+        (self.fake.folder / "matrices").mkdir()
+        self.fake.index = f"{self.fake.url}/releases/index.json"
+        newest = [LITERT.format(CPU, "tiny") + " turns=tiny", LITERT.format(CPU, "other") + " turns=other"]
+        self.write_list(newest)
+        for name in ("my.cells", "my.files.json"):
+            shutil.copy(self.folder / name, self.fake.folder / "matrices" / name)
+        self.write_list(newest[:1])
+        self.settings(devices=["m1q-36"])
+        path = self.folder / "cloud-week.json"
+        path.write_text(json.dumps({key: value for key, value in json.loads(path.read_text()).items() if key != "new_models"}))
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            self.week()
+        self.assertEqual((self.session("m1q-36")["rows_with_records"], self.session("m1q-36")["list"].get("older")), (1, None))
+
     def test_a_list_for_a_newer_program_is_told_every_week(self):
         """The model that only the newest list has is gone from the week, and the week is no plain "complete". Nobody is told in a week with
         the newest list, before and after. A list that is not there any more is the same; one that the network holds back has its own words."""
