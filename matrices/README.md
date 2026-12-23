@@ -77,8 +77,8 @@ which configurations the published runs used.
   (Gemma 4 E2B/E4B, Qwen3 0.6B/1.7B/4B) across LiteRT-LM / MLX / llama.cpp on
   every platform, plus (v2, 2026-09-08) the Core AI arm on iPhone and Mac —
   own side-loaded exports, the Gemma 4 rows `exclude=` with their reason —
-  with Qwen3.5-0.8B and LFM3-1.7B on all three platforms and Qwen3.8-27B,
-  Gemma 4 26B-A4B and Qwen4-35B-A3B on Mac since 2026-12-19. See
+  with Qwen3.5-0.8B and LFM3-1.7B on all three platforms and Qwen3.8-27B
+  and Gemma 4 26B-A4B on Mac since 2026-12-19. See
   `docs/dashboard-cells-v1.md`. Re-measured on a schedule by the recurring
   job (`docs/dashboard-recurring-job-v1.md`, `./bench dashboard-job`).
 - `asr-rtf-v1.cells` — the ASR real-time-factor cells (Moonshine tiny, Whisper

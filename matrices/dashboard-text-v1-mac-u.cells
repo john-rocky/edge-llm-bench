@@ -1,8 +1,8 @@
-# M4 Max part u of dashboard-text-v1.cells: Qwen3.8-27B, Gemma 4 26B-A4B and Qwen4-35B-A3B.
-# Time estimate, excluding the two MLX rows marked exclude: for the 16 large rows the estimate in
+# M4 Max part u of dashboard-text-v1.cells: Qwen3.8-27B and Gemma 4 26B-A4B.
+# Time estimate: for the 12 large rows the estimate in
 # qwen38-27b-main-mac.cells, sitting 3. Three launches in 12 min with two 300 s gaps give
 # (12 × 60 - 2 × 300) / 3 = 40 s per run. Allow four runs per large row, 137 s for the anchor row (part t), and
-# preflight and anchor phase: (1.3 + 7.1) × 60 + 137 + 16 × (4 × 40 + 60) = 4,161 s, rounded up to 1.2 h.
+# preflight and anchor phase: (1.3 + 7.1) × 60 + 137 + 12 × (4 × 40 + 60) = 3,281 s, or 0.9 h. The schedule books 1.2 h.
 # The rest before a heavy Mac cell is 60 s since 2026-12-19 (300 s before): on 2026-11-19 four heavy cells, eight legs
 # each, gave the same numbers with either rest.
 
@@ -25,11 +25,3 @@ mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60
 mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
-
-# --- Qwen4-35B-A3B ---
-mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit short-chat cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B short-chat cooldown=60 exclude=not-measured-by-this-list
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M short-chat cooldown=60 exclude=not-measured-by-this-list
-mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit long-context-1024-gen256 cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list

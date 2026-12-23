@@ -94,5 +94,3 @@ ios mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=3
 # --- Qwen3.8 27B w4: no rows, iphone18pro: the largest file is 16.1 GB, over this device's 5.0 GB
 
 # --- Qwen3.8 27B w4h8: no rows, iphone18pro: the largest file is 18.1 GB, over this device's 5.0 GB
-
-# --- Qwen4 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift

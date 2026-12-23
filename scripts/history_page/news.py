@@ -970,7 +970,7 @@ def missing(folder, lines, last):
         if f["sitting"] in last:
             lost.append((f["sitting"], f["arm"], f["model_id"], f["file"], f["task"], f["why"], f["beside"], "FAILURES.txt"))
     for s in folder.skipped:
-        if s["sitting"] in last and s["reason"] not in QUIET_REASONS:
+        if s["sitting"] in last and s["reason"] not in QUIET_REASONS and not _left_the_list(folder, s["sitting"], s["model_id"]):
             lost.append((s["sitting"], s["arm"], s["model_id"], s["file"], s["task"], reason_text(s["reason"] or "no reason given"), s["beside"], "SKIPPED.txt"))
     quiet = {(s["sitting"], s["arm"], s["model_id"], s["task"]) for s in folder.skipped if s["reason"] in QUIET_REASONS}
     for sitting in sorted(last):
@@ -1138,6 +1138,13 @@ def _without_number(folder, sitting, arm, model_id, task, beside, stopped, numbe
         earlier = stopped and not session.get("run") and began(p["sitting"]) < began(sitting)
         return not earlier and not any(same_version(p["engine"], other) for other in extra)
     return [(version, release) for version, release in asked if not any(repairs(p, version) for p in numbers)]
+
+
+def _left_the_list(folder, sitting, model_id):
+    """Is a model of a sitting in no row of its list any more? A row that the sitting skipped then has no place that waits for a number.
+    A sitting with a copy of its own list is judged by that one, and one without any list by nothing."""
+    rows = folder.commands.get(sitting)
+    return bool(rows) and sitting not in folder.copied and all(c["model_id"] != model_id for c in rows)
 
 
 def _vanished(folder, sitting):

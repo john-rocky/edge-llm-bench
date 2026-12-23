@@ -4136,6 +4136,26 @@ class HistoryPage(unittest.TestCase):
         self.note(name, "SKIPPED.txt", *(f"CELL_SKIP litert-lm {self.head} reason={why}" for why in ("too-large", "no-text")))
         self.assertEqual([m[1:2] + m[3:] for m in self.missing()], [(None, lost[0][3]), (None, "too large"), (None, "no text")])
 
+    def test_a_skipped_row_of_a_model_that_left_the_list_is_told_no_more(self):
+        rows = [f"android litert-lm {self.head} backend=gpu", "android llama.cpp ggml-org/Qwen3-4B-GGUF short-chat backend=gpu exclude=too-large"]
+        gap = [("llama.cpp", "GPU", "Qwen 3 4B", "too large")]
+        name = self.results.session("2026-12-22", [self.ours], run="0001", cells="week.cells", cells_expected=1)
+        self.note(name, "SKIPPED.txt", "CELL_SKIP llama.cpp ggml-org/Qwen3-4B-GGUF short-chat backend=gpu reason=too-large")
+
+        def in_a_checkout_with(*listed):
+            checkout = tempfile.TemporaryDirectory()
+            self.addCleanup(checkout.cleanup)
+            if listed:
+                with open(os.path.join(checkout.name, "week.cells"), "w") as fh:
+                    fh.write("\n".join(listed) + "\n")
+            with unittest.mock.patch("records.ROOT", checkout.name):
+                return self.missing(), "Qwen 3 4B" in self.page()
+        self.assertEqual(in_a_checkout_with(), (gap, True))
+        self.assertEqual(in_a_checkout_with(*rows), (gap, True))
+        self.assertEqual(in_a_checkout_with(rows[0]), ([], False))
+        self.note(name, "list.cells", *rows)        # the sitting's own copy of its list stands before the one of the checkout
+        self.assertEqual(in_a_checkout_with(rows[0]), (gap, True))
+
     def test_todays_list_stands_for_an_older_sitting_only_when_it_has_as_many_rows(self):
         checkout = tempfile.TemporaryDirectory()
         self.addCleanup(checkout.cleanup)

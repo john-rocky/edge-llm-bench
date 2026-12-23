@@ -24,7 +24,7 @@ see "Core AI arm (v2)" below; validated by `scripts/validate_cells.py`).
 
 ## Weekly additions (2026-12-19)
 
-Part `t` runs first in each split (the Mac's three large models are part `u`). Each model has `short-chat` and `long-context-1024-gen256` rows.
+Part `t` runs first in each split (the Mac's two large models are part `u`). Each model has `short-chat` and `long-context-1024-gen256` rows.
 The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU rows use
 `v0.21.0-pregpu`. Mac and iPhone use the default LiteRT-LM GPU backend.
 
@@ -34,16 +34,13 @@ The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU
 | LFM3-1.7B | `litert-community/LFM3-1.7B-LiteRT` GPU `LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm`, on the Mac `LFM3-1.7B_int4_gpu_ekv2048.litertlm`, Android CPU `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | `LiquidAI/LFM3-1.7B-GGUF` · `LFM3-1.7B-Q4_K_M.gguf` | `LiquidAI/LFM3-1.7B-MLX-4bit` |
 | Qwen3.8-27B | `litert-community/Qwen3.8-27B/wi4b32_32k` | `unsloth/Qwen3.8-27B-GGUF` · `Qwen3.8-27B-UD-Q4_K_M.gguf` | `mlx-community/Qwen3.8-27B-4bit` |
 | Gemma 4 26B-A4B | `litert-community/gemma-4-26B-A4B-it-litert-lm` · `gemma-4-26B-A4B-it.litertlm` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` | `mlx-community/gemma-4-26b-a4b-it-4bit` |
-| Qwen4-35B-A3B | `litert-community/Qwen4-35B-A3B` · `qwen4-35b-a3b.litertlm` | `ggml-org/Qwen4-35B-A3B-GGUF` · three `Q4_K_M` shards, `primaryFile` is `Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf` | `mlx-community/Qwen4-35B-A3B-4bit` · `exclude=pinned-mlx-swift-lm-has-no-qwen4` |
 
-The last three models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
-contain 15,169,077,248, 16,906,960,896 and 29,401,530,368 bytes respectively. Each exceeds
+The last two models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
+contain 15,169,077,248 and 16,906,960,896 bytes respectively. Each exceeds
 the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
 On the Pixel 11 Pro (16,030,520 kB, or 16,415,252,480 bytes), even the smallest file,
 Qwen3.8-27B, leaves only 1,246,175,232 bytes for the OS and runtime. These omissions
-are based on memory capacity. Qwen4-35B-A3B reads its per-layer embedding table from storage on demand;
-its model card gives 16.9 GiB (this file) and 10.0 GiB (the 2-bit file) on the GPU, and names Macs and
-NVIDIA GPUs only.
+are based on memory capacity.
 
 ## Original model set
 

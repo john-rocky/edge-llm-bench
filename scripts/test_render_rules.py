@@ -231,6 +231,17 @@ class ModelsWithoutARow(unittest.TestCase):
                              "No row on this page for 1 of the 2 models in models/tracked-models.json: Absent")
             self.assertIsNone(render_dashboard.no_row_line([{"model_id": "org/shown"}, {"model_id": "org/absent"}]))
 
+    def test_a_model_that_leaves_the_model_list_leaves_the_rows_too(self):
+        import model_list
+        listed = model_list.load()
+        self.assertEqual(model_list.coverage(listed), [])
+        cells = render_dashboard.DEFAULT_CELLS
+        with open(os.path.join(render_dashboard.ROOT, cells)) as fh:
+            ids = {line.split()[2] for line in fh if line.strip() and not line.startswith("#")}
+        left = next(m for m in listed["models"] if any(model_list.covers(m, model_id) for model_id in ids))
+        listed["models"].remove(left)
+        self.assertIn(os.path.basename(cells), " ".join(model_list.coverage(listed)))
+
 
 class LeaderboardColumns(unittest.TestCase):
     """Every speed, time and memory column of LEADERBOARD.md is the median of its session's runs, never one launch."""
@@ -417,6 +428,11 @@ class Dashboard(unittest.TestCase):
             history = render_dashboard_html.history_rows(jcells)
             page = render_dashboard_html.render(jcells, {}, "2026-10-06T00:00:00", 10, history, False, "")
         return {(c["arm"], c["model_id"]): c for c in out}, md, history, page
+
+    def test_a_model_outside_the_lists_makes_no_cell(self):
+        out, *shown = self.render(extra_rows=session([7.5, 7.5, 7.5], [7.5, 7.5, 7.5], ["PASS"] * 3, model_id="org/unlisted"))
+        self.assertEqual({model_id for _, model_id in out}, {"org/model", "org/gguf", "org/other"})
+        self.assertNotIn("unlisted", str(shown))
 
     def test_status_text_fail_and_the_partial_cell(self):
         out, md, history, page = self.render()

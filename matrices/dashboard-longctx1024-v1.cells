@@ -108,6 +108,3 @@ mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldo
 mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 cooldown=60
 mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit long-context-1024-gen256 cooldown=60 exclude=pinned-mlx-swift-lm-has-no-qwen4
-mac litert-lm litert-community/Qwen4-35B-A3B long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
-mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 exclude=not-measured-by-this-list
