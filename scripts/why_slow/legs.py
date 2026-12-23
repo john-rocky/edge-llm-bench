@@ -12,7 +12,9 @@ each other's caches, and these launches:
 The row's command comes from the same function as every measured run (android/bench/run_cell.py engine_command).
 """
 import copy
+import json
 import os
+import shlex
 import re
 import sys
 
@@ -74,6 +76,27 @@ def sides_for(record, beside, all_rows, pins):
     return out
 
 
+def how_to_get(runtime, tag, bin_dir):
+    """The finished command that puts a published build into the folder of the builds, None for a build that is not published."""
+    default = os.path.join(ROOT, "android", "bin")
+    where = "android/bin" if os.path.abspath(bin_dir) == default else shlex.quote(os.path.abspath(bin_dir))
+    if runtime == "llama.cpp":
+        release = re.fullmatch(r"(b\d+)(-snapdragon)?", tag)
+        return release and (f"LLAMA_TAG={release[1]} " + ("LLAMA_FLAVOR=snapdragon " if release[2] else "") +
+                            (f"BENCH_BIN_ROOT={where} " if where != "android/bin" else "") + "android/scripts/fetch_llama_android.sh")
+    if runtime != "litert-lm":
+        return None
+    from pin_bump import RELEASE_DOWNLOAD
+    with open(os.path.join(ROOT, "releases", "index.json"), encoding="utf-8") as fh:
+        published = json.load(fh)["latest"].get("android-arm64", {})
+    build = published.get(tag.removesuffix("-pregpu"), {}).get("pregpu" if tag.endswith("-pregpu") else "standard")
+    if not build:
+        return None
+    archive = build["archives"][0]
+    return (f"mkdir -p {where} && curl -fL {RELEASE_DOWNLOAD}/{build['tag']}/{archive} | tar xz -C {where} && "
+            f"mv {where}/{archive.removesuffix('.tar.gz')} {where}/{tag}")
+
+
 def engine_files(side, bin_dir, pins):
     """The build's files, each checked against its pin (run_ddp.cell_engine_files), under this side's folder."""
     pins = copy.deepcopy(pins)
@@ -88,8 +111,12 @@ def engine_files(side, bin_dir, pins):
     try:
         _, files = run_ddp.cell_engine_files(bin_dir, {"runtime": side["runtime"], "opts": opts}, pins, side["engine"])
     except (SystemExit, run_ddp.NotHere) as e:  # a fresh clone holds no engine
-        raise CannotProfile(f"{side['label']}: its build is not on this computer ({e}). android/README.md says how to get it; "
-                            "--bin-dir names another folder") from None
+        if "missing" not in str(e):
+            raise CannotProfile(f"{side['label']}: its build cannot be used: {e}") from None
+        command = how_to_get(side["runtime"], side["engine"], bin_dir)
+        raise CannotProfile(f"{side['label']}: its build is not on this computer. " +
+                            (f"This gets it, from the repository's folder:\n  {command}\nOr --bin-dir names the folder it is in" if command
+                             else f"It is not published ({e}); android/README.md says how to build one, --bin-dir names the folder it is in")) from None
     folder = f"{DEVICE_ROOT}/{side['key']}"
     return [dict(f, device=folder + f["device"].removeprefix(run_cell.DEV_DIR)) for f in files]
 

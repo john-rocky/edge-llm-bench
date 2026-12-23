@@ -43,6 +43,9 @@ curl -fL https://github.com/john-rocky/edge-llm-bench/releases/download/android-
 android/scripts/fetch_llama_android.sh                         # the pinned release's official android tar
 ```
 
+Another release: `TAG=v0.19.0` in place of the first line, and `LLAMA_TAG=b11721` before the script.
+`./bench profile` prints the finished line for the build a row needs.
+
 Per-release source build (what produced that archive; needed for tags with no
 release asset):
 

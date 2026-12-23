@@ -663,9 +663,26 @@ class Launches(unittest.TestCase):
                     json.dump(row, fh)
                 with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(why.main([path, "--dry-run", "--bin-dir", empty, "--ddp", "akita-35"]), 2)
-                self.assertIn(f"{label}: its build is not on this computer (", said.getvalue())
-                self.assertIn("missing", said.getvalue())
-                self.assertIn("android/README.md", said.getvalue())
+                self.assertIn(f"{label}: its build is not on this computer. This gets it", said.getvalue())
+                self.assertIn(f"BENCH_BIN_ROOT={empty} android/scripts/fetch_llama_android.sh" if "llama" in label else f"mv {empty}/litert-lm-v0.21.0", said.getvalue())
+
+    def test_the_command_that_gets_a_build(self):
+        here = os.path.join(legs_mod.ROOT, "android", "bin")
+        self.assertEqual(legs_mod.how_to_get("litert-lm", "v0.20.2", here), "mkdir -p android/bin && curl -fL https://github.com/john-rocky/edge-llm-bench/"
+                         "releases/download/android-litert-lm-v0.20.2/litert-lm-v0.20.2-android-arm64.tar.gz | tar xz -C android/bin && "
+                         "mv android/bin/litert-lm-v0.20.2-android-arm64 android/bin/v0.20.2")
+        self.assertIn("android-litert-lm-v0.21.0-pregpu/litert-lm-v0.21.0-pregpu-android-arm64.tar.gz", legs_mod.how_to_get("litert-lm", "v0.21.0-pregpu", here))
+        self.assertEqual(legs_mod.how_to_get("llama.cpp", "b11721", here), "LLAMA_TAG=b11721 android/scripts/fetch_llama_android.sh")
+        self.assertEqual(legs_mod.how_to_get("llama.cpp", "b13368-snapdragon", here), "LLAMA_TAG=b13368 LLAMA_FLAVOR=snapdragon android/scripts/fetch_llama_android.sh")
+        for runtime, tag in (("litert-lm", "main-3c2837cfe"), ("executorch", "v1.5.1"), ("llama.cpp", "own")):
+            self.assertIsNone(legs_mod.how_to_get(runtime, tag, here))
+
+    def test_a_build_with_other_bytes_is_not_called_missing(self):
+        with tempfile.TemporaryDirectory() as bin_dir:
+            os.makedirs(os.path.join(bin_dir, "v0.21.0"))
+            OnThePhone.write(os.path.join(bin_dir, "v0.21.0", "litert_lm_main"), "other")
+            with self.assertRaisesRegex(legs_mod.CannotProfile, "its build cannot be used: .*sha256 .* is not the pin's"):
+                legs_mod.engine_files(dict(legs_mod.side_of(record()), key="a"), bin_dir, legs_mod.run_cell.load_pins())
 
     def test_a_missing_tool_is_said_before_anything_is_made(self):
         import contextlib
