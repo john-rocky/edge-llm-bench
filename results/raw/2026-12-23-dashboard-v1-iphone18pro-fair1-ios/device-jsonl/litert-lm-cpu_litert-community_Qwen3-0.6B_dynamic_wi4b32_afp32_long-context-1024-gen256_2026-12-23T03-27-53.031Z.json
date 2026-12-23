@@ -1,0 +1,76 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "097D1293-1982-4B0A-8E89-3234938A65AE",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 52.61710447304971,
+    "decodeTokensPerSecondWallClock" : 53.00170223332086,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 2461,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 19.003987312316895,
+    "interTokenLatencyP95MS" : 19.93405818939209,
+    "interTokenLatencyP99MS" : 20.00105381011963,
+    "memoryAfterGenerationMB" : 1671.4257354736328,
+    "memoryAfterLoadMB" : 1671.2538604736328,
+    "memoryBaselineMB" : 1671.2538604736328,
+    "memoryFinalResidentMB" : 2551.796875,
+    "memoryMedianMB" : 1671.3788604736328,
+    "memoryMedianResidentMB" : 2551.75,
+    "memoryPeakDuringDecodeMB" : 1671.4257354736328,
+    "memoryPeakResidentMB" : 2551.796875,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 569.1705414943026,
+    "promptTokensPerSecondWallClock" : 550.6110961669709,
+    "stopReason" : "length",
+    "streamedChunkCount" : 255,
+    "totalGenerationTimeSeconds" : 7.2532899379730225
+  },
+  "model" : {
+    "displayName" : "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-0.6B",
+    "id" : "litert-community\/Qwen3-0.6B\/dynamic_wi4b32_afp32",
+    "onDiskSizeMB" : 344,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization" : "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+  },
+  "modelRevision" : "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample" : "Okay, let's tackle this query. The user wants me to list 25 distinct things on-device AI can do that a cloud model can't, each with two full sentences of explanation. First, I need to recall what on-device AI and cloud models differ in.\n\nOn-device AI refers to models trained locally without needing to connect to the cloud. So, things like image processing, NLP, etc., can be done locally. The cloud models can't do that. So, each list item needs to be a distinct thing and explain it.\n\nWait, the user said \"from your own knowledge\". So, I need to think of 25 things. Let me brainstorm. Common things include image recognition, NLP, data processing, etc. Let me list 25, each with two sentences.\n\nFirst, image recognition: on-device AI can process images without needing to connect to the cloud. Explanation: Models trained locally can handle image processing tasks locally.\n\nNext, NLP: chatbots, language translation. On-device AI can do that without cloud dependencies.\n\nData processing: tasks like data cleaning, analysis, etc., can be done locally.\n\nData analysis: models can analyze data without cloud access.\n\nImage captioning: generating text descriptions from images.\n\n",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm-cpu",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T03:27:53Z"
+}

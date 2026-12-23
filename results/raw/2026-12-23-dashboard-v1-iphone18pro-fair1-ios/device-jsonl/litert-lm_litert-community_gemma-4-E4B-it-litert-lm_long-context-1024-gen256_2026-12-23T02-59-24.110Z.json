@@ -1,0 +1,77 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "2F2BE72A-CF99-4967-AD32-18A24A6E09CC",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+      40.524670513511666,
+      40.554968894233355
+    ],
+    "decodeTokensPerSecond" : 40.50939750208367,
+    "decodeTokensPerSecondWallClock" : 40.67219190671891,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 510,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 24.644017219543457,
+    "interTokenLatencyP95MS" : 25.01094341278076,
+    "interTokenLatencyP99MS" : 25.370001792907715,
+    "memoryAfterGenerationMB" : 997.4111633300781,
+    "memoryAfterLoadMB" : 997.8486633300781,
+    "memoryBaselineMB" : 997.8486633300781,
+    "memoryFinalResidentMB" : 2236.375,
+    "memoryMedianMB" : 999.3486633300781,
+    "memoryMedianResidentMB" : 2236.296875,
+    "memoryPeakDuringDecodeMB" : 1000.6767883300781,
+    "memoryPeakResidentMB" : 2236.625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1123,
+    "promptTokensPerSecond" : 2471.876353355055,
+    "promptTokensPerSecondWallClock" : 2203.1225888893514,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 6.779478907585144
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB" : 3750,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it.litertlm",
+    "quantization" : "INT4 (QAT)"
+  },
+  "modelRevision" : "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+  "outputSample" : "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time, zero-latency voice transcription:** On-device models can transcribe speech instantly as it is spoken, without the delay of sending audio to a server and waiting for a response. This is crucial for live captioning during a meeting or conversation where even a slight delay is disruptive.\n2. **Instantaneous gesture recognition for accessibility:** A phone can use its camera or sensors to recognize complex hand gestures in real-time to control the device or interact with apps. Cloud processing would introduce a noticeable lag, making the interaction feel unnatural and unusable for quick commands.\n3. **Immediate offline photo editing and enhancement:** AI can apply complex filters, object removal, or lighting adjustments to a photo the moment it is taken, without needing an internet connection. This ensures that the user always has access to high-quality, edited memories regardless of their location.\n4. **Local, private facial recognition for unlocking:** Biometric data processing happens entirely on the device's secure enclave, meaning the user's face data never leaves the phone. This provides a high level of security and privacy that is impossible to guarantee when sending sensitive biometric templates to a",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T02:59:24Z"
+}
