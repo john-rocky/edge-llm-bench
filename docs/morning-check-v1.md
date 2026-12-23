@@ -75,12 +75,13 @@ same `release_by`. It does that twice, from what is done now and from Monday wit
 Only for what does not heal by itself: a firing that never came, a phone whose firing time is taken by other work three
 nights running, the same failure three times in a week, a run skipped because the phone lacks a side build, a full phone or
 disk, a list the phone had no room for on two evenings running, a run left out for the phone's free-space floor or for model
-copies that are not on it on two nights (not where the phone was gone: then nobody could read them), a phone that is locked or
-lacks the bench's app, an evening step that never came while the night may send nothing itself
-(`no_send_window`), a checkout on a commit the job does not start with, a hold
-that outlived its time, a session that was held, not pushed or never posted, a page that was not renewed, a
-page job that is silent or stuck for more than four hours, a release nobody picked up within a day, a request that waits
-for a word, a week that ends short, a week on rented phones that did not start, did not end or brings no result.
+copies that are not on it on two nights (not where the phone was gone: then nobody could read them), a phone that is locked
+or lacks the bench's app, an evening step that never came while the night may send nothing itself (`no_send_window`), a
+launchd agent that is not loaded and whose work nothing else does, a checkout on a commit the job does not start with, two
+nights on scripts or lists older than main's, a hold that outlived its time, a session that was held, not pushed or never
+posted, a page that was not renewed, a page job that is silent or stuck for more than four hours, a release nobody picked up
+within a day, a request that waits for a word, a week that ends short, a week on rented phones that did not start, did not
+end or brings no result.
 
 A session that was measured, admitted and is not on main is always named, whatever the reason; when nobody has written a
 reason down, that is the finding. (A sitting run by hand from a list that is not the week's stands in the sheet only, unless
@@ -92,13 +93,23 @@ The firings come from the slots of `schedule.json`: the shared one, and each pho
 firing is asked for from the day its launchd agent was put in place; the nights before that belong to the shared one. One
 that left no line and no choice is named with its phone and its time.
 
+Every agent that `scripts/dashboard_plists.py` makes for this checkout is asked for in launchd, the evening steps too. One
+that is not loaded stands in the sheet; a person is called when nothing takes its work: the shared firing takes a phone, but
+no computer, and a night with a `no_send_window` sends no model file itself.
+
+The firings run the scripts and lists of this checkout, so it is compared with main as the server has it (`scripts/`,
+`matrices/`, `ops/`; what is new there is fetched, no branch moves). Commits that stood on main before the last evening step
+and are missing here are a line of the sheet, and a person's after a second night. The same holds for a commit that only
+this checkout has.
+
 A night is judged by its own records alone. Whether anybody read a call, or was there to read it, changes no verdict and no
 count.
 
 The same finding is called once, again when it says something new, and again after seven days if it still stands (a new
 release, and a plan with more runs than its week has hours: once). It leaves by itself when its cause is gone. The runs a
 phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is
-lost in the place of one that was made after all.
+lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
+neither is an old run it leaves no room for: both stand in the sheet.
 
 A question to a phone that got no answer in time says nothing about the phone: the sheet says so in one line and nobody is
 called, unless the night's own firing did not find it either. A phone under its free-space floor is a person's when the room
@@ -115,6 +126,10 @@ In `ops/local-paths.json` (untracked):
 - `morning_call`: a shell command that gets the text on its standard input. Without it the text is printed, and
   counts as told only on a terminal: a line in a log has told nobody. When the command ends with an error the call counts as
   not made, and the next morning makes it again.
+- `timers_off`: the agents that are not loaded on purpose, by what follows the common part of their label, with spaces between
+  them (`pixel11pro pixel11pro.evening`; `shared` for the one without). The sheet asks for none of them.
+- `morning_call`, `mac_timing_lock`, `coreai_bundles`: what the job does without one of these keys is less, and it does not say
+  so. The sheet has one line with those that are missing and what is off.
 - `switch_place`: the command that puts `ops/autopilot/switch.local.json` in place on this computer. Without it a plain one
   is named that turns the pushes and the publishing on.
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The

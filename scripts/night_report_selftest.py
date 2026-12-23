@@ -664,6 +664,150 @@ def release_cases(nr):
     shutil.rmtree(os.path.dirname(req))
 
 
+def new_lists_cases(nr):
+    """Lists that come into the week when half of it is over."""
+    lists = lambda *n: [f"matrices/dashboard-text-v1-android-r{i}.cells" for i in n]        # noqa: E731
+
+    def friday(files, new, broke=False):
+        """Four nights made their runs, the week got `new` on Thursday, and Friday morning has two nights left."""
+        w = Week(nr, files=files)
+        for d in range(4):
+            w.night(d, f"r{d + 1}")
+        if broke:
+            w.night(4, verdict="ABORTED", words="anchor collapse 0.41 of 104")
+        else:
+            w.choice(at(4, "02:00"), None, p1=("done", "admitted"))
+        w.given = {"new_lists": new}
+        return w
+    w = friday(7, [])
+    c = w.calls(at(4))
+    ok(any(i.startswith("behind") for i in c) and "p1 r7" in next(x.what for i, x in c.items() if i.startswith("behind")), "seven runs, two nights left for three: the week is behind")
+    w = friday(7, lists(5, 6, 7))
+    f = w.facts(at(4))
+    ok(not [x.id for x in f["findings"] if x.person] and "no room this week: r7" in w.verdict(at(4))[1], "the same with lists that are new this week: no night lost them, nobody is called, the table names them")
+    w = friday(7, lists(5, 6))
+    f = w.facts(at(4))
+    ok(not [x.id for x in f["findings"] if x.person] and "p1: this week will end without r7: its week got new lists" in f["stopped"], "an old run that the new ones left no room for: a line, nobody is called")
+    w = friday(7, lists(5, 6), broke=True)
+    ok(any(i.startswith("behind") for i in w.calls(at(4))), "the same after a night that was lost: a person")
+
+
+def missing_setup_cases(nr):
+    """What makes a night other than it was meant, and that no record of the night shows: an old checkout, an agent launchd
+    does not hold, a key that is not set."""
+    # the checkout was not brought to the newest scripts and lists of main
+    w = Week(nr, files=5)
+    w.night(0, "r1")
+    w.night(1, "r2")
+    commit = [at(-1, "19:02").timestamp(), "abc1234", "New lists"]
+    w.given = {"checkout": {"missing": [commit], "own": [], "moved": None}}
+    f = {x.id: x for x in w.facts(at(0))["findings"]}
+    ok("checkout" in f and not f["checkout"].person and "this checkout lacks 1 commit of main" in f["checkout"].what and "03-01 19:02 (abc1234 New lists)" in f["checkout"].what,
+       "a night on yesterday's scripts and lists: a line on the first morning")
+    c = w.calls(at(1))
+    ok("checkout" in c and c["checkout"].step == f"cd {w.root} && git pull --ff-only", "a person from the second morning on, with the command")
+    w.given["checkout"]["missing"] = [[at(0, "21:15").timestamp(), "abc1234", "New lists"]]
+    ok("checkout" not in {x.id for x in w.facts(at(1))["findings"]}, "on main only since the evening step began: nothing")
+    w.given["checkout"] = {"missing": [commit], "own": [[at(-3).timestamp(), "def5678", "Try"]], "moved": at(-1, "19:30").timestamp()}
+    f = {x.id: x for x in w.facts(at(0))["findings"]}
+    ok("checkout" in f and not f["checkout"].person and "since 03-01 19:30 this checkout has 1 commit that main does not have" in f["checkout"].what, "a commit that main does not have: a line, since it was put there")
+    c = w.calls(at(1))
+    ok("checkout" in c and "git log --oneline origin/main..HEAD -- scripts matrices ops" in c["checkout"].step, "and a person from the second morning on")
+    w.given["checkout"] = {"missing": [], "own": [], "moved": at(-9).timestamp()}
+    ok("checkout" not in {x.id for x in w.facts(at(1))["findings"]}, "the newest scripts and lists: nothing")
+    w.given["checkout"] = None
+    ok("checkout" not in {x.id for x in w.facts(at(1))["findings"]}, "git could not say it: nothing is made up")
+
+    # every agent the checkout's own generator makes
+    w = Week(nr, files=2, own=True, iphone=True)
+    w.schedule["evening_send"] = {"from": "20:30", "until": "01:50"}
+    w.launchd[LABEL + ".p1.evening"] = False
+    f = {x.id: x for x in w.facts(at(0, "01:00"))["findings"]}
+    ok(f"agent:{LABEL}.p1.evening" in f and not f[f"agent:{LABEL}.p1.evening"].person, "the evening step's agent is not loaded and the night sends its files itself: said")
+    w.schedule["no_send_window"] = {"from": "02:00", "to": "07:00"}
+    c = w.calls(at(0, "01:00"))
+    ok(f"agent:{LABEL}.p1.evening" in c and "no model file is sent ahead to p1 in the evening, and the night sends none itself" in c[f"agent:{LABEL}.p1.evening"].what
+       and "dashboard_plists.py --out" in c[f"agent:{LABEL}.p1.evening"].step, "the night sends none itself: a person, with the command that makes the agent")
+    w.night(0, "r1", only="p1")
+    c = w.calls(at(0))
+    ok(f"agent:{LABEL}.p1.evening" in c and "evening:p1" not in c, "one cause is one finding: not loaded, and so the step never came")
+
+    class Maker:
+        """A generator that also makes an evening step for the iPhone and a firing for a computer."""
+        @staticmethod
+        def all_firings(schedule):
+            return [(LABEL, None, ["02:00"]), (f"{LABEL}.p2.evening", "p2", ["20:30"]), (f"{LABEL}.c1", "c1", ["05:30"])]
+    w = Week(nr, files=2, iphone=True)
+    w.schedule["no_send_window"] = {"from": "02:00", "to": "07:00"}
+    w.schedule["devices"]["c1"] = {"platform": "linux", "display": "Computer 1"}
+    w.launchd.update({f"{LABEL}.p2.evening": False, f"{LABEL}.c1": False})
+    look = lambda: {x.id: x for x in nr.timer_findings(w.schedule, nr.Probes(w.save()))}       # noqa: E731
+    with mock.patch.object(nr, "plist_maker", Maker):
+        f = look()
+        ok(f"agent:{LABEL}.p2.evening" in f and f[f"agent:{LABEL}.p2.evening"].person, "an iPhone's evening step that is not loaded: a person")
+        ok(f"agent:{LABEL}.c1" in f and f[f"agent:{LABEL}.c1"].person and "nothing measures c1" in f[f"agent:{LABEL}.c1"].what, "a computer's own firing that is not loaded: a person, no other firing takes it")
+        w.write("ops/local-paths.json", json.dumps({"timers_off": "c1 p2.evening"}))
+        ok(not look(), "what is off on purpose stands in timers_off: nothing")
+        w.launchd[LABEL] = False
+        ok(list(look()) == [f"agent:{LABEL}"], "the others are still looked at")
+    with mock.patch.object(nr, "plist_maker", None):
+        ok(list(look()) == [f"agent:{LABEL}"], "a checkout without the generator: the firings of the slots")
+
+    # keys whose absence switches something off
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    line = lambda: [x for x in w.facts(at(0))["stopped"] if x.startswith("off because the key is missing")]       # noqa: E731
+    with mock.patch.dict(os.environ, {"BENCH_MAC_TIMING_LOCK": ""}):
+        got = line()
+        ok(len(got) == 1 and "morning_call (a call reaches nobody)" in got[0] and "mac_timing_lock (nothing waits for a timing run" in got[0], "missing keys: one line that says what is off")
+        known = "coreai_bundles" in open(nr.job.__file__, encoding="utf-8").read()
+        ok(known == ("coreai_bundles" in got[0]), "a key that the job of this checkout does not know is not asked for")
+        w.write("ops/local-paths.json", json.dumps({"morning_call": "cat", "mac_timing_lock": "/tmp/x", "coreai_bundles": "/tmp/y"}))
+        ok(not line(), "all set: no line")
+
+    # the same, asked of git itself
+    top = tempfile.mkdtemp()
+    there, here = os.path.join(top, "there"), os.path.join(top, "here")
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull, **{f"GIT_{a}_{b}": "x@example.com" for a in ("AUTHOR", "COMMITTER") for b in ("NAME", "EMAIL")})
+    git = lambda where, *a: subprocess.run(["git", "-C", where, *a], env=env, check=True, capture_output=True, text=True).stdout.strip()       # noqa: E731
+
+    def commit_in(where, path, words):
+        os.makedirs(os.path.dirname(os.path.join(where, path)), exist_ok=True)
+        with open(os.path.join(where, path), "a") as fh:
+            fh.write(words + "\n")
+        git(where, "add", path)
+        git(where, "commit", "-q", "-m", words)
+    os.makedirs(there)
+    git(there, "init", "-q", "-b", "main")
+    commit_in(there, "scripts/a.py", "first")
+    subprocess.run(["git", "clone", "-q", there, here], env=env, check=True, capture_output=True)
+    ask = lambda: nr.Probes().checkout()      # noqa: E731
+    with mock.patch.object(nr.Probes.run, "__defaults__", (here, None)):
+        got = ask()
+        ok(got and not got["missing"] and not got["own"], "git: the checkout is main's newest commit")
+        before = git(here, "rev-parse", "origin/main")
+        commit_in(there, "results/raw/x/SESSION.json", "results")
+        ok(not ask()["missing"], "git: newer results only: no script and no list is missing")
+        commit_in(there, "matrices/a.cells", "new\tlists")
+        got = ask()
+        ok([x[2] for x in got["missing"]] == ["new\tlists"] and not got["own"] and git(here, "rev-parse", "origin/main") == before,
+           "git: a newer list on the server is seen although nobody fetched it, and no branch of the checkout moves")
+        commit_in(here, "results/raw/y/SESSION.json", "own results")
+        ok(not ask()["own"], "git: results that wait for their push are no foreign commit")
+        ok(nr.Probes().new_lists(datetime.datetime.now() - datetime.timedelta(days=1)) == set(), "git: no list came into this checkout yet")
+        git(here, "pull", "-q", "--rebase")
+        ok(nr.Probes().new_lists(datetime.datetime.now() - datetime.timedelta(days=1)) == {"matrices/a.cells"}
+           and not nr.Probes().new_lists(datetime.datetime.now() + datetime.timedelta(days=1)), "git: the lists that came since a day")
+        git(here, "checkout", "-q", "-b", "try")
+        commit_in(here, "scripts/b.py", "own script")
+        commit_in(here, "results/raw/z/SESSION.json", "own results")
+        got = ask()
+        ok([x[2] for x in got["own"]] == ["own script"] and got["moved"] and abs(got["moved"] - datetime.datetime.now().timestamp()) < 600, "git: a script main does not have, and when the checkout was put there")
+        git(here, "remote", "set-url", "origin", os.path.join(top, "gone"))
+        ok([x[2] for x in ask()["own"]] == ["own script"], "git: no answer from the server: judged by what was fetched last")
+    shutil.rmtree(top)
+
+
 def program_cases(nr):
     w = Week(nr, files=2)
     w.night(0, "r1")
@@ -1677,7 +1821,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, new_lists_cases, missing_setup_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

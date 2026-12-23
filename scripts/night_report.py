@@ -74,7 +74,7 @@ def optional(name):
         return None
 
 
-gap_fill, held_rows, release_road, switches = (optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches"))
+gap_fill, held_rows, release_road, switches, plist_maker = (optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists"))
 
 MORNING = os.path.join(job.LOG_DIR, "morning")
 POST_LEDGER = os.path.join(job.LOG_DIR, "autopilot-ledger.tsv")
@@ -90,12 +90,16 @@ STAYED = "stayed behind origin/main"      # the job's words when it could not be
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
 HISTORY = hold_eta.history
 # what a person reads first: nothing leaves this computer; the next night is lost too; what was measured waits; the rest
-URGENT = (("switch",), ("self", "agent", "firing", "start", "crash", "phone", "sign", "person", "config", "hold", "space", "evening", "room", "build", "part"),
+URGENT = (("switch",), ("self", "agent", "firing", "start", "crash", "phone", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
           ("unposted",))
 AGAIN = "its last lines name the place; the next firing starts by itself, and breaks again as long as the cause is there"
 QUIET_DAYS = 7          # the same finding is called again after this long
 ONCE = ("release:", "plan")     # a fact that stands: told once, and again when its words change
 CLOUD = "com.edge-llm-bench.cloud-week"     # the launchd agent of `./bench cloud-week --install-schedule`
+RUNS_FROM = ("scripts", "matrices", "ops")       # what a firing reads of its checkout: the job, the lists, the schedule
+# keys of ops/local-paths.json whose absence switches something off, and what: the job says none of it
+KEYS = {"morning_call": "a call reaches nobody", "mac_timing_lock": "nothing waits for a timing run on this computer",
+        "coreai_bundles": "the rows with a Core AI bundle stay out"}
 CLOUD_SILENT_H = 3      # a run on rented phones says something at every job
 CLOUD_END = "cloud-week: "      # its last line begins with this, whatever happened
 CLOUD_GOOD = re.compile(r"(run \w+ (is|goes on|was cut off|stopped)|run \w+:|another start|nothing (due|to do|runs))")
@@ -281,6 +285,32 @@ class Probes:
     def commit_time(self, repo, ref, path):
         out = self.run(["git", "-C", repo, "log", "-1", "--format=%ct", ref, "--", path])
         return int(out) if out and out.strip().isdigit() else None
+
+    def checkout(self):
+        """How this checkout stands to main on the server, for RUNS_FROM: {"missing", "own": [[epoch, commit, subject]], oldest first, what
+        only main has and what only this checkout has; "moved": when somebody last put it on another commit}, or None. No branch is moved: what is
+        new on main is fetched under no name."""
+        if self.given is not None:
+            return self.given.get("checkout")
+        there = (self.run(["git", "ls-remote", "origin", "refs/heads/main"]) or "").split()
+        if there and self.run(["git", "cat-file", "-e", there[0]]) is None and self.run(
+                ["git", "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", "refs/heads/main"]) is None:
+            there = []
+        main = there[0] if there else "origin/main"       # no answer: as this checkout last fetched it
+
+        def commits(span):
+            out = self.run(["git", "log", "--reverse", "--format=%at%x09%h%x09%s" if span.endswith("..HEAD") else "--format=%ct%x09%h%x09%s", span, "--", *RUNS_FROM])
+            return None if out is None else [[int(t), h, s] for t, h, s in (ln.split("\t", 2) for ln in out.splitlines())]
+        missing, own = commits(f"HEAD..{main}"), commits(f"{main}..HEAD")
+        moved = re.search(r"@\{(\d+)\}\t(?:checkout|reset):", self.run(["git", "reflog", "--format=%gd%x09%gs", "--date=unix", "HEAD"]) or "")      # a post moves HEAD too, by a commit
+        return None if missing is None or own is None else {"missing": missing, "own": own, "moved": int(moved.group(1)) if moved else None}
+
+    def new_lists(self, since):
+        """The files of matrices/ that came into this checkout by a commit since `since`."""
+        if self.given is not None:
+            return set(self.given.get("new_lists") or [])
+        out = self.run(["git", "log", f"--since={int(since.timestamp())}", "--diff-filter=A", "--no-renames", "--name-only", "--format=", "HEAD", "--", "matrices"])
+        return set((out or "").split("\n")) - {""}
 
     def main_at(self):
         if self.given is not None:
@@ -815,6 +845,65 @@ def lost_nights(schedule, key, since, seen, rows, fires):
     return sorted(out.values())
 
 
+def timers(schedule):
+    """[(label, phone or None)]: every launchd agent this checkout's own generator makes, and the firings of the slots."""
+    out = {job.firing_label(k): k for k in [None, *dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only"))]}
+    out.update({row[0]: row[1] for row in plist_maker.all_firings(schedule)} if plist_maker else {})
+    return list(out.items())
+
+
+def timer_findings(schedule, probes):
+    """The agents launchd does not hold. Those that are off on purpose stand in ops/local-paths.json "timers_off": their
+    names after the common part of the label ("shared" for the one without), with spaces between them."""
+    out, off = [], set(job.local_path("timers_off").replace(",", " ").split())
+    for label, k in timers(schedule):
+        name = label[len(job.FIRING_LABEL):].lstrip(".") or "shared"
+        if name in off or probes.loaded(label) is not False:
+            continue
+        phone = schedule["devices"].get(k, {}).get("platform") in ("android", "iphone")
+        if label != job.firing_label(k):
+            alone = bool(schedule.get("no_send_window"))
+            person, words = alone, f"no model file is sent ahead to {k} in the evening, " + (
+                "and the night sends none itself (no_send_window)" if alone else "the night sends its files itself")
+        elif k is None:
+            person, words = True, "nothing fires at night"
+        else:       # the shared firing takes a phone without a firing of its own, and no computer
+            person, words = not phone, f"the shared firing takes {k}" if phone else f"nothing measures {k}, the shared firing takes phones only"
+        out.append(Finding(f"agent:{label}", person, f"launchd does not hold {label}: {words}", *plists(probes, label, "not loaded")))
+    return out
+
+
+def checkout_finding(schedule, now, probes):
+    """The firings run the scripts and lists of this checkout. That it was not brought to main's newest ones, or stands on
+    a commit main does not have, shows in no result: one line on the first morning after such a night, a person from the second on."""
+    c = probes.checkout()
+    if not c or not (c["own"] or c["missing"]):
+        return []
+    evening = datetime.datetime.combine(now.date() - datetime.timedelta(days=1), evening_from(schedule) or datetime.time(20, 30))
+    since = datetime.datetime.fromtimestamp(max(c["moved"] or 0, c["own"][0][0]) if c["own"] else c["missing"][0][0])
+    if since >= evening:
+        return []
+    which = "scripts/, matrices/ or ops/"
+    n, first = (len(c["own"]), c["own"][0]) if c["own"] else (len(c["missing"]), c["missing"][0])
+    some = f"{n} commit{'' if n == 1 else 's'}"
+    if c["own"]:
+        said = f"since {since:%m-%d %H:%M} this checkout has {some} that main does not have and that change {which}"
+        step, then = here(f"git log --oneline origin/main..HEAD -- {' '.join(RUNS_FROM)}"), "what it lists goes to main, or the checkout goes back to main; in the daytime, while nothing is measured"
+    else:
+        said = f"this checkout lacks {some} of main that change {which}"
+        step, then = here("git pull --ff-only"), "in the daytime, while nothing is measured: the next firing runs with them"
+    return [Finding("checkout", since < evening - datetime.timedelta(days=1), f"{said}, the first of {datetime.datetime.fromtimestamp(first[0]):%m-%d %H:%M} "
+                    f"({first[1]} {job.one_line(first[2], 80)}): the night ran the scripts and lists of this checkout", step, "own" if c["own"] else "behind", then)]
+
+
+def keys_missing():
+    """The KEYS that are not set and that the job of this checkout knows, in one line, or ""."""
+    text = "\n".join(job.read_lines(job.__file__))
+    off = [f"{k} ({what})" for k, what in KEYS.items() if not (job.timing_run_file() if k == "mac_timing_lock" else job.local_path(k))
+           and (k == "morning_call" or f'"{k}"' in text)]
+    return f"off because the key is missing in ops/local-paths.json: {', '.join(off)}" if off else ""
+
+
 def evening_steps(schedule, start, rows, now, cut):
     """([line], [(phone, line)] of those that never came): how the evening step of each phone with a firing of its own ended
     (`--evening-send`: the night's missing model files sent ahead), from its ledger line (`rows`), else from its log,
@@ -825,7 +914,8 @@ def evening_steps(schedule, start, rows, now, cut):
             for r in rows if r["ended"] >= cut]
     if at is None:
         return out, gone
-    for key in (k for k in start if schedule["devices"][k].get("platform") == "android"):
+    has = {k for label, k in timers(schedule) if label != job.firing_label(k)}
+    for key in (k for k in start if k in has):
         for n in range((now.date() - cut.date()).days, -1, -1):
             due = datetime.datetime.combine(now.date() - datetime.timedelta(days=n), at)
             if not max(cut, start[key]) <= due <= now - datetime.timedelta(minutes=LATE_START_MIN) or any(
@@ -887,6 +977,7 @@ class Forecast:
         self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"])
         self.own = own if own is not None else {
             k: v["loaded"] for k, v in job.own_firings(schedule, loaded=lambda label: bool(probes.loaded(label))).items()}
+        self.probes, self.new = probes, set()       # new: the lists that came into this checkout since the week began
         self.since = {}     # when a phone's own firing was put in place: before that the shared one took it
         self.phones = [k for k, d in self.devices.items()
                        if d.get("platform") in job.FIRING_PLATFORMS and d.get("auto") is not False]
@@ -991,13 +1082,14 @@ class Forecast:
         return made
 
     def cost(self, plan):
-        """[(name, [phones])], one entry a firing whose phones share its nights, and in plan[k]["lost"] the runs lost nights cost."""
+        """[(name, [phones])], one entry a firing whose phones share its nights, and in plan[k]["lost"] the runs lost nights cost.
+        A list that is new this week is none of them: the nights before it came could not have measured it."""
         shared = [k for k in plan if not self.own.get(k)]
         groups = ([("the phones", shared)] if shared else []) + [(k, [k]) for k in plan if self.own.get(k)]
         for _, group in groups:
-            extra = sum(len(plan[k]["missing"]) for k in group) - sum(len(plan[k]["never"]) for k in group)
+            extra = sum(len(set(plan[k]["missing"]) - self.new) - len(set(plan[k]["never"]) - self.new) for k in group)
             for k in group:
-                plan[k]["lost"] = [f for f in plan[k]["missing"] if f not in plan[k]["never"]] if extra > 0 else []
+                plan[k]["lost"] = [f for f in plan[k]["missing"] if f not in plan[k]["never"] and f not in self.new] if extra > 0 else []
         return groups
 
     def planned(self, start, now):
@@ -1011,6 +1103,7 @@ class Forecast:
         """{key: {"left": {file: tag}, "expected": {file: night}, "missing": [tags], "never": [tags]}}: the week from now
         (`running`: under_way), and what a week with nothing lost would have left out all the same (`never`)."""
         monday = job.week_start(now)
+        self.new = self.probes.new_lists(monday) if self.probes else set()
         last = {k: naive(s[0][0]) if s else None for k, s in self.sessions.items()}
         before = {k: next((naive(t) for t, _ in s if naive(t) < monday), None) for k, s in self.sessions.items()}
         real = self.forward(now, self.known, last, running=running)
@@ -1490,7 +1583,7 @@ def ended_short(week, monday, known):
     last = monday - datetime.timedelta(minutes=1)
     old = Forecast(week.schedule, dict(known, rows=[r for r in known["rows"] if (job.parse_ts(r["timestamp"]) or monday.astimezone())
                                                     < monday.astimezone()]), None, last, own=week.own)
-    old.since = week.since
+    old.since, old.probes = week.since, week.probes
     plan = old.compare(last)
     old.cost(plan)
     return "; ".join(f"{k} {', '.join(old.tags(k)[f] for f in p['lost'])}" for k, p in plan.items() if p["lost"])
@@ -1550,11 +1643,7 @@ def build(schedule, now, probes, before=None):
     planned = week.planned(max(cut, monday), now)
     should = [f"firing {k or 'shared'} {due:%H:%M}: {what}, {words}" for k, got in fires.items() for due, what, words in got if due >= cut]
     should += [f"{k}: {', '.join(plan[k]['tags'][f] for f in files)}" for k, files in planned.items() if files]
-    for k in keys:
-        label = job.firing_label(k)
-        if probes.loaded(label) is False:
-            findings.append(Finding(f"agent:{label}", k is None, f"launchd does not hold {label}: " + (
-                "nothing fires at night" if k is None else f"the shared firing takes {k}"), *plists(probes, label, "not loaded")))
+    findings += timer_findings(schedule, probes)
     for k, got in fires.items():
         last = [f for f in got if f[0] >= cut]
         gone = [f for f in last if f[1] == "missing"]
@@ -1609,13 +1698,16 @@ def build(schedule, now, probes, before=None):
                                     f"lists it had: {why}", f"git -C {shlex.quote(ROOT)} status --short", cause_of(why),
                                     "what it lists keeps the checkout from origin/main: commit it or put it away"))
 
+    stopped += filter(None, [keys_missing()])
     findings += [Finding(f"part:{name}", True, f"scripts/{name}.py does not load, so what it knows is missing here: {said}",
                          here(f"python3 scripts/{name}.py --help"), cause_of(said)) for name, said in BROKEN.items()]
 
     # 2. what ran
     (ran, gone), got_runs = evening_steps(schedule, start, evening, now, cut), collections.defaultdict(set)
     for k, words in gone:
-        if schedule.get("no_send_window"):
+        if any(f.id == f"agent:{job.firing_label(k)}.evening" for f in findings):        # not loaded: said above, with the command
+            stopped.append(words)
+        elif schedule.get("no_send_window"):
             findings.append(Finding(f"evening:{k}", True, f"{words}; the night sends no model file itself (no_send_window), so a run whose copies are not on "
                                     "the phone is left out", f"launchctl print gui/$(id -u)/{job.firing_label(k)}.evening", "missing",
                                     "it says whether the agent is there and how it ended last; nothing fires while the computer sleeps or is off"))
@@ -1803,7 +1895,9 @@ def build(schedule, now, probes, before=None):
         why = sorted({c for k in group for t, c, _ in lost[k] if t >= monday}
                      | {f"left out: {over[k][plan[k]['tags'][f]]}" for k in group for f in plan[k]["lost"] if plan[k]["tags"][f] in over[k]})
         ks = [k for k in group if plan[k]["lost"]]
-        if ks:
+        if ks and not why and any(week.new & set(plan[k]["tags"]) for k in ks):       # no night was lost: the new lists took the room of the old ones
+            stopped += [f"{k}: this week will end without {', '.join(plan[k]['tags'][f] for f in plan[k]['lost'])}: its week got new lists" for k in ks]
+        elif ks:
             what = "; ".join(f"{k} {', '.join(plan[k]['tags'][f] for f in plan[k]['lost'])}" for k in ks)
             findings.append(Finding(f"behind:{name}:{monday:%F}", True, f"this week will end without: {what}. Nights lost to: "
                                     + ("; ".join(why) or "nothing on record (longer runs, retakes)"),
@@ -1852,6 +1946,8 @@ def build(schedule, now, probes, before=None):
                                         "; ".join(f"the same with --part {t}" for t in todo[1:])))
     v, f = other_keys(schedule, now, rows)
     verdicts, findings = verdicts + v, findings + f + release_findings(now, probes, known["rows"])
+    if not any(f.id == "stayed" for f in findings):       # the job said itself why it could not move
+        findings += checkout_finding(schedule, now, probes)
 
     # the phones and the disk, as they are now
     for k in plan:
