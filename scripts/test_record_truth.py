@@ -204,6 +204,9 @@ class RecordTruth(unittest.TestCase):
         record["engineVersion"] = "main-5dcf06020"
         record["conditions"].update(engineBuild="litert_lm_advanced_main built for macos_arm64 at 5dcf06020", engineCommand="./litert_lm_advanced_main --backend=gpu")
         self.assertIsNone(truth.engine_log(truth.Run("r.json", record, log)))
+        record.update(engineVersion="main@b7c40ea81")
+        record["conditions"]["engineBuild"] = "main-b7c40ea81"       # one build, written in two ways (2026-10-20)
+        self.assertIsNone(truth.engine_log(truth.Run("r.json", record, log)))
         record["conditions"]["engineBuild"] = "v0.19.0-pregpu"
         self.assertIn("recorded as v0.19.0-pregpu", truth.engine_log(truth.Run("r.json", record, log)))
 
