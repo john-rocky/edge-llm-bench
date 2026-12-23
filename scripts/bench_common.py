@@ -93,6 +93,17 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
 ]
 
 
+# The CPU threads an engine takes where nothing gives it a number, by the engine's version. LiteRT-LM:
+# runtime/executor/llm_executor_settings.cc, LlmExecutorSettings::CreateDefault, read at each tag listed here.
+LITERT_CPU_THREADS = {"v0.21.0": 4}
+
+
+def ortgenai_threads(processors: int) -> int:
+    """ONNX Runtime GenAI's intra-op threads where the model folder's genai_config.json names none
+    (src/models/model.cpp of v0.17.0 and v0.17.1): half of the processors, at most 16."""
+    return min(max(1, processors // 2), 16)
+
+
 def tilde(path: str) -> str:
     """A path as a published record may carry it: this account's home directory as ~."""
     home = _os.path.expanduser("~") + _os.sep

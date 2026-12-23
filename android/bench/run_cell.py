@@ -132,6 +132,7 @@ import phone_settings  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
+import bench_common  # noqa: E402  (what an engine takes where nothing gives it a number of threads)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
@@ -1273,6 +1274,15 @@ def remove_ortgenai_folder(dev_dir, serial):
         print(f"could not remove {dev_dir}: {exc}", file=sys.stderr)
 
 
+def ortgenai_folder_threads(folder):
+    """The intra-op threads the folder's genai_config.json names, None when it names none."""
+    try:
+        with open(os.path.join(folder, "genai_config.json")) as fh:
+            return json.load(fh)["model"]["decoder"]["session_options"]["intra_op_num_threads"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def ortgenai_search(folder):
     """The folder's genai_config.json "search" block (the pick model_benchmark leaves to the
     folder), or {"unreadable": <why>}."""
@@ -2088,6 +2098,26 @@ def executorch_fields(console, et, budget, declared_context, cpu_threads=None):
     return fields
 
 
+def cpu_thread_conditions(runtime, commands, console, engine_version, processors, folder_threads, logged):
+    """conditions.threads (a number) and conditions.threadsChosenBy of a launch on the CPU: "bench" = its command gives the
+    number, "engine" = the engine took it by itself, "model" = the model's own folder names it. {} where nothing says the
+    number. commands: the launch's, or a llama-bench run's two; logged: the number an ExecuTorch runner printed."""
+    given = {int(n) for c in commands for n in re.findall(r"(?:^|\s)(?:-t|--num_cpu_threads|--cpu_threads)[ =](-?\d+)", c)}
+    if given - {-1}:    # -1 = ExecuTorch's own choice
+        return {"threads": given.pop(), "threadsChosenBy": "bench"} if len(given) == 1 and min(given) > 0 else {}
+    if runtime == "onnxruntime-genai" and folder_threads:
+        return {"threads": folder_threads, "threadsChosenBy": "model"}
+    count = None
+    if runtime.startswith("litert-lm"):     # the settings the engine prints, else what its version sets
+        said = re.search(r"executor_settings: backend: CPU.*?\bnumber_of_threads: (\d+)", console, re.S)
+        count = int(said[1]) if said else bench_common.LITERT_CPU_THREADS.get(engine_version)
+    elif runtime == "executorch":
+        count = logged
+    elif runtime == "onnxruntime-genai" and processors:
+        count = bench_common.ortgenai_threads(processors)
+    return {"threads": count, "threadsChosenBy": "engine"} if count else {}
+
+
 def dry_run(args, arm, engine_dir):
     """--dry-run: the launch this invocation would make, with no device call — one JSON line
     with the on-device command as run_once starts it (a llama-bench row: each run's two in
@@ -2817,7 +2847,7 @@ def main():
         # ensure_model pushes the staged .pte from its local path; capture_stem keys the
         # records on the cells' file=, as run_campaign does
         cell_file, args.file = args.file, et["pte"]
-    ort_model = None
+    ort_model = ort_threads = None
     if ort:
         tool = "model_benchmark" if native else "ortgenai_run"
         if not ortgenai_present(args.serial, tool):
@@ -2831,6 +2861,7 @@ def main():
                              + ortgenai_recipe.register_command(local, args.model_id, args.file, args.revision))
         model_dev, model_local = ortgenai_dev_dir(args.model_id, args.file), os.path.join(local, "model.onnx")
         ort_search = ortgenai_search(local) if native else None
+        ort_threads = ortgenai_folder_threads(local)
         push_ortgenai_folder(local, files, model_dev, args.serial)
         if os.environ.get("BENCH_ORTGENAI_KEEP_MODEL") != "1":
             # the folder leaves the phone when this invocation ends (run_campaign.py sets
@@ -3405,6 +3436,13 @@ def main():
                 fh.write(ort_text or "")
             rec["provenance"]["decodedText"] = ort_text_name
             rec["provenance"]["recipe"] = "models/ortgenai-recipes.json (scripts/ortgenai_recipe.py)"
+        if args.backend in (None, "", "cpu", "xnnpack"):
+            policies = cpu_reads(console)[0]
+            rec["conditions"].update(cpu_thread_conditions(
+                args.runtime,
+                [x["command"] for x in launches] if two_launch else [shown_cmd if engine_dir else shown_bare],
+                console, engine_version, len(set().union(*(p["cpus"] for p in policies.values()))), ort_threads,
+                rec["conditions"].get("cpuThreads")))
         if cool:
             rec["conditions"]["startTemperature"] = cool
         if os.environ.get("BENCH_ROUND_PLACE"):  # run_campaign's normal mode: which launch of which round this is

@@ -29,7 +29,7 @@ from types import SimpleNamespace
 
 import measured_files
 import model_bits
-from bench_common import atomic_write, plain_arm
+from bench_common import LITERT_CPU_THREADS, atomic_write, plain_arm
 
 ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
 OLD_FILES = os.path.join(measured_files.ROOT, "models", "files-of-old-records.json")
@@ -259,8 +259,13 @@ def fill(record, run=None, runs=None, sha256=None, sha_source=None):
         run, runs = conditions["trial"] + 1, None
     if run and "run" not in conditions:
         conditions.update({"run": run, "runs": runs} if runs else {"run": run})
-    if (count := threads(record)[0]):
+    count, said_by = threads(record)
+    if count == ENGINE_DEFAULT and family(record) == "litert-lm":    # the number this version of the engine sets itself
+        count = LITERT_CPU_THREADS.get(record.get("engineVersion"), count)
+    if count:
         conditions["threads"] = count
+        if isinstance(count, int) and said_by != "the record":
+            conditions["threadsChosenBy"] = "engine" if family(record) == "litert-lm" else "bench"
     if sha256 and record["model"].get("sha256") in (None, sha256):
         record["model"]["sha256"], provenance["modelShaSource"] = sha256, sha_source
     elif sha_source == "none" and not record["model"].get("sha256"):

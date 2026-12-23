@@ -1524,6 +1524,7 @@ def from_record(row):
     said = {int(m.group(1)) if m else ENGINE_DEFAULT for m in said if m or row.accel == "cpu"}
     threads = number(cond.get("threads") or cond.get("cpuThreads"))
     default = ENGINE_DEFAULT if row.accel == "cpu" and cond.get("threads") else None
+    row.engine_chose = cond.get("threadsChosenBy") == "engine"
     row.threads = row.threads or (int(threads) if threads else default if not said else said.pop() if len(said) == 1 else None)
     # the phone runner never gave LiteRT-LM a thread count, and until 2026-12-23 it left the command out of some records
     runner = (record.get("provenance") or {}).get("harness") == "android/bench/run_cell.py"
@@ -1745,6 +1746,8 @@ def status(field, t, o):
         return _bits_status(a, b)
     if field == "output_tokens" and a != b and near(a, b):
         return NEARLY  # of the prompt every token counts: LiteRT-LM fills 128 at a time
+    if field == "threads" and any(d == ENGINE_DEFAULT and getattr(r, "engine_chose", False) for d, r in ((a, o), (b, t))):
+        return SAME  # theirs gave no number, and ours is the number the engine took when given none
     if field in ("threads", "context") and a != b and {ENGINE_DEFAULT, FILE_DEFAULT} & {a, b}:
         return UNKNOWN
     return SAME if str(a).strip().lower() == str(b).strip().lower() else DIFFERS

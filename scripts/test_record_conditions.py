@@ -113,7 +113,7 @@ class New(Folders):
         with mock.patch.object(rc, "ask_hub", side_effect=AssertionError("the cache has it")):
             self.assertEqual(rc.main(["folder", str(folder)]), 0)
         a, b, lone, other = (json.loads((folder / f"{n}.json").read_text()) for n in cells)
-        self.assertEqual([r["conditions"] for r in (a, b)], [{"run": 1, "threads": 4}, {"run": 2, "threads": 4}])
+        self.assertEqual([r["conditions"] for r in (a, b)], [{"run": n, "threads": 4, "threadsChosenBy": "bench"} for n in (1, 2)])
         self.assertEqual((a["model"]["sha256"], a["provenance"]), (sha, {"runnerForm": 2, "modelShaSource": "commit"}))
         self.assertEqual(rc.missing(lone), ["which run of its process it is (conditions.run)"])   # its first run is not here
         self.assertEqual(other, cells["other"])
@@ -133,6 +133,42 @@ class New(Folders):
         self.assertEqual(rule, "max(1, min(8, ProcessInfo.processInfo.processorCount - 2))")
         self.assertEqual([rc.llama_threads(n) for n in (2, 6, 10, 16)], [1, 4, 8, 8])
         self.assertEqual(set(re.findall(r"\.cpu\(.*?\)", (runtimes / "MediaPipeRuntime.swift").read_text())), {".cpu()"})
+
+
+class Threads(unittest.TestCase):
+    """The number of CPU threads in a new record, and who chose it."""
+
+    def app(self, runtime, version, cores=None):
+        r = record(runtime)
+        r["engineVersion"] = version
+        if cores:
+            r["device"] = {**(r.get("device") or {}), "processorCount": cores}
+        conditions = rc.fill(r, run=1).get("conditions") or {}
+        return conditions.get("threads"), conditions.get("threadsChosenBy")
+
+    def test_the_apps_records(self):
+        self.assertEqual(self.app("litert-lm-cpu", "v0.21.0"), (4, "engine"))
+        self.assertEqual(self.app("litert-lm-cpu", "v0.99.0"), ("engine default", None))    # a version nobody has read
+        self.assertEqual(self.app("llama.cpp-cpu", "b13642", cores=6), (4, "bench"))
+        self.assertEqual(rc.threads(record("litert-lm-cpu")), ("engine default", "the program sets no number"))  # older: as before
+
+    def test_the_phone_runners_launches(self):
+        sys.path.insert(0, os.path.join(rc.measured_files.ROOT, "android", "bench"))
+        import run_cell
+        said = run_cell.cpu_thread_conditions
+        dump = "executor_settings: backend: CPU\nbackend_config:\nnumber_of_threads: 4\n"
+        for want, args in (
+                ((4, "engine"), ("litert-lm", ["x --backend=cpu"], dump, "v9", 8, None, None)),
+                ((4, "engine"), ("litert-lm", ["x --backend=cpu"], "", "v0.21.0", 8, None, None)),
+                (None, ("litert-lm", ["x --backend=cpu"], "", "v9", 8, None, None)),
+                ((6, "bench"), ("llama.cpp", ["./llama-cli -m f -t 6 -c 2048 --temp 0"], "", "b1", 8, None, None)),
+                (None, ("llama.cpp", ["./llama-bench -m f -t 4", "./llama-bench -m f -t 6"], "", "b1", 8, None, None)),
+                ((4, "engine"), ("executorch", ["sh -c 'exec ./llama_main --model_path=f'"], "", "v1", 8, None, 4)),
+                ((4, "engine"), ("onnxruntime-genai", ["ortgenai_run -i f"], "", "v", 8, None, None)),
+                ((16, "engine"), ("onnxruntime-genai", ["ortgenai_run -i f"], "", "v", 64, None, None)),
+                ((2, "model"), ("onnxruntime-genai", ["ortgenai_run -i f"], "", "v", 8, 2, None))):
+            got = said(*args)
+            self.assertEqual((got.get("threads"), got.get("threadsChosenBy")) if got else None, want, args)
 
 
 class Refused(unittest.TestCase):

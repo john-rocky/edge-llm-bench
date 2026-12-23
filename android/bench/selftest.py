@@ -910,7 +910,7 @@ CPU_LLAMA_KEYS = {
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
               "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
               "conditions.screen conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
-              "conditions.exitCode conditions.engineParts metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
+              "conditions.exitCode conditions.engineParts conditions.threads conditions.threadsChosenBy metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
               "metrics.coldRun metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
               "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
@@ -921,7 +921,7 @@ CPU_LLAMA_KEYS = {
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
              "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
-             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts "
+             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts conditions.threads conditions.threadsChosenBy "
              "conditions.roundIndex conditions.launchIndex conditions.launchID conditions.elapsedScope "
              "conditions.stateAndMemoryScope conditions.batteryLevelFinal conditions.thermalGateTimedOut "
              "conditions.thermalGateTimeoutNonNominal conditions.initialThermalNonNominal "
@@ -950,7 +950,7 @@ def check_llama_layout(got, n, form, payload=()):
     row without backend=. payload: what campaign A's launches say besides, their place in the round and the rest before them; an
     anchor says none."""
     layouts, keys = [key_layout(r) for _, r in got], CPU_LLAMA_KEYS[form]
-    at = keys.index("conditions.engineParts") + 1
+    at = keys.index("conditions.threadsChosenBy") + 1
     wanted = keys[:at] + list(payload) + keys[at:]
     ok(len(layouts) == n and all(k == wanted for k in layouts),
        f"{n} CPU llama.cpp {form} record(s): the key layout of 3d5655c (got {[k for k in layouts if k != wanted][:1]})")
@@ -2183,7 +2183,8 @@ def check_caps_and_ort():
     ok(len(ort_recs) == 3 and all(
         r["conditions"]["contextTokens"] == 2048 and r["conditions"]["sampler"] == "greedy"
         and r["conditions"]["telemetry"].startswith("off: ORT_DISABLE_TELEMETRY=1")
-        and r["conditions"]["chatMode"].startswith("single-turn") and r["conditions"]["threads"] == "engine default"
+        and r["conditions"]["chatMode"].startswith("single-turn") and r["conditions"]["threads"] == 4
+        and r["conditions"]["threadsChosenBy"] == "engine"
         and "AppendTokenSequences" in r["conditions"]["metricDefinitions"]
         and r["conditions"]["engineReport"].get("threads") == "default"
         and r["conditions"]["engineReport"].get("max_length") == 2048
