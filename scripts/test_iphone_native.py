@@ -99,6 +99,32 @@ class TaskBackend(unittest.TestCase):
 
 
 class AttachedNative(unittest.TestCase):
+    def test_a_good_benchmark_without_a_chat_record_is_imported(self):
+        """The short chat of a model fails (its engine is not created) while its native benchmark runs: the record takes
+        the phone and the engine from another model of the same arm, the model from the catalog. The lines are those of a
+        build that printed no runtime= yet: LiteRT-LM on the GPU, never the CPU arm."""
+        for arm, want in (("litert-lm", 2), ("litert-lm-cpu", 0)):
+            with tempfile.TemporaryDirectory() as temp:
+                campaign = Path(temp)
+                (campaign / "device-jsonl").mkdir()
+                (campaign / "device-jsonl" / "mate.json").write_text(json.dumps(dict(
+                    schemaVersion=1, runtime=arm, engineVersion="v0.18.0", model=dict(id="org/mate", quantization="Q8"),
+                    device=dict(modelIdentifier="iPhone18,1"), task="short-chat", timestamp="2026-10-20T09:39:43Z",
+                    metrics={}, conditions={})))
+                log = console_name(arm.removesuffix("-cpu"), "org/m", TASK)
+                (campaign / "native_launches.tsv").write_text("\t".join(
+                    ("2026-10-20T10:05:28Z", "2026-10-20T10:14:26Z", arm, "org/m", TASK, "2", "2", "0")) + "\n")
+                (campaign / log).write_text("YARDSTICK_BEGIN native_benchmark model=org/m prefill=1024 decode=256 "
+                    "context_tokens=2048 runs=2\n" + "".join(
+                    f"YARDSTICK_NATIVE_OK run={i} runs=2 cold={int(i == 1)} prefill_tokens=1024 prefill_tok_s={1000 + i} "
+                    f"decode_tokens=256 decode_tok_s={30 + i} context_tokens=2048\n" for i in (1, 2)))
+                with contextlib.redirect_stdout(io.StringIO()) as said:
+                    reconcile(campaign, catalog={"litert-lm": [dict(id="org/m", quantization="int4", primaryFile="m.litertlm")]})
+                made = [json.loads(p.read_text()) for p in sorted((campaign / "app-path-native").glob("*.json"))]
+                self.assertEqual([(r["runtime"], r["model"]["id"], r["model"]["quantization"], r["engineVersion"],
+                                   r["metrics"]["decodeTokensPerSecond"]) for r in made],
+                                 [(arm, "org/m", "int4", "v0.18.0", 30.0 + i) for i in (1, 2)][:want], said.getvalue())
+
     def test_replay_partial_records_for_each_arm(self):
         with tempfile.TemporaryDirectory() as temp:
             campaign = Path(temp)

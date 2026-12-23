@@ -9,7 +9,7 @@ import uuid
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from import_native_benchmark import ONE_ENGINE, parse, to_schema_v1
+from import_native_benchmark import ONE_ENGINE, family_of, parse, to_schema_v1
 
 INSTRUMENT = {
     "llama.cpp": "llama.cpp LlamaCppRuntime.nativeBenchmark",
@@ -114,7 +114,8 @@ def reconcile(campaign, last=False, catalog=None):
         by_run = defaultdict(list)
         for i, rec in enumerate(rows, offset + 1):
             f = rec["fields"]
-            if (f.get("runtime") == arm and rec["model"] == model
+            # a line without runtime= is LiteRT-LM's on the GPU (the builds before 2026-11, import_native_benchmark.py)
+            if (family_of(rec) == arm and rec["model"] == model
                     and task == f"native-benchmark-{rec['prefill_cfg']}x{rec['decode_cfg']}"
                     and f.get("runs") == str(runs) and f.get("run", "").isdigit()):
                 by_run[int(f["run"])].append((i, rec))
