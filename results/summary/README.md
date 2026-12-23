@@ -135,6 +135,13 @@ iPhone. `call to first text`: the program's clock from its call to the first tex
 and first pick`: ONNX Runtime's Mac records before that day, without the chat template, the tokenizer and the
 generator's creation. Empty: not said. One median holds one clock (`render_leaderboard.arm_row`).
 
+`cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with
+(`none`, or hexadecimal: `f0` = cores 4 to 7) and the number of threads in its command (`default` = the command names
+none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.
+`, picked 4-8`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.
+Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number
+of threads (`render_leaderboard.THREADS`).
+
 Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,
 MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =
 `memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +
