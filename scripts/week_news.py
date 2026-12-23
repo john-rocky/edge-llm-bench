@@ -534,14 +534,19 @@ def unread(lines, sheets, now):
 
 # ---------------------------------------------------------------- the sheet's question, and the program it starts
 
+OWN_SWITCH = ("ops", "autopilot", "switch.local.json")      # a checkout without a switch file of its own asks nobody (scripts/switches.py)
+
+
 def ask(now, probes, sheets, older=()):
     """For scripts/night_report.py: start the program and go on -> a function that gives (lines, findings), at most LINES together.
     `older`: when the dashboard job's own runs on rented phones began. Neither raises, and the function takes at most WAIT_S. `probes`: the check's own; a rehearsal names a folder in it, "cloud_bucket", or gets
-    nothing. A check that breaks in between leaves the program to end by itself."""
+    nothing; so does a checkout without its own switch file. A check that breaks in between leaves the program to end by itself."""
     def line(words):
         return [NOT_READ + words], []
     given = probes.given
     if given is not None and not given.get("cloud_bucket"):
+        return lambda: ([], [])
+    if given is None and not os.path.exists(os.path.join(ROOT, *OWN_SWITCH)):
         return lambda: ([], [])
     command = [sys.executable, os.path.abspath(__file__), "--json", "--now", f"{now:%Y-%m-%d %H:%M:%S}", "--sheets", sheets]
     command += ["--folder", given["cloud_bucket"]] if given is not None else []

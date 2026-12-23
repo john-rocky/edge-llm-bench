@@ -248,6 +248,9 @@ def main():
     ok(not seen and "ddp_weekly is not true (this checkout has no switch.local.json)" in out + read(w.at(
         "fresh", "logs", "dashboard-job", sorted([f for f in os.listdir(w.at("fresh", "logs", "dashboard-job")) if f.endswith("-auto.log")] or ["-"])[-1])),
        f"the nightly job starts no cloud session and its log says why (exit {code}; reached: {', '.join(seen) or 'nothing'})")
+    p = subprocess.run([sys.executable, os.path.join(mine, "scripts", "night_report.py"), "--print-only"], cwd=mine, env=w.env, capture_output=True, text=True)
+    seen = changed(before, w.outside())
+    ok(p.stdout.strip() and not seen, f"the morning check, which that job starts beside itself, asks no cloud either (exit {p.returncode}; reached: {', '.join(seen) or 'nothing'})")
     head = w.sh(mine, "git", "rev-parse", "HEAD")
     code, out, row = measured(w, mine, "")
     seen = changed(before, w.outside())

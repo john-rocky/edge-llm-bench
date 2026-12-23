@@ -610,11 +610,17 @@ class Program(Case):
 
     def sheet_gets(self, now, wait=0.0, **more):
         """(lines, findings, how long the sheet waited for them), when it wants them `wait` seconds after it asked."""
-        with mock.patch.dict(os.environ, self.env, clear=True):
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(week_news, "OWN_SWITCH", ("bench",)):     # a file every checkout has
             answer = week_news.ask(datetime.datetime.fromtimestamp(now), self.probes(**more), self.sheets)
         time.sleep(wait)
         begun = time.monotonic()
         return (*answer(), time.monotonic() - begun)
+
+    def test_a_checkout_without_a_switch_file_of_its_own_asks_nobody(self):
+        """A clone that somebody only tries has no week there, and gcloud is not theirs to be started."""
+        with mock.patch.object(week_news, "OWN_SWITCH", ("ops", "autopilot", "no-such.local.json")), mock.patch.object(week_news.subprocess, "Popen") as started:
+            self.assertEqual(week_news.ask(datetime.datetime.fromtimestamp(at(1)), self.probes(), self.sheets)(), ([], []))
+        started.assert_not_called()
 
     def test_the_sheet_gets_lines_and_findings(self):
         lines, findings, _ = self.sheet_gets(at(1))

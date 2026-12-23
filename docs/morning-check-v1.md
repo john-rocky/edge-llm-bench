@@ -163,7 +163,8 @@ A week is due as many days after the last one as its settings say (7). The daily
 and up to 12 hours more when the last two weeks did not begin at the same hour, because a week may begin half a day before
 its time. Until then the line says that it is due and by when a person is called.
 
-It asks with the key `gcloud` has on this computer, the one `android/ddp/run_ddp.py` uses, and only reads. No key, no network, no
+It asks with the key `gcloud` has on this computer, the one `android/ddp/run_ddp.py` uses, and only reads. The morning check asks in a
+checkout that has a switch file of its own (`ops/autopilot/switch.local.json`); in any other it says nothing of that week. No key, no network, no
 right or no week in the bucket is one line and no call. Three mornings in a row on which the week was not read are a call,
 because one that never begins would go unseen: once for each cause, with the command to type. The sheets of the days before are
 counted, and one good morning begins the count again. The check starts it first and goes on; when it comes to this part, it
