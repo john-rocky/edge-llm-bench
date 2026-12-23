@@ -1,0 +1,527 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798015571.071798    9704 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1798015571.074106    9704 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: NVIDIA
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1798015571.074756    9704 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798015571.074803    9704 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798015571.074843    9704 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798015571.075279    9704 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798015571.075308    9704 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798015571.075322    9704 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798015571.075333    9704 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798015571.075816   20756 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798015571.075888   20756 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798015571.075908   20756 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798015571.104419    9704 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=0000014735D63520, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerators/gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=0000014735D62DA0, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [external/litert/litert/runtime/model_buffer_writes.cc:75] Made 41 MiB of a copy-on-write model mapping read-only until written to
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [external/litert/ml_drift_delegate/delegate/delegate_webgpu.cc:369] Create WebGPU environment (use_low_power=0, enable_host_mapped_pointer=1)
+I0000 00:00:1798015572.256477    9704 environment.cc:559] Selected adapter: NVIDIA GeForce RTX 5080 Laptop GPU, arch=blackwell, vendor=nvidia, backend=Direct3D 12, adapterType=Discrete GPU
+INFO: [external/litert/ml_drift_delegate/delegate/delegate_webgpu.cc:390] Created a WebGPU environment.
+INFO: [external/litert/litert/core/environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [external/litert/litert/runtime/gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [external/litert\litert/runtime/gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [external/litert/litert/core/environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798015572.283010    9704 delegate_webgpu.cc:809] # of threads to upload weights = 8
+I0000 00:00:1798015572.283237    9704 delegate_webgpu.cc:817] # of threads to compile kernels = 4
+I0000 00:00:1798015572.715693    9704 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798015572.715755    9704 delegate_kernel.cc:1239] Initializing WebGPU-based API from serialized data.
+I0000 00:00:1798015572.751650    9704 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798015572.758107    9704 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798015572.758161    9704 delegate_kernel.cc:1239] Initializing WebGPU-based API from serialized data.
+I0000 00:00:1798015572.787647    9704 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798015572.794078    9704 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798015572.794141    9704 delegate_kernel.cc:1239] Initializing WebGPU-based API from serialized data.
+I0000 00:00:1798015572.806660    9704 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+WARNING: [external/litert/litert/runtime/accelerators/npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=0000014746018F00, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerators/gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=0000014746019440, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798015572.832341    9704 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798015572.832385    9704 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798015572.832396    9704 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798015572.832403    9704 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+I0000 00:00:1798015572.832764    9704 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798015572.833524    9704 litert_lm_lib.cc:1612] Running single-turn conversation
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [external/litert/litert/runtime/compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+I0000 00:00:1798015573.090652    9704 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798015573.090737    9704 llm_litert_compiled_model_executor.cc:2320] Sampler will handle decode input tensors.
+[thought] Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a[/thought]
+I0000 00:00:1798015573.405380    9704 litert_lm_lib.cc:261] Captured model output: Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a
+
+I0000 00:00:1798015573.405467    9704 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.06 ms
+    - Init Executor: 1756.96 ms
+    - Init LLM metadata: 0.05 ms
+    - Init Model assets: 0.20 ms
+    - Init Tokenizer: 288.85 ms
+    - Init Total: 1757.85 ms
+--------------------------------------------------
+  Time to first token: 0.07 s
+  Init to first token: 2.04 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 65.568ms duration.
+      Prefill Speed: 289.78 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 17.9615ms duration.
+      Prefill Speed: 111.35 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 487.2883ms duration.
+      Decode Speed: 262.68 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798015573.405616    9704 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798015573.406006    9704 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a[/thought]
+I0000 00:00:1798015573.706615    9704 litert_lm_lib.cc:261] Captured model output: Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a
+
+I0000 00:00:1798015573.706686    9704 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1756.96 ms
+    - Init LLM metadata: 0.05 ms
+    - Init Model assets: 0.20 ms
+    - Init Tokenizer: 288.85 ms
+    - Init Total: 1757.85 ms
+--------------------------------------------------
+  Time to first token: 0.02 s
+  Init to first token: 2.35 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 17.9833ms duration.
+      Prefill Speed: 1056.54 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 16.3372ms duration.
+      Prefill Speed: 122.42 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 265.5198ms duration.
+      Decode Speed: 482.07 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798015573.706816    9704 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798015573.707189    9704 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a[/thought]
+I0000 00:00:1798015574.009545    9704 litert_lm_lib.cc:261] Captured model output: Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a
+
+I0000 00:00:1798015574.009618    9704 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1756.96 ms
+    - Init LLM metadata: 0.05 ms
+    - Init Model assets: 0.20 ms
+    - Init Tokenizer: 288.85 ms
+    - Init Total: 1757.85 ms
+--------------------------------------------------
+  Time to first token: 0.02 s
+  Init to first token: 2.65 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 17.2955ms duration.
+      Prefill Speed: 1098.55 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 19.967ms duration.
+      Prefill Speed: 100.17 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 264.3141ms duration.
+      Decode Speed: 484.27 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798015574.009740    9704 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798015574.010142    9704 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a[/thought]
+I0000 00:00:1798015574.331224    9704 litert_lm_lib.cc:261] Captured model output: Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a
+
+I0000 00:00:1798015574.331345    9704 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1756.96 ms
+    - Init LLM metadata: 0.05 ms
+    - Init Model assets: 0.20 ms
+    - Init Tokenizer: 288.85 ms
+    - Init Total: 1757.85 ms
+--------------------------------------------------
+  Time to first token: 0.02 s
+  Init to first token: 2.96 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 20.072ms duration.
+      Prefill Speed: 946.59 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 16.3676ms duration.
+      Prefill Speed: 122.19 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 283.8851ms duration.
+      Decode Speed: 450.89 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798015574.331468    9704 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798015574.331859    9704 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a[/thought]
+I0000 00:00:1798015574.625592    9704 litert_lm_lib.cc:261] Captured model output: Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what that means. On-device AI refers to AI models that run directly on a user's device without needing to connect to a server. So, like using a camera in a car to take photos and then analyzing them for something like security. But wait, that's more of a specific use case.
+
+Wait, the user is asking for a general explanation. So, maybe I should explain it as "AI models that run directly on the user's device, not in the cloud." Then, maybe give examples. Like, in a
+
+I0000 00:00:1798015574.625680    9704 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1756.96 ms
+    - Init LLM metadata: 0.05 ms
+    - Init Model assets: 0.20 ms
+    - Init Tokenizer: 288.85 ms
+    - Init Total: 1757.85 ms
+--------------------------------------------------
+  Time to first token: 0.02 s
+  Init to first token: 3.28 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 16.6166ms duration.
+      Prefill Speed: 1143.43 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 16.3272ms duration.
+      Prefill Speed: 122.49 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 260.0481ms duration.
+      Decode Speed: 492.22 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798015574.625873    9704 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 5 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1756.96 ms
+    - Init LLM metadata: 0.05 ms
+    - Init Model assets: 0.20 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 288.85 ms
+    - Init Total: 1757.85 ms
+--------------------------------------------------
+  Time to first token: 0.02 s
+  Init to first token: 2.65 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 1056.54 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 122.19 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 482.07 tokens/sec.
+--------------------------------------------------
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=0000014735D63520, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=0000014735D62DA0, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=0000014746018F00, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=0000014746019440, name=CpuAccelerator

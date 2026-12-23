@@ -1,0 +1,136 @@
+{
+    "exitCode":  1,
+    "timedOut":  false,
+    "start":  "2026-12-23T17:49:23.8195739+09:00",
+    "elapsedSeconds":  4.681,
+    "peakWorkingSetBytes":  773746688,
+    "command":  "GGML_VK_VISIBLE_DEVICES=0 llama-server.exe -lv 4 -m C:\\Users\\USER\\models\\Qwen3-0.6B-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -ngl 99 -fa on -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host 127.0.0.1 --port 0",
+    "before":  {
+                   "quietGate":  "quiet",
+                   "processorTimePercent":  0,
+                   "idleTimePercent":  95,
+                   "cpuBusyPercent":  1.1,
+                   "topProcesses":  [
+                                        "System 0.31",
+                                        "svchost 0.06",
+                                        "vmmemWSL 0.05"
+                                    ],
+                   "gpu":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 54, 1095 MHz, 14001 MHz, 19.08 W, 0 %, 0 MiB"
+               },
+    "after":  {
+                  "cpuBusyPercent":  2.6,
+                  "topProcesses":  [
+                                       "MsMpEng 0.08",
+                                       "sshd 0.05"
+                                   ]
+              },
+    "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 55, 8677 MHz, 14001 MHz, 19.24 W, 0 %, 0 MiB",
+    "gpuSamples":  [
+
+                   ],
+    "gpuSampleSeconds":  0,
+    "gpuSampleWindows":  [
+
+                         ],
+    "engineStartSeconds":  0.071,
+    "gpuReadToStartSeconds":  2.008,
+    "engineQos":  {
+                      "mode":  "on",
+                      "state":  "high",
+                      "engineStartToSetSeconds":  0.419,
+                      "readBack":  {
+                                       "controlMask":  1,
+                                       "stateMask":  0
+                                   }
+                  },
+    "gpuPreference":  null,
+    "gpuPreferenceRemoved":  null,
+    "gpuPreferenceLeftover":  null,
+    "gpuCacheWrite":  null,
+    "gpuCachePurge":  [
+
+                      ],
+    "sshConnections":  {
+                           "accepted":  0,
+                           "atSeconds":  [
+
+                                         ]
+                       },
+    "hostCpu":  {
+                    "seconds":  4.683,
+                    "busyPercent":  {
+                                        "0,0":  18.6,
+                                        "0,1":  14.6,
+                                        "0,2":  63,
+                                        "0,3":  17.6,
+                                        "0,4":  1.9,
+                                        "0,5":  6.6,
+                                        "0,6":  0,
+                                        "0,7":  0,
+                                        "0,8":  0,
+                                        "0,9":  0.2,
+                                        "0,10":  2.6,
+                                        "0,11":  0,
+                                        "0,12":  3.9,
+                                        "0,13":  4.2,
+                                        "0,14":  1.6,
+                                        "0,15":  31.9,
+                                        "_Total":  6.7
+                                    },
+                    "performancePercent":  {
+                                               "0,0":  123.6,
+                                               "0,1":  119.9,
+                                               "0,2":  209.9,
+                                               "0,3":  156.6,
+                                               "0,4":  146.3,
+                                               "0,5":  127.3,
+                                               "0,6":  166.2,
+                                               "0,7":  169.4,
+                                               "0,8":  171.6,
+                                               "0,9":  167.8,
+                                               "0,10":  133.3,
+                                               "0,11":  167.9,
+                                               "0,12":  113.3,
+                                               "0,13":  113.2,
+                                               "0,14":  113.6,
+                                               "0,15":  112.9,
+                                               "_Total":  158
+                                           },
+                    "performanceLimitPercent":  {
+                                                    "0,0":  100,
+                                                    "0,1":  100,
+                                                    "0,2":  100,
+                                                    "0,3":  100,
+                                                    "0,4":  100,
+                                                    "0,5":  100,
+                                                    "0,6":  100,
+                                                    "0,7":  100,
+                                                    "0,8":  100,
+                                                    "0,9":  100,
+                                                    "0,10":  100,
+                                                    "0,11":  100,
+                                                    "0,12":  100,
+                                                    "0,13":  100,
+                                                    "0,14":  100,
+                                                    "0,15":  100,
+                                                    "_Total":  100
+                                                },
+                    "performanceLimitFlags":  {
+
+                                              },
+                    "limitReads":  2
+                },
+    "server":  {
+                   "passes":  5,
+                   "port":  55648,
+                   "why":  "ok",
+                   "readySeconds":  2.347,
+                   "passSeconds":  [
+                                       0.406984,
+                                       0.258867,
+                                       0.25802,
+                                       0.292616,
+                                       0.25732
+                                   ]
+               }
+}
