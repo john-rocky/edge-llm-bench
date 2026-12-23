@@ -58,6 +58,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import dashboard_job as job  # noqa: E402
 import dashboard_post  # noqa: E402
 import hold_eta  # noqa: E402
+from bench_common import left_out_here  # noqa: E402
 
 
 def optional(name):
@@ -1547,11 +1548,12 @@ def build(schedule, now, probes, before=None):
     empty = empty_cells(schedule, probes.page_cells(page))
     for k, got in hands.items():
         ran += [f"{k}, night of {day(d)}: {v}" + (f", {why}" if why else ", no hand on it") for d, (v, why) in got.items() if d == now.date()]
+    no_summary = left_out_here(os.path.join(ROOT, "results", "summary", "device-runs.csv"), root=ROOT)  # then "never" would be a guess
     counts = [("nights without a hand, this week", hand_words(schedule, hands, monday.date(), now.date() + datetime.timedelta(days=1))),
               ("nights without a hand, last week", hand_words(schedule, hands, last_week.date(), monday.date())),
               ("posts held by the session check in 7 days", f"{sum(bool(re.search(r'=(HOLD|FAIL)', p.get('check') or '')) for p in seven)} of {len(seven)}"),
               ("cells of the page without a number", empty),
-              ("days since the last admitted session", "; ".join(
+              ("days since the last admitted session", f"not known: {no_summary}" if no_summary else "; ".join(
                   f"{k} {(now - naive(week.sessions[k][0][0])).days}" if week.sessions[k] else f"{k} never"
                   for k, d in devices.items() if d.get("auto") is not False)),
               ("whole rehearsals passed", rehearsals())]

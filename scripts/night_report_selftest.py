@@ -1269,6 +1269,9 @@ def count_cases(nr):
     c = dict(f["counts"])
     ok("Empty cells of the page: 2, of them 1 on devices with nights" in f["first"] and c["whole rehearsals passed"] == "1, last 2026-03-01 04:00:00", "the page's empty cells and the rehearsals")
     ok(c["days since the last admitted session"] == "p1 0", "days since the last admitted session")
+    with mock.patch.object(nr, "left_out_here", lambda *a, **k: "this clone leaves out x: run `y` first"):
+        c = dict(w.facts(at(0))["counts"])
+    ok(c["days since the last admitted session"] == "not known: this clone leaves out x: run `y` first", "a clone without the summary does not say that no session ever was")
     book = mock.Mock(return_value=mock.Mock(classes=lambda: [mock.Mock(word=x) for x in ("weekly", "gap", "gap", "cannot", "needs")]))
     with mock.patch.object(nr, "gap_fill", mock.Mock(Book=book, WEEKLY="weekly", GAP="gap")):
         ok("Empty cells of the page: 5 on the phones, of them 3 can be measured" in w.facts(at(0))["first"], "with the night's filler in the checkout: its classes say how many can be measured")
