@@ -277,6 +277,13 @@ class SameState(unittest.TestCase):
         self.assertEqual([got(33), got(60)], [None, None])
         self.assertEqual(board.not_ranked("android", NATIVE, first, full(30)), [])
         self.assertEqual(board.not_ranked("android", NATIVE, first, full(33)), [f"not timed in the same state ({FIRST} / {FULL})"])
+        # that is for two rows of the older form: a rival whose launches name the pass that counts has no order beside a first pass
+        for values in (30, 70):
+            new = cell("android", "llama.cpp-gpu", [values] * 3, NATIVE, cold=False, counted_pass="2", launch_pass="2", **PURE)
+            for pair in ((first, new), (new, first)):
+                self.assertIsNone(board.order("android", NATIVE, *pair))
+                self.assertIn("not timed in the same state", " ".join(board.not_ranked("android", NATIVE, *pair)))
+            self.assertIsNotNone(board.order("android", NATIVE, cell("android", "litert-lm-gpu", [50] * 3, NATIVE, cold=False, counted_pass="2", launch_pass="2"), new))
         # two sittings: each side by the line of its own state, and later passes of this phone and task have none
         far = (first[0], dict(first[1], device="SM-S942Q")), (full(30)[0], dict(full(30)[1], device="SM-S942Q", campaign="another"))
         self.assertIsNone(board.order("android", NATIVE, *far))

@@ -520,11 +520,14 @@ def _start_unlike(plat, a, b, one_job=True):
 
 def _state_effect(plat, task, one, other, metric):
     """(least, most) times `one` might have been what it is, had it been timed in the state of `other`, by what is known of
-    such a change (FIRST_TO_FULL); (1, 1) in the same state, None = not known."""
+    such a change (FIRST_TO_FULL); (1, 1) in the same state, None = not known. The factor is for two numbers of the older form: where only
+    one of them comes from launches that name the pass which counts, the other one is due to be measured again, and not a guess."""
     (arm, a), (_, b) = one, other
     mine, theirs = headline_state(plat, task, a), headline_state(plat, task, b)
     if mine == theirs and mine:
         return 1, 1
+    if a["names_pass"] != b["names_pass"]:
+        return None
     known = FIRST_TO_FULL.get((plat, place(plat, arm)), {}) if arm.startswith("litert-lm") else {}
     if (mine, theirs) == (FIRST_PASS, FULL_PASS):
         return known.get(metric)
@@ -1710,6 +1713,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # a few percent too low
         "prompt_clock_early_n": sum(clock_early),
         "second_pass_due": second_pass_due,
+        "names_pass": any(r.get("counted_pass") or r.get("launch_pass") == "2-4" for r in sess),     # the form of 2026-12-23
         # {metric: %} by which a later pass was still faster than the counted ones; {} = steady, or no later pass was made
         "rising": rising,
         "mem": statistics.median(mem) if mem else None,

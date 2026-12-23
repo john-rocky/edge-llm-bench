@@ -671,7 +671,7 @@ between them.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
   that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
   the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of
-  it. Every other unlike state (a start-up run, a new engine for each pass, any first pass on a CPU or on Windows) leaves two
+  it. That is for two rows of the older form only: beside a row whose launches name the pass that counts, a first pass has no order. Every other unlike state (a start-up run, a new engine for each pass, any first pass on a CPU or on Windows) leaves two
   numbers without an order.
 - An order is of one of two kinds. `same bits`: the weights of both files have the same bits, and the order says that one
   runtime is faster. `with each runtime's own file`: the bits differ or are not known, one file is made for one context length
