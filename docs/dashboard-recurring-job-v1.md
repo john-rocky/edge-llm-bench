@@ -1486,12 +1486,15 @@ free before it starts when none of its copies is on the phone, since 15 GiB is
 ledger line with the figures.
 
 The footprint is the entry's `min_free_gb`, a measured value (the job logs what
-each part took), or the whole set's `storage_gb_full`. An entry without
-`min_free_gb` is counted from its files: each file once, and a file LiteRT-LM
-runs on the CPU once more, for the weight cache it writes beside it. That count
-is up to 20 % above what was measured for the halves of the weekly set. A value
-above the measured one keeps a part out that would fit, and one night of the
-week goes by.
+each part took), or the size of its files, whichever is smaller. The files
+count once each, and a file LiteRT-LM runs on the CPU once more, for the weight
+cache it writes beside it. That count is up to 20 % above what was measured for
+the halves of the weekly set, and at most 0.1 GB below. It takes over when the
+files or the engine got smaller and `min_free_gb` stayed: on 2026-12-23 the
+S26's half `a` had 18 GB in the schedule, 14.7 GB of files and caches, and
+11.0 GB measured. An entry without `min_free_gb` has the count of its files
+alone; when this host lacks one of the files, `min_free_gb` stands alone. The
+whole set has its `storage_gb_full`.
 
 A weight cache belongs to the parts that run its file on the CPU. For a part
 that runs the file on the GPU only, a cache another part left there does not
@@ -1518,6 +1521,14 @@ in the no-send window, those of every later part of the sitting. The evening
 step names only files of the phone's own weekly parts, so nothing else on
 the phone goes. Every deletion is a log line with its size, and each is
 made with the phone held.
+
+A part without room tonight often has it on a later evening, when the parts
+before it are done and their copies may go. One that would have no room even with
+the copies of every other weekly part gone waits for a person. The evening step
+then writes a DEVICE line into the ledger for each evening until the room is
+there: `<tag>: <GB> GB free, needs <GB> GB, evening <n>`, where the second number
+takes those copies as gone and `n` counts the evenings in a row. The night's own
+line repeats it beside the copies that are missing.
 
 Step 2 of the evening is what gets a phone from one week into the next: on a
 Monday nothing of the new week is done, and the last week's copies still fill

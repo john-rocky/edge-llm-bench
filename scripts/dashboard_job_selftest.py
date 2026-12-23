@@ -6739,6 +6739,45 @@ def room_cases(tmp, dj):
        f"evening: with nothing of the week done, the copies of the runs not expected tonight go, the last of the week's order "
        f"first; also for a run whose copies are all there and that lacks room for its caches "
        f"({ends['later'][:4]}; {ends['later, all there'][:4]})")
+    # a run that no evening has room for is said to a person, one that waits for its turn is not
+    said = {}
+    for what, free, on_it, done, plan in (("stuck", 9.0, (nb.a,), (nb.a,), [x, b]), ("its turn", 20.0, (), (), [x, b]),
+                                          ("fits", 16.5, (nb.a,), (nb.a,), [b]),
+                                          ("its own files", 9.0, (nb.a, nb.b), (nb.a,), [b])):
+        holding(free, *on_it)
+        nb.ledger.clear()
+        nb.evening(evening, plan=plan, **sessions(*done))
+        lines = [(r["device"], r["verdict"], r["reason"]) for r in nb.ledger]
+        with nb.on(night, **sessions(*done)):
+            short = dj.evening_short(dj.night_list("nb"))
+            state = dj.part_state(nb.schedule, "nb", nb.dev, argparse.Namespace(cells=None), {}, plan[-1],
+                                  phone=dj.PhoneNow(nb.dev))
+            gone = dj.night_list("nb", now=night + datetime.timedelta(days=1))
+        said[what] = (lines, short, state, gone)
+        if what == "stuck":     # the same evening asked twice, then the two after it, the last with the room there
+            nb.ledger.clear()
+            nb.evening(evening, plan=plan, dry=True, **sessions(*done))
+            rows, dry_rows = [], list(nb.ledger)
+            for days, more in ((0, 0), (1, 0), (2, 20)):
+                nb.phone.gb += more
+                nb.ledger.clear()
+                nb.evening(evening + datetime.timedelta(days=days), plan=plan, **sessions(*done))
+                rows.append([r["reason"] for r in nb.ledger])
+    lines, short, state, gone = said["stuck"]
+    form = r"b: ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)"
+    num = re.search(form, lines[0][2] if lines else "")
+    counts = [re.search(form, r[0])[3] if r else None for r in rows]
+    ok(len(lines) == 1 and lines[0][:2] == ("nb", "DEVICE") and num and num[1] == "9.0" and num[2] == "12.3"
+       and "by a person" in lines[0][2] and set(short) == {nb.b, nb.x} and gone == {}
+       and state.word == dj.HELD_BACK and "no-send window" in state.why and num[0][3:] in state.why
+       and [said[w][:2] for w in ("its turn", "fits")] == [([], {})] * 2 and "no room" not in said["its turn"][2].why,
+       f"evening: a run that has no room even with every other weekly copy gone gets a ledger line with the space there is "
+       f"and the space it needs, and the night says it beside the copies that are missing; a run that waits for its turn, or "
+       f"fits, gets none ({said})")
+    ok(counts == ["1", "2", None] and dry_rows == [],
+       f"evening: the line counts the evenings in a row without room, one evening once, a dry run none ({counts}; {dry_rows})")
+    own = re.search(form, said["its own files"][0][0][2] if said["its own files"][0] else "")
+    ok(own and own[2] == "10.4", f"evening: the copies of the run itself are not taken as gone ({said['its own files'][0]})")
     holding(16.5, nb.a)
     code, sent, _ = nb.evening(evening, plan=[b], android_drop=lambda *a: None, **sessions(nb.a))
     ok(code == dj.EXIT_OK and sent == [] and "would fall below the phone's floor" in nb.said.getvalue(),
@@ -6796,6 +6835,17 @@ def room_cases(tmp, dj):
     ok(abs(foot - 10.0) < 0.01 and abs(room - 10.0) < 0.01 and floors == [8.0, 0.0],
        f"room: a run with no measured footprint needs its files once, and once more a file LiteRT-LM runs on the CPU, for "
        f"its weight cache; a row left out on this phone needs nothing ({foot:.2f}; {room:.2f}; {floors})")
+    # a measured footprint that is larger than the files: the files count; a smaller one stands, and so does any when this
+    # host lacks a file
+    with nb.on(night):
+        takes = [dj.part_takes(nb.schedule, nb.dev, dj.Part(cells, gb, "foot", dj.EXTRA), dj.PhoneNow(nb.dev))[0]
+                 for gb in (18.0, 9.5)]
+        kept = nb.hub.pop(("m/b1", "b1.litertlm"))
+        takes.append(dj.part_takes(nb.schedule, nb.dev, dj.Part(cells, 18.0, "foot", dj.EXTRA), dj.PhoneNow(nb.dev))[0])
+        nb.hub[("m/b1", "b1.litertlm")] = kept
+    ok([round(t, 1) for t in takes] == [10.0, 9.5, 18.0],
+       f"room: a run is held against its measured footprint or the size of its files, whichever is smaller; with a file this "
+       f"host lacks against the measured one ({takes})")
     nb.hub.update(blobs)
 
     # --- a firing that starts when its night is over (the host slept): the next night's end is not its limit
@@ -7123,6 +7173,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     pinned = [
             ("pixel8a", 25.3, (), None, None), ("pixel8a", 41.9, (), None, None), ("s26", 86.2, (), None, None),
             ("pixel11pro", 232.6, (), None, None),
+            # less room than its measured footprints ask for, enough for its files (min_free_gb of part a: 18)
+            ("s26", 75.0, (), None, None),
             # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30, no room for part a: its hours go to the next one
             ("pixel8a", 21.5, ("a",), None, None), ("pixel8a", 21.8, ("a",), None, None),
             ("pixel8a", 25.3, (), red, None), ("s26", 86.2, (), red, None),
