@@ -606,6 +606,9 @@ jobs:
       - name: which runtimes have a newer release, and where it is looked for (made-up answers; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_release_watch.py
+      - name: which lines of the table of fastest forms have to be checked again (made-up releases and pages; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_check_again.py
       - name: how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
         if: ${{ !cancelled() }}
         run: python scripts/dashboard_job_forward_selftest.py

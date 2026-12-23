@@ -43,6 +43,8 @@ summary and `LEADERBOARD.md` as they are.
 1. `./bench release-watch` — confirms the drift (v0.15.0 pinned, v0.16.0 out). It follows every runtime of the text models' tables and
    lists, at the places where its next release appears (GitHub releases, PyPI, Maven); a new engine arm gets its line in `WATCHED`
    (`scripts/release_watch.py`). For Core AI it also names the commits on main that touch the export of our model files.
+   `python3 scripts/check_again.py` says which lines of `methodology/fastest-forms.tsv` a release, a file or a changed guide of a
+   maker puts back to "check again", and how many nobody has looked at for more than 7 days.
 2. Bump the pin where the arm is acquired:
    - iOS/Mac: `LITERTLM_TAG` in `ios/BenchmarkApp/scripts/bootstrap.sh`, then
      rebuild the app (`bootstrap.sh` + the xcodebuild command in `CLAUDE.md`)
