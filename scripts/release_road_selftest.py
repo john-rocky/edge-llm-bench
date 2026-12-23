@@ -871,6 +871,8 @@ def waiting_drop(w):
     # one that takes the lines out itself would leave another tree
     prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")}, form="json")
     assert "went out of the lists" in w.road("drop", NAME) and w.beside() == 0
+    # without --why the words are fixed
+    assert "\n\nThe reason (litert-lm): taken out with the drop command.\nLines: 3." in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
 @case()

@@ -1962,7 +1962,7 @@ def main(argv=None):
     sub.add_parser("status", help="one line per release")
     d = sub.add_parser("drop", help="take a release's lines beside the pin out, in one commit")
     d.add_argument("release")
-    d.add_argument("--why", default="taken out by hand", help="the reason, word for word in the commit message; "
+    d.add_argument("--why", default="taken out with the drop command", help="the reason, word for word in the commit message; "
                    "leave it out when the lines have to go at once (default: %(default)s)")
     d.add_argument("--platform", choices=AUTO_NAMES, help="only the lines of this one")
     d.add_argument("--dry-run", action="store_true")
