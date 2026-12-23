@@ -159,11 +159,11 @@ See the [full rules](methodology/fairness-rules.md) and [how records are kept](d
 
 ## Coverage
 
-[results/summary/coverage.md](results/summary/coverage.md) shows which engine is measured on which device, on which processors and with how many models. The table is made from the stored runs. `results/summary/device-runs.csv` has every one of them.
+[The table of devices](results/summary/README.md#which-runtime-is-measured-on-which-device) shows which engine is measured on which device, on which processors and with how many models. The table is made from the stored runs. `results/summary/device-runs.csv` has every one of them.
 
 ## Endurance
 
-`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs with LiteRT-LM only ([protocol](methodology/endurance.md), [devices with stored runs](results/summary/coverage.md#other-tasks)).
+`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs with LiteRT-LM only ([protocol](methodology/endurance.md), [devices with stored runs](results/summary/README.md#other-tasks)).
 
 ## Provenance
 

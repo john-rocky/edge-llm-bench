@@ -293,7 +293,7 @@ the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
 
 ## Status
 
-On which devices this arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+On which devices this arm is measured, and with how many models, stands in [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 Before the first sitting Gemma 4 E2B, exported with Apple's pipeline, ran one smoke on the Mac Studio M4 Max (not a
 measurement, not a sitting): the bundle loaded on `StaticShapeEngine`, the text task decoded the same text the
 earlier d30b086 export did (byte for byte), the GPU stayed idle during generation, the

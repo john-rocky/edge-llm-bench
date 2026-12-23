@@ -1231,11 +1231,11 @@ class ProtocolRegime(unittest.TestCase):
 
 
 class CoverageTable(unittest.TestCase):
-    """results/summary/coverage.md says what is measured from the rows of device-runs.csv alone."""
+    """The table in results/summary/README.md says what is measured from the rows of device-runs.csv alone."""
 
     def lines(self, *rows):
         import coverage_table
-        return [line.strip("| ").split(" | ") for line in coverage_table.page(rows).splitlines() if line.startswith("| ") and "---" not in line]
+        return [line.strip("| ").split(" | ") for line in coverage_table.section(rows).splitlines() if line.startswith("| ") and "---" not in line]
 
     @staticmethod
     def run_of(runtime, model="alpha", platform="android", device="SM-S942Q", **more):
@@ -1308,11 +1308,23 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 reader = csv.reader(fh)
                 self.assertEqual(next(reader), build_summary.DEVICE_FIELDS)
                 self.assertEqual(list(reader), [])
-            # the page of what is measured is part of this repository's own summary only
-            self.assertFalse(os.path.exists(os.path.join(empty_out, "coverage.md")))
-            with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", os.path.join(tmp, "own")):
+            # the table of what is measured is part of this repository's own summary only
+            def readme(folder):
+                with open(os.path.join(folder, "README.md"), encoding="utf-8") as fh:
+                    return fh.read()
+            head = "## Which runtime is measured on which device\n"
+            self.assertNotIn(head, readme(empty_out))
+            own = os.path.join(tmp, "own")
+            os.makedirs(own)
+            with open(os.path.join(own, "coverage.md"), "w") as fh:
+                fh.write("the file it was\n")
+            with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", own):
                 build_summary.main([])
-            self.assertTrue(os.path.isfile(os.path.join(tmp, "own", "coverage.md")))
+            self.assertEqual(sorted(os.listdir(own)), ["README.md", "device-runs.csv", "history.csv", "quality.csv"])
+            # the same text with the table in it: whoever reads the list of files or the notes by their lines finds them
+            files, table, notes = re.fullmatch(f"(.*?)({head}.*?)## What the files hold\n\n(.*)", readme(own), re.S).groups()
+            self.assertEqual(files + notes, readme(empty_out))
+            self.assertIn("| Device | Newest run |\n", table)
 
             # 2) Two-level --raw-dir (repeatable per parent) reads <raw-dir>/<campaign>/*.jsonl and
             #    app-path*/device-jsonl JSONs while ignoring deeper .jsonl files (e.g. DDP collections).

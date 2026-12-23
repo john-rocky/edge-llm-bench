@@ -1,6 +1,6 @@
-"""results/summary/coverage.md: which runtime is measured on which device, made from the rows of device-runs.csv.
+"""The table in results/summary/README.md: which runtime is measured on which device, made from the rows of device-runs.csv.
 
-scripts/build_summary.py writes it with the rest of results/summary, so it holds what the stored runs hold. Stdlib only, no network.
+scripts/build_summary.py writes it below its list of files, so it holds what the stored runs hold. Stdlib only, no network.
 """
 import collections
 import os
@@ -20,9 +20,9 @@ OTHER_TASKS = (("endurance-chat-", "A long chat", "methodology/endurance.md"),
                ("vl-", "A question about an image", "docs/vl-response-v1.md"),
                ("tts-rtf-", "Speech output", "docs/tts-rtf-v1.md"))
 
-HEAD = """# Which runtime is measured on which device
+HEAD = """## Which runtime is measured on which device
 
-`scripts/build_summary.py` makes this page from `device-runs.csv`; it overwrites an edit by hand. A cell says on which processors of the
+The table is made from `device-runs.csv`. A cell says on which processors of the
 device a runtime was measured and, for each of them, how many models have a stored run that counts
 ([which runs count](../../methodology/fairness-rules.md)): "GPU 24" = 24 models on the GPU. Several files of one model count once, and a
 phone of a device lab is in the same line as our own phone of that name. On a lab phone a run on the CPU counts even where the phone held
@@ -34,7 +34,7 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 """
 
 OTHER_HEAD = """
-## Other tasks
+### Other tasks
 
 Runs of these tasks are stored too. The page of a task says how it is measured.
 """
@@ -64,8 +64,8 @@ def _by_device(devices):
     return sorted(devices, key=lambda device: (device[0], _in_order(device[1])))
 
 
-def page(rows):
-    """The page, from the rows of device-runs.csv. A lab phone and an own phone of the same name are one device. A run counts here
+def section(rows):
+    """The section, from the rows of device-runs.csv. A lab phone and an own phone of the same name are one device. A run counts here
     where it counts on the week's page: a capped run of a lab phone does, a build without a release number does not where a release ran
     the same file in the same test. A build of one's own has a line of its own there, so it counts."""
     rows = list(rows)

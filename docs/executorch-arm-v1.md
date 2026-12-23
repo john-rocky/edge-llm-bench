@@ -383,7 +383,7 @@ The three models take about 4.2 GB of app storage (`.pte` 469 + 1,204 + 2,469 MB
 
 ## Status
 
-On which devices this arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+On which devices this arm is measured, and with how many models, stands in [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 The first sittings are `results/raw/2026-10-08-dashboard-executorch-v1-*`. The smokes before them (on
 the Mac, on the S26, and the Gemma 4 E2B run with `gemma4_e2e_runner`; `llama_main
 --method_name text_decoder` exits 1 on that export) are not measurements. The runners' output of those smokes is

@@ -133,7 +133,8 @@ PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
 SUMMARY_REL = "results/summary"
 # what scripts/build_summary.py writes there, at the end of every `./bench matrix` and in every post: never somebody's change
-BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "coverage.md", "device-runs.csv", "history.csv", "quality.csv"))
+BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "device-runs.csv", "history.csv", "quality.csv"))
+FORMER = (f"{SUMMARY_REL}/coverage.md",)     # built until 2026-12-24, now a part of README.md: a checkout from before may hold one
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
 IN_NOW, HELD_NOW = "in now, held before: ", "held back: "    # the ledger note of rows a post let in, and of those it held back
@@ -1744,7 +1745,7 @@ def bench_rebase(top, branch, sha, target, work):
         # after a held sitting the summary on disk is its own rebuild, and git moves no checkout over it: set aside, and back after
         saved = {}
         try:
-            for rel in sorted(paths_of(top, sha, "--", *BUILT) | paths_of(top, "--cached", sha, "--", *BUILT)):
+            for rel in sorted(paths_of(top, sha, "--", *BUILT, *FORMER) | paths_of(top, "--cached", sha, "--", *BUILT, *FORMER)):
                 path = os.path.join(top, rel)
                 saved[rel] = None
                 if os.path.isfile(path):
@@ -2117,7 +2118,7 @@ def left_by(top, note):
     """What differs from HEAD among the paths of the move in NOTE -> ({path: is it new in the target?}, the first path that is
     somebody's or None). The move's own is a file that is the target's version, or a beginning of it (git writes straight into the
     file, so a cut leaves it half written or empty), or that is gone (git takes the old one away first). Every other one is
-    somebody's: edited since, on disk or in the index; but not one of BUILT, which any run since has built again."""
+    somebody's: edited since, on disk or in the index; but not one of BUILT or FORMER, which any run since has built again."""
     rc, out = git(top, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", note["head"], note["target"])
     index_rc, index = git(top, "ls-files", "-s", "-z")
     if rc != 0 or index_rc != 0:
@@ -2137,7 +2138,7 @@ def left_by(top, note):
         if here == old and staged.get(path) == old:
             continue
         begun = lambda: new and new[0].startswith("100") and here[0].startswith("100") and begins(top, path, note["target"])     # noqa: E731
-        if path not in BUILT and (staged.get(path) not in (old, new) or not (here in (None, old, new) or begun())):
+        if path not in BUILT + FORMER and (staged.get(path) not in (old, new) or not (here in (None, old, new) or begun())):
             return found, path
         found[path] = old is None
     return found, None
@@ -2324,9 +2325,9 @@ def look_and_move(top, branch, head, target, span, dry, first, no, lock=None):
         log(f"would fast-forward {PUSH_BRANCH} {span} before the commit (origin/{PUSH_BRANCH} as last "
             f"fetched) [dry-run]")
         return None, None
-    # BUILT among the paths the fast-forward changes, other than HEAD has them on disk or in the index: the
+    # BUILT and FORMER among the paths the fast-forward changes, other than HEAD has them on disk or in the index: the
     # rebuild a sitting's `./bench matrix` left there (copy_summary replaces it after the commit)
-    rc, out = git(top, "diff", "--name-only", "-z", head, target, "--", *BUILT)
+    rc, out = git(top, "diff", "--name-only", "-z", head, target, "--", *BUILT, *FORMER)
     changed = [p for p in out.split("\0") if p] if rc == 0 else []
     saved = {}
     if changed:

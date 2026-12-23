@@ -6,9 +6,46 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19950 per-run device records (speed / memory / energy cells)
-- `coverage.md` — which runtime is measured on which device, made from `device-runs.csv`
+- `device-runs.csv` — 19790 per-run device records (speed / memory / energy cells)
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
+
+## Which runtime is measured on which device
+
+The table is made from `device-runs.csv`. A cell says on which processors of the
+device a runtime was measured and, for each of them, how many models have a stored run that counts
+([which runs count](../../methodology/fairness-rules.md)): "GPU 24" = 24 models on the GPU. Several files of one model count once, and a
+phone of a device lab is in the same line as our own phone of that name. On a lab phone a run on the CPU counts even where the phone held
+the limit of its clock more than 15 % below the maximum; the rules say when such a run of our own phones counts. A build without a
+release number, a nightly build for example, counts only where no release ran the same file in the same test. The runs are text tasks:
+a short chat, long inputs and the engines' own speed tests. "–": no such run is stored, which does not mean that the runtime cannot run
+there. A device without a line has no stored run that counts. "Newest run" is the day of the newest run that counts. The columns
+`model_id` and `model_file` of `device-runs.csv` name the models and their files.
+
+| Device | LiteRT-LM | llama.cpp | MLX (Swift package) | ExecuTorch | ONNX Runtime | Core AI | Newest run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Galaxy S25 Ultra | CPU 5, GPU 5 | – | – | – | – | – | 2026-10-28 |
+| Galaxy S26 | CPU 21, GPU 24, NPU 1 | CPU 8, GPU 12, NPU 5 | – | CPU 3 | CPU 3 | – | 2026-12-23 |
+| Pixel 8a | CPU 14, GPU 16 | CPU 9 | – | CPU 3 | CPU 2 | – | 2026-12-22 |
+| Pixel 9 | CPU 4, GPU 5 | – | – | – | – | – | 2026-10-23 |
+| Pixel 11 Pro | CPU 14, GPU 15 | CPU 7 | – | – | – | – | 2026-12-23 |
+| iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | 2026-10-16 |
+| iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | GPU 3, NPU 3 | 2026-12-10 |
+| iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-23 |
+| Mac Studio (M4 Max) | CPU 6, GPU 23, NPU 1 | GPU 13 | GPU 15 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-22 |
+| Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | 2026-12-23 |
+
+### Other tasks
+
+Runs of these tasks are stored too. The page of a task says how it is measured.
+
+| Task | Runtime | Devices |
+| --- | --- | --- |
+| [A long chat](../../methodology/endurance.md), `endurance-chat-*` | LiteRT-LM | Galaxy S26: GPU; Pixel 8a: GPU; iPhone 17 Pro: GPU; Mac Studio (M4 Max): GPU |
+| [Speech recognition](../../docs/asr-rtf-v1.md), `asr-rtf-*` | LiteRT-LM | Galaxy S26: CPU, GPU; iPhone 18 Pro: CPU, GPU; Mac Studio (M4 Max): CPU, GPU |
+| [A question about an image](../../docs/vl-response-v1.md), `vl-*` | LiteRT-LM | Galaxy S26: CPU, GPU; Mac Studio (M4 Max): CPU, GPU |
+| [Speech output](../../docs/tts-rtf-v1.md), `tts-rtf-*` | LiteRT | Galaxy S26: CPU; Mac Studio (M4 Max): CPU |
+
+## What the files hold
 
 Engine version is absent from pre-v1 rows (see the gap audit). Builds from
 2026-08-13 onward stamp `engineVersion`/`engineArtifact` into every device row

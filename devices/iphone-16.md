@@ -25,4 +25,4 @@ isolates the **gen-over-gen** step on the volume tier (A19 vs A18).
 
 ## Results
 
-What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). A device without a line there has no stored run that counts.
+What is measured on it: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device). A device without a line there has no stored run that counts.

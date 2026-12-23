@@ -108,7 +108,7 @@ this id keep their recorded values and are read with this note.
 | Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
 
 The first run of a cell is its gate: one that fails stays in the table as an `exclude=` row with the reason
-(`failed-runs-stay`). What is measured by now: [`results/summary/coverage.md`](../results/summary/coverage.md).
+(`failed-runs-stay`). What is measured by now: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 
 ## Bundle inventory (checked live on Hugging Face, 2026-09-05)
 
@@ -253,7 +253,7 @@ design.
 
 ## Status of each arm
 
-On which devices an arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+On which devices an arm is measured, and with how many models, stands in [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 The release each arm runs is in `android/engine-pins.json` (`android_pins`) for the phones with Android and in `environment.lock.json` for the
 Mac and the iPhones.
 
