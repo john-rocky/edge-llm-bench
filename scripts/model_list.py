@@ -796,7 +796,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
         rounds = weekly is None or m["weekly_round"] == weekly  # the table's own tasks; native_rows adds to them
         if not rounds and not native:
             if weekly:  # a followed file runs each round, the model in the weekly round or not
-                followed = follow_rows(m, platform)
+                followed = follow_rows(m, platform, devices=d["devices"])
                 lines += followed
                 if by_model is not None:
                     by_model[m["id"]] = followed
@@ -884,7 +884,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     if task in TASKS[platform]:
                         text_refs.add(ref_of(f))
         if weekly is not False:
-            lines += follow_rows(m, platform, text_refs)
+            lines += follow_rows(m, platform, text_refs, d["devices"])
         if by_model is not None:
             by_model[m["id"]] = lines[start:]
     return lines, used
@@ -895,22 +895,26 @@ def follow_id(ref: str) -> str:
     return re.sub(r"\.litertlm$", "", ref)
 
 
-def follow_rows(m: dict, platform: str, taken: frozenset = frozenset()) -> list[str]:
+def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices: dict | None = None) -> list[str]:
     """Rows of the LiteRT-LM files a model follows on this platform: each round, on the GPU, whatever their bits, so a
     rebuilt file is measured again on every engine version. No other runtime runs beside them: these are not same-bits
     rows. `taken`: refs a same-bits row of the table already runs, left out here so no cell is written twice. A model
-    of 3B parameters or more rests before each row (matrices/README.md, Conventions)."""
+    of 3B parameters or more rests before each row (matrices/README.md, Conventions). `devices`: the list's devices; an Android
+    row stays off each phone whose limit its file is above."""
     refs = [x["ref"] for x in m.get("follow", []) if platform in x["on"] and x["ref"] not in taken]
     if not refs:
         return []
     rest = ["cooldown=300"] if (m["params_b"] or 0) >= 3 else []
     lines = ["", f"# --- {m['name']}: followed LiteRT-LM files, GPU, every engine version ---"]
+    size = {x["ref"]: x.get("bytes", 0) for x in m["follow"]}
     for task in TASKS[platform]:
         for ref in refs:
             repo, file = ref.rsplit("/", 1)
             if platform == "android":
+                off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"])
                 lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
-                                       *rest, f"file={file}", "context-tokens=2048"]))
+                                       *rest, f"file={file}", "context-tokens=2048",
+                                       *([f"exclude-on={','.join(off)}:file-over-this-device-limit-models-tracked-models-json"] if off else [])]))
             else:
                 lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048"]))
     return lines

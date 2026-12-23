@@ -36,6 +36,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python scripts/validate_cells.py matrices/*.cells
+      - run: python scripts/test_phone_limits.py
       - name: regression matrices carry anchors
         if: ${{ !cancelled() }}
         run: python scripts/validate_cells.py --require-anchor matrices/release-regression-*.cells matrices/anchors.cells

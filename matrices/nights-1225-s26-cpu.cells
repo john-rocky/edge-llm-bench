@@ -15,4 +15,4 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 co
 
 # --- Gemma-4-E4B ---
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048
-android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=s26:file-over-this-device-limit-models-tracked-models-json

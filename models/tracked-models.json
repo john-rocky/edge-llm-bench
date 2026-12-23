@@ -26,14 +26,14 @@
   },
   "pixel8a": {
    "platform": "android",
-   "max_file_bytes": 2200000000,
-   "part_gb": 10,
-   "basis": "8 GB phone: 4B-class files swap, 1.7B at 8 bits runs"
+   "max_file_bytes": 2150790720,
+   "part_gb": 9.5,
+   "basis": "the largest file that ran through on this phone in the runs that load a model for the first time"
   },
   "pixel11pro": {
    "platform": "android",
-   "max_file_bytes": 4535463776,
-   "basis": "the Galaxy S26 limit; no file was tried above it"
+   "max_file_bytes": 2754166784,
+   "basis": "the largest file that ran through on this phone in the runs that load a model for the first time"
   },
   "iphone18pro": {
    "platform": "ios",
@@ -2411,6 +2411,7 @@
    "follow": [
     {
      "ref": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
+     "bytes": 1272053760,
      "on": [
       "mac",
       "android"
@@ -4926,6 +4927,7 @@
    "follow": [
     {
      "ref": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm",
+     "bytes": 1828622336,
      "on": [
       "mac",
       "android"
@@ -5814,6 +5816,7 @@
    "follow": [
     {
      "ref": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu.litertlm",
+     "bytes": 3239165952,
      "on": [
       "mac",
       "android"
@@ -6311,6 +6314,7 @@
    "follow": [
     {
      "ref": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm",
+     "bytes": 2559770624,
      "on": [
       "mac",
       "android"
@@ -6752,12 +6756,14 @@
    "follow": [
     {
      "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
+     "bytes": 1547124736,
      "on": [
       "android"
      ]
     },
     {
      "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
+     "bytes": 2563817472,
      "on": [
       "android"
      ]

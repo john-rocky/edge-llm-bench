@@ -82,7 +82,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
-from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import MAC_BESIDE_RUNTIMES, OVER_LIMIT, parse_exclude_on, parse_line  # noqa: E402
 import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
@@ -646,7 +646,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # the table of these forms ("" = none is known), what it is faster at, its mark on this page and the note
                     "faster_form": "", "faster_form_at": [], "faster_form_mark": "", "faster_form_note": "",
                 }
-                if why:
+                if why and not (sel and why == OVER_LIMIT):  # a file above the phone's limit: no new run, the last number stays
                     rec.update(status="excluded", reason=why)
                 elif sel:
                     a = cell_row(sel, include_cpu_capped=include_cpu_capped)

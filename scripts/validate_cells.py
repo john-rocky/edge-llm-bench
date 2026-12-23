@@ -24,6 +24,9 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
+MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
+SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
+OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
 PLATFORMS = {"ios", "mac", "android", "windows"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",
@@ -194,6 +197,61 @@ def load_schedule_devices(path=DEFAULT_SCHEDULE):
         return {}
     with open(path) as fh:
         return json.load(fh).get("devices", {})
+
+
+def phone_limits(path=MODELS_PATH):
+    """{device key: bytes}: the largest model file a phone loads (models/tracked-models.json devices.<key>.max_file_bytes)."""
+    with open(path, encoding="utf-8") as fh:
+        return {k: d["max_file_bytes"] for k, d in json.load(fh)["devices"].items() if d["platform"] == "android"}
+
+
+def file_bytes(mid, name, sizes):
+    """The size of a row's model file, a folder's files together, from {name on the phone: bytes}; None when it is not there."""
+    whole = f"{mid.replace('/', '_')}_{name}"
+    folder = f"{mid.replace('/', '_')}_{os.path.basename(name)}/"
+    if whole in sizes:
+        return sizes[whole]
+    inside = [n for k, n in sizes.items() if k.startswith((whole + "/", folder))]
+    alike = [n for k, n in sizes.items() if k.endswith("_" + os.path.basename(name))]
+    return sum(inside) or (max(alike) if alike else None)
+
+
+def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
+    """A row of a list the weekly job runs on a phone, whose model file is larger than that phone's limit: the phone can go down
+    with it. Such a row stays off that phone by exclude-on=. A file no list of the schedule names has no phone to check."""
+    if not os.path.exists(schedule_path):
+        return []
+    with open(schedule_path, encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    here = os.path.join("matrices", os.path.basename(path))
+    limits = phone_limits() if limits is None else limits
+    changed = (schedule.get("for_now") or {}).get("devices") or {}
+    phones = [k for k in limits if any(isinstance(e, dict) and e.get("cells") == here for d in (schedule["devices"].get(k) or {}, changed.get(k) or {})
+                                       for part in ("split", "extra_cells", "first") for e in d.get(part) or [])]
+    if not phones:
+        return []
+    if sizes is None:
+        with open(SIZES_PATH, encoding="utf-8") as fh:
+            sizes = json.load(fh)["sizes"]
+    errors = []
+    with open(path, encoding="utf-8") as fh:
+        for n, line in enumerate(fh, 1):
+            words = line.split("#", 1)[0].split()
+            opts = dict(w.partition("=")[::2] for w in words[4:])
+            if words[:1] != ["android"] or "file" not in opts or "exclude" in opts:
+                continue
+            size = file_bytes(words[2], opts["file"], sizes)
+            off = parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else {}
+            for k in phones:
+                if k in off:
+                    continue
+                if size is None:
+                    errors.append(f"{path}:{n}: no size of {opts['file']} in {os.path.relpath(SIZES_PATH, ROOT)}: add it")
+                    break
+                if size > limits[k]:
+                    errors.append(f"{path}:{n}: {opts['file']} has {size:,} bytes, above the largest file {k} loads ({limits[k]:,}, "
+                                  f"models/tracked-models.json): exclude-on={k}:{OVER_LIMIT}")
+    return errors
 
 
 def cell_key(plat, rt, mid, task, opts):
@@ -892,6 +950,7 @@ def main():
     failed = False
     for path in args.files:
         errors, warnings = validate_file(path, catalog, args.require_anchor, args.schedule)
+        errors += limit_errors(path, args.schedule)
         for w in warnings:
             print(f"WARN {w}")
         for e in errors:
