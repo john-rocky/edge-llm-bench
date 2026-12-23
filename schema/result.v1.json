@@ -53,7 +53,7 @@
         "restBeforeSecondPassSeconds": { "type": "number", "description": "with countedPass: the rest asked for between the two passes, the engine loaded (120 on CPU arms, 0 on GPU and NPU arms and on LiteRT-LM builds before 0.21)" },
         "restBeforePassSeconds": { "type": "number", "description": "with countedPass, on the second pass: the rest measured between the end of the first pass and the start of this one; more than 5 s off the one asked for = protocolFlags rest-between-passes-not-kept" },
         "loadSeconds": { "type": "number", "description": "with countedPass: the launch's load: LiteRT-LM's Init Total; for llama.cpp from the start of llama-server until it listens, its own warm-up run inside" },
-        "passStartedAt": { "type": "string", "description": "with countedPass: when this pass began, UTC, by the phone's clock" },
+        "passStartedAt": { "type": "string", "description": "with countedPass: when this pass began, UTC, by the clock of the computer that sent the launch (on a lab phone by the phone's own)" },
         "launchFirstEver": { "type": "boolean", "description": "with countedPass: this launch built the engine's caches, so none of its passes is a run of the cell. The Android records say it in metrics.firstEver of every pass too" },
         "startToFirstWordBasis": { "type": "string", "description": "what metrics.startToFirstWordMS saw" },
         "cpuMaxFreqPassMHz": { "type": "object", "description": "with countedPass: cpuMaxFreqMHz for the time of this pass alone, and \"mean\", the mean ceiling over it. cpu-cap-rule judges the record by it; absent = a log without the times of the reads, judged by the launch's" },

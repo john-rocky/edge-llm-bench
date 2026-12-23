@@ -9,6 +9,7 @@ The checks of llama_two_pass.sh need mksh and toybox, a phone's shell and tools:
 toybox's cat, grep, kill, nc, rm and sleep and mksh as sh. Without it they are skipped, and the run says so.
 """
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -385,6 +386,17 @@ class Records(unittest.TestCase):
             self.assertNotIn("cpu-capped", second["conditions"]["protocolFlags"])
             # both passes and the rest fit the launch's time limit
             self.assertEqual(ran.launch.call_args.args[3], 2 * 1800 + 120)
+
+    def test_a_pass_has_its_time_by_the_computers_clock(self):
+        """The phone's own clock may be months off: these consoles say 1970. On a lab phone, where nobody sent the launch, it is what there is."""
+        for runtime, console in (("llama.cpp", llama_console(answer(), answer())), ("litert-lm", litert_console())):
+            before = time.time()
+            first, second = [datetime.datetime.fromisoformat(r["conditions"]["passStartedAt"].replace("Z", "+00:00")).timestamp()
+                             for r in self.run_cell(console, runtime).rows]
+            self.assertTrue(before - 1 <= first <= time.time() + 60, (runtime, first - before))
+            self.assertTrue(120 <= second - first <= 200, (runtime, second - first))
+            passes, _ = cell.two_pass_launch(console, runtime, 2048, 128, 120)
+            self.assertEqual(passes[0]["conditions"]["passStartedAt"][:4], "1970")
 
     def test_a_trial_of_three_passes_keeps_the_second_as_the_counted_one(self):
         """BENCH_PASSES=3: every pass is a record, the rest comes before each, and no number reads the third."""

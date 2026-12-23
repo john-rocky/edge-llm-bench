@@ -2462,7 +2462,7 @@ def start_to_first_word(console, runtime):
     return {"startToFirstWordMS": round((first - start) * 1000, 1), "startToFirstWordBasis": basis}
 
 
-def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None, et=None):
+def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None, et=None, sent=None):
     """A text launch of two passes (counts_second_pass) -> (passes, checks): passes = {"metrics", "conditions", "reply",
     "capped", "flags"} of each, in order, count (PASSES) at least; checks = the launch's flags. context_tokens = the context the command asked
     for, None where it asked for none (the NPU). Read by main() and by android/ddp/record.py.
@@ -2471,6 +2471,8 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     on every later pass, restBeforePassSeconds (from the engine's own times), loadSeconds, passStartedAt and
     pass_cpu_conditions'. A pass that did not come keeps an empty place: its record says what is missing, and nothing is
     filled from the other. A pass after the counted one (a trial's) carries a flag that keeps it out of every number.
+    sent = the computer's time when it sent the launch: passStartedAt is then by its clock, as the record's timestamp is. A phone's own
+    can be months off (a Pixel 8a's: 271 days, seen 2026-12-23).
     et = parsers.executorch_inputs' of an executorch launch. "read" of a pass = what the reader of the bench's own programs
     gives beside that (own_pass_results), {} for the other engines."""
     count, read = count or PASSES, []
@@ -2490,6 +2492,8 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     written = [m["generatedTokenCount"] for m in metrics[:2] if m.get("generatedTokenCount") is not None]
     if written and max(written) - min(written) > 1:     # one more or less: some engines count the steps after the first token
         checks["protocolFlags"].append("reply-tokens-differ-between-passes")
+    began = cpu_timeline(console) if sent is not None else []       # the sampler's first line: the launch, by the phone's clock
+    ahead = began[0][0] - sent if began else 0
     passes = []
     for n in range(max(count, len(metrics))):
         start, end = times[n] if n < len(times) else (None, None)
@@ -2497,7 +2501,7 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
         if load is not None:
             one["loadSeconds"] = round(load, 3)
         if start is not None:
-            one["passStartedAt"] = (datetime.datetime.fromtimestamp(start, datetime.timezone.utc)
+            one["passStartedAt"] = (datetime.datetime.fromtimestamp(start - ahead, datetime.timezone.utc)
                                     .strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z")
         if n and start is not None and times[n - 1][1] is not None:
             one["restBeforePassSeconds"] = round(start - times[n - 1][1], 1)
@@ -3024,7 +3028,8 @@ def main():
         if paired or litert_chat:
             if two_pass:
                 passes, launch_checks = two_pass_launch(console, args.runtime, None if litert_npu else ctx_note,
-                                                        args.max_tokens or budget, rest, mask, et=et)
+                                                        args.max_tokens or budget, rest, mask, et=et,
+                                                        sent=launches[0]["started"])
                 iteration_metrics = [one["metrics"] for one in passes]
                 if et:
                     et_fields = executorch_pass_fields(passes, et, args.max_tokens or budget, args.context_tokens, cpu_threads)
