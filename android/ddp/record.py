@@ -805,7 +805,7 @@ def write_session(s, session, campaign_dir, out_dir):
                                  f"execution={ex.get('id')} result={meta['resultType']} "
                                  f"clean={sum(1 for _, c in results if c)}/{cell['runs']}\n")
     for name in sorted(set(by_name) - seen):
-        notes.append(f"session {session_id}: planned job {name} has no job report — no record")
+        notes.append(f"session {session_id}: planned job {name} has no execution in the session's report — no record")
         for cell in by_name[name].get("cells", [by_name[name]]):
             written += [(None, False)] * cell["runs"]
             with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:

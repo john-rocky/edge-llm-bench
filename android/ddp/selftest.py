@@ -1575,6 +1575,13 @@ def check_turns(tmp):
         written, notes = record.write_session(run_ddp.stored_plan(plan["sessions"][0]), session,
                                               os.path.join(root, "campaign"), rec_out)
         recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rec_out, "*.json")))]
+        twice = os.path.join(root, "twice")     # one row in two turns= jobs that start within one second
+        os.makedirs(twice)
+        for _ in (1, 2):
+            record.write_session(run_ddp.stored_plan(plan["sessions"][0]), session, os.path.join(root, "campaign"), twice)
+        texts = [t for f in glob.glob(os.path.join(twice, "*.json")) for t in [json.load(open(f))["provenance"].get("decodedText")] if t]
+        ok(texts and len(set(texts)) == len(texts),
+           f"two jobs of one row that start in one second keep a text each ({len(set(texts))} files for {len(texts)} records)")
         by_row = {x: [q for q in recs if q["conditions"]["ddp"]["turnsRow"] == x] for x in letters}
         ok([len(by_row[x]) for x in letters] == [3, 4, 3, 2, 2, 1, 1] and len(written) == sum(c["runs"] for c in job["cells"])
            and {q["conditions"]["ddp"]["turns"] for q in recs} == {"q35"},
@@ -3309,12 +3316,63 @@ def check_scrub(tmp):
        f"the CLI refuses a missing file (rc {r2.returncode}) and two files of one name (rc {r3.returncode})")
 
 
+def check_gaps(tmp):
+    print("--- 1f. a missing part is not a good end; rows and options that stopped a run or did nothing")
+    out = os.path.join(tmp, "gaps", "app-path-android")
+    os.makedirs(out)
+    plan = {"jobs": [{"displayName": "j1", "cells": [{"cellId": "row-a", "deviceId": "akita-35", "runs": 2}]}]}
+    for said, reports in (("no report", []), ("a report without an execution", [{"displayName": "j1", "executionReports": []}])):
+        written, notes = record.write_session(plan, {"name": "sessions/s1", "sessionReport": {"jobReports": reports}},
+                                              os.path.dirname(out), out)
+        ok(written == [(None, False)] * 2 and "row-a" in record.read(os.path.join(out, "FAILURES.txt"))
+           and any("no execution in the session's report" in n for n in notes),
+           f"a planned job with {said}: every run of its rows counts as failed and is listed ({written})")
+        os.remove(os.path.join(out, "FAILURES.txt")) if os.path.exists(os.path.join(out, "FAILURES.txt")) else None
+    cells = os.path.join(tmp, "gaps", "none.cells")
+    write(cells, "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=none.gguf runs=2\n")
+    with patch.object(run_ddp, "model_file", lambda *a, **k: {"local": cells, "bytes": 1, "sha256": "0" * 64}):
+        rc, printed = run_driver([cells, "--device", "akita-35", "--project", "p", "--bucket", "gs://b",
+                                  "--bin-dir", os.path.join(tmp, "gaps", "no-builds")], {"BENCH_RAW_ROOT": os.path.join(tmp, "gaps", "raw")})
+    ok(rc == 2 and not os.path.exists(os.path.join(tmp, "gaps", "raw")), f"no row can run from this host: exit 2, not 0 ({rc})")
+    work, ndk = os.path.join(tmp, "gaps", "work"), os.path.join(tmp, "gaps", "ndk")
+    os.makedirs(ndk)
+    r = subprocess.run(["bash", os.path.join(run_ddp.ROOT, "android", "scripts", "build_litert_lm_step.sh"), "--work", work,
+                        "--ndk", ndk, "--label", "x", "--ref", "0" * 40, "--use", "KleidiAI=" + "1" * 40,
+                        "--drop", "KleidiAI=" + "1" * 40], capture_output=True, text=True)
+    ok(r.returncode == 2 and "--drop takes" in r.stderr and not os.path.exists(work),
+       f"build_litert_lm_step.sh --drop KleidiAI, which it cannot do: refused (rc {r.returncode}: {r.stderr[-120:]!r})")
+
+    def refused(opts):
+        try:
+            run_ddp.turns.groups([{"opts": opts}])
+        except SystemExit as exc:
+            return str(exc)
+        return ""
+    ok(not refused({"turns": "a", "exclude": "too-large"}) and "needs file=" in refused({"turns": "a"}).replace("every row needs", "needs"),
+       "a turns= row that exclude= leaves out needs no file=; any other does")
+    for name in ("endurance-android", "asr-rtf-v1", "vl-response-v1"):
+        kept, skips = run_ddp.select_cells(os.path.join(run_ddp.ROOT, "matrices", f"{name}.cells"), "akita-35", None)
+        bare = [c["task"] for c in kept if not c["task"].startswith("native-benchmark-")
+                and not os.path.isfile(os.path.join(run_ddp.ROOT, "prompts", "text", f"{c['task']}.txt"))]
+        ok(not bare and any(why == "task-without-a-text-prompt-not-wired-on-ddp" for _, why, _ in skips),
+           f"{name}: a task without a text prompt is skipped with a reason, not planned ({bare[:2]})")
+
+
+    cells = os.path.join(tmp, "gaps", "own-prompt.cells")
+    write(cells, "android executorch org/M a-task-of-its-own file=m.pte runs=1\n")
+    _, skips = run_ddp.select_cells(cells, "akita-35", None, all_runtimes=True)
+    ok("task-without-a-text-prompt-not-wired-on-ddp" not in [why for _, why, _ in skips],
+       f"an executorch row pushes its own prompt: a task with no file under prompts/text is not skipped for that "
+       f"({[why for _, why, _ in skips]})")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
     check_pair(tmp)
     check_pair_two_launch(tmp)
     check_pair_builds(tmp)
     check_turns(tmp)
+    check_gaps(tmp)
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     if not os.path.isdir(os.path.join(bin_dir, TAG)):
         print(f"Pair checks: {_count[0] - len(_fails)}/{_count[0]} passed")
