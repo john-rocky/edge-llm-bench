@@ -8,6 +8,8 @@
     no-file           did not start: its model file is not on this host                   week     excused
     no-tool           did not start: the engine it starts is not on the phone             week     excused
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
+    battery-stop      left out: the phone's battery was too warm for a row with battery-max=,     no       excused, counted
+                      or no time was left for it (SESSION.json left_out)                             when recorded
     gate-deferred     ran; its gate re-run was not made: no room before release_by, or    week     excused, counted
                       the list was cut before it (then its runs are on record)                     when recorded
     no-number         has no number, and nothing says why                                 once     missing
@@ -27,10 +29,10 @@ same (its launch ended without a number, or its release was left out after a lau
 import collections
 import re
 
-NO_MODEL, NO_FILE, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
-    "no-model", "no-file", "no-tool", "release-left-out", "gate-deferred", "no-number", "few-runs")
+NO_MODEL, NO_FILE, NO_TOOL, LEFT_OUT, TOO_WARM, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
+    "no-model", "no-file", "no-tool", "release-left-out", "battery-stop", "gate-deferred", "no-number", "few-runs")
 WEEK, ONCE, NO = "week", "once", "no"
-AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, NO_TOOL: WEEK, LEFT_OUT: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
+AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, NO_TOOL: WEEK, LEFT_OUT: NO, TOO_WARM: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
 
 FILE_LINE = re.compile(r"^CELL_NO_FILE (\S+(?:\s+\S+){3}.*?) \| (.+)$")
@@ -129,6 +131,12 @@ def of(session, *why):
         got = (deferred + [entry(d.get("row"), d.get("cell"), NO_FILE if d.get("file") else NO_MODEL, d.get("file") or d.get("why"))
                            for d in old["rows_out"]]
                + [entry(r, r, NO_NUMBER, "no number") for r in old["rows_missing"]])
+    # rows with battery-max= that the phone was too warm for, or had no time for any more (dashboard_job.rows_left_out). One that was
+    # stopped between its runs has a record of those that were made (run_campaign.drop_row). Each stands for itself: "llama.cpp" is the
+    # name of the CPU row there, and of the GPU row too in the entries above.
+    warm = [{**entry(None, d.get("cell"), TOO_WARM, str(d.get("reason"))),
+             **({"recorded": True} if str(d.get("reason")).endswith("-runs-made") else {})}
+            for d in session.get("left_out") or [] if isinstance(d, dict)]
     rows, seen, named = [], set(), collections.Counter()
     for d in got:
         row, cell = (d.get("row"), d.get("cell")) if isinstance(d, dict) else (None, None)
@@ -140,7 +148,7 @@ def of(session, *why):
             named[str(cell)] -= 1
         elif not row and cell:
             rows.append(d)
-    return [d for d in rows if not why or d.get("why") in why]
+    return [d for d in rows + warm if not why or d.get("why") in why]
 
 
 def due(session, again=WEEK):
@@ -163,6 +171,7 @@ WORDS = {NO_MODEL: "{n} did not start",
          NO_FILE: "{n} did not start, the model file is not on this host",
          NO_TOOL: "{n} not run, the engine was not on the phone (a pinned row is left for a later sitting this week)",
          LEFT_OUT: "{n} of a newer release left out",
+         TOO_WARM: "{n} left out for the phone's battery or for want of time",
          DEFERRED: "the gate deferred {n} re-run{s} at release_by (quarantined, a pinned row is left for a later sitting this "
                    "week)"}
 OWN = (NO_TOOL, DEFERRED)       # the reason says all there is to say; the others have words of their own

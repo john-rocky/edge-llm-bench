@@ -1359,15 +1359,25 @@ def main():
     ok(rc == 1 and r["verdict"] == "HOLD" and "partial" in rules(r) and clean(r, {"partial"}),
        f"1 of 3 with records and one deferred: one more is missing, HOLD partial ({sorted(rules(r))})")
     warm = [{"cell": "llama.cpp m/x native-benchmark-3072x256", "reason": "battery-38.0C-over-36C-after-15-min"}]
-    for day, have, want in ((4, 1, "PASS"), (5, 0, "HOLD")):
+    stopped = [dict(warm[0], reason=warm[0]["reason"] + "-with-1-of-3-runs-made")]     # its record is one of the `have`
+    for day, have, warm, want in ((4, 1, warm, "PASS"), (5, 0, warm, "HOLD"), (6, 1, stopped, "HOLD"), (7, 2, stopped, "PASS")):
         da = anchor_dir(raw, f"2099-03-0{day}-dashboard-v1-m4max-anchor-mac")
         dp = payload_dir(raw, f"2099-03-0{day}-dashboard-v1-m4max-mac", os.path.basename(da), cells_expected=3,
                          cells_with_records=have, gate_deferred=dfr, left_out=warm)
         rc, res, out = run([da, dp], history=hist)
         r = res[os.path.basename(dp)]
         ok(r["verdict"] == want and ("partial" in rules(r)) == (want == "HOLD")
-           and any("1 left out, 1 gate re-runs deferred" in n and "battery-38.0C-over-36C" in n for n in r["notes"]) == (want == "PASS"),
-           f"{have} of 3 with records, one deferred, one left out for the battery: {want} ({sorted(rules(r))})")
+           and any("1 left out for the phone's battery" in n and "the gate deferred 1 re-run" in n and "battery-38.0C-over-36C" in n for n in r["notes"]) == (want == "PASS" and warm is not stopped),
+           f"{have} of 3 with records, one deferred, one left out for the battery{', stopped after a run' if warm is stopped else ''}: {want} ({sorted(rules(r))})")
+
+    # the battery stopped the GPU row after a run, and left out the CPU row: the first one's entry bears the runtime's name, as the second one does
+    gpu = {"row": "android llama.cpp m/x native-benchmark-3072x256 backend=gpu", "cell": warm[0]["cell"], "why": "few-runs", "said": "1 of 3", "again": "once", "recorded": True}
+    da = anchor_dir(raw, "2099-03-11-dashboard-v1-m4max-anchor-mac")
+    dp = payload_dir(raw, "2099-03-11-dashboard-v1-m4max-mac", os.path.basename(da), cells_expected=3, cells_with_records=2, not_run=[gpu],
+                     left_out=[dict(stopped[0], cell="llama.cpp-gpu m/x native-benchmark-3072x256"), {**stopped[0], "reason": "battery-38.0C-over-36C-after-15-min"}])
+    rc, res, out = run([da, dp], history=hist)
+    r = res[os.path.basename(dp)]
+    ok(r["verdict"] == "PASS", f"the GPU row was stopped after a run, the CPU row of the same name left out: nothing is missing ({sorted(rules(r))})")
 
     print("--- partial: a row whose model was not on the phone did not start: a note, any other missing cell a HOLD")
     gone = [{"cell": "core-ai core-ai/q short-chat", "why": "the model bundle q is not on the phone"}]
