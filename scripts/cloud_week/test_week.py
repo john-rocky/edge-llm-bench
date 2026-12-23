@@ -1081,6 +1081,15 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(self.lines("told.txt"), ["The weekly run did not start. Nothing was billed: the results folder lies on a disk that is not connected"])
         self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
 
+    def test_a_start_that_fails_and_cannot_be_told_is_told_later_that_day(self):
+        (self.fake.tools / "gcloud").write_text("#!/bin/sh\necho 'no account made-up-project' >&2; exit 1\n")
+        self.put("tell.sh", "#!/bin/sh\nexit 7\n")
+        self.assertRegex(self.week(code=2).splitlines()[-1], r"nothing was billed: .*; the command of the setting tell failed \(exit code 7\)$")
+        self.put("tell.sh", '#!/bin/sh\ncat "$1" >> told.txt\n')
+        for _ in range(2):
+            self.assertNotIn("setting tell failed", self.week(code=2))
+        self.assertEqual(len(self.lines("told.txt")), 1)
+
     def test_a_bucket_that_does_not_exist(self):
         self.settings(bucket="gs://made-up-bukket")
         self.assertRegex(self.week(code=2).splitlines()[-1],
@@ -2135,6 +2144,15 @@ class TellTest(unittest.TestCase):
         """The next start, so many seconds later -> (is all out, what the command got until now)"""
         with mock.patch.object(self.store, "now", lambda: time.time() + ahead):
             return week.tell_again(self.s, lambda line: None, self.store, ["0002"]), (self.folder / "told.txt").read_text()
+
+    def test_a_text_of_a_run_long_ago_still_goes_out(self):
+        """A start looks at the runs of two weeks; a text that never went out is found beside them."""
+        self.command("exit 7")
+        self.assertFalse(self.tell())
+        self.command('cat "$1" >> told.txt')
+        for _ in range(2):
+            self.assertTrue(week.tell_again(self.s, lambda line: None, self.store, []))
+        self.assertEqual((self.folder / "told.txt").read_text(), "news\n")
 
     def test_two_starts_at_a_time_send_it_once(self):
         self.command("exit 7")

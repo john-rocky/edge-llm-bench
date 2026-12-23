@@ -592,11 +592,24 @@ def tell(s, log, store, run, name, path):
     return not words
 
 
+def unsent(store):
+    """The runs with a text for the setting tell of which the last try does not say that it went out, however long ago that was:
+    known_runs() reaches back two weeks."""
+    last, sent = {}, set()
+    for path, _ in store.list("state/"):
+        if found := re.search(r"([^/]+)/tell/([^./]+)\.(\d+)\.(.+)$", path):
+            run, name, number, end = found.groups()
+            last[run, name] = max(int(number), last.get((run, name), 0))
+            if end == "sent.json":
+                sent.add((run, name, int(number)))
+    return {run for (run, name), number in last.items() if (run, name, number) not in sent and name != STUCK}
+
+
 def tell_again(s, log, store, runs):
-    """The texts of these runs that did not go out at an earlier start, once more -> False when one still does not. That a run is
+    """The texts of these runs, and of any older one, that did not go out at an earlier start, once more -> False when one still does not. That a run is
     not finished is not sent from here: it may be over by now, and the start that still finds it open says so (Week.stuck)."""
     good = True
-    for run in runs if s["tell"] else ():
+    for run in [*sorted(unsent(store) - set(runs)), *runs] if s["tell"] else ():
         for name, (n, again) in tries(store, run).items():
             if again and name != STUCK:
                 path = os.path.join(s["results"], "log", f"{run}-again-{name}.txt")
@@ -1016,7 +1029,9 @@ def main(argv=None):
                     if not os.path.exists(f"{path}.txt"):
                         with open(f"{path}.txt", "w") as fh:
                             fh.write(f"The weekly run did not start. {words[0].upper()}{words[1:]}\n")
-                        call(s, "tell", f"{path}.txt", f"{path}-told.txt")
+                        if why := call(s, "tell", f"{path}.txt", f"{path}-told.txt"):
+                            os.remove(f"{path}.txt")       # not said: the next start that fails says it, today too
+                            words += f"; the command of the setting tell failed ({why})"
                     break
                 except OSError:     # nothing can be written there: the text goes out from the home folder
                     continue

@@ -211,7 +211,7 @@ class WeekTest(unittest.TestCase):
         return {"models": models}, known
 
     def go(self, run="0001", **settings):
-        ctx = SimpleNamespace(older={}, less=[], settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
+        ctx = SimpleNamespace(older={}, less=[], own_list=False, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
                               date="2026-12-23", device="this-mac", results=self.top / "results", log=self.log.append,
                               dry_run=False)
         self.ctx = ctx
@@ -825,6 +825,35 @@ class CommandTest(WeekTest):
             code = self.week.main(["--settings", str(self.file), *arguments])
         self.printed = said.getvalue()
         return code, said.getvalue().splitlines()[-1] if said.getvalue() else ""
+
+    def told(self):
+        path = self.top / "told"
+        return path.read_text().splitlines() if path.exists() else []
+
+    def test_a_model_that_the_week_cannot_hold_is_named(self):
+        """Of a list of one's own every model was asked for: the last line, the exit code and one line of the text say which is left out.
+        Of the bench's list a Mac takes what its settings hold, and only the words say it."""
+        self.size("LFM3-1.7B-Q8_0.gguf", 5)
+        said = "this-mac: LFM3-1.7B is left out: 7 GB of files do not fit into what is left of the 6 GB of a week (disk_gb)"
+        self.write(tell=self.tell, **{"this-mac": {"disk_gb": 6}})
+        code, line = self.command()
+        self.assertEqual(code, 1, line)
+        self.assertIn(f"run 0001: a part is missing: {said}", line)
+        self.assertEqual([one for one in self.told() if "LFM3" in one], [f"{said}."])
+        self.write(tell=self.tell, new_models=False, **{"this-mac": {"disk_gb": 6}})
+        with patch.object(self.week.release, "ours", lambda path: True):
+            code, line = self.a_week_later()
+        self.assertEqual(code, 0, line)
+        self.assertIn(f"run 0002: less than was asked: {said}", line)
+
+    def test_a_row_that_other_programs_disturb_is_named(self):
+        self.write(tell=self.tell)
+        self.during = [(None, None, None)] + [(3.0, None, None)] * 3
+        code, line = self.command()
+        self.assertEqual(code, 1, line)
+        self.assertRegex(line, r"run 0001: a part is missing: this-mac: no number for 1 row of [^,]+, disturbed by other programs 3 times \(other programs used")
+        self.assertEqual(len(self.told()), 1, self.told())
+        self.assertIn("is not complete on this-mac: no number for 1 row of ", self.told()[0])
 
     def test_a_week_once(self):
         code, line = self.command()

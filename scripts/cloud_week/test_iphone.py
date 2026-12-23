@@ -240,6 +240,17 @@ class IphoneTest(unittest.TestCase):
                 self.assertIn(iphone.TWICE, (self.folder / "cloud-week-results/page/digest.txt").read_text())
         self.assertEqual(self.phone_logs(), 0, "the records say it")
 
+    def test_runs_kept_from_a_warm_phone_are_said(self):
+        """They count, for a lab phone is not paid for a second time; the last line and the command of the setting tell name them."""
+        self.fake.warm = ("mlx-swift",)
+        (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
+        self.settings(tell="sh tell.sh")
+        said = (f"{PHONE}: 2 rows count although the check for heat and spread did not pass them: mlx-swift {QWEN['mlx-swift']} short-chat, "
+                f"mlx-swift {QWEN['mlx-swift']} native-benchmark-1024x256.")
+        self.assertIn(f"run 0001: less than was asked: {said[:-1]}; ", self.week().splitlines()[-1])
+        self.assertEqual(self.results()[0]["less"], [said])
+        self.assertEqual((self.folder / "told.txt").read_text().splitlines().count(said), 1)
+
     def test_one_runtime_ends_early_and_the_others_count(self):
         self.fake.crash = {"litert-lm": "memory"}
         text = self.week(code=1)

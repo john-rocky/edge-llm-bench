@@ -676,8 +676,8 @@ def pace(earlier):
 
 def cut(items, chosen, speed):
     """Leave out what the disk and the time of the settings do not hold. The list is in the order of value: each model
-    takes its part before the ones below it."""
-    room, minutes = chosen["disk_gb"] * 1e9, chosen["hours"] * 60
+    takes its part before the ones below it. -> [(name, reason)] of those left out."""
+    room, minutes, over = chosen["disk_gb"] * 1e9, chosen["hours"] * 60, []
     for item in items:
         size, needs = sum(f["bytes"] for f in item.files), item.minutes() * speed
         if not item.files:
@@ -691,6 +691,8 @@ def cut(items, chosen, speed):
             continue
         item.out.update({f["runtime"]: reason for f in item.files})
         item.files, item.later = [], True
+        over.append((item.name, reason))
+    return over
 
 
 def list_for(ctx):
@@ -700,7 +702,9 @@ def list_for(ctx):
     for item in items:
         item.fit(compare.memory_bytes(), chosen["memory_share"])
     # from the weeks before this one, so that a run of several nights keeps its list
-    cut(items, chosen, pace([one for one in sessions(Path(ctx.results) / "raw", None) if one[1]["run"] != ctx.run]))
+    if over := cut(items, chosen, pace([one for one in sessions(Path(ctx.results) / "raw", None) if one[1]["run"] != ctx.run])):
+        # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold
+        ctx.less.append([not ctx.own_list, f"this-mac: {'; '.join(f'{name} is {reason}' for name, reason in over)}."])
     return chosen, path, anchor, items, catalog
 
 
@@ -773,6 +777,17 @@ def told(jobs, *more):
                      + [text for text in dict.fromkeys(more) if text])
 
 
+def shaken(jobs):
+    """One sentence for each model of which other programs disturbed a row TRIES times: that row has no number."""
+    out = []
+    for job in jobs:
+        reasons = [line["reason"] for line in job["launches"] if line["state"] == "disturbed"] if job["state"] == "complete" else []
+        if reasons:
+            out.append(f"no number for {count(len(reasons), 'row', 'rows')[0]} of {job['name']}, disturbed by other programs {TRIES} times "
+                       f"({'; '.join(dict.fromkeys(reasons))})")
+    return out
+
+
 def whole_run(before):
     """The answer of a run that no other night goes on with, from all its nights: every folder, and "complete" only when
     each model has its numbers or does not belong on this Mac."""
@@ -785,8 +800,11 @@ def whole_run(before):
                 job = {**job, "state": "failed", "reason": session["problem"]}
             last[job["base"]] = {**job, "state": "failed"} if job["state"] == "left" else job
     states = {job["state"] for job in last.values()}
-    state = "complete" if "failed" not in states else "partial" if "complete" in states else "failed"
-    return {**answer(state, told(last.values()), [folder for folder, _ in before], more=False), "lost": without(last.values())}
+    disturbed = shaken(last.values())
+    state = "partial" if disturbed else "complete"
+    if "failed" in states:
+        state = "partial" if "complete" in states else "failed"
+    return {**answer(state, told(last.values()), [folder for folder, _ in before], more=False), "lost": [*without(last.values()), *disturbed]}
 
 
 def run(ctx, planned=None, *, mac=None):
