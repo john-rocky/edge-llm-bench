@@ -505,11 +505,14 @@ def busy_words(load, busy, programs, cores, first):
     """What keeps the machine from being quiet, now, and what quiet is."""
     most = cores * OTHERS_PERCENT / 100
     # compare.log, beside the records, keeps what is printed here: the names are those a record may hold
-    names = ", ".join(f"{name} {used:.1f}" for name, used in program_names.mask([p for p in programs if p[1] >= 0.1]))
+    said = program_names.mask([p for p in programs if p[1] >= 0.1])
+    names = ", ".join(f"{name} {used:.1f}" for name, used in said)
+    hidden = any(name == program_names.OTHER for name, _ in said)
+    where = f" Which programs they are: {program_names.LOCAL_LOG} in the run's folder." if hidden else ""
     quiet = f"a load of {cores * LOAD_PER_CORE:g} and {most:.1f} busy threads" if first else f"{most:.1f} busy threads"
     now = (f"{busy:.1f} of its {os.cpu_count()} processor threads are busy" + (f" ({names})" if names else "") if busy > most else
            "it is still falling, and no program uses much of the processor now")
-    return (f"its load is {load[0]:.1f}, " if first else "") + now, f"Quiet is {quiet} at most."
+    return (f"its load is {load[0]:.1f}, " if first else "") + now, f"Quiet is {quiet} at most.{where}"
 
 
 def beside_words(busy, programs):
