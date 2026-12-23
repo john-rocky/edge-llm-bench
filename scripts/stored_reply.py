@@ -6,7 +6,9 @@ A run gives no number, only the reason, when its reply
   NO_PROMPT   answers an empty message, because the prompt never reached the model (no_prompt);
   BROKEN      is empty, or broken characters only (broken, fragment);
   UNCHECKED   failed a check by its beginning alone, and the record keeps no more: nobody can say whether it is any good
-              (verdict).
+              (verdict);
+  UNFIT       is whole words that do not fit the recording or the image. No line of code here can tell: such runs stand in a
+              list (found_by_reading).
 
 Its number stands with the reason beside it, and no order is read from it, when its reply
 
@@ -56,6 +58,7 @@ SAMPLE, KEPT = 200, 4000        # the characters outputSample keeps: most runner
 TASKS = ("short-chat", "long-context-")     # the tasks whose reply is one text to one question
 OTHER_TASKS = ("vl-", "asr-rtf-")       # an answer about an image, a transcript of speech: only an empty or broken one is looked for
 PROMPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts", "text")
+READ_RUNS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "failures-found-by-reading.tsv")
 STOPPED, OVER, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-over-{}-of-{}", "reply-not-kept-whole"   # the run counts
 NEW_AT_THE_END = 0.12
 SAID_AGAIN, PASSAGE = 0.25, 20      # the share of a reply's words, and the fewest words. On the stored replies of 2026-12-23: 0.39 in the one it is for, 0.13 in the next
@@ -126,6 +129,14 @@ def latin(reply):
 
 
 READ_BY_HAND = {"I'm an AI language model, and I'm here to help you. How can I assist you today?": NO_ANSWER}
+
+
+@functools.lru_cache(maxsize=None)
+def found_by_reading():
+    """{record id: flag} of the failed runs in results/failures-found-by-reading.tsv, which also says what is wrong with each and where
+    results/raw/ shows it."""
+    lines = (read_text(READ_RUNS) or "").splitlines()
+    return {record: flag for record, _, flag, _, _ in (line.split("\t") for line in lines if line.strip() and not line.startswith("#"))}
 
 
 def language(reply):
@@ -281,7 +292,10 @@ def flags(path, rec, read=read_text):
     """The run flags a text task's record gets from its reply (the module's list), one reason at most, and its
     language. What is left of a cut reply can still show that it repeats itself, is broken or refuses, never that it does not.
     One that refuses and went on to its token budget may have answered after that: whole replies of that kind do (2026-12-23).
-    A record of OTHER_TASKS gets BROKEN or nothing."""
+    A record of OTHER_TASKS gets BROKEN or nothing. A run of any task that stands in the list of found_by_reading() gets its flag from
+    there and no other."""
+    if rec.get("id") in found_by_reading():
+        return [found_by_reading()[rec["id"]]]
     task = str(rec.get("task") or "")
     if not task.startswith(TASKS + OTHER_TASKS):
         return []

@@ -14,6 +14,7 @@ import unittest.mock
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bench_common import left_out_records  # noqa: E402
 import build_summary  # noqa: E402
 import run_flags  # noqa: E402
 import session_check  # noqa: E402
@@ -672,6 +673,40 @@ class MadeUpTables(unittest.TestCase):
     def test_a_greeting_a_person_read(self):
         a = arm_row(self.cell("I'm an AI language model, and I'm here to help you. How can I assist you today?", 1355, False, None))
         self.assertEqual((round(a["warm"], 2), a["warm_told"]), (40.1, "the reply does not answer the question"))
+
+
+class FoundByReading(unittest.TestCase):
+    """results/failures-found-by-reading.tsv: the failed runs that no check here marks."""
+
+    def setUp(self):
+        with open(stored_reply.READ_RUNS, encoding="utf-8") as fh:
+            self.lines = [line.rstrip("\n").split("\t") for line in fh if not line.startswith("#")]
+
+    def test_every_line_takes_one_run_out_of_every_number(self):
+        self.assertEqual({len(line) for line in self.lines}, {5})
+        self.assertEqual(stored_reply.found_by_reading(), {line[0]: line[2] for line in self.lines})
+        self.assertEqual(len({line[0] for line in self.lines}), len(self.lines))
+        for flag in {line[2] for line in self.lines}:
+            self.assertEqual((run_flags.lookup(flag), flag in run_flags.SAID), ((run_flags.ENDS, run_flags.TEXT), True), flag)
+
+    def test_what_the_summary_says_of_a_run_on_the_list(self):
+        name, flag = self.lines[0][0], self.lines[0][2]
+        listed = record(id=name, task="asr-rtf-librispeech-82s", outputSample="has grieved dose with her Sir Frederick Clayton.")
+        for rec, want in ((listed, (f"FAIL:{flag}", flag)), ({**listed, "id": "another-run"}, ("PASS", "")),
+                          ({**listed, "task": "short-chat", "decodedText": GOOD}, (f"FAIL:{flag}", flag))):
+            row = build_summary.device_row("/none/r.json", rec, {}, campaign="c")
+            self.assertEqual((row["text_check"], row["run_flags"]), want)
+
+    @unittest.skipIf(left_out_records(build_summary.ROOT), "this clone has no stored records")
+    def test_the_records_and_the_notes_are_there(self):
+        for name, source, _, _, shown in self.lines:
+            with self.subTest(name):
+                path = os.path.join(build_summary.ROOT, source)
+                rec = build_summary.keyed_jsonl(path)[name]
+                self.assertTrue(os.path.isfile(os.path.join(build_summary.ROOT, shown.partition(", ")[0])), shown)
+                # a run that a check marks needs no line here
+                with unittest.mock.patch.object(stored_reply, "found_by_reading", dict):
+                    self.assertEqual(stored_reply.run_flags_of(path, rec), [])
 
 
 @unittest.skipUnless(os.path.isdir(os.path.join(build_summary.ROOT, "results", "raw")), "this checkout has no stored records")

@@ -92,6 +92,8 @@ TABLE = [
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
+    (r"reply-does-not-fit-its-input", ENDS, TEXT,
+     "the reply is whole words that do not fit the recording or the image: found by reading (stored_reply.found_by_reading)"),
     # conditions of a run that counts
     (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
      "build's folder: the number stands with that reason beside it, in no order (told_words). The name of that build, where its folder has one"),
@@ -134,6 +136,7 @@ COUNT_FLAGS = ("prompt-token-count-mismatch", "decode-token-count-mismatch")
 STOPPED, OVER = re.compile(r"reply-stopped-(\d+)-of-(\d+)"), re.compile(r"reply-over-(\d+)-of-(\d+)")
 # What a reply can say of its run (scripts/stored_reply.py), and the names the runners and the session check have for the same
 NO_PROMPT, BROKEN, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-not-checked"      # no number, only the reason
+UNFIT = "reply-does-not-fit-its-input"      # the same
 # the number with the reason beside it, in no order
 REPEATS, OFF_TASK, NO_ANSWER, OTHER_WORDS = TOLD = ("reply-repeats-itself", "reply-off-task", "reply-not-an-answer",
                                                     "reply-in-other-words")
@@ -143,6 +146,7 @@ SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-s
         "text-empty-or-degenerate": BROKEN, "reply-empty": BROKEN}
 SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is empty or meaningless",
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
+        UNFIT: "the reply does not fit the recording or the image",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
 OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"

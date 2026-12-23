@@ -273,13 +273,14 @@ that passed every timing check.
   gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
 - **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
   `scripts/stored_reply.py`, read when the summary is built and again when a sitting is checked). For an answer about an image
-  and a transcript of speech, only the second row is checked.
+  and a transcript of speech, only the second row is checked; the fourth comes from a list.
 
   | The reply | Flag | What the tables show |
   |---|---|---|
   | answers an empty message, because the prompt never reached the model: the engine counted no more prompt tokens than the prompt has words, so only the chat markup was in there | `reply-without-its-prompt` | no number, "the prompt did not reach the model" |
   | is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply is empty or meaningless" |
   | failed the screen by its first 200 characters, or begins with a refusal that does not name the subject and went on to its token budget, and the record keeps no more | `reply-not-checked` | no number, "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt" |
+  | is whole words that do not fit the recording or the image. No check marks such a run: it stands in a list with the place that shows it, `results/failures-found-by-reading.tsv` | `reply-does-not-fit-its-input` | no number, "the reply does not fit the recording or the image" |
   | goes round in circles | `reply-repeats-itself` | the number, "the reply repeats itself" beside it, in no order |
   | never mentions what was asked | `reply-off-task` | the number, "the reply never mentions what was asked" beside it, in no order |
   | does not answer the question, as a person read it | `reply-not-an-answer` | the number, "the reply does not answer the question" beside it, in no order |
