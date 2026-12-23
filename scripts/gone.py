@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """What a command that is gone answers: one line with what to type now, exit 2, nothing else.
 
-It may go when the bench measures a LiteRT-LM newer than v0.21.0 (android_pins in android/engine-pins.json), and with it
-longctx_day0.sh, longctx_ladder_diff.py, regression_report.py, its call and its import in regression_diff.py, and the class Gone in
-regression_diff_selftest.py.
+The answers go when the pinned LiteRT-LM (android_pins in android/engine-pins.json) is newer than LAST:
+  git rm scripts/gone.py scripts/longctx_day0.sh scripts/longctx_ladder_diff.py scripts/regression_report.py
+and take "gone" out of scripts/regression_diff.py (import and call) and scripts/regression_diff_selftest.py (import and class Gone).
 """
 import os
 import sys
+
+LAST = "v0.21.0"
 
 NOW = {
     "longctx_day0.sh": "ROUNDS=8 RUNS=2 BASE_COOLDOWN=10 ./bench regress matrices/dashboard-longctx-v1.cells --platform mac --engine litert-lm "

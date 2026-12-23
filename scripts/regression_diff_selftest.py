@@ -5,6 +5,7 @@
 """
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -15,6 +16,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_summary  # noqa: E402
+import gone  # noqa: E402
 import regression_diff  # noqa: E402
 
 
@@ -67,6 +69,14 @@ class Gone(unittest.TestCase):
             self.assertLessEqual(set(re.findall(r"--[a-z]+", part)), set(re.findall(r"--[a-z]+", said)), part)
         for path in re.findall(r"(?:docs|matrices)/[\w./-]+\w", run.stderr):
             self.assertTrue(os.path.isfile(os.path.join(regression_diff.ROOT, path)), path)
+
+    def test_the_answers_go_when_the_next_litert_lm_is_pinned(self):
+        with open(os.path.join(regression_diff.ROOT, "android", "engine-pins.json")) as fh:
+            pinned = json.load(fh)["android_pins"]["litert-lm"]
+        now, last = ([int(n) for n in re.findall(r"\d+", tag)[:3]] for tag in (pinned, gone.LAST))
+        if now > last:
+            print(f"LiteRT-LM {pinned} is pinned.\n" + gone.__doc__.split("\n\n")[1])
+            self.skipTest("not red: the move of the pin does not wait for this")
 
     def test_longctx_day0(self):
         self.gone("longctx_day0.sh", "mac v0.18.0 --check-only", "regress")

@@ -154,6 +154,9 @@ summary and `LEADERBOARD.md` as they are.
    the model file is not there, or when the first call gives no answer.
 5. Commit the new campaign dir + regenerated summary/
    RESULTS/LEADERBOARD. CI holds it all together.
+6. A command that was taken out of this repository keeps answering until the next LiteRT-LM release is
+   pinned: it prints one line with what to type instead and ends with exit code 2. After the pin has
+   moved, delete these answers in a commit of their own. The top of `scripts/gone.py` names the files.
 
 ## Runbook: run an endurance baseline (Mac, LiteRT-LM)
 
