@@ -97,6 +97,7 @@ class World:
         for clone in (self.top, self.other):
             git(base, "clone", "-q", str(self.origin), str(clone))
         self.env = {k: v for k, v in os.environ.items() if k not in ("BENCH_JOB_BEGUN_ON", "DASHBOARD_POST_FF_BRANCHES")}
+        self.env["EDGE_LLM_BENCH_DEVICE_IDS"] = str(base / "no-ids.json")   # a firing of these tests reaches no phone of this computer
         put(self.top / ".git/info/exclude", "/ops/autopilot/switch.local.json\n")
         self.push_bench(True)
 
