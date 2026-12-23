@@ -84,6 +84,7 @@ weekly-job-selftest	21	python scripts/dashboard_post_selftest.py	post-sitting st
 cells-valid	150	python scripts/held_rows_selftest.py	rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)
 weekly-job-selftest	8	python scripts/session_check_selftest.py	session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
 weekly-job-selftest	2	python scripts/test_sitting_facts.py	whether the records of one Mac or iPhone run set belong together: device, time, passes, context (made-up records)
+weekly-job-selftest	2	python scripts/test_record_conditions.py	the conditions a Mac or iPhone record names for a comparison (made-up records and Hub caches; no device, no network)
 weekly-job-selftest	9	python scripts/night_report_selftest.py	morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
 weekly-job-selftest	20	python scripts/test_still_measuring.py	the look from outside whether the computer that measures is alive (a small web server in the place of GitHub; no network)
 weekly-job-selftest	11	python scripts/test_heartbeat.py	the sign of life of the computer that measures (a temp git repo; no network)

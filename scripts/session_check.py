@@ -79,6 +79,7 @@ import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
+import record_conditions  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
@@ -194,7 +195,7 @@ PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",
               "big-file", "secret", "pair-broken", "pin-drift", "protocol-off",
-              "gpu-accelerator-static", "engine-part"}
+              "gpu-accelerator-static", "engine-part", "conditions-missing"}
 # these rules take no allow-list line: the fix is the pin bump and a re-measurement
 NO_ALLOW_RULES = ("pin-drift", "protocol-off")
 # platform blocks of environment.lock.json registered after the fact: the newest registry's block,
@@ -1398,6 +1399,7 @@ class Check:
             self.check_cell_prefill(cell, items, when)
             if plat in ("mac", "ios"):
                 self.check_cell_moved(cell, items, when)
+            self.check_cell_conditions(cell, items)
             if plat == "android" and sha_fix:
                 late = [r for _, r in items if (parse_time(r.get("timestamp")) or sha_fix) >= sha_fix
                         and (r.get("provenance") or {}).get("modelShaSource") != "device"]
@@ -1893,12 +1895,12 @@ class Check:
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
         cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
         id, model sha256 (read from that set of runs' records), task, context, prompt version and counted pass,
-        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
-        iPhone runners record none) and a cell without such a sitting (a new file, a first sitting, a new
+        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX), excluding the Mac and iPhone.
+        A record without model.sha256 and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
         for p, r in items:
-            if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX):
+            if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX) or platform_of(r) in ("mac", "ios"):
                 continue
             row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
@@ -2167,6 +2169,21 @@ class Check:
                                       f"platform's pin names on {day or 'the sitting day'}: {tag} "
                                       f"({'; '.join(sources)}; registry at {where}): an older "
                                       f"release's cell is no number of the page")
+
+    def check_cell_conditions(self, cell, items):
+        """conditions-missing: a Mac or iPhone record that does not say which run of its process it is, its CPU threads,
+        its model file or its context size, so that nobody can put another number beside it. One finding per cell. A record
+        that no runner of that form wrote (provenance.runnerForm) is taken, with a note."""
+        for new in (True, False):
+            lacks = [words for _, r in items if record_conditions.new_form(r) == new and (words := record_conditions.missing(r))]
+            if not lacks:
+                continue
+            words = "; ".join(dict.fromkeys(word for words in lacks for word in words))
+            said = f"{cell}: {len(lacks)} of {len(items)} records do not say {words}"
+            if new:
+                self.add("conditions-missing", f"{said} (scripts/record_conditions.py adds it)")
+            else:
+                self.note(f"conditions: {said}: an older form of the runner wrote them")
 
     def check_cell_protocol(self, cell, items, rt, task):
         """protocol-off: a LiteRT-LM headline cell off the protocol (methodology/

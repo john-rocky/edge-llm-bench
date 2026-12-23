@@ -390,6 +390,41 @@ class PublicSittings(Case):
             self.assertIn(want, text)
 
 
+class MacAndIPhone(Case):
+    """A sheet that gives every condition, beside stored runs of the Mac and the iPhone: ours has to know its own side of each."""
+    MAC = "results/raw/2026-12-23-dashboard-v1-m4max-oc-qwen3-5-9b-w8-mac"
+    PHONE = "results/raw/2026-12-04-dashboard-v1-iphone18pro-v0201-r9-ctx-ios"
+    LFM3 = "results/raw/2026-12-23-dashboard-v1-iphone18pro-lfm3native-ios"
+    HEAD = SHEET[:-1] + ",Model revision,Which repetition counts\n"
+
+    def beside(self, campaign, revision="", counted="", **row):
+        if not os.path.isdir(os.path.join(ROOT, campaign)):
+            self.skipTest("the raw records are not here")
+        theirs = line(run="second", **row)[:-1] + f",{revision},{counted}\n"
+        _, text, rows = self.bench(self.file("t.csv", self.HEAD + theirs), "--ours-where", f"campaign={campaign}")
+        self.assertTrue(rows, text)
+        return rows[0]["not_known"], rows[0]["all_differences"], text
+
+    def test_every_runtime(self):
+        gguf = dict(device="iPhone 18 Pro", model="LiquidAI/LFM2-2.6B-GGUF", runtime="llama.cpp", version="b12973", accelerator="CPU", bits="Q4_K_M",
+                    file="LFM2-2.6B-Q4_K_M.gguf", sha="384bc877b6c37064982f96885bef69e4475919f5969218ed4e3b9399ae0340df")
+        mlx = dict(device='"Mac16,9"', model="mlx-community/Qwen3.5-9B-MLX-8bit", runtime="mlx-swift", accelerator="GPU", bits="8bit", file="", sha="",
+                   version="ca661dc6885f8603e911746838b60d312439a368", threads="", context="", clock="")
+        lfm3 = dict(device="iPhone 18 Pro", model="litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048", version="0.21.0", bits="", threads="default",
+                    file="LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", sha="e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64")
+        for campaign, more, row in (
+                (self.PHONE, dict(counted="runs 2 to 4 of 4"), gguf), (self.PHONE, dict(counted="run 3 of 4"), gguf),
+                (self.MAC, dict(counted="runs 2-4"), dict(gguf, device='"Mac16,9"', model="unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0", version="b13368", accelerator="GPU",
+                                                          bits="Q8_0", file="Qwen3.5-9B-Q8_0.gguf", sha="809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4")),
+                (self.MAC, dict(revision="84f7c2deea248d8df56240f88102def51c7ed5d6"), mlx), (self.LFM3, {}, lfm3)):
+            unknown, differs, text = self.beside(campaign, **more, **row)
+            self.assertEqual((differs, "NOT COMPARED" in text), ("", False), text)
+        for more, row, want in ((dict(counted="run 1 of 4"), gguf, "repetition"), (dict(counted="mean of 5"), gguf, "repetition"),
+                                (dict(counted="runs 2 to 4"), dict(gguf, threads=6), "threads"), (dict(counted="runs 2 to 4"), dict(gguf, clock=30), "clock")):
+            unknown, differs, text = self.beside(self.PHONE, **more, **row)
+            self.assertTrue(want in differs + unknown and "NOT COMPARED" in text, (want, text))
+
+
 class CloudWeek(Case):
     """The folder a weekly run on cloud phones leaves: records in app-path-*/ and a SESSION.json."""
 
@@ -958,7 +993,7 @@ class LlamaBench(Case):
     def test_a_run_whose_launches_had_other_threads(self):
         record, tests = self.own_run()
         record["conditions"]["launches"][1]["engineCommand"] = record["conditions"]["launches"][1]["engineCommand"].replace("-t 4", "-t 6")
-        row = SimpleNamespace(record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), accel="cpu", threads=None, revision=None,
+        row = SimpleNamespace(repository=None, record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), accel="cpu", threads=None, revision=None,
                               file_sha256="ab", context=None, chip=None, depth=1024, prompt_tokens=1024, output_tokens=256,
                               counted="prefill 1 of 5; decode 2 of 5", settings=None)
         record["conditions"].update(contextTokens="llama-bench-managed", ubatch="1024")
@@ -976,7 +1011,8 @@ class LlamaBench(Case):
                            ("mean of 5 without the first", "mean of 5", ca.UNKNOWN), ("best of 5", ours, ca.UNKNOWN),
                            ("prefill 1 of 5 after 5 other passes; decode 2 of 5", ours, ca.DIFFERS),
                            (ours + " after 5 prompt passes and 5 other passes", ours + " after 5 prompt passes", ca.DIFFERS),
-                           (ours + " after a pause of 5 passes", ours, ca.UNKNOWN), (ours + " after 5 prompt passes",) * 2 + (ca.SAME,),
+                           ("runs 2 to 4 of 4", "runs 2-10", ca.SAME), ("run 3", "runs 2 to 4", ca.SAME), ("run 1 of 4", "runs 2 to 4", ca.DIFFERS),
+                           ("runs 2 to 4", ours, ca.DIFFERS), (ours + " after a pause of 5 passes", ours, ca.UNKNOWN), (ours + " after 5 prompt passes",) * 2 + (ca.SAME,),
                            ("decode mean, no log; prefill mean, no log",) * 2 + (ca.UNKNOWN,)):
             rows = [SimpleNamespace(counted=c, medians={("prefill", None): 1.0, ("decode", None): 1.0}) for c in (a, b)]
             self.assertEqual(ca.status("counted", *rows), want, (a, b))
@@ -2340,7 +2376,7 @@ class OurRecords(Case):
             r = self.record()
             r["provenance"]["harness"], r["conditions"]["cpuAffinity"] = harness, mask
             self.file("r.json", r)
-            row = SimpleNamespace(record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), family="litert-lm", accel="cpu", threads=None,
+            row = SimpleNamespace(repository=None, record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), family="litert-lm", accel="cpu", threads=None,
                                   revision=None, file_sha256="ab", context=2048, chip=None, depth=None, counted=None, settings=None, notes=[])
             ca.from_record(row)
             self.assertEqual((row.threads, row.settings), want)

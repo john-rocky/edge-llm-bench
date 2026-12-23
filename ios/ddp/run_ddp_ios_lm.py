@@ -67,6 +67,7 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts"))
 import measured_files  # noqa: E402
+import record_conditions  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -811,7 +812,10 @@ def lay_out(session_dir: pathlib.Path) -> dict:
         if ynnpack_arm:
             rec["runtime"] = "litert-lm-cpu-ynnpack"
         records.append((rec.get("timestamp") or "", name, rec))
-    for i, (_, name, rec) in enumerate(sorted(records), 1):
+    records.sort()
+    sha256 = (p.get("model") or {}).get("sha256")   # of the file that was put on the phone
+    record_conditions.fill_in_order([rec for _, _, rec in records], lambda rec: (sha256, "host"), p.get("runs"))
+    for i, (_, name, rec) in enumerate(records, 1):
         rec.setdefault("device", {})["ddp"] = device_ddp
         rec.setdefault("conditions", {})["ddp"] = {**cond, "runIndex": i}
         write_json(out / name, rec)

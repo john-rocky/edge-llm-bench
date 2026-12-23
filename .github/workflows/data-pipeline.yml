@@ -343,6 +343,9 @@ jobs:
       - name: "whether the records of one Mac or iPhone run set belong together: device, time, passes, context (made-up records)"
         if: ${{ !cancelled() }}
         run: python scripts/test_sitting_facts.py
+      - name: the conditions a Mac or iPhone record names for a comparison (made-up records and Hub caches; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_record_conditions.py
       - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
         if: ${{ !cancelled() }}
         run: python scripts/night_report_selftest.py

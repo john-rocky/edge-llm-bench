@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""The conditions a number shares with somebody else's before the two can stand side by side, for the records of the iPhone
+app and the Mac's yardstick: which run of its process a record is, the CPU threads, the bytes of the model file, the size of
+the context (docs/check-against.md).
+
+The program itself writes some of them. fill() adds the others to the records of a launch that has just ended, missing()
+names what a record still lacks (session_check.py, conditions-missing), and read() gives all of them for a comparison, for
+records of older runners too, each with what it is known from. None is guessed: what neither the record nor a file of
+its session proves stays absent. Records of the other programs come back unchanged; those programs write their own.
+
+    python3 scripts/record_conditions.py launch OUTPUT.jsonl --offset BYTES --runs N    the Mac runner, after a launch
+    python3 scripts/record_conditions.py folder CAMPAIGN/device-jsonl                   the iPhone runner, after a pull
+"""
+import argparse
+import functools
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from types import SimpleNamespace
+
+import measured_files
+import model_bits
+from bench_common import atomic_write
+
+ENGINE_DEFAULT = "engine default"   # conditions.threads of a run that set no number (the Android runner's word)
+OLD_FILES = os.path.join(measured_files.ROOT, "models", "files-of-old-records.json")
+FAMILIES = ("litert-lm", "llama.cpp", "mlx-swift")
+TASKS = re.compile(r"native-benchmark-\d+x\d+$|short-chat$|long-context-")
+# HFDownloader.sideLoadedNamespaces and ExecuTorchRuntime's: files with no public repository behind them
+SIDE_LOADED = ("own/", "local/", "litert-local/", "own-export/")
+RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds every condition below; a record without it is older
+COMMIT = re.compile(r"[0-9a-f]{40}")
+CPU = re.compile(r"-cpu(-ynnpack)?$")    # the end of the name of an arm that runs on the CPU
+
+
+def is_app(record):
+    """Whether the iPhone app or the Mac's yardstick measured it, whoever wrote the record down."""
+    stamp = (record.get("metrics") or {}).get("harnessStamp") or record.get("harnessStamp") or ""
+    return re.match(r"\d{4}-\d\d-\d\d-protocol-r\d", str(stamp)) is not None
+
+
+def family(record):
+    return CPU.sub("", str(record.get("runtime") or ""))
+
+
+def on_cpu(record):
+    return CPU.search(str(record.get("runtime") or "")) is not None
+
+
+def file_name(record):
+    """The model file inside its repository, None for a folder (MLX) and for a record that names none."""
+    model = record.get("model") or {}
+    return model.get("file") or model.get("primaryFile") or None
+
+
+def llama_threads(cores):
+    """LlamaCppRuntime.swift, `let nThreads`: the one rule the app has had since its first version."""
+    return max(1, min(8, cores - 2))
+
+
+def threads(record):
+    """(the CPU threads of a CPU run, what says so), (None, None) where nothing does and for a GPU run."""
+    conditions, cores = record.get("conditions") or {}, (record.get("device") or {}).get("processorCount")
+    said = conditions.get("threads") or conditions.get("cpuThreads")
+    if said:
+        return said, "the record"
+    if conditions.get("cpuThreadsPolicy"):   # ExecuTorch: the number is the engine's, and this build did not log it
+        return ENGINE_DEFAULT, "the record"
+    if not (is_app(record) and on_cpu(record)):
+        return None, None
+    if family(record) == "llama.cpp" and isinstance(cores, int):
+        return llama_threads(cores), f"the program's rule for the {cores} cores the record names"
+    if family(record) == "litert-lm":
+        return ENGINE_DEFAULT, "the program sets no number"
+    return None, None
+
+
+def context(record):
+    """The size of the context a run allocated, None where the record has none. An MLX cache grows with the text: a size
+    in its record is the one the row was asked with, and allocates nothing."""
+    metrics, conditions = record.get("metrics") or {}, record.get("conditions") or {}
+    return next((v for v in (metrics.get("contextTokensConfigured"), conditions.get("contextTokens"),
+                             conditions.get("contextTokensAllocated")) if isinstance(v, int) and v), None)
+
+
+@functools.lru_cache(maxsize=1)
+def old_files():
+    """models/files-of-old-records.json, by what a stored record can name."""
+    try:
+        with open(OLD_FILES, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except OSError:
+        return SimpleNamespace(commits={}, sessions={})   # an exported scripts folder has no models
+    return SimpleNamespace(
+        commits={(e["repo"], e["file"], e["revision"]): e["sha256"] for e in data["commits"]},
+        sessions={(e["session"], e["file"]): e for e in data["sessions"]})
+
+
+def parts(name):
+    """The files a model of that name lies in: a GGUF in numbered shards is named by its first one."""
+    m = re.fullmatch(r"(.+)-\d{5}-of-(\d{5})(\.\w+)", name)
+    return [f"{m[1]}-{i:05d}-of-{m[2]}{m[3]}" for i in range(1, int(m[2]) + 1)] if m else [name]
+
+
+def one_hash(name, sha_of):
+    """The hash of a model file from those of its parts (model_bits.content_key), None when one is not known."""
+    shas = {os.path.basename(part): sha_of(part) for part in parts(name)}
+    return model_bits.content_key(shas) if all(shas.values()) else None
+
+
+def said_by_session(record, folder):
+    """(the sha256 that a file of the record's own session names for its model file, that file's name). The runners write a
+    Core AI bundle's own main.hash there; the rest is in OLD_FILES, with the file that says it."""
+    if str(record.get("runtime")).startswith("core-ai"):
+        try:
+            text = Path(folder, "session_provenance.txt").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None, None
+        model = re.escape(str((record.get("model") or {}).get("id")))
+        found = set(re.findall(rf"^core-ai bundle {model}: .* main\.hash=([0-9a-f]{{64}})\b", text, re.M))
+        return (found.pop(), "main.hash in session_provenance.txt") if len(found) == 1 else (None, None)
+    said = old_files().sessions.get((os.path.basename(str(folder)), os.path.basename(str(file_name(record)))), {})
+    return said.get("sha256"), said.get("said_in")
+
+
+def model_file(record, folder=None):
+    """What says which bytes a run read -> sha256, repo, revision (each None when not known) and `why`. A commit of a
+    public repository fixes every file in it. `folder`: the record's session under results/raw."""
+    model = record.get("model") or {}
+    repo, name = model.get("hfRepoId") or None, file_name(record)
+    revision = str(record.get("modelRevision") or model.get("hfRevision") or "").lower()
+    out = SimpleNamespace(sha256=model.get("sha256"), repo=repo, why="the record",
+                          revision=revision if COMMIT.fullmatch(revision) else None)
+    if not out.sha256 and repo and out.revision:
+        listed = measured_files.content_at(repo, name, out.revision)
+        out.sha256 = listed["sha256"] if listed else old_files().commits.get((repo, name, out.revision))
+        out.why = "the commit the record names"
+    elif not out.sha256 and folder:
+        out.sha256, out.why = said_by_session(record, folder)
+    return out
+
+
+def session_folder(path):
+    """The session a record's file belongs to: the nearest folder above it that has the session's own notes."""
+    return next((str(d) for d in list(Path(path).parents)[:3] if (d / "session_provenance.txt").is_file()), None)
+
+
+def read(record, path=None):
+    """The conditions of a stored record -> threads, sha256, repo, revision, context, run, runs, and why: {name: its source}."""
+    conditions = (record.get("conditions") or {}) if is_app(record) else {}
+    count, count_why = threads(record)
+    file = model_file(record, path and session_folder(path))
+    return SimpleNamespace(threads=count, sha256=file.sha256, repo=file.repo, revision=file.revision, context=context(record),
+                           run=conditions.get("run"), runs=conditions.get("runs"), why={"threads": count_why, "file": file.why})
+
+
+# ------------------------------------------------------------------------------------------------ new records
+
+def here(record):
+    """(the sha256 of the file a Mac run has just read, who says so), from the place the program looks first (HFDownloader):
+    the folder under Documents/models, then the Hub cache at the commit the record names. A cache names a file by its
+    sha256; any other file is read."""
+    model = record.get("model") or {}
+    repo, name, revision = str(model.get("hfRepoId") or ""), file_name(record), str(record.get("modelRevision") or "")
+    mlx = family(record) == "mlx-swift"
+    if not repo or not (mlx or name):
+        return None, None
+    models = os.environ.get("BENCH_MODELS_DIR") or os.path.expanduser("~/Documents/models")
+    folder = os.path.join(models, family(record), repo.replace("/", "__"))
+    if not os.path.exists(os.path.join(folder, "config.json" if mlx else name)):
+        folder = os.path.join(measured_files.repo_dir(repo), "snapshots", revision or "none")
+
+    def sha(part):
+        path = os.path.join(folder, part)
+        return (measured_files.blob_sha256(path) or measured_files.sha256_of(path)) if os.path.isfile(path) else None
+
+    found = measured_files.folder_key(folder) if mlx else one_hash(name, sha)
+    return (found, "host") if found else (model_file(record).sha256, "commit")
+
+
+@functools.lru_cache(maxsize=None)
+def ask_hub(repo, name, revision):
+    """The sha256 the Hub names for a file at a commit, from the head of its answer; the file is not fetched. None without
+    a network, and where HF_HUB_OFFLINE is set."""
+    if os.environ.get("HF_HUB_OFFLINE", "0").lower() in ("1", "true", "yes", "on"):
+        return None
+
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *_):
+            return None    # the hash is in the redirect itself
+
+    url = f"https://huggingface.co/{repo}/resolve/{revision}/{urllib.parse.quote(name)}"
+    try:
+        with urllib.request.build_opener(Stay).open(urllib.request.Request(url, method="HEAD"), timeout=10) as answer:
+            headers = answer.headers
+    except urllib.error.HTTPError as error:
+        headers = error.headers
+    except OSError:
+        return None
+    sha = str(headers.get("X-Linked-Etag") or "").strip('"')
+    return sha if measured_files.is_sha256(sha) else None
+
+
+def on_the_hub(record):
+    """(the sha256 of the file an iPhone run read, who says so): a list of ours, this computer's Hub cache or the Hub itself
+    has it for the commit the record names."""
+    file, name = model_file(record), file_name(record)
+    if not file.sha256 and file.repo and file.revision:
+        folder = os.path.join(measured_files.repo_dir(file.repo), "snapshots", file.revision)
+        file.sha256 = one_hash(name, lambda part: measured_files.blob_sha256(os.path.join(folder, part))
+                               or ask_hub(file.repo, part, file.revision)) if name else measured_files.folder_key(folder)
+    return file.sha256, "commit"
+
+
+def asks(record):
+    """Whether the conditions below are asked of a record: the app's three engines on the tasks whose speeds are compared."""
+    return is_app(record) and family(record) in FAMILIES and TASKS.match(str(record.get("task") or "")) is not None
+
+
+def fill(record, run=None, runs=None, sha256=None, sha_source=None):
+    """Adds to a new record of the app what it lacks of its conditions. `run`: which run of its launch it is, for a task
+    whose record does not say. `sha256`: of the file it read, `sha_source` who read it: "host" = the bytes on this
+    computer, "commit" = the commit the record names."""
+    if not asks(record):
+        return record
+    provenance = record["provenance"] = {**(record.get("provenance") or {}), "runnerForm": RUNNER_FORM}
+    conditions = record.setdefault("conditions", {}) or {}
+    if run and "run" not in conditions:
+        conditions.update({"run": run, "runs": runs} if runs else {"run": run})
+    if (count := threads(record)[0]):
+        conditions["threads"] = count
+    if sha256 and not record["model"].get("sha256"):
+        record["model"]["sha256"], provenance["modelShaSource"] = sha256, sha_source
+    record["conditions"] = conditions
+    if not conditions:
+        del record["conditions"]
+    return record
+
+
+def fill_in_order(records, sha_of, runs=None):
+    """fill() for the records of one cell in the order they were measured: a cold run begins a launch. Runs whose first one
+    is not among them stay without a number."""
+    run, shas = 0, {}
+    for record in records:
+        if not asks(record):
+            continue
+        cold = (record.get("metrics") or {}).get("coldRun")
+        run = 1 if cold else run + 1 if run else 0
+        key = (record["runtime"], record["model"].get("hfRepoId"), file_name(record), record.get("modelRevision"))
+        if key not in shas:
+            shas[key] = sha_of(record)
+        fill(record, run, runs, *shas[key])
+
+
+def new_form(record):
+    """Whether a runner that adds the conditions wrote it. An older record is not refused for what it lacks."""
+    return (record.get("provenance") or {}).get("runnerForm", 1) >= RUNNER_FORM
+
+
+def missing(record):
+    """The conditions a record does not state, as words. A file without a public repository is one that nobody else can have,
+    so its hash is not asked for."""
+    if not asks(record):
+        return []
+    conditions, model = record.get("conditions") or {}, record["model"]
+    mlx = family(record) == "mlx-swift"
+    known = model.get("sha256") or mlx and COMMIT.fullmatch(str(record.get("modelRevision") or ""))
+    return [word for word, absent in (
+        ("which run of its process it is (conditions.run)", not conditions.get("run")),
+        ("the CPU threads (conditions.threads)", on_cpu(record) and not conditions.get("threads")),
+        ("the sha256 of the model file (model.sha256)",
+         not known and not str(model.get("hfRepoId") or "").startswith(SIDE_LOADED)),
+        ("the size of the context", not mlx and not context(record))) if absent]
+
+
+def fill_launch(output, offset=0, runs=None):
+    """The records a Mac launch appended to `output` from byte `offset` on. A line a time limit cut off stays as it is."""
+    raw = output.read_bytes() if output.exists() else b""
+    if offset and raw[offset - 1:offset] != b"\n":
+        raise ValueError(f"{output}: byte {offset} is not the start of a line")
+    lines, records = raw[offset:].splitlines(keepends=True), {}
+    for i, line in enumerate(lines):
+        try:
+            records[i] = json.loads(line)
+        except ValueError:
+            if i < len(lines) - 1 or line.endswith(b"\n"):
+                raise
+    if not records:
+        return
+    fill_in_order(list(records.values()), here, runs)
+    for i, record in records.items():
+        lines[i] = json.dumps(record, ensure_ascii=False).encode() + b"\n"
+    mode = output.stat().st_mode & 0o777
+    with atomic_write(output, "wb") as fh:
+        os.fchmod(fh.fileno(), mode)
+        fh.write(raw[:offset] + b"".join(lines))
+
+
+def fill_folder(folder):
+    """The records of an iPhone sitting, one file each."""
+    cells = {}
+    for path in folder.glob("*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue    # session_check.py names it
+        if isinstance(record, dict) and asks(record):
+            key = record["runtime"], record["model"].get("id"), record["task"]
+            cells.setdefault(key, []).append((str(record.get("timestamp") or ""), str(path), record, json.dumps(record)))
+    for cell in cells.values():
+        cell.sort(key=lambda r: r[:2])
+        fill_in_order([record for _, _, record, _ in cell], on_the_hub)
+        for _, path, record, before in cell:
+            if json.dumps(record) != before:
+                with atomic_write(path, "w", encoding="utf-8") as fh:
+                    fh.write(json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    launch = sub.add_parser("launch")
+    launch.add_argument("output", type=Path)
+    launch.add_argument("--offset", type=int, default=0)
+    launch.add_argument("--runs", type=int)
+    sub.add_parser("folder").add_argument("folder", type=Path)
+    args = ap.parse_args(argv)
+    try:
+        fill_launch(args.output, args.offset, args.runs) if args.command == "launch" else fill_folder(args.folder)
+    except (OSError, ValueError) as exc:
+        print(f"record_conditions: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

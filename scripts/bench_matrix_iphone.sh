@@ -148,6 +148,9 @@ pull_new(){ # records (*.json) + endurance turn sidecars (*.turns.ndjson, next t
       || { cp "$f" "$OUT/device-jsonl/$base"; n=$((n+1)); }
   done < <(find "$tmp" \( -name "*.json" -o -name "*.ndjson" \) -newer "$(STAMP)" -print0 2>/dev/null)
   rm -rf "$tmp"
+  # what the app does not write of the conditions a comparison needs; session_check.py refuses a record that lacks one
+  [ "${DRY_RUN:-0}" = 1 ] || python3 "$REPO/scripts/record_conditions.py" folder "$OUT/device-jsonl" >&2 ||
+    echo "error: the conditions were not added to the records in $OUT/device-jsonl" >&2
   echo "$n"
 }
 

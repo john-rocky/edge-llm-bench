@@ -10,13 +10,14 @@ import sys
 import tempfile
 import unittest
 
+import record_conditions
 from import_iphone_native import console_name, reconcile
 
 SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
 RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
           "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py", "iphone_store.py", "prefetch_models.py",
-          "measured_files.py")
+          "measured_files.py", "record_conditions.py", "model_bits.py", "bench_common.py")
 
 # Stand-in for 'devicectl device': the app writes files while launched, while
 # host files only appear on copy. The last call's second file appears one pull late.
@@ -63,12 +64,14 @@ elif "launch" in args:
         file = phone / f"{rt}_{model.replace('/', '_')}_{task}_{stamp}.json"
         prefill, decode = 1234 + run, 45 + run
         row = dict(schemaVersion=1, id=str(uuid.uuid4()), runtime=rt, engineVersion=f"fixture-{rt}",
-                   model=dict(id=model, quantization="fixture recipe"), device=dict(modelIdentifier="iPhone19,2"),
+                   model=dict(id=model, quantization="fixture recipe", hfRepoId=model, primaryFile="" if rt == "mlx-swift" else "m.gguf"),
+                   modelRevision="a" * 40, device=dict(modelIdentifier="iPhone19,2", processorCount=6),
                    task=task, timestamp=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                    metrics=dict(coldRun=run == 1, promptTokenCount=1024, generatedTokenCount=256,
-                                promptTokensPerSecond=prefill, decodeTokensPerSecond=decode),
-                   conditions=dict(run=run, runs=n, instrument="fixture"))
+                                promptTokensPerSecond=prefill, decodeTokensPerSecond=decode, contextTokensConfigured=2048,
+                                harnessStamp="2026-07-30-protocol-r4"))
         if task.startswith("native-"):
+            row["conditions"] = dict(run=run, runs=n, instrument="fixture")
             print(f"YARDSTICK_NATIVE_OK runtime={rt} run={run} runs={n} cold={int(run == 1)} "
                   f"prefill_tokens=1024 prefill_tok_s={prefill} decode_tokens=256 decode_tok_s={decode}")
         if rt == "litert-lm-cpu" and run == 2:
@@ -221,6 +224,10 @@ class AttachedNative(unittest.TestCase):
                 path = root / exe
                 path.write_text(body)
                 path.chmod(0o755)
+            snapshot = root / "hub/models--org--m/snapshots" / ("a" * 40)
+            snapshot.mkdir(parents=True)
+            (snapshot.parents[1] / "blobs").mkdir()
+            (snapshot / "m.gguf").symlink_to(snapshot.parents[1] / "blobs" / ("b" * 64))
             matrix = root / "test.cells"
             matrix.write_text("ios mlx-swift org/m short-chat runs=1 anchor=1\n" +
                               "".join(f"ios {rt} org/m {TASK} runs=2 {backend}\n" for rt, backend in
@@ -235,7 +242,8 @@ class AttachedNative(unittest.TestCase):
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                        BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(listed),
                        BASE_COOLDOWN="0", THERMAL_COOLDOWN="0", FAKE_RESULTS=str(phone),
-                       BENCH_PHONE_WAIT_TOOL=str(tool), QUIET_RANKS=str(ranks), BENCH_PHONE_RELEASE_BY="")
+                       BENCH_PHONE_WAIT_TOOL=str(tool), QUIET_RANKS=str(ranks), BENCH_PHONE_RELEASE_BY="",
+                       HF_HUB_CACHE=str(root / "hub"), HF_HUB_OFFLINE="1")
             result = subprocess.run(["bash", str(scripts / "bench_matrix_iphone.sh"), "run", str(matrix)],
                                     env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -256,6 +264,10 @@ class AttachedNative(unittest.TestCase):
                                                 "litert-lm", "litert-lm-cpu") for i in (1, 2)})
             for r in rows:
                 self.assertEqual(r["engineVersion"], "fixture-" + r["runtime"])
+                self.assertEqual(r["conditions"].get("threads"), {"llama.cpp-cpu": 4, "litert-lm-cpu": "engine default"}.get(r["runtime"]))
+                self.assertEqual(r["model"].get("sha256"), None if r["runtime"] == "mlx-swift" else "b" * 64)
+            rows += [json.loads(f.read_text()) for f in (out / "device-jsonl").glob("*_short-chat_*.json")]
+            self.assertEqual([record_conditions.missing(r) for r in rows], [[]] * 11)   # what session_check.py asks of them
 
     def test_a_launch_that_begins_nothing_ends_the_session(self):
         """The first launch of a session, or two in a row; one alone in the middle costs its own row only."""

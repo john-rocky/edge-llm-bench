@@ -507,7 +507,8 @@ def check_billed(tmp, archive, shas):
         got = by_name.get(name) or {}
         cond = (got.get("conditions") or {}).get("ddp") or {}
         dd = (got.get("device") or {}).get("ddp")
-        rest = {k: v for k, v in got.items() if k != "conditions"}
+        rest = {k: v for k, v in got.items() if k not in ("conditions", "provenance")}
+        added = [got.get("conditions", {}).get("run"), got.get("model", {}).pop("sha256", None), got.get("provenance", {}).get("modelShaSource")]
         rest["device"] = {k: v for k, v in (got.get("device") or {}).items() if k != "ddp"}
         good &= (dd == {"deviceId": DEVICE, "displayName": "iPhone 16 Pro", "osVersion": "18.3"}
                  and cond.get("runIndex") == idx and cond.get("sessionId") == SID and cond.get("jobId") == "job-000"
@@ -515,9 +516,11 @@ def check_billed(tmp, archive, shas):
                  and cond.get("xcodeVersion") == "xcode-26-2" and cond.get("resultType") == "PASSED"
                  and cond.get("modelSha256") == sha and cond.get("archiveBuildInfo", {}).get("litert_lm") == "v0.18.0"
                  and cond.get("argv", [])[:2] == ["--yardstick-autorun", "--runtime"]
-                 and rest == json.loads(json.dumps(rec)) and set(got) - set(template) == {"conditions"})
+                 and added == [idx, sha, "host"]
+                 and rest == json.loads(json.dumps(rec)) and set(got) - set(template) == {"conditions", "provenance"})
     ok(good, "each record: device.ddp {deviceId, displayName, osVersion}, conditions.ddp (session, job, execution, "
-             "timeout, Xcode, result, runIndex 1-4 in timestamp order, model sha, BUILD_INFO, argv); every other key "
+             "timeout, Xcode, result, runIndex 1-4 in timestamp order, model sha, BUILD_INFO, argv); the run's number and the "
+             "sha256 of the pushed file (scripts/record_conditions.py); every other key "
              "as the app wrote it; id kept")
     console = os.path.join(camp, "console_litert-lm_litert-community_Qwen3-1_7B_short-chat.txt")
     text = open(console).read() if os.path.exists(console) else ""

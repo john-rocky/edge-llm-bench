@@ -9,6 +9,7 @@ import uuid
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import record_conditions
 from import_native_benchmark import ONE_ENGINE, family_of, parse, to_schema_v1
 
 INSTRUMENT = {
@@ -154,6 +155,7 @@ def reconcile(campaign, last=False, catalog=None):
                     del row[key]
             if row["model"].get("file") is None:
                 row["model"].pop("file", None)
+            record_conditions.fill(row, None, None, *record_conditions.on_the_hub(row))
             gaps = [key for key, value in (("engineVersion", row.get("engineVersion")),
                     ("model.quantization", row["model"].get("quantization")),
                     ("device.modelIdentifier", device_id)) if not value]

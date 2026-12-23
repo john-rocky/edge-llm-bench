@@ -315,6 +315,14 @@ run_ys_cell(){
     echo "error: busyOthers annotation failed for $output (launch rc=$rc)" >&2
     [ "$rc" = 0 ] && rc=1
   fi
+  # What the program does not write of the conditions a comparison needs: which run of the launch a record is, the CPU
+  # threads, the sha256 of the model file, looked up where the program looks (its own home, model_launch_env).
+  case "$rt:$task" in core-ai:native-benchmark-*) offset="" ;; esac
+  if [ -n "$offset" ] && ! ${launch_env[@]+"${launch_env[@]}"} python3 "$REPO/scripts/record_conditions.py" launch "$output" \
+      --offset "$offset" --runs "$runs"; then
+    echo "error: the conditions were not added to $output (launch rc=$rc)" >&2
+    [ "$rc" = 0 ] && rc=1
+  fi
   drop_big_caches
   return $rc
 }

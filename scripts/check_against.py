@@ -54,6 +54,7 @@ from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT,
                                 ceilings_alike, fnum, why_not_counted, place, reply_counted, sets_apart)
 import hub_history  # noqa: E402
 import measured_files  # noqa: E402
+import record_conditions  # noqa: E402
 import run_flags  # noqa: E402
 
 MAPS = os.path.join(HERE, "check_against_maps")
@@ -1195,7 +1196,10 @@ def passes(text):
         if read and read[3] and not re.fullmatch(r"\d+ (prompt|other)( passe?s? and \d+ other)?", read[3]):
             read = None
         which = (m[2], None)
-        if read:
+        whole = re.fullmatch(r"runs? (\d+)(?: ?(?:to|-|–) ?(\d+))?(?: of \d+)?", m[2])
+        if whole:  # passes of prompt and reply in one process, each a run
+            which = (f"run {whole[1]}-{whole[2] or whole[1]}", "0")
+        elif read:
             which = ("1" if "first" == read[1] or read[2] == "1" else read[1] or f"mean of {read[2]}", read[3] or "0")
         for phase in ("prefill", "decode") if not m[1] else ("prefill",) if m[1] in ("prefill", "prompt") else ("decode",):
             out[phase] = which
@@ -1270,7 +1274,7 @@ def collect(data, keys=None):
                               sitting=sitting, line=first["line"], notes=notes, values={}, medians={}, words={},
                               parts=first.get("parts"), record=None, absent=None, origin=set(), side=data, file_open=None, settles=None, serial=None, origin_text="",
                               day=max(s["day"] for s in runs), job=None, rest=None, heat=set(), met=None, singles=[first], lines=[first["line"]], counted_reply=False,
-                              ceiling=None if first["clock"] is None else [first["clock"]] * 2, stamp=first["stamp"])
+                              ceiling=None if first["clock"] is None else [first["clock"]] * 2, stamp=first["stamp"], runs=[])
         if len(runs) > 1 and not data.counting:
             _meet(row, [s["line"] for s in runs], runs)
             data.rows.append(row)
@@ -1293,6 +1297,7 @@ def collect(data, keys=None):
             row.heat = {s["source"].get("thermal_initial") or "" for s in counted}
             row.origin = {(os.path.basename(s["source"].get("source") or ""), s["source"].get("source_record"), s["date"])
                           for s in counted}
+            row.runs = [(s["source"].get("source"), s["source"].get("source_record")) for s in counted]
         lengths = [s["output_tokens"] for s in counted if s["output_tokens"]]
         row.output_tokens = round(statistics.median(lengths)) if lengths else None
         if data.counting and reply_counted(s["source"] for s in counted):
@@ -1371,7 +1376,7 @@ def _listed_files():
 
 
 def repository(row, as_written=False):
-    """"publisher/name" of a row's repository, or of a model id that has both, else None. as_written: the Hub tells capital letters from small ones."""
+    """"publisher/name" as the sheet or the record names it, else of a model id that has both, else None. as_written: the Hub tells capital letters from small ones."""
     parts = str(row.repository or row.model or "").strip().split("/")
     name = "/".join(parts[:2]) if len(parts) in (2, 3) and all(parts) else None
     return name if as_written or not name else name.lower()
@@ -1474,6 +1479,28 @@ def name_files(rows, ours, offline=False):
             t.file_open = words
 
 
+def _record(row, source, key):
+    """(where the record of a run lies, "" when it is not here; the record, None when it cannot be read)."""
+    path = next((p for p in (os.path.join(r, str(source)) for r in row.side.roots) if os.path.exists(p)), "")
+    try:
+        if path.endswith(".jsonl"):
+            return path, keyed_jsonl(path).get(key) or {}
+        with open(path, encoding="utf-8") as fh:
+            return path, json.load(fh)
+    except (OSError, ValueError, TypeError):
+        return path, None
+
+
+def _passes_of_the_app(row):
+    """Which passes of a process a row of the app's forced benchmark is, from its records: "runs 2 to 4", or None.
+    `run` of the row says no more than first or later."""
+    said = [record_conditions.read(record) for _, record in (_record(row, *run) for run in row.runs) if record]
+    if not said or len(said) < len(row.runs) or not all(r.run for r in said):
+        return None
+    low, high = min(r.run for r in said), max(r.run for r in said)
+    return f"run {low}" if low == high else f"runs {low} to {high}"
+
+
 def from_record(row):
     """Threads, context size, file hash, chip and phone of a row of device-runs.csv: they are in the run's record, not in the
     table."""
@@ -1481,15 +1508,9 @@ def from_record(row):
         return
     source, key = row.record
     row.record = None
-    path = next((p for p in (os.path.join(r, str(source)) for r in row.side.roots) if os.path.exists(p)), "")
+    path, record = _record(row, source, key)
     row.absent = None if path else str(source)
-    try:
-        if path.endswith(".jsonl"):
-            record = keyed_jsonl(path).get(key) or {}
-        else:
-            with open(path, encoding="utf-8") as fh:
-                record = json.load(fh)
-    except (OSError, ValueError, TypeError):
+    if record is None:
         return
     cond, model = record.get("conditions") or {}, record.get("model") or {}
     launches = cond.get("launches") if isinstance(cond.get("launches"), list) else []
@@ -1505,13 +1526,24 @@ def from_record(row):
     if row.threads is None and not commands and runner and (row.family, row.accel) == ("litert-lm", "cpu"):
         row.threads = ENGINE_DEFAULT
         row.notes.append("threads: the engine's default, the runner sets none (the record holds no command)")
+    known = record_conditions.read(record, path)
+    if row.threads is None and known.threads and row.accel == "cpu":
+        row.threads = known.threads
+        row.notes.append(f"threads: {known.threads}, {known.why['threads']}")
     mask = re.match(r"taskset (\w+)", str(cond.get("cpuAffinity") or ""))
     if mask and row.accel == "cpu":  # the run was kept on some of the phone's cores
         row.settings = row.settings or mask.group(0)
-    commit = str(record.get("modelRevision") or "").lower()
-    row.revision = row.revision or (commit if re.fullmatch(r"[0-9a-f]{40}", commit) else None)
-    row.file_sha256 = (row.file_sha256 or model.get("sha256")
+    row.repository = known.repo or row.repository
+    row.revision = row.revision or known.revision
+    row.file_sha256 = (row.file_sha256 or known.sha256
                        or _listed_files().get((repository(row), str(row.file or "").lower(), row.revision)))
+    if known.sha256 and known.why["file"] not in ("the record", "the commit the record names"):
+        row.notes.append(f"file: its sha256 is from {known.why['file']}")
+    if row.context is None and known.context and row.family != "mlx":
+        row.context = known.context
+    if row.counted is None and row.family == "llama.cpp" and row.platform in ("mac", "ios") and \
+            str(row.task or "").startswith(PROTOCOL_TASK_PREFIX):
+        row.counted = _passes_of_the_app(row)
     ubatch = re.match(r"\d+", str(cond.get("ubatch") or ""))
     if row.counted and ubatch and ubatch.group(0) not in _BENCH_OPTIONS["n_ubatch"]:
         row.settings = row.settings or f"n_ubatch={ubatch.group(0)}"
@@ -1549,14 +1581,23 @@ def _release(text):
     return (m[1], m[2]) if m else (text, None)
 
 
+_SHARD = re.compile(r"-\d{5}-of-\d{5}\.")
+
+
 def _file_status(t, o):
     """Only the hash of its bytes, or its repository, name and commit there, says that two files are one: publishers use the
     same names, and some files were changed under one name."""
     if t.file_sha256 and o.file_sha256:
         one, other = (measured_files.model_sha256(str(r.file_sha256).lower()) for r in (t, o))
-        return SAME if one == other else DIFFERS
-    by_name = _name_status(t, o)
+        if one == other:
+            return SAME
+        several = t.family == "mlx" or any(_SHARD.search(str(r.file)) for r in (t, o))
+        if not several or t.side.counting and o.side.counting:
+            return DIFFERS  # for a folder or numbered shards ours is one hash of all their files, theirs may be that of one of them
     commit = t.revision and t.revision == o.revision and repository(t) and repository(t) == repository(o)
+    if t.family == o.family == "mlx" and commit:
+        return SAME  # MLX loads the whole folder, and one commit has one
+    by_name = _name_status(t, o)
     return UNKNOWN if by_name == SAME and not commit else by_name
 
 
@@ -1605,8 +1646,8 @@ def phone_cpu(t, o):
 
 
 def _clock_status(t, o):
-    if t.platform == o.platform == "ios" and t.heat == o.heat == {"nominal"}:
-        return SAME  # no program can read the limit there; a cool phone is what stands in for it
+    if "ios" in (t.platform, o.platform) and all(r.heat == {"nominal"} or not r.side.counting and r.ceiling == [0, 0] for r in (t, o)):
+        return SAME  # no program can read the limit there; a cool phone is what stands in for it, and for a sheet's "0 % down"
     alike = ceilings_alike(t.ceiling, o.ceiling, bool(t.job) and t.job == o.job)
     return UNKNOWN if alike is None else SAME if alike else DIFFERS
 
@@ -1666,6 +1707,10 @@ def _one_pass(a, b):
         return UNKNOWN
     if a == b:  # a mean that does not say of how many repetitions is not known to be the other one
         return UNKNOWN if "mean" in a[0] and not re.search(r"\d", a[0]) else SAME
+    runs = [re.fullmatch(r"run (\d+)-(\d+)", x[0]) for x in (a, b)]
+    if all(runs):  # run 3 is one of runs 2 to 4: each has whole runs before it
+        (low, high), (other_low, other_high) = (tuple(map(int, r.groups())) for r in runs)
+        return SAME if low <= other_high and other_low <= high else DIFFERS
     return UNKNOWN if None in (a[1], b[1]) else DIFFERS
 
 
@@ -1717,10 +1762,12 @@ def weighs(field, t, o):
     if field == "counted":  # llama-bench repeats each test, and its first repetition has another speed than the mean
         bench = t.family == "llama.cpp" and any(r.depth is not None or str(r.task or "").startswith(PROTOCOL_TASK_PREFIX) for r in (t, o))
         if ours_twice and {t.platform, o.platform} <= {"mac", "ios"}:
-            bench = False  # the app's own benchmark, no llama-bench: `run` says which of its calls a row is
+            return ""  # the app's own benchmark, no llama-bench: `run` says which of its calls a row is
         return "out" if a or b or bench else ""
     if field == "context" and not one and t.depth is not None and o.depth is not None:
         return ""  # two llama-bench runs: it takes the context size from the lengths
+    if field == "context" and t.family == o.family == "mlx":
+        return "beside" if one else ""  # its cache grows with the text; a size beside an MLX row allocates nothing
     if field in ("prompt_tokens", "output_tokens") and not one and ours_twice and t.task and t.task == o.task:
         return ""  # one task of this bench is one text
     return "out"

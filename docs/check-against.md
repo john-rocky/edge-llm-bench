@@ -38,13 +38,14 @@ These have to be there too, or the row is shown and not compared:
 | Condition | How to give it |
 |---|---|
 | Version of the runtime | `Version`, with the kind of file where a release has several: `b13368-snapdragon` |
-| The model file | `Repository` on the Hugging Face Hub and `File`. The command looks up there which bytes had that name. If the file was changed under its name, `Date` or `Model revision` says which one you had. Or give `SHA256` |
+| The model file | `Repository` on the Hugging Face Hub and `File`. The command looks up there which bytes had that name. If the file was changed under its name, `Date` or `Model revision` says which one you had. Or give `SHA256`. An MLX model is a folder: give its commit |
 | Threads of a CPU run | `Threads`; `default` when the command names no number |
 | First or second run | `Run` |
 | Context size | `Context size` |
 | A phone's CPU: its clock limit | `Clock limit`: how many percent below its maximum the limit stood when the run started, 0 for a free one |
 | A Galaxy phone: which chip | Its model number as the device (`SM-S942Q`), or `Chip`. One name is sold with two chips |
 | llama-bench: which repetition the speeds are | `Which repetition counts`, written as `prefill 1 of 5; decode 2 of 5` or `mean of 5`, and `Tokens before the reply` |
+| llama.cpp on a Mac or an iPhone: which runs of one process the speeds are | `Which repetition counts`, written as `runs 2 to 4` or `run 1` |
 
 Other conditions are read when the sheet has them. The report lists the columns it did not read, with their words
 under each row. A unit stands behind the column's name, `TTFT (s)` or `ttft_ms`. A speed without one is taken as tok/s. A time or a memory number without a unit stops the command.
@@ -107,7 +108,8 @@ choice. The pair is compared only when all conditions above are the same on both
   tokens off (never above the run's limit), and stands there with the word "counted".
 - Two clock limits of a phone's CPU go together when both stood at most 5 % down at the start, or within 2 points of each
   other, or when both numbers come from one job on a lab phone. How far the limit falls during a run does not count.
-- Two iPhone runs of this repository go together when both started cool. No program can read the limit there.
+- No program can read the limit of an iPhone. Ours counts as free when the phone started cool, so write 0 for a cool one.
+- An MLX cache grows with the text, so a context size that only one side gives is named and keeps nothing apart.
 - When one side does not say which unit of a phone it used, the row says so and is compared. So it is with the threads and the
   clock limit of a GPU run.
 
@@ -119,6 +121,25 @@ Which of our runs count is decided in `scripts/render_leaderboard.py`. In a fold
 `--include-cpu-capped` does the same for any other folder or file.
 
 In the README's small clone the report prints the command that gets a record it needs.
+
+## What our records say
+
+Each record of a Mac or an iPhone run names its conditions: `conditions.run` (which run of its process it is),
+`conditions.threads` for a CPU run (`engine default` where the program sets no number), `model.sha256`, and the context size.
+The runners add what the program does not write, and `scripts/session_check.py` refuses a record that lacks one
+(`conditions-missing`). `provenance.runnerForm` 2 marks the records of runners that do this. The hash of a file in numbered shards, and of an MLX folder, is one hash of all their files
+(`content_key` in `scripts/model_bits.py`).
+
+Older records lack some of these, and are not refused. The report takes them from what the record and the files of its
+own session prove, and leaves the stored files as they are:
+
+| Condition | Taken from |
+|---|---|
+| Threads of llama.cpp in the app | The program's rule, two cores less than the device has and at most 8, and the number of cores in the record |
+| Threads of LiteRT-LM in the app | The program sets none: the engine's default |
+| The model file | The commit that the record names: `models/files-of-old-records.json` holds the hash the Hub gives for it. Else the notes of the session |
+
+A condition that nothing proves stays unknown, and the row says so.
 
 ## The result
 
