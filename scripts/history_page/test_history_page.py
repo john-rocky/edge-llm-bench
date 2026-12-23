@@ -1200,6 +1200,17 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("A number stands at the newest point of its line", page)
         self.assertNotIn("lower than the version before", page)     # no chart has the mark
 
+    def test_with_three_runtimes_the_memory_stands_in_a_table_of_its_own(self):
+        def heads(page):
+            return [re.findall(r'<th colspan="\d+" class="first left">([^<]+)', table) for table in re.findall(r'<table class="wide">.*?</table>', page, re.S)]
+        rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)]
+        self.results.session("2026-12-23", rows, run="0001")
+        self.assertEqual(heads(self.page()), [["Decode", "Prompt speed", "First token", "Memory"]])
+        self.results.session("2026-12-24", rows + [("executorch-vulkan", "v1.6.0", 60, 600)], run="0002")
+        page = self.page()
+        self.assertEqual(heads(page), [["Decode", "Prompt speed"], ["First token", "Memory"]])
+        self.assertEqual(page.count('<p class="soft">LiteRT-LM v0.21.0; ExecuTorch v1.6.0; llama.cpp b13500.</p>'), 1)
+
     # ---------------------------------------------------------------- against the other runtimes
 
     def test_another_runtime_that_got_faster_is_news(self):

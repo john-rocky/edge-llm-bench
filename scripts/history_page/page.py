@@ -688,7 +688,10 @@ def number_tables(data, rows, dated=False):
     size = RIVALS_PER_TABLE + (not lead)
     groups = [lead + others[i:i + size] for i in range(0, len(others), size)] or [lead]
     for group in groups:
-        out.append(f'<div class="wide-only">{wide_table(data, rows, group, notes, dated)}</div>')
+        # with three runtimes and more the four measures are wider than the page: speeds in one table, the others below it
+        split = (S.METRICS[:2], S.METRICS[2:]) if len(group) > 2 else (S.METRICS,)
+        out += [f'<div class="wide-only">{wide_table(data, rows, group, notes, dated, metrics, not count)}</div>'
+                for count, metrics in enumerate(split)]
     out.append(f'<div class="narrow">{"".join(narrow_card(data, row, runtimes, notes, dated) for row in rows)}</div>')
     out.append(legend(data, rows, notes))
     return "\n".join(out)
@@ -744,16 +747,16 @@ def why_missing(data, row, rt):
     return f"No run of {rt} with this model and task could be used."
 
 
-def wide_table(data, rows, runtimes, notes, dated=False):
+def wide_table(data, rows, runtimes, notes, dated=False, metrics=S.METRICS, first_of_group=True):
     versions = {} if dated else newest_versions(rows, runtimes)
-    head = "" if dated else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
-    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{esc(METRIC[m][0])}<small>{esc(METRIC[m][1])}</small></th>' for m in S.METRICS)
-    second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in S.METRICS for i, rt in enumerate(runtimes))
+    head = "" if dated or not first_of_group else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
+    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{esc(METRIC[m][0])}<small>{esc(METRIC[m][1])}</small></th>' for m in metrics)
+    second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in metrics for i, rt in enumerate(runtimes))
     body = []
     for row in rows:
         ranks = {m: S.ranking(row, m) for m in S.METRICS}
         cells = []
-        for metric in S.METRICS:
+        for metric in metrics:
             for i, rt in enumerate(runtimes):
                 classes, inner = cell(data, row, rt, metric, versions, notes, ranks[metric])
                 classes = " ".join(c for c in ("first" if i == 0 else "", classes) if c)
