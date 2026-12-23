@@ -716,7 +716,7 @@ between them.
   with its first text by more than 5 % as well. In December 2026 the first two limits refused none of 111 stored numbers of the
   benchmark and none of 559 of the long texts. A prompt that an engine keeps from an earlier run and does not read again truly takes that little time: no clock shows it.
   `./bench compare` on Linux and Windows times each call or request itself (`conditions.runSeconds`), and its benchmark is held to that
-  time in the same way.
+  time in the same way. A request to llama.cpp's local server may take 0.05 s longer than the engine's own times; a call of LiteRT-LM's package has no such cost.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
   that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
   the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of

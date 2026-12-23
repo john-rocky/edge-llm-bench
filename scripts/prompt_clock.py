@@ -35,6 +35,8 @@ AT_THE_FIRST_TOKEN = {
 # the prompt. In counted runs of today's builds it came up to 8 late, with older llama.cpp builds up to 38. CLOCK_ROOM, s: what a call takes
 # beside its prompt and its reply; no stored run took more than 0.013.
 TEXT_STEPS, CLOCK_ROOM = 20, 0.02
+REQUEST_ROOM = 0.05     # s; how much longer a run may take that ./bench compare timed itself: a request to a local server took up to 18 ms
+                        # more than the engine's own times. It can only add time, so the other way CLOCK_ROOM holds
 TOO_FEW = "too few prompt tokens for a speed"
 UNKNOWN_CLOCK = "it is not known where this runtime's prompt clock stops"
 NO_COUNT = "a LiteRT-LM run does not say how many tokens its prompt had"

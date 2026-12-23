@@ -208,6 +208,7 @@ import json as _json
 import os as _os
 import re as _re
 import subprocess as _subprocess
+import sys as _sys
 
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 BANDWIDTH_JSON = _os.path.join(_ROOT, "devices", "memory-bandwidth.json")
@@ -655,3 +656,8 @@ def _middle_row(passes, fifth, whole=True, began=None):
         if middle and after:
             row[LATER_GAIN][metric] = middle / after if metric == "ttft_ms" else after / middle
     return row
+
+
+def typed(text):
+    """The commands in a text as a person types them on this computer."""
+    return text.replace("./bench ", ".\\bench.cmd ") if _sys.platform == "win32" else text

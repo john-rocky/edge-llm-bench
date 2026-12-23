@@ -475,6 +475,9 @@ jobs:
       - name: the engines' own programs on Linux (stand-ins)
         if: ${{ !cancelled() }}
         run: python scripts/test_linux_cpu.py
+      - name: setup and compare on a Windows PC (stand-in archives, engines and reads of the PC; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_windows_pc.py
       - name: "the Windows matrix: plan, command lines and records (no PC)"
         if: ${{ !cancelled() }}
         run: python scripts/run_windows_matrix_selftest.py

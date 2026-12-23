@@ -984,8 +984,9 @@ def _second_clock(task, records):
     (prompt_clock.latest_first_text), never the prompt once more besides. The older program's LiteRT-LM call also made its engine, so nothing can be read from its time. No second clock in the record
     = nothing is said."""
     unfit, first = collections.defaultdict(list), []
-    for m, runtime, timed in ((d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds"))
-                              for d in _records({"records": records})):
+    for d in _records({"records": records}):
+        m, runtime, timed = d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds")
+        request = timed and (d.get("provenance") or {}).get("instrument") == "llama-server"      # a call inside the process takes no time of its own
         counts = [m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond")]
         if not all(counts) or counts[0] < prompt_clock.FEWEST_TOKENS:
             continue
@@ -993,9 +994,10 @@ def _second_clock(task, records):
         if task.startswith(PROTOCOL_TASK_PREFIX):
             older = runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")
             if whole := timed or not older and m.get("wallSeconds"):
-                rest = abs(whole - prompt - reply)
+                rest = whole - prompt - reply
+                room = prompt_clock.REQUEST_ROOM if request and rest > 0 else prompt_clock.CLOCK_ROOM
                 for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
-                    unfit[metric].append(rest > own / 10 + prompt_clock.CLOCK_ROOM)
+                    unfit[metric].append(abs(rest) > own / 10 + room)
         elif m.get("promptTokensPerSecondWallClock"):
             first.append((counts[0], counts[0] / m["promptTokensPerSecondWallClock"]))
             unfit["prefill_tps"].append(first[-1][1] > prompt_clock.latest_first_text(prompt, counts[3]))
@@ -1961,7 +1963,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "cpu_threads": sorted({r.get("cpu_threads") or "" for r in p_runs}),
         "empty_context": any(r.get("platform") in ("android", "windows") and r["runtime"].startswith("llama.cpp")
                              and (r.get("task") or "").startswith(PROTOCOL_TASK_PREFIX)
-                             and "+llama-bench-d" not in (r.get("harness_stamp") or "") for r in p_runs),
+                             and not re.search(r"\+llama-(bench-d|server)", r.get("harness_stamp") or "") for r in p_runs),
         "contexts": sorted({r.get("context_tokens") or "" for r in p_runs}),
         "older_way": any(map(_older_way, p_runs)),
         "names_its_state": any(r.get("pass_state") for r in p_runs),

@@ -12,7 +12,7 @@ Where the released programs are enough, the fix is `./bench setup` or `./bench s
 (scripts/bench_setup.py). Xcode and the vendored engines are checked only for a checkout that runs a
 program it built itself: they are for people who change the harness.
 
-  ./bench doctor                       # this computer, a Mac or a Linux one; what a phone needs is a hint only
+  ./bench doctor                       # this computer: a Mac, a Linux computer or a Windows PC; what a phone needs is a hint only
   ./bench doctor --platform iphone     # device absence is then a failure
   ./bench doctor --platform ddp        # DDP lab phones: gcloud, huggingface_hub, the pinned engine files
 
@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 
+from bench_common import typed
 import bench_setup
 import mac_program
 
@@ -105,6 +106,34 @@ def check_linux():
         return True
     try:
         check(OK, "programs", ", ".join(linux_engines.fetch([linux_engines.LITERT, linux_engines.LLAMA], "./bench doctor")))
+    except ValueError as exc:
+        check(FAIL, "programs", str(exc))
+    return True
+
+
+# ---------- windows ----------
+
+def check_windows():
+    """What `compare` needs to measure this Windows PC."""
+    import run_windows_pc
+    import windows_engines
+    import windows_pc
+    try:
+        bench_setup.check_windows(".\\bench.cmd doctor")
+    except bench_setup.Stop as exc:
+        check(FAIL, "this computer", str(exc))
+        return False
+    facts = windows_pc.powershell("facts")
+    gpus = ", ".join(gpu["name"] for gpu in windows_pc.real_gpus(facts)) or "no GPU found"
+    check(OK, "this computer", f"Windows PC, {facts.get('cpu') or 'processor unknown'}; {gpus}")
+    for warning in windows_pc.warnings(facts):
+        check(WARN, "power", warning)
+    found = windows_engines.present()
+    if any(name not in found for name in (windows_engines.LITERT, windows_engines.LLAMA_CPU, windows_engines.LLAMA_VULKAN)):
+        check(WARN, "programs", "not here yet — run ./bench setup")
+        return True
+    try:
+        check(OK, "programs", ", ".join(engine.title for engine in run_windows_pc.ready_engines().values()))
     except ValueError as exc:
         check(FAIL, "programs", str(exc))
     return True
@@ -363,7 +392,7 @@ def check_perf():
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="./bench doctor", description="Say what is missing on this computer, and the command that "
+    ap = argparse.ArgumentParser(prog=typed("./bench doctor"), description="Say what is missing on this computer, and the command that "
                                                                     "fixes it.")
     ap.add_argument("--platform", action="append",
                     choices=["mac", "iphone", "android", "ddp"],
@@ -378,6 +407,8 @@ def main():
     measured = sys.platform == "darwin"  # is this computer one that compare measures?
     if sys.platform.startswith("linux") and "mac" not in req:
         measured = check_linux()
+    elif sys.platform == "win32" and "mac" not in req:
+        measured = check_windows()
     else:
         check_mac("mac" in req or not req and sys.platform == "darwin")
     check_iphone("iphone" in req)
@@ -390,13 +421,13 @@ def main():
     width = max(len(n) for _, n, _ in _RESULTS)
     icon = {OK: "  ok ", WARN: "warn ", FAIL: "FAIL ", SKIP: "skip "}
     for status, name, detail in _RESULTS:
-        print(f"{icon[status]} {name:<{width}}  {detail}".rstrip())
+        print(typed(f"{icon[status]} {name:<{width}}  {detail}".rstrip()))
     fails = sum(1 for s, _, _ in _RESULTS if s == FAIL)
     print(f"\n{fails} failure(s)" if fails else "\nready")
     if measured and not req and not fails:
         setup = any(status == WARN and name == "programs" for status, name, _ in _RESULTS)
         command = "./bench setup" if setup else f"./bench compare {bench_setup.FIRST_MODEL} --set w4 --fetch"
-        print(f"Next, a first comparison on this computer: {command}")
+        print(typed(f"Next, a first comparison on this computer: {command} ").rstrip())
     return 1 if fails else 0
 
 

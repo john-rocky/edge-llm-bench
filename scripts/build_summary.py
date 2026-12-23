@@ -708,7 +708,7 @@ def first_step_of(f, d):
         # a launch with one record holds the warm-up and the measured iteration, and the record is the last one's
         at = (d.get("conditions") or {}).get("iterationIndex") or len(steps)
         if not 0 < at <= len(steps):
-            return m.get("firstStepMS"), None, None
+            return m.get("firstStepMS"), None, m.get("firstStepAtMostMS")
         return steps[at - 1], steps[max(at, 2) - 1] if len(steps) > 1 else None, None
     if m.get("firstStepAtMostMS"):
         return None, None, m["firstStepAtMostMS"]

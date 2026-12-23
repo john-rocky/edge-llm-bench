@@ -838,11 +838,11 @@ def litert_result(line):
                 firstTokenLatencyMS=row["time_to_first_token_in_second"] * 1000)
 
 
-def litert_results(output):
+def litert_results(output, runs=RUNS):
     """One metrics dict per run."""
     rows = [line for line in output.splitlines() if line.startswith(RUN_MARK)]
-    if len(rows) != RUNS:
-        raise ValueError(f"LiteRT-LM printed {len(rows)} runs, {RUNS} were asked for")
+    if len(rows) != runs:
+        raise ValueError(f"LiteRT-LM printed {len(rows)} runs, {runs} were asked for")
     yield from map(litert_result, rows)
 
 
@@ -932,13 +932,13 @@ def word_slips(text):
     return slips
 
 
-def check_metrics(metrics, task):
+def check_metrics(metrics, task, context=CONTEXT):
     for field in ("promptTokensPerSecond", "decodeTokensPerSecond"):
         value = metrics.get(field)
         if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"missing or invalid {field}")
     p, d = metrics.get("promptTokenCount"), metrics.get("generatedTokenCount")
-    if not (type(p) is int and type(d) is int and 0 < d <= BUDGET and 0 < p <= CONTEXT - BUDGET):
+    if not (type(p) is int and type(d) is int and 0 < d <= BUDGET and 0 < p <= context - BUDGET):
         raise ValueError(f"invalid counts {p}x{d}")
     if task == NATIVE and (p, d) != (1024, BUDGET):
         raise ValueError(f"expected 1024x{BUDGET}, got {p}x{d}")
@@ -1263,7 +1263,7 @@ def order_of(found, one, other, cells):
     if apart := model_bits.differences(a.file["bits"], b.file["bits"]):
         which = f"The files of {' and '.join(names)}" if len(cells) > 2 else "The two files"
         lines.append(f"{which} do not store all weights with the same bits: {'; '.join(apart)}.")
-    kept_apart = any(" no order at " in line and f": {compare.NEAR} (" not in line for line in lines)   # by more than the numbers themselves
+    kept_apart = any(" no order at " in line and f": {compare_starts.NEAR} (" not in line for line in lines)   # by more than the numbers themselves
     return not kept_apart, lines
 
 
@@ -1334,7 +1334,7 @@ def report(directory, manifest):
                 lost = "busy" if any(start.why for start in found.starts.values() if start.cell == cell) else "—"
                 print(f"| {name} | {lost} | — | {lost} | {lost} | — | 0 | {text} | {tail}")
                 continue
-            words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told), "warm"))
+            words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(arm, cell, told, starts=True), "warm"))
             arm = compare.warm_arm([start.row for start in counts])
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
@@ -1349,7 +1349,7 @@ def report(directory, manifest):
             said = list(dict.fromkeys(line for lines in pairs for line in lines))
             answer = tuple(pairs[0]) if pairs else ()     # the last line says no more than what was asked: which of the two files is faster
             print("\n".join(said))
-            if any(compare_screen.DOING["prefill_tps"] in line and ("no order" not in line or f": {compare.NEAR} (" in line) for line in said):
+            if compare_starts.reading_named(said):
                 print(compare_starts.TO_THE_FIRST_TOKEN)
     print()
     notes(directory, found)
@@ -1365,7 +1365,7 @@ def checked(found):
     """What the records say against the numbers (compare_screen.checked), of a number of several starts."""
     problems = {**compare.speed_problems(found.manifest, found.records), **found.left_out}
     told = compare.reply_words(found.records)
-    arms = {cell: compare.with_replies(compare.warm_arm([start.row for start in starts]), cell, told)
+    arms = {cell: compare.with_replies(compare.warm_arm([start.row for start in starts]), cell, told, starts=True)
             for cell, starts in found.counts.items() if starts}
     runs = {cell: min(len(start.runs) for start in found.starts.values() if start.cell == cell)
             for cell in {start.cell for start in found.starts.values()}}

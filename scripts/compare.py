@@ -9,7 +9,8 @@ pixel11pro, iphone18pro) runs the model list's own rows for that device, byte fo
 dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
 Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
 leaves them out; --report prints one folder's numbers. A Linux x86-64 host (--device linux-cpu) runs the
-llama.cpp and LiteRT-LM files on its CPU through scripts/run_linux_cpu.py. Without --device it is the computer this runs on.
+llama.cpp and LiteRT-LM files on its CPU through scripts/run_linux_cpu.py, and a Windows PC measures
+itself, the CPU and the GPU, through scripts/run_windows_pc.py. Without --device it is the computer this runs on.
 
 Scope: honest operator mistakes and the record shapes written by the Mac runners.
 Out of scope: deliberately setting TMPDIR under results/, redirecting links or
@@ -41,7 +42,7 @@ import uuid
 from urllib.parse import quote
 
 import answer_check
-from bench_common import another_chip, atomic_write, logical_model
+from bench_common import another_chip, atomic_write, logical_model, typed
 import bench_setup
 import build_summary
 import cell_gate
@@ -188,6 +189,8 @@ def this_computer():
         return DEVICE
     if sys.platform.startswith("linux") and this_system.machine() == "x86_64":
         return "linux-cpu"
+    if sys.platform == "win32":
+        return "windows"
     return None
 
 
@@ -320,8 +323,12 @@ def print_models(device):
         runtimes = [runtime for runtime in model_files.RUNTIMES if runtime in linux_engines.releases()]
     elif (data["devices"].get(device) or {}).get("platform") == "mac":
         where, platform, runtimes = "this Mac", "mac", model_files.RUNTIMES
+    elif device == "windows":
+        import run_windows_pc
+        where, platform, runtimes = "this Windows PC", device, list(run_windows_pc.RUNTIMES)
     else:
-        raise ValueError("--list shows what a Mac or a Linux computer can compare. For a phone, ./bench compare MODEL --device "
+        raise ValueError("--list shows what a Mac, a Linux computer or a Windows PC can compare. For a phone, "
+                         "./bench compare MODEL --device "
                          f"{device} --dry-run says whether it can.")
     here = platform != "mac" or this_computer() == DEVICE
     if not here:
@@ -355,8 +362,8 @@ def print_models(device):
         print("\n" + "\n".join([*(f"{star} {line}" for line, star in marks.items()), *general]))
     if named:
         other, _, short, name = min(named)
-        print(f"\nTo download the {'smallest' if other else 'first'} one: ./bench compare {short} --set {name} --fetch")
-    print(f"For files of your own: ./bench compare myteam/MyModel --set w4 {file_words(runtimes)}")
+        print(typed(f"\nTo download the {'smallest' if other else 'first'} one: ./bench compare {short} --set {name} --fetch"))
+    print(typed(f"For files of your own: ./bench compare myteam/MyModel --set w4 {file_words(runtimes)}"))
     if not here:
         print("This computer is not a Mac: type these commands on a Mac.")
 
@@ -613,6 +620,9 @@ def run_command(campaign, plan, raw, summary, files=()):
 
 def memory_bytes():
     """This computer's memory."""
+    if sys.platform == "win32":
+        import windows_pc
+        return windows_pc.memory()[0]
     if sys.platform != "darwin":
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     return int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True))
@@ -854,9 +864,10 @@ def reply_words(rows):
     return {file: words for file, runs in texts.items() if (words := run_flags.told_words(runs))}
 
 
-def with_replies(arm, cell, words):
-    """A benchmark number has no reply of its own: the words of its file's replies stand beside it, so it is in no order either."""
-    if cell[2].startswith(TEXT_TASKS) or cell[:2] not in words:
+def with_replies(arm, cell, words, starts=False):
+    """A benchmark number has no reply of its own: the words of its file's replies stand beside it, so it is in no order either. starts:
+    the arm is over one number for each start, so the words of its text count starts, and those of the file every run."""
+    if cell[2].startswith(TEXT_TASKS) and not starts or cell[:2] not in words:
         return arm
     return dict(arm, warm_told=words[cell[:2]], cold_told=words[cell[:2]])
 
@@ -1760,11 +1771,18 @@ def plan_phone(args, data, model, screen):
 
 def prepare(args):
     """Plan the comparison, then fetch, queue or run it -> the exit code (None: 0)."""
-    if args.quick and args.device != "linux-cpu":
-        raise ValueError(f"--quick is for a Linux computer, and this comparison runs on {args.device}")
+    if args.quick and args.device not in ("linux-cpu", "windows"):
+        raise ValueError(f"--quick is for a Linux computer or a Windows PC, and this comparison runs on {args.device}")
+    if args.minutes and args.device != "windows":
+        raise ValueError(f"--minutes is for a Windows PC, and this comparison runs on {args.device}")
+    if args.threads is not None and args.device != "windows":
+        raise ValueError(f"--threads is for a Windows PC, and this comparison runs on {args.device}")
     if args.device == "linux-cpu":
         import run_linux_cpu  # imports this module; the Linux arm plans and runs its own cells
         return run_linux_cpu.prepare(args)
+    if args.device == "windows":
+        import run_windows_pc  # the same for the Windows PC this runs on
+        return run_windows_pc.prepare(args)
     devices = model_list.load()["devices"]
     device = devices.get(args.device)
     if not device or device["platform"] not in ("mac", *PHONE_PLATFORMS):
@@ -2151,9 +2169,6 @@ def starts_first(words, pair, names=()):
     return "no order: " + "; ".join([*rest, compare_screen.too_few(starts, needed)])
 
 
-NEAR = "too near each other"  # what render_leaderboard.order_words says when only the numbers stand against an order
-
-
 def faster_line(where, platform, task, sides, metric, names, passes="starts"):
     """The sentence that names the faster side, or says why neither is (faster). sides: (runtime, the aggregate of all its passes, the one
     that tells how far its numbers lie apart) of each. names: what the sentence calls the two."""
@@ -2162,7 +2177,7 @@ def faster_line(where, platform, task, sides, metric, names, passes="starts"):
     who, times, words = faster(platform, task, *pair, metric, rough, names)
     if who is None:
         words = words.removeprefix("no order: ")
-        if words == NEAR:
+        if words == compare_starts.NEAR:
             words += " ({} tok/s)".format(", ".join("{} {:.0f} to {:.0f}".format(name, *arm["ranges"][metric][:2])
                                                     for name, (_, arm) in zip(names, pair)))
         return f"{where}, no order at {doing}: {words}."
@@ -2179,7 +2194,7 @@ def small_gain(asked):
     """How large a gain has to be to show where two files of one engine are too near each other: APART, or as much as the passes of one of
     them or the two medians lie apart, if that is more. asked: what faster_line was asked of the two, each speed once."""
     sizes = {}
-    for where, _, _, sides, metric, *_ in (near := [one for one in asked if NEAR in faster_line(*one)]):
+    for where, _, _, sides, metric, *_ in (near := [one for one in asked if compare_starts.NEAR in faster_line(*one)]):
         speed, apart = ("prefill", "prefill_spread") if metric == "prefill_tps" else ("warm", "spread")
         one, other = (side[-1] for side in sides)
         if one.get("unsteady") or other.get("unsteady"):     # how much that did to the speed is not known
@@ -2389,6 +2404,9 @@ def report_campaign(directory):
     if manifest.get("platform") == "linux-cpu":
         import run_linux_cpu  # imports this module
         return run_linux_cpu.report(directory, manifest)
+    if manifest.get("platform") == "windows":
+        import run_windows_pc
+        return run_windows_pc.report(directory, manifest)
     files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
     if not (directory / "artifact_hashes.json").is_file():  # the run writes it at its end
@@ -2479,6 +2497,9 @@ def report(path, private):
                  if ((directory := campaign / "raw" / campaign.name) / "compare.json").is_file()]
     else:
         paths = [record_folder(path)]
+        if not paths[0].exists() and str(path) == path.name:  # the name of a comparison in the user's cache
+            named = locations(path.name, True)[1] / path.name
+            paths = [named] if named.is_dir() else paths
     if not paths:
         raise ValueError("no measured run is in this folder")
     code, failures = 0, []
@@ -2501,7 +2522,7 @@ def report(path, private):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="./bench compare", description=DESCRIPTION, epilog=EXAMPLES,
+    parser = argparse.ArgumentParser(prog=typed("./bench compare"), description=DESCRIPTION, epilog=typed(EXAMPLES),
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model", nargs="?", help="a short name of --list, or ORG/NAME of a model on the Hugging Face Hub. With a "
                                                  "--file for each runtime, any name of your own")
@@ -2522,10 +2543,16 @@ def main(argv=None):
                         help="do not wait. On Linux: measure on a busy machine too, and mark the numbers as no result. On a Mac "
                              "that queues its measurements: start at once")
     parser.add_argument("--quick", action="store_true",
-                        help="on Linux: one start of each engine for a task instead of three. The report has the numbers and does "
+                        help="on Linux and Windows: one start of each engine for a task instead of three. The report has "
+                             "the numbers and does "
                              "not say who is faster")
     parser.add_argument("--verbose", action="store_true",
                         help="on a Mac or Linux: print everything the programs print, not only the lines for a reader")
+    parser.add_argument("--minutes", type=float,
+                        help="on Windows: begin no start that would end later than this many minutes from now")
+    parser.add_argument("--threads", type=int, metavar="N",
+                        help="on Windows: N CPU threads for each engine, instead of its own default. Only when both have "
+                             "the same number does the report say who is faster on the CPU")
     parser.add_argument("--report", nargs="?", const="", metavar="FOLDER",
                         help="print the report of an earlier comparison again: the folder that holds its compare.log")
     args = parser.parse_args(argv)
@@ -2533,22 +2560,22 @@ def main(argv=None):
     try:
         if args.report is None and args.device is None:
             raise ValueError(f"this computer ({this_system.system()} {this_system.machine()}) is not one that compare can "
-                             "measure: it takes a Mac with Apple silicon, a Linux computer with an x86-64 processor, or a phone. "
-                             "For Windows see windows/README.md")
+                             "measure: it takes a Mac with Apple silicon, a Linux computer or a Windows PC with an x86-64 "
+                             "processor, or a phone.")
         if args.list and args.report is None:
             print_models(args.device)
             return 0
         if args.report is not None:
-            if (args.model or args.file or args.dry_run or args.fetch or args.now or args.quick
-                    or bool(args.report) == bool(args.private)):
+            if (args.model or args.file or args.dry_run or args.fetch or args.now or args.quick or args.minutes
+                    or args.threads is not None or bool(args.report) == bool(args.private)):
                 parser.error("--report takes one folder, the one that holds compare.log, or --private")
             return report(Path(args.report) if args.report else None, args.private)
         else:
             if not args.model:
-                parser.error("name a model, for example Qwen/Qwen3-0.6B. All names: ./bench compare --list")
+                parser.error(typed("name a model, for example Qwen/Qwen3-0.6B. All names: ./bench compare --list"))
             return prepare(args) or 0
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
-        print(f"compare: {exc}", file=sys.stderr)
+        print(typed(f"compare: {exc}"), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("compare: stopped.", file=sys.stderr)

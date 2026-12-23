@@ -1201,6 +1201,18 @@ class SameState(unittest.TestCase):
         # a chat's few tokens have no prompt speed, so their clock is not asked
         self.assertEqual(board._second_clock(SHORT, tuple(side("mlx-swift", NATIVE)[1]["records"])), (set(), None))
 
+    def test_a_run_that_compare_timed_itself(self):
+        """A card that reads the prompt in 33 ms and writes for 500 ms. A request can only add time to that."""
+        prompt_only = {"prefill_tps", "ttft_ms"}
+        server, package = ("llama.cpp-cuda", "llama-server"), ("litert-lm-gpu", "litertlm_package_bench.py")
+        for (runtime, instrument), prompt, whole, unfit in (
+                (server, 0.033, 0.533, set()), (server, 0.033, 0.573, set()), (server, 0.033, 0.60, prompt_only), (server, 0.0825, 0.533, prompt_only),
+                (server, 0.033, 0.653, {*prompt_only, "decode_tps"}), (package, 0.033, 0.533, set()), (package, 0.033, 0.573, prompt_only)):
+            record = {"runtime": runtime, "provenance": {"instrument": instrument}, "conditions": {"runSeconds": whole}, "metrics": {
+                "promptTokenCount": 1024, "promptTokensPerSecond": 1024 / prompt, "generatedTokenCount": 256, "decodeTokensPerSecond": 512}}
+            with self.subTest(runtime=runtime, prompt=prompt, whole=whole), patch.object(board, "_records", return_value=[record] * 3):
+                self.assertEqual(board._second_clock.__wrapped__(NATIVE, ()), (unfit, None))
+
     def test_a_restless_mac_still_gets_its_answer(self):
         """Small programs beside every run, a browser at 5 %: the order stands, on the GPU and on the CPU."""
         for busy, said in ((["Browser:5%"], False), (["Browser:5%", "WindowServer:20%", "launchd:4%"], False), (["compiler:780%"], True)):

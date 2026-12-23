@@ -1,8 +1,8 @@
 # Compare one model across runtimes
 
 `./bench compare` measures one model's LiteRT-LM, llama.cpp and MLX files that store the weights at the same number of
-bits, in one session on one Mac, Linux computer or phone. Without `--device` it measures the computer it runs on.
-The MLX files run in MLX's Swift package; no row of its Python package (mlx-lm) is in this repository yet.
+bits, in one session on one Mac, Linux computer, Windows PC or phone. Without `--device` it measures the computer it
+runs on. The MLX files run in MLX's Swift package; no row of its Python package (mlx-lm) is in this repository yet.
 On a Mac, an ExecuTorch file and a Core AI file of the model join them when the model list
 ([model-list.md](model-list.md)) has one at these bits. It has one only after the file's answers passed the list's check.
 
@@ -249,7 +249,8 @@ Two words change this:
 
 A start in which the engine ended early is treated in the same way. So is one whose speeds do not fit the time its runs
 took: the computer stood still, or the engine reads its clock wrongly. In the benchmark the times for the prompt and the answer
-have to add up to the time of the run, to a tenth of each and 0.02 seconds. Where they do not in half of the runs, that speed is
+have to add up to the time of the run, to a tenth of each and 0.02 seconds; a run of llama.cpp may take 0.05 seconds longer, for
+the request to its server. Where they do not in half of the runs, that speed is
 no result: it stands in the table, it is in no order, and the command exits with 2. A wrong speed of the prompt alone can stay
 unseen when the model reads the prompt in a fraction of a second.
 The comparison ends when LiteRT-LM's CPU library, XNNPACK or YNNPACK, left more than half of the model's operations to slow
@@ -274,6 +275,113 @@ To print the report again:
 ```
 
 For a comparison that was stopped it says after how many measurements. There is no report then.
+
+## On a Windows PC
+
+You need Windows 10 or 11 on an Intel or AMD processor, [Git](https://git-scm.com/downloads/win) and 64-bit
+[Python](https://www.python.org/downloads/windows/) 3.11 or newer. Nothing is built, and you need no administrator
+rights. llama.cpp also needs Microsoft's Visual C++ runtime, which most PCs have. Where it is missing, `setup` stops and
+names its installer, which does ask for administrator rights. Type these lines in PowerShell or in a cmd window:
+
+```
+git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
+cd edge-llm-bench
+.\bench.cmd setup windows
+.\bench.cmd compare Qwen/Qwen3-0.6B --set w4 --fetch
+.\bench.cmd compare Qwen/Qwen3-0.6B --set w4
+```
+
+`setup` downloads LiteRT-LM's Python package and the llama.cpp programs, checks them, and unpacks them in the checkout.
+That is 89 MB, and 656 MB more when the PC has an NVIDIA GPU. `--fetch` downloads 772 MB of model files to
+`.cache\huggingface` in your user folder. Unpacked, the programs take 0.2 GB, or 1.1 GB with an NVIDIA GPU. The last
+line measures and prints the report.
+
+On a laptop with an RTX 5080 Laptop GPU, `setup` took 80 seconds, `--fetch` 31 seconds and the last line 17 minutes. On a
+busy PC the last line takes longer. Two words at its end make it shorter:
+
+- `--quick` starts each engine once for a task instead of three times. That report has the numbers and does not say who is
+  faster.
+- `--minutes 15` begins no start that would end later than 15 minutes from now. The report names the starts that did not
+  run.
+
+It measures LiteRT-LM and llama.cpp, each on the CPU and on the GPU. MLX does not run on Windows. On an NVIDIA GPU of the
+GTX 16 or RTX 20 series or newer, with driver 580 or newer, llama.cpp uses CUDA. On any other GPU it uses Vulkan.
+LiteRT-LM answers the text prompt through the chat API of its Python package, and its replies are checked like those of
+llama.cpp.
+
+On the CPU each engine takes its own default number of threads: 4 in LiteRT-LM, one per core in llama.cpp. The report then
+prints both speeds and does not say which engine is faster, because the settings are not the same. With `--threads 8` at
+the end of the line both engines run with 8 threads, and the report can say who is faster at that number.
+
+Each engine starts three times for a task, and the two take turns: the one that goes first changes with every round. A
+start runs the task four times. Its number is the median of runs 2 to 4; the first run never counts. The speed in the
+table is the median of the starts. The records keep every run.
+
+After the timed runs of the text prompt, each engine answers four short questions, once on the CPU and once on the GPU. A
+row gets no speed when an answer has not ended after 1,024 tokens (`the answer was cut`). It gets none either when an answer
+repeats itself, when fewer than two of the four are right, or when the GPU gets one wrong that the same file answers rightly on
+the CPU (`the answer was wrong`). A small model can answer one wrongly on both. The row then keeps its speed, and the table
+says so beside it: `4-bit file, wrong answer to 1 of 4 short questions`. A line under the tables has the answer, and what the
+8-bit file of the same model said. The records keep every answer.
+
+A text prompt that leaves no room for the reply in the 2,048 tokens is left out for both engines, as on Linux. The first start
+finds it out and prints both numbers. The benchmark then runs as usual, the four questions behind it, and the command ends with
+exit code 2.
+
+Plug a laptop in and close heavy programs before you start. WSL (Linux on Windows) is one of them: `wsl --shutdown` stops
+it. Each start waits for the PC to be quiet: other programs use less than 25 % of the processor and 10 % of the GPU. It
+waits up to 15 seconds for that, and longer when earlier starts did not need theirs.
+
+With other programs on half a core or more beside a start on the CPU, or one core beside a start on the GPU, the speeds stand,
+but the report may not say which engine is faster. That is read in the second before the start and while it runs; of the three
+runs that count, the middle one's number is taken. So the first start waits up to 5 minutes for less, and each later one up to
+30 seconds. When the PC does not get that quiet once, the later starts do not wait for it.
+
+A start on a busy PC does not count. The PC was busy when it was not quiet right before the start, when other programs
+took 25 % of the processor or more during one of the counted runs, or when the GPU was at work after the engine had ended.
+Up to two rounds of a task that had such a start run once more, with both engines, so that the two still take turns. So
+does a round with a start whose speeds do not fit the time its runs took. When fewer than two such rounds are there, one with
+half a core or a core of other programs beside it, as above, runs once more too, and the quieter of its two tries counts. The
+report lists each of these starts, and a row without any other start says `busy` in place of the speeds. When the PC's load
+could not be read at a start, the report lists that start as `Not known`, and its row has no order. When a row lacks one of
+its three starts, no engine is called faster there. The last line of the report then says `Not all checks passed` and names
+the row, and the command ends with exit code 2. Close the programs and type the last line again. When the PC runs on its
+battery or saves power, the report says so, in its last line too. No Windows setting is changed.
+
+The report starts with the PC: Windows, processor, GPUs with their drivers, memory and power. Under each table it says
+which engine is faster, CPU beside CPU and GPU beside the same GPU. On the GPU each engine takes the way its released program
+has, and the sentence names both: LiteRT-LM through WebGPU, llama.cpp through CUDA or Vulkan. It names a faster one only when
+all of this holds:
+
+- three starts of each engine count, they took turns, and the prompts and answers have the same length within 10 %;
+- on the CPU, both engines ran with the same number of threads (`--threads`);
+- LiteRT-LM's CPU libraries, or the GPU, took at least half of the operations for writing the answer, by the engine's log;
+- LiteRT-LM's log or its model file says which context it made, and no reply is shorter than 32 tokens. The usual context is
+  2,048 tokens. A LiteRT-LM file that is made for another one keeps it, and llama.cpp gets the same. The title of the table
+  says which one it was;
+- the slowest start of the faster engine is above the fastest start of the slower one;
+- the medians are more than 5 % apart, and for the prompt the first tokens also come more than 10 ms apart. For the prompt this
+  has to hold for every value that LiteRT-LM's speed can have: its own speed, which the table shows, stops before the first
+  token of the answer, and that token's time is known only as "at most".
+
+A start has no number at all when the engine made another context than the one it was asked for, or when the speeds
+it reports do not fit the time the run took. In the benchmark the rule is that of [Linux](#on-linux-x86-64-cpu): the times for
+the prompt and the answer add up to the time of the run, or that speed is no result and the command exits with 2. A wrong
+speed of the prompt alone can stay unseen when the prompt is a small part of the run, as on a fast GPU. When LiteRT-LM's log of
+a start is gone or does not say how much of the model ran there, no engine is called faster there, and the command exits with 2.
+
+What this cannot see: an engine that something else slowed down in every one of its starts, without using much of the processor,
+looks the same as a slower engine. So does one that shared the GPU with another program only while it ran: the GPU's load is read
+before and after a start, not during it. When a result surprises you, run the command again at another time.
+
+LiteRT-LM has two libraries for the CPU, XNNPACK and YNNPACK. The report says which of them ran, from the engine's log.
+The Windows records in this repository come from a LiteRT-LM program built from source, which has no YNNPACK
+([windows/README.md](../windows/README.md)). The Python package has it. Do not compare your numbers with those records.
+
+The records are in `.cache\edge-llm-bench\compare` in your user folder. The command prints the line that shows the report
+again. The report names no folder of yours, so you can paste it into an issue. Of the programs that kept the PC busy it names
+those of Windows. Any other stands there as `another app`; its name is in `other-programs.local.txt`, beside the records. To
+remove everything, delete the checkout, that folder and the model files.
 
 ## On a phone
 
@@ -335,18 +443,19 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 |---|---|
 | Prefill tok/s | Prompt tokens read per second, the median of the counted runs |
 | Decode tok/s | Answer tokens written per second, the median of the counted runs |
-| Warm n, n | How many runs were counted |
-| Decode spread % | The fastest counted run minus the slowest, as a share of the median. A wide spread means the runs disagree: measure again |
-| Text check | How many answers are empty or meaningless. `unchecked` stands on the benchmark task, which writes no answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
+| Warm n, n | How many runs were counted. On Windows: how many starts |
+| Decode spread %, Prefill spread % (Windows) | The fastest counted run minus the slowest, as a share of the median. On Windows: the fastest start minus the slowest. A wide spread means that they disagree: measure again |
+| Text check | How many answers are empty or meaningless. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
 | Bits | The bits read from the file: body, output head, token embedding |
+| Runs on (Windows) | The CPU with the engine's number of threads, or the GPU the engine named |
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
 | CPU-capped runs (phone) | Runs during which the phone lowered its CPU clock |
 
-The lines under a table are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A line that
-starts with `Failed:` is a run that ended without a record, so its file was measured with fewer runs. A Mac report ends
-with the engine versions that ran. When this checkout expects other versions, that line names them too. A row of
-ExecuTorch or Core AI has a line of its own there: the version, whether it ran on the GPU or the CPU, and what else is
-different from the other rows.
+The lines under a table are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A Windows report has
+sentences in their place. A line that starts with `Failed:` is a run that ended without a record, so its file was measured
+with fewer runs. A Mac report ends with the engine versions that ran. When this checkout expects other versions, that line
+names them too. A row of ExecuTorch or Core AI has a line of its own there: the version, whether it ran on the GPU or the
+CPU, and what else is different from the other rows.
 
 Under each ratio stand two lines, one for the prompt and one for the reply. Each says which runtime is faster, or why these
 numbers do not decide it, for example `reply: mlx-swift is faster (same bits)` or `prompt: no order: one side has fewer than
@@ -365,7 +474,8 @@ model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-
 at exactly those counts. An Android phone runs the first task, and the second too for a model whose entry in the model
 list has `native_rows`; ExecuTorch and Core AI run only the first. On a Mac, each file runs four times per task, and the
 first, cold run is not counted. On a phone every start of LiteRT-LM or llama.cpp answers the text twice, with a rest between,
-and the second answer counts.
+and the second answer counts. On a Windows PC, it starts three times per task and runs four times in each start. Again
+the first run is not counted.
 
 Why is LiteRT-LM slower here? Where it is behind, a report from an Android phone or a Linux computer has the finished command
 for the place where it is furthest behind, just above its last lines: `./bench profile <record> --beside llama.cpp`. It runs
@@ -405,6 +515,7 @@ In the report:
   `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
   when the computer is quiet.
 - When every number may be used, the last line says `All checks passed`. On Linux it then says which engine is faster, or why
-  neither is called so.
+  neither is called so. On a Windows PC that stands under each table.
 - `--report` on the folder of a comparison ends with the same last line and the same exit code.
+- On Windows, a start on a busy PC does not count, and a model file that changed during the comparison leaves no report.
 - A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

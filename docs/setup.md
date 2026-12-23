@@ -8,7 +8,8 @@ the command that fixes it:
 ./bench doctor
 ```
 
-`bench` needs Python 3.9 or newer. macOS brings one with its command line developer tools, as `/usr/bin/python3`.
+`bench` needs Python 3.9 or newer, and 3.11 on Windows. macOS brings one with its command line developer tools, as
+`/usr/bin/python3`.
 
 ## Mac
 
@@ -98,9 +99,22 @@ entitlements that only Xcode's window can set. Plan half a day the first time.
 
 ## Windows
 
-You drive the laptop over SSH from another machine. LiteRT-LM publishes no Windows program, so it is built on the laptop,
-about 50 minutes with 16 cores. llama.cpp comes from its published release.
-[`windows/README.md`](../windows/README.md) has the steps.
+To measure the PC you sit at, nothing is built:
+
+```
+.\bench.cmd setup windows
+```
+
+It downloads LiteRT-LM's Python package and the llama.cpp programs, checks their size and SHA-256, and unpacks them into
+`.build\downloaded\windows` in the checkout. On a PC with an NVIDIA GPU it also gets llama.cpp's CUDA build. It installs
+nothing into Windows. A second call checks the files and downloads nothing.
+[compare.md](compare.md#on-a-windows-pc) says what the PC needs and has the first comparison.
+
+### Over SSH
+
+The rows of a `.cells` file run on a laptop you drive over SSH from another machine. They use LiteRT-LM's command line
+program. It is not published for Windows, so it is built on the laptop, about 50 minutes with 16 cores. llama.cpp comes
+from its published release. [`windows/README.md`](../windows/README.md) has the steps.
 
 ## What the harness checks while it measures
 

@@ -113,6 +113,7 @@ own-computer-selftest	4	python scripts/test_compare_screen.py	what a person read
 own-computer-selftest	1	python scripts/test_no_winner.py	what bench compare says before a run about who will not be called faster, held against the report's own rules
 own-computer-selftest	5	python scripts/test_compare_extra.py	ExecuTorch and Core AI in bench compare, from the choice of files to the report (stand-in engines, no network)
 own-computer-selftest	3	python scripts/test_linux_cpu.py	the engines' own programs on Linux (stand-ins)
+own-computer-selftest	50	python scripts/test_windows_pc.py	setup and compare on a Windows PC (stand-in archives, engines and reads of the PC; no network)
 own-computer-selftest	2	python scripts/run_windows_matrix_selftest.py	the Windows matrix: plan, command lines and records (no PC)
 own-computer-selftest	150	python scripts/test_versions.py	bench versions, two versions of an engine in turns from the fetch to the verdict (stand-in phone and builds; no network)
 own-computer-selftest	24	python scripts/why_slow/test_why_slow.py	bench profile: timers, stacks and the page (stand-in phone, lab and engines)

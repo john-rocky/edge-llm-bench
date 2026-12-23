@@ -33,10 +33,10 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 |---|---|---|
 | Mac | the six lines above | Apple silicon, macOS 27 or newer |
 | Linux | the six lines above; they measure its CPU | an x86-64 processor, Python 3.11 or newer, and the library libgomp (Ubuntu, Debian: `sudo apt install libgomp1`) |
-| Windows | [`windows/README.md`](windows/README.md) has the lines | a build of LiteRT-LM, about an hour |
+| Windows | five lines for PowerShell or cmd: [docs/compare.md](docs/compare.md#on-a-windows-pc) | Windows 10 or 11, an Intel or AMD processor, Git, 64-bit Python 3.11 or newer |
 | Android phone on a USB cable | `./bench setup android`, which prints the next line | a Mac with `adb` |
 
-`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet.
+`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux and Windows. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet. On Windows, a measurement on a busy PC does not count.
 
 When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
@@ -85,6 +85,7 @@ You can read the records without any setup. To measure, set up the device once. 
 | Android phone on a USB cable | `./bench setup android` | – | [docs/setup.md](docs/setup.md#android) |
 | iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 | Linux x86-64, on its CPU | `./bench setup` | under a minute | [docs/compare.md](docs/compare.md#on-linux-x86-64-cpu) |
+| Windows PC | `.\bench.cmd setup windows` | about a minute | [docs/compare.md](docs/compare.md#on-a-windows-pc) |
 | Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
 
 Only people who change the Mac program build it: about 45 minutes the first time ([docs/setup.md](docs/setup.md#build-the-program-yourself)).

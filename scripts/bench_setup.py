@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Get the benchmark programs of a published release: no Xcode, no NDK, no build.
 
-  ./bench setup                                         # for the computer it runs on, a Mac or a Linux one
+  ./bench setup                                         # for the computer it runs on
   ./bench setup mac                                     # the Mac program -> .build/downloaded/<archive name>/
   ./bench setup linux                                   # the engines -> ~/.cache/edge-llm-bench/linux-cpu/
+  .\\bench.cmd setup windows                            # the engines -> .build\\downloaded\\windows\\
   ./bench setup android [--serial SERIAL] [--replace]   # the engines -> android/bin/, then onto one attached phone
 
 What to fetch, its size and its SHA-256 come from this checkout: releases/index.json for the LiteRT-LM version it
-pins, scripts/linux_engines.py for Linux, and environment.lock.json and android/engine-pins.json for the phone's files.
+pins, scripts/linux_engines.py for Linux, windows/engine-pins.json for a Windows PC, and environment.lock.json and
+android/engine-pins.json for the phone's files.
 A second call finds the files, checks them and changes nothing. A build that is there and differs from its pin is never
 written over; --replace allows it on the phone. Whatever stops the command is one line that says what to do, with exit
 code 2. HELP is what --help prints.
@@ -28,18 +30,21 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from typing import NamedTuple
 from urllib.error import HTTPError, URLError
+import zipfile
 import zlib
 
-from bench_common import atomic_write
+from bench_common import atomic_write, typed
 import device_ids
 import mac_program
 import pin_bump
+import windows_engines
 
 HELP = """Get the benchmark programs for a machine and check them. Nothing is built.
 
-  ./bench setup            this computer, a Mac or a Linux one
+  ./bench setup            this computer: a Mac, a Linux computer or a Windows PC
   ./bench setup android    the Android phone on a USB cable
 
 A second call finds the files, checks them and changes nothing. docs/setup.md has the details."""
@@ -88,6 +93,10 @@ def network_reason(exc, name, again):
     if isinstance(reason, ssl.SSLCertVerificationError) and sys.platform.startswith("linux"):
         return (f"This computer cannot check web certificates: install its package ca-certificates (Ubuntu, Debian: sudo apt install "
                 f"ca-certificates), then run {again} again.")
+    if isinstance(reason, ssl.SSLCertVerificationError) and sys.platform == "win32":
+        return (f"This Python ({sys.executable}) could not check the web certificate behind {name} "
+                f"({reason.verify_message}): check this PC's clock, and any proxy or virus scanner that reads web "
+                f"traffic, then run {again} again.")
     if isinstance(reason, ssl.SSLCertVerificationError):
         return (f"This Python ({sys.executable}) cannot check web certificates. Use the one macOS brings: "
                 f"/usr/bin/python3 {again}")
@@ -167,6 +176,8 @@ def check_mac(again):
     if sys.platform.startswith("linux"):
         raise Stop("This is not a Mac. For this Linux computer run ./bench setup linux. For an Android phone attached to it run "
                    "./bench setup android.")
+    if sys.platform == "win32":
+        raise Stop("This is not a Mac. For this PC run .\\bench.cmd setup windows.")
     if sys.platform != "darwin":
         raise Stop("This is not a Mac. For an Android phone attached to this computer run ./bench setup android.")
     if output(["sysctl", "-n", "hw.optional.arm64"]) != "1":
@@ -282,6 +293,89 @@ def setup_linux():
     names = linux_engines.fetch(runtimes, "./bench setup", lambda line: print(line, flush=True))
     print(f"The programs are here and checked: {', '.join(names)}. Folder: {linux_engines.cache_folder()}")
     print(f"Next, the model files: ./bench compare {FIRST_MODEL} --set w4 --fetch")
+
+
+# ---------- windows ----------
+
+def check_windows(again):
+    """Everything the engines need of this computer, before anything is downloaded."""
+    if sys.platform != "win32":
+        raise Stop("This is not a Windows PC. On a Mac run ./bench setup mac.")
+    if windows_engines.arm64():
+        raise Stop("This PC has an Arm processor and the programs are built for x86-64 ones (Intel or AMD).")
+    if sys.version_info < windows_engines.MIN_PYTHON or sys.maxsize < 1 << 32:
+        raise Stop(f"LiteRT-LM needs Python {'.'.join(map(str, windows_engines.MIN_PYTHON))} or newer, 64-bit, and this "
+                   f"is {sys.version.split()[0]} ({sys.executable}): install one from https://www.python.org/downloads/"
+                   f"windows/, then run {again} again.")
+    lacking = windows_engines.missing_runtime()
+    if lacking:
+        raise Stop(f"llama.cpp needs Microsoft's Visual C++ runtime and this PC does not have it ({lacking}): install "
+                   f"https://aka.ms/vs/17/release/vc_redist.x64.exe, then run {again} again.")
+
+
+def move_in(fresh, folder):
+    """The rename that makes the folder appear whole. A virus scanner that still reads a new file holds it up a while."""
+    for wait in (0.5, 1, 2, 4, 8, None):
+        try:
+            return fresh.rename(folder)
+        except PermissionError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def download_engine(engine, stage, again):
+    """The engine's pinned files -> its folder, which appears whole or not at all."""
+    fresh, digests = stage / engine.name, {}
+    fresh.mkdir()
+    for asset in engine.assets:
+        packed = fetch(asset["url"], asset["artifact"], asset["size"], asset["sha256"], stage, again)
+        windows_engines.unpack_zip(packed, fresh, digests)
+        packed.unlink()
+    windows_engines.write_list(fresh, digests)
+    move_in(fresh, engine.folder)
+
+
+def setup_windows(root=ROOT):
+    again = windows_engines.SETUP
+    check_windows(again)
+    pinned = windows_engines.engines(root)
+    gpus = windows_engines.nvidia_smi()
+    refusal = windows_engines.cuda_refusal(gpus) if gpus else None
+    if refusal:
+        print(f"The CUDA build of llama.cpp is left out: {refusal}. The Vulkan build runs on that GPU too.")
+    wanted = [engine for name, engine in pinned.items()
+              if name != windows_engines.LLAMA_CUDA or (gpus and not refusal)]
+    releases = windows_engines.folder_root(root)
+    here = [engine for engine in wanted if engine.folder.exists()]
+    for engine in here:
+        broken = damaged(engine.folder)
+        if broken:
+            raise Stop(f"{shown(engine.folder, root)} is damaged ({broken}): delete that folder, then run {again} again.")
+    if len(here) == len(wanted):
+        print("Already here, nothing downloaded.")
+    else:
+        with staging(releases) as stage:
+            missing = [engine for engine in wanted if not engine.folder.exists()]
+            need_disk(stage, sum(engine.bytes for engine in missing), again)
+            for engine in missing:
+                download_engine(engine, stage, again)
+    for engine in wanted:
+        try:
+            windows_engines.version(engine)
+        except ValueError as exc:
+            raise Stop(f"{engine.title} is in place and does not start: {exc}. Please open an issue with this line: "
+                       f"{ISSUES}") from exc
+    print(f"The programs start: {', '.join(engine.title for engine in wanted)}")
+    for engine in wanted:
+        if engine.name in (windows_engines.LLAMA_VULKAN, windows_engines.LLAMA_CUDA):
+            found = ", ".join(f"{device.name} ({device.total_mib} MiB)" for device in windows_engines.devices(engine))
+            print(f"{engine.title} finds {found or 'no GPU here'}")
+    print(f"Folder: {shown(releases, root)}")
+    for old in sorted(releases.glob("[!.]*")):
+        if old.is_dir() and old not in [engine.folder for engine in pinned.values()]:
+            print(f"An earlier program is still in {shown(old, root)}: delete it if you do not need it.")
+    print(f"Next, the model files: .\\bench.cmd compare {FIRST_MODEL} --set w4 --fetch")
 
 
 # ---------- android ----------
@@ -576,38 +670,42 @@ def setup_android(root=ROOT, serial=None, replace=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="./bench setup", description=HELP,
+    parser = argparse.ArgumentParser(prog=typed("./bench setup"), description=typed(HELP),
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("device", nargs="?", choices=("mac", "linux", "android"),
+    parser.add_argument("device", nargs="?", choices=("mac", "linux", "windows", "android"),
                         help="what to set up (without a word: this computer)")
     parser.add_argument("--serial", help="android: the phone, when several are attached (adb devices lists them)")
     parser.add_argument("--replace", action="store_true",
                         help="android: write over programs on the phone that are not the versions of this checkout")
     args = parser.parse_args(argv)
-    args.device = args.device or ("mac" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else None)
+    args.device = args.device or ("mac" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else
+                                  "windows" if sys.platform == "win32" else None)
     if args.device is None:
-        parser.error("say what to set up: ./bench setup android for a phone. For a Windows computer see windows/README.md")
+        parser.error("say what to set up: ./bench setup android for a phone.")
     if args.device != "android" and (args.serial or args.replace):
         parser.error("--serial and --replace are for android")
+    command = windows_engines.SETUP if args.device == "windows" else f"./bench setup {args.device}"
     try:
         if args.device == "mac":
             setup_mac()
         elif args.device == "linux":
             setup_linux()
+        elif args.device == "windows":
+            setup_windows()
         else:
             setup_android(serial=args.serial, replace=args.replace)
     except Stop as exc:
         print(f"setup: {exc}", file=sys.stderr)
         return 2
-    except (OSError, ValueError, KeyError, EOFError, zlib.error, tarfile.TarError) as exc:
+    except (OSError, ValueError, KeyError, EOFError, zlib.error, tarfile.TarError, zipfile.BadZipFile) as exc:
         if getattr(exc, "errno", None) in FULL:
-            exc = f"The disk is full: free some space, then run ./bench setup {args.device} again."
+            exc = f"The disk is full: free some space, then run {command} again."
         elif isinstance(exc, KeyError):
-            exc = f"The release files of this checkout have no {exc}: run `git pull`, then ./bench setup {args.device} again."
+            exc = f"The release files of this checkout have no {exc}: run `git pull`, then {command} again."
         print(f"setup: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        print(f"\nsetup: stopped. Run ./bench setup {args.device} again to start over.", file=sys.stderr)
+        print(f"\nsetup: stopped. Run {command} again to start over.", file=sys.stderr)
         return 130
     return 0
 

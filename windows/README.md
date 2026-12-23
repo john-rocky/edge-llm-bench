@@ -3,13 +3,16 @@
 Runs the `windows` rows of a cells file on a Windows PC reached over SSH, one fresh engine process per run, and
 writes the same `schema/result.v1.json` records as benchmarks on the other platforms.
 
+To compare one model on the PC you sit at, you need none of this: [compare.md](../docs/compare.md#on-a-windows-pc).
+
 | file | what it does |
 |---|---|
 | `scripts/run_windows_matrix.py` | plans the rows, verifies the pinned llama.cpp assets, writes the records from the host's logs |
 | `scripts/windows_ssh_executor.py` | the SSH transport: stages the job, starts it detached, waits, pulls the logs |
 | `windows/run_job.ps1` | the host side: runs the job, samples peak memory and the GPU, records the host's load before and after each run |
 | `windows/build_litert_lm.ps1` | builds LiteRT-LM from a tag and stages it with its registry entry |
-| `windows/engine-pins.json` | the registry: the llama.cpp release assets, the LiteRT-LM builds |
+| `windows/engine-pins.json` | the registry: the llama.cpp release assets, the LiteRT-LM builds and its Python package |
+| `windows/pc_state.ps1` | reads the PC for `.\bench.cmd compare`: what it is and how busy it is |
 | `matrices/dashboard-windows-v1.cells` | the rows of the dashboard's Windows column |
 | `windows/NOTES-v0.19.0.md` | what building and running v0.19.0 on one PC showed, with the numbers and logs |
 

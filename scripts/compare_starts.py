@@ -47,15 +47,19 @@ def start_row(runs):
                             for name in ("prefill_tps", "decode_tps", "ttft_ms") if all(row[name] for row in rows)})
 
 
+class ClockApart(ValueError):
+    """check_clock's refusal: the computer stood still, or the engine reads its clock wrongly."""
+
+
 def check_clock(metrics, seconds):
-    """ValueError when a speed the engine reports does not fit the seconds its run took: it read its clock in another unit,
+    """ClockApart when a speed the engine reports does not fit the seconds its run took: it read its clock in another unit,
     say. The prompt and the answer are judged one by one, each by the time that the other one leaves. A run also has a
     template, a request and a last step: 0.1 s and a tenth of the other one leave room for them."""
     prompt = metrics["promptTokenCount"] / metrics["promptTokensPerSecond"]
     answer = metrics["generatedTokenCount"] / metrics["decodeTokensPerSecond"]
     if (any(seconds - other > CLOCK_APART * own + 0.1 + 0.1 * other for own, other in ((prompt, answer), (answer, prompt)))
             or prompt + answer > CLOCK_APART * seconds + CLOCK_SPARE):
-        raise ValueError(f"by its own speeds the engine took {prompt:.3f} s for the prompt and {answer:.3f} s for the answer, "
+        raise ClockApart(f"by its own speeds the engine took {prompt:.3f} s for the prompt and {answer:.3f} s for the answer, "
                          f"and the run took {seconds:.3f} s")
 
 
@@ -70,6 +74,14 @@ Side = namedtuple("Side", "runtime runs gpu file known places name", defaults=("
 TO_THE_FIRST_TOKEN = ("Reading is counted up to the first token of the answer. LiteRT-LM's own prefill speed stops one step before it, so the "
                       "two prefill speeds in the table divided give another ratio.")
 WORDS = "In the tables, prefill is reading the prompt and decode is writing the answer."
+
+
+NEAR = "too near each other"  # what render_leaderboard.order_words says when only the numbers stand against an order
+
+
+def reading_named(lines):
+    """Does one of these sentences rest on how fast the engines read the prompt? Its numbers are not the table's (TO_THE_FIRST_TOKEN)."""
+    return any("reading the prompt" in line and ("no order" not in line or f": {NEAR} (" in line) for line in lines)
 
 
 def side_name(side):
@@ -114,7 +126,7 @@ def no_order(one, other, computer="PC", sides=2):
     if not (one.known and other.known):
         return f"nobody could tell whether the {computer} was busy"
     for side in (one, other):
-        if why := short_reply(side_name(side), min(float(row["gen_tokens"]) for row in side.runs)):
+        if why := short_reply(compare_screen.called(side.runtime), min(float(row["gen_tokens"]) for row in side.runs)):
             return why
     for tokens, words in (("prompt_tokens", "prompts"), ("gen_tokens", "answers")):
         low, high = sorted(statistics.median(float(row[tokens]) for row in side.runs) for side in (one, other))
@@ -188,16 +200,20 @@ def answer_starts(replies):
         yield f"  {runtime}: {said({'text': text}, 100)}"
 
 
-def answer_lines(kept, wrong):
-    """kept: answers_kept; wrong: {runtime: why its rows have no speed, or None}."""
+def missed(answers):
+    """The questions of these answers that got a wrong one."""
+    return [question for question, answer in answers.items() if not answer["right"]]
+
+
+def answer_lines(kept, wrong, beside=lambda runtime, question: ""):
+    """kept: answers_kept; wrong: {runtime: why its rows have no speed, or None}. beside: what else is known of a wrong answer."""
     if kept:
         yield "Right answers to four short questions: " + ", ".join(
             f"{runtime} {sum(answer['right'] for answer in answers.values())}" for runtime, answers in kept.items()) + "."
     for runtime, answers in kept.items():
-        for question, answer in answers.items():
-            if not answer["right"] and not wrong[runtime]:
-                yield (f'Wrong answer: {runtime} said {said(answer)} to "{question}" A small model can miss one, so the row '
-                       "keeps its speed.")
+        for question in [] if wrong[runtime] else missed(answers):
+            yield (f'Wrong answer: {runtime} said {said(answers[question])} to "{question}" A small model can miss one, so the '
+                   f"row keeps its speed.{beside(runtime, question)}")
 
 
 def foot(rounds, what="engine"):

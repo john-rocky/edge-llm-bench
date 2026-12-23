@@ -620,9 +620,10 @@ class Benchmark:
             "cache_dir": ":nocache", "speculative_decoding_config": "OFF"}])
         self.assertEqual((lines[2], lines[-1]), ("opened", "closed"))
         runs = [json.loads(line.removeprefix(cpu.RUN_MARK)) for line in lines[3:-1]]
-        self.assertEqual([run["last_decode_token_count"] for run in runs], [256] * 4)
-        began = [run["after_open_in_second"] for run in runs]
+        self.assertTrue(all(run.pop("seconds") >= 0 for run in runs))
+        began = [run.pop("after_open_in_second") for run in runs]
         self.assertTrue(0 <= began[0] < began[1] < began[2] < began[3] < 60, began)
+        self.assertEqual(runs, [{"last_decode_token_count": 256}] * 4)
 
     def test_the_short_questions_to_the_package(self):
         """litertlm_answers.py against a stand-in package: how it asks, and which answers count as cut."""

@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import compare
 import compare_screen
+import compare_starts
 import build_summary
 import dashboard_job
 import model_bits
@@ -3811,7 +3812,7 @@ class CompareTest(unittest.TestCase):
                 speed, apart = ("prefill", "prefill_spread") if metric == "prefill_tps" else ("warm", "spread")
                 asked.append(("On the CPU", "linux", "native", [("litert-lm", {}, {speed: v, apart: s, **more}) for v, s, *rest in files
                                                                 for more in (rest or [{}])], metric, tuple(near)))
-                words[metric] = f"no order: {compare.NEAR} (1 to 2 tok/s)." if close else "new is 1.20 times as fast as old."
+                words[metric] = f"no order: {compare_starts.NEAR} (1 to 2 tok/s)." if close else "new is 1.20 times as fast as old."
             with patch.object(compare, "faster_line", lambda *one: words[one[4]]):
                 return compare.small_gain(asked)
         read, write, chance = "prefill_tps", "decode_tps", "is not told apart from chance"
@@ -3950,7 +3951,7 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(lines[1], said)
             self.assertIs(comparable in output, "no order" not in said)
         # llama.cpp says that it is faster than it is, and its requests take their true time. Up to a tenth is the engine's own way to count: a
-        # wide estimate. More is no result (render_leaderboard._second_clock), and it takes no other speed with it.
+        # wide estimate. More is no result (render_leaderboard._second_clock).
         for field, times, code, said in (
                 ("promptTokensPerSecond", 1.06, 0, "^On the CPU, no order at reading the prompt: .*llama\\.cpp's request took longer than its own times .*, between 59"),
                 ("promptTokensPerSecond", 1.35, 2, "^On the CPU, no order at reading the prompt: the speeds of one side do not fit the time its runs took"),
@@ -3982,7 +3983,7 @@ class CompareTest(unittest.TestCase):
         self.assertIn(beforehand, output)
         self.assertTrue(output.endswith("Nothing was measured. To measure: ./bench compare test/toy --set w8 --quick\n"), output)
         rc, _, error = self.cli("test/toy", "--quick", "--device", "m4max")
-        self.assertEqual((rc, error), (2, "compare: --quick is for a Linux computer, and this comparison runs on m4max\n"))
+        self.assertEqual((rc, error), (2, "compare: --quick is for a Linux computer or a Windows PC, and this comparison runs on m4max\n"))
 
     def test_an_engine_that_still_climbs_on_linux(self):
         """Its last run is far above its number in every start: that number is not its speed."""

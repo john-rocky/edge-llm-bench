@@ -735,7 +735,7 @@ class FirstScreenTest(unittest.TestCase):
         self.assertEqual(list(commands), ["Mac", "Linux", "Windows", "Android"])
         self.assertIn("six lines", commands["Mac"])
         self.assertIn("six lines", commands["Linux"])
-        self.assertIn("windows/README.md", commands["Windows"])
+        self.assertIn("docs/compare.md#on-a-windows-pc", commands["Windows"])
         self.assertIn("./bench setup android", commands["Android"])
         self.assertNotIn("<measured>", (REPO / "README.md").read_text(encoding="utf-8"))
 
@@ -763,7 +763,7 @@ class ThisLinuxTest(unittest.TestCase):
 
     def test_what_this_computer_is(self):
         for platform, machine, device in (("linux", "x86_64", "linux-cpu"), ("darwin", "arm64", "m4max"),
-                                          ("linux", "aarch64", None), ("win32", "AMD64", None)):
+                                          ("linux", "aarch64", None), ("win32", "AMD64", "windows")):
             with self.subTest(platform=platform, machine=machine), patch.object(sys, "platform", platform), \
                     patch.object(compare.this_system, "machine", return_value=machine):
                 self.assertEqual(compare.this_computer(), device)
