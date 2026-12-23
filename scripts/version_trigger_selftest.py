@@ -1218,7 +1218,11 @@ def main():
         cases += 1
         print(f"PASS {label}", flush=True)
 
-    with tempfile.TemporaryDirectory(prefix="version-trigger-selftest-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="version-trigger-selftest-") as tmp, \
+            tempfile.TemporaryDirectory(prefix="version-trigger-compiled-") as compiled:
+        # the trigger is compiled once for its fifty starts, outside the tree
+        os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
+        os.environ["PYTHONPYCACHEPREFIX"] = compiled
         temp = Path(tmp).resolve()
         root, base = fixture(temp)
         index = put(temp, "index.json", index_data())
@@ -1264,8 +1268,27 @@ if '--beside' in sys.argv:
                           ("greedy", "pins['android_pins']['litert-lm'] = 'v0.21.0'")))
         out = temp / "requests"
 
+        started = set()
+
         def trigger(*args, expected=0, env=None):
-            return run([sys.executable, "-B", str(TRIGGER), *map(str, args)], temp, expected, env)
+            """The first call of each command and exit code, and each with an environment of its own, starts the program, as a
+            person does; the others call its main() here, which saves the start of Python and its imports."""
+            argv = [str(a) for a in args]
+            if env is not None or (argv[0], expected) not in started:
+                started.add((argv[0], expected))
+                return run([sys.executable, str(TRIGGER), *argv], temp, expected, env)
+            said, here = io.StringIO(), os.getcwd()
+            os.chdir(temp)
+            try:
+                with mock.patch.dict(os.environ), contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                    try:
+                        code = version_trigger.main(argv) or 0
+                    except SystemExit as error:
+                        code = error.code
+            finally:
+                os.chdir(here)
+            assert code == expected, (argv, code, said.getvalue())
+            return said.getvalue()
 
         def prepare(output=out, bump=fake, source=index, extra=(), expected=10, target=root, checks=False, env=None):
             opts = [] if checks else ["--no-checks"]
@@ -1444,7 +1467,7 @@ if '--beside' in sys.argv:
         rungs = temp / "rungs"
         git(temp, "clone", "-q", str(root), str(rungs))
         git(rungs, "apply", "--index", str(et_folder / "beside.patch"))
-        run([sys.executable, "-B", "scripts/validate_cells.py", "--check-rungs"], rungs)
+        run([sys.executable, "scripts/validate_cells.py", "--check-rungs"], rungs)
         case("the queued ExecuTorch twins keep the Mac rungs a partition of their part")
         older = temp / "older"
         git(temp, "clone", "-q", str(root), str(older))
@@ -1617,7 +1640,7 @@ if '--beside' in sys.argv:
         case("checks refuse a plain run value continued on the next line")
         interrupt = put(temp, "interrupt.yml", "jobs:\n  t:\n    steps:\n      - run: python3 -c 'import signal, sys; "
                         "sys.exit(signal.getsignal(signal.SIGINT) is signal.SIG_IGN)'\n")
-        ignored = subprocess.run([sys.executable, "-B", str(TRIGGER), "checks", str(root), "--workflow", str(interrupt)],
+        ignored = subprocess.run([sys.executable, str(TRIGGER), "checks", str(root), "--workflow", str(interrupt)],
                                  cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                  preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
         assert ignored.returncode == 0 and "checks: 1 passed" in ignored.stdout, ignored.stdout
