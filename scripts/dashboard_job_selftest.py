@@ -7629,10 +7629,10 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                   + ("; ".join(f"{t} ({w.why(t)})" for t in left) or "none")
                   + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
         lefts = [set(left) - set(never) for _, left in got]
-        # the every_week lists come each week that loses no night, every other run at least once in the three; the Pixels'
-        # weeks hold every run from the second on (in the first, few of the files are on the phone yet)
+        # the every_week lists come each week that loses no night, every other run at least once in the three. Without a
+        # newer release the Pixels' weeks hold every run from the second on (in the first, few of the files are on the phone yet)
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
-        full = key != "s26" and lost is None and not never
+        full = key != "s26" and lost is None and not never and not released
         ok(all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
