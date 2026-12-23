@@ -1200,8 +1200,20 @@ def hand_message_case(tmp):
        "hand page message matches the records and both dirs")
 
 
+# `ps` as a post asks for it (running_drivers): this test's own processes alone, so that a sitting or another test of the same
+# scripts on this computer is none of the ones it counts. Every other call goes to the real one.
+STUB_PS = """#!/bin/sh
+[ "$*" = "-Ao pid=,ppid=,args=" ] || exec {ps} "$@"
+{ps} "$@" | LC_ALL=C awk -v top={top} '{{ up[$1] = $2; line[NR] = $0; pid[NR] = $1 }}
+END {{ for (i = 1; i <= NR; i++) {{ p = pid[i]; for (n = 0; p != top && p > 1 && n < 99; n++) p = up[p]; if (p == top) print line[i] }} }}'
+"""
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="dashboard-post-selftest-")
+    write(os.path.join(tmp, "bin", "ps"), STUB_PS.format(ps=shutil.which("ps"), top=os.getpid()))
+    os.chmod(os.path.join(tmp, "bin", "ps"), 0o755)
+    os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + os.environ["PATH"]
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
     bench_remote, page_remote = os.path.join(tmp, "bench.git"), os.path.join(tmp, "page.git")
     raw = os.path.join(bench, "results", "raw")

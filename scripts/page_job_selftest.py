@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -209,14 +210,18 @@ class World:
         self.new_second()
         with patch.dict(os.environ, dict(self.env, **env)), contextlib.redirect_stdout(io.StringIO()) as out:
             rc = pj.main(["--checkout", self.bench, *args])
+        self.last = int(time.time())
         return rc, out.getvalue(), self.calls()
 
     def new_second(self):
-        """The ssh calls from here on; a run is named by the second it starts in."""
+        """The ssh calls from here on, in a second of their own: a run is named by the second its build begins in, which on a slow
+        computer is a later one than its start, and two in one second would have one folder. (In use, starts are ten minutes apart.)"""
         write(os.path.join(self.env["FAKE_HOST"], "ssh.log"), "")
-        while int(time.time()) <= getattr(self, "last", 0):
+        last = getattr(self, "last", 0)
+        last = int(time.time()) if last is None else last       # a job in a process of its own came before: it has ended by now
+        while int(time.time()) <= last:
             time.sleep(0.02)
-        self.last = int(time.time())
+        self.last = None
 
     def spawn(self, at, **env):
         self.new_second()
@@ -229,8 +234,10 @@ class World:
             write(path, json.dumps(dict(self.state(), **changes)))
 
     def later(self, minutes):
-        """The builds so far lie that much further back."""
-        self.change_state(builds=[dict(b, at=b["at"] - minutes * 60) for b in self.state()["builds"]])
+        """The newest build lies that many minutes back from now, the ones before it as far from it as they were."""
+        builds = self.state()["builds"]
+        back = builds[-1]["at"] - int(time.time()) + minutes * 60
+        self.change_state(builds=[dict(b, at=b["at"] - back) for b in builds])
 
     def person_page(self, bench, text):
         """A person pushes a page made by hand from this bench commit, and publishes it -> its commit."""
@@ -490,12 +497,12 @@ def main_test(tmp):
     w.sitting("g2")
     lines = len(w.rows())
     rc, out, calls = w.run()
-    ok(rc == 0 and not calls and "asked for the next build in 171 min" in out and len(w.rows()) == lines, "without the key the next one waits until 170 minutes after the start there (the stub's is 7 s after ours), no ledger line")
+    ok(rc == 0 and not calls and re.search(r"asked for the next build in 1(70|71) min", out) and len(w.rows()) == lines, "without the key the next one waits until 170 minutes after the start there (the stub's is 7 s after ours), no ledger line")
     both = w.sitting("g3")
     w.later(169)
     w.change_state(trouble={"why": "cannot fetch", "since": 1000})
     ok(w.run()[2] == [] and w.state()["trouble"] is None, "169 minutes later: not yet, and nothing holds the page")
-    w.later(2)
+    w.later(171)
     rc, out, calls = w.run()
     ok(rc == 0 and calls == ["send", "run", "fetch"] and w.is_out(both) and "2 bench commits since" in out, "then one build for both sittings")
     new = w.sitting("g4")
@@ -518,7 +525,7 @@ def main_test(tmp):
     new, now = w.sitting("g9"), int(time.time())
     w.change_state(builds=[{"at": now - 23 * 3600 + i * 60, "failed": False} for i in range(7)] + [{"at": now - 60, "failed": True}])
     ok(w.run()[2] == [], "8 builds in the last 24 hours: not even the first one after a failed one")
-    w.later(61)
+    w.later(62)
     ok(w.run()[0] == 0 and w.is_out(new), "the oldest of them is a day back: it goes")
 
     print("--- a job killed at every step, then the next one")
