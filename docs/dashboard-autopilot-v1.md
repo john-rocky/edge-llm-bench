@@ -353,6 +353,8 @@ Turning a key on is a person's decision (the owner's), one key at a time; the le
 each key would have done on the nights before. Leave `ddp_weekly` off here if another host runs the weekly DDP set (§9).
 Until 2026-12-23 the committed file itself had the pushes, the publication and the weekly slot on.
 
+`beside_auto` and `export_versions` belong to the release road (`releases/README.md`, "The release road"): only `true` is on.
+
 ## 4. The ledger
 
 `logs/dashboard-job/autopilot-ledger.tsv`, one line per post (a dry run writes none):

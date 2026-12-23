@@ -1,0 +1,1536 @@
+#!/usr/bin/env python3
+"""release_road — from "a new release is out" to "tonight's lists hold it beside the pinned version".
+
+  python3 scripts/release_road.py tick [--dry-run]        # the next step of every release, then end
+  python3 scripts/release_road.py status                  # one line per release
+  python3 scripts/release_road.py drop RELEASE [--why W]  # take its lines beside the pin out, in one commit
+  python3 scripts/release_road.py retry RELEASE           # try again what waits for a person
+
+RELEASE is <runtime>-<version>, a folder of logs/releases/ (litert-lm-v0.21.0). A tick can be started at any time and twice:
+one runs at a time, and each step is done once. Design: releases/README.md, "The release road".
+
+  read     the release index and the pins as they are on origin/main, and the newest named releases of llama.cpp, ExecuTorch
+           and MLX (scripts/release_watch.py --json). A version newer than its pin gets a folder and a STATE.json
+  prepare  scripts/version_trigger.py run at origin/main: on the page host (ops/local-paths.json, page_host and page_host_dir),
+           or here without those keys. The request comes back whole, with a list of its files' sums, or not at all. A connection
+           that is cut costs nothing: the next look, or the next tick, finds the same run there
+  word     a person's (WORD.json, `./bench version-trigger approve`), or the switch beside_auto in ops/autopilot/switch.json.
+           The switch allows less than a person can: every check of the workflow ran and passed, and the change is lines beside
+           the pin with the release's own builds, nothing else (limits). It never moves a pin and writes no WORD.json
+  land     the beside patch onto origin/main, as one commit, made without a working tree. It lands only when every file it
+           changes is still byte for byte the one it was made from, when the change adds nothing but lines beside the pin and
+           the new release's own builds (only_beside), and when no other prepared pin move still waits
+           (pending_moves). Commits that touch only results/ in between change nothing of that; after any other commit the
+           patch is made again there: the same bytes keep the word and are checked again on that tree, other bytes are a new
+           request. The firing's line then says what went on, how many lines, by whom, the checks, and how to take it out
+  follow   how the first nights went. Lines that failed on every phone in its first two nights, or a build that kept a phone's
+           list from running on two nights, are taken out again (lines a person put there: the line asks the person)
+  numbers  NUMBERS.md in the request: old against new per phone and model, by the one rule the page has too (changed.py). The word
+           about the pin is asked with it, not before, and not while one night leaves a number open (slower on one night only,
+           too few runs, or a device nobody has a history of): one more night is measured first. This script never moves a pin
+  page     the last step: a build of the page holds old against new, read from dist/index.html on the main of your page's repository.
+           Until then the line names the link that is missing. Further version comparisons are written for the page by a program
+           of your own, the one that `version_exporter` in ops/local-paths.json names, when the switch export_versions is on and the page can take them
+
+What stops a step stands in STATE.json and in the firing's line of logs/dashboard-job/ledger.tsv (device column: release-road).
+The same cause is tried again at the next two ticks; then the release waits for a person and the line says so once. `person` in
+STATE.json is what a person has to do now, or null.
+
+Keys of ops/local-paths.json it reads: page_host, page_host_dir, page_host_quiet, mac_timing_lock (git and the reading of the
+numbers wait while that file holds a line), pending_moves (a folder of <name>.ready files, each naming a prepared patch, with
+<name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter.
+
+Exit codes: 0 every release is as far as it can go by itself; 1 something new is held (the line says what); 2 usage.
+"""
+import argparse
+import datetime
+import fcntl
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NAME = "release-road"
+STATES_REL = os.path.join("logs", "releases")
+LEDGER_REL = os.path.join("logs", "dashboard-job", "ledger.tsv")
+LEDGER_HEAD = ("started", "ended", "device", "campaign", "verdict", "reason", "exit", "minutes", "attempt")
+OWN_REF = "refs/release-road/main"
+PINS = "android/engine-pins.json"
+MAC_PINS = "ops/beside-pins.json"
+WORKFLOW = ".github/workflows/data-pipeline.yml"
+SWITCH = "the switch beside_auto"
+FOUND = "found on main"             # not by this script's push: it never takes such lines out by itself
+SWITCH_BUILDS = (PINS, MAC_PINS)    # where the switch may add the new release's own builds, beside its lines
+NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
+TRIES = 3                       # the first and two more for one cause, then a person
+ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
+NIGHTS = 2                      # a phone's first nights that decide about the lines
+FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
+HOST_LIMIT_S = 3 * 3600         # one preparation there, its wait for another one included
+START_LIMIT_S = 3600            # a host that is kept quiet, or a timing run here, is waited for this long
+SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30",
+       "-o", "ServerAliveCountMax=4", "-o", "ControlPath=none")
+REQUEST_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+class Held(Exception):
+    """What stops a step. `person`: trying again does not help."""
+
+    def __init__(self, why, person=False):
+        super().__init__(why)
+        self.person = person
+
+
+class Waits(Exception):
+    """A step that waits for something that comes by itself, or (`person`) for a word: no failure, no count."""
+
+    def __init__(self, words, person=False):
+        super().__init__(words)
+        self.person = person
+
+
+def log(text):
+    print(f"[{time.strftime('%F %T')}] {NAME}: {text}", flush=True)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def digest(path):
+    with open(path, "rb") as fh:
+        return sha(fh.read())
+
+
+def read(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def write(path, data):
+    """Whole or not at all."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        fh.write(data if isinstance(data, str) else json.dumps(data, indent=1) + "\n")
+    os.replace(path + ".tmp", path)
+
+
+def steady(text):
+    """The words without what differs from one try to the next: numbers and commits."""
+    return re.sub(r"[0-9a-f]{7,40}|\d+", "#", text)
+
+
+def plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+# ---------------------------------------------------------------- the preparation, on the page host or here
+
+def prepare_there(folder):
+    """The part that runs on the page host (or here without one), in FOLDER with job.json and the inputs: a clean checkout of the
+    base commit in a clone of its own, the version trigger, the checks. Leaves back/ with SUMS.json, then END."""
+    job = read(os.path.join(folder, "job.json"))
+    home = os.path.dirname(os.path.dirname(folder))
+    end = dict(rc=1, kind=None, why="the preparation stopped without a word")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    write(os.path.join(folder, "pid"), str(os.getpid()))
+    # nothing of a caller's git: a hook's or a job's GIT_DIR would point every command at another repository
+    for name in [k for k in os.environ if k.startswith("GIT_")]:
+        del os.environ[name]
+
+    said = []
+
+    def sh(*cmd, cwd=None, ok=(0,), wanted=None):
+        p = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           errors="replace")
+        print(f"$ {' '.join(map(str, cmd))[:300]}\n{p.stdout}[rc {p.returncode}]", flush=True)
+        said.append(p.stdout)
+        if p.returncode not in ok or (wanted and p.returncode not in (0, NOTHING_TO_RUN) and not os.path.exists(wanted)):
+            last = next((ln for ln in reversed(p.stdout.splitlines()) if ln.strip()), "")
+            what = " ".join(os.path.basename(str(c)) for c in cmd if c != "-B")
+            raise Held(f"{what[:60]}: exit {p.returncode}: {last[:160]}")
+        return p.stdout
+
+    sh.said = said
+    work = os.path.join(folder, "work")
+    try:
+        with open(os.path.join(home, "lock"), "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)        # one preparation at a time in this folder; the caller has the time limit
+            bench = os.path.join(home, "bench")
+            if not os.path.isdir(bench):
+                shutil.rmtree(bench + ".new", ignore_errors=True)
+                sh("git", "clone", "-q", "--no-checkout", job["url"], bench + ".new")
+                os.rename(bench + ".new", bench)
+            for left in ("index.lock", "HEAD.lock"):        # of a run that was killed; nobody else works in this clone
+                if os.path.exists(os.path.join(bench, ".git", left)):
+                    os.remove(os.path.join(bench, ".git", left))
+            sh("git", "-C", bench, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+            sh("git", "-C", bench, "checkout", "-q", "--force", "--detach", job["base"])
+            os.makedirs(work)
+            end = prepared(job, folder, bench, work, sh)
+    except Held as e:
+        end = dict(rc=1, kind=None, why=str(e))
+    except SystemExit:
+        end = dict(rc=1, kind=None, why="the preparation was stopped")
+        raise
+    except Exception as e:          # noqa: BLE001 - END says it, the caller reads it
+        traceback.print_exc()
+        end = dict(rc=1, kind=None, why=f"{type(e).__name__}: {e}"[:200])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        write(os.path.join(folder, "END"), dict(end, run=os.path.basename(folder)))
+    runs = sorted((e.stat().st_mtime, e.path) for e in os.scandir(os.path.dirname(folder)) if e.is_dir())
+    for _, old in runs[:-20]:
+        shutil.rmtree(old, ignore_errors=True)
+    return 0
+
+
+def prepared(job, folder, bench, work, sh):
+    """-> END's words: kind "request" (a request in back/), "same" (the approved patch comes out of this base byte for byte; the
+    checks on this base with it are in back/CHECKS.json) or "none" (nothing would run beside the pin: no request)."""
+    name = f"{job['runtime']}-{job['version']}"
+    back = os.path.join(folder, "back")
+
+    def trigger(out, *more):
+        request = os.path.join(out, name, "REQUEST.json")       # its exit is 2 too when only another runtime could not be read
+        sh(sys.executable, "-B", os.path.join(bench, "scripts", "version_trigger.py"), "run", "--root", bench,
+           "--index", os.path.join(folder, "index.json"), "--upstream", os.path.join(folder, "upstream.json"),
+           "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"],
+           "--out", out, "--work", os.path.join(work, "tmp"), *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request)
+        return os.path.dirname(request) if os.path.isfile(request) else None
+
+    def hand_over(source):
+        shutil.copytree(source, back + ".part")
+        write(os.path.join(back + ".part", "SUMS.json"),
+              {n: digest(os.path.join(back + ".part", n)) for n in sorted(os.listdir(back + ".part"))})
+        os.rename(back + ".part", back)
+
+    # the patches alone take seconds, the checks most of an hour: first see what there is to check
+    quick = trigger(os.path.join(work, "quick"), "--no-checks")
+    if not quick:
+        why = next((ln for ln in reversed(sh.said[-1].splitlines()) if ln.strip()), "the version trigger prepared nothing")
+        return dict(rc=0, kind="none", why=f"nothing would run beside the pin: {why[:300]}")
+    request = read(os.path.join(quick, "REQUEST.json"))
+    patch = os.path.join(quick, "beside.patch")
+    if not request["beside"]["patch"]:
+        reasons = {}
+        for stats in request["platforms"].values():
+            for why, n in stats["reasons"].items():
+                reasons[why] = reasons.get(why, 0) + n
+        most = sorted(reasons.items(), key=lambda r: -r[1])
+        return dict(rc=0, kind="none", why="nothing would run beside the pin: " + (
+            "; ".join(f"{plural(n, 'line')}, {why}" for why, n in most[:3]) or "no weekly list has a line of this runtime"))
+    if job.get("approved") and os.path.isfile(patch) and digest(patch) == job["approved"]:
+        sys.path.insert(0, os.path.join(bench, "scripts"))
+        import version_trigger as vt
+        from pathlib import Path
+        scratch, result = Path(work) / "again", Path(work) / "result"
+        result.mkdir()
+        vt.git(bench, "clone", "-q", "--shared", "--no-checkout", bench, str(scratch))
+        vt.git(scratch, "checkout", "-q", "--detach", job["base"])
+        vt.git(scratch, "apply", "--index", patch)
+        ref = vt.commit(scratch, f"{name} beside twins again")
+        results = vt.check_trees(scratch, {"base": job["base"], "beside": ref}, Path(work), result)
+        checks = dict(base=job["base"], patch=job["approved"], without=results["base"], beside=results["beside"])
+        write(str(result / "CHECKS.json"), checks)
+        hand_over(result)
+        return dict(rc=0, kind="same", why="the same patch")
+    whole = trigger(os.path.join(work, "whole"))
+    if not whole:
+        raise Held("the version trigger wrote the patches but no request with checks")
+    hand_over(whole)
+    return dict(rc=0, kind="request", why="a new request")
+
+
+class Here:
+    """Where a preparation runs: this computer."""
+    words = "this computer"
+
+    def __init__(self, folder):
+        self.home = os.path.expanduser(folder)
+
+    def busy(self):
+        return None
+
+    def start(self, run, folder):
+        there = os.path.join(self.home, "runs", run)
+        if not os.path.isdir(there):
+            os.makedirs(os.path.dirname(there), exist_ok=True)
+            shutil.rmtree(there + ".new", ignore_errors=True)
+            shutil.copytree(folder, there + ".new")
+            os.rename(there + ".new", there)
+            with open(os.path.join(there, "log"), "w") as out:
+                subprocess.Popen([sys.executable, "-B", os.path.join(there, "road.py"), "_there", there], stdin=subprocess.DEVNULL,
+                                 stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def look(self, run):
+        """END's object, "runs", "gone" (there, but no process and no END), "absent", or None when it cannot be asked."""
+        there = os.path.join(self.home, "runs", run)
+        if not os.path.isdir(there):
+            return "absent"
+        for _ in range(2):          # END may come between the two looks
+            if os.path.exists(os.path.join(there, "END")):
+                return read(os.path.join(there, "END"))
+            try:
+                with open(os.path.join(there, "pid")) as fh:
+                    os.kill(int(fh.read()), 0)
+                return "runs"
+            except FileNotFoundError:
+                if time.time() - os.path.getmtime(there) < 60:
+                    return "runs"   # just started
+            except (OSError, ValueError):
+                pass
+        return "gone"
+
+    def bring(self, run, to):
+        shutil.copytree(os.path.join(self.home, "runs", run, "back"), to)
+
+    def forget(self, run):
+        shutil.rmtree(os.path.join(self.home, "runs", run), ignore_errors=True)
+
+
+class There(Here):
+    """The page host, over ssh. Every question is a short connection of its own."""
+
+    def __init__(self, name, folder, quiet):
+        self.name, self.quiet = name, quiet
+        self.home = '"$HOME"' + folder[1:] if folder.startswith("~") else folder
+        self.words = "the page host"
+
+    def ssh(self, command, limit=120, **kw):
+        try:
+            p = subprocess.run([*SSH, self.name, command], timeout=limit,
+                               **{"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, **kw})
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return None, b"", f"{type(e).__name__}"
+        return p.returncode, p.stdout or b"", (p.stderr or b"").decode("utf-8", "replace").strip()[-160:]
+
+    def busy(self):
+        if not self.quiet:
+            return None
+        rc, _, err = self.ssh(f"test ! -e {self.quiet}")
+        return None if rc == 0 else "it is kept quiet" if rc == 1 else f"it does not answer ({err})"
+
+    def start(self, run, folder):
+        there = f"{self.home}/runs/{run}"
+        with tempfile.TemporaryFile() as fh:
+            with tarfile.open(fileobj=fh, mode="w:gz") as tar:
+                for n in sorted(os.listdir(folder)):
+                    tar.add(os.path.join(folder, n), n)
+            fh.seek(0)
+            rc, _, err = self.ssh(
+                f"umask 077; test -d {there} && exit 0; mkdir -p {self.home}/runs && rm -rf {there}.new && mkdir {there}.new && "
+                f"tar -xzf - -C {there}.new && mv {there}.new {there} && cd {there} && "
+                f'{{ nohup setsid nice -n 10 python3 -B road.py _there "$PWD" > log 2>&1 < /dev/null & }}', stdin=fh)
+        if rc != 0:
+            raise Held(f"the preparation did not start on the page host (exit {rc}: {err})")
+
+    def look(self, run):
+        there = f"{self.home}/runs/{run}"
+        ask = (f"cd {there} 2>/dev/null || {{ echo absent; exit 0; }}; for i in 1 2; do test -f END && {{ cat END; exit 0; }}; "
+               'test -f pid && kill -0 "$(cat pid)" 2>/dev/null && { echo runs; exit 0; }; '
+               'test ! -f pid && test -n "$(find . -maxdepth 0 -mmin -1)" && { echo runs; exit 0; }; done; echo gone')
+        rc, out, _ = self.ssh(ask)
+        out = out.decode("utf-8", "replace").strip()
+        if rc != 0 or not out:
+            return None
+        try:
+            return json.loads(out) if out.startswith("{") else out
+        except ValueError:
+            return None
+
+    def bring(self, run, to):
+        os.makedirs(to)
+        with tempfile.TemporaryFile() as fh:
+            rc, _, err = self.ssh(f"tar -czf - -C {self.home}/runs/{run}/back .", 600, stdout=fh)
+            if rc != 0:
+                raise Held(f"the request did not come back from the page host (exit {rc}: {err})")
+            fh.seek(0)
+            try:
+                with tarfile.open(fileobj=fh, mode="r:gz") as tar:
+                    for member in tar:
+                        n = member.name.removeprefix("./")
+                        if member.isdir() and n in ("", "."):
+                            continue
+                        if not member.isfile() or not REQUEST_FILE.fullmatch(n):
+                            raise Held(f"the page host sent {member.name!r}, no file of a request")
+                        with open(os.path.join(to, n), "xb") as out:
+                            shutil.copyfileobj(tar.extractfile(member), out)
+            except (tarfile.TarError, EOFError, OSError) as e:
+                raise Held(f"the request came back cut off ({type(e).__name__})") from None
+
+    def forget(self, run):
+        self.ssh(f"rm -rf {self.home}/runs/{run}")
+
+
+# ---------------------------------------------------------------- what the lines beside may change
+
+def rows_out(text, runtime, version):
+    """TEXT of a cells file without RUNTIME's lines beside=VERSION, and without the note above them once none is left ->
+    (text, the lines taken out). Every other byte stays."""
+    mark = re.compile(rf"(?<!\S)beside={re.escape(version)}(?!\S)")
+    note = re.compile(rf"# beside twins \(\d{{4}}-\d\d-\d\d\): each line ending in beside={re.escape(version)} runs ")
+    kept, gone, notes = [], [], []
+    for line in text.splitlines(keepends=True):
+        row = line.partition("#")[0]
+        if row.split()[1:2] == [runtime] and mark.search(row):
+            gone.append(line)
+        elif note.match(line):
+            notes.append(len(kept))
+            kept.append(line)
+        else:
+            kept.append(line)
+    others = any(mark.search(ln.partition("#")[0]) for ln in kept)      # another runtime's lines keep their note
+    if gone and not others:
+        kept = [ln for n, ln in enumerate(kept) if n not in notes]
+    if gone and not text.endswith(("\n", "\r")) and kept:
+        kept[-1] = kept[-1].rstrip("\r\n")
+    return "".join(kept), gone
+
+
+def only_beside(old, new, runtime, version):
+    """Why the change from OLD to NEW ({path: text or None}) is more than lines that run VERSION beside the pin and VERSION's own
+    builds; None when it is nothing else. The pins, the pinned lines and every other line are the same bytes then."""
+    for path in sorted(old.keys() | new.keys()):
+        a, b = old.get(path), new.get(path)
+        if a == b:
+            continue
+        if a is None or b is None:
+            return f"it {'adds' if a is None else 'removes'} {path}"
+        if path.startswith("matrices/") and path.endswith(".cells"):
+            before, _ = rows_out(a, runtime, version)
+            after, _ = rows_out(b, runtime, version)
+            if after != before:
+                return f"it changes more in {path} than lines with beside={version}"
+        elif path in (PINS, MAC_PINS):
+            x, y = json.loads(a), json.loads(b)
+            for label, entry in list((y.get(runtime) or {}).items()):
+                if (label == version or label.startswith(version + "-")) and label not in (x.get(runtime) or {}):
+                    if entry.get("engine_version", label) != version:
+                        return f"the entry {label} in {path} names {entry.get('engine_version', label)}"
+                    del y[runtime][label]
+            # the text, not the object: the order of keys and the way numbers are written stay too
+            if json.dumps(x) != json.dumps(y):
+                return f"it changes more in {path} than the builds of {version}"
+        else:
+            return f"it changes {path}"
+    return None
+
+
+def added_builds(old, new, runtime):
+    """The labels of RUNTIME's builds that NEW, a text of PINS or MAC_PINS, has and OLD has not."""
+    return sorted((json.loads(new).get(runtime) or {}).keys() - (json.loads(old).get(runtime) or {}).keys())
+
+
+def builds_out(text, runtime, labels):
+    """TEXT of PINS or MAC_PINS without these builds; every other byte stays, else None (a file in no form this script writes)."""
+    doc = json.loads(text)
+    for ascii_only in (False, True):
+        for end in ("\n", ""):
+            if json.dumps(doc, indent=2, ensure_ascii=ascii_only) + end == text:
+                for label in labels:
+                    doc[runtime].pop(label, None)
+                return json.dumps(doc, indent=2, ensure_ascii=ascii_only) + end
+    return None
+
+
+# ---------------------------------------------------------------- the road
+
+class Release:
+    """One folder of logs/releases/: STATE.json, request/ (the version trigger's folder), inputs/, NUMBERS.md in request/."""
+
+    def __init__(self, top, runtime, version):
+        self.runtime, self.version, self.name = runtime, version, f"{runtime}-{version}"
+        self.folder = os.path.join(top, STATES_REL, self.name)
+        self.request_dir = os.path.join(self.folder, "request")
+        try:
+            self.state = read(os.path.join(self.folder, "STATE.json"))
+        except FileNotFoundError:
+            self.state = dict(schema=1, runtime=runtime, version=version, steps={})
+
+    def save(self, **changes):
+        self.state.update(changes, at=time.strftime("%F %T"))
+        write(os.path.join(self.folder, "STATE.json"), self.state)
+
+    def did(self, step, **facts):
+        self.state["steps"][step] = dict(at=time.strftime("%F %T"), **facts)
+        self.save()
+        log(f"{self.name}: {step}" + "".join(f", {k} {v}" for k, v in facts.items() if isinstance(v, (str, int)) and v != ""))
+
+    def step(self, name):
+        return self.state["steps"].get(name)
+
+    @property
+    def request(self):
+        return read(os.path.join(self.request_dir, "REQUEST.json"))
+
+
+class Road:
+    def __init__(self, top, dry=False):
+        self.top, self.dry, self.notes, self.events = top, dry, [], []
+        sys.path.insert(0, os.path.join(top, "scripts"))
+        import dashboard_post
+        import version_trigger
+        self.dp, self.vt = dashboard_post, version_trigger
+        self.paths = self.local_paths()
+        self.sw = self.dp.load_switch(os.path.join(top, "ops", "autopilot", "switch.json"))
+        try:
+            own = read(os.path.join(top, "ops", "autopilot", "switch.json"))
+        except FileNotFoundError:
+            own = {}
+        self.auto, self.export_on = own.get("beside_auto") is True, own.get("export_versions") is True
+
+    # ------------------------------------------------------------ this computer
+
+    def local_paths(self):
+        try:
+            doc = read(os.path.join(self.top, "ops", "local-paths.json"))
+        except FileNotFoundError:
+            return {}
+        except ValueError as e:
+            raise Held(f"ops/local-paths.json cannot be read ({e})", person=True) from None
+        out = {k: v for k, v in doc.items() if isinstance(v, str)}
+        folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
+        for key, form in (("page_host", r"[A-Za-z0-9][A-Za-z0-9._@-]*"), ("page_host_dir", folder),
+                          ("page_host_quiet", r"(?:/[A-Za-z0-9._-]+)+")):
+            if key in out and (not re.fullmatch(form, out[key]) or ".." in out[key]):
+                raise Held(f"{key} in ops/local-paths.json cannot be used", person=True)
+        if "page_host" in out and "page_host_dir" not in out:
+            raise Held("page_host_dir in ops/local-paths.json is missing", person=True)
+        return out
+
+    def gap(self):
+        """Wait while a timing run uses this computer: the file holds a line, and the process it names ("pid N") lives."""
+        path, limit = os.path.expanduser(self.paths.get("mac_timing_lock", "")), time.monotonic() + START_LIMIT_S
+        while path:
+            try:
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    line = fh.read(4096).strip()
+            except OSError:
+                return
+            pid = re.search(r"\bpid[ =](\d+)\b", line)
+            if not line or (pid and not self.alive(int(pid[1]))):
+                return
+            if time.monotonic() > limit:
+                raise Held(f"a timing run used this computer for {START_LIMIT_S // 60} minutes")
+            time.sleep(2)
+
+    @staticmethod
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except OSError:
+            pass
+        return True
+
+    def git(self, *args, what="git", index=None, ok=(0,)):
+        rc, out = self.dp.git(self.top, "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args, index=index, timeout=900)
+        if rc not in ok:
+            raise Held(f"{what} ({' '.join(out.split())[-160:]})")
+        return out
+
+    def show(self, commit, path):
+        """The text of a file in a commit, None when it is not there. Line ends stay as they are."""
+        p = subprocess.run(["git", "-C", self.top, "cat-file", "blob", f"{commit}:{path}"], capture_output=True, env=self.dp.git_env())
+        return p.stdout.decode("utf-8") if p.returncode == 0 else None
+
+    def fetch(self):
+        self.gap()
+        self.git("fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"+refs/heads/main:{OWN_REF}",
+                 what="cannot fetch origin/main")
+        return self.dp.rev(self.top, OWN_REF)
+
+    # ------------------------------------------------------------ read
+
+    def upstream(self):
+        """What `version_trigger.py --upstream` reads: the newest version of each runtime that could be read now."""
+        path, why = os.path.join(self.top, STATES_REL, "upstream.json"), "the finder wrote no file"
+        if os.path.exists(path):
+            os.remove(path)         # never an old answer
+        try:
+            p = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_watch.py"), "--json", path], cwd=self.top,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
+            if p.returncode not in (0, 1):
+                why = f"the finder ended with exit {p.returncode}"
+        except (OSError, subprocess.TimeoutExpired) as e:
+            why = type(e).__name__
+        found = read(path) if os.path.exists(path) else dict(not_read={"any other runtime": why})
+        for runtime, why in sorted(found.get("not_read", {}).items()):
+            self.notes.append(f"the newest release of {runtime} is not known: {why}"[:200])
+        return found
+
+    def scan(self, tip, upstream):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+            index = self.show(tip, "releases/index.json")
+            if index is None:
+                raise Held("origin/main has no releases/index.json", person=True)
+            write(os.path.join(tmp, "index.json"), index)
+            write(os.path.join(tmp, "upstream.json"), upstream)
+            tree = self.vt.head_files(self.top, tip, Path(tmp).resolve())
+            rows, _, _ = self.vt.scan(tree, os.path.join(tmp, "index.json"), os.path.join(tmp, "upstream.json"))
+        for runtime, row in rows.items():
+            if "error" in row:
+                self.notes.append(f"{runtime}: {row['error']}"[:160])
+        return rows, index
+
+    def releases(self):
+        base = os.path.join(self.top, STATES_REL)
+        out = []
+        for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+            if os.path.isfile(os.path.join(base, n, "STATE.json")):
+                s = read(os.path.join(base, n, "STATE.json"))
+                out.append(Release(self.top, s["runtime"], s["version"]))
+        return out
+
+    # ------------------------------------------------------------ prepare
+
+    def place(self):
+        if "page_host" in self.paths:
+            return There(self.paths["page_host"], self.paths["page_host_dir"] + "/road", self.paths.get("page_host_quiet"))
+        return Here(os.environ.get("BENCH_ROAD_HOME") or "~/.cache/edge-llm-bench/release-road")
+
+    def inputs(self, rel, index, upstream):
+        """What the preparation reads besides the commit, kept: made again from the same inputs, the same commit gives the same
+        patch, so a patch that differs says that main did."""
+        folder = os.path.join(rel.folder, "inputs")
+        if not os.path.isdir(folder):
+            import hold_eta
+            new = folder + ".new"
+            shutil.rmtree(new, ignore_errors=True)
+            os.makedirs(new)
+            devices = read(os.path.join(self.top, "ops/dashboard-v1/schedule.json"))["devices"]
+            logs = os.path.join(self.top, "logs", "dashboard-job")
+            write(os.path.join(new, "lengths.json"), {k: hold_eta.history(logs, k) for k, d in devices.items()
+                                                       if d["platform"] == "android"})
+            write(os.path.join(new, "index.json"), index)
+            write(os.path.join(new, "upstream.json"), upstream)
+            write(os.path.join(new, "day.json"), time.strftime('"%F"\n'))
+            os.rename(new, folder)
+        return folder
+
+    def run(self, rel, tip, folder, approved=None):
+        """One preparation at TIP -> (END, the folder it brought back or None)."""
+        job = dict(runtime=rel.runtime, version=rel.version, base=tip, date=read(os.path.join(folder, "day.json")),
+                   approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
+        place = self.place()
+        with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+            for n in ("index.json", "upstream.json", "lengths.json"):
+                shutil.copyfile(os.path.join(folder, n), os.path.join(tmp, n))
+            shutil.copyfile(os.path.abspath(__file__), os.path.join(tmp, "road.py"))
+            write(os.path.join(tmp, "job.json"), job)
+            run = f"{rel.name}-{tip[:12]}-{sha(b''.join(open(os.path.join(tmp, n), 'rb').read() for n in sorted(os.listdir(tmp))))[:12]}"
+            limit = time.monotonic() + START_LIMIT_S
+            found = place.look(run)
+            while found in ("absent", None):
+                self.gap()
+                why = place.busy() if found else "it does not answer"
+                if not why:
+                    place.start(run, tmp)
+                    log(f"{rel.name}: preparing at {tip[:9]} on {place.words} (run {run})")
+                    break
+                if time.monotonic() > limit:
+                    raise Held(f"nothing was prepared: {place.words}: {why}")
+                time.sleep(float(os.environ.get("BENCH_ROAD_POLL_S", 60)))
+                found = place.look(run)
+        limit = time.monotonic() + HOST_LIMIT_S
+        while True:
+            found = place.look(run)
+            if isinstance(found, dict):
+                break
+            if found == "gone":
+                place.forget(run)
+                raise Held(f"the preparation on {place.words} was cut short")
+            if time.monotonic() > limit:        # left running: the next tick finds it, or its end, there
+                raise Held(f"no end of the preparation on {place.words} after {HOST_LIMIT_S // 3600} h")
+            time.sleep(float(os.environ.get("BENCH_ROAD_POLL_S", 60)))
+        if found["rc"] != 0:
+            place.forget(run)                   # the next try starts afresh
+            raise Held(f"the preparation failed: {found['why']}")
+        if found["kind"] == "none":
+            place.forget(run)
+            return found, None
+        self.gap()
+        back = os.path.join(rel.folder, "back")
+        shutil.rmtree(back, ignore_errors=True)
+        place.bring(run, back)
+        sums = read(os.path.join(back, "SUMS.json"))
+        wrong = [n for n in sums if not os.path.isfile(os.path.join(back, n)) or digest(os.path.join(back, n)) != sums[n]]
+        if wrong:
+            raise Held(f"the request came back damaged: {', '.join(sorted(wrong)[:3])}")
+        return found, back
+
+    def prepare(self, rel, tip, index, upstream):
+        t0 = time.monotonic()
+        end, back = self.run(rel, tip, self.inputs(rel, index, upstream))
+        if not back:
+            shutil.rmtree(os.path.join(rel.folder, "inputs"))
+            there = sum(map(len, self.lines_on(rel, tip).values()))
+            raise Waits(f"{plural(there, 'line')} on main run{'s' if there == 1 else ''} it beside the pin already, by a person" if there else
+                        end["why"] + "; looked at again at the next tick")
+        self.take_in(rel, back, t0)
+
+    def take_in(self, rel, back, t0):
+        """The request that came back in the place of the one before, which is kept with its word."""
+        self.vt.verify_patches(self.path(back), read(os.path.join(back, "REQUEST.json")))
+        if os.path.isdir(rel.request_dir):
+            n = 1
+            while os.path.exists(f"{rel.request_dir}-{n}"):
+                n += 1
+            os.rename(rel.request_dir, f"{rel.request_dir}-{n}")
+        os.rename(back, rel.request_dir)
+        rel.state["checked"] = dict(base=rel.request["base"], look=rel.state.get("look", 0))
+        rel.did("prepared", base=rel.request["base"], minutes=round((time.monotonic() - t0) / 60), lines=rel.request["beside"]["twins"])
+
+    @staticmethod
+    def path(folder):
+        from pathlib import Path
+        return Path(folder)
+
+    # ------------------------------------------------------------ word
+
+    def allowed(self, rel):
+        """Who allowed the lines beside: a person, the switch, or None."""
+        word = os.path.join(rel.request_dir, "WORD.json")
+        if os.path.exists(word):
+            said = read(word)
+            patches = self.vt.verify_patches(self.path(rel.request_dir), rel.request)
+            if (not isinstance(said.get("by"), str) or not said["by"].strip()
+                    or said.get("request_sha256") != digest(os.path.join(rel.request_dir, "REQUEST.json")) or said.get("patches") != patches):
+                raise Held("WORD.json is not for this request: approve it again", person=True)
+            return said["by"].strip()
+        return SWITCH if self.auto and not self.limits(rel) else None
+
+    def limits(self, rel):
+        """Why the switch does not cover this change, or None: it needs a person's word then."""
+        by_hand = [p for p, stats in rel.request["platforms"].items() if stats["twins"] and p != "android"]
+        if by_hand:
+            return f"the {', '.join(by_hand)} lines need a hand before the push"
+        more = [n for n in self.patched(rel) if n not in SWITCH_BUILDS and not (n.startswith("matrices/") and n.endswith(".cells"))]
+        if more:
+            return f"it changes {', '.join(more)} too"
+        found = self.checks_pass(rel)
+        with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+            path = self.path(tmp) / "workflow.yml"
+            path.write_text(self.show((rel.state.get("checked") or {}).get("base") or rel.request["base"], WORKFLOW), encoding="utf-8")
+            steps = len(list(self.vt.workflow_steps(path)))
+        if found["failed"] or found["passed"] != steps:
+            return f"{found['passed']} of its {steps} checks ran and passed"
+        return None
+
+    # ------------------------------------------------------------ land
+
+    def moved(self, base, tip):
+        """The files outside results/ that differ between the two commits (another history counts as moved)."""
+        if base == tip:
+            return []
+        if self.dp.git(self.top, "merge-base", "--is-ancestor", base, tip)[0] != 0:
+            return ["(another history)"]
+        return self.git("diff", "--name-only", "--no-renames", base, tip, "--", ".", ":(exclude)results",
+                        what="cannot compare the commits").split("\n")[:-1]
+
+    def checks_pass(self, rel):
+        """The checks of the tree with the beside patch, at the commit it was last checked on; Held when they do not carry it."""
+        request, again = rel.request, rel.state.get("checked") or {}
+        if request["beside"]["validator"]["rc"] != 0:
+            raise Held("the cells validator refuses the lists with the new lines", person=True)
+        if not isinstance(request["checks"].get("base"), dict) or not isinstance(request["checks"].get("beside"), dict):
+            raise Held("the request was made without checks", person=True)
+        found = again.get("beside") or request["checks"]["beside"]
+        without = again.get("without") or request["checks"]["base"]
+        against = self.vt.red_checks(dict(checks=dict(base=without, beside=found)), "beside")
+        if against:
+            rel.save(look=rel.state.get("look", 0) + 1)         # the next try runs them again
+            raise Held(f"the checks speak against the new lines: {'; '.join(against)[:250]}")
+        return found
+
+    def land(self, rel, by):
+        for n in range(ROUNDS):
+            tip = self.fetch()
+            if self.find_landed(rel, tip):
+                return
+            self.hold_landing()     # before an hour of checks for a push that may not be; asked again right before it
+            checked = rel.state.get("checked") or dict(base=rel.request["base"], look=0)
+            if self.moved(checked["base"], tip) or checked["look"] != rel.state.get("look", 0):
+                self.again(rel, tip)
+                by = self.allowed(rel)          # another patch than the one the word was for has none
+                if not by:
+                    raise self.ask(rel, "main changed the lists, so this is a new request; ")
+                continue
+            found = self.checks_pass(rel)
+            commit = self.beside_commit(rel, tip, found)
+            builds = {n: added_builds(self.show(tip, n), self.show(commit, n), rel.runtime) for n in (PINS, MAC_PINS)
+                      if self.show(tip, n) != self.show(commit, n)}
+            if self.send(rel, commit, tip, "landed", by=by, lines=rel.request["beside"]["twins"], builds=builds,
+                         checks=f"{found['passed']} of {found['total']}"):
+                return
+        raise Held(f"main moved {ROUNDS} times while the change was made ready")
+
+    def again(self, rel, tip):
+        """The patch made again at TIP from the same inputs: its checks there when it is the same, else a new request."""
+        t0 = time.monotonic()
+        approved = rel.request["beside"]["sha256"]
+        end, back = self.run(rel, tip, os.path.join(rel.folder, "inputs"), approved)
+        if not back:
+            raise Waits(f"main moved, and now {end['why']}")
+        if end["kind"] == "request":
+            self.take_in(rel, back, t0)
+            return
+        checks = read(os.path.join(back, "CHECKS.json"))
+        if checks["base"] != tip or checks["patch"] != approved:
+            raise Held("the checks that came back are of another commit or patch")
+        shutil.copyfile(os.path.join(back, "checks-beside.txt"), os.path.join(rel.folder, f"checks-beside-{tip[:9]}.txt"))
+        shutil.rmtree(back)
+        rel.state["checked"] = dict(checks, look=rel.state.get("look", 0))
+        rel.did("checked again", base=tip, minutes=round((time.monotonic() - t0) / 60))
+
+    def patched(self, rel):
+        """{file: (blob before, blob after)} of the beside patch at the commit its request was made at, where it gives the very tree
+        that was checked."""
+        request, path = rel.request, os.path.join(rel.request_dir, "beside.patch")
+        if digest(path) != request["beside"]["sha256"]:
+            raise Held("beside.patch is not the one in the request", person=True)
+        with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+            index = os.path.join(tmp, "index")
+            self.git("read-tree", request["base"], index=index, what="cannot read the request's base")
+            self.git("apply", "--cached", path, index=index, what="the beside patch does not go onto its own base")
+            tree = self.git("write-tree", index=index).strip()
+        if tree != request["beside"]["tree"]:
+            raise Held("beside.patch does not give the tree that was checked", person=True)
+        out = {}
+        for line in self.git("diff-tree", "-r", "--no-renames", "--no-abbrev", request["base"], tree).split("\n")[:-1]:
+            facts, name = line.split("\t", 1)
+            before_mode, after_mode, before, after, kind = facts[1:].split()
+            if kind != "M" or before_mode != after_mode:
+                raise Held(f"the beside patch does more to {name} than change its text", person=True)
+            out[name] = before, after
+        return out
+
+    def beside_commit(self, rel, tip, checks):
+        """The commit of the approved patch on TIP. The files the patch changes must be the ones it was made from, and come out as
+        the ones that were checked, blob for blob."""
+        path = os.path.join(rel.request_dir, "beside.patch")
+        blobs, request = self.patched(rel), rel.request
+        with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+            index = os.path.join(tmp, "index")
+            self.git("read-tree", tip, index=index, what="cannot read the tree of origin/main")
+            self.git("apply", "--cached", path, index=index, what="the beside patch does not go on")
+            tree = self.git("write-tree", index=index).strip()
+            for name, (before, after) in blobs.items():
+                if (self.dp.rev(self.top, f"{tip}:{name}"), self.dp.rev(self.top, f"{tree}:{name}")) != (before, after):
+                    raise Held(f"{name} is not the file the patch was made from")
+            self.beside_only(rel, tip, tree, set(blobs))
+            phones = [p["display"] for p in request["beside"]["phones"].values() if p["lines"]]
+            message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
+                       f"{plural(request['beside']['twins'], 'line')} in {plural(len(request['beside']['files']), 'file')}"
+                       + (f", for {', '.join(phones)}" if phones else "") + f". Each runs {rel.version} in the same session as the "
+                       f"pinned line before it. The pins, the pinned lines and\ntheir numbers do not change; `scripts/release_road.py "
+                       f"drop {rel.name}` takes the lines out again.\nChecks on this change: {checks['passed']} of {checks['total']} passed"
+                       + ("" if not checks["failed"] else "; the others fail without it too") + ".\n")
+            return self.commit(tip, index, message, tmp)
+
+    def builds_to_drop(self, rel, tip, files):
+        """{file: the builds that the landing added and nothing on main needs}: no record names their version, no line runs them."""
+        out = {}
+        for name, labels in ((rel.step("landed") or {}).get("builds") or {}).items():
+            rows = self.rows(tip, None)
+            if any(rel.version in (r["engine_version"], r.get("engine_stamped")) and r["runtime"].startswith(rel.runtime) for r in rows):
+                continue
+            lists = self.git("ls-tree", "--name-only", tip, "matrices/").split()
+            texts = [files.get(n) or self.show(tip, n) for n in lists if n.endswith(".cells")]
+            text = self.show(tip, name)
+            free = [x for x in labels if x in json.loads(text).get(rel.runtime, {})
+                    and not any(re.search(rf"\bengine-build={re.escape(x)}(?!\S)", t) for t in texts)]
+            if free and builds_out(text, rel.runtime, free):
+                out[name] = free
+        return out
+
+    def beside_only(self, rel, old, new, expected=None):
+        names = self.git("diff", "--name-only", "--no-renames", old, new, what="cannot compare the trees").split("\n")[:-1]
+        if expected is not None and set(names) != expected:
+            raise Held(f"the change touches {', '.join(sorted(set(names) ^ expected)[:3])} besides the patch's files", person=True)
+        why = only_beside({n: self.show(old, n) for n in names}, {n: self.show(new, n) for n in names}, rel.runtime, rel.version)
+        if why:
+            raise Held(f"not only lines beside the pin: {why}", person=True)
+
+    def commit(self, tip, index, message, tmp):
+        path = os.path.join(tmp, "message")
+        write(path, message)
+        new, why = self.dp.make_index_commit(self.top, index, tip, path)
+        if not new:
+            raise Held(f"no commit: {why}")
+        return new
+
+    def waiting(self):
+        """[(name, its patch, words about when it lands)] of the other prepared pin moves that are neither on main nor taken back."""
+        folder, out = os.path.expanduser(self.paths.get("pending_moves", "")), []
+        if not folder:
+            return out
+        try:
+            names = sorted(n[:-len(".ready")] for n in os.listdir(folder) if n.endswith(".ready"))
+        except OSError as e:
+            raise Held(f"pending_moves cannot be read ({type(e).__name__}), so whether another move waits is unknown") from None
+        for name in names:
+            if any(os.path.exists(os.path.join(folder, f"{name}.{end}")) for end in ("landed", "restored")):
+                continue
+            facts = self.move_facts(os.path.join(folder, name + ".ready"))
+            patch = facts.get("patch", "")
+            day = facts.get("monday", "")
+            if re.fullmatch(r"\d{4}-\d\d-\d\d", day) and day < time.strftime("%F"):
+                raise Waits(f"held: {name} was to land by {day} and nothing says whether it did: a person puts {name}.landed or "
+                            f"{name}.restored beside {name}.ready", person=True)
+            out.append((name, patch, f" (it lands by {day})" if day else ""))
+        return out
+
+    def hold_landing(self):
+        """No line goes onto main while a prepared move waits, whatever that move changes."""
+        for name, _, until in self.waiting():
+            raise Waits(f"held: {name} waits to go onto main{until}, and no line goes in before that is decided; tried again at the next tick")
+
+    def hold_drop(self, rel, tip, commit):
+        """Lines go out while a prepared move waits only when its patch provably goes on after COMMIT as it does on TIP."""
+        for name, patch, until in self.waiting():
+            if not os.path.isfile(patch):
+                raise Waits(f"held: {name} waits to go onto main{until} and {'its patch was not found' if patch else f'{name}.ready has no line `patch FILE`'}, so whether it still applies "
+                            "without these lines is unknown; tried again at the next tick")
+            with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+                alone, after = self.goes_on(tip, patch, tmp, "alone"), self.goes_on(commit, patch, tmp, "after")
+                if alone and after and after[0] <= alone[0]:
+                    try:        # and the two together are the move and these lines, nothing else, whichever comes first
+                        self.beside_only(rel, after[1], alone[1])
+                    except Held as e:
+                        log(f"{rel.name}: {name} without these lines: {e}")
+                    else:
+                        log(f"{rel.name}: the waiting move {name} still goes on without these lines")
+                        continue
+            raise Waits(f"held: {name} waits to go onto main{until} and " +
+                        ("would no longer apply without these lines" if alone else "does not apply to main as it is, so nothing can be proved")
+                        + "; tried again at the next tick, on main once it is decided")
+
+    @staticmethod
+    def move_facts(path):
+        """A .ready file: a JSON object, or one `key value` a line."""
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        try:
+            doc = json.loads(text)
+            return {k: v for k, v in doc.items() if isinstance(v, str)} if isinstance(doc, dict) else {}
+        except ValueError:
+            return dict(ln.split(None, 1) for ln in text.splitlines() if len(ln.split(None, 1)) == 2)
+
+    def goes_on(self, commit, patch, tmp, name):
+        """How PATCH goes onto COMMIT -> (0 as it is or 1 with a three-way merge, the tree) or None."""
+        for how, more in enumerate(((), ("--3way",))):
+            index = os.path.join(tmp, f"{name}-{how}")
+            self.git("read-tree", commit, index=index, what="cannot read the tree")
+            if self.dp.git(self.top, "apply", "--cached", *more, patch, index=index)[0] == 0:
+                rc, tree = self.dp.git(self.top, "write-tree", index=index)     # a conflict leaves no tree to write
+                if rc == 0:
+                    return how, tree.strip()
+        return None
+
+    def send(self, rel, commit, tip, step, **facts):
+        """COMMIT onto origin/main as a fast-forward -> True, or False when main moved first."""
+        if step == "landed":
+            self.hold_landing()
+        else:
+            self.hold_drop(rel, tip, commit)
+        if self.dry or not self.sw["push_bench"]:
+            raise Waits(f"would push {commit[:9]} ({step}, by {facts['by']})" + ("" if self.dry else ": push_bench is off"))
+        self.gap()
+        lock, holder = self.dp.take_lock(self.top, 900)     # a sitting's post pushes from this checkout too
+        if not lock:
+            raise Held(f"a post held this checkout for 15 minutes (pid {holder})")
+        with lock:
+            rel.save(sending=dict(commit=commit, step=step, facts=facts))
+            said = self.dp.push(self.top, commit, {commit}, True, "bench")
+        now = self.fetch()                                  # what counts is what is there, not what the push said
+        if self.dp.git(self.top, "merge-base", "--is-ancestor", commit, now)[0] == 0:
+            self.sent(rel)
+            return True
+        rel.save(sending=None)
+        if "is not an ancestor" in said or now != tip:
+            log(f"{rel.name}: main moved before the push, made ready again")
+            return False
+        raise Held(f"the push did not go through: {said}")
+
+    def sent(self, rel):
+        s = rel.state.pop("sending")
+        facts, commit = s["facts"], s["commit"][:9]
+        said = (f"{plural(facts['lines'], 'line')} that run{'s' if facts['lines'] == 1 else ''} it beside the pin went onto main ({commit}) by "
+                f"{facts['by']}, {facts['checks']} checks passed; `python3 scripts/release_road.py drop {rel.name}` takes them out"
+                if s["step"] == "landed" else
+                f"its {plural(facts['lines'], 'line')} beside the pin went out of the lists ({commit}): {facts['why']}")
+        rel.state["pushes"] = [*rel.state.get("pushes", []), dict(at=time.strftime("%F %T"), commit=s["commit"], words=said)]
+        rel.did(s["step"], commit=s["commit"], **facts)
+        self.events.append(said)
+        # the nights read the lists of a checkout, not origin/main; a commit under which the job does not start stays out of it
+        import dashboard_job
+        note, saved = self.dp.fast_forward(self.top, self.dp.branch_of(self.top), True, False,
+                                           first=lambda commit: dashboard_job.does_not_start(commit, ["auto"]))
+        if saved:       # a sitting's rebuild of results/summary, as it was
+            self.dp.put_back(self.top, saved)
+        if self.dp.git(self.top, "merge-base", "--is-ancestor", s["commit"], "HEAD")[0] != 0:
+            self.events.append("this checkout does not have it yet" + (f" ({note})" if note else "") + ", the next firing of a night takes it")
+
+    def lines_on(self, rel, commit):
+        """{file: its lines beside the pin of this release} in a commit."""
+        rc, out = self.dp.git(self.top, "grep", "-l", "-F", f"beside={rel.version}", commit, "--", "matrices")
+        found = {}
+        for name in out.split("\n")[:-1] if rc == 0 else []:
+            name = name.split(":", 1)[1]
+            gone = rows_out(self.show(commit, name), rel.runtime, rel.version)[1]
+            if gone:
+                found[name] = gone
+        return found
+
+    def find_landed(self, rel, tip):
+        """The lines are on main already: by a push whose answer was lost, or by a person's."""
+        sending = rel.state.get("sending")
+        if sending:
+            if self.dp.git(self.top, "merge-base", "--is-ancestor", sending["commit"], tip)[0] == 0:
+                self.sent(rel)
+                return True
+            rel.save(sending=None)
+        if not self.lines_on(rel, tip):
+            return False
+        commit = self.git("log", "-1", "--format=%H", f"-Sbeside={rel.version}", tip, "--", "matrices").strip()
+        rel.did("landed", commit=commit, by=FOUND)
+        return True
+
+    # ------------------------------------------------------------ take back
+
+    def drop(self, rel, why, by):
+        for _ in range(ROUNDS):
+            tip = self.fetch()
+            found = self.lines_on(rel, tip)
+            if not found:
+                if not rel.step("dropped"):
+                    rel.did("dropped", by="found gone from main", why=why)
+                return
+            files = {name: rows_out(self.show(tip, name), rel.runtime, rel.version)[0] for name in found}
+            builds = self.builds_to_drop(rel, tip, files)
+            for name, labels in builds.items():
+                files[name] = builds_out(self.show(tip, name), rel.runtime, labels)
+            with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+                index = os.path.join(tmp, "index")
+                self.git("read-tree", tip, index=index)
+                for n, (name, text) in enumerate(files.items()):
+                    path = os.path.join(tmp, f"file{n}")
+                    with open(path, "w", encoding="utf-8", newline="") as fh:
+                        fh.write(text)
+                    blob = self.git("hash-object", "-w", "--no-filters", path).strip()
+                    mode = self.git("ls-tree", tip, "--", name).split()[0]
+                    self.git("update-index", "--cacheinfo", f"{mode},{blob},{name}", index=index)
+                lines = sum(map(len, found.values()))
+                gone = [label for labels in builds.values() for label in labels]
+                commit = self.commit(tip, index, (
+                    f"Weekly lists: {rel.runtime} {rel.version} no longer runs beside the pin\n\n{why[:1].upper() + why[1:]}.\n"
+                    f"{plural(lines, 'line')} out of {plural(len(found), 'file')}; the pinned lines and the records do not change.\n"
+                    + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
+            self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
+            if self.send(rel, commit, tip, "dropped", by=by, why=why, lines=lines):
+                return
+        raise Held(f"main moved {ROUNDS} times while the lines were taken out")
+
+    # ------------------------------------------------------------ follow
+
+    def nights(self, rel, tip):
+        """{phone: [(day, campaign or None, records of the release, launches of it that failed)]} since the lines landed, oldest
+        first; campaign None: a night whose list stayed out because the build could not be put on the phone."""
+        phones = {k: [] for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
+        since = rel.step("landed")["at"][:10]
+        names = [n.rsplit("/", 1)[1] for n in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]]
+        records = {}
+        for row in self.rows(tip):
+            if row["engine_version"] == rel.version and f"__beside{rel.version}" in os.path.basename(row["source"]):
+                records[row["campaign"]] = records.get(row["campaign"], 0) + 1
+        for name in names:
+            if name[:10] < since or not name.endswith("-android"):
+                continue
+            session = json.loads(self.show(tip, f"results/raw/{name}/SESSION.json") or "{}")
+            if session.get("device_key") not in phones or session.get("phase") != "payload":
+                continue
+            failed = [ln for ln in (self.show(tip, f"results/raw/{name}/app-path-android/FAILURES.txt") or "").splitlines()
+                      if re.search(rf"\bbeside={re.escape(rel.version)}(?!\S)", ln)]
+            have = records.get(f"results/raw/{name}", 0)
+            if have or failed:
+                phones[session["device_key"]].append((session.get("started", name)[:10], name, have, len(failed)))
+        logs = os.path.join(self.top, "logs", "dashboard-job")
+        stuck = re.compile(rf"(?:not run tonight, nothing sent for it: side build |side build not on the phone for ).*"
+                           rf"engines/{re.escape(rel.version)}(?![0-9.])")
+        for key, seen in phones.items():
+            out = set()
+            for n in sorted(os.listdir(logs)) if os.path.isdir(logs) else []:
+                evening = n[10:] == f"-{key}-evening.log"
+                if (evening or n[10:] == f"-{key}.log") and n[:10] >= since:
+                    with open(os.path.join(logs, n), errors="replace") as fh:
+                        if any(stuck.search(ln) for ln in fh):
+                            out.add((datetime.date.fromisoformat(n[:10]) + datetime.timedelta(days=evening)).isoformat())
+            seen += [(day, None, 0, 0) for day in out]
+            seen.sort(key=lambda night: night[0])
+        return phones
+
+    def follow(self, rel, tip):
+        """-> why the lines must go, or None."""
+        nights = self.nights(rel, tip)
+        rel.save(nights=nights)
+        shown = {k: rel.request["beside"]["phones"][k]["display"] for k in nights}
+        for key, seen in nights.items():
+            if sum(1 for night in seen if night[1] is None) >= NIGHTS:
+                return f"the {rel.version} build was not on the {shown[key]} on {NIGHTS} nights, which kept its list from running"
+        first = {key: seen[:NIGHTS] for key, seen in nights.items()}
+        bad = [key for key, seen in first.items() if len(seen) == NIGHTS and not any(night[2] for night in seen)]
+        if nights and len(bad) == len(nights):
+            return f"{rel.version} gave no record on any phone in its first {NIGHTS} nights ({', '.join(shown[k] for k in bad)})"
+        if bad:
+            self.notes.append(f"{rel.name}: no record in the first {NIGHTS} nights on {', '.join(shown[k] for k in bad)}")
+        return None
+
+    # ------------------------------------------------------------ numbers
+
+    def rows(self, tip, platform="android"):
+        """The records of the summary in a commit; platform None: of every device."""
+        if getattr(self, "_rows", (None,))[0] != tip:
+            import csv
+            text = self.show(tip, "results/summary/device-runs.csv") or ""
+            self._rows = tip, list(csv.DictReader(text.splitlines(keepends=True)))
+        return [r for r in self._rows[1] if platform in (None, r["platform"])]
+
+    def pairs(self, rel, tip):
+        """{(phone, device, arm, model id, file, task, context): [(night, old side, new side)]} from the admitted sessions: the runs of the
+        pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row)."""
+        from render_dashboard import ctx_key
+        groups, sessions = {}, {}
+        beside = [r for r in self.rows(tip) if r["engine_version"] == rel.version
+                  and f"__beside{rel.version}" in os.path.basename(r["source"])]
+        for campaign in {r["campaign"] for r in beside}:
+            sessions[campaign] = json.loads(self.show(tip, f"{campaign}/SESSION.json") or "{}")
+        for r in self.rows(tip):
+            session = sessions.get(r["campaign"])
+            if not session or not session.get("admitted", True):
+                continue
+            new = "__beside" in os.path.basename(r["source"])
+            if new and r["engine_version"] != rel.version:
+                continue            # a third release in the same session
+            key = (session.get("device_key"), r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"] or ""), r["task"],
+                   ctx_key(r["context_tokens"]))
+            day = groups.setdefault(key, {}).setdefault(r["campaign"], ([], []))
+            day[new].append(r)
+        out = {}
+        for key, by_campaign in groups.items():
+            for campaign, (old, new) in sorted(by_campaign.items()):
+                if old and new:
+                    out.setdefault(key, []).append((min(r["timestamp"] for r in old + new), self.side(old), self.side(new)))
+        return out
+
+    @staticmethod
+    def side(rows):
+        """{metric: dict(median, low, high, n) or None} of one version's runs in one session, as the page takes them."""
+        import render_leaderboard as lb
+        whole, out = lb.arm_row(rows), {}
+        regime = lb.headline_regime(rows[0]["platform"], rows[0]["task"], whole)
+        single = [(r["cold_run"], lb.arm_row([r])) for r in rows]
+        decode = [a["warm"] if regime == "warm" else a["cold_median"] for _, a in single]
+        prefill = [a["prefill"] for cold, a in single
+                   if not whole["prefill_regime"] or cold == ("False" if whole["prefill_regime"] == "warm" else "True")]
+        for metric, values, median in (("prefill", prefill, whole["prefill"]),
+                                       ("decode", decode, whole["warm" if regime == "warm" else "cold_median"])):
+            values = [v for v in values if v]
+            out[metric] = dict(median=median, low=min(values), high=max(values), n=len(values)) if values and median else None
+        return out
+
+    def numbers(self, rel, tip):
+        """NUMBERS.md in the request -> dict(whole: has every phone its pairs, have, want, back: what is slower on two nights or more,
+        again: {why: how many} of what one night cannot answer). The judgment is changed.py's, the page's own rule."""
+        import changed      # here: the copy of this file that runs on the page host has no neighbours
+        request, pairs = rel.request, self.pairs(rel, tip)
+        phones = {k: p for k, p in request["beside"]["phones"].items() if p["lines"]}
+        have = {k: sum(1 for key in pairs if key[0] == k) for k in phones}
+        want = sum(p["lines"] for p in phones.values())
+        found = dict(whole=all(have[k] >= p["lines"] for k, p in phones.items()), have=sum(have.values()), want=want, back=[], again={})
+        parts = []
+        for key, phone in phones.items():
+            groups, table, slower, blind = {"faster": 0, "slower": 0, "no difference seen": 0, "cannot tell": 0}, [], [], []
+            for pair, sittings in sorted(((p, s) for p, s in pairs.items() if p[0] == key), key=lambda x: x[0][1:]):
+                _, device, arm, model, file, task, _ = pair
+                for metric in ("prefill", "decode"):
+                    runs = [(at, old[metric], new[metric]) for at, old, new in sittings]
+                    if not any(old or new for _, old, new in runs):
+                        continue            # this runtime says nothing about it
+                    where = device, changed.processor("android", arm), changed.runtime(arm), task, metric
+                    limit, known = changed.place_limit(*where), changed.known(*where)
+                    verdict = changed.verdict(runs, limit)
+                    _, old, new = runs[-1]
+                    kind = {1: "faster", -1: "slower"}.get(verdict["sign"], "cannot tell" if verdict["few"] else "no difference seen")
+                    groups[kind] += 1
+                    note = changed.words(verdict, limit, known) or (f"{verdict['nights']} nights" if verdict["nights"] > 1 else "")
+                    word = note if verdict["few"] else ", ".join(filter(None, (kind, note)))
+                    # what one more night has to answer before a person is asked; a gain needs no second night for that
+                    why = (f"with fewer than {changed.MIN_RUNS} counted runs" if verdict["few"] else
+                           f"slower on {changed.ONE_NIGHT_WORDS}" if verdict["one_night"] and verdict["sign"] < 0 else
+                           "slower by too little to tell on a device without history" if verdict["under"] is not None and not known
+                           and any(changed.apart(o, n) < 0 for _, o, n in runs) else None)
+                    if why:
+                        found["again"][why] = found["again"].get(why, 0) + 1
+                    if kind == "no difference seen" and changed.blind(*where, nights=verdict["nights"]):
+                        blind.append(f"{file or model}, {where[1]}, {task}, {metric}")
+                    name, cell = f"{file or model}, {where[1]}, {task}, {metric}", lambda s: (       # noqa: E731
+                        f"{s['median']:.2f} ({s['low']:.2f} to {s['high']:.2f}, {s['n']})" if s else "no counted run")
+                    percent = lambda old, new: "" if not old or not new else f"{changed.percent(old, new):+.1f} %"  # noqa: E731
+                    if verdict["sign"] < 0:
+                        slower.append(f"- **{name}**: " + "; ".join(
+                            f"{percent(o, n)} on {changed.moment(at).astimezone():%Y-%m-%d %H:%M} ({o['median']:.2f} to {n['median']:.2f})"
+                            for at, o, n in runs if o and n) + (f"; {changed.ONE_NIGHT_WORDS}" if verdict["one_night"] else ""))
+                        if not verdict["one_night"]:
+                            found["back"].append(f"{phone['display']}: {name}")
+                    table.append(f"| {file or model} | {where[1]} | {task} | {metric} | {cell(old)} | {cell(new)} | {percent(old, new)} | {word} |")
+            parts += [f"## {phone['display']}", "", ", ".join(f"{n} {w}" for w, n in groups.items() if n or w != "cannot tell") + ".", "", *slower,
+                      *([""] if slower else []),
+                      *(["Here a loss of 20 % is missed more often than it is seen, because the runs of one version already lie that far apart. "
+                         f"\"No difference seen\" says nothing for: {'; '.join(blind)}.", ""] if blind else []),
+                      "| Model file | On | Task | | Pinned | New | Change | |", "|---|---|---|---|---|---|---|---|", *table, ""]
+        lines = [f"# {rel.runtime} {rel.version} against the pinned {request['pinned']}", "",
+                 ("Nothing is slower on two nights or more" if not found["back"] else
+                  f"{plural(len(found['back']), 'number')} slower on two nights or more")
+                 + (f". One more night is measured before the pin is asked about: {self.one_more(found)}." if found["again"] else "."), "",
+                 ("Every phone has its pairs." if found["whole"] else "Not every phone has its pairs yet: "
+                  + ", ".join(f"{p['display']} {have[k]} of {p['lines']}" for k, p in phones.items()) + "."), "",
+                 f"Both versions ran in the same session on the same phone with the same file. A change is called when the runs of the two "
+                 f"versions do not overlap ({changed.MIN_RUNS} or more on each side) and it is over {changed.MORE_NIGHTS:g} % on every one of two or "
+                 f"more nights in one direction, or on one night so far over {changed.ONE_NIGHT:g} % and over what that place moves by itself with one "
+                 f"version. The page has the same rule. A new night begins {changed.NEW_NIGHT} hours or more after the first run of the night before "
+                 "it. The table has the newest sitting, in tok/s: median (lowest to highest, runs).", "", *parts]
+        text = "\n".join(lines).rstrip() + "\n"
+        path = os.path.join(rel.request_dir, "NUMBERS.md")
+        if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
+            write(path, text)
+        rel.save(pairs=found["have"])
+        return found
+
+    @staticmethod
+    def one_more(found):
+        return ", ".join(f"{plural(n, 'number')} {why}" for why, n in found["again"].items())
+
+    # ------------------------------------------------------------ one release, one tick
+
+    def ask(self, rel, first=""):
+        why = self.limits(rel) if self.auto else None
+        first += f"{SWITCH} does not cover it, {why}; " if why else ""
+        folder, hands = os.path.relpath(rel.request_dir, self.top), rel.request["beside"]["device_steps"]
+        by_hand = [step.split(",", 1)[0] for step in hands if not step.startswith("Android")]
+        return Waits(f"{first}waits for a person's word: {plural(rel.request['beside']['twins'], 'line')} beside the pin (read {folder}/"
+                     f"SUMMARY.md, then ./bench version-trigger approve {folder} --by NAME)"
+                     + (f"; before that the {', '.join(by_hand)} step in it, by hand" if by_hand else ""), person=True)
+
+    def advance(self, rel, tip, rows, index, upstream, newest):
+        """The next steps of one release, as far as they go -> (what comes next, in words; is it a person's?)."""
+        pinned = rows.get(rel.runtime, {}).get("pinned")
+        key = lambda v: self.vt.version_key(rel.runtime, v)      # noqa: E731
+        if newest.get(rel.runtime) and key(newest[rel.runtime]) > key(rel.version):
+            why = f"{newest[rel.runtime]} is out"
+            if self.lines_on(rel, tip):
+                if not rel.step("landed") or rel.step("landed")["by"] == FOUND:
+                    why += "; its lines beside the pin stay, a person put them there"
+                else:
+                    self.drop(rel, why, "the newer release")
+            rel.save(closed=why)
+            return why, False
+        if pinned and key(pinned) >= key(rel.version):
+            return f"the pin is on {pinned}", False
+        if not rel.step("prepared"):
+            self.prepare(rel, tip, index, upstream)
+        if not rel.step("landed") and not self.find_landed(rel, tip):
+            by = self.allowed(rel)
+            if not by:
+                raise self.ask(rel)
+            self.land(rel, by)
+        tip = self.dp.rev(self.top, OWN_REF)
+        if not self.lines_on(rel, tip):
+            rel.save(closed="its lines are no longer on main")
+            return rel.state["closed"], False
+        self.gap()
+        why = self.follow(rel, tip)
+        if why and rel.step("landed")["by"] == FOUND:
+            raise Waits(f"{why}; a person put the lines there: `python3 scripts/release_road.py drop {rel.name}` takes them out", person=True)
+        if why:
+            self.drop(rel, why, "the first nights")
+            rel.save(closed=f"taken out: {why}")
+            return rel.state["closed"], False
+        landed = datetime.date.fromisoformat(rel.step("landed")["at"][:10])
+        if not any(p["lines"] for p in rel.request["beside"]["phones"].values()):
+            return f"beside the pin since {landed}, on no phone; its numbers are read by a person", False
+        n = self.numbers(rel, tip)
+        pairs = f"{n['have']} of {n['want']} pairs"
+        slower = (f", {plural(len(n['back']), 'number')} slower on two nights or more" if n["back"] else ", nothing slower on two nights") if n["have"] else ""
+        if (n["whole"] and not n["again"]) or (datetime.date.today() - landed).days >= FOLLOW_DAYS:
+            return (f"waits for a person's word about the pin: {pairs}{slower}" + (f", {self.one_more(n)}" if n["again"] else "")
+                    + f"; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), True
+        return (f"beside the pin since {landed}, {pairs} measured" + (
+            f", {self.one_more(n)}: one more night before the pin is asked about" if n["again"] else "") + "; the nights go on"), False
+
+    def one(self, rel, *args):
+        """advance() and the page, with what stops them written down -> (words for the line, is it a new stop?)"""
+        stop = rel.state.get("stop") or {}
+        if stop.get("person"):
+            return rel.state.get("told"), False         # said once
+        try:
+            try:
+                words, person = self.advance(rel, *args)
+            except Waits as e:
+                words, person = str(e), e.person
+            if not rel.state.get("closed"):
+                words += self.on_page(rel)
+            rel.save(next=words, stop=None, person=words if person else None,
+                     asked=(rel.state.get("asked") or time.strftime("%F %T")) if person else None)
+            return words, False
+        except Held as e:
+            why, person = str(e), e.person
+        except Exception as e:          # noqa: BLE001 - one release must not stop the others
+            traceback.print_exc()
+            why, person = f"{type(e).__name__}: {e}"[:200], False
+        same = steady(stop.get("why", "")) == steady(why)
+        count = stop.get("count", 0) + 1 if same else 1
+        person = person or count >= TRIES
+        after = f"a person: then `scripts/release_road.py retry {rel.name}`" if person else "tried again at the next tick"
+        rel.save(stop=dict(why=why, count=count, since=stop["since"] if same else time.strftime("%F %T"), person=person),
+                 next=after, person=f"{why}; {after}" if person else None)
+        return f"{why}; try {count} of {TRIES}, {after}", True
+
+    # ------------------------------------------------------------ the page
+
+    def page(self):
+        """What the page's main has: {"repo", "commit", "day", "takes": can it take comparisons, "files": the comparisons it holds,
+        "cards": [(heading, old, new, measured)] or None when its newest build has no part on new versions}; or why it is unread."""
+        if not hasattr(self, "_page"):
+            self._page = self.read_page()
+        return self._page
+
+    def read_page(self):
+        repo, ref = self.sw["page_repo"], "refs/release-road/page"
+        if not repo:
+            return "no page_repo in ops/autopilot/switch.json"
+        self.gap()
+        rc, out = self.dp.git(repo, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
+                              "--refmap=", "origin", f"+refs/heads/main:{ref}", timeout=600)
+        if rc != 0:
+            return "the repository of your page could not be fetched"
+        built = self.dp.git(repo, "log", "-1", "--format=%h %cs", ref, "--", "dist/index.html")[1].split()
+        names = self.dp.git(repo, "ls-tree", "-r", "--name-only", ref, "--", "data/versions/")[1]
+        rc, text = self.dp.git(repo, "show", f"{ref}:dist/index.html")
+        if rc != 0 or len(built) != 2:
+            return "the repository of your page has no built page"
+        part = re.search(r"<!-- versions -->(.*?)<!-- /versions -->", text, re.S)
+        cards = None if not part else [
+            (m[1].lower(), html.unescape(m[2]), html.unescape(m[3]), "not measured yet" not in m[4])
+            for m in re.finditer(r"<h4[^>]*>([^<]+)</h4>(?:(?!<h4).)*?<b>([^<]+?) → ([^<]+?)</b>([^<]*)", part[1], re.S)]
+        names = names.split("\n")[:-1]
+        return dict(repo=repo, commit=built[0], day=built[1], cards=cards,
+                    takes=bool(names),
+                    files=[os.path.basename(n) for n in names])
+
+    def on_page(self, rel):
+        """The end of a release's line: since when the page holds it, or the first link that is missing."""
+        if rel.step("shown"):
+            return f"; on the page since {rel.step('shown')['at'][:10]}"
+        page = self.page()
+        if isinstance(page, str):
+            return f"; whether the page shows it is unread: {page}"
+        name = re.compile(rf"(?<![a-z.-]){re.escape(rel.runtime)}(?![a-z.-])")
+        if any(name.search(card) and new == rel.version and measured for card, _, new, measured in page["cards"] or ()):
+            rel.did("shown", build=page["commit"])
+            return f"; on the page since {page['day']}"
+        if page["cards"] is None:
+            missing = "the page has no part that compares two versions yet" if not page["takes"] else "no build since the page got its part on versions"
+        elif rel.step("landed") and rel.state.get("pairs"):
+            missing = f"its newest build ({page['commit']}, {page['day']}) leaves the pairs of the weekly lists out"
+        elif any(re.fullmatch(rf"{re.escape(rel.runtime)}-.+-{re.escape(rel.version)}\.json", n) for n in page["files"]):
+            missing = f"no build since its comparison came ({page['commit']}, {page['day']})"
+        elif not rel.step("landed") and not self.export_on:
+            missing = "no comparison was written for it, and the switch export_versions is off"
+        else:
+            missing = "no finished comparison of it yet"
+        return f"; not on the page yet: {missing}"
+
+    def export(self):
+        """Further version comparisons go to the page's data/versions, by a program of your own:
+        `version_exporter` in ops/local-paths.json names it. It makes no
+        commit when nothing changed."""
+        tool, page = self.paths.get("version_exporter"), self.page() if self.export_on else None
+        if not self.export_on or self.dry:
+            return
+        if not tool or not self.sw["push_page"] or isinstance(page, str) or not page["takes"]:
+            self.notes.append("comparisons not written for the page: " + (
+                "version_exporter is not in ops/local-paths.json" if not tool else "push_page is off" if not self.sw["push_page"] else
+                page if isinstance(page, str) else "the page cannot take them yet"))
+            return
+        self.gap()
+        try:
+            p = subprocess.run([sys.executable, "-B", os.path.expanduser(tool), "--repo", page["repo"], "--bench", self.top], timeout=1800,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            rc, out = p.returncode, p.stdout
+        except (OSError, subprocess.TimeoutExpired) as e:
+            rc, out = type(e).__name__, ""
+        print(out, flush=True)
+        if rc != 0:
+            why = (out.strip().splitlines() or ["it said nothing"])[-1]
+            self.notes.append(f"comparisons not written for the page (exit {rc}): {why[:160]}")
+        del self._page
+
+    def tick(self):
+        """-> (exit code, the words of the ledger line)."""
+        tip = self.fetch()
+        upstream = self.upstream()
+        rows, index = self.scan(tip, upstream)
+        known = {r.name: r for r in self.releases()}
+        for runtime, row in rows.items():
+            if row.get("new_version"):
+                rel = Release(self.top, runtime, row["new_version"])
+                if rel.name not in known:
+                    rel.save()
+                    rel.did("found", pinned=row["pinned"])
+                    known[rel.name] = rel
+        newest = {}
+        for rel in known.values():
+            v = newest.setdefault(rel.runtime, rel.version)
+            if self.vt.version_key(rel.runtime, rel.version) > self.vt.version_key(rel.runtime, v):
+                newest[rel.runtime] = rel.version
+        if known:
+            self.export()
+        parts, held = [], False
+        for rel in sorted(known.values(), key=lambda r: (r.runtime, self.vt.version_key(r.runtime, r.version))):
+            if rel.state.get("closed"):
+                continue
+            tip = self.dp.rev(self.top, OWN_REF)
+            before, self.events = rel.state.get("told"), []
+            words, stopped = self.one(rel, tip, rows, index, upstream, newest)
+            if words.startswith("the pin is on") and rel.step("shown"):
+                rel.save(closed=words)
+            held |= stopped
+            log(f"{rel.name}: {words}")
+            # the whole words once, then only that nothing changed
+            parts.append(f"{rel.name}: " + "; ".join([*self.events, words if words != before else "as before"]))
+            rel.save(told=words)
+        said = os.path.join(self.top, STATES_REL, "notes.json")
+        old = read(said) if os.path.exists(said) else []
+        write(said, [steady(n) for n in self.notes])
+        return int(held), "; ".join([*parts, *(n for n in self.notes if steady(n) not in old)]) or "no release newer than its pin"
+
+
+def ledger(top, started, t0, verdict, words, code):
+    path = os.path.join(top, LEDGER_REL)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    row = (started, time.strftime("%F %T"), NAME, "", verdict, " ".join(words.split()), code, round((time.monotonic() - t0) / 60, 1), 1)
+    with open(path, "a", encoding="utf-8") as fh:
+        if fh.tell() == 0:
+            fh.write("\t".join(LEDGER_HEAD) + "\n")
+        fh.write("\t".join(map(str, row)) + "\n")
+
+
+def news(top, since):
+    """For the morning check: what this road pushed since SINCE ("YYYY-MM-DD HH:MM:SS") and what waits for a person now ->
+    [{"device", "what", "why", "since", "next", "person", "step"}], the pushes first. It reads STATE.json files alone."""
+    out, waits, base = [], [], os.path.join(top, STATES_REL)
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        path = os.path.join(base, name, "STATE.json")
+        if not os.path.isfile(path):
+            continue
+        state = read(path)
+        out += [dict(device=NAME, what=f"{name}: {p['words']}", why="", since=p["at"], next="", person=False, step="")
+                for p in state.get("pushes", []) if p["at"] >= since]
+        if state.get("person") and not state.get("closed"):
+            waits.append(dict(device=NAME, what=name, why=state["person"], since=(state.get("stop") or {}).get("since") or state.get("asked"),
+                              next="", person=True, step=state["person"]))
+    return out + waits
+
+
+def find(top, name):
+    m = re.fullmatch(r"([a-z][a-z.-]*?)-(b\d+|v?\d+\.\d+\.\d+)", name)
+    if not m or not os.path.isfile(os.path.join(top, STATES_REL, name, "STATE.json")):
+        raise SystemExit(f"no release {name!r} under {STATES_REL}")
+    return Release(top, m[1], m[2])
+
+
+def main(argv=None):
+    if argv is None and sys.argv[1:2] == ["_there"]:
+        return prepare_there(os.path.abspath(sys.argv[2]))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=ROOT, help="the checkout whose logs/ and lists the nights use (default: this one)")
+    sub = ap.add_subparsers(dest="command", required=True)
+    t = sub.add_parser("tick", help="the next step of every release")
+    t.add_argument("--dry-run", action="store_true", help="everything but the pushes")
+    sub.add_parser("status", help="one line per release")
+    d = sub.add_parser("drop", help="take a release's lines beside the pin out, in one commit")
+    d.add_argument("release")
+    d.add_argument("--why", default="taken out by hand")
+    d.add_argument("--dry-run", action="store_true")
+    r = sub.add_parser("retry", help="try again what waits for a person")
+    r.add_argument("release")
+    args = ap.parse_args(argv)
+    top = os.path.realpath(args.root)
+    if args.command == "status":
+        for rel in Road(top).releases():
+            done = ", ".join(f"{k} {v['at'][5:16]}" for k, v in rel.state["steps"].items())
+            print(f"{rel.name}: {done}; {rel.state.get('closed') or (rel.state.get('stop') or {}).get('why') or rel.state.get('next')}")
+        return 0
+    started, t0 = time.strftime("%F %T"), time.monotonic()
+    os.makedirs(os.path.join(top, STATES_REL), exist_ok=True)
+    with open(os.path.join(top, STATES_REL, ".lock"), "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log("another tick runs: nothing done")
+            if args.command == "tick":
+                ledger(top, started, t0, "BUSY", "another tick was still at work", 0)
+            return 0 if args.command == "tick" else 1
+        if args.command == "retry":
+            rel = find(top, args.release)
+            if rel.state.get("closed"):         # from the start: a new preparation, a new word
+                n = 1
+                while os.path.exists(os.path.join(rel.folder, f"before-{n}")):
+                    n += 1
+                old = [e for e in os.listdir(rel.folder) if not e.startswith("before-")]
+                os.mkdir(os.path.join(rel.folder, f"before-{n}"))
+                for e in old:
+                    os.rename(os.path.join(rel.folder, e), os.path.join(rel.folder, f"before-{n}", e))
+            else:
+                rel.save(stop=None, told=None, person=None)
+            print(f"{rel.name}: the next tick {'starts again with it' if rel.state.get('closed') else 'tries again'}")
+            return 0
+        code, words = 1, "stopped without a word"
+        try:
+            road = Road(top, args.dry_run)
+            if args.command == "tick":
+                code, words = road.tick()
+            else:
+                rel = find(top, args.release)
+                road.drop(rel, args.why, "a person")
+                rel.save(closed=f"taken out: {args.why}")
+                code, words = 0, f"{rel.name}: " + "; ".join([*(road.events or ["its lines are not in the lists"]), *road.notes])
+        except Waits as e:
+            code, words = 0, str(e)
+        except Held as e:
+            code, words = 1, f"{e}; tried again at the next tick" if not e.person else f"{e}; a person"
+        except Exception as e:          # noqa: BLE001 - the line must come
+            traceback.print_exc()
+            code, words = 1, f"{type(e).__name__}: {e}"[:300]
+        finally:
+            ledger(top, started, t0, "HELD" if code else "OK", words, code)
+    log(words)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

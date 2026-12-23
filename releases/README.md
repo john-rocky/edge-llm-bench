@@ -137,6 +137,57 @@ Its pin still moves by hand. For both runtimes the registry only grows: the
 entries that were there and `android_pins` are read back and must be unchanged,
 else there is no request.
 
+## The release road
+
+`scripts/release_road.py tick` walks each new release of LiteRT-LM, llama.cpp, ExecuTorch and MLX as far as it can go
+without a person, then ends. It can be started at any time and twice. Its state is one small file per release,
+`logs/releases/RELEASE/STATE.json`, where RELEASE is for example `litert-lm-v0.21.0`.
+
+```sh
+./bench release-road tick [--dry-run]
+./bench release-road status
+./bench release-road drop RELEASE --why "what is wrong with it"
+./bench release-road retry RELEASE
+```
+
+1. It reads the release index and the pins on origin/main, and the newest named releases of the other runtimes.
+2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
+3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
+   `beside_auto` (`ops/autopilot/switch.json`) is on. The switch covers less than a person can: every check of the
+   workflow ran and passed, and the change adds lines with `beside=` and that release's own builds, nothing else. No
+   pinned line, pin, build of another release or ranking changes. A pin moves only by a person's word.
+4. Main moves all day. Commits that touch only `results/` change nothing. After any other commit the patch is made again:
+   the same bytes keep their word and are checked again there, other bytes are a new request.
+   The checkout the nights use follows a landing, unless the weekly job would not start with what is on main then.
+5. It takes the lines out again when the new version gave no record on any phone in its first two nights, or when its
+   build kept a phone's list from running on two nights. `drop` does the same by hand; the words of its `--why` stand in
+   the commit message on main. The lists are then the old bytes again. Builds that the landing entered go too, unless a
+   record names them.
+6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
+   rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
+   measured on one more night first.
+7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
+
+While another prepared pin move waits (`pending_moves` below), no line goes onto main. Lines are taken out
+then only when it is proved that the waiting patch still applies without them.
+
+Every start writes one line into `logs/dashboard-job/ledger.tsv` (device `release-road`). A push is named there with its
+lines, its checks and the command that takes it out. A step that fails is tried again at the next two starts, then it
+waits for a person and is said once. `release_road.news(checkout, since)` gives the pushes and what waits for a person.
+
+Keys of the untracked `ops/local-paths.json`, all optional:
+
+| Key | What it names |
+|---|---|
+| `page_host`, `page_host_dir` | the machine that prepares and checks, by ssh, and a folder there; without them it runs here |
+| `page_host_quiet` | a file there: while it exists nothing starts |
+| `mac_timing_lock` | a file here: while it holds a line, git and the reading of numbers wait |
+| `pending_moves` | a folder of prepared pin moves: `NAME.ready` with the lines `patch FILE` and, when it has a day, `monday YYYY-MM-DD` (or a JSON object of the two), and `NAME.landed` or `NAME.restored` once it is on main or taken back |
+| `version_exporter` | a program of your own that writes further version comparisons for the page (switch `export_versions`) |
+
+`ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template` starts it twice a day, early enough for the evening
+step at 20:30 to send the new builds.
+
 ## Update it after a release
 
 From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `android-executorch`, `macos-yardstick`, `macos-executorch` or `ios-yardstick` are indexed.

@@ -532,6 +532,36 @@ jobs:
         run: python scripts/test_apple_notices.py
       # end of the tests
 
+  release-road-selftest-1:
+    name: release road selftest, half 1 of 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: a new release from its request to the weekly lists and off again (temp git repos, stand-ins for the other computers; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/release_road_selftest.py
+      # end of the tests
+
+  release-road-selftest-2:
+    name: release road selftest, half 2 of 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the other half of these cases
+        if: ${{ !cancelled() }}
+        run: python scripts/release_road_2_selftest.py
+      # end of the tests
+
   scripts-compile:
     name: every script parses
     runs-on: ubuntu-latest

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd LaunchAgent for the release road (scripts/release_road.py; releases/README.md, "The release road").
+  NOT installed by anything in this repo. Its keys go into ops/local-paths.json first.
+  Load it:
+
+    sed "s#__REPO__#$PWD#g; s#__HOME__#$HOME#g; s#__PYTHON__#$(command -v python3)#g" \
+        ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template \
+        > ~/Library/LaunchAgents/com.edge-llm-bench.release-road.plist &&
+      launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.edge-llm-bench.release-road.plist
+
+  and unload it (lines that are on main stay there until `release_road.py drop RELEASE`):
+
+    launchctl bootout gui/$(id -u)/com.edge-llm-bench.release-road
+
+  Twice a day. A request takes about an hour with its checks, so the second start is done before the evening step sends
+  the new builds to the phones at 20:30. None between 02:00 and 07:00, when the nights measure.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.edge-llm-bench.release-road</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__PYTHON__</string>
+		<string>__REPO__/scripts/release_road.py</string>
+		<string>tick</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__REPO__</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>StartCalendarInterval</key>
+	<array>
+		<dict>
+			<key>Hour</key>
+			<integer>11</integer>
+			<key>Minute</key>
+			<integer>55</integer>
+		</dict>
+		<dict>
+			<key>Hour</key>
+			<integer>17</integer>
+			<key>Minute</key>
+			<integer>0</integer>
+		</dict>
+	</array>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>__REPO__/logs/releases/tick.log</string>
+	<key>StandardErrorPath</key>
+	<string>__REPO__/logs/releases/tick.log</string>
+	<key>RunAtLoad</key>
+	<false/>
+</dict>
+</plist>

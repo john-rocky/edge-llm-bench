@@ -1,0 +1,1105 @@
+#!/usr/bin/env python3
+"""Offline tests of the release road (scripts/release_road.py), against a bare origin, a page repository and a page host made here.
+
+  python3 scripts/release_road_selftest.py [CASE ...]     # default: every case; they do not depend on each other
+"""
+import csv
+import datetime
+import fcntl
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from unittest import mock
+
+import release_road as rr
+import version_trigger_selftest as vts
+from version_trigger_selftest import CPU, GPU, commit, git, put, read
+
+SCRIPTS = Path(__file__).resolve().parent
+NEW, OLD = "v0.21.0", "v0.19.0"
+NAME = f"litert-lm-{NEW}"
+TODAY = datetime.date.today()
+CELLS = "matrices/android.cells"
+WORKFLOW = """jobs:
+  test:
+    steps:
+      - name: older trouble
+        run: test ! -e older-trouble
+      - run: python3 -B scripts/validate_cells.py matrices/android.cells
+      - name: planted
+        run: |
+          ! grep -q "beside=v0.21.0" matrices/android.cells || test ! -e planted
+"""
+BUMP = """import json
+from pathlib import Path
+import sys
+REAL = Path({scripts!r}) / 'pin_bump.py'
+if __name__ != '__main__':      # the weekly job imports the real one
+    exec(compile(REAL.read_text(), str(REAL), 'exec'))
+else:
+    sys.path.insert(0, {scripts!r})
+    import pin_bump
+    pins = json.loads(Path({recorded!r}).read_text())
+    if '--beside' not in sys.argv:
+        pins['android_pins']['litert-lm'] = sys.argv[1]
+    Path('android/engine-pins.json').write_text(json.dumps(pins, indent=2) + '\\n')
+    if '--beside' not in sys.argv:
+        for file in Path('matrices').glob('*.cells'):
+            text, taken = pin_bump.without_beside(file.read_bytes().decode(), sys.argv[1])
+            if taken:
+                file.write_bytes(text.encode())
+        Path('pin-bump-report.md').write_text('report\\n')
+"""
+# the finder: what the test says is the newest, or no answer
+FINDER = """import json
+from pathlib import Path
+import sys
+newest = Path({newest!r})
+found = json.loads(newest.read_text()) if newest.exists() else dict(not_read={{"llama.cpp": "no answer in 60 s"}})
+Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(found))
+sys.exit(int("not_read" in found))
+"""
+# the page host: the command line runs here, in a home of its own
+SSH = """#!/bin/bash
+while [ $# -gt 2 ]; do shift; done
+here=$(dirname "$0")
+test ! -e "$here/ssh.off" || exit 255
+cd "$here/host" && HOME="$here/host" exec bash -c "$2"
+"""
+SECTION = """<html><!-- versions --><div id="versions"><h3>New versions</h3>
+<div class="card"><h4 id="h-0">MLX (mlx-swift)</h4><p>No change.</p><p class="vs-line"><b>0.33.0 → 0.33.1</b> · measured 2026-12-20</p></div>
+<div class="card"><h4 id="h-1">{name}</h4><p>No change.</p><p class="vs-line"><b>v0.19.0 → v0.21.0</b>{rest}</p></div></div>
+<!-- /versions --></html>
+"""
+
+
+class World:
+    """origin.git, the checkout `top` whose lists the nights use, `other` (everybody else who pushes), the page's repository."""
+
+    def __init__(self, temp, host=False):
+        self.temp, self.bin = temp, temp / "bin"
+        root, _ = vts.fixture(temp)
+        shutil.copy(SCRIPTS.parent / "bench", root / "bench")
+        for folder in ("scripts", "android/bench", "android/ddp", "android/scripts"):
+            (root / folder).mkdir(parents=True, exist_ok=True)
+            for file in (SCRIPTS.parent / folder).glob("*.py"):
+                shutil.copyfile(file, root / folder / file.name)
+        put(root / "scripts/data", "version_moves.json", dict(places=MOVES))
+        recorded = put(temp, "recorded.json", vts.engine_pins(NEW))
+        self.newest = put(temp, "newest.json", {"llama.cpp": "b100", "executorch": "v1.5.1", "mlx-swift": "0.33.0", "mlx-swift-lm": "3.33.0"})
+        put(root, "scripts/release_watch.py", FINDER.format(newest=str(self.newest)))
+        put(root, "scripts/pin_bump.py", BUMP.format(scripts=str(SCRIPTS), recorded=str(recorded)))
+        put(root, "releases/index.json", vts.index_data())
+        put(root, "ops/beside-pins.json", {"executorch": {"v1.6.0": {"mac_llama_main_sha256": "b" * 64}}})
+        put(root, ".github/workflows/data-pipeline.yml", WORKFLOW)
+        put(root, ".gitignore", "/logs/\n__pycache__/\n/ops/local-paths.json\n")
+        put(root, "ops/autopilot/switch.json", dict(push_bench=True, push_page=True, publish=False, page_repo=str(temp / "page")))
+        put(root, "results/summary/device-runs.csv", "platform,engine_version,source,campaign\n")
+        put(root, "results/raw/README", "records\n")
+        commit(root, "Whole tree")
+        git(root, "branch", "-M", "main")
+        self.origin, self.top, self.other = temp / "origin.git", temp / "top", temp / "other"
+        git(temp, "clone", "-q", "--bare", str(root), str(self.origin))
+        for clone in (self.top, self.other):
+            git(temp, "clone", "-q", str(self.origin), str(clone))
+            git(clone, "config", "user.name", "tester")
+            git(clone, "config", "user.email", "tester@localhost")
+        self.bin.mkdir()
+        (self.bin / "host").mkdir()
+        put(self.bin, "ssh", SSH).chmod(0o755)
+        self.page_origin, self.page = temp / "page.git", temp / "page"
+        git(temp, "init", "-q", "--bare", "-b", "main", str(self.page_origin))
+        git(temp, "clone", "-q", str(self.page_origin), str(self.page))
+        git(self.page, "checkout", "-q", "-B", "main")
+        self.build("<html>no part on versions</html>")
+        self.paths(**(dict(page_host="stand-in", page_host_dir="~/page") if host else {}))
+        self.env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}", BENCH_ROAD_HOME=str(temp / "here"),
+                        BENCH_ROAD_POLL_S="0.2")
+
+    # what else gets pushed ------------------------------------------------------------------------------
+    def paths(self, **keys):
+        put(self.top, "ops/local-paths.json", keys)
+
+    def switch(self, **keys):
+        old = read(self.top / "ops/autopilot/switch.json")
+        put(self.top, "ops/autopilot/switch.json", {**old, **keys})
+
+    def push(self, files, message="Another commit"):
+        git(self.other, "reset", "-q", "--hard")
+        git(self.other, "pull", "-q", "--rebase")
+        for name, content in files.items():
+            put(self.other, name, content)
+        sha = commit(self.other, message)
+        git(self.other, "push", "-q", "origin", "HEAD:main")
+        return sha
+
+    def build(self, page, files=()):
+        put(self.page, "dist/index.html", page)
+        for name in files:
+            put(self.page, name, "")
+        commit(self.page, "A build")
+        git(self.page, "push", "-q", "origin", "main")
+
+    # the road ------------------------------------------------------------------------------------------
+    def road(self, *args, rc=0):
+        return vts.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(self.top), *map(str, args)], self.temp, rc, self.env)
+
+    def tick(self, rc=0, *more):
+        self.road("tick", *more, rc=rc)
+        return self.ledger()[-1]["reason"]
+
+    def ledger(self):
+        text = (self.top / rr.LEDGER_REL).read_text(encoding="utf-8")
+        return list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+
+    @property
+    def folder(self):
+        return self.top / rr.STATES_REL / NAME
+
+    @property
+    def state(self):
+        return read(self.folder / "STATE.json")
+
+    def approve(self):
+        vts.run([sys.executable, "-B", str(SCRIPTS / "version_trigger.py"), "approve", str(self.folder / "request"), "--by", "Somebody"],
+                self.temp)
+
+    @property
+    def tip(self):
+        return git(self.origin, "rev-parse", "main")
+
+    def on_main(self, path, commit="main"):
+        return subprocess.run(["git", "-C", str(self.origin), "show", f"{commit}:{path}"], stdout=subprocess.PIPE, check=True).stdout.decode()
+
+    def beside(self):
+        return len(rr.rows_out(self.on_main(CELLS), "litert-lm", NEW)[1])
+
+    def runs(self):
+        """How many preparations were started."""
+        folder = (self.bin / "host/page/road/runs") if "page_host" in read(self.top / "ops/local-paths.json") else self.temp / "here/runs"
+        return len(list(folder.iterdir())) if folder.is_dir() else 0
+
+    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=()):
+        """A night's records on main: HAVE records of the new release, FAILED launches of it."""
+        campaign = f"results/raw/{day}-{name}-{len(self.on_main('results/summary/device-runs.csv'))}-android"
+        files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} 02:00:00")}
+        if failed:
+            files[f"{campaign}/app-path-android/FAILURES.txt"] = f"litert-lm example/cpu short-chat beside={NEW} rc=134\n" * failed
+        table = [dict(platform="android", engine_version=NEW, campaign=campaign,
+                      source=f"{campaign}/app-path-android/litert-lm-cpu_example_cpu_short-chat__beside{NEW}_{n}.json") for n in range(have)]
+        table += [dict(row, campaign=campaign, source=f"{campaign}/app-path-android/{row['source']}") for row in rows]
+        old = list(csv.DictReader(io.StringIO(self.on_main("results/summary/device-runs.csv"))))
+        out = io.StringIO()
+        writer = csv.DictWriter(out, FIELDS, lineterminator="\n", restval="")
+        writer.writeheader()
+        writer.writerows([{k: v for k, v in r.items() if k in FIELDS} for r in old] + table)
+        files["results/summary/device-runs.csv"] = out.getvalue()
+        self.push(files, f"results {day}")
+
+
+FIELDS = ["source", "campaign", "platform", "timestamp", "runtime", "engine_version", "model_id", "model_file", "quantization", "task",
+          "prompt_version", "decode_tps", "prefill_tps", "ttft_ms", "mem_footprint_median_mb", "mem_resident_median_mb", "energy_j_per_tok",
+          "thermal_initial", "thermal_final", "cold_run", "first_ever", "context_tokens", "device", "text_check", "cpu_capped", "cpu_max_freq",
+          "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb", "cpu_cap_start_drop_pct",
+          "mem_footprint_peak_mb", "mem_resident_peak_mb", "prompt_tokens", "gen_tokens"]
+# how far the numbers of one version move by themselves, made up: a known device, whose CPU prefill shows few losses, and one that moves more
+MOVES = [dict(device=device, processor=processor, runtime="LiteRT-LM", prompt="short", metric=metric, pairs=20, sizes=sizes, seen={"20": seen},
+              apart={"20": seen})
+         for device, processor, metric, sizes, seen in (("Known", "GPU", "decode", [], 20), ("Known", "GPU", "prefill", [], 20),
+                                                        ("Known", "CPU", "decode", [], 20), ("Known", "CPU", "prefill", [30, 25], 2),
+                                                        ("Other", "GPU", "decode", [20, 15], 20), ("Other", "GPU", "prefill", [20, 15], 20))]
+CASES = {}
+
+
+def case(host=False):
+    def add(function):
+        def run():
+            with tempfile.TemporaryDirectory(prefix="release-road-selftest-") as tmp:
+                function(*[World(Path(tmp).resolve(), host)] * function.__code__.co_argcount)
+            print(f"PASS {function.__doc__}", flush=True)
+        CASES[function.__name__] = run
+        return function
+    return add
+
+
+# ---------------------------------------------------------------- what the change may be
+
+@case()
+def bytes_only():
+    """only lines beside the pin and the new release's own builds pass, and they come out byte for byte"""
+    note = vts.HEADER
+    twin = CPU + vts.LITERT_SUFFIX
+    pins = json.dumps(vts.engine_pins(), indent=2) + "\n"
+    more = json.dumps(vts.engine_pins(NEW), indent=2) + "\n"
+    for end in ("\n", "\r\n"):
+        for last in ("", end):          # with and without an end of line at the end of the file
+            old = end.join(["# header", CPU, GPU]) + last
+            new = end.join(["# header", note, CPU, twin, GPU, vts.GPU_TWIN]) + last
+            assert rr.rows_out(new, "litert-lm", NEW) == (old, [twin + end, vts.GPU_TWIN + last]), (end, last)
+            assert rr.only_beside({CELLS: old, rr.PINS: pins}, {CELLS: new, rr.PINS: more}, "litert-lm", NEW) is None
+    old = f"# header\n{CPU}\n{GPU}\n"
+    good = f"# header\n{note}\n{CPU}\n{twin}\n{GPU}\n"
+    moved = json.loads(more)
+    moved["android_pins"]["litert-lm"] = NEW
+    rebuilt = json.loads(more)
+    rebuilt["litert-lm"][OLD]["litert_lm_main_sha256"] = "0" * 64
+    foreign = json.loads(more)
+    foreign["litert-lm"][NEW + "-pregpu"]["engine_version"] = "v0.22.0"
+    another = json.loads(more)
+    another["litert-lm"]["v0.22.0"] = vts.build("v0.22.0")
+    for label, a, b in (
+            ("a pinned line's number", {CELLS: old}, {CELLS: good.replace("file=cpu.litertlm\n", "file=cpu.litertlm runs=9\n", 1)}),
+            ("a pinned line gone", {CELLS: old}, {CELLS: good.replace(GPU + "\n", "")}),
+            ("a line that is not beside", {CELLS: old}, {CELLS: good + LINE + "\n"}),
+            ("another release beside", {CELLS: old}, {CELLS: good + twin.replace(NEW, "v0.22.0") + "\n"}),
+            ("another runtime's line", {CELLS: old}, {CELLS: good + twin.replace("litert-lm", "llama.cpp") + "\n"}),
+            ("a comment", {CELLS: old}, {CELLS: good.replace("# header", "# another header")}),
+            ("the pin", {rr.PINS: pins}, {rr.PINS: json.dumps(moved)}),
+            ("a build of the pinned release", {rr.PINS: pins}, {rr.PINS: json.dumps(rebuilt)}),
+            ("a build with another version in it", {rr.PINS: pins}, {rr.PINS: json.dumps(foreign)}),
+            ("a build of another release", {rr.PINS: pins}, {rr.PINS: json.dumps(another)}),
+            ("another file", {"environment.lock.json": "{}"}, {"environment.lock.json": "{ }"}),
+            ("a new file", {CELLS: None}, {CELLS: good}), ("a file gone", {CELLS: old}, {CELLS: None})):
+        assert rr.only_beside(a, b, "litert-lm", NEW), label
+
+
+LINE = "android litert-lm example/more short-chat backend=cpu file=more.litertlm"
+
+
+# ---------------------------------------------------------------- the road
+
+@case()
+def word(w):
+    """a release is prepared once and waits for a word; with it, exactly the prepared lines go onto main, and the checkout follows"""
+    before, base = w.on_main(CELLS), w.push({"older-trouble": "x\n"})
+    said = w.tick()
+    assert f"{NAME}: waits for a person's word: 3 lines beside the pin" in said and "approve logs/releases/" in said, said
+    assert w.tip == base and w.state["person"] and [*w.state["steps"]] == ["found", "prepared"] and w.runs() == 1
+    line = w.ledger()[-1]
+    assert (line["device"], line["verdict"], line["exit"], line["attempt"]) == ("release-road", "OK", "0", "1") and len(line) == 9
+    assert w.tick() == f"{NAME}: as before" and w.runs() == 1, w.ledger()[-1]
+    w.approve()
+    said = w.tick()
+    assert (f"{NAME}: 3 lines that run it beside the pin went onto main ({w.tip[:9]}) by Somebody, 2 of 3 checks passed; `python3 scripts/"
+            f"release_road.py drop {NAME}` takes them out; beside the pin since") in said, said
+    assert git(w.origin, "rev-parse", "main^") == base and w.beside() == 3
+    assert git(w.origin, "diff", "--name-only", base, "main").split() == [rr.PINS, CELLS]
+    assert w.on_main(CELLS, base) == before and rr.rows_out(w.on_main(CELLS), "litert-lm", NEW)[0] == before
+    assert json.loads(w.on_main(rr.PINS))["android_pins"] == json.loads(w.on_main(rr.PINS, base))["android_pins"]
+    assert git(w.top, "rev-parse", "HEAD") == w.tip and f"beside={NEW}" in (w.top / CELLS).read_bytes().decode()
+    assert w.state["steps"]["landed"]["by"] == "Somebody" and w.state["person"] is None
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert message.startswith(f"Weekly lists: litert-lm {NEW} beside the pinned {OLD}") and "2 of 3 passed; the others fail without it too" in message
+    tip = w.tip
+    assert "as before" in w.tick() and w.tip == tip
+
+
+@case()
+def switch(w):
+    """the switch beside_auto stands for a word, for lines on the phones only, and never writes one"""
+    w.switch(beside_auto="yes")         # only true is on
+    assert "waits for a person's word" in w.tick() and not w.beside()
+    w.switch(beside_auto=True)
+    path = w.folder / "request/REQUEST.json"
+    request = read(path)
+    put(w.folder, "request/REQUEST.json", {**request, "platforms": {**request["platforms"], "mac": dict(twins=1, reasons={})}})
+    assert "the switch beside_auto does not cover it, the mac lines need a hand before the push; waits" in w.tick() and not w.beside()
+    put(w.folder, "request/REQUEST.json", request)
+    said = w.tick()
+    assert "went onto main" in said and "by the switch beside_auto, 3 of 3 checks passed" in said, said
+    assert w.beside() == 3 and w.state["steps"]["landed"]["by"] == "the switch beside_auto"
+    assert not (w.folder / "request/WORD.json").exists()
+
+
+@case()
+def limit_checks(w):
+    """the switch lands nothing while a check fails, is missing or did not finish, whoever is to blame for it"""
+    w.switch(beside_auto=True)
+    w.push({"older-trouble": "x\n"})
+    said = w.tick()                      # it fails without the lines too: a person may still say yes, the switch may not
+    assert "the switch beside_auto does not cover it, 2 of its 3 checks ran and passed; waits for a person's word" in said and not w.beside(), said
+    path = w.folder / "request/REQUEST.json"
+    request = read(path)
+    whole = dict(total=3, passed=3, failed=0, failed_steps=[], new_failures=[])
+    slow = dict(whole, passed=2, failed=1, failed_steps=["planted"], unfinished=["planted"])
+    for checks, words in ((dict(base=whole, beside=dict(whole, total=2, passed=2)), "speak against the new lines: 1 of 3 checks did not run"),
+                          (dict(base=whole, beside=dict(whole, passed=2)), "2 of its 3 checks ran and passed"),
+                          (dict(base=slow, beside=slow), "speak against the new lines: did not finish: planted"),
+                          (dict(base=whole, beside=dict(whole, total=0, passed=0)), "speak against the new lines: no check of the beside part ran"),
+                          (dict(base=whole, beside=None), "the request was made without checks"),
+                          (dict(base="skipped", beside="skipped", move="skipped"), "the request was made without checks")):
+        put(w.folder, "request/REQUEST.json", {**request, "checks": {"move": None, **checks}})
+        w.road("retry", NAME)
+        w.road("tick", rc=int(not words[0].isdigit()))
+        assert words in w.ledger()[-1]["reason"] and not w.beside(), (words, w.ledger()[-1])
+    # main is whole again: the patch is checked again there, and lands
+    put(w.folder, "request/REQUEST.json", request)
+    git(w.other, "rm", "-q", "older-trouble")
+    w.push({"docs/notes.md": "whole again\n"})
+    w.road("retry", NAME)
+    w.approve()
+    (w.folder / "request/WORD.json").unlink()
+    w.tick()
+    assert w.beside() == 3 or "2 of its 3 checks" in w.state["next"]
+
+
+@case()
+def limit_files(w):
+    """the switch lands lines beside the pin and the new release's own builds, and no other file"""
+    w.tick()
+    w.switch(beside_auto=True)
+    os.environ.update(w.env)
+    road = rr.Road(str(w.top))
+    rel = road.releases()[0]
+    assert road.allowed(rel) == rr.SWITCH
+    patch = (w.folder / "request/beside.patch").read_bytes()
+    # the same request with one more file in its patch, everything else in order
+    base = rel.request["base"]
+    git(w.other, "checkout", "-q", "--detach", base)
+    git(w.other, "apply", "--index", str(w.folder / "request/beside.patch"))
+    put(w.other, "environment.lock.json", w.on_main("environment.lock.json").replace("v1.5.1", "v1.5.2"))
+    git(w.other, "add", "-A")
+    more = subprocess.run(["git", "-C", str(w.other), "diff", "--cached", "--binary", base], stdout=subprocess.PIPE, check=True).stdout
+    (w.folder / "request/beside.patch").write_bytes(more)
+    request = rel.request
+    request["beside"].update(sha256=rr.sha(more), tree=git(w.other, "write-tree"))
+    git(w.top, "fetch", "-q", str(w.other), "HEAD")
+    put(w.folder, "request/REQUEST.json", request)
+    assert road.allowed(rel) is None and road.limits(rel) == "it changes environment.lock.json too"
+    w.approve()                         # and a person's word does not carry it either
+    said = w.tick(1)
+    assert "not only lines beside the pin: it changes environment.lock.json" in said and not w.beside(), said
+    request["beside"]["tree"] = git(w.other, "rev-parse", f"{base}^{{tree}}")
+    put(w.folder, "request/REQUEST.json", request)
+    try:
+        road.patched(rel)
+    except rr.Held as e:
+        assert "does not give the tree that was checked" in str(e)
+    else:
+        raise AssertionError("a tree nobody checked")
+    assert patch != more
+
+
+@case()
+def held_back(w):
+    """push_bench off and --dry-run push nothing; a pushed commit that is not this step's is never sent along"""
+    base = w.tip
+    w.switch(beside_auto=True, push_bench=False)
+    assert "would push" in w.tick() and "push_bench is off" in w.tick() + w.state["next"] and w.tip == base
+    w.switch(push_bench=True)
+    assert "would push" in w.tick(0, "--dry-run") and w.tip == base
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
+def moves_results(w):
+    """commits that touch only results/ keep the word and need no new preparation"""
+    w.tick()
+    w.approve()
+    w.push({"results/raw/2026-12-20-x-android/a.json": "{}\n"}, "results")
+    # what a post of the weekly job brings: a session and the plan of the next nights
+    tip = w.push({"results/raw/2026-12-21-x-android/a.json": "{}\n", "results/night-plan.json": "{\"nights\": []}\n"}, "results")
+    w.tick()
+    assert w.runs() == 1 and w.beside() == 3 and git(w.origin, "rev-parse", "main^") == tip
+
+
+@case()
+def no_start(w):
+    """the checkout does not follow onto a commit under which the weekly job does not start; the line names it"""
+    w.switch(beside_auto=True)
+    w.push({"bench": "def\n"})
+    at = git(w.top, "rev-parse", "HEAD")
+    said = w.tick()
+    assert w.beside() == 3 and git(w.top, "rev-parse", "HEAD") == at, said
+    assert "this checkout does not have it yet (no fast-forward of main" in said and "SyntaxError: invalid syntax" in said, said
+
+
+@case()
+def moves_else(w):
+    """after any other commit the same patch is made and checked again on that tree, and the word still stands"""
+    w.tick()
+    w.approve()
+    tip = w.push({"docs/notes.md": "words\n"})
+    w.tick()
+    assert w.runs() == 2 and w.beside() == 3 and git(w.origin, "rev-parse", "main^") == tip
+    assert w.state["steps"]["checked again"]["base"] == tip and not (w.folder / "request-1").exists()
+    assert (w.folder / f"checks-beside-{tip[:9]}.txt").is_file()
+
+
+@case()
+def moves_lists(w):
+    """a commit that changes the lists makes it a new request: a person's word is void, the switch still counts"""
+    w.tick()
+    w.approve()
+    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n"})
+    said = w.tick()
+    assert "main changed the lists, so this is a new request; waits for a person's word: 4 lines" in said and not w.beside(), said
+    assert (w.folder / "request-1/WORD.json").is_file() and not (w.folder / "request/WORD.json").exists()
+    w.switch(beside_auto=True)
+    w.push({CELLS: w.on_main(CELLS).replace(LINE, LINE + " runs=2")})
+    w.tick()
+    assert w.beside() == 4 and f"{LINE} runs=2\n{LINE} runs=2 " in w.on_main(CELLS)
+
+
+@case()
+def moves_under(w):
+    """main that moves between the commit and its push is met by a new commit, never by force; a lost answer lands once"""
+    w.switch(beside_auto=True)
+    os.environ.update(w.env)
+    road, moved = rr.Road(str(w.top)), []
+    push = road.dp.push
+
+    def late(*args, **kw):
+        if not moved:
+            moved.append(w.push({"results/raw/2026-12-21-y-android/a.json": "{}\n"}, "results"))
+        return push(*args, **kw)
+
+    with mock.patch.object(road.dp, "push", late):
+        road.tick()
+    assert w.beside() == 3 and git(w.origin, "rev-parse", "main^") == moved[0]
+    # the same, with an answer that never came: the state says "sending", main has the commit
+    state = w.state
+    landed = state["steps"].pop("landed")
+    put(w.folder, "STATE.json", {**state, "sending": dict(commit=landed["commit"], step="landed",
+                                                              facts=dict(by="Somebody", lines=3, builds={}, checks="3 of 3"))})
+    tip = w.tip
+    w.tick()
+    assert w.tip == tip and w.state["steps"]["landed"]["commit"] == landed["commit"] and "sending" not in w.state
+    assert w.state["steps"]["landed"]["by"] == "Somebody"
+
+
+@case()
+def other_bytes(w):
+    """a file that is not the one the patch was made from is refused, and so is a patch that is not the request's"""
+    w.tick()
+    os.environ.update(w.env)
+    road = rr.Road(str(w.top))
+    rel = road.releases()[0]
+    checks = dict(passed=1, total=1, failed=0)
+    # far enough from the new entries for `git apply`, but another file
+    pins = json.loads(w.on_main(rr.PINS))
+    pins["llama.cpp"]["b200"]["litert_lm_main_sha256"] = "0" * 64
+    tip = w.push({rr.PINS: pins})
+    road.fetch()
+    patch = (w.folder / "request/beside.patch").read_bytes()
+    for on, change in ((tip, b""), (w.state["steps"]["prepared"]["base"], b"\n")):
+        with open(w.folder / "request/beside.patch", "ab") as fh:
+            fh.write(change)
+        try:
+            road.beside_commit(rel, on, checks)
+        except rr.Held as e:
+            assert "is not the file the patch was made from" in str(e) or "is not the one in the request" in str(e), e
+        else:
+            raise AssertionError(change)
+    # and a word given for other bytes does not count
+    (w.folder / "request/beside.patch").write_bytes(patch)
+    put(w.folder, "request/WORD.json", dict(by="Somebody", at="now", request_sha256="0" * 64, patches={}))
+    assert "a person: then" in w.tick(1) and not w.beside()
+
+
+def prepared(w, folder, sheet, files, name="executorch-v1.6.0", form="lines", monday=5):
+    """A prepared move: the patch of a change to main as it is now, and its .ready file."""
+    git(w.other, "pull", "-q", "--rebase")
+    for path, text in files.items():
+        put(w.other, path, text)
+    (sheet / "all.patch").write_bytes(subprocess.run(["git", "-C", str(w.other), "diff", "--binary"], stdout=subprocess.PIPE, check=True).stdout)
+    git(w.other, "checkout", "-q", "--", ".")
+    monday = (TODAY + datetime.timedelta(days=monday)).isoformat()
+    put(folder, name + ".ready", f"tag v1.6.0\nmonday {monday}\npatch {sheet}/all.patch\n" if form == "lines" else
+        dict(tag="v1.6.0", monday=monday, base="x", patch=f"{sheet}/all.patch"))
+
+
+@case()
+def waiting_move(w):
+    """while another prepared move waits, no line goes onto main; once it is decided they do"""
+    w.switch(beside_auto=True)
+    folder, sheet = w.temp / "moves", w.temp / "sheet"
+    folder.mkdir()
+    sheet.mkdir()
+    w.paths(pending_moves=str(folder))
+    # not only a move of the same lines: any
+    prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")})
+    base = w.tip
+    said = w.tick()
+    assert "held: executorch-v1.6.0 waits to go onto main (it lands by " in said and "no line goes in before that is decided" in said, said
+    assert w.tip == base and w.state["person"] is None and not w.state.get("stop") and "went onto main" not in said
+    assert w.tick() == f"{NAME}: as before" and w.tip == base
+    prepared(w, folder, sheet, {"environment.lock.json": "{}"}, form="json")
+    (sheet / "all.patch").unlink()
+    w.tick()
+    assert w.tip == base and "held: executorch-v1.6.0" in w.state["next"]
+    # a folder that cannot be read says nothing about what waits
+    w.paths(pending_moves=str(folder / "gone"))
+    assert "pending_moves cannot be read" in w.tick(1) and w.tip == base
+    w.paths(pending_moves=str(folder))
+    # while it waits nothing is prepared again for a push that may not be
+    w.push({"docs/notes.md": "words\n"})
+    base, runs = w.tip, w.runs()
+    w.tick()
+    assert w.tip == base and w.runs() == runs == 1
+    # another one that is decided is no answer for this one
+    put(folder, "b200.ready", dict(monday="", patch=""))
+    put(folder, "b200.landed", "done\n")
+    w.tick()
+    assert w.tip == base
+    put(folder, "executorch-v1.6.0.restored", "it was not good\n")
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
+def waiting_drop(w):
+    """lines go out while a move waits only when its patch still goes on without them"""
+    w.switch(beside_auto=True)
+    w.tick()
+    folder, sheet = w.temp / "moves", w.temp / "sheet"
+    folder.mkdir()
+    sheet.mkdir()
+    w.paths(pending_moves=str(folder))
+    text, tip = w.on_main(CELLS), w.tip
+    # it was prepared with the lines there, and changes the one above them
+    prepared(w, folder, sheet, {CELLS: text.replace("example/excluded", "example/changed")})
+    said = w.road("drop", NAME)
+    assert "would no longer apply without these lines" in said and w.tip == tip, said
+    patch = (sheet / "all.patch").read_bytes()
+    (sheet / "all.patch").write_bytes(patch.replace(b"example/excluded", b"example/nowhere"))
+    assert "does not apply to main as it is" in w.road("drop", NAME) and w.tip == tip
+    (sheet / "all.patch").unlink()
+    assert "its patch was not found" in w.road("drop", NAME) and w.tip == tip
+    # one that takes the lines out itself would leave another tree
+    prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")}, form="json")
+    assert "went out of the lists" in w.road("drop", NAME) and w.beside() == 0
+
+
+@case()
+def past_move(w):
+    """a move whose day is over with no word whether it landed still holds, and a person is asked"""
+    w.switch(beside_auto=True)
+    w.paths(pending_moves=str(w.temp / "moves"))
+    put(w.temp, "moves/b200.ready", dict(monday=(TODAY - datetime.timedelta(days=1)).isoformat(), patch="/nowhere/all.patch"))
+    said = w.tick()
+    assert "b200 was to land by" in said and "nothing says whether it did" in said and w.state["person"] and not w.beside(), said
+    put(w.temp, "moves/b200.landed", "done\n")
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
+def failing_check(w):
+    """a check that fails with the lines and passes without them stops the landing; tried twice more, then a person, said once"""
+    w.tick()
+    w.approve()
+    w.push({"planted": "x\n"})
+    said = w.tick(1)
+    assert "the checks speak against the new lines: fails only with it: ! grep -q" in said and "try 1 of 3, tried again" in said, said
+    assert w.ledger()[-1]["verdict"] == "HELD" and w.runs() == 2
+    assert "try 2 of 3" in w.tick(1) and w.runs() == 3          # looked at again, not only said again
+    assert "try 3 of 3, a person: then `scripts/release_road.py retry" in w.tick(1) and w.runs() == 4
+    assert w.state["person"] and w.tick() == f"{NAME}: as before" and w.runs() == 4 and not w.beside()
+    # main itself failing the same check is not the patch's doing: a word counts
+    workflow = WORKFLOW.replace('! grep -q "beside=v0.21.0" matrices/android.cells || test ! -e planted', "test ! -e planted")
+    w.push({".github/workflows/data-pipeline.yml": workflow})
+    w.road("retry", NAME)
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
+def no_checks(w):
+    """a request made without checks, or whose lists the validator refuses, never lands"""
+    w.tick()
+    w.approve()
+    request = read(w.folder / "request/REQUEST.json")
+    os.environ.update(w.env)
+    road = rr.Road(str(w.top))
+    assert request["checks"]["beside"]["total"] == 3
+    for change in (dict(checks=dict(base="skipped", beside="skipped", move="skipped")),
+                   dict(beside={**request["beside"], "validator": dict(rc=1, output="")}),
+                   dict(checks={**request["checks"], "beside": dict(total=0, passed=0, failed=0, failed_steps=[])})):
+        put(w.folder, "request/REQUEST.json", {**request, **change})
+        try:
+            road.checks_pass(road.releases()[0])
+        except rr.Held:
+            continue
+        raise AssertionError(change)
+    put(w.folder, "request/REQUEST.json", request)
+    road.checks_pass(road.releases()[0])
+
+
+@case()
+def drop(w):
+    """drop takes the lines out in one commit, whatever came onto main since; the lists are the old bytes again"""
+    before, pins = w.on_main(CELLS), w.on_main(rr.PINS)
+    w.switch(beside_auto=True)
+    w.tick()
+    assert NEW in json.loads(w.on_main(rr.PINS))["litert-lm"]
+    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", "docs/notes.md": "words\n"})
+    tip = w.tip
+    said = w.road("drop", NAME, "--why", "it answers nonsense")
+    assert f"its 3 lines beside the pin went out of the lists ({w.tip[:9]}): it answers nonsense" in said, said
+    assert git(w.origin, "rev-parse", "main^") == tip and w.on_main(CELLS) == before + "\r\n" + LINE + "\n"      # the list's own end of line
+    assert git(w.origin, "diff", "--name-only", tip, "main").split() == [rr.PINS, CELLS] and w.on_main(rr.PINS) == pins
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert message.startswith(f"Weekly lists: litert-lm {NEW} no longer runs beside the pin") and "It answers nonsense." in message
+    assert f"Its builds go too, no record names them: {NEW}, {NEW}-pregpu." in message
+    assert git(w.top, "rev-parse", "HEAD") == w.tip and w.state["closed"] == "taken out: it answers nonsense"
+    tip = w.tip
+    assert w.tick() == "no release newer than its pin" and w.tip == tip      # not put back by itself
+    w.road("drop", NAME)
+    assert w.tip == tip
+    # but by a person: from the start
+    w.road("retry", NAME)
+    w.tick()
+    assert w.beside() == 4 and (w.folder / "before-1/STATE.json").is_file()
+
+
+@case()
+def drop_builds(w):
+    """drop keeps a build that a record names, that another line runs, or that this road did not enter"""
+    w.switch(beside_auto=True)
+    w.tick()
+    tip, state = w.tip, w.state
+    builds = lambda: [x for x in json.loads(w.on_main(rr.PINS))["litert-lm"] if x.startswith(NEW)]    # noqa: E731
+
+    def again(files):
+        """The same landing, and FILES pushed after it."""
+        git(w.origin, "update-ref", "refs/heads/main", tip)
+        git(w.other, "fetch", "-q", "origin")
+        git(w.other, "reset", "-q", "--hard", "origin/main")
+        put(w.folder, "STATE.json", state)
+        if files:
+            w.push(files)
+        w.road("drop", NAME)
+        assert w.beside() == 0
+        return builds()
+
+    assert again({}) == []
+    row = "platform,engine_version,source,campaign,runtime\n{},v0.21.0,s,c,{}\n"
+    assert again({"results/summary/device-runs.csv": row.format("android", "litert-lm-cpu")}) == [NEW, NEW + "-pregpu"]
+    assert again({"results/summary/device-runs.csv": row.format("mac", "litert-lm")}) == [NEW, NEW + "-pregpu"]
+    assert again({"results/summary/device-runs.csv": row.format("android", "llama.cpp")}) == []
+    assert again({"matrices/anchors.cells": f"{LINE} engine-build={NEW}-pregpu\n"}) == [NEW + "-pregpu"]
+    state["steps"]["landed"]["builds"] = {}         # they were on main before the landing
+    assert again({}) == [NEW, NEW + "-pregpu"]
+
+
+@case()
+def registered(w):
+    """builds that are on main already are left alone: the landing changes the lists only, and its drop too"""
+    w.push({rr.PINS: vts.engine_pins(NEW)})
+    pins, tip = w.on_main(rr.PINS), w.tip
+    w.switch(beside_auto=True)
+    w.tick()
+    assert w.beside() == 3 and git(w.origin, "diff", "--name-only", tip, "main") == CELLS
+    w.road("drop", NAME)
+    assert w.beside() == 0 and w.on_main(rr.PINS) == pins
+
+
+@case()
+def crashes(w):
+    """no record on any phone in the first two nights takes the lines out; one night, or one record, does not"""
+    w.switch(beside_auto=True)
+    w.tick()
+    w.session(TODAY, failed=2)
+    w.tick()
+    assert w.beside() == 3 and w.state["nights"]["phone"][0][2:] == [0, 2]
+    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    said = w.tick()
+    assert f"went out of the lists ({w.tip[:9]}): {NEW} gave no record on any phone in its first 2 nights" in said and w.beside() == 0, said
+    assert w.state["steps"]["dropped"]["by"] == "the first nights"
+
+
+@case()
+def by_hand(w):
+    """lines that a person put onto main are followed, and never taken out by themselves"""
+    w.tick()
+    git(w.other, "pull", "-q", "--rebase")
+    git(w.other, "apply", str(w.folder / "request/beside.patch"))
+    commit(w.other, "By hand")
+    git(w.other, "push", "-q", "origin", "HEAD:main")
+    assert "beside the pin since" in w.tick() and w.state["steps"]["landed"]["by"] == rr.FOUND
+    w.session(TODAY, failed=2)
+    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    said = w.tick()
+    assert "gave no record on any phone" in said and "a person put the lines there" in said and w.state["person"] and w.beside() == 3, said
+
+
+@case()
+def morning(w):
+    """what the morning check shows: each push of the road, and what waits for a person"""
+    since = (datetime.datetime.now() - datetime.timedelta(minutes=5)).strftime("%F %T")
+    assert rr.news(str(w.top), since) == []
+    w.tick()
+    ask, = rr.news(str(w.top), since)
+    assert ask["person"] and ask["what"] == NAME and "3 lines beside the pin" in ask["step"] and ask["since"] >= since
+    w.approve()
+    w.tick()
+    push, = rr.news(str(w.top), since)
+    assert not push["person"] and all(x in push["what"] for x in (NAME, "3 lines", "3 of 3 checks passed", "release_road.py drop")), push
+    assert rr.news(str(w.top), "2999-01-01 00:00:00") == []
+
+
+@case()
+def one_record(w):
+    """a night with a record keeps the lines, and so does a phone that has had one night only"""
+    w.switch(beside_auto=True)
+    w.tick()
+    w.session(TODAY, failed=1, have=1)
+    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    w.session(TODAY + datetime.timedelta(days=2), failed=2)
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
+def stuck_build(w):
+    """a build that kept a phone's list from running on two nights is taken out, so the pinned lines run again"""
+    w.switch(beside_auto=True)
+    w.tick()
+    evening = (f"[20:31:00] a: not run tonight, nothing sent for it: side build not on the phone and not to be had here: "
+               f"engines/{NEW}-pregpu: no archive (by hand: android/README.md, 'Side builds')\n")
+    night = f"[02:01:00] side build not on the phone for {CELLS}: /data/local/tmp/llmbench/engines/{NEW}/litert_lm_main — that file is skipped\n"
+    day = lambda n: TODAY + datetime.timedelta(days=n)      # noqa: E731
+    logs = "logs/dashboard-job"
+    put(w.top, f"{logs}/{day(0)}-phone-evening.log", evening * 2)
+    put(w.top, f"{logs}/{day(1)}-phone.log", night)                                     # the same night
+    put(w.top, f"{logs}/{day(-1)}-phone-evening.log", evening)                          # before the lines were there
+    put(w.top, f"{logs}/{day(2)}-phone-evening.log", evening.replace(NEW, NEW + "1"))   # another build
+    put(w.top, f"{logs}/{day(2)}-other.log", night)                                     # another phone
+    w.tick()
+    assert w.beside() == 3 and [n[1] for n in w.state["nights"]["phone"]] == [None]
+    put(w.top, f"{logs}/{day(2)}-phone.log", night)
+    assert "build was not on the phone on 2 nights" in w.tick() and w.beside() == 0
+
+
+@case()
+def newer(w):
+    """a release that a newer one overtakes gives its place"""
+    w.switch(beside_auto=True)
+    w.tick()
+    assert w.beside() == 3
+    index = json.loads(json.dumps(vts.index_data()).replace("0.21.0", "0.22.0"))
+    first = vts.index_data()
+    for platform, versions in index["latest"].items():
+        first["latest"][platform].update(versions)
+    first["releases"] += index["releases"]
+    w.push({"releases/index.json": first})
+    said = w.tick()                     # the stand-in for the pin writer knows no v0.22.0
+    assert f"({w.tip[:9]}): v0.22.0 is out; v0.22.0 is out" in said and w.beside() == 0, said
+    # the newer one was looked at on the main without the older one's lines
+    assert "litert-lm-v0.22.0: nothing would run beside the pin: 2 lines, no side build v0.22.0" in said and "already a beside" not in said, said
+    assert w.state["closed"] == "v0.22.0 is out"
+
+
+@case()
+def newer_by_hand(w):
+    """and lines a person put there stay when a newer release comes"""
+    w.tick()
+    state = w.state
+    w.approve()
+    w.tick()
+    state = w.state
+    state["steps"]["landed"]["by"] = rr.FOUND
+    put(w.folder, "STATE.json", state)
+    os.environ.update(w.env)
+    road = rr.Road(str(w.top))
+    words, person = road.advance(road.releases()[0], road.fetch(), {}, "", {}, {"litert-lm": "v0.22.0"})
+    assert "its lines beside the pin stay, a person put them there" in words and w.beside() == 3
+
+
+@case()
+def pin_moved(w):
+    """a release whose pin has moved asks nothing more and stays open until the page shows it"""
+    w.tick()
+    pins = json.loads(w.on_main(rr.PINS))
+    pins = vts.engine_pins(NEW)
+    pins["android_pins"]["litert-lm"] = NEW
+    lock = json.loads(w.on_main("environment.lock.json"))
+    for block in ("mac", "ios", "android"):
+        lock["arms"]["litert-lm"][block]["tag"] = NEW
+    w.push({rr.PINS: pins, "environment.lock.json": lock,
+            "ios/BenchmarkApp/scripts/bootstrap.sh": 'LITERTLM_TAG="${LITERTLM_TAG:-v0.21.0}"\n'})
+    said = w.tick()
+    assert f"{NAME}: the pin is on {NEW}; not on the page yet: " in said and not w.beside() and w.state["person"] is None, said
+    w.build(SECTION.format(name="LiteRT-LM", rest=" · measured 2026-12-20"))
+    assert f"{NAME}: the pin is on {NEW}; on the page since" in w.tick() and w.state["closed"]
+
+
+@case()
+def numbers(w):
+    """NUMBERS.md has old against new per phone and model, and the word about the pin is asked when every pair is there and no number
+    needs one more night: slower on one night only, too few runs, or slower on a device nobody knows yet"""
+    w.switch(beside_auto=True)
+    w.tick()
+
+    start = lambda days: datetime.datetime.combine(TODAY + datetime.timedelta(days=days), datetime.time(17), datetime.timezone.utc)    # noqa: E731
+    shown = lambda days: f"{start(days).astimezone():%Y-%m-%d %H:%M}"       # noqa: E731
+
+    def rows(arm, model, file, old, new, days=0, device="Known"):
+        return [dict(platform="android", timestamp=(start(days) + datetime.timedelta(minutes=n)).isoformat().replace("+00:00", "Z"), runtime=arm, engine_version=version, model_id=model, model_file=file,
+                     task="short-chat", decode_tps=v, prefill_tps=10 * v, cold_run="True", first_ever="", context_tokens="", device=device,
+                     source=f"{arm}_{model.replace('/', '_')}_short-chat{f'__beside{NEW}' if version == NEW else ''}_{n}.json")
+                for version, values in ((OLD, old), (NEW, new)) for n, v in enumerate(values)]
+
+    def sheet():
+        return (w.folder / "request/NUMBERS.md").read_text()
+    gpu = lambda new, days=0: rows("litert-lm-gpu", "example/gpu", "gpu.litertlm", [100, 101, 102], new, days)       # noqa: E731
+    w.session(TODAY, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm", [10, 11, 12], [13, 14, 15]))
+    said = w.tick()
+    assert "1 of 3 pairs measured; the nights go on" in said and w.state["person"] is None, said
+    # a session that did not count, then one that did
+    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [1, 1, 1]), admitted=False)
+    w.tick()
+    assert "1 of 3 pairs" in w.state["next"]
+    w.session(TODAY, rows=gpu([90, 91, 92]))
+    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [11, 12, 13]))
+    # every pair is there, and one model is slower on one night: one more is measured before anybody is asked
+    said = w.tick()
+    assert ("3 of 3 pairs measured, 2 numbers slower on one night so far: one more night before the pin is asked about; the nights go on" in said
+            and w.state["person"] is None), said
+    text = sheet()
+    assert ("Nothing is slower on two nights or more. One more night is measured before the pin is asked about: 2 numbers slower on one night so "
+            "far.") in text, text
+    assert "Every phone has its pairs." in text and "2 faster, 2 slower, 2 no difference seen." in text, text
+    assert ("| cpu.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 14.00 (13.00 to 15.00, 3) | +27.3 % | "
+            "faster, one night so far |") in text, text
+    assert "| comment.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 12.00 (11.00 to 13.00, 3) | +9.1 % | no difference seen |" in text
+    assert f"- **gpu.litertlm, GPU, short-chat, decode**: -9.9 % on {shown(0)} (101.00 to 91.00); one night so far\n" in text, text
+    # where the counts say that a loss is mostly missed the sheet says that its "no difference" is none
+    assert '"No difference seen" says nothing for: comment.litertlm, CPU, short-chat, prefill.\n' in text, text
+    # no second night in three weeks: asked with what is there
+    state = w.state
+    put(w.folder, "STATE.json", {**state, "steps": {**state["steps"], "landed": {
+        **state["steps"]["landed"], "at": f"{TODAY - datetime.timedelta(days=rr.FOLLOW_DAYS)} 11:55:00"}}})
+    said = w.tick()
+    assert "waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights, 2 numbers slower on one night so far; logs/" in said, said
+    put(w.folder, "STATE.json", state)
+    # the same pair again five hours later: still one night
+    w.session(TODAY, rows=gpu([91, 92, 93], 5 / 24))
+    assert w.tick() == f"{NAME}: as before" and "2 numbers slower on one night so far: one more night" in w.state["next"]
+    # the second night says the same
+    w.session(TODAY + datetime.timedelta(days=7), rows=gpu([92, 93, 94], 7))
+    said = w.tick()
+    assert "waits for a person's word about the pin: 3 of 3 pairs, 2 numbers slower on two nights or more; logs/releases/" in said, said
+    text = sheet()
+    assert text.split("\n")[2] == "2 numbers slower on two nights or more.", text
+    assert (f"- **gpu.litertlm, GPU, short-chat, decode**: -9.9 % on {shown(0)} (101.00 to 91.00); -8.9 % on {shown(5 / 24)} (101.00 to 92.00); "
+            f"-7.9 % on {shown(7)} (101.00 to 93.00)\n") in text, text
+    assert "| -7.9 % | slower, 2 nights |" in text and w.state["person"]
+    # and a third that does not: nothing is slower
+    w.session(TODAY + datetime.timedelta(days=14), rows=gpu([100, 101, 103], 14))
+    assert "3 of 3 pairs, nothing slower on two nights; logs/releases/" in w.tick() and sheet().split("\n")[2] == "Nothing is slower on two nights or more."
+    # two runs a side answer nothing, and nobody knows how far the numbers of a new device move by themselves
+    w.session(TODAY, rows=rows("litert-lm-gpu", "example/few", "few.litertlm", [100, 101], [90, 91]))
+    said = w.tick()
+    assert "2 numbers with fewer than 3 counted runs: one more night" in said and w.state["person"] is None, said
+    assert "| few.litertlm | GPU | short-chat | decode |" in sheet() and "| cannot tell: fewer than 3 counted runs |" in sheet()
+    w.session(TODAY, rows=rows("litert-lm-gpu", "example/few", "few.litertlm", [100, 101, 102], [100, 101, 102]))
+    assert "waits for a person's word about the pin" in w.tick()
+    w.session(TODAY, rows=rows("litert-lm-gpu", "example/up", "up.litertlm", [100, 101, 102], [110, 111, 112], device="Phone"))
+    assert "waits for a person's word about the pin" in w.tick() and "not enough history on this device yet" in sheet()
+    w.session(TODAY, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
+    said = w.tick()
+    assert "2 numbers slower by too little to tell on a device without history: one more night" in said and w.state["person"] is None, said
+    assert json.loads(w.on_main(rr.PINS))["android_pins"]["litert-lm"] == OLD
+
+
+# ---------------------------------------------------------------- the page, the lookups, the host
+
+@case()
+def page(w):
+    """the last step is the pair on a build of the page; until then the line names the missing link, and the exporter runs only when it can"""
+    exporter = put(w.temp, "exporter.py", "import sys\nfrom pathlib import Path\nPath(__file__).with_name('called').open('a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                                          "print('2 files read')\nprint('no room for the third')\nsys.exit(Path(__file__).with_name('fails').exists())\n")
+    called = lambda: len((w.temp / "called").read_text().splitlines()) if (w.temp / "called").exists() else 0   # noqa: E731
+    assert "not on the page yet: the page has no part that compares two versions yet" in w.tick()
+    w.paths(version_exporter=str(exporter))
+    w.tick()
+    assert not called()                 # the switch is off
+    w.switch(export_versions=True)
+    assert "comparisons not written for the page: the page cannot take them yet" in w.tick() and not called()
+    assert "comparisons" not in w.tick()        # said once
+    w.build("<html>still none</html>", ["data/versions/releases.json"])
+    assert "no build since the page got its part on versions" in w.tick() and called() == 1
+    assert (w.temp / "called").read_text() == f"--repo {w.page} --bench {w.top}\n"
+    w.build(SECTION.format(name="LiteRT-LM", rest=" · released, not measured yet"))
+    assert "not on the page yet: no finished comparison of it yet" in w.tick()
+    w.build(SECTION.format(name="LiteRT-LM", rest=" · released, not measured yet") + " ", [f"data/versions/litert-lm-{OLD}-{NEW}.json"])
+    assert "no build since its comparison came" in w.tick()
+    w.build(SECTION.format(name="llama.cpp", rest=" · measured 2026-12-20"))
+    assert "not on the page yet" in w.state["next"] + w.tick() and "shown" not in w.state["steps"]      # another runtime's card
+    w.build(SECTION.format(name="LiteRT-LM", rest=" · measured 2026-12-20"))
+    assert "; on the page since" in w.tick() and w.state["steps"]["shown"]["build"]
+    (w.temp / "fails").touch()
+    assert "comparisons not written for the page (exit 1): no room for the third" in w.tick()
+    w.switch(push_page=False)
+    n = called()
+    w.tick()
+    assert called() == n
+
+
+@case()
+def lookups(w):
+    """a release lookup that fails is said once and stops nothing; another runtime's new release gets its own folder"""
+    found = read(w.newest)
+    w.newest.unlink()
+    said = w.tick()
+    assert "waits for a person's word" in said and "the newest release of llama.cpp is not known: no answer in 60 s" in said, said
+    assert "is not known" not in w.tick()
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b300"})
+    said = w.tick()
+    assert "llama.cpp-b300: nothing would run beside the pin: " in said and "no side build b300" in said and w.state["person"], said
+    path = w.top / rr.STATES_REL / "llama.cpp-b300/STATE.json"
+    state = read(path)
+    assert state["steps"]["found"]["pinned"] == "b100" and state["person"] is None and "prepared" not in state["steps"]
+    # nothing to run asks nobody, and is looked at again: now main has the build
+    assert "llama.cpp-b300: as before" in w.tick() and "prepared" not in read(path)["steps"]
+    pins = json.loads(w.on_main(rr.PINS))
+    pins["llama.cpp"]["b300"] = vts.build("b300")
+    w.push({rr.PINS: pins})
+    said = w.tick()
+    assert "llama.cpp-b300: waits for a person's word: 1 line beside the pin" in said, said
+
+
+@case()
+def template():
+    """the launchd template starts one tick at a time that lets a request end before the evening step, and never in the night"""
+    import plistlib
+    text = (SCRIPTS.parent / "ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template").read_bytes()
+    doc = plistlib.loads(text)
+    assert doc["ProgramArguments"][1:] == ["__REPO__/scripts/release_road.py", "tick"] and not doc["RunAtLoad"]
+    times = [at["Hour"] * 60 + at["Minute"] for at in doc["StartCalendarInterval"]]
+    assert len(times) == 2 and all(7 * 60 < at <= 20 * 60 + 30 - 90 for at in times), times
+
+
+@case()
+def twice(w):
+    """a second tick beside a running one ends at once"""
+    os.makedirs(w.top / rr.STATES_REL)
+    with open(w.top / rr.STATES_REL / ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        w.tick()
+        assert w.ledger()[-1]["verdict"] == "BUSY" and w.runs() == 0
+        w.road("drop", NAME, rc=1)
+    w.tick()
+    assert w.ledger()[-1]["verdict"] == "OK" and w.runs() == 1
+
+
+@case()
+def timing(w):
+    """git and the reading of numbers wait while a timing run uses this computer; a dead holder holds nothing"""
+    lock = put(w.temp, "timing", f"a run pid {os.getpid()} since now\n")
+    w.paths(mac_timing_lock=str(lock))
+    os.environ.update(w.env)
+    road = rr.Road(str(w.top))
+    with mock.patch.object(rr, "START_LIMIT_S", 0):
+        try:
+            road.fetch()
+        except rr.Held as e:
+            assert "a timing run used this computer" in str(e)
+        else:
+            raise AssertionError("it did not wait")
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        for text in ("", f"a run pid {gone.pid} since then\n"):
+            lock.write_text(text)
+            road.fetch()
+
+
+@case(host=True)
+def host(w):
+    """on the page host: started once, found again after a cut connection, brought back whole or not at all"""
+    if not shutil.which("setsid"):
+        print("SKIP host: no setsid here (the page host is a Linux machine)")
+        return
+    w.switch(beside_auto=True)
+    (w.bin / "ssh.off").touch()
+    os.environ.update(w.env)
+    with mock.patch.object(rr, "START_LIMIT_S", 0):
+        assert rr.main(["--root", str(w.top), "tick"]) == 1
+    assert "nothing was prepared: the page host: it does not answer" in w.ledger()[-1]["reason"]
+    (w.bin / "ssh.off").unlink()
+    # a tick that ends before the preparation: the next one finds the same run
+    with mock.patch.object(rr, "HOST_LIMIT_S", 0):
+        assert rr.main(["--root", str(w.top), "tick"]) == 1
+    assert "no end of the preparation on the page host" in w.ledger()[-1]["reason"] and w.runs() == 1
+    w.tick()
+    assert w.runs() == 1 and w.beside() == 3
+    # what comes back is not what was sent
+    place = rr.There("stand-in", "~/page/road", None)
+    run = next((w.bin / "host/page/road/runs").iterdir())
+    os.symlink("/etc/passwd", run / "back/link")
+    try:
+        place.bring(run.name, str(w.temp / "came"))
+    except rr.Held as e:
+        assert "no file of a request" in str(e)
+    else:
+        raise AssertionError("a link came back")
+    # kept quiet
+    put(w.temp, "quiet", "x")
+    assert rr.There("stand-in", "~/page/road", str(w.temp / "quiet")).busy() == "it is kept quiet"
+    assert rr.There("stand-in", "~/page/road", str(w.temp / "loud")).busy() is None
+
+
+@case()
+def damaged(w):
+    """a preparation that was cut short, or that came back damaged, is started again and never used"""
+    os.environ.update(w.env)
+    bring = rr.Here.bring
+
+    def bent(self, run, to):
+        bring(self, run, to)
+        with open(os.path.join(to, "beside.patch"), "ab") as fh:
+            fh.write(b"\n")
+
+    with mock.patch.object(rr.Here, "bring", bent):
+        assert rr.main(["--root", str(w.top), "tick"]) == 1
+    assert "the request came back damaged: beside.patch" in w.ledger()[-1]["reason"] and not (w.folder / "request").exists()
+    run = next((w.temp / "here/runs").iterdir())
+    (run / "END").unlink()
+    (run / "pid").write_text("999999999")
+    assert "was cut short" in w.tick(1) and not run.exists()
+    assert "waits for a person's word" in w.tick()
+
+
+@case()
+def loud(w):
+    """a version trigger that fails stops the release with its words"""
+    w.push({"scripts/version_trigger.py": "raise SystemExit('no such option')\n"})
+    said = w.tick(1)
+    assert "the preparation failed: " in said and "no such option" in said and "exit 1" in said, said
+    with tempfile.TemporaryDirectory() as tmp:
+        assert not os.listdir(tmp)
+
+
+def main(half=0):
+    """The cases that are named, `all` of them, or without a name every second one: scripts/release_road_2_selftest.py runs the others,
+    because together they take longer than one CI job may."""
+    names = sys.argv[1:] or [*CASES][half::2]
+    if names == ["all"]:
+        names = [*CASES]
+    if len(names) == 1:
+        CASES[names[0]]()
+        return 0
+    # each in a process and a folder of its own, some at a time
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(int(os.environ.get("ROAD_TESTS_AT_ONCE") or min(6, (os.cpu_count() or 2) + 1))) as pool:
+        runs = pool.map(lambda name: subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                                    text=True, errors="replace"), names)
+        failed = []
+        for name, run in zip(names, runs):
+            if run.returncode:
+                failed.append(name)
+            print(run.stdout.strip() if run.returncode else next(ln for ln in run.stdout.splitlines() if ln.startswith(("PASS", "SKIP"))), flush=True)
+    print(f"FAILED {len(failed)}: {' '.join(failed)}" if failed else f"OK {len(names)} cases")
+    return int(bool(failed))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

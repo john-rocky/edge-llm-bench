@@ -36,6 +36,7 @@
   ./bench pin-watch [--index PATH_OR_URL] [--json]
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
+  ./bench release-road tick|status|drop|retry ...
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench page    [--results DIR]           # one HTML file: the newest numbers, their history, what changed
   ./bench digest  [--results DIR] [--link URL]   # the same in at most five lines, and changes.json for a program
@@ -465,6 +466,10 @@ def main():
     sub.add_parser("night-report", help="the morning check: the night, the week, and whether a person is needed")
     if forwarded[:1] == ["night-report"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "night_report.py"), *forwarded[1:]])
+
+    sub.add_parser("release-road", help="a new release from its request to the phones' weekly lists and back")
+    if forwarded[:1] == ["release-road"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "release_road.py"), *forwarded[1:]])
 
     d = sub.add_parser("doctor", help="what is missing on this computer, with the command that fixes it")
     d.add_argument("--platform", action="append", choices=list(RUNNERS) + ["ddp"])

@@ -110,13 +110,16 @@ macos-selftest	19	bash ios/ddp/test_launch.sh	the iPhone app's lab harness with 
 
 release-day-selftest	2	python scripts/test_release_litert_lm_android.py	the Android build of a LiteRT-LM release
 release-day-selftest	1	python scripts/test_release_watch.py	which runtimes have a newer release, and where it is looked for (made-up answers; no network)
-release-day-selftest	13	python scripts/version_trigger_selftest.py	a request to move a pin, from the release to the patch
+release-day-selftest	120	python scripts/version_trigger_selftest.py	a request to move a pin, from the release to the patch
 release-day-selftest	130	python scripts/dashboard_job_forward_selftest.py	how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
 release-day-selftest	10	python scripts/test_pin_bump.py	the pin writer
 release-day-selftest	6	python scripts/test_pin_watch.py	the watch for newer releases
 release-day-selftest	10	python scripts/test_release_manifest.py	the list of released files and their hashes
 release-day-selftest	1	python scripts/test_litert_patches.py	the list of our patches that are in a Mac or iPhone build
 release-day-selftest	1	python scripts/test_apple_notices.py	the third-party notices inside the Mac and iPhone bundles
+
+release-road-selftest-1	240	python scripts/release_road_selftest.py	a new release from its request to the weekly lists and off again (temp git repos, stand-ins for the other computers; no device, no network)
+release-road-selftest-2	240	python scripts/release_road_2_selftest.py	the other half of these cases
 
 none	-	android/ddp-bench/app/src/androidTest/kotlin/io/github/johnrocky/edgellmbench/LitertlmBenchTest.kt	a measurement in the form of a test: it needs a phone and a model file. android/ddp-bench/run_local.sh runs it on a phone
 none	-	android/tts-rtf/TtsRtfBench.kt	a measurement in the form of a test: it needs a phone and a speech model
