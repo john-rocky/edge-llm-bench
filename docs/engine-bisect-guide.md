@@ -40,6 +40,7 @@ second fall of that file, and without a number the command lists them all. After
 
 It prints the price and the minutes of a session, the libraries that changed between the two versions, and how many sessions,
 phone minutes and builds the whole search may take. That can be more than a day of phone time: read it before you go on.
+With a phone on your own cable (`--route adb:<key>`) the same lines come before the first session too, and say that the search takes the phone.
 
 **2. One session: does the drop come back?** The same command with `--max-sessions 1 --go` in place of `--dry-run`. The answer is
 the line under question 1. Exit 8: there is no drop, you are done. Exit 1 with "too small to decide in one session": no drop

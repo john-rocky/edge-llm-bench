@@ -221,6 +221,14 @@ def outlook(case, registry, src, route, args, say=print):
             "the same command with a higher one goes on")
 
 
+def takes(case, route, args):
+    """What a session with the two versions takes of an attached phone, said before the first one starts."""
+    from . import routes
+    launches_ = len(routes.legs_of(judge.turns([case["good"], case["bad"]], args.turns)))
+    return (f"a session of {case['good']} and {case['bad']} in turns: {launches_} launches, about {round(launches_ * route.leg() / 60) + 5} minutes. It takes the phone "
+            f"{route.key}: until it ends no other run of this bench gets it, and the phone stays on the cable. Ctrl-C stops the session and gives the phone back")
+
+
 def dry_run(case, registry, src, route, args, folder):
     """The first session and what may follow: no build, no device, nothing billed. Public source files are read (and kept in
     the tool's cache) to name the commits; what cannot be read is said."""
@@ -244,6 +252,8 @@ def dry_run(case, registry, src, route, args, folder):
               f"{len(job['push'])} files")
         for a in job["args"]:
             print(f"    {a}")
+    if isinstance(route, routes.Adb):
+        print(f"  {takes(case, route, args)}")
     if not case.get("decided") and not case.get("go"):
         print("not decided yet: a build or a billed session starts when scripts/changed.py has called the change, or with --go")
     print("then:")

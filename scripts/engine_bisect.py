@@ -2045,6 +2045,8 @@ def walk_main(args, parts=None):
             report.money(route, args, print if args.dry_run else say)
         if args.dry_run:
             return report.dry_run(case, registry, src, route, args, folder)
+        if isinstance(route, routes.Adb):
+            say(report.takes(case, route, args))
         if not route.replay:
             report.outlook(case, registry, src, route, args, say)
         w = walk.Walk(case, registry, src, route, parts.get("builder") or routes.Host(linux, os.path.join(folder, "builds")),
