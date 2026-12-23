@@ -206,7 +206,8 @@ class WorkflowTextTest(unittest.TestCase):
             self.assertRegex(self.caller, rf"#   {name}: \S+")
         self.assertIn(f"#   uses: ./.github/workflows/{WORKFLOW.name}", self.caller)
         for text in (self.caller, text):
-            self.assertRegex(text, r"\n +TELL_TO: \$\{\{ secrets\.TELL_TO \}\}")
+            for name in ("TELL_TO", "HF_TOKEN"):
+                self.assertRegex(text, rf"\n +{name}: \$\{{\{{ secrets\.{name} \}}\}}")
 
     def test_an_example_gives_the_workflow_what_it_takes(self):
         """GitHub refuses a file that names an input the called workflow does not have, or leaves out a secret it requires."""

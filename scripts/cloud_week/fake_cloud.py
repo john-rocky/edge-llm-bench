@@ -117,6 +117,7 @@ class Fake:
         self.instead = []
         self.service, self.rights = True, ["devicerun.sessions.create", "devicerun.sessions.get", "devicerun.sessions.delete"]
         self.hub_says = {}          # part of a model file's name -> the HTTP status the Hub answers with
+        self.private = {}           # a repository of the Hub that is not public -> the token that opens it
         self.index = str(self.folder / "index.json")        # the published index; f"{url}/releases/index.json" = over the network
         self.bin, self.out, tools = self.folder / "bin", self.folder / "output", self.folder / "tools"
         for path in (self.bin, self.out, tools):
@@ -350,6 +351,23 @@ class Fake:
         self.hub[f"{repo}/{file}"] = content
         return {"sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content), "revision": "main"}
 
+    def hugging_face(self, path, token):
+        """What a repository holds, or one of its files. A file of a repository that is not public lies on another host, which must not see
+        the token."""
+        if path.startswith("/other-host/"):
+            return (400, {}) if token else (200, self.hub[path.removeprefix("/other-host/")])
+        found = re.fullmatch(r"/([^/]+/[^/]+)/resolve/[^/]+/(.+)", path)
+        repo = found[1] if found else path.removeprefix("/api/models/")
+        if repo in self.private and token != f"Bearer {self.private[repo]}":
+            return 401, {}
+        if found and (name := f"{repo}/{found[2]}") in self.hub:
+            return (302, b"", {"Location": f"{self.url}/other-host/{name}"}) if repo in self.private else (200, self.hub[name])
+        holds = {name.removeprefix(f"{repo}/"): data for name, data in self.hub.items() if name.startswith(f"{repo}/")}
+        if found or not holds:
+            return 404, {}
+        return 200, {"sha": "main", "siblings": [
+            {"rfilename": name, "lfs": {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}} for name, data in holds.items()]}
+
     # ------------------------------------------------------------ the command
     def start(self, settings, *arguments):
         """./bench cloud-week as a process of its own."""
@@ -395,9 +413,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path.endswith(":testIamPermissions"):
             answer = 200, {"permissions": [right for right in json.loads(body)["permissions"] if right in fake.rights]}
         else:
-            found = re.fullmatch(r"/([^/]+/[^/]+)/resolve/[^/]+/(.+)", parts.path)
-            content = fake.hub.get(f"{found.group(1)}/{unquote(found.group(2))}") if found else None
-            answer = (404, {}) if content is None else (200, content)
+            answer = fake.hugging_face(unquote(parts.path), self.headers.get("Authorization"))
             answer = next(((status, {}) for part, status in fake.hub_says.items() if part in parts.path), answer)
         if answer is None:              # the line breaks before the answer is there
             self.close_connection = True

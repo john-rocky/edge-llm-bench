@@ -248,15 +248,17 @@ def plan(ctx):
         row["skip"] = cloud.OVER_BEFORE.format(ctx.cloud.limit)
     every = [row for group in [*jobs, *over.values(), *ahead] for row in group]
     refused = [f"{' '.join(row['row'].split()[1:4])}: {row['skip']}" for row in every if row.get("refused")]
-    if not ctx.dry_run:
+    if ctx.dry_run:
+        missing = {} if ctx.own_list else files.unreadable(once(that_run(every)))
+    else:
         for words in refused:
             ctx.log(f"{ctx.device}: left out: {words}")
         lost += refused
         with tempfile.TemporaryDirectory() as scratch:
             missing = files.put_files(ctx.store, once(that_run(every)), scratch, ctx.log, ctx.keep, ctx.patient)
-        for row, f in [(row, f) for row in every for f in row.get("files", []) if f["object"] in missing]:
-            row["skip"] = missing[f["object"]]
-        lost += dict.fromkeys(missing.values())
+    for row, f in [(row, f) for row in every for f in row.get("files", []) if f["object"] in missing]:
+        row["skip"] = missing[f["object"]]
+    lost += dict.fromkeys(missing.values())
     parts, groups = [], [group for group in jobs if that_run(group)]
     names = cloud.job_names(ctx.device, [(group[0]["turns"], group[0]["model"], group[0]["row"]) for group in groups])
     newer_first = bool(newer) and newer_goes_first(ctx)

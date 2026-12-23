@@ -97,7 +97,7 @@ In a week with a new version, each row that both versions run on an Android phon
 
 On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
 
-To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secret `TELL_TO`. The bucket stays, and Google bills its storage until you delete it.
+To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secrets `TELL_TO` and `HF_TOKEN`. The bucket stays, and Google bills its storage until you delete it.
 
 In a private repository GitHub counts the minutes of the job against your plan. The job waits while the phones measure, at most 350 minutes a start.
 
@@ -146,7 +146,11 @@ A nightly build can be measured too, but the command does not find it by itself:
 
 A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend` and `turns`. A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
 
-A model file from a private repository on Hugging Face can be measured when you start the command on your own computer: set `HF_TOKEN`, and name the file in `my.files.json` beside your list `my.cells`, as [ours](../matrices/ddp-weekly-v1.files.json) does. From GitHub the command reads public files only.
+A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. A token that may only read that repository is enough. The log names the models and their files, so let the repository with the workflow be a private one then.
+
+`./bench cloud-week --dry-run` asks for the first byte of every file of your own lists. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use.
+
+An Android list works without `my.files.json` beside it: each run asks Hugging Face for the files as they are on that day. With it, as [ours](../matrices/ddp-weekly-v1.files.json), every run takes the same files.
 
 ## Where the results are
 

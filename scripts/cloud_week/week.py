@@ -739,7 +739,7 @@ def show(s, log, first):
         week = outside_a_run(s, log, Folder(scratch), [first] if first else s["devices"], "first" if first else "week", True)
         sys.path.append(os.path.join(settings.ROOT, "scripts", "history_page"))
         model_name = importlib.import_module("names").model_name        # the names of the page
-        paid, over, lists = {}, [], {}
+        paid, over, lists, lost = {}, [], {}, []
         for device in week.claim["devices"]:
             try:
                 driver = week.driver(device)
@@ -749,6 +749,7 @@ def show(s, log, first):
             ctx = Context(week, device)
             planned = driver.plan(ctx)
             lists[ctx.settings["lists"][device]] = settings.kind_of(device)
+            lost += planned.get("lost") or []
             free = not settings.in_cloud(device)
             if not free:
                 paid[device] = planned["parts"]
@@ -789,7 +790,9 @@ def show(s, log, first):
         for path, kind in lists.items():
             for n, (why, models) in enumerate(release.not_yet(path).items()):
                 print(("" if n else f"\nfollowed, but not in the list for {kind} yet:\n") + f"  {why}: {', '.join(models)}")
-    return 0
+        if lost:
+            print(f"\ncannot be had now, so this plan ends with exit code 1: {'; '.join(dict.fromkeys(lost))}")
+    return 1 if lost else 0
 
 
 def fetch(s, log, last):

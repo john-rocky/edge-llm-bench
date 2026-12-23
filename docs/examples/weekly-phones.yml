@@ -29,3 +29,4 @@ jobs:
       DDP_WIF_PROVIDER: ${{ secrets.DDP_WIF_PROVIDER }}
       DDP_SERVICE_ACCOUNT: ${{ secrets.DDP_SERVICE_ACCOUNT }}
       TELL_TO: ${{ secrets.TELL_TO }}       # the address for the command of the setting tell; empty without that secret
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}     # opens the model files of your own lists that are not public; empty without that secret

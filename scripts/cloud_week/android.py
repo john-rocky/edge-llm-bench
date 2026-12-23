@@ -6,8 +6,6 @@ import os
 import re
 import tempfile
 from types import SimpleNamespace
-import urllib.error
-import urllib.request
 
 import cloud
 import files
@@ -17,7 +15,7 @@ import run_cell
 import run_ddp
 import session
 import settings
-from store import read_doc, write_doc
+from store import StoreError, read_doc, write_doc
 
 HALF = "the other row of its pair= cannot be measured"
 REASONS = {
@@ -37,30 +35,21 @@ def rows_of(path, executorch=False):
 
 
 def listed_files(path, rows):
-    """{repo: {file: {sha256, bytes, revision}}} for every model of the rows: from <list>.files.json beside the list,
-    else asked from the Hub."""
-    named = {}
+    """{repo: {file: {sha256, bytes, revision}}} for every model of the rows: from <list>.files.json beside the list, else asked from the
+    Hub; and {(repo, file): NoFile} of those for which it does not say it."""
+    named, unread = {}, {}
     if os.path.isfile(beside := re.sub(r"\.cells$", "", path) + ".files.json"):
         with open(beside) as fh:
             named = json.load(fh)
     out = {}
     for runtime, repo, file in {(*row.split()[1:3], release.options(row)["file"]) for row in rows}:
         entry = (named.get(repo) or {}).get(file)
-        if entry or runtime != "executorch":        # its rows name no repository, so the Hub cannot be asked
-            out.setdefault(repo, {})[file] = entry or on_hub(repo, file)
-    return out
-
-
-def on_hub(repo, file):
-    try:
-        with urllib.request.urlopen(f"{files.HUB}/api/models/{repo}?blobs=true", timeout=60) as answer:
-            info = json.load(answer)
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"{repo}: the Hub does not say what its files are ({exc})")
-    entry = next((f for f in info["siblings"] if f["rfilename"] == file), None)
-    if not entry or not entry.get("lfs"):
-        raise SystemExit(f"{repo}: no model file {file} on the Hub")
-    return {"sha256": entry["lfs"]["sha256"], "bytes": entry["lfs"]["size"], "revision": info["sha"]}
+        try:
+            if entry or runtime != "executorch":        # its rows name no repository, so the Hub cannot be asked
+                out.setdefault(repo, {})[file] = entry or files.on_hub(repo, file)
+        except files.NoFile as exc:
+            unread[repo, file] = exc
+    return out, unread
 
 
 def plan(ctx):
@@ -76,10 +65,23 @@ def plan(ctx):
         raise SystemExit(f"{path}: no Android row")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     rows, extra, versions, lost, dropped = release.prepare(rows, ctx, bin_dir)
+    listed, unread = listed_files(path, rows)
+    if ctx.patient and (waits := [exc for exc in unread.values() if exc.heals]):
+        raise StoreError(str(waits[0]))         # the next call may get it
     args = SimpleNamespace(bin_dir=bin_dir, job_timeout=3600, jobs_per_session=1, dry_run=True, litert_only=False,
-                           engine_build=None, files=listed_files(path, rows), bucket=ctx.settings["bucket"],
-                           project=ctx.settings["project"])
+                           engine_build=None, files=listed, bucket=ctx.settings["bucket"], project=ctx.settings["project"])
     gone = {}       # cloud.plain(row): why its file cannot be had
+
+    def leave_out(more, why):
+        """These rows, and with each the other row of its pair. The phone stops when none is left, or when what is missing is no row's file."""
+        gone.update(more)
+        pairs = {release.options(row).get("pair") for row in rows if cloud.plain(row) in gone} - {None}
+        gone.update({cloud.plain(row): HALF for row in rows if release.options(row).get("pair") in pairs and cloud.plain(row) not in gone})
+        if not more or not set(map(cloud.plain, rows)) - set(gone):
+            raise SystemExit("; ".join(dict.fromkeys(why)))
+    if unread:
+        leave_out({cloud.plain(row): str(unread[key]) for row in rows if (key := (row.split()[2], release.options(row)["file"])) in unread},
+                  map(str, unread.values()))
     with tempfile.TemporaryDirectory() as scratch, extra_pins(extra, scratch):
         def jobs_of(rows):
             cells = os.path.join(scratch, "list.cells")
@@ -101,18 +103,15 @@ def plan(ctx):
                 if more:
                     over = {**{model: cells.get(model, []) for model in more}, **over}
                     continue
-            missing = {} if ctx.dry_run else files.put_files(
-                ctx.store, [f for j in p["jobs"] + alone["jobs"] for f in [*j["push"], j["wrapper"]]],
-                os.path.join(scratch, "inputs"), ctx.log, ctx.keep, ctx.patient)
+            push = [f for j in p["jobs"] + alone["jobs"] for f in [*j["push"], j["wrapper"]]]
+            if ctx.dry_run:
+                missing = {} if ctx.own_list else files.unreadable(push)
+            else:
+                missing = files.put_files(ctx.store, push, os.path.join(scratch, "inputs"), ctx.log, ctx.keep, ctx.patient)
             if not missing:
                 break
-            more = {cloud.plain(c["cell"]["row"]): missing[f["object"]] for j in p["jobs"] for c in j.get("cells", [j]) for f in c["push"]
-                    if f["object"] in missing}
-            gone.update(more)
-            pairs = {release.options(row).get("pair") for row in rows if cloud.plain(row) in gone} - {None}
-            gone.update({cloud.plain(row): HALF for row in rows if release.options(row).get("pair") in pairs and cloud.plain(row) not in gone})
-            if not more or not set(map(cloud.plain, rows)) - set(gone):
-                raise SystemExit("; ".join(dict.fromkeys(missing.values())))
+            leave_out({cloud.plain(c["cell"]["row"]): missing[f["object"]] for j in p["jobs"] for c in j.get("cells", [j]) for f in c["push"]
+                       if f["object"] in missing}, missing.values())
     parts, short = parts_of(p, ctx.device), {part["name"]: part for part in parts_of(alone, ctx.device)}
     for part in parts:
         if part["name"] in short and len(short[part["name"]]["rows"]) < len(part["rows"]):

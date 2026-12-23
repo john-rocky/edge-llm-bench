@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fake_cloud
 import android
 import cloud
+import files
 import release
 import run_ddp
 import session
@@ -353,12 +354,12 @@ class WeekTest(unittest.TestCase):
         pins = json.loads(Path(settings.ROOT, "android/engine-pins.json").read_text())["android_pins"]
         for path in (settings.LISTS["android"], settings.FIRST_LISTS["android"]):
             path = Path(settings.ROOT, path)
-            rows, files = android.rows_of(path, True), json.loads(path.with_suffix(".files.json").read_text())
+            rows, named = android.rows_of(path, True), json.loads(path.with_suffix(".files.json").read_text())
             self.assertEqual(release.as_pinned(rows, {"android_pins": pins}, self.fail), rows)
-            self.assertEqual(android.listed_files(str(path), rows), files)    # every file of the list, and no question to the Hub
+            self.assertEqual(android.listed_files(str(path), rows), (named, {}))    # every file of the list, and no question to the Hub
             for row in rows:
                 _, runtime, model, task, opts = parse_line(row)
-                self.assertRegex(files[model][opts["file"]]["sha256"], "^[0-9a-f]{64}$", row)
+                self.assertRegex(named[model][opts["file"]]["sha256"], "^[0-9a-f]{64}$", row)
                 cache = runtime == "litert-lm" or opts.get("backend") == "gpu" and not task.startswith("native-benchmark")
                 self.assertGreaterEqual(int(opts["runs"]) - cache, 3, f"three launches count: {row}")
                 self.assertTrue(opts["turns"], row)
@@ -579,7 +580,7 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((code, said), (0, ['with ExecuTorch too ("executorch": true in the settings): no price, its engine build could not be fetched']))
         self.settings(devices=["m1q-36"], executorch=True)
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
-        self.assertEqual(code, 0, text)
+        self.assertEqual(code, 1, text)
         self.assertIn("the rows of ExecuTorch v1.5.1: its build could not be fetched", text)
         self.assertIn("without ExecuTorch: about ", text)
 
@@ -591,7 +592,7 @@ class WeekTest(unittest.TestCase):
             self.settings(devices=["m1q-36"], executorch=on, engines=[
                 {"label": "mine", "archive": "gs://made-up-builds/builds/no-such-file.tar.gz", "sha256": "0" * 64}])
             code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
-            self.assertEqual((code, text.count("the build mine of the settings could not be used")), (0, 1), text)
+            self.assertEqual((code, text.count("the build mine of the settings could not be used")), (1, 2), text)     # when it is asked for, and at the end
             self.assertRegex(text, r"(?m)^with(out)? ExecuTorch.*: about \d+ minutes, \d+\.\d\d dollars$")
 
     def test_the_list_of_the_bench_runs_executorch_only_when_asked(self):
@@ -670,6 +671,37 @@ class WeekTest(unittest.TestCase):
             self.assertEqual((doc["rows_with_records"], [r["reason"] for r in doc["rows_without_number"]]),
                              (2, ["org/Tiny-GGUF/gone.gguf: the Hub answers HTTP 404"]))
         self.assertRegex(self.lines("told.txt")[0], r"is not complete on m1q-36: org/Tiny-GGUF/gone\.gguf: the Hub answers HTTP 404\.$")
+
+    def test_a_model_that_is_not_public(self):
+        """HF_TOKEN opens its repository, with my.files.json beside the list and without. Without the token it costs its own rows and no
+        others, and the dry run says so. The token stands in no line and in no file."""
+        self.settings(devices=["m1q-36"])
+        self.fake.private["me/Mine"] = token = "hf_made-up"
+        for name, listed in (("mine", True), ("other", False)):
+            why = f"me/Mine/{name}.litertlm: the Hub answers HTTP 401, and HF_TOKEN is not set"
+            self.write_list([LITERT.format(CPU, "tiny") + " turns=a", LITERT.format(CPU, name).replace("org/Tiny", "me/Mine") + " turns=b"])
+            if not listed:
+                (self.folder / "my.files.json").unlink()
+            for given in ("", f"{token}\n"):
+                with mock.patch.dict("os.environ", HF_TOKEN=given):
+                    code, plan = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+                    text = self.week(code=0 if given else 1)
+                self.assertEqual((code, f"left out: litert-lm me/Mine native-benchmark-1024x256 backend=cpu: {why}\n" in plan, plan.count("m1q-36-")),
+                                 (0, False, 2) if given else (1, True, 1), plan)
+                self.assertEqual([row["reason"] for row in self.session("m1q-36")["rows_without_number"]], [] if given else [why])
+                self.assertNotIn(token, plan + text)
+                self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", HF_TOKEN="hf_of-somebody-else"):
+            self.assertIn("me/Mine/other.litertlm: the Hub answers HTTP 401, with your HF_TOKEN\n", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+        self.assertEqual(len([line for line in self.lines("told.txt") if "is not complete on m1q-36: me/Mine/" in line]), 2)
+        self.fake.hub_says = {"Mine": 503, "Tiny": 503}
+        self.fake.calls.clear()
+        self.assertEqual(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[0], 2)
+        self.assertEqual(len(self.fake.calls), 4, "three tries for the first file, and one for the other")
+        self.assertEqual([path for path in self.folder.rglob("*") if path.is_file() and token.encode() in path.read_bytes()], [])
+        self.assertEqual([name for name, data in self.fake.objects.items() if token.encode() in data], [])
+        with mock.patch.dict("os.environ", HF_TOKEN=f"{token}\x07"), self.assertRaisesRegex(files.NoFile, "^HF_TOKEN holds a character that no token has$"):
+            files.token()
 
     def test_the_hub_is_down(self):
         self.fake.hub_says["tiny"] = 503
@@ -1578,7 +1610,7 @@ class WeekTest(unittest.TestCase):
         self.settings(devices=["m1q-36"], engines=engines)
         words = {"half": "no litert_lm_advanced_main", "text": "not a gzip file", "old": "not the one with the listed sha256", "gone": "not in its bucket"}
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
-        self.assertEqual(code, 0, text)
+        self.assertEqual(code, 1, text)
         for told in (text, self.week(code=1), "\n".join(self.lines("told.txt"))):
             for label, why in words.items():
                 self.assertRegex(told, rf"the build {label} of the settings could not be used \(.*{why}")

@@ -33,6 +33,7 @@ on:
       DDP_WIF_PROVIDER: {required: true, description: The full name of the workload identity provider}
       DDP_SERVICE_ACCOUNT: {required: true, description: The account it signs in as}
       TELL_TO: {required: false, description: An address for the command of the setting tell}
+      HF_TOKEN: {required: false, description: A Hugging Face token for the model files of your own lists that are not public}
 
 permissions: {}
 
@@ -89,6 +90,7 @@ jobs:
           BENCH_CLOUD_PROJECT: ${{ secrets.DDP_PROJECT }}
           BENCH_CLOUD_BUCKET: ${{ secrets.DDP_BUCKET }}
           TELL_TO: ${{ secrets.TELL_TO }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           SETTINGS: ${{ inputs.settings }}
         run: |
           set +e

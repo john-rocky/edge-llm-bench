@@ -439,6 +439,7 @@ class IphoneTest(unittest.TestCase):
 
     def test_a_file_that_is_gone_costs_its_own_rows_only(self):
         self.fake.hub_says = {"Qwen3-1.7B-Q4_0-pure": 404}
+        self.assertRegex(self.week("--dry-run", code=1), r"left out: .*llama\.cpp.*Qwen3-1\.7B-Q4_0-pure\S*: the Hub answers HTTP 404\n")
         self.week(code=1)
         doc, records = self.results()
         self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 4, 8))
