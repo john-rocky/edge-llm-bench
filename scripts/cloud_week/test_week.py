@@ -289,6 +289,7 @@ class WeekTest(unittest.TestCase):
                 told = [line for line in self.lines("told.txt") if "gave no number for what had one before: " in line]
                 self.assertEqual(len(told), 1, "told once, not every week")
             text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1]
+        self.assertEqual(text.splitlines()[-1], "cloud-week: dry run, nothing was started or billed")
         self.assertEqual(told, ["m1q-36 gave no number for what had one before: all rows of b (over the limit of 30 dollars by the estimate)."])
         self.assertIn("\n  not in this week, over the limit by the estimate: b\n", text)
         self.assertNotIn("left out", text)

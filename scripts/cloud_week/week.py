@@ -1020,7 +1020,11 @@ def main(argv=None):
         lease = None
         try:
             if args.dry_run:
-                return show(s, log, first)
+                code = show(s, log, first)
+                if code == 2:       # its last line is the one with which the run itself would end
+                    return code
+                return last(code, "dry run, nothing was started or billed" +
+                            ("; part of the plan cannot be had now, see above" if code else ""))
             if args.fetch:
                 return fetch(s, log, last)
             if not seen:

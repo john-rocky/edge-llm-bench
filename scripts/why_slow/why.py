@@ -222,6 +222,9 @@ def tool_missing(tool):
     return 2
 
 
+NOTHING_RAN = "Dry run: nothing was run and no page was made."
+
+
 def main(argv=None):
     ap, args = options(argv)
     if args.serial:
@@ -240,7 +243,10 @@ def main(argv=None):
             if not args.dry_run and not shutil.which("adb"):
                 return tool_missing("adb")
             with phone_lock(args):
-                return cells.main(args.row[0], args, lambda path, out: profile_row(path, args, rows_mod.load(), out))
+                code = cells.main(args.row[0], args, lambda path, out: profile_row(path, args, rows_mod.load(), out))
+            if args.dry_run and not code:
+                print(NOTHING_RAN)
+            return code
         name = " ".join(args.row)
         android = rows_mod.record_of(name)[0].get("device", {}).get("systemName") == "Android"
         tool = "gcloud" if args.ddp else "adb"
@@ -248,6 +254,8 @@ def main(argv=None):
             return tool_missing(tool)
         with phone_lock(args) if android else contextlib.nullcontext():
             result = profile_row(name, args, rows_mod.load())
+        if args.dry_run and result is None:
+            print(NOTHING_RAN)
         return 0 if result is None or result["complete"] else 1
     except (rows_mod.NoRow, legs.CannotProfile, host.CannotProfile, FileExistsError) as e:
         print(f"error: {e}", file=sys.stderr)

@@ -1386,6 +1386,7 @@ class ABilledSession(unittest.TestCase):
             rec["conditions"].update({"cpuAffinity": said} if said else {})
             OnThePhone.write(self.row, json.dumps(rec))
             self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out, "--dry-run"), 0)
+        self.assertTrue(self.said.getvalue().endswith("\nDry run: nothing was run and no page was made.\n"))
         self.assertEqual(masks, ["7c", "", "f0"])        # the lab's own only for a record that does not say
 
     def test_a_folder_without_a_run_gets_one_sentence(self):
