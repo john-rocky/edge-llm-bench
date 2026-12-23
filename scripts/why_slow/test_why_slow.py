@@ -677,6 +677,33 @@ class Launches(unittest.TestCase):
         for runtime, tag in (("litert-lm", "main-3c2837cfe"), ("executorch", "v1.5.1"), ("llama.cpp", "own")):
             self.assertIsNone(legs_mod.how_to_get(runtime, tag, here))
 
+    def test_a_registered_build_leaves_the_registry_alone(self):
+        """The printed command must not change a tracked file: the fetch writes a pin only when it is new or differs."""
+        script = os.path.join(legs_mod.ROOT, "android", "scripts", "fetch_llama_android.sh")
+        with tempfile.TemporaryDirectory() as tmp:
+            build = os.path.join(tmp, "llama-b1")
+            os.makedirs(build)
+            for name in ("llama-bench", "llama-cli", "libggml-cpu-x.so"):
+                OnThePhone.write(os.path.join(build, name), name, 0o755)
+            pins = os.path.join(tmp, "pins.json")
+            OnThePhone.write(pins, '{\n  "android_pins": {}\n}\n')
+
+            def fetch():
+                done = subprocess.run(["bash", script], env=dict(os.environ, LLAMA_TAG="b1", LLAMA_FLAVOR="", BENCH_BIN_ROOT=tmp, LLAMA_PINS_FILE=pins),
+                                      capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with open(pins, encoding="utf-8") as fh:
+                    return done.stdout, fh.read()
+            said, first = fetch()
+            self.assertIn("pins updated", said)
+            self.assertTrue(first.endswith("}\n"))
+            OnThePhone.write(pins, first.replace("\n  ", "\n      "))         # another layout, the same pins
+            said, second = fetch()
+            self.assertIn("pins unchanged", said)
+            self.assertEqual(second, first.replace("\n  ", "\n      "))
+            OnThePhone.write(os.path.join(build, "llama-cli"), "a new build", 0o755)
+            self.assertIn("pins updated", fetch()[0])
+
     def test_a_build_with_other_bytes_is_not_called_missing(self):
         with tempfile.TemporaryDirectory() as bin_dir:
             os.makedirs(os.path.join(bin_dir, "v0.21.0"))

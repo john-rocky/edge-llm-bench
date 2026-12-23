@@ -138,9 +138,13 @@ else:
         for name, digest in entry["so_files"].items():
             fh.write(f"{digest}  {name}\n")
             print(f"{digest}  {name}")
-pins.setdefault("llama.cpp", {})[pin] = entry
-json.dump(pins, open(pins_path, "w"), indent=2)
-print(f"pins updated: {pins_path} (llama.cpp {pin})")
+if pins.get("llama.cpp", {}).get(pin) == entry:
+    print(f"pins unchanged: {pins_path} has this llama.cpp {pin}")
+else:
+    pins.setdefault("llama.cpp", {})[pin] = entry
+    with open(pins_path, "w") as fh:
+        fh.write(json.dumps(pins, indent=2) + "\n")
+    print(f"pins updated: {pins_path} (llama.cpp {pin})")
 PY
 
 echo "== done: $OUT"
