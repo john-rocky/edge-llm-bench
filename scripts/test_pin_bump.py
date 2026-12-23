@@ -9,8 +9,9 @@ from pathlib import Path
 import re
 import shutil
 import struct
-import tarfile
 import subprocess
+import sys
+import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -206,29 +207,38 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual((self.root / manual).read_text(), row)
         self.assertEqual((self.root / REGRESSION).read_bytes(), regression)
 
-    def test_the_generated_onchange_list_moves_with_the_weekly_one(self):
+    def test_the_lists_the_model_list_writes_move_whatever_their_name(self):
         self.write_index()
-        path = self.root / pin_bump.ONCHANGE
         row = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu\n"
-        path.write_text("# a generated list\n" + row)
+        written, by_hand = "matrices/any-name.cells", "matrices/dashboard-tracked-by-hand.cells"    # the schedule names neither
+        head = f"# A title.\n{pin_bump.GENERATED} write from a list\n"
+        (self.root / written).write_text(head + row)
+        (self.root / by_hand).write_text(row)
 
         status, plan, error = self.run_bump(allow_downloads=True)
 
         self.assertEqual(status, 0, error)
-        self.assertEqual(path.read_text(), "# a generated list\n" + row.replace(OLD, TARGET))
-        self.assertIn(str(pin_bump.ONCHANGE), plan)
+        self.assertEqual((self.root / written).read_text(), head + row.replace(OLD, TARGET))
+        self.assertEqual((self.root / by_hand).read_text(), row)
+        self.assertIn(written, plan)
 
-    def test_the_parts_of_the_tracked_list_move_with_it(self):
-        self.write_index()
-        part = "matrices/dashboard-tracked-v1-android-2.cells"      # the schedule does not name it
-        row = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu\n"
-        (self.root / part).write_text("# a generated part\n" + row)
-
-        status, plan, error = self.run_bump(allow_downloads=True)
-
-        self.assertEqual(status, 0, error)
-        self.assertEqual((self.root / part).read_text(), "# a generated part\n" + row.replace(OLD, TARGET))
-        self.assertIn(part, plan)
+    def test_the_model_list_has_nothing_to_write_after_a_move(self):
+        """This repository's own lists, moved to a made-up release: model_list.py check, which every change has to pass."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for name in ("matrices", "models", "ops", "scripts", "results/answer-check", "ios/BenchmarkApp/Sources/Models", "android/bench"):
+                shutil.copytree(ROOT / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
+            pins = json.loads((ROOT / pin_bump.PINS).read_text())
+            old = pins["android_pins"]["litert-lm"]
+            edits, _ = pin_bump.matrix_edits(root, pin_bump.lists_of(root)[1], old, TARGET)
+            for path, data in edits.items():
+                (root / path).write_bytes(data)
+            pins["android_pins"]["litert-lm"] = TARGET
+            pins["litert-lm"].update({f"{TARGET}{end}": pins["litert-lm"][f"{old}{end}"] for end in ("", "-pregpu")})
+            (root / pin_bump.PINS).write_text(json.dumps(pins))
+            check = subprocess.run([sys.executable, "-B", "scripts/model_list.py", "check"], cwd=root, capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+        self.assertTrue(edits)
 
     def test_schedule_refuses_paths_outside_checkout(self):
         self.write_index()
