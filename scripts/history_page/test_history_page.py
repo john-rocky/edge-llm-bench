@@ -1671,6 +1671,8 @@ class HistoryPage(unittest.TestCase):
             self.assertNotRegex(words.shorter(phrase), bench_words)
         self.assertEqual(words.shorter("one side has fewer than 2 counted passes"), "fewer than 2 runs on one side")
         self.assertEqual(words.shorter("one side has fewer than 3 launches"), "fewer than 3 runs on one side")
+        self.assertEqual(words.shorter("other programs ran beside a launch (1.2 cores), and a lead of 10 % or less beside them proves nothing"),
+                         "other programs were busy beside a run, and a lead of 10 % or less beside them proves nothing")
         # without the words of each side it is true of every pair of states, not of a first run and a later one only
         self.assertEqual(words.shorter("not timed in the same state"), "timed at different points after the start of the program")
 

@@ -1065,6 +1065,85 @@ class SameState(unittest.TestCase):
             pair = side("litert-lm-gpu", 475, starts["thought"][0], "windows", metric="ttft_ms"), side("llama.cpp-gpu", 400, starts["tag"][0], "windows", metric="ttft_ms")
             self.assertEqual(board._hidden_tag_ms("windows", LONG, *pair, "ttft_ms"), 0)
 
+    def of_records(self, plat, arm, task, records, **extra):
+        """(arm, arm_row result) of the runs of these raw records, which a row names by their path, as a comparison's rows do."""
+        name = os.path.join(self.folder, f"{arm}-{len(os.listdir(self.folder))}.jsonl")
+        with open(name, "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(d) + "\n" for d in records)
+        rows = [row(plat, arm, task, False, d["metrics"]["decodeTokensPerSecond"], i, source=name, source_record=f"line:{i + 1}", **{
+            "prefill_tps": str(d["metrics"]["promptTokensPerSecond"]), "first_step_max_ms": "9" if arm == "litert-lm" else "", "first_step_ms": "", **FOUR, **extra})
+            for i, d in enumerate(records)]
+        return arm, board.arm_row(rows)
+
+    def raw_records(self):
+        """An empty folder for of_records()."""
+        folder = tempfile.TemporaryDirectory(prefix="same-state-")
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+
+    def test_a_speed_that_does_not_fit_the_time_of_its_runs_is_in_no_order(self):
+        """What an engine says of its speeds beside the clock of the program that ran it, for each engine and both tasks."""
+        self.raw_records()
+        unfit, late = "the speeds of one side do not fit the time its runs took", "the side with the higher prompt speed was not ahead with its first text"
+        clocks = (unfit, late, "the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
+
+        def side(arm, task, prompt=8000, reply=100, says=1, says_prompt=1, rest=.002, stamp="+litert-one-engine", runs=3, clock=True, odd=0):
+            """rest: s of the call, or before the first text, that are neither prompt nor reply; odd: so many of the runs took a second more"""
+            out = []
+            for i in range(runs):
+                metrics = {"promptTokenCount": 1024, "generatedTokenCount": 256, "promptTokensPerSecond": prompt * says * says_prompt, "decodeTokensPerSecond": (reply + i / 10) * says,
+                           "harnessStamp": "r4" + stamp}
+                if clock and task == NATIVE:
+                    metrics["wallSeconds"] = 1024 / prompt + 256 / (reply + i / 10) + rest + (i < odd)
+                elif clock:
+                    metrics.update(promptTokensPerSecondWallClock=1024 / (1024 / prompt + rest), decodeTokensPerSecondWallClock=reply + i / 10)
+                out.append({"runtime": arm, "metrics": metrics})
+            return self.of_records("mac", arm, task, out, harness_stamp="r4" + stamp, decode_tps_wall="" if task == NATIVE else str(reply))
+        for one, other in (("llama.cpp", "mlx-swift"), ("mlx-swift", "llama.cpp"), ("litert-lm", "llama.cpp"), ("llama.cpp", "litert-lm"), ("mlx-swift", "litert-lm")):
+            for task in (NATIVE, LONG):
+                for how, prompt, reply in (
+                        (dict(says=1.5), None, None), (dict(says=2), None, None), (dict(says=4), None, None), (dict(says=1000), None, None),
+                        (dict(says_prompt=2), None, "near"), (dict(says_prompt=40), None, "near"),
+                        # honest: truly faster, truly slower, and a first text that came as late as in the slowest stored run
+                        (dict(prompt=16000, reply=200), 1, 1), (dict(prompt=12000, reply=130), 1, 1), (dict(prompt=4000, reply=50), 0, 0),
+                        (dict(prompt=16000, reply=200, rest=.013), 1, 1), (dict(prompt=1000, reply=20, rest=.1 if task == LONG else .013), 0, 0),
+                        # one run of three in which the machine stood still for a second
+                        (dict(prompt=16000, reply=200, odd=1), 1, 1),
+                        # no clock in the record itself: nothing is said (the reply of the long text has its second clock in the summary)
+                        (dict(says=2, clock=False), 1, 1 if task == NATIVE else None)):
+                    pair = side(other, task), side(one, task, **how)
+                    for metric, want in (("prefill_tps", prompt), ("decode_tps", reply)):
+                        got, why = board.order("mac", task, *pair, metric), board.not_ranked("mac", task, *pair, metric)
+                        self.assertEqual(got and got[0], want if want != "near" else None, (one, other, task, how, metric, why))
+                        self.assertEqual(board.order("mac", task, *pair[::-1], metric) is None, got is None, (one, other, task, how, metric))
+                        self.assertEqual(any(w in clocks for w in why), want is None, (one, other, task, how, metric, why))
+        # the older program's LiteRT-LM call made its engine too: its time says nothing of the speeds
+        for stamp, said in (("", False), ("+litert-one-engine", True)):
+            pair = side("litert-lm", NATIVE, prompt=16000, rest=1.5, stamp=stamp), side("llama.cpp", NATIVE)
+            self.assertEqual(unfit in board.not_ranked("mac", NATIVE, *pair, "prefill_tps"), said, stamp)
+        # the first token of the benchmark is the engine's own number too
+        self.assertIn(unfit, board.not_ranked("mac", NATIVE, side("mlx-swift", NATIVE, says=2), side("llama.cpp", NATIVE), "ttft_ms"))
+        # a tag that LiteRT-LM keeps back makes its first text up to four steps late, and its prompt all the same faster
+        def thinking(arm, prompt, first, text):
+            return self.of_records("mac", arm, LONG, [{"runtime": arm, "outputSample": text, "metrics": {
+                "promptTokenCount": 1024, "generatedTokenCount": 256, "promptTokensPerSecond": prompt, "decodeTokensPerSecond": 100, "promptTokensPerSecondWallClock": 1024 / first}}] * 3)
+        for text, first, want in (("Okay, the user is asking", .125, 1), ("Okay, the user is asking", .17, None), ("<think>\nOkay", .125, None), ("<think>\nOkay", .115, 1)):
+            pair = thinking("llama.cpp", 8000, .13, "<think>\nOkay"), thinking("litert-lm", 12000, first, text)
+            got = board.order("mac", LONG, *pair, "prefill_tps")
+            self.assertEqual([got and got[0], late in board.not_ranked("mac", LONG, *pair, "prefill_tps")], [want, want is None], (text, first))
+        # a chat's few tokens have no prompt speed, so their clock is not asked
+        self.assertEqual(board._second_clock(SHORT, tuple(side("mlx-swift", NATIVE)[1]["records"])), (set(), None))
+
+    def test_a_restless_mac_still_gets_its_answer(self):
+        """Small programs beside every run, a browser at 5 %: the order stands, on the GPU and on the CPU."""
+        for busy, said in ((["Browser:5%"], False), (["Browser:5%", "WindowServer:20%", "launchd:4%"], False), (["compiler:780%"], True)):
+            beside = str(build_summary.beside_cores_of({"conditions": {"busyOthers": busy}}))
+            for slow, fast in (("mlx-swift", "llama.cpp"), ("llama.cpp-cpu", "litert-lm-cpu")):
+                pair = [cell("mac", arm, (v, v + .1, v + .2), NATIVE, beside_cores=beside) for arm, v in ((slow, 20), (fast, 22))]
+                self.assertEqual(any("other programs" in w for w in board.not_ranked("mac", NATIVE, *pair)), said, (busy, slow))
+                if slow == "mlx-swift":
+                    self.assertEqual(board.order("mac", NATIVE, *pair), None if said else (1, board.SAME_BITS), busy)
+
     def test_what_only_the_raw_record_says(self):
         with tempfile.TemporaryDirectory(prefix="same-state-") as tmp, patch.object(board, "ROOT", tmp):
             board._raw_file.cache_clear()

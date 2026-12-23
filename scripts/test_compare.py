@@ -949,6 +949,46 @@ class CompareTest(unittest.TestCase):
                                         flashAttn="auto, set to enabled", contextTokensAllocated=2048)
         return record
 
+    def test_a_mac_report_names_nobody_by_a_wrong_clock_or_in_low_power_mode(self):
+        """Two engines, files with the same bits, from the records to the lines under the tables. LiteRT-LM is the faster one, or both are equally
+        fast and one of them says more than its runs show."""
+        known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
+        unfit = "the speeds of one side do not fit the time its runs took"
+        both, turn = ("litert-lm", "llama.cpp"), lambda *cell: [(r, t) for t in compare.TASKS for r in ("litert-lm", "llama.cpp")].index(cell)
+        text = ("On-device AI keeps the data on the phone, answers without a network, costs nothing for each request and starts at once. A camera can name a "
+                "plant, a microphone can turn speech into text, and a keyboard can finish a sentence while nobody listens.")
+        for who, true, says, busy, low, named, words in (
+                ("litert-lm", 2, 1, (), (), 4, ()), ("litert-lm", 1.12, 1, ("Browser:5%", "WindowServer:20%"), (), 4, ()),
+                ("litert-lm", 1, 2, (), (), 0, (unfit,)), ("llama.cpp", 1, 1.5, (), (), 0, (unfit, " by the engine's clock, ")),
+                ("litert-lm", 2, 1, (), ("llama.cpp",), 0, ("low-power-mode",)), ("litert-lm", 2, 1, (), both, 0, ("low-power-mode",)),
+                ("litert-lm", 2, 1, (), ("litert-lm",), 0, ("low-power-mode",)),
+                ("litert-lm", 2, 1, ("compiler:780%",), (), 0, ("other programs ran beside a launch (7.8 cores)",))):
+            def record(runtime, model, task, i, _speed, revision=""):
+                out, mine = self.mac_record(runtime, model, task, i, 1, revision), runtime == who  # noqa: B023
+                reply, over = (100 + i / 10) * (true if mine else 1), says if mine else 1  # noqa: B023
+                out["metrics"].update(promptTokensPerSecond=10 * reply * over, decodeTokensPerSecond=reply * over, timeToFirstTokenMS=1000 * (102.4 / reply + 1 / reply),
+                                      harnessStamp="r4+litert-one-engine", firstStepAtMostMS=1000 / reply)
+                if task == compare.TASKS[0]:
+                    out["metrics"].update(promptTokensPerSecondWallClock=9.9 * reply, decodeTokensPerSecondWallClock=reply)
+                    out["outputSample"] = text
+                else:
+                    out["metrics"]["wallSeconds"] = 1024 / (10 * reply) + 256 / reply + .004
+                out["timestamp"] = f"2026-12-21T00:0{turn(runtime, task) if runtime in both else 9}:0{i}Z"
+                out["conditions"]["busyOthers"], out["device"]["isLowPowerModeEnabled"] = list(busy), runtime in low  # noqa: B023
+                return out
+            with self.subTest(who=who, true=true, says=says, busy=busy, low=low), patch.object(render_leaderboard, "_bits", lambda _: known):
+                one = CompareTest("measured")   # a comparison has a checkout of its own
+                one.setUp()
+                one.mac_record = record
+                try:
+                    _, out, err, _ = one.measured()
+                finally:
+                    one.doCleanups()
+                self.assertEqual(out.count("litert-lm is faster (same bits)"), named, out + err)
+                self.assertNotIn("llama.cpp is faster", out)
+                for word in words:
+                    self.assertIn(word, out)
+
     def measured(self, *args, said={}, lost=(), looping=(), reading={}, hot=(), code=0):
         """compare.py in the foreground. A stand-in runner prints the real one's lines (its own, and `said` for a
         measurement) and writes its records, none for the `lost` ones, with the `reading` speeds of the counted runs

@@ -34,6 +34,7 @@ Neutrality invariants (why cells look the way they do):
     model_id and deliberately do not join (tag prose is not decoded).
 """
 import argparse
+import collections
 import csv
 import functools
 import glob
@@ -907,6 +908,49 @@ def _other_replies(task, a, b):
 CLOCKS_APART = 1.1  # times: the reply speed by the engine's clock and by the wall clock of the same run
 
 
+CLOCK_ROOM = 0.02   # s: what a benchmark call of the test app may take beside its prompt and its reply. No stored run took more than 0.013
+
+
+@functools.cache
+def _second_clock(task, records):
+    """The engine's own speeds beside the clock of the test app (Mac, iPhone), for the runs behind a number: (the metrics whose number does not
+    fit it, (prompt tokens, s until the first text) or None). A benchmark's record has the time of the whole call: prompt and reply take that
+    time, to a tenth of the one asked about. A text task's has the time to the first text: that is the prompt and what the first words take, never
+    twice the prompt. The older program's LiteRT-LM call also made its engine, so nothing can be read from its time. No second clock in the record
+    = nothing is said."""
+    unfit, first = collections.defaultdict(list), []
+    for m, runtime in ((d.get("metrics") or {}, d.get("runtime") or "") for d in _records({"records": records})):
+        counts = [m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond")]
+        if not all(counts) or counts[0] < prompt_clock.FEWEST_TOKENS:
+            continue
+        prompt, reply = counts[0] / counts[1], counts[2] / counts[3]
+        if task.startswith(PROTOCOL_TASK_PREFIX):
+            if m.get("wallSeconds") and not (runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")):
+                rest = abs(m["wallSeconds"] - prompt - reply)
+                for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
+                    unfit[metric].append(rest > own / 10 + CLOCK_ROOM)
+        elif m.get("promptTokensPerSecondWallClock"):
+            first.append((counts[0], counts[0] / m["promptTokensPerSecondWallClock"]))
+            unfit["prefill_tps"].append(first[-1][1] > 2 * prompt + CLOCK_ROOM)
+    return {metric for metric, runs in unfit.items() if 2 * sum(runs) >= len(runs)}, first and tuple(map(statistics.median, zip(*first))) or None
+
+
+def _clocks_differ(plat, task, one, other, metric):
+    """What a second clock says against an order of two numbers, in a list: one side's speed does not fit it, or the side with the higher prompt
+    speed was not ahead with its first text by what an order takes. An engine that keeps the tag of a thought back shows its first text later."""
+    clocks = [_second_clock(task, tuple(x[1]["records"])) for x in (one, other)]
+    if any(metric in unfit for unfit, _ in clocks):
+        return ["the speeds of one side do not fit the time its runs took"]
+    speeds = [x[1]["prefill_ordered"] for x in (one, other)]
+    if metric != "prefill_tps" or not all(speeds) or not all(first for _, first in clocks):
+        return []
+    first = [tokens / max(seconds - _hidden_tag_ms(plat, task, x, y, "ttft_ms") / 1000, 1e-9)
+             for (_, (tokens, seconds)), x, y in zip(clocks, (one, other), (other, one))]
+    fast = speeds.index(max(speeds))
+    lead, early = (v[fast] / v[1 - fast] for v in (speeds, first))
+    return ["the side with the higher prompt speed was not ahead with its first text"] if lead > 1 + APART / 100 >= early else []
+
+
 # from this many cores of other programs beside a launch on, its number was held back (build_summary.beside_cores_of), and the lead in %
 # that a pair with such a number needs. Beside other programs a launch on a Mac's GPU was slower than quiet ones of its row, with a prompt of 1K tokens
 # or more: LiteRT-LM, MLX and llama.cpp by at most 1.1 % in the reply speed and once by 8.6 % in the prompt speed (79 launches, one to 2.3 cores
@@ -977,6 +1021,7 @@ def _blocked(plat, task, one, other, metric):
             out.append("one side has fewer than 3 launches")
     if metric == "decode_tps" and any(not 1 / CLOCKS_APART <= x["reply_clocks"] <= CLOCKS_APART for x in (a, b) if x["reply_clocks"]):
         out.append("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
+    out += _clocks_differ(plat, task, one, other, metric)
     if a.get("ceiling_fell") or b.get("ceiling_fell"):
         out += dict.fromkeys(x["ceiling_fell"].replace("these launches", "the launches of one side") for x in (a, b) if x.get("ceiling_fell"))
     if a.get("cache_launches") or b.get("cache_launches"):

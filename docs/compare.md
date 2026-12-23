@@ -77,6 +77,19 @@ Everything the programs print is in results/raw/<date>-compare-<model>-<set>-<id
 Before the report, it says whether all checks passed. If not, it says which speed is missing or only a rough one, and
 why.
 
+Under each table stands which engine is faster, or why none is called so. Two of these reasons come from the Mac or from a clock:
+
+- Other programs were busy beside a run. A program that takes a few percent of one processor core, such as an open browser, does
+  not matter.
+- An engine's speeds do not fit the time its runs took, or the engine with the higher prompt speed was not ahead with its first
+  text. Then the engine reads its clock wrongly, or the Mac stood still.
+
+An engine that had other programs beside it is never called the slower one. It is still called the faster one when it leads by more
+than 10 %. A run that was made in Low Power Mode has no speed at all.
+
+The report cannot show whether an engine kept the prompt of an earlier run and did not read it again. Each run starts with an empty
+context, but all runs of a measurement read the same text.
+
 `compare.log` holds everything the programs print. `--verbose` prints it on the screen too. If a step fails, the command
 prints the last lines of the log and stops with that step's exit code. After Ctrl-C, start the command again: a
 comparison cannot be continued.
