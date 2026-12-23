@@ -6,7 +6,8 @@ find(repo, name) answers it from the content, whatever snapshot of the Hub cache
 download of any other file of the same repo moves it to a snapshot folder that lacks the first file (2026-12-23, two
 files of a night's lists). What is measured is what models/measured-files.json names (one entry per file: its sha256,
 its size, the date since which it is measured, and a commit of the repo that has it), so a file replaced on the Hub under
-the same name does not change the measured thing by itself.
+the same name does not change the measured thing by itself. A row that names a commit means the content at that commit:
+the same bytes under another commit are the same file.
 
 Nothing here writes, downloads or asks the Hub. Standard library only.
 
@@ -23,6 +24,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECORD = os.path.join(ROOT, "models", "measured-files.json")
+TRACKED = os.path.join(ROOT, "models", "tracked-models.json")    # the files followed over time, each with its commit
+RECIPES = os.path.join(ROOT, "models", "ortgenai-recipes.json")  # the ONNX folders, every file of them, by commit
 
 HERE = "here"                         # the measured content is on this computer, whole
 UNREAD = "here, its hash not read"    # a whole copy of the right size whose name in the cache does not tell its sha256
@@ -87,6 +90,7 @@ def blob_sha256(path):
 # ---------------------------------------------------------------- the record
 
 _RECORDS = {}
+_COMMITS = {}   # (the three files) -> (their times, {(repo, file, commit): entry})
 
 
 def load_record(path=None):
@@ -105,6 +109,40 @@ def load_record(path=None):
             newest[entry["repo"], entry["file"]] = entry
         _RECORDS[path] = (stamp, newest)
     return _RECORDS[path][1]
+
+
+def content_at(repo, name, revision):
+    """The content of a file at a commit as our own lists have it (the record, the tracked files, the ONNX recipes) ->
+    an entry with sha256 and bytes, None when none of them names that commit of it. `name` None: an MLX folder, whose
+    sha256 is model_bits.content_key of its files."""
+    stamps = tuple(os.stat(path).st_mtime_ns if os.path.exists(path) else None for path in (RECORD, TRACKED, RECIPES))
+    key = (RECORD, TRACKED, RECIPES)
+    if _COMMITS.get(key, (None,))[0] != stamps:
+        known = {}
+
+        def walk(node):
+            if isinstance(node, dict):
+                if node.get("repo") and node.get("revision") and is_sha256(node.get("sha256")):
+                    known[node["repo"], node.get("file"), node["revision"]] = {
+                        k: node.get(k) for k in ("repo", "file", "revision", "sha256", "bytes")}
+                node = list(node.values())
+            if isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        docs = {}
+        for path in key:
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as fh:
+                    docs[path] = json.load(fh)
+        for recipe in (docs.get(RECIPES) or {}).get("recipes", []):
+            for file, about in (recipe.get("files") or {}).items():
+                walk({"repo": recipe.get("model_id"), "file": f"{recipe.get('folder')}/{file}",
+                      "revision": recipe.get("revision"), **about})
+        walk(docs.get(TRACKED))
+        walk(docs.get(RECORD))
+        _COMMITS[key] = (stamps, known)
+    return _COMMITS[key][1].get((repo, name, revision))
 
 
 def recorded(repo, name):
@@ -168,13 +206,21 @@ def size_of(path):
 def find(repo, name, revision=None, sha256=None, size=None, hub=None):
     """Where this computer has the file `name` of `repo` that is measured -> Found.
 
-    Which content that is, first that applies: `sha256` (and `size`) of the caller; the snapshot of `revision` (a commit,
-    for a row that names one); the record's entry; with none of them, the copy whose entry in the cache was made last."""
+    Which content that is, first that applies: `sha256` (and `size`) of the caller; the content at `revision` (a commit,
+    for a row that names one), under whatever commit it is here, or that commit's own snapshot when no list of ours has
+    its content; the record's entry; with none of them, the copy whose entry in the cache was made last."""
     want = {"repo": repo, "file": name, "sha256": sha256, "bytes": size} if sha256 else \
-        None if revision else recorded(repo, name)
-    listed = entries(repo, name, None if sha256 else revision, hub)
+        content_at(repo, name, revision) if revision else recorded(repo, name)
+    listed = entries(repo, name, None if want else revision, hub)
     if want is None:
-        return _any(listed, revision)
+        found = _any(listed, revision)
+        if revision and not listed and entries(repo, name, hub=hub):
+            return found._replace(why=f"not here at commit {revision[:12]}; other commits of it are, and no list of ours "
+                                      "says what this one has")
+        return found
+    if revision:   # its own snapshot before another one with the same bytes
+        own = os.path.join(repo_dir(repo, hub), "snapshots", revision, name)
+        listed.sort(key=lambda path: path != own)
     blob = os.path.join(repo_dir(repo, hub), "blobs", want["sha256"])
     named = {path: blob_sha256(path) for path in listed}
     same = [path for path in listed if named[path] == want["sha256"]]
@@ -226,6 +272,31 @@ def _gone(listed, want):
     if listed:
         return Found(ABSENT, None, None, want, "not here: the cache holds a link to a file that is gone", listed[0])
     return Found(ABSENT, None, None, want, "not here", None)
+
+
+def folder_key(folder):
+    """The content key of an MLX folder of the cache (model_bits.content_key over its weights and settings), from the
+    names of its blobs; small files are read. None when a file is missing or a big one's name does not tell its sha256."""
+    import model_bits
+    try:
+        listed = os.listdir(folder)
+        shas = {name: blob_sha256(os.path.join(folder, name)) or (
+                    sha256_of(os.path.join(folder, name)) if os.path.getsize(os.path.join(folder, name)) <= SMALL else None)
+                for name in model_bits.mlx_shards(listed) + [n for n in model_bits.MLX_SIDE_FILES if n in listed]}
+        whole = all(size_of(os.path.join(folder, name)) for name in shas)
+    except (OSError, ValueError):
+        return None
+    return model_bits.content_key(shas) if whole and all(shas.values()) else None
+
+
+def find_folder(repo, revision, hub=None):
+    """The snapshot folder with an MLX repo's content at a commit: the commit's own, else another one with the same
+    content (content_at) -> its path; the commit's own path when none is here."""
+    own = os.path.join(repo_dir(repo, hub), "snapshots", revision)
+    want = content_at(repo, None, revision)
+    if want and not os.path.exists(os.path.join(own, "config.json")):
+        return next((folder for folder in snapshots(repo, hub) if folder_key(folder) == want["sha256"]), own)
+    return own
 
 
 def describe(entry):

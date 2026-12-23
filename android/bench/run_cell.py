@@ -608,11 +608,11 @@ def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
 
 
 def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
-    local = None
+    local, hub = None, False
     if folder.startswith(("/", "~")):
         local = os.path.expanduser(folder)
     elif revision:
-        local = os.path.join(measured_files.repo_dir(repo), "snapshots", revision, folder)
+        local, hub = os.path.join(measured_files.repo_dir(repo), "snapshots", revision, folder), True
     entry = next((e for e in ortgenai_recipe.load_registry().get("recipes", [])
                   if (e.get("model_id"), e.get("folder"), e.get("revision")) == (model_id, folder, revision)), None)
     names = {n: f.get("sha256") for n, f in ((entry or {}).get("files") or {}).items()}
@@ -622,9 +622,12 @@ def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
         return [Copy(path, prefix, None, None)]
     out = []
     for n, sha in sorted(names.items()):
-        entry = os.path.join(local, n) if local else None
+        # the folder's file by its content: the commit's own snapshot, or another one with the same bytes
+        found = measured_files.find(repo, f"{folder}/{n}", revision, sha256=sha) if hub else None
+        entry = found.path if hub else os.path.join(local, n) if local else None
         real = os.path.realpath(entry) if entry and os.path.isfile(entry) else None
-        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None)))
+        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None),
+                        found.why if hub and not real else ""))
     return out
 
 

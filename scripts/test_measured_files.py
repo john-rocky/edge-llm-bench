@@ -39,6 +39,9 @@ class Cache(unittest.TestCase):
         for name in ("BENCH_NO_SEND_WINDOW", "BENCH_SEND_BY", "HF_HUB_OFFLINE", "BENCH_EXTRA_CATALOG", "BENCH_MODELS_DIR"):
             os.environ.pop(name, None)
         self.enterContext(mock.patch.object(mf, "RECORD", str(self.record)))
+        self.tracked, self.recipes = self.top / "tracked-models.json", self.top / "ortgenai-recipes.json"
+        self.enterContext(mock.patch.object(mf, "TRACKED", str(self.tracked)))
+        self.enterContext(mock.patch.object(mf, "RECIPES", str(self.recipes)))
 
     def repo(self, repo=REPO):
         return self.hub / ("models--" + repo.replace("/", "--"))
@@ -119,10 +122,53 @@ class Lookup(Cache):
     def test_a_row_that_names_a_revision_gets_that_one(self):
         old = self.put(R1, OLD)
         self.put(R2, NEW, main=True)
-        self.measure(NEW)
+        self.measure(NEW, revision=R2)
         found = mf.find(REPO, NAME, R1)
         self.assertEqual((found.path, found.why), (str(old), ""))
-        self.assertEqual(mf.find(REPO, NAME, R3).state, mf.ABSENT)
+        found = mf.find(REPO, NAME, R3)
+        self.assertEqual(found.state, mf.ABSENT)
+        self.assertIn("no list of ours says what this one has", found.why)
+
+    def test_a_commit_that_left_the_file_as_it_is(self):
+        """The repo moved from R1 to R2 and the file did not change: a row that names R1 has its file."""
+        same = self.put(R2, OLD, main=True)
+        self.tracked.write_text(json.dumps({"models": [{"files": {"litert-lm": {
+            "repo": REPO, "file": NAME, "revision": R1, "sha256": sha(OLD), "bytes": len(OLD)}}}]}))
+        self.assertEqual(mf.find(REPO, NAME, R1).path, str(same))
+        self.put(R3, NEW, main=True)
+        self.assertEqual(mf.find(REPO, NAME, R1).path, str(same))
+        own = self.put(R1, OLD)
+        self.put("4" * 40, OLD, main=True)
+        self.assertEqual(mf.find(REPO, NAME, R1).path, str(own))
+        self.tracked.unlink()
+        self.measure(OLD, revision=R3, since="2026-11-01")   # an earlier entry of the record names a commit too
+        self.measure(NEW, revision=R2)
+        self.assertEqual(mf.content_at(REPO, NAME, R3)["sha256"], sha(OLD))
+
+    def test_an_mlx_folder_by_its_content(self):
+        import model_bits
+        data = {"config.json": b"{}", "tokenizer.json": b"words", "model.safetensors": b"weights"}
+        for name, body in data.items():
+            self.put(R2, body, name=name)
+        self.put(R3, b"{}", name="config.json", main=True)
+        own = str(self.repo() / "snapshots" / R1)
+        self.assertEqual(mf.find_folder(REPO, R1), own)
+        self.tracked.write_text(json.dumps([{"repo": REPO, "file": None, "revision": R1, "bytes": 1,
+                                             "sha256": model_bits.content_key({n: sha(b) for n, b in data.items()})}]))
+        self.assertEqual(mf.find_folder(REPO, R1), str(self.repo() / "snapshots" / R2))
+        import mlxlm_mac
+        self.assertEqual(str(mlxlm_mac.model_folder(REPO, None, R1)[0]), str(self.repo() / "snapshots" / R2))
+        (self.repo() / "blobs" / sha(b"weights")).unlink()
+        self.assertEqual(mf.find_folder(REPO, R1), own)
+
+    def test_the_npu_file_by_its_content(self):
+        import litertlm_npu_mac as npu
+        with mock.patch.object(npu, "SHA256", sha(OLD)):
+            pinned = self.repo(npu.MODEL) / "snapshots" / npu.REVISION / npu.FILE
+            self.put(R3, NEW, name=npu.FILE, repo=npu.MODEL)
+            self.assertEqual(npu.model_path(), pinned)
+            later = self.put(R2, OLD, name=npu.FILE, repo=npu.MODEL)
+            self.assertEqual(npu.model_path(), later)
 
     def test_the_content_the_caller_names(self):
         self.put(R1, OLD)
@@ -350,6 +396,17 @@ class Runner(Cache):
         copies = self.rc.cell_copies(REPO, "onnxruntime-genai", folder, R1)
         self.assertEqual({os.path.basename(c.path): c.sha for c in copies}, {n: sha(b) for n, b in data.items()})
         self.assertTrue(all(c.local for c in copies))
+        # a row that names another commit whose registered files are these
+        registry = {"recipes": [{"model_id": REPO, "folder": folder, "revision": R2, "files": {
+            n: {"sha256": sha(b), "bytes": len(b)} for n, b in data.items()}}]}
+        with mock.patch.object(self.rc.ortgenai_recipe, "load_registry", lambda: registry):
+            copies = self.rc.cell_copies(REPO, "onnxruntime-genai", folder, R2)
+            self.assertEqual([os.path.basename(c.path) for c in copies if c.local], sorted(data))
+            (self.repo() / "blobs" / sha(b"weights")).unlink()
+            lost, = [c for c in self.rc.cell_copies(REPO, "onnxruntime-genai", folder, R2) if not c.local]
+            self.assertEqual((os.path.basename(lost.path), bool(lost.why)), ("model.onnx", True))
+        self.recipes.write_text(json.dumps(registry))
+        self.assertEqual(mf.find(REPO, f"{folder}/genai_config.json", R2).state, mf.HERE)
 
 
 class Job(Cache):
@@ -435,6 +492,40 @@ class Prefetch(Cache):
         self.assertEqual((plan.missing, plan.fetch), ({NAME: len(OLD)}, {}))
         plan = self.p.live_plan(self.hub, self.target, (R2, {NAME: len(NEW)}, {NAME: sha(NEW)}))
         self.assertEqual((plan.missing, plan.fetch), ({NAME: len(NEW)}, {NAME: len(NEW)}))
+
+    def test_offline_pinned_commit(self):
+        target = self.p.Target(REPO, (NAME,), NAME, revision=R1)
+        self.put(R2, OLD, main=True)
+        self.assertEqual(self.p.offline_status(self.hub, target, {NAME: len(OLD)}, None)[0], "missing")
+        self.tracked.write_text(json.dumps([{"repo": REPO, "file": NAME, "revision": R1, "sha256": sha(OLD),
+                                             "bytes": len(OLD)}]))
+        self.assertEqual(self.p.offline_status(self.hub, target, {NAME: len(OLD)}, None)[0], "cached (recorded sizes)")
+
+    def prefetch(self, after):
+        """A whole prefetch of one row whose repo is at R1 when its sizes are read; `after`: what the download leaves."""
+        small = b"settings"
+        blob_id = hashlib.sha1(b"blob %d\0" % len(small) + small).hexdigest()
+        siblings = [types.SimpleNamespace(rfilename=NAME, size=len(OLD), lfs=types.SimpleNamespace(sha256=sha(OLD))),
+                    types.SimpleNamespace(rfilename="config.json", size=len(small), lfs=None, blob_id=blob_id)]
+        api = types.SimpleNamespace(model_info=lambda *a, **k: types.SimpleNamespace(sha=R1, siblings=siblings))
+        row = types.SimpleNamespace(target=self.p.Target(REPO, (NAME, "config.json"), NAME))
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.multiple(
+                self.p, runtime_cache=lambda *a, **k: None, runner_cache=lambda row, cache: self.hub,
+                print_row=lambda *a: None, report_volumes=lambda *a: True):
+            return self.p.prefetch([row], self.hub, api, lambda **k: after(small, self.repo() / "blobs" / blob_id), [None])
+
+    def test_a_commit_made_during_the_prefetch(self):
+        def same(small, blob):
+            self.put(R2, OLD, main=True)
+            self.put(R2, small, name="config.json", blob=blob, main=True)
+
+        def replaced(small, blob):
+            self.put(R3, NEW, main=True)
+            self.put(R3, small, name="config.json", blob=blob, main=True)
+
+        with self.assertRaisesRegex(RuntimeError, f"{NAME} changed on the Hub"):
+            self.prefetch(replaced)
+        self.assertEqual(self.prefetch(same), 0)
 
 
 class Compare(Cache):

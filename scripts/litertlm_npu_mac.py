@@ -19,6 +19,7 @@ import time
 import traceback
 import uuid
 
+import measured_files
 from asr_rtf_mac import device_info, host_snapshot, sha256
 from cell_gate import degenerate
 from gen_task_prompts import PROMPTS, VERSIONS
@@ -49,9 +50,10 @@ FALLBACK = re.compile(r"fall(?:ing)?\s*back to (?:the )?CPU(?! sampling)", re.I)
 
 
 def model_path():
-    home = Path(os.environ.get("HF_HOME", "~/.cache/huggingface")).expanduser()
-    hub = Path(os.environ.get("HF_HUB_CACHE", home / "hub")).expanduser()
-    return hub / ("models--" + MODEL.replace("/", "--")) / "snapshots" / REVISION / FILE
+    """The pinned content in the Hub cache, under whatever commit it is here; the pinned commit's path when it is not."""
+    hub = measured_files.hub_dir()
+    found = measured_files.find(MODEL, FILE, sha256=SHA256, hub=hub)
+    return Path(found.path or os.path.join(measured_files.repo_dir(MODEL, hub), "snapshots", REVISION, FILE))
 
 
 def rel(path):

@@ -775,13 +775,12 @@ def verified_source(file, directory):
 def named_content(file, directory):
     """The content key of a snapshot folder as far as the names of its blobs tell it (small files are read), None when
     one of them does not."""
+    if not file["file"]:
+        return measured_files.folder_key(directory)
     try:
-        names = (model_list.shards(file) if file["file"] else
-                 model_bits.mlx_shards([p.name for p in directory.iterdir()])
-                 + [name for name in model_bits.MLX_SIDE_FILES if (directory / name).exists()])
         shas = {Path(name).name: measured_files.blob_sha256(directory / name)
                 or (answer_check.sha256(directory / name) if (directory / name).stat().st_size <= measured_files.SMALL
-                    else None) for name in names}
+                    else None) for name in model_list.shards(file)}
     except (OSError, ValueError):
         return None
     return model_bits.content_key(shas) if shas and all(shas.values()) else None

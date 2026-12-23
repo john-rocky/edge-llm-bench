@@ -47,6 +47,8 @@ import sys
 import time
 import uuid
 
+import measured_files
+
 REPO = Path(__file__).resolve().parents[1]
 STAMP = "mlx-lm-mac-v1-2026-12-23"
 RUNTIME = "mlx-lm"
@@ -190,7 +192,7 @@ def model_folder(model_id, file, revision):
     elif revision:
         if not HF_REVISION.match(revision):
             raise NotStaged(f"revision={revision!r} is not a 40-hex commit")
-        folder = hub_cache() / ("models--" + model_id.replace("/", "--")) / "snapshots" / revision
+        folder = Path(measured_files.find_folder(model_id, revision, str(hub_cache())))
     else:
         raise NotStaged("an mlx-lm cell names its folder: file=<local folder> or revision=<40-hex HF commit>")
     if not (folder / "config.json").is_file():
