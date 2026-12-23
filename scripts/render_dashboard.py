@@ -373,6 +373,52 @@ def devices_for(plat, schedule, rows):
     return out
 
 
+def list_key(c):
+    """What makes a row of a list the same place in another list: runtime with its processor, model, task, file, allocation."""
+    return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], c["opts"].get("file") or "", c["context_tokens"])
+
+
+def held_rows(schedule, dev):
+    """list_key of every row in the lists a schedule device is measured from: the schedule's
+    default list, unless the device names one of its own, and its split, parts and extra lists. None when a list
+    cannot be read: then nothing is said about what it holds."""
+    paths = [dev.get("cells") or schedule.get("cells")]
+    paths += [e["cells"] for field in ("split", "parts", "extra_cells") for e in dev.get(field) or []]
+    paths = [os.path.join(ROOT, p) for p in paths if p]
+    if not paths or not all(map(os.path.exists, paths)):
+        return None
+    return {list_key(c) for p in paths for c in load_cells(p)}
+
+
+def no_row_reason(devs, held, c):
+    """Why cell `c` has no record on a device, as far as the schedule says it: devs = the schedule entries of the
+    device, held = their held_rows. A list a person starts, a list that starts by itself and no list are told apart;
+    "" = the schedule does not know the device or one of its lists cannot be read."""
+    if devs and all(d.get("auto") is False for d in devs):
+        return "phone-measured-only-when-free"
+    key = list_key(c)
+    if devs and all(h is not None and key not in h for h in held):
+        return "not-in-this-devices-list"
+    if any(h is not None and key in h for h in held or ()):
+        return "in-a-list-that-starts-by-itself"
+    return ""
+
+
+def on_grid(cells):
+    """The cells of the devices a list holds: they have a column in the grids."""
+    return [c for c in cells if c.get("listed", True)]
+
+
+def measured_once(cells):
+    """The cells with runs on a device no list holds: a small table of their own, so that nothing measured is lost."""
+    return [c for c in cells if not c.get("listed", True) and c["status"] not in ("missing", "excluded")]
+
+
+ONCE_HEAD = "Measured once"
+ONCE_NOTE = ("Phones that no list holds: each number is from one set of runs, with its date and engine version, and nothing "
+             "measures them again by itself. A phone that a list takes in gets its column in the grids.")
+
+
 def fmt(v, nd=1):
     return "—" if v is None else f"{v:.{nd}f}"
 
@@ -540,7 +586,7 @@ def grid_text(c):
     if c["status"] in ("cpu-capped", "run-ended"):
         return f"— (no valid run: {c['reason']})"
     if c["status"] == "missing":
-        return "not yet measured"
+        return f"— ({reason_text(c['reason'])})" if c.get("reason") else "not yet measured"
     if c["status"] == "no-decode" and c.get("reason"):
         return f"— ({c['reason']})"
     if c["status"] == "no-decode":
@@ -592,6 +638,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     cells = load_cells(cells_path, rows)
     schedule = load_schedule(schedule_path)
     keys_of = device_keys(schedule)
+    listed = {}
+    for dev in schedule.get("devices", {}).values():
+        listed.setdefault(dev.get("identifier"), []).append(dev)
+    held = {ident: [held_rows(schedule, d) for d in devs] for ident, devs in listed.items()}
 
     # the beside= cells per standing cell (platform, arm, model id, task, allocation, file): only the standing cell
     # the beside line copies leaves its release out, so a claim never empties another task's cell; and only on a
@@ -628,6 +678,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                        and same_file(plat, r["model_id"], c["opts"].get("file"), r.get("model_file"))]
                 rec = {
                     "platform": plat, "device": ident, "device_display": display,
+                    # a device of the schedule; without a schedule every device counts as one
+                    "listed": not listed or ident in listed,
                     "regime": REGIME[plat], "model": c["model"], "arm": c["arm"],
                     "model_id": c["model_id"], "task": c["task"], "anchor": c["anchor"],
                     "file": c["opts"].get("file") or "",
@@ -764,6 +816,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         rec.update(artifact_bytes=u["artifact_bytes"], stream_bytes=u["bytes"],
                                    bw_ceiling_gbps=u["gbps"], bw_basis=u["basis"],
                                    bw_util_pct=u["pct"])
+                if rec["status"] == "missing":
+                    rec["reason"] = no_row_reason(listed.get(ident), held.get(ident), c)
                 out_cells.append(rec)
     # same-state-rule: one device, model and task is one comparison, whatever the arms' allocations
     beside = {}
@@ -906,7 +960,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
     L.append("")
 
     by_dev = {}
-    for c in out_cells:
+    for c in on_grid(out_cells):
         by_dev.setdefault((c["platform"], c["device"], c["device_display"]), []).append(c)
     for (plat, ident, display), dcells in by_dev.items():
         measured = sum(1 for c in dcells if c["status"] == "measured")
@@ -914,7 +968,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         text_failed = sum(1 for c in dcells if c["status"] == "text-fail")
         cpu_capped = sum(1 for c in dcells if c["status"] == "cpu-capped")
         run_ended = sum(1 for c in dcells if c["status"] == "run-ended")
-        missing = sum(1 for c in dcells if c["status"] in ("missing", "no-decode"))
+        noted = sum(1 for c in dcells if c["status"] == "missing" and c.get("reason"))
+        missing = sum(1 for c in dcells if c["status"] in ("missing", "no-decode")) - noted
         dates = sorted({c["captured"] for c in dcells if c["captured"]})
         engines = sorted({c["engine"] for c in dcells if c["engine"]})
         L.append(f"## {display} — `{ident}`, {plat}, headline regime **{REGIME[plat]}**")
@@ -925,6 +980,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                  + (f", {cpu_capped} had no valid run (cpu-capped >{CAP_LINE})" if cpu_capped else "")
                  + (f", {run_ended} had no valid run (every run ended badly)" if run_ended else "")
                  + (f", {missing} not yet measured" if missing else "")
+                 + (f", {noted} not measured, with the reason" if noted else "")
                  + (f"; captures {dates[0]} .. {dates[-1]}" if dates else "")
                  + (f"; engines observed: {', '.join(engines)}" if engines else "") + ".")
         gbps, basis, source = bandwidth_ceiling(ident)
@@ -965,7 +1021,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                     continue
                 head = [c["model"], with_place(plat, c["arm"]), c["context_tokens"] or "—", f"`{c['model_id']}`"]
                 if c["status"] in ("excluded", "missing"):
-                    why = f"— ({reason_text(c['reason'])})" if c["status"] == "excluded" else "not yet measured"
+                    why = f"— ({reason_text(c['reason'])})" if c["reason"] else "not yet measured"
                     row = head + ["", "", why] + [""] * (len(header) - len(head) - 3)
                 else:
                     mb = f"{c['artifact_bytes'] / 1e6:.0f}" if c["artifact_bytes"] else size_words(c) or "—"
@@ -1015,6 +1071,14 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
             L.append("</details>")
             L.append("")
     L += fastest_forms.listed(form_notes(out_cells))
+    once = measured_once(out_cells)
+    if once:
+        L += [f"## {ONCE_HEAD}", "", ONCE_NOTE, "",
+              "| phone | model | task | runtime | decode tok/s | engine | date |", "|---|---|---|---|---|---|---|"]
+        for c in once:
+            L.append("| " + " | ".join([c["device_display"], c["model"], f"`{c['task']}`", with_place(c["platform"], c["arm"]),
+                                        grid_text(c), c["engine"] or "—", c["captured"] or "—"]) + " |")
+        L.append("")
     return "\n".join(L) + "\n"
 
 

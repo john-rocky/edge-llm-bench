@@ -27,6 +27,9 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "quant-method-gemma-mobile-schema-not-loadable-by-mlx-swift-lm-60bd0d7": "mlx-swift-lm cannot load files that are quantized in this way",
     "recipe-not-available-in-lalamo": "lalamo, which makes the files for uzu, cannot make this one",
     "export-deferred-size": "not exported yet, because of its size",
+    "phone-measured-only-when-free": "this phone is measured only when it is free; no date",
+    "not-in-this-devices-list": "not measured: the lists scheduled for this device do not hold this row",
+    "in-a-list-that-starts-by-itself": "not measured yet; it is in a list that starts by itself",
 }
 # Reasons that say what a list runs and nothing of the device: a number that the row has from before stays on every page.
 LIST_ONLY = {"not-measured-by-this-list"}

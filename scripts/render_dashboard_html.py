@@ -41,7 +41,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reasons import reason_text  # noqa: E402
-from render_dashboard import (aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
+from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
@@ -266,6 +266,8 @@ def grid_entry(c, dmax):
         why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else reason_text(c["reason"]) if c["status"] == "excluded" else c["reason"]
         return "", f"<span class=\"gap\">—<span class=\"why\">{esc(why)}</span></span>"
     if c["status"] != "measured":
+        if c["status"] == "missing" and c.get("reason"):
+            return "", f"<span class=\"gap\">—<span class=\"why\">{esc(reason_text(c['reason']))}</span></span>"
         return "", "<span class=\"gap\">not yet measured</span>"
     pct = max(1.5, 100.0 * (c["decode_tps"] or 0) / dmax)
     meta_bits = [short_quant(c["quant"]), short_engine(c["engine"]), c["captured"]]
@@ -322,7 +324,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         c.setdefault("run_ended", "")  # and one from before the run-ended-rule this
         c.setdefault("state_mark", "")  # and one from before the same-state-rule this
     by_dev = {}
-    for c in cells:
+    for c in on_grid(cells):
         by_dev.setdefault((c["platform"], c["device"], c["device_display"]), []).append(c)
     sessions = {}
     for h in history:
@@ -340,7 +342,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     L.append(f"<style>{CSS}</style></head><body><main>")
     L.append(f"<h1>Local LLM engines on real devices — dashboard v1 (text, {esc(', '.join(tasks))})</h1>")
     n_meas = sum(1 for c in cells if c["status"] == "measured")
-    n_cells = sum(1 for c in cells if c["status"] != "missing" or any(
+    n_cells = sum(1 for c in on_grid(cells) if c["status"] != "missing" or any(
         x["status"] == "measured" for x in by_dev[(c["platform"], c["device"], c["device_display"])]))
     L.append(f"<p class=\"sub\">Rendered {esc(generated[:16].replace('T', ' '))} from the harness's summary layer"
              f"{' at commit ' + esc(head) if head else ''} · {n_meas} measured cells"
@@ -420,7 +422,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         text_failed = [c for c in dc if c["status"] == "text-fail"]
         cpu_capped = [c for c in dc if c["status"] == "cpu-capped"]
         run_ended = [c for c in dc if c["status"] == "run-ended"]
-        missing = [c for c in dc if c["status"] == "missing"]
+        missing = [c for c in dc if c["status"] == "missing" and not c.get("reason")]
+        noted = [c for c in dc if c["status"] == "missing" and c.get("reason")]
         regime = dc[0]["regime"]
         dates = sorted({c["captured"] for c in measured if c["captured"]})
         engines = sorted({e for c in measured for e in (c["engine"] or "").split(" / ") if e})
@@ -439,6 +442,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
             cov += f", {len(run_ended)} had no valid run (every run ended badly)"
         if missing:
             cov += f", {len(missing)} not yet measured"
+        if noted:
+            cov += f", {len(noted)} not measured, with the reason"
         rng = f"captures {dates[0]} … {dates[-1]}" if dates else "no captures"
         L.append(f"<p class=\"devmeta\"><span class=\"id\">{esc(ident)}</span> · {esc(plat)} · headline regime <b>{esc(regime)}</b>"
                  f" · {esc(cov)} · {esc(rng)}")
@@ -508,7 +513,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td>{esc(c['captured'])}{' (stale)' if c['stale'] else ''}</td>"
                         f"<td><code>{esc(os.path.basename(c['campaign']))}</code></td><td class=\"n\">{ns}</td></tr>")
                 else:
-                    why = reason_text(c["reason"]) if c["status"] == "excluded" else "not yet measured"
+                    why = reason_text(c["reason"]) if c["reason"] else "not yet measured"
                     L.append(lead + f"<td colspan=\"14\" class=\"gap\">— {esc(why)}</td><td class=\"n\">{ns}</td></tr>")
             L.append("</tbody></table>")
             L.append(f"<p class=\"devmeta\">{esc(MEM_NOTE)} ctx = the cell's context-tokens= (its rows are the runs "
@@ -522,6 +527,17 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
 
     if found := fastest_forms.listed(form_notes(cells)):
         L.append(f"<p>{marked(found[0])}</p><ul>" + "".join(f"<li>{marked(line.removeprefix('- '))}</li>" for line in found[2:-1]) + "</ul>")
+    once = measured_once(cells)
+    if once:
+        L.append(f"<section class=\"device\"><h2>{esc(ONCE_HEAD)}</h2><p class=\"devmeta\">{esc(ONCE_NOTE)}</p>")
+        L.append("<table class=\"detail\"><thead><tr><th>phone</th><th>model</th><th>task</th><th>runtime</th>"
+                 "<th>decode tok/s</th><th>engine</th><th>date</th></tr></thead><tbody>")
+        for c in once:
+            row = (c["device_display"], c["model"], c["task"], with_place(c["platform"], c["arm"]), grid_text(c),
+                   c["engine"] or "—", c["captured"] or "—")
+            L.append("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in row) + "</tr>")
+        L.append("</tbody></table></section>")
+
     L.append("<footer>")
     L.append("<p>Source: results/summary/device-runs.csv (one row per run; every run has its stored log and JSON record under "
              "results/raw/&lt;campaign&gt;/). Dates are the record's UTC date. Machine-readable copies of this page: .dashboard/dashboard-v1.csv / .json (latest session per cell) "

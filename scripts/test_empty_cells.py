@@ -145,5 +145,46 @@ class SetAside(unittest.TestCase):
         self.assertIn(words, render_dashboard_html.grid_entry(cell, 20)[1])
 
 
+class TheGrid(unittest.TestCase):
+    """A column for a device that a list holds, and only for it; a place without a record says why where the lists say it."""
+
+    def test_columns_and_reasons_come_from_the_lists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def put(name, text):
+                path = os.path.join(folder, name)
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                return path
+            small = "android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu\n"
+            cells = put("all.cells", small + "android llama.cpp Qwen/Qwen3-0.6B-GGUF short-chat\nios litert-lm litert-community/Qwen3-0.6B short-chat\nios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat\n")
+            schedule = put("schedule.json", json.dumps({"cells": cells, "devices": {
+                "night": {"platform": "android", "identifier": "Night", "display": "Night phone"},
+                "lab": {"platform": "ddp", "identifier": "Lab", "display": "Lab phone", "cells": put("lab.cells", small)},
+                "hand": {"platform": "iphone", "identifier": "Hand", "display": "Hand phone", "auto": False}}}))
+            summary = os.path.join(folder, "device-runs.csv")
+            with open(summary, "w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=build_summary.DEVICE_FIELDS)
+                writer.writeheader()
+                for device in ("Once", "Lab"):
+                    writer.writerow(row(device, "litert-lm-cpu", model_id="litert-community/Qwen3-0.6B", model_file="qwen3.litertlm"))
+                writer.writerow(row("Hand", "mlx-swift", platform="ios", model_id="mlx-community/Qwen3-0.6B-4bit", model_file="", cold_run="False"))
+            out, _ = dash.build(cells, schedule, 30, datetime.date(2026, 12, 6), summary_csv=summary, raw_dirs=[])
+            got = {(c["device"], c["model_id"]): (c["status"], c["reason"]) for c in out}
+            self.assertEqual(got["Night", "Qwen/Qwen3-0.6B-GGUF"], ("missing", "in-a-list-that-starts-by-itself"))
+            self.assertEqual(got["Lab", "litert-community/Qwen3-0.6B"], ("measured", ""))
+            self.assertEqual(got["Lab", "Qwen/Qwen3-0.6B-GGUF"], ("missing", "not-in-this-devices-list"))
+            self.assertEqual(got["Hand", "litert-community/Qwen3-0.6B"], ("missing", "phone-measured-only-when-free"))
+            self.assertEqual({c["device"] for c in dash.on_grid(out)}, {"Night", "Lab", "Hand"})
+            self.assertEqual([(c["device"], c["status"]) for c in dash.measured_once(out)], [("Once", "measured")])
+            for text in (dash.render_md(out, cells, 30, datetime.date(2026, 12, 6)),
+                         render_dashboard_html.render(out, {}, "2026-12-06T00:00:00", 30, [], False, "")):
+                self.assertIn(dash.ONCE_HEAD, text)
+                self.assertIn("this phone is measured only when it is free; no date", text)
+                self.assertIn("not measured: the lists scheduled for this device do not hold this row", text)
+            page = dash.render_md(out, cells, 30, datetime.date(2026, 12, 6))
+            self.assertNotIn("## Once", page)
+            self.assertIn("not measured yet; it is in a list that starts by itself", page)
+
+
 if __name__ == "__main__":
     unittest.main()
