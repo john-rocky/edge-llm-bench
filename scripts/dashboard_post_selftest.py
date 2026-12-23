@@ -752,6 +752,48 @@ def ff_cases(tmp, tools):
                and "push refused" in row["push_bench"],
                f"g: not named: not tried, the push refused as before ({row['push_bench'][:70]})")
 
+    print("--- the pre-push hook is asked before the commit: what it stops is held by itself")
+    asks = ("#!/bin/sh\nwhile read -r l new r old; do\n"
+            "  git diff $old $new -- results/raw | grep -q '^+.*a stopped line' && { seq 1 90; echo 'stopped: one line'; seq 91 99; exit 1; }\ndone\nexit 0\n")
+    for case in ("held", "older", "off"):
+        b, r, w, raw = repo(f"asked-{case}")
+        write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+        commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+        sh(b, "git", "push", "-q", "origin", "main")
+        base = at(b)
+        sw = os.path.join(tmp, f"asked-{case}.json")
+        write(sw, json.dumps({"push_bench": case != "off", "push_page": False, "publish": False}))
+        hook = os.path.join(b, ".git", "hooks", "pre-push")
+        write(hook, asks)
+        os.chmod(hook, 0o755)
+        first, second = sitting(raw, 20), sitting(raw, 21)
+        stopped = os.path.join(b, first[0], "notes.txt")
+        write(stopped, "a stopped line\n")
+        if case == "older":     # it lies in a commit already, one made while nothing was pushed
+            off = os.path.join(tmp, "asked-older-off.json")
+            write(off, json.dumps({"push_bench": False, "push_page": False, "publish": False}))
+            post_in(b, first, off)
+            base, first = at(b), second
+        rc1, _ = post_in(b, first, sw)
+        row1, after1, review = last_row(b), at(b), os.path.join(b, first[0], "REVIEW.md")
+        if case == "held":
+            told = open(review).read() if os.path.exists(review) else ""
+            rc2, _ = post_in(b, second, sw)
+            ok(rc1 == 1 and after1 == base and "stopped: one line" in row1["note"] and "stopped: one line" in told
+               and rc2 == 0 and remote_main(r) == at(b) != base and at(b, "HEAD^") == base,
+               f"asked: the sitting it stops is held with the reason and leaves no commit, the next one is pushed "
+               f"({rc1}, {row1['note'][:90]!r}; {rc2}, {last_row(b)['push_bench']})")
+            os.remove(stopped)
+            rc3, _ = post_in(b, first, sw)
+            ok(rc3 == 0 and remote_main(r) == at(b) and not os.path.exists(review),
+               f"asked: without the line the held sitting goes out ({rc3}, {last_row(b)['push_bench']})")
+        elif case == "older":
+            ok(rc1 == 1 and after1 != base and "stopped: one line" in row1["push_bench"] and not os.path.exists(review),
+               f"asked: a line in an older commit is not this sitting's: committed as before, the push says it "
+               f"({rc1}, {row1['push_bench'][:80]})")
+        else:
+            ok(rc1 == 0 and after1 != base, f"asked: not where nothing is pushed ({rc1}, {row1['push_bench'][:60]})")
+
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
         overlap = case == "overlap"
@@ -771,10 +813,13 @@ def ff_cases(tmp, tools):
         # The overlap case advances during the commit; the others advance after push's fetch.
         # For repeated advances make a fresh remote-only change on every push attempt.
         hook = os.path.join(b, ".git", "hooks", "pre-commit" if overlap else "pre-push")
-        script = ("#!/usr/bin/env python3\nimport os, subprocess\n"
+        script = ("#!/usr/bin/env python3\nimport os, subprocess, sys\n"
                   f"repo = {w!r}\n"
                   "env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}\n"
                   "def git(*args):\n    subprocess.check_call(['git', '-C', repo, *args], env=env)\n")
+        if not overlap:     # the question before the commit is no push yet: the branch does not hold what is asked about
+            script += (f"if sys.stdin.read().split()[1] != subprocess.check_output(['git', '-C', {b!r}, 'rev-parse', 'main'],"
+                       " text=True, env=env).strip():\n    sys.exit(0)\n")
         if case == "repeated":
             script += ("with open(os.path.join(repo, 'remote-advance.txt'), 'a') as f:\n"
                        "    f.write('advance\\n')\n"

@@ -39,7 +39,9 @@ repo it commits to. In this order:
            a generated message; the tree committed is the one checked (commit-tree, then
            update-ref compare-and-swap: a HEAD that moved meanwhile is taken again from the top),
            so other staged and untracked files stay as they are; refused while a merge,
-           rebase, cherry-pick or revert is in progress; a generated message with a percentage or
+           rebase, cherry-pick or revert is in progress; with push_bench on the pre-push hook is asked
+           first, and a commit it would stop is not made: that sitting is held (REVIEW.md, exit 1) and
+           the later ones go out; a generated message with a percentage or
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
            held, one ledger line, exit 1, no REVIEW.md (the generator is at fault, not the dirs)
   push     push the bench when the switch is on. When origin/main advances, replay a linear chain
@@ -320,14 +322,48 @@ def make_index_commit(top, index, head, msg_file):
     return new.strip(), None
 
 
-def commit_index(top, index, head, branch, msg_file, reset_paths):
+def reason_lines(out):
+    """The lines of what a hook or a refused push said that give the reason: from the first that says it stops on, else the
+    last ones, without git's own closing lines."""
+    lines = [ln for ln in out.splitlines() if ln.strip() and not ln.startswith(("hint:", "error: failed to push"))]
+    at = next((i for i, ln in enumerate(lines) if re.search(r"\bstop", ln, re.I)), max(len(lines) - 4, 0))
+    return short("\n".join(lines[at:at + 4]), 400)
+
+
+def push_stopped(top, head, new):
+    """What the pre-push hook says against `new`, or None. It is asked before the branch moves, with the line git gives it at
+    the push: a commit it stops lies under every later push from this checkout, the other devices' too. None as well when it
+    stops `head` already (an older commit's doing), when it gives no answer in time, and with a git that runs no hook by
+    itself (exit 129): the push decides then, as before."""
+    base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") or "0" * 40
+    url = git(top, "remote", "get-url", "--push", "origin")[1].strip()
+
+    def said(sha):
+        with tempfile.NamedTemporaryFile("w", suffix=".refs") as refs:
+            refs.write(f"{sha} {sha} refs/heads/{PUSH_BRANCH} {base}\n")
+            refs.flush()
+            rc, out = git(top, "hook", "run", "--ignore-missing", f"--to-stdin={refs.name}", "pre-push", "--", "origin", url,
+                          timeout=600)
+        return None if rc in (0, 127, 129) else reason_lines(out) or f"exit {rc}"
+    why = said(new)
+    if not why or said(head):
+        return None
+    log(f"the pre-push check stops {new[:8]}: {why}")
+    return why
+
+
+def commit_index(top, index, head, branch, msg_file, reset_paths, pushes=False):
     """Commit the tree of `index` on top of `head` and move `branch` there only if it is still at
     `head` (update-ref compare-and-swap) -> (new sha, None) or (None, why). The checkout's own
     index then takes the new HEAD's entries for `reset_paths` (git reset -- <paths>): every
-    other staged entry, every untracked file and the working tree are left as they are."""
+    other staged entry, every untracked file and the working tree are left as they are. `pushes`: the commit is to be
+    pushed next, so one that the push would stop is not made (push_stopped)."""
     new, why = make_index_commit(top, index, head, msg_file)
     if not new:
         return None, why
+    stopped = push_stopped(top, head, new) if pushes else None
+    if stopped:
+        return None, f"the pre-push check stops it: {stopped}"
     subject = open(msg_file).read().split("\n", 1)[0]
     rc, out = git(top, "update-ref", "-m", "commit: " + subject[:200], f"refs/heads/{branch}", new, head)
     if rc != 0:
@@ -1295,7 +1331,7 @@ def push(repo, sha, mine, on, what, before_push=None):
         if why:
             return f"page history push held: {why}"
     rc, out = git(repo, "push", "-q", "origin", f"{sha}:refs/heads/{PUSH_BRANCH}", timeout=600)
-    return f"pushed {what} {span}" if rc == 0 else f"push failed: {short(out, 160)}"
+    return f"pushed {what} {span}" if rc == 0 else f"push failed: {reason_lines(out)}"
 
 
 # ---------------------------------------------------------------- push recovery
@@ -2459,7 +2495,7 @@ def post(top, dirs, sw, args, row, tmp):
             msg_file = os.path.join(work, "message.txt")
             with open(msg_file, "w") as fh:
                 fh.write(msg)
-            sha, why = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL])
+            sha, why = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL], sw["push_bench"])
             if sha:
                 set_aside = None    # copy_summary below writes the committed summary in its place
                 break

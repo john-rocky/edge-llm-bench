@@ -53,7 +53,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     -> results/summary into the temp index
   commit_message()  one line, generated; REFUSED_WORDS checked, then STANDING_WORDS ('%', vs,
                     faster, slower, than, beats, leads, outperforms) -- one found --> held, exit 1
-  commit_index()    pre-commit + commit-msg hooks, commit-tree, update-ref compare-and-swap
+  commit_index()    pre-commit + commit-msg hooks, commit-tree, with push_bench on the pre-push hook over that
+                    commit (it stops it --> held, exit 1: REVIEW.md in each dir, the branch stays, and the
+                    next sitting's commit goes out), update-ref compare-and-swap
                     (HEAD moved meanwhile -> build again on the new HEAD, three tries);
                     the checkout's index takes the new HEAD's entries for those paths only
   push_bench()      push the bench; on divergence replay the local results commits onto origin/main
