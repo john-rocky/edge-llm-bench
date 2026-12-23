@@ -8,7 +8,8 @@ Whether a version changed a number is said by the bench's own two rules:
   one version      against its own earlier runs: only a fall, and only from its second run on (_same_version)
 A speed of the first answer after the program starts (render_leaderboard.first_full_pass) is compared with another first answer only,
 side by side, and it takes two nights; where both versions gave later answers too, those are compared. Between two days it calls
-nothing. On a phone's CPU no rule calls a change of a speed from a slowed start (render_leaderboard.slowed_start).
+nothing. On a phone's CPU no rule calls a change of a speed from a slowed start (render_leaderboard.slowed_start), and nowhere one
+between two points of which one had other programs beside it and the other had not (standings.loads_apart).
 
 A step is one such comparison: the newest version of a line against an older one, for one metric.
 """
@@ -27,7 +28,7 @@ from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
 from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
-from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, why_empty
+from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, loads_apart, mark_newest, order, order_of, why_empty
 from words import limit_of, number, shorter, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
@@ -585,8 +586,10 @@ def _answers(old, new, metric):
 
 
 def _start(line, old, new, metric, beside=False):
-    """What the starts of two points say against calling a change of a speed, or ''. beside: they are of one session."""
-    return shorter(slowed_start(line["platform"], line["arm"], old["a"], new["a"], one_job=beside)) if metric in SPEEDS else ""
+    """What the starts of two points, or what ran beside them, say against calling a change of a speed, or ''. beside: they are of one session."""
+    if metric not in SPEEDS:
+        return ""
+    return shorter(slowed_start(line["platform"], line["arm"], old["a"], new["a"], one_job=beside)) or loads_apart(old, new)
 
 
 def _not_judged(line, old, new, metric):

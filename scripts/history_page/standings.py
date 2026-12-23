@@ -537,6 +537,27 @@ def run_kind_words(rows, metric, regime):
             "only later runs gave a number, and the page reads it from the first run after a start here")
 
 
+def load_beside(point):
+    """How many cores other programs kept busy beside a number's launches, from as many on as take an order from it in every table
+    (render_leaderboard.held_back), else None."""
+    cores = point["a"].get("beside_cores")
+    return cores if cores is not None and cores >= _load_line(point) else None
+
+
+def _load_line(point):
+    return judge.BESIDE_CPU if judge.place(point["platform"], point["arm"]) == "CPU" else judge.BESIDE_OTHER
+
+
+def loads_apart(old, new):
+    """Why other programs, and no version, may have moved a number between two points, or ''. A load beside both, as a service that
+    always runs, moves neither against the other; one that is not on record says nothing."""
+    cores = [p["a"].get("beside_cores") for p in (old, new)]
+    if None in cores or abs(cores[0] - cores[1]) < _load_line(new):
+        return ""
+    more = max(cores)
+    return f"other programs kept {more:.1f} processor cores busy beside the {'older' if more == cores[0] else 'newer'} number"
+
+
 def cap_text(point):
     """The mark of a number that includes runs under a lowered CPU clock, in words, or ''."""
     count, drop, static = point["capped"]

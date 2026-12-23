@@ -580,6 +580,33 @@ class HistoryPage(unittest.TestCase):
         self.assertIn(" 29 October 2026: nothing new (2 comparisons with earlier runs of the same version). Still slower: LiteRT-LM v0.21.0 prompt "
                       "speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 400 on 8 Oct, 200 tokens per second now, 50 % slower with the same version in 3 runs in a row.", text)
 
+    def test_a_week_beside_other_programs_is_not_called_slower_than_a_quiet_one(self):
+        """Nor the other way round: of the two weeks only one had the load."""
+        for before, now, side in ((0, 3.0, "newer"), (3.0, 0, "older")):
+            with self.subTest(before=before, now=now):
+                self.setUp()
+                self.week = 0
+                for prompt, cores in ((400, before), (400, before), (200, now), (200, now)):
+                    text, changes = self.again(prompt, busyCoresBeforeLaunch=cores)
+                self.assertEqual((changes["cells"], changes["tell"]), ([], False), text)
+                self.assertNotRegex(text, "Slower:|Faster:|better|worse")
+                (one,) = [c for c in changes["open"] if c["runtime"] == "LiteRT-LM"]
+                self.assertIn(f"other programs kept 3.0 processor cores busy beside the {side} number", self.page())
+                self.assertEqual("Other programs kept up to 3.0 processor cores busy beside 1 of 2 rows of this run." in text, bool(now), text)
+
+    def test_a_load_that_always_runs_keeps_no_change_back(self):
+        """Both weeks had it, so it moves neither against the other: the fall is called, and the load is named with it."""
+        for prompt, cores in ((400, 3.0), (400, 2.6), (200, 2.8), (200, 2.7)):
+            text, changes = self.again(prompt, busyCoresBeforeLaunch=cores)
+        self.assertEqual([c["direction"] for c in changes["cells"]], ["slower"], text)
+        self.assertRegex(text, r"50 % slower with the same version in 2 runs in a row \(other programs kept up to [23]\.\d processor cores busy meanwhile\)\.")
+        page = self.page()
+        self.assertEqual(page.count("<small>beside other programs: 2.7 cores busy</small>"), 4)     # both speeds, the wide table, the narrow one
+        self.assertIn("Other programs kept up to 2.7 processor cores busy beside these runs.", page)
+        self.week = 10
+        self.again(200)
+        self.assertNotIn("beside other programs", self.page())       # a load that is not on record is none
+
     def test_a_speed_that_comes_back_is_no_fall_of_the_version(self):
         """Whoever heard of the fall hears that it is over, once."""
         self.again(400, 200)

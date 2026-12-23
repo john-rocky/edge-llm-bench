@@ -37,7 +37,7 @@ def text(data, link=""):
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
     changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(unlike_line(data), archives), versions(data), _joined(not_run(data), failed_line(data, False))]
+    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(unlike_line(data), archives), versions(data), _joined(load_line(data), not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
@@ -67,7 +67,8 @@ def quiet_line(data):
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
-    return _joined(line, back_line(data), open_line(data), few_line(data), first_line(data), still_line(data), unlike_line(data), not_run(data), failed_line(data, False))
+    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), still_line(data), unlike_line(data), not_run(data),
+                   failed_line(data, False))
 
 
 # ---------------------------------------------------------------- the lines
@@ -422,6 +423,19 @@ def _library(c):
     return f" {sentence(said)}" if said else ""
 
 
+def load_words(*points):
+    """' (other programs kept up to 1.5 processor cores busy meanwhile)' where they did beside one of these numbers, else ''."""
+    cores = max(filter(None, map(S.load_beside, points)), default=None)
+    return f" (other programs kept up to {cores:.1f} processor cores busy meanwhile)" if cores else ""
+
+
+def load_line(data):
+    """How many rows of the last run were measured beside other programs, and up to how many cores those used."""
+    fresh = [p for p in (measured(data, line) for line in data["lines"]) if p]
+    loads = list(filter(None, map(S.load_beside, fresh)))
+    return f"Other programs kept up to {max(loads):.1f} processor cores busy beside {len(loads)} of {plural(len(fresh), 'row')} of this run." if loads else ""
+
+
 def change_sentence(data, c, then_=""):
     """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other.
     then_: what else is said of the number; it stands before the sentence on the library, whose "it" would be the library."""
@@ -436,7 +450,7 @@ def change_sentence(data, c, then_=""):
     if c["same"] and c["verdict"] in CALLED:
         what = change_words(metric, c["prev_value"], c["value"])
         return (f"{c['runtime']}{'' if own else ' ' + new} {name.lower()} {where}: {before} on {day(c['prev']['captured'], short=True)}, {now} {unit} "
-                f"now, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row.{then_}")
+                f"now, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row{load_words(c['prev'], c['point'])}.{then_}")
     if not sure:
         then, today = ("" if c["beside"] and not c["past"] else f" ({day(p['captured'], short=True)}{few_runs(n)})"
                        for p, n in zip((c["prev"], c["point"]), c["runs"]))
@@ -447,7 +461,7 @@ def change_sentence(data, c, then_=""):
     if c.get("file"):       # "with file 0f9e8d7c is 37 % slower in decode than with file a1b2c3d4 for Qwen 3 0.6B on ..."
         old, new, where = f"with {old}", f"with {new}", where.replace("with ", "for ", 1)
     how = f"on {c['times']} nights" if c["past"] and c["times"] > 1 else "on one night" if c["past"] else how_measured(c)
-    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}.{then_}{_library(c)}"
+    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}{load_words(c['prev'], c['point'])}.{then_}{_library(c)}"
 
 
 def _largest(data, items):
@@ -468,7 +482,8 @@ def number_words(data, c):
     values = (f" read {now} {unit}, the run before ({day(c['prev']['captured'], short=True)}) {old}" if c["same"] else
               f": {old} with {version_name(c['prev_engine'])}, {now} {unit} with {new}")
     who = f"{c['runtime']} {new}" if c["same"] and not c["line"]["own"] else c["runtime"]
-    return f"{who} {name.lower()} with {(shown_model(row['model']) + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
+    return (f"{who} {name.lower()} with {(shown_model(row['model']) + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
+            + load_words(c["prev"], c["point"]))
 
 
 def first_line(data, short=False):

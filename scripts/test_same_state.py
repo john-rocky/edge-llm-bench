@@ -900,7 +900,8 @@ class SameState(unittest.TestCase):
         rows = [row("mac", "mlx-swift", NATIVE, False, 20, n, beside_cores=cores, first_ever=first) for n, (cores, first) in enumerate((("1.9", "True"), ("0.21", ""), ("0.3", "")))]
         self.assertEqual(board.arm_row(rows)["beside_cores"], 0.3)
         # each platform's own fields
-        for conditions, want in (({"busyOthers": ["du:52%", "mds_stores:103%"]}, 1.55), ({"busyOthers": []}, 0), ({"busyCoresBeforeLaunch": 0.6251}, 0.625), ({}, None),
+        for conditions, want in (({"busyOthers": ["du:52%", "mds_stores:103%"]}, 1.55), ({"busyOthers": []}, 0), ({"busyCoresBeforeLaunch": 0.6251}, 0.625),
+                                 ({"busyOthers": ["du:52%"], "busyCoresBeforeLaunch": 2.9}, 2.9), ({}, None),
                                  ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 3.1, "processorTimePercent": 9}, "hostAfter": {"cpuBusyPercent": 2}}, 0.496),
                                  # the older job read another counter, which stands far above the programs' own time
                                  ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 26}, "hostAfter": {"cpuBusyPercent": 20}}, None)):

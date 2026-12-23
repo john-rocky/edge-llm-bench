@@ -585,6 +585,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
     small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small += [load_note(point)] if metric in S.SPEEDS else []
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
@@ -613,6 +614,12 @@ def library_line(rows):
 
 def rank_word(rank):
     return f'<span class="sr"> {"fastest" if rank == "best" else "slowest"} of the numbers that can be ranked</span>' if rank else ""
+
+
+def load_note(point):
+    """What stands under a speed that was measured beside other programs."""
+    cores = S.load_beside(point)
+    return f"beside other programs: {cores:.1f} cores busy" if cores else ""
 
 
 def cap_mark(point):
@@ -963,6 +970,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
             small.append(esc(day(point["captured"], short=True)))
         if cap_mark(point):
             small.append(cap_mark(point).strip())
+        small += filter(None, [esc(load_note(point))])
         small += filter(None, [esc(point["reply_note"])])
         small += [esc(text) for text in (*own_bits(row, line), library(line)) if text]
         small += filter(None, [share_of_bandwidth(point, notes)])
@@ -1306,6 +1314,8 @@ def run_block(data, rt, line, older=False):
             facts.append(esc(pass_words(text, [speed for speed in ("prefill", "decode") if all(speed in means for means in of_it)])))
     if S.cap_text(p):
         facts.append(esc(S.cap_text(p)))
+    if cores := S.load_beside(p):
+        facts.append(f"Other programs kept up to {cores:.1f} processor cores busy beside these runs.")
     if p["status"] != "measured":
         facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
     out.append(f"<p>{' '.join(facts)}</p>")
