@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import coreai_bytecode
 import model_bits as mb
 import model_files as mf
 
@@ -35,7 +36,8 @@ def section(tag, data):
 
 class Fixture:
     """One fused-QKV layer, 256-wide hidden state and a shared vocabulary table. `change` alters one thing in it."""
-    def __init__(self, embedding=8, width=4, group=32, change=""):
+    def __init__(self, embedding=8, width=4, group=32, change="", cache=16):
+        self.cache = cache  # tokens the caches hold, None = open
         self.strings = ["aicode"]
         self.names, self.attrs, self.types, self.properties, self.resources = [], [b"\x5d"], [], [], []
         self.perm = self.inline(struct.pack("<II", 1, 0), False)
@@ -59,7 +61,7 @@ class Fixture:
 
     def typ(self, shape, dtype):
         scalar = self.intern(self.types, var(dtype))
-        return self.intern(self.types, vector([2, len(shape), *(2 * d for d in shape), scalar]))
+        return self.intern(self.types, vector([2, len(shape), *(2 ** 64 - 1 if d is None else 2 * d for d in shape), scalar]))
 
     def attr(self, data):
         return self.intern(self.attrs, data)
@@ -89,7 +91,7 @@ class Fixture:
 
     def graph(self, main):
         token, activation = self.typ((1, 1), 18), self.typ((1, 1, 256), 7)
-        handle = self.intern(self.types, vector([31, self.typ((1, 1, 1, 16, 128), 7)]))
+        handle = self.intern(self.types, vector([31, self.typ((1, 1, 1, self.cache, 128), 7)]))
         args = [token, token, handle, handle]
         ops, values = [], len(args)
 
@@ -195,6 +197,14 @@ class ClosedCount(unittest.TestCase):
                     "body": (6 * 256 * 256, str(width), width + 16 / group), "embedding": (256 * 256, str(embedding), embedding + 16 / group)})
                 self.assertTrue(r["tied_head"])
                 self.assertEqual(mf.set_of(r), s)
+
+    def test_the_shape_of_the_caches(self):
+        """An open dimension is INT64_MIN in the file. Two caches in each graph; token and position are no state."""
+        for cache, size in ((16, 16), (None, -2 ** 63)):
+            (self.asset / "main.mlirb").write_bytes(Fixture(cache=cache).bytes())
+            graphs, _ = coreai_bytecode.read(self.asset / "main.mlirb")
+            self.assertEqual({g.name: g.states for g in graphs}, dict.fromkeys(("main", "prefill"), [(1, 1, 1, size, 128)] * 2))
+            self.assertEqual(mf.set_of(mb.read_coreai(self.root, TINY)), "w4h8")
 
     def test_changed_graphs_are_refused(self):
         for change, reason in {

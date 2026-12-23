@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import answer_check
+import coreai_bytecode
 import executorch_mac
 import model_bits
 import model_files
@@ -88,16 +89,27 @@ def select(model, known, target_set, local, others, limit):
     return kept, not_here
 
 
+def caches(bundle):
+    """The shapes of what a Core AI bundle keeps between two steps, an open dimension below 0."""
+    asset = bundle / json.loads((bundle / "metadata.json").read_text())["assets"]["main"]
+    return next(g.states for g in coreai_bytecode.read(asset / "main.mlirb")[0] if g.name == "main")
+
+
 def other_context(bundle):
-    """Why the speeds of a Core AI bundle would stand beside those of another context length, or None. The length is chosen
-    at the export, and the engine takes it whatever the command asks for (CoreAIRuntime.swift). An ExecuTorch file has the
-    same check where its recipe is read (model_files.recipe_options)."""
+    """Why a Core AI bundle does not fit the context length that every runtime gets here, or None. The export sets the
+    longest context (max_context_length). The GPU engine takes only a bundle whose caches can grow (CoreAIPipelinedEngine.swift
+    wants two with an open dimension), and an export made with 2,048 gets caches of a fixed size (TraceSpec.caches_are_static).
+    Caches that grow double from 256 until the text fits, so a longer limit gives this task the same 2,048. The shape decides,
+    not the length. An ExecuTorch file has its check where its recipe is read (model_files.recipe_options)."""
     length = (json.loads((bundle / "metadata.json").read_text()).get("language") or {}).get("max_context_length")
-    if length == int(CONTEXT):
-        return None
-    return ((f"it was exported for a context of {length:,} tokens" if isinstance(length, int) else
-             "it does not say for which context length it was exported")
-            + f", and this comparison gives every runtime {int(CONTEXT):,}")
+    if not isinstance(length, int) or length < int(CONTEXT):
+        return ((f"it was exported for a context of {length:,} tokens" if isinstance(length, int) else
+                 "it does not say for which context length it was exported")
+                + f", and this comparison gives every runtime {int(CONTEXT):,}")
+    if sum(min(shape) < 0 for shape in caches(bundle)) < 2:
+        return ("its caches have a fixed size, and Core AI's engine for the GPU loads only a model whose caches can grow: "
+                "export it again with --max-context-length 4096")
+    return None
 
 
 def cannot_run(file, model, limit):

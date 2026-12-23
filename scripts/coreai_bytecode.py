@@ -78,7 +78,9 @@ class Block:
 # UInt64, UInt32.
 DTYPES = {6: 32, 7: 16, 18: 32, 20: 8, 21: 4, 23: 64, 24: 32}
 Constant = namedtuple("Constant", "key shape dtype bytes")
-Graph = namedtuple("Graph", "name ops constants nested")  # constants: {value: Constant}; nested: those of the ops' own bodies
+HANDLE = 31  # AICode type ID of a handle: a tensor that stays between two calls of a graph, such as a cache
+# constants: {value: Constant}; nested: those of the ops' own bodies; states: the shapes of the graph's handles, an open dimension below 0
+Graph = namedtuple("Graph", "name ops constants nested states")
 
 
 class Bytecode:
@@ -237,7 +239,8 @@ class Bytecode:
             body = bodies.pop()
             nested += self.constants(body).values()
             bodies += [b for o in body.ops for b in o.regions]
-        return Graph(self.strings[r.integer()], block.ops, self.constants(block), nested)
+        handles = [h for t in block.args if (h := Cursor(self.types[t])).integer() == HANDLE]
+        return Graph(self.strings[r.integer()], block.ops, self.constants(block), nested, [self.tensor(h.integer())[0] for h in handles])
 
     def constants(self, block):
         return {o.results[0]: self.constant(o, block.types) for o in block.ops if o.name == "primitive.constant_v1"}

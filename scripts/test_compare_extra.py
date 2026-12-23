@@ -35,6 +35,9 @@ ET_ID = f"own-export/{STEM}"
 CORE_ID = "core-ai/qwen3-toy-gpu"
 CHECKPOINT = "d" * 40
 WHOLE_BITS = {"backend": "XnnpackBackend"}
+GROWING, FIXED = ([(28, 1, 8, tokens, 128)] * 2 for tokens in (-2 ** 63, 2048))  # a Core AI file's caches
+FIXED_WORDS = ("its caches have a fixed size, and Core AI's engine for the GPU loads only a model whose caches can grow: "
+               "export it again with --max-context-length 4096")
 
 
 def sha(data):
@@ -74,7 +77,7 @@ class ExtraCompareTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         self.runners = runners
-        for name, value in (("has_transformers", lambda: True), ("write_prompt", write_prompt)):
+        for name, value in (("has_transformers", lambda: True), ("write_prompt", write_prompt), ("caches", lambda _: GROWING)):
             patched = patch.object(compare_extra, name, value)
             patched.start()
             self.addCleanup(patched.stop)
@@ -108,7 +111,7 @@ class ExtraCompareTest(unittest.TestCase):
         return {"metadata.json": self.metadata(), "m.aimodel/main.mlirb": b"weights",
                 "m.aimodel/main.hash": bytes.fromhex(sha(b"weights")), "tokenizer/tokenizer.json": b"{}"}
 
-    def metadata(self, context=2048, **more):
+    def metadata(self, context=4096, **more):
         return json.dumps({"assets": {"main": "m.aimodel"}, "language": {"max_context_length": context}, **more}).encode()
 
     def listed(self, *runtimes, target_set="w8", place=True):
@@ -322,20 +325,28 @@ class ExtraCompareTest(unittest.TestCase):
 
     def test_an_own_file_for_another_context_length_is_refused(self):
         pte, bundle = self.own_files()
-        for context, words in ((4096, "it was exported for a context of 4,096 tokens"),
+        for context, words in ((1024, "it was exported for a context of 1,024 tokens"),
                                (None, "it does not say for which context length it was exported")):
             (bundle / "metadata.json").write_bytes(self.metadata(context))
             rc, _, error = self.cli("test/Qwen3-toy", "--dry-run", "--file", f"core-ai={bundle}")
             self.assertEqual((rc, error), (2, f"compare: {bundle}: {words}, and this comparison gives every runtime 2,048\n"))
+        # a run of 2026-12-23 measured the other files for 15 minutes before the engine refused such a one
+        for context, caches, words in ((2048, FIXED, FIXED_WORDS), (2048, GROWING, None), (4096, GROWING[:1] + FIXED[:1], FIXED_WORDS), (4096, [], FIXED_WORDS)):
+            (bundle / "metadata.json").write_bytes(self.metadata(context))
+            with self.subTest(context=context, caches=caches), patch.object(compare_extra, "caches", lambda _: caches):
+                rc, _, error = self.cli("test/Qwen3-toy", "--dry-run", "--file", f"core-ai={bundle}")
+                self.assertEqual((rc, error), (2, f"compare: {bundle}: {words}\n") if words else (0, ""))
         (self.work / f"{STEM}.recipe.json").write_text(json.dumps(
             {**self.recipe(), "resolved_config_yaml": "export:\n  max_context_length: 4096\n"}))
         rc, _, error = self.cli("test/Qwen3-toy", "--dry-run", "--file", f"executorch={pte}")
         self.assertEqual((rc, error), (2, "compare: the tracked rows need an ExecuTorch export with context 2048\n"))
 
-    def test_a_listed_file_for_another_context_length_is_left_out_once_it_is_here(self):
-        why = "it was exported for a context of 4,096 tokens, and this comparison gives every runtime 2,048"
-        with patch.object(self, "metadata", return_value=self.metadata(4096)):
-            _, files = self.listed("executorch", "core-ai", place=False)["core-ai"]
+    def test_a_listed_file_with_caches_of_a_fixed_size_is_left_out_once_it_is_here(self):
+        why = FIXED_WORDS
+        patched = patch.object(compare_extra, "caches", lambda _: FIXED)
+        patched.start()
+        self.addCleanup(patched.stop)
+        _, files = self.listed("executorch", "core-ai", place=False)["core-ai"]
         core_ai, pte = self.listed_file("core-ai"), self.listed_file("executorch")
         everything = {(core_ai["repo"], core_ai["revision"]): files, (pte["repo"], pte["revision"]): self.executorch_files(),
                       ("test/toy", CHECKPOINT): {"tokenizer.json": self.tokenizer, "tokenizer_config.json": b"{}"}}

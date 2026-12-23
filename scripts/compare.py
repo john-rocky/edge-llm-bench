@@ -1002,8 +1002,8 @@ def unsupported_mlx(files, args):
 
 
 def other_contexts(files):
-    """The listed Core AI files that are here and were exported for another context length than the command gives every
-    runtime, as unsupported_mlx names its own. (compare_extra.select has refused such a --file.)"""
+    """The listed Core AI files that are here and do not fit the context length that the command gives every runtime, as
+    unsupported_mlx names its own. (compare_extra.select has refused such a --file.)"""
     dropped = []
     for file in files:
         if file["runtime"] == "core-ai" and "local" not in file and (source := published_source(file)):

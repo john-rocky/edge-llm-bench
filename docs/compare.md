@@ -108,9 +108,11 @@ ExecuTorch and Core AI need more than their file:
 - macOS keeps the compiled copy, which is about as large as the model, in
   `~/Library/Caches/coreai-cache/<macOS build>/yardstick/`. The run removes the copy it made. A copy that was there before
   stays, and then the first load is short.
-- Both files must be exported for a context of 2,048 tokens, the length every runtime gets here. The length is chosen at the
-  export (`max_context_length`), and the engine takes it whatever the command asks for. A `--file` for another length is
-  refused, and a Core AI file of the model list is left out.
+- Every runtime gets a context of 2,048 tokens here, and both files bring theirs from the export (`max_context_length`).
+  An ExecuTorch file must be exported for exactly 2,048. For Core AI, export with `--max-context-length 4096`. An export made
+  with 2,048 gets caches of a fixed size from Apple's exporter, and the engine for the GPU does not load such a file. Caches
+  that can grow take 2,048 tokens for this text whatever the limit is. The command reads this from the file before it
+  measures: it refuses a `--file` that does not fit, and leaves out a Core AI file of the model list.
 
 On a Mac, ExecuTorch runs on the CPU unless its file was exported for the GPU (the MLX delegate). The other runtimes run on
 the GPU. The command says so on the screen and in the report: a CPU speed beside GPU speeds does not show which engine is
