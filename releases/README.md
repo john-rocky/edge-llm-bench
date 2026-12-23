@@ -67,7 +67,8 @@ Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
 `move.patch` files, the release `index.json`, pin-bump log and report, and check
 logs as applicable. Applying either part requires a person's word in `WORD.json`.
 Commits that touch only `results/` may come between the request and its patch; after
-any other commit `apply` refuses and the request is prepared again.
+any other commit `apply` refuses and the request is prepared again. It also refuses,
+with exit code `3`, a part that turns a check red or whose checks did not all finish.
 Review and commit the staged beside change before applying the move at rollout.
 The two go on in this order, or the move alone: it then brings the beside
 change with it, and the files end the same.

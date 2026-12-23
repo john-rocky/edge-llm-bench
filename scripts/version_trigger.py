@@ -2,7 +2,7 @@
 """Prepare release review requests and apply their approved patches."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime
 import hashlib
 from http.client import HTTPException
@@ -53,8 +53,13 @@ LOCAL_GIT_VARIABLES = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CO
                        "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE",
                        "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
                        "GIT_SHALLOW_FILE", "GIT_COMMON_DIR")
+RED = 3     # apply's exit code when the checks do not carry the part
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError,
           subprocess.SubprocessError)
+
+
+class Red(Exception):
+    """The checks do not carry the part that was asked for."""
 
 
 def git(root, *args):
@@ -598,7 +603,7 @@ def run_checks(root, workflow, timeout, log=None, temp_parent=None, fresh_from=N
     steps = list(workflow_steps(workflow))
     start = revision(root, "HEAD") if fresh_from else None
     passed = failed = 0
-    lines, failed_steps = [], []
+    lines, failed_steps, unfinished = [], [], []
     with tempfile.TemporaryDirectory(prefix="version-trigger-checks-", dir=temp_parent) as temp:
         temp = Path(temp).resolve()
         bin_dir = temp / "bin"
@@ -643,6 +648,8 @@ def run_checks(root, workflow, timeout, log=None, temp_parent=None, fresh_from=N
             lines.append(f"{status} {title}")
             if status != "PASS":
                 failed_steps.append(title)
+                if status == "FAIL(timeout)":
+                    unfinished.append(title)
                 # The step's own output is indented, so none of its lines reads as a step result.
                 lines.extend("    " + line[:400] for line in output.decode(errors="replace").splitlines()[-12:])
     total = passed + failed
@@ -652,7 +659,7 @@ def run_checks(root, workflow, timeout, log=None, temp_parent=None, fresh_from=N
     if log:
         log.write_text(report, encoding="utf-8")
     return dict(passed=passed, failed=failed, total=total, log=log.name if log else None,
-                failed_steps=failed_steps)
+                failed_steps=failed_steps, **({"unfinished": unfinished} if unfinished else {}))
 
 
 def check_tree(scratch, ref, directory, folder, part):
@@ -866,6 +873,21 @@ def verify_patches(folder, request):
     return patches
 
 
+def red_checks(request, part):
+    """What in the checks speaks against applying PART: each check that fails with it and passed without it, each that did not
+    finish, and checks that are missing. A check that fails on main too is main's own trouble, and stands in SUMMARY.md."""
+    before, checks = request["checks"].get("base"), request["checks"].get(part)
+    if checks == "skipped":
+        return []       # a request made with --no-checks: apply says so
+    if not isinstance(before, dict) or not isinstance(checks, dict) or not checks["total"]:
+        return [f"no check of the {part} part ran"]
+    said = [f"fails only with it: {step}" for step in (Counter(checks["failed_steps"]) - Counter(before["failed_steps"])).elements()]
+    said += [f"did not finish: {step}" for step in checks.get("unfinished", [])]
+    if checks["total"] < before["total"]:
+        said.append(f"{before['total'] - checks['total']} of {before['total']} checks did not run")
+    return said
+
+
 def approve(args):
     folder = Path(args.folder).resolve()
     request_bytes = (folder / "REQUEST.json").read_bytes()
@@ -880,6 +902,9 @@ def approve(args):
         json.dump(word, stream, indent=2)
         stream.write("\n")
     print(f"{args.by} approved {request['runtime']} {request['version']}: {', '.join(patches) or 'no patches'}")
+    for part in ("beside", "move"):
+        for said in red_checks(request, part) if request[part]["patch"] else []:
+            print(f"apply will refuse the {part} part, a check {said}")
 
 
 def patched_tree(root, base, patches, directory):
@@ -915,6 +940,12 @@ def apply(args):
     require(word["patches"] == patches, "patch SHA-256 differs from the approval")
     part = args.part
     require(request[part]["patch"], f"no {part} patch in this request")
+    red = red_checks(request, part)
+    if red:
+        raise Red(f"the {part} part is not applied, its checks are red\n" + "\n".join(f"- {said}" for said in red)
+                  + f"\nsee {folder / f'checks-{part}.txt'}; prepare the request again once that is repaired")
+    if request["checks"].get(part) == "skipped":
+        print(f"no check ran on the {part} part: the request was made with --no-checks")
     root = checkout(args.checkout)
     base, names = request["base"], [request[part]["patch"]]
     require(subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", base, "HEAD"], capture_output=True).returncode == 0,
@@ -1028,6 +1059,9 @@ def main(argv=None):
         else:
             apply(args)
         return 0
+    except Red as error:
+        print(f"version-trigger: {error}", file=sys.stderr)
+        return RED
     except ERRORS as error:
         print(f"version-trigger: {error}", file=sys.stderr)
         return 2

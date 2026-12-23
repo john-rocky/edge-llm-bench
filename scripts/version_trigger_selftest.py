@@ -683,6 +683,36 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         commit(nightly, "results 4")
         assert "the pin is on v0.21.0 here" in apply(target=nightly) and git(nightly, "status", "--porcelain") == ""
         case("both parts go on after commits that touch results/ alone")
+
+        # the checks: a small workflow of this tree, one step of which turns red with the lines beside
+        step = "      - run: '! grep -q \"beside=v0.21.0\" matrices/android.cells'\n"
+        for name, workflow, said, code in (
+                ("red", "jobs:\n  one:\n    steps:\n      - run: exit 7\n" + step, "fails only with it: ! grep -q", 3),
+                ("twin", "jobs:\n  one:\n    steps:\n      - run: |\n          true\n          exit 7\n      - run: |\n          true\n"
+                 "          ! grep -q beside=v0.21.0 matrices/android.cells\n", "fails only with it: true", 3),
+                ("known", "jobs:\n  one:\n    steps:\n      - run: exit 7\n      - run: true\n", "", 0)):
+            made = temp / f"checks-{name}"
+            git(temp, "clone", "-q", str(root), str(made))
+            put(made, ".github/workflows/data-pipeline.yml", workflow)
+            commit(made, "Another workflow")
+            prepare(output=temp / f"requests-{name}", target=made, checks=True)
+            asked = temp / f"requests-{name}/litert-lm-v0.21.0"
+            approved = trigger("approve", asked, "--by", "Somebody")
+            assert ("apply will refuse the beside part, a check fails only with it" in approved) == bool(code), approved
+            result = trigger("apply", asked, "--checkout", made, "--part", "beside", expected=code)
+            assert said in result and ("its checks are red" in result) == bool(code), result
+            assert bool(git(made, "status", "--porcelain")) == (not code)
+        case("a check that turns red with the change stops apply with an exit code of its own; one that is red on main does not")
+        whole = dict(passed=3, failed=0, total=3, failed_steps=[])
+        for checks, said in ((dict(whole, passed=2, failed=1, failed_steps=["slow"], unfinished=["slow"]), ["did not finish: slow"]),
+                             (dict(whole, passed=2, total=2), ["1 of 3 checks did not run"]), (None, ["no check of the beside part ran"]),
+                             (dict(whole, passed=0, total=0), ["no check of the beside part ran"]), (whole, []), ("skipped", [])):
+            before = dict(whole, passed=2, failed=1, failed_steps=["slow"]) if checks and "unfinished" in checks else whole
+            assert version_trigger.red_checks({"checks": {"base": before, "beside": checks}}, "beside") == said, checks
+        workflow = put(temp, "slow.yml", "jobs:\n  one:\n    steps:\n      - run: sleep 30\n      - run: true\n")
+        slow = version_trigger.run_checks(root, workflow, 1)
+        assert (slow["failed"], slow["unfinished"]) == (1, ["sleep 30"])
+        case("a check that did not finish, or that did not run, stops it too")
         put(apply_root, "matrices/page.cells", "# dirty\n")
         apply(expected=2)
         git(apply_root, "restore", "matrices/page.cells")
