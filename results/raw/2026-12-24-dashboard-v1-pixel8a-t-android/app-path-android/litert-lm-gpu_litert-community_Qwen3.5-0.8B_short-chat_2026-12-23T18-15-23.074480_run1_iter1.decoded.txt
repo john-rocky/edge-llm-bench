@@ -1,0 +1,7 @@
+In simple terms, **on-device AI** is the practice of training and running machine learning models **inside your own computer**, rather than sending them data to a central cloud server.
+
+Here is a breakdown of why this is happening and what it means:
+
+### 1. The Core Difference
+*   **Cloud AI (Traditional):** The model is trained on massive data from a distant cloud, then "bottled up" (stored) as a massive file. You can't run the model yourself without uploading that big file to the cloud, which is expensive and slow.
+*   **On-Device AI:** The model

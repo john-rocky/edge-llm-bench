@@ -1,0 +1,96 @@
+CPUPOLICY policy0 1704000 0 1 2 3
+CPUPOLICY policy4 2367000 4 5 6 7
+CPUPOLICY policy8 2914000 8
+CPUMAX 1704000 2367000 2914000
+VmHWM:	   92744 kB
+VmRSS:	   92744 kB
+Cpus_allowed_list:	4-7
+VmHWM:	  737688 kB
+VmRSS:	  737688 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 1305024 kB
+VmRSS:	 1305024 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 1754088 kB
+VmRSS:	 1754088 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2189948 kB
+VmRSS:	 2189948 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2270252 kB
+VmRSS:	 2270252 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274884 kB
+VmRSS:	 2274884 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274944 kB
+VmRSS:	 2274944 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274944 kB
+VmRSS:	 2274944 kB
+Cpus_allowed_list:	4-7
+VmHWM:	 2274944 kB
+VmRSS:	 2274944 kB
+Cpus_allowed_list:	4-7
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+The user asks for a simple explanation of "on-device AI". This is a straightforward definition request, not a trick or complex scenario. I need to give a clear, plain-language answer. On-device AI refers to running AI models locally on hardware like phones, laptops, etc., instead of relying on cloud servers. Key points: it means the AI runs directly on your device (no internet needed for inference), making it faster and more private because data stays on your device. I'll keep it simple and avoid jargon.
+[End thinking]
+
+On-device AI is when an AI model runs right on your own hardware, like a phone
+
+[ Prompt: 46.9 t/s | Generation: 20.2 t/s ]
+
+
+Exiting...
+EXIT_CODE=0

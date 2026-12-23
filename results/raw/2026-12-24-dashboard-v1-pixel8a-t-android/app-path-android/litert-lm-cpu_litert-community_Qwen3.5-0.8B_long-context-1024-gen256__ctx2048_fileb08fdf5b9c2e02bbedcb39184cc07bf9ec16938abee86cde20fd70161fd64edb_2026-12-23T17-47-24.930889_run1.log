@@ -1,0 +1,466 @@
+CPUPOLICY policy0 1704000 0 1 2 3
+CPUPOLICY policy4 2367000 4 5 6 7
+CPUPOLICY policy8 2914000 8
+CPUMAX 1704000 2367000 2914000
+VmHWM:	  956140 kB
+VmRSS:	  956140 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1277860 kB
+VmRSS:	 1224428 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1277860 kB
+VmRSS:	 1231444 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1277860 kB
+VmRSS:	 1242852 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1277860 kB
+VmRSS:	 1270224 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1354532 kB
+VmRSS:	 1348528 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1382428 kB
+VmRSS:	 1382428 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1352672 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1353340 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1352688 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1360720 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1370540 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1352688 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1385124 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1381316 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1383148 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1398112 kB
+VmRSS:	 1388576 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400620 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400228 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400228 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1401268 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400228 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1401288 kB
+VmRSS:	 1400228 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1410928 kB
+VmRSS:	 1385288 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1430752 kB
+VmRSS:	 1396636 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1430752 kB
+VmRSS:	 1391496 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1401512 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400724 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1399052 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1389692 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1404748 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1385464 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1387828 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1385612 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1385024 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1394068 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1401084 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400304 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1431840 kB
+VmRSS:	 1400044 kB
+Cpus_allowed_list:	4-8
+Cpus_allowed_list:	4-8
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1774613249.012437   32638 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1774613249.012785   32638 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1774613249.012911   32638 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1774613249.012922   32638 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1774613249.012937   32638 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1774613249.017175   32638 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1774613249.017228   32638 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1774613249.017238   32638 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1774613249.017247   32638 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1774613249.019604   32641 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1774613249.019904   32641 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1774613249.019962   32641 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1774613249.044446   32638 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760d278100, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760d2777d0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=981, num_inputs=52, num_outputs=49, num_ops=509
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 1499 out of 1535 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 1499 out of 1535 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+VERBOSE: Replacing 1441 out of 1456 node(s) with delegate (YNNPackDelegate) node, yielding 16 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm_1797621273_486539264.xnnpack_cache'.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760d2accf0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760d298310, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000760d2a8530, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1774613250.297993   32638 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1774613250.298130   32638 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1774613250.298148   32638 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1774613250.298178   32638 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1774613250.308726   32638 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1774613250.311258   32638 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1774613259.177321   32638 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+1. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+2. **Automatic Data Encryption**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+3. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+4. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+5. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+6. **Automatic Encryption of Data
+I0000 00:00:1774613267.333428   32638 litert_lm_lib.cc:261] Captured model output: 1. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+2. **Automatic Data Encryption**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+3. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+4. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+5. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+6. **Automatic Encryption of Data
+
+I0000 00:00:1774613267.333670   32638 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.55 ms
+    - Init Executor: 250.65 ms
+    - Init LLM metadata: 0.04 ms
+    - Init Model assets: 3.99 ms
+    - Init Tokenizer: 1278.38 ms
+    - Init Total: 1295.65 ms
+--------------------------------------------------
+  Time to first token: 8.85 s
+  Init to first token: 10.16 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 8.815070887s duration.
+      Prefill Speed: 154.17 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.188469202s duration.
+      Decode Speed: 31.26 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1774613267.338048   32638 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1774613267.339517   32638 litert_lm_lib.cc:1612] Running single-turn conversation
+1. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+2. **Automatic Data Encryption**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+3. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+4. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+5. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+6. **Automatic Encryption of Data
+I0000 00:00:1774613283.151311   32638 litert_lm_lib.cc:261] Captured model output: 1. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+2. **Automatic Data Encryption**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+3. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+4. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+5. **Automatic Encryption of Data**:
+A cloud model could store your data on a server and encrypt it with a key, but a phone running an AI model on-device cannot store data on a cloud server, so it cannot encrypt data.
+
+6. **Automatic Encryption of Data
+
+I0000 00:00:1774613283.151559   32638 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.12 ms
+    - Init Executor: 250.65 ms
+    - Init LLM metadata: 0.04 ms
+    - Init Model assets: 3.99 ms
+    - Init Tokenizer: 1278.38 ms
+    - Init Total: 1295.65 ms
+--------------------------------------------------
+  Time to first token: 7.16 s
+  Init to first token: 25.52 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 7.126892378s duration.
+      Prefill Speed: 190.69 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.659092453s duration.
+      Decode Speed: 29.56 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1774613283.155924   32638 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.33 ms
+    - Init Executor: 250.65 ms
+    - Init LLM metadata: 0.04 ms
+    - Init Model assets: 3.99 ms
+    - Init Session: 0.04 ms
+    - Init Tokenizer: 1278.38 ms
+    - Init Total: 1295.65 ms
+--------------------------------------------------
+  Time to first token: 8.00 s
+  Init to first token: 17.84 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 172.43 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 30.41 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760d2777d0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760d278100, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760d2a8530, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760d298310, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000760d2accf0, name=LiteRT GPU
+EXIT_CODE=0
