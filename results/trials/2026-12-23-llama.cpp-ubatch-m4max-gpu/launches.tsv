@@ -1,0 +1,9 @@
+launch	started_jst	ubatch	model	prompt_tok_s	reply_tok_s	whole_s	load_average_1min	records	log
+1	23:10:16	512	Qwen3 1.7B	4051	223.4	1.399	25.39	logs/01-qwen3-1.7b-ub512-records.txt	logs/01-qwen3-1.7b-ub512.txt
+2	23:10:45	2048	Qwen3 1.7B	4073	230.2	1.364	26.89	logs/02-qwen3-1.7b-ub2048-records.txt	logs/02-qwen3-1.7b-ub2048.txt
+3	23:11:07	2048	Qwen3 1.7B	4112	213.2	1.450	22.95	logs/03-qwen3-1.7b-ub2048-records.txt	logs/03-qwen3-1.7b-ub2048.txt
+4	23:11:29	512	Qwen3 1.7B	4056	218.4	1.425	19.99	logs/04-qwen3-1.7b-ub512-records.txt	logs/04-qwen3-1.7b-ub512.txt
+5	23:12:33	512	Gemma 4 E2B	7679	158.0	1.754	25.03	logs/05-gemma-4-e2b-ub512-records.txt	logs/05-gemma-4-e2b-ub512.txt
+6	23:13:02	2048	Gemma 4 E2B	8474	159.1	1.730	26.19	logs/06-gemma-4-e2b-ub2048-records.txt	logs/06-gemma-4-e2b-ub2048.txt
+7	23:13:27	2048	Gemma 4 E2B	8396	152.9	1.796	20.21	logs/07-gemma-4-e2b-ub2048-records.txt	logs/07-gemma-4-e2b-ub2048.txt
+8	23:13:52	512	Gemma 4 E2B	8363	156.5	1.759	15.61	logs/08-gemma-4-e2b-ub512-records.txt	logs/08-gemma-4-e2b-ub512.txt

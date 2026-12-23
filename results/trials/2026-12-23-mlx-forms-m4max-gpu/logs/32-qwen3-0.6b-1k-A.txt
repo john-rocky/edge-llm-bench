@@ -1,0 +1,444 @@
+MLX3_LAUNCH n=32 name=q06 task=text way=A counts=1 model=mlx-community/Qwen3-0.6B-4bit record=record_32_q06_text_A.jsonl start=22:18:29 busy=11.86
+MLX3_COMMAND .build/dd-mac/Build/Products/Release/yardstick run --model-id mlx-community/Qwen3-0.6B-4bit --context-tokens 2048 --runs 4 --output records/record_32_q06_text_A.jsonl --task long-context-1024-gen256 --runtime mlx-swift
+yardstick: run 1/4 task=long-context-1024-gen256 runtime=mlx-swift model=mlx-community/Qwen3-0.6B-4bit
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "first pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "2A1D4CCF-7E4D-44EF-8E09-0BC87E5788BD",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 353.9573471143974,
+    "decodeTokensPerSecondWallClock" : 352.68003317913815,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 223,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 2.729058265686035,
+    "interTokenLatencyP95MS" : 4.073977470397949,
+    "interTokenLatencyP99MS" : 5.530953407287598,
+    "loadTimeSeconds" : 0.37025701999664307,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 1270.7047500610352,
+    "memoryAfterLoadMB" : 393.2823715209961,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.28125,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 1158.109375,
+      "graphicsNoFootprintMB" : 0,
+      "hostAttributedMB" : 1272.2984313964844,
+      "hostResidentMB" : 498.90625,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 931.875,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 1316.3140563964844,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.859375,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 5.844413757324219,
+    "memoryFinalResidentMB" : 501.671875,
+    "memoryMedianExternalMB" : 43.78125,
+    "memoryMedianMB" : 1270.5797500610352,
+    "memoryMedianResidentMB" : 501.515625,
+    "memoryMedianTotalMB" : 1315.0953750610352,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 2,
+    "memoryOverlapQueryMS" : 4.629584,
+    "memoryPeakDuringDecodeMB" : 1272.2984313964844,
+    "memoryPeakExternalMB" : 43.78125,
+    "memoryPeakResidentMB" : 501.671875,
+    "memoryPeakTotalMB" : 1316.3140563964844,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 6237.9717225244585,
+    "promptTokensPerSecondWallClock" : 6067.118149743524,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 0.9486069679260254
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3-0.6B-4bit",
+    "id" : "mlx-community\/Qwen3-0.6B-4bit",
+    "onDiskSizeMB" : 350,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "73e3e38d981303bc594367cd910ea6eb48349da8",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things on-device AI that a phone can do a cloud model can't. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI is. On-device AI refers to AI models that run on the device's hardware, like smartphones or tablets. These models can process data locally, which is a key difference from cloud models.\n\nFirst, I need to think of common things that on-device AI can do. Maybe things like facial recognition, image processing, or natural language processing. For example, facial recognition on a smartphone is a common use case. The explanation should highlight that the model is trained locally, so it doesn't rely on cloud resources. \n\nNext, I should think of other areas. What about voice recognition? On-device AI can process voice input without needing a cloud server. Also, maybe something like gesture recognition. Each of these needs two sentences explaining their functionality and the difference from cloud models.\n\nI need to ensure that each item is distinct and not overlapping. Let me check if I have all 25. Let me think of other areas. What about augmented reality (AR) features? On-device AI can handle AR features without needing a cloud. Also, maybe",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:18:31Z"
+}
+yardstick: appended to records/record_32_q06_text_A.jsonl
+yardstick: run=1 cold=1 TTFT=223ms decode=353.96tok/s peakMB=1272
+yardstick: run 2/4 task=long-context-1024-gen256 runtime=mlx-swift model=mlx-community/Qwen3-0.6B-4bit
+[MLX] load starting: mlx-community/Qwen3-0.6B-4bit
+[HubBridge] download id=mlx-community/Qwen3-0.6B-4bit rev=main patterns=["*.safetensors", "*.json", "*.jinja"]
+[MLX] download progress: 0% (0/349711765 bytes)
+[MLX] download progress: 0% (0/349711765 bytes)
+[MLX] download progress: 100% (349711765/349711765 bytes)
+[HubBridge] downloaded to hub/models--mlx-community--Qwen3-0.6B-4bit/snapshots/73e3e38d981303bc594367cd910ea6eb48349da8
+[MLX] load complete in 0.37s
+[MLX] model class MLXLLM.Qwen3Model
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "036C6CC0-F002-4265-98EB-71F01F5A57CE",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 354.9369080173379,
+    "decodeTokensPerSecondWallClock" : 353.5837467798283,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 142,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 2.727031707763672,
+    "interTokenLatencyP95MS" : 3.6040544509887695,
+    "interTokenLatencyP99MS" : 5.689024925231934,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 1274.9703750610352,
+    "memoryAfterLoadMB" : 1270.7985000610352,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.796875,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 1158.734375,
+      "graphicsNoFootprintMB" : 0,
+      "hostAttributedMB" : 1275.0953750610352,
+      "hostResidentMB" : 501.84375,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 932.125,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 1319.6266250610352,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.859375,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 1270.7985000610352,
+    "memoryFinalResidentMB" : 502.109375,
+    "memoryMedianExternalMB" : 43.796875,
+    "memoryMedianMB" : 1274.3922500610352,
+    "memoryMedianResidentMB" : 502.015625,
+    "memoryMedianTotalMB" : 1318.9235000610352,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 1,
+    "memoryOverlapQueryMS" : 3.797166,
+    "memoryPeakDuringDecodeMB" : 1275.0953750610352,
+    "memoryPeakExternalMB" : 43.796875,
+    "memoryPeakResidentMB" : 502.109375,
+    "memoryPeakTotalMB" : 1319.6266250610352,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 9661.387002398653,
+    "promptTokensPerSecondWallClock" : 9517.383761968358,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 0.8646080493927002
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3-0.6B-4bit",
+    "id" : "mlx-community\/Qwen3-0.6B-4bit",
+    "onDiskSizeMB" : 350,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "73e3e38d981303bc594367cd910ea6eb48349da8",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things on-device AI that a phone can do a cloud model can't. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI is. On-device AI refers to AI models that run on the device's hardware, like smartphones or tablets. These models can process data locally, which is a key difference from cloud models.\n\nFirst, I need to think of common things that on-device AI can do. Maybe things like facial recognition, image processing, or natural language processing. For example, facial recognition on a smartphone is a common use case. The explanation should highlight that the model is trained locally, so it doesn't rely on cloud resources. \n\nNext, I should think of other areas. What about voice recognition? On-device AI can process voice input without needing a cloud server. Also, maybe something like gesture recognition. Each of these needs two sentences explaining their functionality and the difference from cloud models.\n\nI need to ensure that each item is distinct and not overlapping. Let me check if I have all 25. Let me think of other areas. What about augmented reality (AR) features? On-device AI can handle AR features without needing a cloud. Also, maybe",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:18:32Z"
+}
+yardstick: appended to records/record_32_q06_text_A.jsonl
+yardstick: run=2 cold=0 TTFT=142ms decode=354.94tok/s peakMB=1275
+yardstick: run 3/4 task=long-context-1024-gen256 runtime=mlx-swift model=mlx-community/Qwen3-0.6B-4bit
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "B2455A47-6AA7-4FF1-82E6-7C7D6E366C18",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 374.87732785755145,
+    "decodeTokensPerSecondWallClock" : 373.46114134011947,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 135,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 2.6749372482299805,
+    "interTokenLatencyP95MS" : 3.2640695571899414,
+    "interTokenLatencyP99MS" : 4.275083541870117,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 1266.6891250610352,
+    "memoryAfterLoadMB" : 1274.9703750610352,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.796875,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 1158.828125,
+      "graphicsNoFootprintMB" : 0,
+      "hostAttributedMB" : 1275.2985000610352,
+      "hostResidentMB" : 502.125,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 932.125,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 1319.8297500610352,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.859375,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 1274.9703750610352,
+    "memoryFinalResidentMB" : 502.53125,
+    "memoryMedianExternalMB" : 43.796875,
+    "memoryMedianMB" : 1266.7438125610352,
+    "memoryMedianResidentMB" : 502.4453125,
+    "memoryMedianTotalMB" : 1311.2750625610352,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 1,
+    "memoryOverlapQueryMS" : 3.769916,
+    "memoryPeakDuringDecodeMB" : 1275.2985000610352,
+    "memoryPeakExternalMB" : 43.796875,
+    "memoryPeakResidentMB" : 502.53125,
+    "memoryPeakTotalMB" : 1319.8297500610352,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 10192.189221348555,
+    "promptTokensPerSecondWallClock" : 10025.44944261231,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 0.8201210498809814
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3-0.6B-4bit",
+    "id" : "mlx-community\/Qwen3-0.6B-4bit",
+    "onDiskSizeMB" : 350,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "73e3e38d981303bc594367cd910ea6eb48349da8",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things on-device AI that a phone can do a cloud model can't. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI is. On-device AI refers to AI models that run on the device's hardware, like smartphones or tablets. These models can process data locally, which is a key difference from cloud models.\n\nFirst, I need to think of common things that on-device AI can do. Maybe things like facial recognition, image processing, or natural language processing. For example, facial recognition on a smartphone is a common use case. The explanation should highlight that the model is trained locally, so it doesn't rely on cloud resources. \n\nNext, I should think of other areas. What about voice recognition? On-device AI can process voice input without needing a cloud server. Also, maybe something like gesture recognition. Each of these needs two sentences explaining their functionality and the difference from cloud models.\n\nI need to ensure that each item is distinct and not overlapping. Let me check if I have all 25. Let me think of other areas. What about augmented reality (AR) features? On-device AI can handle AR features without needing a cloud. Also, maybe",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:18:33Z"
+}
+yardstick: appended to records/record_32_q06_text_A.jsonl
+yardstick: run=3 cold=0 TTFT=135ms decode=374.88tok/s peakMB=1275
+yardstick: run 4/4 task=long-context-1024-gen256 runtime=mlx-swift model=mlx-community/Qwen3-0.6B-4bit
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "FA7113AC-95AC-4400-8BDC-D141E656C14F",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 370.157199159879,
+    "decodeTokensPerSecondWallClock" : 368.7539858224788,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 137,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 2.745985984802246,
+    "interTokenLatencyP95MS" : 2.9439926147460938,
+    "interTokenLatencyP99MS" : 3.6259889602661133,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 1227.9391250610352,
+    "memoryAfterLoadMB" : 1266.7047500610352,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 43.796875,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 1158.734375,
+      "graphicsNoFootprintMB" : 0.09375,
+      "hostAttributedMB" : 1275.5328750610352,
+      "hostResidentMB" : 502.453125,
+      "mappedWeightsMB" : 0,
+      "metalAllocatedMB" : 932.125,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0,
+      "overlapFootprintMB" : 0.140625,
+      "overlapMB" : 0.140625,
+      "totalMB" : 1320.0641250610352,
+      "wrappedGPUOnlyMB" : 0.734375,
+      "wrappedLocatedMB" : 4.859375,
+      "wrappedResidentMB" : 0.875
+    },
+    "memoryBaselineMB" : 1266.7047500610352,
+    "memoryFinalResidentMB" : 502.75,
+    "memoryMedianExternalMB" : 43.796875,
+    "memoryMedianMB" : 1227.9000625610352,
+    "memoryMedianResidentMB" : 502.609375,
+    "memoryMedianTotalMB" : 1272.4313125610352,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 1,
+    "memoryOverlapQueryMS" : 3.492917,
+    "memoryPeakDuringDecodeMB" : 1275.5328750610352,
+    "memoryPeakExternalMB" : 43.796875,
+    "memoryPeakResidentMB" : 502.75,
+    "memoryPeakTotalMB" : 1320.0641250610352,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 10034.663017665287,
+    "promptTokensPerSecondWallClock" : 9870.407474947464,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 0.8297200202941895
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3-0.6B-4bit",
+    "id" : "mlx-community\/Qwen3-0.6B-4bit",
+    "onDiskSizeMB" : 350,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "73e3e38d981303bc594367cd910ea6eb48349da8",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things on-device AI that a phone can do a cloud model can't. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI is. On-device AI refers to AI models that run on the device's hardware, like smartphones or tablets. These models can process data locally, which is a key difference from cloud models.\n\nFirst, I need to think of common things that on-device AI can do. Maybe things like facial recognition, image processing, or natural language processing. For example, facial recognition on a smartphone is a common use case. The explanation should highlight that the model is trained locally, so it doesn't rely on cloud resources. \n\nNext, I should think of other areas. What about voice recognition? On-device AI can process voice input without needing a cloud server. Also, maybe something like gesture recognition. Each of these needs two sentences explaining their functionality and the difference from cloud models.\n\nI need to ensure that each item is distinct and not overlapping. Let me check if I have all 25. Let me think of other areas. What about augmented reality (AR) features? On-device AI can handle AR features without needing a cloud. Also, maybe",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:18:34Z"
+}
+yardstick: appended to records/record_32_q06_text_A.jsonl
+yardstick: run=4 cold=0 TTFT=137ms decode=370.16tok/s peakMB=1275
+MLX3_END rc=0

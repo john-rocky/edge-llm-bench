@@ -1,0 +1,72 @@
+$ cd /data/local/tmp/llmbench
+$ grep Cpus_allowed_list /proc/self/status; [ -e /data/local/tmp/llmbench/trial/c_ok ] || exit 9; cd /data/local/tmp/llmbench/trial/snap/bin && LD_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib:/vendor/lib64 ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib /data/local/tmp/llmbench/trial/snap/bin/llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none
+
+TEMP 357
+CEIL 1798031935.270822 2649000 3379000 4109000
+CEIL 1798031935.817504 2649000 3379000 4109000
+CEIL 1798031936.346149 2649000 3379000 4109000
+CEIL 1798031936.866250 2649000 3379000 4109000
+CEIL 1798031937.397045 2649000 3379000 4109000
+CEIL 1798031937.924652 2649000 3379000 4109000
+CEIL 1798031938.468917 2649000 3379000 4109000
+CEIL 1798031939.000677 2649000 3379000 4109000
+CEIL 1798031939.528732 2649000 3379000 4109000
+CEIL 1798031940.071747 2649000 3379000 4109000
+CEIL 1798031940.601199 2649000 3379000 4109000
+CEIL 1798031941.131355 2649000 3379000 4109000
+CEIL 1798031941.662343 2649000 3379000 4109000
+CEIL 1798031942.195601 2649000 3379000 4109000
+CEIL 1798031942.741194 2649000 3379000 4109000
+CEIL 1798031943.276947 2649000 3379000 4109000
+CEIL 1798031943.813332 2649000 3379000 4109000
+CEIL 1798031944.340717 2649000 3379000 4109000
+CEIL 1798031944.849593 2649000 3379000 4109000
+CEIL 1798031945.363305 2649000 3379000 4109000
+EXIT 0
+===OUT===
+Cpus_allowed_list:	0-6
+0.00.075.612 E ggml-hex: failed to load libcdsprpc.so: dlopen failed: library "libcdsprpc.so" not found
+
+
+Loading model... |-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf
+ftype      : Q4_0
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to list 25 distinct things that on-device AI allows a phone to do that a cloud model cannot. Each item needs two full sentences of explanation, and I have to do this for each of the 25 items, not stopping early.
+
+First, I need to recall what on-device AI capabilities are. On-device AI refers to AI models that run locally on a device, not relying on cloud servers. So, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me think of different areas where on-device AI excels.
+
+For example, natural language processing (NLP) on a phone. That's a common feature. On-device NLP can handle real-time interactions, like voice recognition. But wait, the user wants distinct things. Maybe another area is image processing. On-device image processing can handle real-time tasks, like facial recognition. But again, need to ensure they are distinct.
+
+Another area could be predictive analytics. On-device AI can analyze data in real-time, like in a retail store. But wait, maybe another area is
+
+[ Prompt: 434.2 t/s | Generation: 43.6 t/s ]
+
+
+Exiting...
+

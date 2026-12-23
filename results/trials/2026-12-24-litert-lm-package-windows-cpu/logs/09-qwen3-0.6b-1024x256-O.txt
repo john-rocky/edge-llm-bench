@@ -1,0 +1,237 @@
+> litert_lm_advanced_main_windows.exe --backend=cpu --model_path=C:\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5
+
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798045166.095434   25236 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798045166.095778   25236 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: C:\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: [1024]
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1798045166.096127   25236 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798045166.096147   25236 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798045166.096173   25236 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798045166.098118   25236 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798045166.098159   25236 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798045166.098175   25236 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798045166.098188   25236 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798045166.098225   33032 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798045166.098255   33032 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798045166.098301   33032 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798045166.127581   25236 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=000001C701DC96C0, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+WARNING: [external/litert/litert/runtime/accelerators/npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=000001C7387B4ED0, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerators/gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=000001C7387B5110, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798045167.108618   25236 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798045167.108662   25236 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798045167.108670   25236 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798045167.108675   25236 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+I0000 00:00:1798045167.108976   25236 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798045167.109564   25236 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798045173.765860   25236 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798045182.307857   25236 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.05 ms
+    - Init Executor: 1010.38 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.74 ms
+    - Init Tokenizer: 292.75 ms
+    - Init Total: 1012.75 ms
+--------------------------------------------------
+  Time to first token: 6.38 s
+  Init to first token: 7.67 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 6.3454117s duration.
+      Prefill Speed: 161.38 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.8522527s duration.
+      Decode Speed: 28.92 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798045182.308152   25236 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798045182.308647   25236 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798045196.794128   25236 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1010.38 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.74 ms
+    - Init Tokenizer: 292.75 ms
+    - Init Total: 1012.75 ms
+--------------------------------------------------
+  Time to first token: 5.99 s
+  Init to first token: 22.21 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 5.9603561s duration.
+      Prefill Speed: 171.80 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.524596s duration.
+      Decode Speed: 30.03 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798045196.794309   25236 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798045196.794717   25236 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798045211.405804   25236 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1010.38 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.74 ms
+    - Init Tokenizer: 292.75 ms
+    - Init Total: 1012.75 ms
+--------------------------------------------------
+  Time to first token: 5.90 s
+  Init to first token: 36.59 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 5.8631312s duration.
+      Prefill Speed: 174.65 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.7475179s duration.
+      Decode Speed: 29.27 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798045211.405985   25236 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798045211.406398   25236 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798045226.020396   25236 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1010.38 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.74 ms
+    - Init Tokenizer: 292.75 ms
+    - Init Total: 1012.75 ms
+--------------------------------------------------
+  Time to first token: 5.97 s
+  Init to first token: 51.28 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 5.9349559s duration.
+      Prefill Speed: 172.54 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.6786169s duration.
+      Decode Speed: 29.50 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798045226.020577   25236 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798045226.020990   25236 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798045240.600408   25236 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1010.38 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.74 ms
+    - Init Tokenizer: 292.75 ms
+    - Init Total: 1012.75 ms
+--------------------------------------------------
+  Time to first token: 5.92 s
+  Init to first token: 65.85 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 5.8866916s duration.
+      Prefill Speed: 173.95 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 8.69229s duration.
+      Decode Speed: 29.45 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798045240.600687   25236 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 5 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1010.38 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.74 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 292.75 ms
+    - Init Total: 1012.75 ms
+--------------------------------------------------
+  Time to first token: 5.97 s
+  Init to first token: 36.59 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 172.54 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 29.45 tokens/sec.
+--------------------------------------------------
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=000001C701DC96C0, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=000001C7387B4ED0, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=000001C7387B5110, name=CpuAccelerator

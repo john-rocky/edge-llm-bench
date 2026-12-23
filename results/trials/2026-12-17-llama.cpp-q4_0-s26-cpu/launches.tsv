@@ -1,0 +1,61 @@
+launch	started_jst	model	file	part	round	tok_s	log
+1	2026-12-17 19:13:40	Gemma 4 E2B	Q4_0	prompt	1	396.18	logs/01-gemma-4-e2b-Q4_0-prompt.txt
+2	2026-12-17 19:18:46	Gemma 4 E2B	Q4_0	reply	1	32.63	logs/02-gemma-4-e2b-Q4_0-reply.txt
+3	2026-12-17 19:23:58	Gemma 4 E2B	Q4_K_M	prompt	1	311.02	logs/03-gemma-4-e2b-Q4_K_M-prompt.txt
+4	2026-12-17 19:29:06	Gemma 4 E2B	Q4_K_M	reply	1	26.33	logs/04-gemma-4-e2b-Q4_K_M-reply.txt
+5	2026-12-17 19:34:22	Gemma 4 E2B	Q4_K_M	prompt	2	316.82	logs/05-gemma-4-e2b-Q4_K_M-prompt.txt
+6	2026-12-17 19:39:28	Gemma 4 E2B	Q4_K_M	reply	2	27.48	logs/06-gemma-4-e2b-Q4_K_M-reply.txt
+7	2026-12-17 19:44:44	Gemma 4 E2B	Q4_0	prompt	2	441.45	logs/07-gemma-4-e2b-Q4_0-prompt.txt
+8	2026-12-17 19:49:50	Gemma 4 E2B	Q4_0	reply	2	30.34	logs/08-gemma-4-e2b-Q4_0-reply.txt
+9	2026-12-17 20:05:30	Gemma 4 E2B	Q4_0	prompt	3	446.04	logs/09-gemma-4-e2b-Q4_0-prompt.txt
+10	2026-12-17 20:10:35	Gemma 4 E2B	Q4_0	reply	3	32.83	logs/10-gemma-4-e2b-Q4_0-reply.txt
+11	2026-12-17 20:15:48	Gemma 4 E2B	Q4_K_M	prompt	3	285.31	logs/11-gemma-4-e2b-Q4_K_M-prompt.txt
+12	2026-12-17 20:20:56	Gemma 4 E2B	Q4_K_M	reply	3	27.28	logs/12-gemma-4-e2b-Q4_K_M-reply.txt
+13	2026-12-17 20:47:20	MiniCPM5 2B	Q4_0	prompt	1	192.94	logs/13-minicpm5-2b-Q4_0-prompt.txt
+14	2026-12-17 20:52:27	MiniCPM5 2B	Q4_0	reply	1	28.73	logs/14-minicpm5-2b-Q4_0-reply.txt
+15	2026-12-17 20:57:44	MiniCPM5 2B	Q4_K_M	prompt	1	126.86	logs/15-minicpm5-2b-Q4_K_M-prompt.txt
+16	2026-12-17 21:02:54	MiniCPM5 2B	Q4_K_M	reply	1	21.89	logs/16-minicpm5-2b-Q4_K_M-reply.txt
+17	2026-12-17 21:08:18	MiniCPM5 2B	Q4_K_M	prompt	2	128.26	logs/17-minicpm5-2b-Q4_K_M-prompt.txt
+18	2026-12-17 21:13:28	MiniCPM5 2B	Q4_K_M	reply	2	27.19	logs/18-minicpm5-2b-Q4_K_M-reply.txt
+19	2026-12-17 21:18:48	MiniCPM5 2B	Q4_0	prompt	2	195.74	logs/19-minicpm5-2b-Q4_0-prompt.txt
+20	2026-12-17 21:23:55	MiniCPM5 2B	Q4_0	reply	2	30.12	logs/20-minicpm5-2b-Q4_0-reply.txt
+21	2026-12-17 21:39:50	MiniCPM5 2B	Q4_0	prompt	3	195.41	logs/21-minicpm5-2b-Q4_0-prompt.txt
+22	2026-12-17 21:44:57	MiniCPM5 2B	Q4_0	reply	3	30.04	logs/22-minicpm5-2b-Q4_0-reply.txt
+23	2026-12-17 21:50:13	MiniCPM5 2B	Q4_K_M	prompt	3	125.59	logs/23-minicpm5-2b-Q4_K_M-prompt.txt
+24	2026-12-17 21:55:24	MiniCPM5 2B	Q4_K_M	reply	3	27.69	logs/24-minicpm5-2b-Q4_K_M-reply.txt
+25	2026-12-17 22:38:59	LFM3 1.7B	Q4_0	prompt	1	293.32	logs/25-lfm3-1.7b-Q4_0-prompt.txt
+26	2026-12-17 22:44:04	LFM3 1.7B	Q4_0	reply	1	52.40	logs/26-lfm3-1.7b-Q4_0-reply.txt
+27	2026-12-17 22:49:14	LFM3 1.7B	Q4_K_M	prompt	1	193.69	logs/27-lfm3-1.7b-Q4_K_M-prompt.txt
+28	2026-12-17 22:54:22	LFM3 1.7B	Q4_K_M	reply	1	43.47	logs/28-lfm3-1.7b-Q4_K_M-reply.txt
+29	2026-12-17 22:59:35	LFM3 1.7B	Q4_K_M	prompt	2	193.85	logs/29-lfm3-1.7b-Q4_K_M-prompt.txt
+30	2026-12-17 23:04:43	LFM3 1.7B	Q4_K_M	reply	2	43.43	logs/30-lfm3-1.7b-Q4_K_M-reply.txt
+31	2026-12-17 23:09:56	LFM3 1.7B	Q4_0	prompt	2	295.49	logs/31-lfm3-1.7b-Q4_0-prompt.txt
+32	2026-12-17 23:15:02	LFM3 1.7B	Q4_0	reply	2	52.03	logs/32-lfm3-1.7b-Q4_0-reply.txt
+33	2026-12-17 23:30:40	LFM3 1.7B	Q4_0	prompt	3	295.75	logs/33-lfm3-1.7b-Q4_0-prompt.txt
+34	2026-12-17 23:35:45	LFM3 1.7B	Q4_0	reply	3	51.84	logs/34-lfm3-1.7b-Q4_0-reply.txt
+35	2026-12-17 23:40:56	LFM3 1.7B	Q4_K_M	prompt	3	183.97	logs/35-lfm3-1.7b-Q4_K_M-prompt.txt
+36	2026-12-17 23:46:04	LFM3 1.7B	Q4_K_M	reply	3	43.92	logs/36-lfm3-1.7b-Q4_K_M-reply.txt
+37	2026-12-18 00:09:58	LFM2.5 1.2B Instruct	Q4_0	prompt	1	431.47	logs/37-lfm2.5-1.2b-instruct-Q4_0-prompt.txt
+38	2026-12-18 00:15:02	LFM2.5 1.2B Instruct	Q4_0	reply	1	77.09	logs/38-lfm2.5-1.2b-instruct-Q4_0-reply.txt
+39	2026-12-18 00:20:09	LFM2.5 1.2B Instruct	Q4_K_M	prompt	1	270.19	logs/39-lfm2.5-1.2b-instruct-Q4_K_M-prompt.txt
+40	2026-12-18 00:25:15	LFM2.5 1.2B Instruct	Q4_K_M	reply	1	63.41	logs/40-lfm2.5-1.2b-instruct-Q4_K_M-reply.txt
+41	2026-12-18 00:30:25	LFM2.5 1.2B Instruct	Q4_K_M	prompt	2	270.54	logs/41-lfm2.5-1.2b-instruct-Q4_K_M-prompt.txt
+42	2026-12-18 00:35:31	LFM2.5 1.2B Instruct	Q4_K_M	reply	2	62.79	logs/42-lfm2.5-1.2b-instruct-Q4_K_M-reply.txt
+43	2026-12-18 00:40:41	LFM2.5 1.2B Instruct	Q4_0	prompt	2	414.25	logs/43-lfm2.5-1.2b-instruct-Q4_0-prompt.txt
+44	2026-12-18 00:45:45	LFM2.5 1.2B Instruct	Q4_0	reply	2	75.42	logs/44-lfm2.5-1.2b-instruct-Q4_0-reply.txt
+45	2026-12-18 01:01:13	LFM2.5 1.2B Instruct	Q4_0	prompt	3	412.86	logs/45-lfm2.5-1.2b-instruct-Q4_0-prompt.txt
+46	2026-12-18 01:06:17	LFM2.5 1.2B Instruct	Q4_0	reply	3	74.69	logs/46-lfm2.5-1.2b-instruct-Q4_0-reply.txt
+47	2026-12-18 01:11:25	LFM2.5 1.2B Instruct	Q4_K_M	prompt	3	282.58	logs/47-lfm2.5-1.2b-instruct-Q4_K_M-prompt.txt
+48	2026-12-18 01:16:30	LFM2.5 1.2B Instruct	Q4_K_M	reply	3	64.25	logs/48-lfm2.5-1.2b-instruct-Q4_K_M-reply.txt
+49	2026-12-18 06:39:49	Qwen3.5 4B	Q4_0	prompt	1	96.17	logs/49-qwen3.5-4b-Q4_0-prompt.txt
+50	2026-12-18 06:45:03	Qwen3.5 4B	Q4_0	reply	1	19.22	logs/50-qwen3.5-4b-Q4_0-reply.txt
+51	2026-12-18 06:50:29	Qwen3.5 4B	Q4_K_M	prompt	1	60.87	logs/51-qwen3.5-4b-Q4_K_M-prompt.txt
+52	2026-12-18 06:55:52	Qwen3.5 4B	Q4_K_M	reply	1	12.19	logs/52-qwen3.5-4b-Q4_K_M-reply.txt
+53	2026-12-18 07:01:33	Qwen3.5 4B	Q4_K_M	prompt	2	61.74	logs/53-qwen3.5-4b-Q4_K_M-prompt.txt
+54	2026-12-18 07:06:53	Qwen3.5 4B	Q4_K_M	reply	2	11.95	logs/54-qwen3.5-4b-Q4_K_M-reply.txt
+55	2026-12-18 07:12:34	Qwen3.5 4B	Q4_0	prompt	2	106.38	logs/55-qwen3.5-4b-Q4_0-prompt.txt
+56	2026-12-18 07:17:46	Qwen3.5 4B	Q4_0	reply	2	19.30	logs/56-qwen3.5-4b-Q4_0-reply.txt
+57	2026-12-18 07:34:41	Qwen3.5 4B	Q4_0	prompt	3	106.50	logs/57-qwen3.5-4b-Q4_0-prompt.txt
+58	2026-12-18 07:39:53	Qwen3.5 4B	Q4_0	reply	3	19.11	logs/58-qwen3.5-4b-Q4_0-reply.txt
+59	2026-12-18 07:45:19	Qwen3.5 4B	Q4_K_M	prompt	3	64.03	logs/59-qwen3.5-4b-Q4_K_M-prompt.txt
+60	2026-12-18 07:50:40	Qwen3.5 4B	Q4_K_M	reply	3	12.40	logs/60-qwen3.5-4b-Q4_K_M-reply.txt

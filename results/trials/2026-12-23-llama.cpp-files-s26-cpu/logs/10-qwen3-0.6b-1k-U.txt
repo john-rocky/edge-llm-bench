@@ -1,0 +1,89 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ub 60
+
+Failed to write while dumping service battery: Broken pipe
+TEMP 320
+CEIL 1798026895.673720 3628800 4742400
+CEIL 1798026896.179756 3628800 4742400
+CEIL 1798026896.687879 3628800 4262400
+CEIL 1798026897.192126 3628800 3974400
+CEIL 1798026897.696366 3628800 3763200
+CEIL 1798026898.200686 3628800 3859200
+CEIL 1798026898.704900 3628800 3859200
+CEIL 1798026899.208996 3513600 3648000
+CEIL 1798026899.713380 3513600 3859200
+CEIL 1798026900.218083 3513600 3648000
+CEIL 1798026900.723255 3513600 3648000
+CEIL 1798026901.228201 3187200 3398400
+CEIL 1798026901.733290 3187200 3398400
+CEIL 1798026902.238337 3187200 3398400
+CEIL 1798026902.743510 3187200 3398400
+CEIL 1798026903.248542 2899200 2880000
+CEIL 1798026903.754294 2899200 2880000
+CEIL 1798026904.259920 2899200 2880000
+CEIL 1798026904.765530 2899200 2880000
+CEIL 1798026905.272189 2496000 2438400
+CEIL 1798026905.779274 2496000 2438400
+CEIL 1798026906.286239 2496000 2438400
+CEIL 1798026906.793036 2496000 2438400
+CEIL 1798026907.299847 2227200 2227200
+CEIL 1798026907.807418 2227200 2227200
+CEIL 1798026908.314746 2227200 2227200
+CEIL 1798026908.821988 2227200 2227200
+CEIL 1798026909.329187 2227200 2227200
+CEIL 1798026909.836436 2227200 2227200
+CEIL 1798026910.343598 2227200 2227200
+CEIL 1798026910.851192 2227200 2227200
+CEIL 1798026911.358452 2112000 2112000
+CEIL 1798026911.866936 2112000 2112000
+CEIL 1798026912.375224 2112000 2112000
+CEIL 1798026912.883225 2112000 2112000
+CEIL 1798026913.391079 2112000 2112000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item needs two full sentences of explanation. Let me start by recalling what on-device AI does. On-device AI refers to AI models that run locally on the device, not on the cloud. So, the phone's AI can perform tasks that are not possible with cloud models.
+
+First, I need to think of common tasks. Let's start with location-based services. On-device AI can process location data locally, which cloud models might not have. For example, a phone's camera can use local data to recognize faces or track location without relying on the cloud's processing.
+
+Next, maybe something related to user interaction. On-device AI can handle user input more efficiently. For instance, a phone's voice assistant can learn from user inputs without cloud data. Also, handling real-time data processing, like adjusting settings on the fly.
+
+Then, maybe tasks that involve privacy. On-device AI can process data without exposing sensitive information. For example, a phone's camera can use local data to capture photos without cloud storage.
+
+I should also think about specific applications. Maybe tasks like language translation, image recognition, or predictive tasks. Each of
+
+[ Prompt: 166.1 t/s | Generation: 28.0 t/s ]
+
+
+Exiting...
+

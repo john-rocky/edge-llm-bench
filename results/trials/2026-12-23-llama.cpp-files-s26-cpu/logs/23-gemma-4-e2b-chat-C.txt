@@ -1,0 +1,62 @@
+$ cd /data/local/tmp/llmbench
+$ cd /data/local/tmp/llmbench/engines/b13368-snapdragon/lib && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -c 4096 -f /data/local/tmp/llmbench/prompts/short-chat.txt -n 128 --temp 0 --top-p 1 -st --chat-template-kwargs '{"enable_thinking":false}' -ngl 0 --device none
+
+Failed to write while dumping service TEMP 326
+battery: Broken pipe
+CEIL 1798027813.489996 3628800 4742400
+CEIL 1798027813.996454 3628800 4742400
+CEIL 1798027814.503518 3628800 4742400
+CEIL 1798027815.014961 3628800 4742400
+CEIL 1798027815.519472 3628800 4339200
+CEIL 1798027816.024630 3628800 4185600
+CEIL 1798027816.529705 3628800 4185600
+CEIL 1798027817.034796 3628800 4070400
+CEIL 1798027817.539995 3628800 4185600
+CEIL 1798027818.045897 3628800 3974400
+CEIL 1798027818.550723 3628800 3859200
+CEIL 1798027819.056945 3398400 3763200
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here's a breakdown using simple analogies:
+
+### The Traditional Way (Cloud AI)
+
+* **Analogy:** Calling a professional consultant.
+* **How it works:** You ask a complex question (e.g., "Analyze this huge video and tell me the
+
+[ Prompt: 178.0 t/s | Generation: 31.3 t/s ]
+
+
+Exiting...
+

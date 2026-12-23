@@ -1,0 +1,6 @@
+MLX3_LAUNCH n=42 name=q17 task=text way=C counts=1 model=Qwen/Qwen3-1.7B-MLX-8bit record=record_42_q17_text_C.jsonl start=22:22:55 busy=12.47
+MLX3_COMMAND venv-mlx-0.32.5/bin/python -I -B scripts/mlxlm_mac.py --model-id Qwen/Qwen3-1.7B-MLX-8bit --revision 95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0 --runs 3 --output records/record_42_q17_text_C.jsonl --task long-context-1024-gen256
+Trial 1: prompt_tps=4170.090988438506, generation_tps=184.91325715921204, peak_memory_MB=2707.20146, total_time=1.715, generation_tokens=256, first_stop=None, status=ok
+Trial 2: prompt_tps=4196.830864097221, generation_tps=190.09561624628842, peak_memory_MB=2707.512756, total_time=1.675, generation_tokens=256, first_stop=None, status=ok
+Trial 3: prompt_tps=4206.716390402058, generation_tps=191.4047373184308, peak_memory_MB=2707.512756, total_time=1.665, generation_tokens=256, first_stop=None, status=ok
+MLX3_END rc=0

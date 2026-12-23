@@ -1,0 +1,56 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 4096 -f /data/local/tmp/llmbench/prompts/short-chat.txt -n 128 --temp 0 --top-p 1 -st
+
+TEMP 335
+CEIL 1774574202.976866 1704000 2367000 2914000
+CEIL 1774574203.520099 1704000 2367000 2914000
+CEIL 1774574204.060188 1704000 2367000 2914000
+CEIL 1774574204.593675 1704000 2367000 2914000
+CEIL 1774574205.140992 1704000 2367000 2914000
+CEIL 1774574205.693201 1704000 2367000 2914000
+CEIL 1774574206.247740 1704000 2367000 2914000
+CEIL 1774574206.800896 1704000 2367000 2914000
+CEIL 1774574207.362547 1704000 2367000 2914000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+Okay, the user wants to understand what on-device AI means in simple terms. Let me start by breaking down the term. On-device AI refers to AI models that run on the user's device rather than the cloud. So, the key points here are the device and the cloud.
+
+First, I should explain that traditional AI models are stored in the cloud. When a user interacts with an AI model, the data is sent to the cloud. On-device AI models don't do that. Instead, they process data directly on the device. That makes sense.
+
+Next, I need to mention the benefits. Since the data is processed
+
+[ Prompt: 59.2 t/s | Generation: 53.9 t/s ]
+
+
+Exiting...
+

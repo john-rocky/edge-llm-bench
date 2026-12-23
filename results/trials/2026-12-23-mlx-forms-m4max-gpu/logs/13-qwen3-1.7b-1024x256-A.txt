@@ -1,0 +1,21 @@
+MLX3_LAUNCH n=13 name=q17 task=forced way=A counts=0 model=Qwen/Qwen3-1.7B-MLX-8bit record=record_13_q17_forced_A.jsonl start=22:09:24 busy=9.82
+MLX3_COMMAND .build/dd-mac/Build/Products/Release/yardstick run --model-id Qwen/Qwen3-1.7B-MLX-8bit --context-tokens 2048 --runs 4 --output records/record_13_q17_forced_A.jsonl --task short-chat --runtime mlx-swift --mlx-native-benchmark 1024x256
+yardstick: NOTE --mlx-native-benchmark recording context_tokens=2048 (MLX KV cache grows dynamically)
+yardstick: native benchmark runtime=mlx-swift model=Qwen/Qwen3-1.7B-MLX-8bit prefill=1024 decode=256 runs=4 init_s=1.15
+[MLX] load starting: Qwen/Qwen3-1.7B-MLX-8bit
+[HubBridge] download id=Qwen/Qwen3-1.7B-MLX-8bit rev=main patterns=["*.safetensors", "*.json", "*.jinja"]
+[MLX] download progress: 0% (0/1788802289 bytes)
+[MLX] download progress: 0% (0/1788802289 bytes)
+[MLX] download progress: 100% (1788802289/1788802289 bytes)
+[HubBridge] downloaded to hub/models--Qwen--Qwen3-1.7B-MLX-8bit/snapshots/95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0
+[MLX] load complete in 1.15s
+[MLX] model class MLXLLM.Qwen3Model
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=1 runs=4 cold=1 prefill_tokens=1024 prefill_tok_s=1796.01 decode_tokens=256 decode_tok_s=176.07 ttft_ms=570.2 init_s=1.15 prefill_s=0.5702 decode_s=1.4539 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=512+511+1 vocab=151936 seed=0 ids_head=85364,125647,54380,55707,111594,46817,106428,110531 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=2.029 harness=2026-07-30-protocol-r4+mlx-default-step pass_state=first_pass
+yardstick: appended to records/record_13_q17_forced_A.jsonl
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=2 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=4324.76 decode_tokens=256 decode_tok_s=174.88 ttft_ms=236.8 init_s=1.15 prefill_s=0.2368 decode_s=1.4639 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=512+511+1 vocab=151936 seed=0 ids_head=85364,125647,54380,55707,111594,46817,106428,110531 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.704 harness=2026-07-30-protocol-r4+mlx-default-step pass_state=after_a_full_pass
+yardstick: appended to records/record_13_q17_forced_A.jsonl
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=3 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=4280.19 decode_tokens=256 decode_tok_s=173.37 ttft_ms=239.2 init_s=1.15 prefill_s=0.2392 decode_s=1.4766 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=512+511+1 vocab=151936 seed=0 ids_head=85364,125647,54380,55707,111594,46817,106428,110531 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.721 harness=2026-07-30-protocol-r4+mlx-default-step pass_state=after_a_full_pass
+yardstick: appended to records/record_13_q17_forced_A.jsonl
+YARDSTICK_NATIVE_OK runtime=mlx-swift run=4 runs=4 cold=0 prefill_tokens=1024 prefill_tok_s=4327.28 decode_tokens=256 decode_tok_s=175.71 ttft_ms=236.6 init_s=1.15 prefill_s=0.2366 decode_s=1.4570 prefill_step=512 prefill_chunks=3 mlx_model_class=MLXLLM.Qwen3Model mlx_prefill_split=512+511+1 vocab=151936 seed=0 ids_head=85364,125647,54380,55707,111594,46817,106428,110531 kv_cache=dynamic thermal_initial=nominal thermal_final=nominal wall_s=1.698 harness=2026-07-30-protocol-r4+mlx-default-step pass_state=after_a_full_pass
+yardstick: appended to records/record_13_q17_forced_A.jsonl
+MLX3_END rc=0

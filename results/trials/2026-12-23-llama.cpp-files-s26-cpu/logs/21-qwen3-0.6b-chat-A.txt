@@ -1,0 +1,51 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 4096 -f /data/local/tmp/llmbench/prompts/short-chat.txt -n 128 --temp 0 --top-p 1 -st
+
+TEMP 329
+CEIL 1798027712.394127 3628800 4742400
+CEIL 1798027712.901861 3628800 4742400
+CEIL 1798027713.407674 3628800 4742400
+CEIL 1798027713.912276 3628800 4262400
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+Okay, the user wants to understand what on-device AI means in simple terms. Let me start by breaking down the term. On-device AI refers to AI models that run on the user's device rather than the cloud. So, the key points here are the device and the cloud.
+
+First, I should explain that traditional AI models are stored in the cloud. When a user interacts with an AI model, the data is sent to the cloud. On-device AI models don't do that. Instead, they process data directly on the device. That makes sense.
+
+Next, I need to mention the benefits. Since the data is processed
+
+[ Prompt: 384.4 t/s | Generation: 102.5 t/s ]
+
+
+Exiting...
+

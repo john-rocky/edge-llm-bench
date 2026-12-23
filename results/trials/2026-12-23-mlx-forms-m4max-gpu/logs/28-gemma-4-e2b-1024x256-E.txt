@@ -1,0 +1,9 @@
+MLX3_LAUNCH n=28 name=e2b task=forced way=E counts=1 model=mlx-community/gemma-4-e2b-it-4bit record=record_28_e2b_forced_E.jsonl start=22:16:36 busy=10.59
+MLX3_COMMAND venv-mlx-0.33.0/bin/python -I -B -m mlx_lm benchmark --model hub/models--mlx-community--gemma-4-e2b-it-4bit/snapshots/238767527555cb75a05732a84dff5d6ba0dd6809 -p 1024 -g 256 -n 3
+Running warmup..
+Timing with prompt_tokens=1024, generation_tokens=256, batch_size=1.
+Trial 1:  prompt_tps=8431.317, generation_tps=178.973, peak_memory=3.452, total_time=1.556
+Trial 2:  prompt_tps=8632.390, generation_tps=177.282, peak_memory=3.452, total_time=1.567
+Trial 3:  prompt_tps=8576.196, generation_tps=177.846, peak_memory=3.452, total_time=1.563
+Averages: prompt_tps=8546.635, generation_tps=178.034, peak_memory=3.452
+MLX3_END rc=0

@@ -1,0 +1,856 @@
+MLX3_LAUNCH n=40 name=q17 task=text way=D counts=1 model=litert-community/Qwen3-1.7B/int8 record=record_40_q17_text_D.jsonl start=22:21:58 busy=11.06
+MLX3_COMMAND .build/dd-mac/Build/Products/Release/yardstick run --model-id litert-community/Qwen3-1.7B/int8 --context-tokens 2048 --runs 4 --output records/record_40_q17_text_D.jsonl --task long-context-1024-gen256 --runtime litert-lm --litert-backend gpu --litert-sampler file
+yardstick: run 1/4 task=long-context-1024-gen256 runtime=litert-lm model=litert-community/Qwen3-1.7B/int8
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+W0000 00:00:1798032118.625025 2107590162 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798032118.625018 2107586386 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798032118.631156 2107590162 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798032118.631180 2107586386 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798032118.631189 2107590162 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798032118.631198 2107586386 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798032118.631220 2107586386 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784a926f40, name=GPU WebGPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784a927000, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784a927060, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=787, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [delegate_webgpu.cc:369] Create WebGPU environment (use_low_power=0, enable_host_mapped_pointer=1)
+I0000 00:00:1798032118.710372 2107586386 environment.cc:565] Selected adapter: Apple M4 Max, arch=metal-3, vendor=apple, backend=Metal, adapterType=Integrated GPU
+INFO: [delegate_webgpu.cc:390] Created a WebGPU environment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:485] Created default Metal device.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798032118.733471 2107586386 delegate_webgpu.cc:809] # of threads to upload weights = 8
+I0000 00:00:1798032118.733539 2107586386 delegate_webgpu.cc:817] # of threads to compile kernels = 4
+I0000 00:00:1798032118.769747 2107586386 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798032118.769780 2107586386 delegate_kernel.cc:1239] Initializing WebGPU-based API from serialized data.
+I0000 00:00:1798032118.780335 2107586386 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798032118.783104 2107586386 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798032118.783122 2107586386 delegate_kernel.cc:1239] Initializing WebGPU-based API from serialized data.
+I0000 00:00:1798032118.793180 2107586386 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+I0000 00:00:1798032118.796767 2107586386 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798032118.796795 2107586386 delegate_kernel.cc:1239] Initializing WebGPU-based API from serialized data.
+I0000 00:00:1798032118.803406 2107586386 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784420adc0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784420ae20, name=GPU WebGPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784420aee0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x784420af40, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798032118.829207 2107586386 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798032118.829218 2107586386 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798032118.829224 2107586386 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798032118.829228 2107586386 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+I0000 00:00:1798032119.688100 2107590776 gpu_identification.cc:47] Apple GPU 'apple m4 max' identified from adapter info 'apple metal-3 Apple M4 Max Metal driver on macOS Version 27.0 (Build 26A428)'
+I0000 00:00:1798032119.705453 2107590776 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798032119.705485 2107590776 llm_litert_compiled_model_executor.cc:2365] Sampler will handle decode input tensors.
+YARDSTICK_NOTE litert_turns prefill=[1355] decode=[256] prompt_turn=0
+{
+  "conditions" : {
+    "passState" : "first pass",
+    "promptVersion" : "noref-2026-10-19",
+    "sampler" : "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineArtifact" : "CLiteRTLM_mac.xcframework.zip@v0.21.0 sha256:66eaa42dd57674203788a013d002fc6ac16da82a2608b84ebe25f98ac5da224e",
+  "engineVersion" : "v0.21.0",
+  "id" : "690F35DA-23A1-41F3-8C8B-864B7B0742E1",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 181.34022655136263,
+    "decodeTokensPerSecondWallClock" : 184.33032745608566,
+    "finalThermalState" : "nominal",
+    "firstTokenDecodedMS" : 869.653123896569,
+    "firstTokenDecodedSlackMS" : 0.75687515476347,
+    "firstTokenLatencyMS" : 886,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.383968353271484,
+    "interTokenLatencyP95MS" : 5.946040153503418,
+    "interTokenLatencyP99MS" : 8.862972259521484,
+    "loadTimeSeconds" : 0.6846239566802979,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 829.3919525146484,
+    "memoryAfterLoadMB" : 473.3292694091797,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 81.921875,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 565.546875,
+      "graphicsNoFootprintMB" : 0,
+      "hostAttributedMB" : 843.7513275146484,
+      "hostResidentMB" : 423.4375,
+      "mappedWeightsMB" : 1666.46875,
+      "metalAllocatedMB" : 2232.015625,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0.03125,
+      "overlapFootprintMB" : 0.203125,
+      "overlapMB" : 0.234375,
+      "totalMB" : 2568.9232025146484,
+      "wrappedGPUOnlyMB" : 1643.25,
+      "wrappedLocatedMB" : 1647.03125,
+      "wrappedResidentMB" : 1643.484375
+    },
+    "memoryBaselineMB" : 5.844413757324219,
+    "memoryFinalResidentMB" : 423.71875,
+    "memoryMedianExternalMB" : 81.921875,
+    "memoryMedianMB" : 832.2982025146484,
+    "memoryMedianResidentMB" : 423.484375,
+    "memoryMedianTotalMB" : 2557.4388275146484,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 4,
+    "memoryOverlapQueryMS" : 42.915248,
+    "memoryPeakDuringDecodeMB" : 843.7513275146484,
+    "memoryPeakExternalMB" : 81.921875,
+    "memoryPeakResidentMB" : 423.71875,
+    "memoryPeakTotalMB" : 2568.9232025146484,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 1604.9417993914547,
+    "promptTokensPerSecondWallClock" : 1529.5249665138654,
+    "stopReason" : "length",
+    "streamedChunkCount" : 254,
+    "totalGenerationTimeSeconds" : 2.2587660551071167
+  },
+  "model" : {
+    "displayName" : "Qwen3 1.7B (.litertlm, dynamic INT8)",
+    "hfFilePatterns" : [
+      "Qwen3_1.7B.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-1.7B",
+    "id" : "litert-community\/Qwen3-1.7B\/int8",
+    "onDiskSizeMB" : 1962,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "Qwen3_1.7B.litertlm",
+    "quantization" : "INT8 (dynamic)"
+  },
+  "modelRevision" : "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "outputSample" : "Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also need each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's about processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe things like real-time processing, reduced latency, privacy, and customization. Let me brainstorm:\n\n1. Real-time processing: On-device AI can handle tasks instantly without delays. For example, facial recognition in real-time.\n2. Privacy: Data stays on the device, so user privacy is better protected.\n3. Customization: Users can tailor AI features to their needs.\n4. Low power consumption: On-device processing uses less battery.\n5. No internet dependency: No need for constant connectivity.\n6. Local data storage: Data doesn't have to be sent to the cloud.\n7. Context awareness: Understanding the user's environment and context.\n8. Multitasking: Handling multiple tasks simultaneously.\n9. Language support: Local language models for regional use.\n10. Faster response times: Immediate results without waiting for cloud processing.\n11. Reduced data",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:22:01Z"
+}
+yardstick: appended to records/record_40_q17_text_D.jsonl
+yardstick: run=1 cold=1 TTFT=886ms decode=181.34tok/s peakMB=843
+yardstick: run 2/4 task=long-context-1024-gen256 runtime=litert-lm model=litert-community/Qwen3-1.7B/int8
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE litert_turns prefill=[1355] decode=[256] prompt_turn=0
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19",
+    "sampler" : "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineArtifact" : "CLiteRTLM_mac.xcframework.zip@v0.21.0 sha256:66eaa42dd57674203788a013d002fc6ac16da82a2608b84ebe25f98ac5da224e",
+  "engineVersion" : "v0.21.0",
+  "id" : "EDA58D70-D696-491D-BD62-3D836A479A0D",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 185.6883429699962,
+    "decodeTokensPerSecondWallClock" : 186.48589417359273,
+    "finalThermalState" : "nominal",
+    "firstTokenDecodedMS" : 379.27004089578986,
+    "firstTokenDecodedSlackMS" : 0.75687515476347,
+    "firstTokenLatencyMS" : 395,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.352973937988281,
+    "interTokenLatencyP95MS" : 5.649089813232422,
+    "interTokenLatencyP99MS" : 6.648063659667969,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 829.2982025146484,
+    "memoryAfterLoadMB" : 829.3919525146484,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 82.125,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 552.9375,
+      "graphicsNoFootprintMB" : 12.609375,
+      "hostAttributedMB" : 831.6888275146484,
+      "hostResidentMB" : 424.515625,
+      "mappedWeightsMB" : 1679.078125,
+      "metalAllocatedMB" : 2232.015625,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0.03125,
+      "overlapFootprintMB" : 0.203125,
+      "overlapMB" : 0.234375,
+      "totalMB" : 2557.0638275146484,
+      "wrappedGPUOnlyMB" : 1643.25,
+      "wrappedLocatedMB" : 1647.03125,
+      "wrappedResidentMB" : 1643.484375
+    },
+    "memoryBaselineMB" : 829.3919525146484,
+    "memoryFinalResidentMB" : 424.578125,
+    "memoryMedianExternalMB" : 82.125,
+    "memoryMedianMB" : 831.6732025146484,
+    "memoryMedianResidentMB" : 424.5,
+    "memoryMedianTotalMB" : 2557.0482025146484,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 2,
+    "memoryOverlapQueryMS" : 31.543042,
+    "memoryPeakDuringDecodeMB" : 831.6888275146484,
+    "memoryPeakExternalMB" : 82.125,
+    "memoryPeakResidentMB" : 424.578125,
+    "memoryPeakTotalMB" : 2557.0638275146484,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 3647.5522367167187,
+    "promptTokensPerSecondWallClock" : 3430.0848848069504,
+    "stopReason" : "length",
+    "streamedChunkCount" : 254,
+    "totalGenerationTimeSeconds" : 1.751870036125183
+  },
+  "model" : {
+    "displayName" : "Qwen3 1.7B (.litertlm, dynamic INT8)",
+    "hfFilePatterns" : [
+      "Qwen3_1.7B.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-1.7B",
+    "id" : "litert-community\/Qwen3-1.7B\/int8",
+    "onDiskSizeMB" : 1962,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "Qwen3_1.7B.litertlm",
+    "quantization" : "INT8 (dynamic)"
+  },
+  "modelRevision" : "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "outputSample" : "Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also need each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's about processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe things like real-time processing, reduced latency, privacy, and customization. Let me brainstorm:\n\n1. Real-time processing: On-device AI can handle tasks instantly without delays. For example, facial recognition in real-time.\n2. Privacy: Data stays on the device, so user privacy is better protected.\n3. Customization: Users can tailor AI features to their needs.\n4. Low power consumption: On-device processing uses less battery.\n5. No internet dependency: No need for constant connectivity.\n6. Local data storage: Data doesn't have to be sent to the cloud.\n7. Context awareness: Understanding the user's environment and context.\n8. Multitasking: Handling multiple tasks simultaneously.\n9. Language support: Local language models for regional use.\n10. Faster response times: Immediate results without waiting for cloud processing.\n11. Reduced data",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:22:03Z"
+}
+yardstick: appended to records/record_40_q17_text_D.jsonl
+yardstick: run=2 cold=0 TTFT=395ms decode=185.69tok/s peakMB=831
+yardstick: run 3/4 task=long-context-1024-gen256 runtime=litert-lm model=litert-community/Qwen3-1.7B/int8
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE litert_turns prefill=[1355] decode=[256] prompt_turn=0
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19",
+    "sampler" : "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineArtifact" : "CLiteRTLM_mac.xcframework.zip@v0.21.0 sha256:66eaa42dd57674203788a013d002fc6ac16da82a2608b84ebe25f98ac5da224e",
+  "engineVersion" : "v0.21.0",
+  "id" : "506AF5E2-19DD-43C7-9191-398A456B761C",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 187.39490499356847,
+    "decodeTokensPerSecondWallClock" : 188.2561059866855,
+    "finalThermalState" : "nominal",
+    "firstTokenDecodedMS" : 377.30545829981565,
+    "firstTokenDecodedSlackMS" : 0.75687515476347,
+    "firstTokenLatencyMS" : 393,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.306005477905273,
+    "interTokenLatencyP95MS" : 5.5969953536987305,
+    "interTokenLatencyP99MS" : 6.255030632019043,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 829.5325775146484,
+    "memoryAfterLoadMB" : 829.2982025146484,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 82.125,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 552.9375,
+      "graphicsNoFootprintMB" : 12.609375,
+      "hostAttributedMB" : 831.9857025146484,
+      "hostResidentMB" : 424.890625,
+      "mappedWeightsMB" : 1679.078125,
+      "metalAllocatedMB" : 2232.015625,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0.03125,
+      "overlapFootprintMB" : 0.203125,
+      "overlapMB" : 0.234375,
+      "totalMB" : 2557.3607025146484,
+      "wrappedGPUOnlyMB" : 1643.25,
+      "wrappedLocatedMB" : 1647.03125,
+      "wrappedResidentMB" : 1643.484375
+    },
+    "memoryBaselineMB" : 829.2982025146484,
+    "memoryFinalResidentMB" : 424.890625,
+    "memoryMedianExternalMB" : 82.125,
+    "memoryMedianMB" : 831.9388275146484,
+    "memoryMedianResidentMB" : 424.84375,
+    "memoryMedianTotalMB" : 2557.3138275146484,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 2,
+    "memoryOverlapQueryMS" : 30.572542,
+    "memoryPeakDuringDecodeMB" : 831.9857025146484,
+    "memoryPeakExternalMB" : 82.125,
+    "memoryPeakResidentMB" : 424.890625,
+    "memoryPeakTotalMB" : 2557.3607025146484,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 3667.2364081541778,
+    "promptTokensPerSecondWallClock" : 3445.951432260521,
+    "stopReason" : "length",
+    "streamedChunkCount" : 254,
+    "totalGenerationTimeSeconds" : 1.7372989654541016
+  },
+  "model" : {
+    "displayName" : "Qwen3 1.7B (.litertlm, dynamic INT8)",
+    "hfFilePatterns" : [
+      "Qwen3_1.7B.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-1.7B",
+    "id" : "litert-community\/Qwen3-1.7B\/int8",
+    "onDiskSizeMB" : 1962,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "Qwen3_1.7B.litertlm",
+    "quantization" : "INT8 (dynamic)"
+  },
+  "modelRevision" : "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "outputSample" : "Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also need each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's about processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe things like real-time processing, reduced latency, privacy, and customization. Let me brainstorm:\n\n1. Real-time processing: On-device AI can handle tasks instantly without delays. For example, facial recognition in real-time.\n2. Privacy: Data stays on the device, so user privacy is better protected.\n3. Customization: Users can tailor AI features to their needs.\n4. Low power consumption: On-device processing uses less battery.\n5. No internet dependency: No need for constant connectivity.\n6. Local data storage: Data doesn't have to be sent to the cloud.\n7. Context awareness: Understanding the user's environment and context.\n8. Multitasking: Handling multiple tasks simultaneously.\n9. Language support: Local language models for regional use.\n10. Faster response times: Immediate results without waiting for cloud processing.\n11. Reduced data",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:22:05Z"
+}
+yardstick: appended to records/record_40_q17_text_D.jsonl
+yardstick: run=3 cold=0 TTFT=393ms decode=187.39tok/s peakMB=831
+yardstick: run 4/4 task=long-context-1024-gen256 runtime=litert-lm model=litert-community/Qwen3-1.7B/int8
+YARDSTICK_WARN context_tokens_forced=2048 below_estimate=2554
+YARDSTICK_NOTE litert_turns prefill=[1355] decode=[256] prompt_turn=0
+{
+  "conditions" : {
+    "passState" : "after a full pass",
+    "promptVersion" : "noref-2026-10-19",
+    "sampler" : "model file: top-k 20, top-p 0.95, temperature 0.6"
+  },
+  "device" : {
+    "batteryLevel" : -1,
+    "batteryState" : "unknown",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "Mac16,9",
+    "physicalMemoryMB" : 131072,
+    "processorCount" : 16,
+    "systemName" : "macOS",
+    "systemVersion" : "Version 27.0 (Build 26A428)"
+  },
+  "engineArtifact" : "CLiteRTLM_mac.xcframework.zip@v0.21.0 sha256:66eaa42dd57674203788a013d002fc6ac16da82a2608b84ebe25f98ac5da224e",
+  "engineVersion" : "v0.21.0",
+  "id" : "D8F6E200-9C96-41E1-B46F-F087825D4900",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 186.56245647369448,
+    "decodeTokensPerSecondWallClock" : 188.0062385337355,
+    "finalThermalState" : "nominal",
+    "firstTokenDecodedMS" : 381.9755408912897,
+    "firstTokenDecodedSlackMS" : 0.75687515476347,
+    "firstTokenLatencyMS" : 401,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off+litert-file-sampler",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.316972732543945,
+    "interTokenLatencyP95MS" : 5.882024765014648,
+    "interTokenLatencyP99MS" : 7.121920585632324,
+    "memoryAccountingBasis" : "apple-vm-wrapped-pages-v1",
+    "memoryAfterGenerationMB" : 829.7513275146484,
+    "memoryAfterLoadMB" : 829.5325775146484,
+    "memoryAtTotalPeak" : {
+      "externalMB" : 82.140625,
+      "graphicsCompressedMB" : 0,
+      "graphicsMB" : 552.9375,
+      "graphicsNoFootprintMB" : 12.609375,
+      "hostAttributedMB" : 832.2200775146484,
+      "hostResidentMB" : 425.171875,
+      "mappedWeightsMB" : 1679.078125,
+      "metalAllocatedMB" : 2232.015625,
+      "neuralCompressedMB" : 0,
+      "neuralMB" : 0,
+      "neuralNoFootprintMB" : 0,
+      "overlapExternalMB" : 0.03125,
+      "overlapFootprintMB" : 0.203125,
+      "overlapMB" : 0.234375,
+      "totalMB" : 2557.6107025146484,
+      "wrappedGPUOnlyMB" : 1643.25,
+      "wrappedLocatedMB" : 1647.03125,
+      "wrappedResidentMB" : 1643.484375
+    },
+    "memoryBaselineMB" : 829.5325775146484,
+    "memoryFinalResidentMB" : 425.171875,
+    "memoryMedianExternalMB" : 82.140625,
+    "memoryMedianMB" : 832.1732025146484,
+    "memoryMedianResidentMB" : 425.125,
+    "memoryMedianTotalMB" : 2557.5638275146484,
+    "memoryOverlapFailedQueries" : 0,
+    "memoryOverlapQueries" : 2,
+    "memoryOverlapQueryMS" : 29.848375,
+    "memoryPeakDuringDecodeMB" : 832.2200775146484,
+    "memoryPeakExternalMB" : 82.140625,
+    "memoryPeakResidentMB" : 425.171875,
+    "memoryPeakTotalMB" : 2557.6107025146484,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 3638.9218240407436,
+    "promptTokensPerSecondWallClock" : 3378.496765382083,
+    "stopReason" : "length",
+    "streamedChunkCount" : 254,
+    "totalGenerationTimeSeconds" : 1.7469440698623657
+  },
+  "model" : {
+    "displayName" : "Qwen3 1.7B (.litertlm, dynamic INT8)",
+    "hfFilePatterns" : [
+      "Qwen3_1.7B.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-1.7B",
+    "id" : "litert-community\/Qwen3-1.7B\/int8",
+    "onDiskSizeMB" : 1962,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "Qwen3_1.7B.litertlm",
+    "quantization" : "INT8 (dynamic)"
+  },
+  "modelRevision" : "3e71fdc616e563401dead2e0992fbf39c79390f6",
+  "outputSample" : "Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also need each item explained with two full sentences. Let me start by recalling what on-device AI entails. It's about processing data locally on the device, like a smartphone or tablet, rather than sending it to the cloud.\n\nFirst, I need to think of specific capabilities. Maybe things like real-time processing, reduced latency, privacy, and customization. Let me brainstorm:\n\n1. Real-time processing: On-device AI can handle tasks instantly without delays. For example, facial recognition in real-time.\n2. Privacy: Data stays on the device, so user privacy is better protected.\n3. Customization: Users can tailor AI features to their needs.\n4. Low power consumption: On-device processing uses less battery.\n5. No internet dependency: No need for constant connectivity.\n6. Local data storage: Data doesn't have to be sent to the cloud.\n7. Context awareness: Understanding the user's environment and context.\n8. Multitasking: Handling multiple tasks simultaneously.\n9. Language support: Local language models for regional use.\n10. Faster response times: Immediate results without waiting for cloud processing.\n11. Reduced data",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-23T13:22:07Z"
+}
+yardstick: appended to records/record_40_q17_text_D.jsonl
+yardstick: run=4 cold=0 TTFT=401ms decode=186.56tok/s peakMB=832
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x784a927060, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x784a927000, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x784a926f40, name=GPU WebGPU
+MLX3_END rc=0

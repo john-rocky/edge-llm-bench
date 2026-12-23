@@ -1,0 +1,408 @@
+$ cd /data/local/tmp/llmbench
+$ if [ -e /data/local/tmp/llmbench/t_gmem_stop ]; then echo STOPPED; exit 9; fi; : > /data/local/tmp/llmbench/t_gmem_stop; LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13642-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13642-snapdragon/lib GGML_OPENCL_KERNEL_CACHE_DIR=/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache GGML_OPENCL_KERNEL_CACHE_DEBUG=1 GGML_OPENCL_FA_GMEM=1 /data/local/tmp/llmbench/engines/b13642-snapdragon/bin/llama-cli -lv 4 -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st --chat-template-kwargs '{"enable_thinking":false}' -ngl 99 -fa on -ub 1024 --device GPUOpenCL; r=$?; [ $r = 0 ] && rm -f /data/local/tmp/llmbench/t_gmem_stop; exit $r
+
+Failed to write while dumping service TEMP 402
+battery: Broken pipe
+CEIL 1798039199.998879 3628800 4742400
+CEIL 1798039200.506880 3628800 4742400
+CEIL 1798039201.015062 3628800 4742400
+CEIL 1798039201.521472 3628800 4742400
+CEIL 1798039202.025874 3628800 4742400
+CEIL 1798039202.532552 3628800 4742400
+CEIL 1798039203.040291 3628800 4742400
+CEIL 1798039203.547239 3628800 4742400
+CEIL 1798039204.053669 3628800 4742400
+CEIL 1798039204.561163 3628800 4742400
+CEIL 1798039205.070558 3628800 4742400
+CEIL 1798039205.577354 3628800 4742400
+CEIL 1798039206.084946 3628800 4742400
+CEIL 1798039206.592337 3628800 4742400
+CEIL 1798039207.099089 3628800 4742400
+CEIL 1798039207.605522 3628800 4742400
+CEIL 1798039208.111807 3628800 4742400
+CEIL 1798039208.618295 3628800 4742400
+CEIL 1798039209.125500 3628800 4742400
+CEIL 1798039209.633277 3628800 4742400
+CEIL 1798039210.140253 3628800 4742400
+CEIL 1798039210.647869 3628800 4742400
+CEIL 1798039211.157684 3628800 4742400
+CEIL 1798039211.666617 3628800 4742400
+CEIL 1798039212.177318 3628800 4742400
+CEIL 1798039212.690383 3628800 4742400
+CEIL 1798039213.200898 3628800 4396800
+EXIT 0
+===OUT===
+0.00.002.047 W Setting 'enable_thinking' via --chat-template-kwargs is deprecated. Use --reasoning on / --reasoning off instead.
+0.00.020.046 I ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+0.00.020.743 I 
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+0.00.020.810 I ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+0.00.020.833 I ggml-hex: Loading driver libcdsprpc.so
+0.00.022.034 I ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+0.00.022.049 I ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+0.00.022.050 I ggml-hex: Hexagon Arch version v81, DMA64 enabled
+0.00.022.051 I ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+0.00.027.207 I load_backend: loaded RPC backend from /data/local/tmp/llmbench/libggml-rpc.so
+0.00.032.874 I load_backend: loaded CPU backend from /data/local/tmp/llmbench/libggml-cpu-android_armv9.2_2.so
+
+
+Loading model... |0.00.033.462 I cmn  common_param: common_params_print_info: build 13642 (b580dc116) with Clang 21.0.0 for Android aarch64
+0.00.033.470 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.033.471 I cmn  common_param: device_info:
+0.00.033.473 I cmn  common_param:   - GPUOpenCL: QUALCOMM Adreno(TM) 840 (5561 MiB, 4537 MiB free)
+0.00.033.475 I cmn  common_param:   - HTP0    : Hexagon (0 MiB, 0 MiB free)
+0.00.033.490 I cmn  common_param:   - CPU     : CPU (11122 MiB, 11122 MiB free)
+0.00.033.494 I cmn  common_param:   - CPU     : CPU (11122 MiB, 11122 MiB free)
+0.00.033.577 I cmn  common_param: system_info: n_threads = 4 (n_threads_batch = 4) / 8 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | REPACK = 1 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | SVE = 1 | DOTPROD = 1 | SVE_CNT = 16 | SME = 1 | REPACK = 1 | 
+0.00.033.624 I srv  init_listene: running without SSL
+0.00.034.561 I srv          init: using 7 threads for HTTP server
+0.00.034.616 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.036.260 I srv    load_model: loading model '/data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf'
+0.00.036.265 I srv    load_model: local path '/data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf'
+0.00.036.303 I cmn  common_fit_a: fitting params to device memory ...
+0.00.036.307 I cmn  common_fit_a: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
+0.00.036.336 I common_params_fit_impl: getting device memory data for initial parameters:
+-\ggml_opencl: fa_cache MISS ms=27 ok=1 tag=fa f32_f16 decode512 vec
+|../.ggml_opencl: fa_cache MISS ms=31 ok=1 tag=fa prepass f16
+0.00.497.045 I common_memory_breakdown_print: | memory breakdown [MiB]                  | total   free    self   model   context   compute    unaccounted |
+0.00.497.055 I common_memory_breakdown_print: |   - GPUOpenCL (QUALCOMM Adreno(TM) 840) |  5561 = 4537 + (1586 =  1407 +      30 +     149) +        -562 |
+0.00.497.055 I common_memory_breakdown_print: |   - Host                                |                 1822 =  1756 +       0 +      66                |
+-0.00.541.421 I common_params_fit_impl: projected to use 1586 MiB of device memory vs. 4537 MiB of free device memory
+0.00.541.432 I common_params_fit_impl: will leave 2950 >= 1024 MiB of free device memory, no changes needed
+0.00.541.433 I common_fit_params: successfully fit params to free device memory
+0.00.541.435 I common_fit_params: fitting params to free memory took 0.51 seconds
+0.00.578.281 I llama_model_loader: loaded meta data with 56 key-value pairs and 601 tensors from /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf (version GGUF V3 (latest))
+0.00.578.300 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.578.302 I llama_model_loader: - kv   0:                       general.architecture str              = gemma4
+0.00.578.302 I llama_model_loader: - kv   1:                               general.type str              = model
+0.00.578.303 I llama_model_loader: - kv   2:                     general.sampling.top_k i32              = 64
+0.00.578.306 I llama_model_loader: - kv   3:                     general.sampling.top_p f32              = 0.950000
+0.00.578.306 I llama_model_loader: - kv   4:                      general.sampling.temp f32              = 1.000000
+0.00.578.307 I llama_model_loader: - kv   5:                               general.name str              = Gemma-4-E2B-It
+0.00.578.307 I llama_model_loader: - kv   6:                           general.basename str              = Gemma-4-E2B-It
+0.00.578.308 I llama_model_loader: - kv   7:                       general.quantized_by str              = Unsloth
+0.00.578.308 I llama_model_loader: - kv   8:                         general.size_label str              = 4.6B
+0.00.578.309 I llama_model_loader: - kv   9:                            general.license str              = apache-2.0
+0.00.578.310 I llama_model_loader: - kv  10:                       general.license.link str              = https://ai.google.dev/gemma/docs/gemm...
+0.00.578.312 I llama_model_loader: - kv  11:                           general.repo_url str              = https://huggingface.co/unsloth
+0.00.578.313 I llama_model_loader: - kv  12:                   general.base_model.count u32              = 1
+0.00.578.314 I llama_model_loader: - kv  13:                  general.base_model.0.name str              = Gemma 4 E2B It
+0.00.578.314 I llama_model_loader: - kv  14:          general.base_model.0.organization str              = Google
+0.00.578.315 I llama_model_loader: - kv  15:              general.base_model.0.repo_url str              = https://huggingface.co/google/gemma-4...
+0.00.578.316 I llama_model_loader: - kv  16:                               general.tags arr[str,2]       = ["unsloth", "any-to-any"]
+0.00.578.316 I llama_model_loader: - kv  17:                         gemma4.block_count u32              = 35
+0.00.578.317 I llama_model_loader: - kv  18:                      gemma4.context_length u32              = 131072
+0.00.578.317 I llama_model_loader: - kv  19:                    gemma4.embedding_length u32              = 1536
+0.00.578.318 I llama_model_loader: - kv  20:                 gemma4.feed_forward_length arr[i32,35]      = [6144, 6144, 6144, 6144, 6144, 6144, ...
+0.00.578.318 I llama_model_loader: - kv  21:                gemma4.attention.head_count u32              = 8
+0.00.578.319 I llama_model_loader: - kv  22:             gemma4.attention.head_count_kv u32              = 1
+0.00.578.319 I llama_model_loader: - kv  23:                      gemma4.rope.freq_base f32              = 1000000.000000
+0.00.578.320 I llama_model_loader: - kv  24:                  gemma4.rope.freq_base_swa f32              = 10000.000000
+0.00.578.321 I llama_model_loader: - kv  25:    gemma4.attention.layer_norm_rms_epsilon f32              = 0.000001
+0.00.578.321 I llama_model_loader: - kv  26:                gemma4.attention.key_length u32              = 512
+0.00.578.321 I llama_model_loader: - kv  27:              gemma4.attention.value_length u32              = 512
+0.00.578.322 I llama_model_loader: - kv  28:             gemma4.final_logit_softcapping f32              = 30.000000
+0.00.578.322 I llama_model_loader: - kv  29:            gemma4.attention.sliding_window u32              = 512
+0.00.578.322 I llama_model_loader: - kv  30:          gemma4.attention.shared_kv_layers u32              = 20
+0.00.578.323 I llama_model_loader: - kv  31:    gemma4.embedding_length_per_layer_input u32              = 256
+0.00.578.324 I llama_model_loader: - kv  32:    gemma4.attention.sliding_window_pattern arr[bool,35]     = [true, true, true, true, false, true,...
+0.00.578.324 I llama_model_loader: - kv  33:            gemma4.attention.key_length_swa u32              = 256
+0.00.578.324 I llama_model_loader: - kv  34:          gemma4.attention.value_length_swa u32              = 256
+0.00.578.324 I llama_model_loader: - kv  35:                gemma4.rope.dimension_count u32              = 512
+0.00.578.325 I llama_model_loader: - kv  36:            gemma4.rope.dimension_count_swa u32              = 256
+0.00.578.325 I llama_model_loader: - kv  37:                       tokenizer.ggml.model str              = gemma4
+0.00.578.326 I llama_model_loader: - kv  38:                      tokenizer.ggml.tokens arr[str,262144]  = ["<pad>", "<eos>", "<bos>", "<unk>", ...
+0.00.578.327 I llama_model_loader: - kv  39:                      tokenizer.ggml.scores arr[f32,262144]  = [-1000.000000, -1000.000000, -1000.00...
+0.00.578.328 I llama_model_loader: - kv  40:                  tokenizer.ggml.token_type arr[i32,262144]  = [3, 1, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, ...
+0.00.578.330 I llama_model_loader: - kv  41:                      tokenizer.ggml.merges arr[str,514906]  = ["\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n \n", ...
+0.00.578.331 I llama_model_loader: - kv  42:                tokenizer.ggml.bos_token_id u32              = 2
+0.00.578.331 I llama_model_loader: - kv  43:                tokenizer.ggml.eos_token_id u32              = 106
+0.00.578.331 I llama_model_loader: - kv  44:            tokenizer.ggml.unknown_token_id u32              = 3
+0.00.578.331 I llama_model_loader: - kv  45:            tokenizer.ggml.padding_token_id u32              = 0
+0.00.578.332 I llama_model_loader: - kv  46:               tokenizer.ggml.mask_token_id u32              = 4
+0.00.578.332 I llama_model_loader: - kv  47:            tokenizer.ggml.add_space_prefix bool             = false
+0.00.578.332 I llama_model_loader: - kv  48:               tokenizer.ggml.add_bos_token bool             = true
+0.00.578.333 I llama_model_loader: - kv  49:               general.quantization_version u32              = 2
+0.00.578.333 I llama_model_loader: - kv  50:                          general.file_type u32              = 15
+0.00.578.333 I llama_model_loader: - kv  51:                      quantize.imatrix.file str              = gemma-4-E2B-it-GGUF/imatrix_unsloth.gguf
+0.00.578.334 I llama_model_loader: - kv  52:                   quantize.imatrix.dataset str              = unsloth_calibration_gemma-4-E2B-it.txt
+0.00.578.334 I llama_model_loader: - kv  53:             quantize.imatrix.entries_count u32              = 275
+0.00.578.334 I llama_model_loader: - kv  54:              quantize.imatrix.chunks_count u32              = 141
+0.00.578.335 I llama_model_loader: - kv  55:                    tokenizer.chat_template str              = {%- macro format_parameters(propertie...
+0.00.578.336 I llama_model_loader: - type  f32:  353 tensors
+0.00.578.336 I llama_model_loader: - type q4_K:  212 tensors
+0.00.578.336 I llama_model_loader: - type q5_K:    1 tensors
+0.00.578.337 I llama_model_loader: - type q6_K:   34 tensors
+0.00.578.337 I llama_model_loader: - type bf16:    1 tensors
+0.00.578.337 I print_info: file format = GGUF V3 (latest)
+0.00.578.338 I print_info: file type   = Q4_K - Medium
+0.00.578.338 I print_info: file size   = 2.88 GiB (5.32 BPW) 
+0.00.578.343 I llama_prepare_model_devices: using device GPUOpenCL (QUALCOMM Adreno(TM) 840) (unknown id) - 4537 MiB free
+\0.00.684.349 I load: 0 unused tokens
+0.00.694.595 W load: control-looking token:    212 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.00.694.621 W load: control-looking token:     50 '<|tool_response>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.00.694.626 W load: control-looking token:      1 '<eos>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.00.698.481 I load: printing all EOG tokens:
+0.00.698.488 I load:   - 1 ('<eos>')
+0.00.698.488 I load:   - 50 ('<|tool_response>')
+0.00.698.488 I load:   - 106 ('<turn|>')
+0.00.698.489 I load:   - 212 ('</s>')
+0.00.698.490 W load: '</s>' is a normal token here, removing it from EOG list
+0.00.698.602 I load: special tokens cache size = 24
+0.00.708.915 I load: token to piece cache size = 1.9445 MB
+0.00.708.956 I print_info: arch                  = gemma4
+0.00.708.957 I print_info: vocab_only            = 0
+0.00.708.957 I print_info: no_alloc              = 0
+0.00.708.958 I print_info: n_ctx_train           = 131072
+0.00.708.958 I print_info: n_embd_inp            = 1536
+0.00.708.958 I print_info: n_embd                = 1536
+0.00.708.959 I print_info: n_embd_out            = 1536
+0.00.708.959 I print_info: n_layer               = 35
+0.00.708.961 I print_info: n_layer_all           = 35
+0.00.708.967 I print_info: n_head                = 8
+0.00.708.968 I print_info: n_head_kv             = 1
+0.00.708.968 I print_info: n_rot                 = 512
+0.00.708.969 I print_info: n_swa                 = 512
+0.00.708.969 I print_info: is_swa_any            = 1
+0.00.708.969 I print_info: non_causal_type       = 1
+0.00.708.970 I print_info: n_embd_head_k         = 512
+0.00.708.970 I print_info: n_embd_head_v         = 512
+0.00.708.971 I print_info: n_gqa                 = 8
+0.00.708.975 I print_info: n_embd_k_gqa          = [256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512]
+0.00.708.978 I print_info: n_embd_v_gqa          = [256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512, 256, 256, 256, 256, 512]
+0.00.708.979 I print_info: f_norm_eps            = 0.0e+00
+0.00.708.979 I print_info: f_norm_rms_eps        = 1.0e-06
+0.00.708.979 I print_info: f_clamp_kqv           = 0.0e+00
+0.00.708.980 I print_info: f_max_alibi_bias      = 0.0e+00
+0.00.708.980 I print_info: f_logit_scale         = 0.0e+00
+0.00.708.980 I print_info: f_attn_scale          = 1.0e+00
+0.00.708.980 I print_info: f_attn_value_scale    = 0.0000
+0.00.708.984 I print_info: n_ff                  = [6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 6144, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288, 12288]
+0.00.708.984 I print_info: n_expert              = 0
+0.00.708.984 I print_info: n_expert_used         = 0
+0.00.708.984 I print_info: n_expert_groups       = 0
+0.00.708.985 I print_info: n_group_used          = 0
+0.00.708.985 I print_info: causal attn           = 1
+0.00.708.985 I print_info: pooling type          = -1
+0.00.708.985 I print_info: rope type             = 2
+0.00.708.985 I print_info: rope scaling          = linear
+0.00.708.986 I print_info: freq_base_train       = 1000000.0
+0.00.708.986 I print_info: freq_scale_train      = 1
+0.00.708.986 I print_info: freq_base_swa         = 10000.0
+0.00.708.986 I print_info: freq_scale_swa        = 1
+0.00.708.987 I print_info: n_embd_head_k_swa     = 256
+0.00.708.987 I print_info: n_embd_head_v_swa     = 256
+0.00.708.987 I print_info: n_rot_swa             = 256
+0.00.708.987 I print_info: n_ctx_orig_yarn       = 131072
+0.00.708.987 I print_info: rope_yarn_log_mul     = 0.0000
+0.00.708.988 I print_info: rope_finetuned        = unknown
+0.00.708.988 I print_info: model type            = E2B
+0.00.708.988 I print_info: model params          = 4.65 B
+0.00.708.988 I print_info: general.name          = Gemma-4-E2B-It
+0.00.708.989 I print_info: vocab type            = BPE
+0.00.708.989 I print_info: n_vocab               = 262144
+0.00.708.989 I print_info: n_merges              = 514906
+0.00.708.990 I print_info: BOS token             = 2 '<bos>'
+0.00.708.990 I print_info: EOS token             = 106 '<turn|>'
+0.00.708.990 I print_info: UNK token             = 3 '<unk>'
+0.00.708.990 I print_info: PAD token             = 0 '<pad>'
+0.00.708.991 I print_info: MASK token            = 4 '<mask>'
+0.00.708.991 I print_info: LF token              = 107 '
+'
+0.00.708.991 I print_info: EOG token             = 1 '<eos>'
+0.00.708.991 I print_info: EOG token             = 50 '<|tool_response>'
+0.00.708.992 I print_info: EOG token             = 106 '<turn|>'
+0.00.708.992 I print_info: max token length      = 93
+0.00.708.994 I load_tensors: loading model tensors, this can take a while... (load_mode = none)
+ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache' (GGML_OPENCL_KERNEL_CACHE_DIR=off to disable)
+0.00.711.834 I ggml_opencl: kernel cache enabled at '/data/local/tmp/llmbench/engines/b13642-snapdragon/clcache'
+0.00.711.866 I ggml_opencl: loading OpenCL kernelsggml_opencl: cache HIT  [h=1 m=0 s=0] key=904c1bd106557d52 src=5228B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+|.ggml_opencl: cache HIT  [h=85 m=0 s=0] key=ad0929deef0736f8 src=30213B opts='-cl-std=CL3.0 -cl-mad-enable -cl-unsafe-math-optimizations -cl-finite-math-only -cl-fast-relaxed-math'
+.
+/0.00.838.402 I load_tensors: offloading output layer to GPU
+0.00.838.410 I load_tensors: offloading 34 repeating layers to GPU
+0.00.838.411 I load_tensors: offloaded 36/36 layers to GPU
+0.00.838.413 I load_tensors:          CPU model buffer size =  1756.00 MiB
+0.00.838.414 I load_tensors:       OpenCL model buffer size =  1407.85 MiB
+-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|0.04.380.971 I cmn  common_init_: added <eos> logit bias = -inf
+0.04.380.993 I cmn  common_init_: added <|tool_response> logit bias = -inf
+0.04.380.994 I cmn  common_init_: added <turn|> logit bias = -inf
+0.04.381.797 I llama_context: constructing llama_context
+0.04.381.803 I llama_context: n_seq_max             = 1
+0.04.381.804 I llama_context: n_ctx                 = 2048
+0.04.381.804 I llama_context: n_ctx_seq             = 2048
+0.04.381.805 I llama_context: n_batch               = 2048
+0.04.381.805 I llama_context: n_ubatch              = 1024
+0.04.381.806 I llama_context: causal_attn           = 1
+0.04.381.806 I llama_context: flash_attn            = enabled
+0.04.381.807 I llama_context: kv_unified            = false
+0.04.381.808 I llama_context: freq_base             = 1000000.0
+0.04.381.809 I llama_context: freq_scale            = 1
+0.04.381.809 I llama_context: n_rs_seq              = 0
+0.04.381.809 I llama_context: rs_replay             = false
+0.04.381.809 I llama_context: n_outputs_max         = 1
+0.04.381.810 I llama_context: n_outputs_max_per_seq = 1
+0.04.381.810 I llama_context: n_ctx_seq (2048) < n_ctx_train (131072) -- the full capacity of the model will not be utilized
+0.04.381.824 I ggml_opencl: OpenCL device: QUALCOMM Adreno(TM) 840
+0.04.381.824 I ggml_opencl: OpenCL driver: OpenCL 3.0 QUALCOMM build: 0842.19.8 Compiler E031.50.19.18
+0.04.381.825 I ggml_opencl: vector subgroup broadcast support: true
+0.04.381.825 I ggml_opencl: subgroup shuffle support: true
+0.04.381.825 I ggml_opencl: device FP16 support: true
+0.04.381.826 I ggml_opencl: khr dot product support: true
+0.04.381.826 I ggml_opencl: mem base addr align: 128
+0.04.381.826 I ggml_opencl: global mem size: 5561 MB
+0.04.381.827 I ggml_opencl: max mem alloc size: 1390 MB
+0.04.381.827 I ggml_opencl: on-chip global mem size: 18432 KB
+0.04.381.828 I ggml_opencl: device max image buffer size (pixels): 134217728
+0.04.381.828 I ggml_opencl: device max image2d size: 16384 x 16384
+0.04.381.828 I ggml_opencl: device max workgroup size: 1024
+0.04.381.828 I ggml_opencl: SVM coarse grain buffer support: true
+0.04.381.829 I ggml_opencl: SVM fine grain buffer support: true
+0.04.381.830 I ggml_opencl: SVM fine grain system support: false
+0.04.381.830 I ggml_opencl: SVM atomics support: true
+0.04.381.830 I ggml_opencl: cl_qcom_subgroup_shuffle support: true
+0.04.381.831 I ggml_opencl: flattening quantized weights representation as struct of arrays (GGML_OPENCL_SOA_Q)
+0.04.381.831 I ggml_opencl: using kernels optimized for Adreno (GGML_OPENCL_USE_ADRENO_KERNELS)
+0.04.381.832 I ggml_opencl: Adreno xmem F16xF32 GEMM enabled (temporary weight prepack)
+0.04.381.992 I llama_context:        CPU  output buffer size =     1.00 MiB
+0.04.381.994 I llama_kv_cache_iswa: creating non-SWA KV cache, size = 2048 cells
+0.04.387.783 I llama_kv_cache:     OpenCL KV buffer size =    12.00 MiB
+0.04.387.788 I llama_kv_cache: size =   12.00 MiB (  2048 cells,   3 layers,  1/1 seqs), K (f16):    6.00 MiB, V (f16):    6.00 MiB
+0.04.387.788 I llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 512
+0.04.387.789 I llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 512
+0.04.387.790 I llama_kv_cache_iswa: creating     SWA KV cache, size = 1536 cells
+0.04.388.912 I llama_kv_cache:     OpenCL KV buffer size =    18.00 MiB
+0.04.388.918 I llama_kv_cache: size =   18.00 MiB (  1536 cells,  12 layers,  1/1 seqs), K (f16):    9.00 MiB, V (f16):    9.00 MiB
+0.04.388.918 I llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 256
+0.04.388.919 I llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 256
+0.04.388.923 I sched_reserve: reserving ...
+0.04.389.622 I resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+0.04.390.059 I resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+0.04.390.322 I resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+0.04.390.592 I resolve_fused_ops: fused DeepSeek V4 HC post enabled
+0.04.395.494 I sched_reserve:     OpenCL compute buffer size =   143.05 MiB
+0.04.395.500 I sched_reserve:        CPU compute buffer size =    72.07 MiB
+0.04.395.501 I sched_reserve: graph: nodes = 1521, splits = 2, input objects = 5, input tensors = 17
+0.04.395.502 I sched_reserve: reserve took 6.58 ms, sched copies = 1
+0.04.395.668 I cmn          init: llama threadpool init, n_threads = 4
+0.04.395.787 I cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+ggml_opencl: fa_cache HIT ms=0 ok=1 tag=kernel_flash_attn_gmem_decode
+/0.04.462.024 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 2048, kv_unified = 'false'
+0.04.462.040 I spec common_specu: no implementations specified for speculative decoding
+0.04.462.041 I srv    load_model: prompt sharing between slots is disabled: single slot
+0.04.462.042 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 2048
+0.04.462.064 I srv    load_model: prompt cache is enabled, size limit: 8192 MiB
+0.04.462.065 I srv    load_model: use `--cache-ram 0` to disable the prompt cache
+0.04.462.066 I srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+0.04.462.066 I srv    load_model: context checkpoints enabled, max = 32, min spacing = 8192
+0.04.462.083 I srv          init: idle slots will be saved to prompt cache upon starting a new task
+0.04.472.921 I srv          init: init: chat template, example_format: '<|turn>system
+You are a helpful assistant<turn|>
+<|turn>user
+Hello<turn|>
+<|turn>model
+Hi there<turn|>
+<|turn>user
+How are you?<turn|>
+<|turn>model
+'
+0.04.473.223 I srv          init: init: chat template, thinking = 1
+0.04.473.252 I srv          init: preserve_reasoning kwarg: not supported by template
+0.04.473.282 I srv  server_run_i: model loaded
+0.04.473.362 I srv  server_on_li: listening on http://localhost:49933
+0.04.473.441 I srv  update_slots: all slots are idle
+-\ 0.04.662.468 I srv  server_strea: conv_id= (empty=1)
+0.04.665.651 I slot       select: id  0 | task -1 |  - skipping, slot is empty
+0.04.665.660 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.04.665.662 I srv  update_promp: updating prompt cache
+0.04.665.666 I srv   find_better:  - looking for better prompt, base f_keep = -1.000, f_sim = 0.000
+0.04.665.675 I srv        update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 2048 tokens, 8589934592 est)
+0.04.665.676 I srv  update_promp: prompt cache update took 0.01 ms
+0.04.665.713 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> ?top-p -> min-p -> ?xtc -> temp-ext -> greedy 
+0.04.665.720 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 64, top_p = 1.000, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.04.665.721 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.04.665.729 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 2048, n_keep = 0, task.n_tokens = 1123
+0.04.665.740 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.04.670.892 I slot   operator(): id  0 | task 0 | cached n_tokens = 1, memory_seq_rm [1, end)
+0.04.682.455 I slot create_check: id  0 | task 0 | created context checkpoint 1 of 32 (pos_min = 0, pos_max = 0, n_tokens = 1, size = 0.012 MiB)
+0.04.687.271 I ggml_opencl: lazy-compiling flash_attn prepass for DK=256 DV=256
+ggml_opencl: fa_cache HIT ms=3 ok=1 tag=fa prepass f16
+ggml_opencl: fa_cache HIT ms=7 ok=1 tag=fa f32_f16
+ggml_opencl: fa_cache HIT ms=2 ok=1 tag=fa f32_f16 MQ_GQA=8
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 c32 g8 d256 NSG2
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 split
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 mq decode
+ggml_opencl: fa_cache HIT ms=9 ok=1 tag=fa f32_f16
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 prefill512
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 prefill512 split
+ggml_opencl: fa_cache HIT ms=1 ok=1 tag=fa f32_f16 mq decode
+0.04.727.991 I slot   operator(): id  0 | task 0 | cached n_tokens = 95, memory_seq_rm [95, end)
+0.04.764.543 I slot create_check: id  0 | task 0 | created context checkpoint 2 of 32 (pos_min = 0, pos_max = 94, n_tokens = 95, size = 1.115 MiB)
+0.04.799.786 I slot   operator(): id  0 | task 0 | cached n_tokens = 1119, memory_seq_rm [1119, end)
+0.04.799.964 I slot init_sampler: id  0 | task 0 | init sampler, took 0.16 ms, tokens: text = 1123, total = 1123
+0.05.262.701 I slot create_check: id  0 | task 0 | created context checkpoint 3 of 32 (pos_min = 0, pos_max = 1118, n_tokens = 1119, size = 6.006 MiB)
+
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13642-b580dc116
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:
+
+1. **Real-time, ultra-low-latency sensor processing:** On-device AI can process raw data streams from the camera, microphone, and gyroscope instantly. This allows for immediate actions like real-time object tracking or noise cancellation without the delay of sending data to a remote server.
+
+2. **Complete offline functionality:** Many on-device models can operate entirely without an internet connection.0.08.328.037 I slot print_timing: id  0 | task 0 | n_gen =    103, tg =  33.67 t/s, tg_3s =  34.00 t/s
+ This is crucial for privacy-sensitive tasks or in areas with poor connectivity, as the processing happens locally on the device.
+
+3. **Enhanced user privacy:** Since data processing occurs locally, sensitive personal information never needs to be transmitted to a third-party server. This significantly reduces privacy risks associated with cloud-based processing.
+
+4. **Instantaneous response times:** Because the computation happens directly on the device's processor, the response time for tasks like predictive text0.11.346.121 I slot print_timing: id  0 | task 0 | n_gen =    196, tg =  32.25 t/s, tg_3s =  30.81 t/s
+ or simple commands is near-instantaneous. This speed is vital for a fluid and responsive user experience.
+
+5. **Power efficiency optimization:** Running complex models locally can be optimized to use the device's specific hardware efficiently. This avoids the energy cost and latency associated with constant data transmission to0.13.388.225 I slot print_timing: id  0 | task 0 | prompt eval time =     633.13 ms /  1123 tokens (    0.56 ms per token,  1773.73 tokens per second)
+0.13.388.249 I slot print_timing: id  0 | task 0 |        eval time =    8089.31 ms /   256 tokens (   31.72 ms per token,    31.52 tokens per second)
+0.13.388.252 I slot print_timing: id  0 | task 0 |       total time =    8722.44 ms /  1379 tokens
+0.13.388.256 I slot print_timing: id  0 | task 0 |    graphs reused =        254
+0.13.388.259 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.13.388.448 I slot      release: id  0 | task 0 | stop processing: n_tokens = 1378, truncated = 0
+0.13.388.481 I srv  update_slots: all slots are idle
+ the
+0.13.389.923 I srv    operator(): operator(): cleaning up before exit...
+0.13.391.270 I common_memory_breakdown_print: | memory breakdown [MiB]                  | total   free    self   model   context   compute    unaccounted |
+0.13.391.283 I common_memory_breakdown_print: |   - GPUOpenCL (QUALCOMM Adreno(TM) 840) |  5561 = 4537 + (1580 =  1407 +      30 +     143) +        -556 |
+0.13.391.286 I common_memory_breakdown_print: |   - Host                                |                 1828 =  1756 +       0 +      72                |
+
+[ Prompt: 1773.7 t/s | Generation: 31.5 t/s ]
+
+
+Exiting...
+

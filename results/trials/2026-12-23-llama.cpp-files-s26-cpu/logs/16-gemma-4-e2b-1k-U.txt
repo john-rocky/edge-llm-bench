@@ -1,0 +1,102 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st --chat-template-kwargs '{"enable_thinking":false}' -ub 60
+
+TEMP 348
+CEIL 1798027391.081386 3628800 4646400
+CEIL 1798027391.587863 3628800 4742400
+CEIL 1798027392.094606 3628800 4742400
+CEIL 1798027392.601822 3628800 4742400
+CEIL 1798027393.106011 3628800 3974400
+CEIL 1798027393.610629 3628800 3974400
+CEIL 1798027394.115384 3628800 4646400
+CEIL 1798027394.619935 3628800 3648000
+CEIL 1798027395.124801 3628800 4646400
+CEIL 1798027395.629365 3513600 3974400
+CEIL 1798027396.134082 3513600 3648000
+CEIL 1798027396.638960 3513600 3859200
+CEIL 1798027397.143692 3513600 3974400
+CEIL 1798027397.648384 3187200 3398400
+CEIL 1798027398.153456 3187200 3398400
+CEIL 1798027398.658339 3187200 3398400
+CEIL 1798027399.163535 3187200 3398400
+CEIL 1798027399.668817 2899200 2880000
+CEIL 1798027400.175097 2899200 2880000
+CEIL 1798027400.682021 2899200 2880000
+CEIL 1798027401.188568 2899200 2880000
+CEIL 1798027401.695475 2745600 2668800
+CEIL 1798027402.202968 2745600 2668800
+CEIL 1798027402.710124 2745600 2668800
+CEIL 1798027403.216785 2745600 2668800
+CEIL 1798027403.723772 2496000 2438400
+CEIL 1798027404.229678 2496000 2438400
+CEIL 1798027404.736317 2496000 2438400
+CEIL 1798027405.242630 2496000 2438400
+CEIL 1798027405.750087 2112000 2112000
+CEIL 1798027406.258146 2112000 2112000
+CEIL 1798027406.766189 2112000 2112000
+CEIL 1798027407.273722 2112000 2112000
+CEIL 1798027407.781623 2112000 2112000
+CEIL 1798027408.288714 2112000 2112000
+CEIL 1798027408.796845 2112000 2112000
+CEIL 1798027409.305373 2112000 2112000
+CEIL 1798027409.812307 2112000 2112000
+CEIL 1798027410.320316 2112000 2112000
+CEIL 1798027410.828631 2112000 2112000
+CEIL 1798027411.337197 1996800 1977600
+CEIL 1798027411.845638 1996800 1977600
+CEIL 1798027412.353732 1996800 1977600
+CEIL 1798027412.863211 1996800 1977600
+CEIL 1798027413.370535 1996800 1977600
+CEIL 1798027413.878532 1996800 1977600
+CEIL 1798027414.387162 1996800 1977600
+CEIL 1798027414.895753 1996800 1977600
+CEIL 1798027415.404363 1996800 1977600
+CEIL 1798027415.913111 1996800 1977600
+CEIL 1798027416.422510 1996800 1977600
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:
+
+1. **Real-time, offline voice transcription:** On-device models can process live audio streams directly on the phone, providing instant transcription without needing to upload the audio to a server. This is crucial for immediate accessibility features like live captioning during a conversation.
+
+2. **Ultra-low latency biometric authentication:** Processing facial recognition or fingerprint scans locally ensures that security checks happen instantaneously, without the delay of network transmission. This provides a much faster and more private user experience for device unlocking and access control.
+
+3. **Private, on-device language translation:** An AI can translate text or speech in a completely private environment, meaning sensitive data never leaves the device. This is ideal for translating personal messages or notes without any third-party server involvement.
+
+4. **Context-aware, personalized predictive text:** The model can learn the user's specific writing style, vocabulary, and common phrases based solely on local data. This results in highly accurate and contextually relevant suggestions that are tailored specifically to the individual user.
+
+5. **Instantaneous image manipulation and editing:** Performing complex photo edits, such as advanced object removal or style transfer, locally allows for
+
+[ Prompt: 154.5 t/s | Generation: 15.5 t/s ]
+
+
+Exiting...
+

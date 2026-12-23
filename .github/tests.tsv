@@ -50,6 +50,7 @@ leaderboard-check	3	python scripts/test_import_litert_cli.py	import of LiteRT-LM
 leaderboard-check	1	python scripts/test_memory_over_time.py	one run's memory with the load, the prompt and the reply apart, from the words each engine prints (small logs made by the test)
 leaderboard-check	5	python scripts/test_stored_reply.py	what a stored reply says of its speed: a reply that repeats itself, one that stopped early, a lost prompt
 leaderboard-check	45	python scripts/test_check_against.py	comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
+leaderboard-check	12	python scripts/test_fastest_forms.py	the fastest public form of each runtime: every runtime of the lists has a line, no new record runs an older or slower form without a reason
 leaderboard-check	150	python scripts/cloud_week/test_first_look.py	a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
 
 android-driver-selftest	84	python android/bench/selftest.py	Android driver, end to end (fake adb)

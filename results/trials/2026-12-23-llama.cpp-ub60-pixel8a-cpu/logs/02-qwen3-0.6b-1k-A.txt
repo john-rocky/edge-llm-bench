@@ -1,0 +1,129 @@
+$ cd /data/local/tmp/llmbench
+$ LD_LIBRARY_PATH=. taskset f0 ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -c 2048 -n 256 --temp 0 --top-p 1 -st
+
+TEMP 306
+CEIL 1774574815.744490 1704000 2367000 2914000
+CEIL 1774574816.310193 1704000 2367000 2914000
+CEIL 1774574816.843860 1704000 2367000 2914000
+CEIL 1774574817.415702 1704000 2367000 2914000
+CEIL 1774574817.943453 1704000 2367000 2914000
+CEIL 1774574818.495392 1704000 2367000 2914000
+CEIL 1774574819.059605 1704000 2367000 2914000
+CEIL 1774574819.628445 1704000 2367000 2914000
+CEIL 1774574820.208368 1704000 2367000 2914000
+CEIL 1774574820.740178 1704000 2367000 2914000
+CEIL 1774574821.268563 1704000 2367000 2914000
+CEIL 1774574821.828934 1704000 2367000 2914000
+CEIL 1774574822.404413 1704000 2367000 2914000
+CEIL 1774574822.978757 1704000 2367000 2914000
+CEIL 1774574823.542366 1704000 2367000 2914000
+CEIL 1774574824.096244 1704000 2367000 2914000
+CEIL 1774574824.622887 1704000 2367000 2914000
+CEIL 1774574825.179974 1704000 2367000 2914000
+CEIL 1774574825.714960 1704000 2367000 2914000
+CEIL 1774574826.252225 1704000 2367000 2914000
+CEIL 1774574826.784956 1704000 2367000 2914000
+CEIL 1774574827.311896 1704000 2367000 2914000
+CEIL 1774574827.863333 1704000 2367000 2914000
+CEIL 1774574828.420181 1704000 2367000 2914000
+CEIL 1774574828.980707 1704000 2367000 2914000
+CEIL 1774574829.548536 1704000 2367000 2914000
+CEIL 1774574830.116023 1704000 2367000 2914000
+CEIL 1774574830.688191 1704000 2367000 2914000
+CEIL 1774574831.224120 1704000 2367000 2914000
+CEIL 1774574831.761160 1704000 2367000 2914000
+CEIL 1774574832.334833 1704000 2367000 2914000
+CEIL 1774574832.892878 1704000 2367000 2914000
+CEIL 1774574833.446879 1704000 2367000 2914000
+CEIL 1774574833.982283 1704000 2367000 2914000
+CEIL 1774574834.555969 1704000 2367000 2914000
+CEIL 1774574835.090235 1704000 2367000 2914000
+CEIL 1774574835.654543 1704000 2367000 2914000
+CEIL 1774574836.206183 1704000 2367000 2914000
+CEIL 1774574836.737988 1704000 2367000 2914000
+CEIL 1774574837.306874 1704000 2367000 2914000
+CEIL 1774574837.841662 1704000 2367000 2914000
+CEIL 1774574838.375453 1704000 2367000 2914000
+CEIL 1774574838.937596 1704000 2367000 2914000
+CEIL 1774574839.470216 1704000 2367000 2914000
+CEIL 1774574840.007807 1704000 2367000 2914000
+CEIL 1774574840.544172 1704000 2367000 2914000
+CEIL 1774574841.119277 1704000 2367000 2914000
+CEIL 1774574841.649517 1704000 2367000 2914000
+CEIL 1774574842.178694 1704000 2367000 2914000
+CEIL 1774574842.708169 1704000 2367000 2914000
+CEIL 1774574843.279957 1704000 2367000 2914000
+CEIL 1774574843.847457 1704000 2367000 2914000
+CEIL 1774574844.382235 1704000 2367000 2914000
+CEIL 1774574844.949295 1704000 2367000 2914000
+CEIL 1774574845.482534 1704000 2367000 2914000
+CEIL 1774574846.052857 1704000 2367000 2914000
+CEIL 1774574846.585422 1704000 2367000 2914000
+CEIL 1774574847.120439 1704000 2367000 2914000
+CEIL 1774574847.651475 1704000 2367000 2914000
+CEIL 1774574848.177609 1704000 2367000 2914000
+CEIL 1774574848.708470 1704000 2367000 2914000
+CEIL 1774574849.281793 1704000 2367000 2914000
+CEIL 1774574849.847372 1704000 2367000 2914000
+CEIL 1774574850.380100 1704000 2367000 2914000
+CEIL 1774574850.909074 1704000 2367000 2914000
+CEIL 1774574851.438759 1704000 2367000 2914000
+CEIL 1774574852.001538 1704000 2367000 2914000
+CEIL 1774574852.568492 1704000 2367000 2914000
+CEIL 1774574853.141739 1704000 2367000 2914000
+CEIL 1774574853.716061 1704000 2367000 2914000
+CEIL 1774574854.278105 1704000 2367000 2914000
+CEIL 1774574854.810485 1704000 2367000 2914000
+CEIL 1774574855.344594 1704000 2367000 2914000
+CEIL 1774574855.920912 1704000 2367000 2914000
+CEIL 1774574856.454970 1704000 2367000 2914000
+CEIL 1774574856.983809 1704000 2367000 2914000
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, I need to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item should have two full sentences of explanation. Let me start by thinking about common AI capabilities that are specific to the phone.
+
+First, maybe things like voice recognition. On-device AI can process voice commands without needing a cloud service, which is more secure. Then, maybe image processing. The phone's AI can enhance images locally, which is better for privacy.
+
+Next, maybe handling data encryption. The phone's AI can encrypt data on its own, which is more secure than cloud storage. Then, maybe managing background tasks. The phone's AI can handle tasks like cleaning up or organizing data without relying on the cloud.
+
+I should make sure each item is distinct and not overlapping. Let me check each point. Also, ensure that each explanation is thorough and covers the specific benefit. Let me count and make sure I have 25. Once done, I'll present them clearly.
+[End thinking]
+
+1. **Voice Command Processing**: On-device AI enables real-time voice commands (e.g., Alexa, Google Assistant) without reliance on cloud services, ensuring privacy and security. It also supports multi-modal voice interactions, allowing for voice-to-text
+
+[ Prompt: 49.6 t/s | Generation: 20.3 t/s ]
+
+
+Exiting...
+

@@ -1,0 +1,87 @@
+$ cd /data/local/tmp/llmbench
+$ grep Cpus_allowed_list /proc/self/status; [ -e /data/local/tmp/llmbench/trial/c_ok ] || exit 9; cd /data/local/tmp/llmbench/trial/snap/bin && LD_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib:/vendor/lib64 ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/trial/snap/lib taskset f0 /data/local/tmp/llmbench/trial/snap/bin/llama-cli -m /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none
+
+TEMP 333
+CEIL 1774603813.683753 1704000 2367000 2914000
+CEIL 1774603814.209496 1704000 2367000 2914000
+CEIL 1774603814.718424 1704000 2367000 2914000
+CEIL 1774603815.266414 1704000 2367000 2914000
+CEIL 1774603815.794714 1704000 2367000 2914000
+CEIL 1774603816.345157 1704000 2367000 2914000
+CEIL 1774603816.890603 1704000 2367000 2914000
+CEIL 1774603817.450782 1704000 2367000 2914000
+CEIL 1774603817.979391 1704000 2367000 2914000
+CEIL 1774603818.524929 1704000 2367000 2914000
+CEIL 1774603819.081000 1704000 2367000 2914000
+CEIL 1774603819.640418 1704000 2367000 2914000
+CEIL 1774603820.199817 1704000 2367000 2914000
+CEIL 1774603820.754632 1704000 2367000 2914000
+CEIL 1774603821.280020 1704000 2367000 2914000
+CEIL 1774603821.821059 1704000 2367000 2914000
+CEIL 1774603822.348489 1704000 2367000 2914000
+CEIL 1774603822.912505 1704000 2367000 2914000
+CEIL 1774603823.462172 1704000 2367000 2914000
+CEIL 1774603823.988415 1704000 2367000 2914000
+CEIL 1774603824.518310 1704000 2367000 2914000
+CEIL 1774603825.066617 1704000 2367000 2914000
+CEIL 1774603825.608990 1704000 2367000 2914000
+CEIL 1774603826.133360 1704000 2367000 2914000
+CEIL 1774603826.660128 1704000 2367000 2914000
+CEIL 1774603827.217705 1704000 2367000 2914000
+CEIL 1774603827.770541 1704000 2367000 2914000
+CEIL 1774603828.297928 1704000 2367000 2914000
+CEIL 1774603828.856519 1704000 2367000 2914000
+CEIL 1774603829.414540 1704000 2367000 2914000
+CEIL 1774603829.939657 1704000 2367000 2914000
+CEIL 1774603830.487715 1704000 2130000 2914000
+CEIL 1774603831.016374 1704000 2130000 2914000
+CEIL 1774603831.544075 1704000 2130000 2914000
+CEIL 1774603832.104143 1704000 2130000 2914000
+EXIT 0
+===OUT===
+Cpus_allowed_list:	0-8
+0.00.071.233 E ggml-hex: failed to load libcdsprpc.so: dlopen failed: library "libcdsprpc.so" not found
+
+
+Loading model... |-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/trial/Qwen3-0.6B-Q4_0.gguf
+ftype      : Q4_0
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to list 25 distinct things that on-device AI allows a phone to do that a cloud model cannot. Each item needs two full sentences of explanation, and I have to do this for each of the 25 items, not stopping early.
+
+First, I need to recall what on-device AI capabilities are. On-device AI refers to AI models that run locally on a device, not relying on cloud servers. So, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me think of different areas where on-device AI excels.
+
+For example, natural language processing (NLP) on a phone. That's a common feature. On-device NLP can handle real-time interactions, like voice recognition. But wait, the user wants distinct things. Maybe another area is image processing. On-device image processing can handle real-time tasks, like facial recognition. But again, need to ensure they are distinct.
+
+Another area could be predictive analytics. On-device AI can analyze data in real-time, like in a retail store. But wait, maybe another area is
+
+[ Prompt: 224.7 t/s | Generation: 23.1 t/s ]
+
+
+Exiting...
+

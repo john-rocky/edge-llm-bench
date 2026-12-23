@@ -1,0 +1,7 @@
+launch	ended_jst	release	model	task	prompt_tok_s	reply_tok_s	whole_s	lowest_clock_limit_pct	log
+1	06:06:54	v1.5.1	Qwen3 0.6B	native-benchmark-1024x256	220.8	11.4	27.1	100	logs/runs.txt
+2	06:09:34	v1.6.0	Qwen3 0.6B	native-benchmark-1024x256	214.4	11.6	26.8	100	logs/runs.txt
+3	06:11:54	v1.6.0	Qwen3 0.6B	native-benchmark-1024x256	247.2	12.4	24.7	100	logs/runs.txt
+4	06:14:20	v1.5.1	Qwen3 0.6B	native-benchmark-1024x256	216.2	10.9	28.3	100	logs/runs.txt
+5	06:16:47	v1.5.1	Qwen3 0.6B	native-benchmark-1024x256	189.9	10.2	30.4	100	logs/runs.txt
+6	06:19:11	v1.6.0	Qwen3 0.6B	native-benchmark-1024x256	201.4	11.1	28.2	100	logs/runs.txt

@@ -1,0 +1,80 @@
+$ cd /data/local/tmp/llmbench
+$ cd /data/local/tmp/llmbench/engines/b13368-snapdragon/lib && LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib /data/local/tmp/llmbench/engines/b13368-snapdragon/bin/llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st -ngl 0 --device none -ub 60
+
+TEMP 305
+CEIL 1798026660.344231 3628800 4742400
+CEIL 1798026660.851090 3628800 4742400
+CEIL 1798026661.357650 3628800 4262400
+CEIL 1798026661.861809 3628800 4185600
+CEIL 1798026662.365886 3628800 4185600
+CEIL 1798026662.869985 3628800 3859200
+CEIL 1798026663.374095 3628800 3648000
+CEIL 1798026663.878185 3628800 3763200
+CEIL 1798026664.382532 3628800 4185600
+CEIL 1798026664.887194 3628800 3648000
+CEIL 1798026665.391878 3513600 4070400
+CEIL 1798026665.896673 3513600 3648000
+CEIL 1798026666.401831 3513600 3648000
+CEIL 1798026666.906737 3513600 3648000
+CEIL 1798026667.411579 3302400 3648000
+CEIL 1798026667.917352 3302400 3648000
+CEIL 1798026668.423235 3302400 3648000
+CEIL 1798026668.928989 3302400 3648000
+CEIL 1798026669.435133 2899200 2880000
+CEIL 1798026669.941776 2899200 2880000
+CEIL 1798026670.448025 2899200 2880000
+CEIL 1798026670.955440 2899200 2880000
+CEIL 1798026671.462012 2496000 2438400
+CEIL 1798026671.969216 2496000 2438400
+CEIL 1798026672.476454 2496000 2438400
+CEIL 1798026672.983624 2496000 2438400
+CEIL 1798026673.491264 2496000 2438400
+EXIT 0
+===OUT===
+
+
+Loading model... |-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, I need to list 25 distinct things that a phone's on-device AI can do compared to a cloud model. Each item should have two full sentences. Let me start by thinking about common features of both AI models.
+
+First, on-device AI can handle local data processing. For example, if the phone has a camera, it can process images locally without relying on cloud services. That's a good point. Then, maybe handling real-time data processing. Like, if the phone has sensors, it can analyze data on the device.
+
+Another thing could be managing local storage. The phone can store data locally, which is more secure. Also, maybe handling user data without cloud integration. For instance, if the phone has a database, it can store user preferences without cloud access.
+
+I should make sure each item is distinct. Let me think of different areas: camera, sensors, local storage, user data, real-time processing, security, etc. Each needs two sentences. Let me check if I'm covering all aspects. Also, ensure that the explanations are clear and not too technical. Avoid any mention of cloud models. Alright, I think I have 25 items. Let me list them out now.
+[End thinking]
+
+1. **Local Data Processing
+
+[ Prompt: 214.4 t/s | Generation: 39.7 t/s ]
+
+
+Exiting...
+
