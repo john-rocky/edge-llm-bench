@@ -136,13 +136,12 @@ Compared 2 of their 2 rows, 8 numbers: 1 differs, 0 differ and are known, 0 clos
 DIFFER
 
   SM-S942Q | litert-community/Qwen3.5-0.8B | litert-lm cpu | long-context-1024-gen256 | second or later in a process
-    decode            37.0 theirs      43.4 ours tok/s   +17.4 %  differ
-      their 3 runs lie 29 % apart
-    prompt speed     577.5 theirs     579.2 ours tok/s    +0.3 %  agree
-    first token      2,380 theirs     2,370 ours ms       -0.4 %  agree
-    memory           1,362 theirs     1,364 ours MB       +0.2 %  agree
+    decode            35.8 theirs      43.4 ours tok/s   +21.2 %  differ
+    prompt speed     556.9 theirs     579.2 ours tok/s    +4.0 %  agree
+    first token      2,470 theirs     2,370 ours ms       -4.0 %  agree
+    memory           1,364 theirs     1,364 ours MB       +0.0 %  agree
     first condition that differs: none, all known ones are the same
-    theirs: 3 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 44 %
+    theirs: 2 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 2 of 2 runs, by up to 44 %; 1 more run did not count
     ours: 3 runs, 2026-12-22, 2026-12-23-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 39 %
 ```
 
