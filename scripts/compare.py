@@ -16,6 +16,7 @@ Out of scope: deliberately setting TMPDIR under results/, redirecting links or
 swapping files during a sitting.
 """
 import argparse
+import csv
 from collections import defaultdict
 import contextlib
 import datetime
@@ -1823,8 +1824,49 @@ def require_measured_cells(manifest, rows):
         raise ValueError("no speed for " + ", ".join(" ".join(cell) for cell in missing))
 
 
-def print_orders(platform, task, one, another):
-    """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply."""
+def doubts(records):
+    """{(runtime, model id, task): [words]}: the numbers of a Mac or iPhone sitting that cannot be true by its own records
+    (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build. No field of
+    a record says that a GPU's row ran on the CPU, or that a prompt came from a cache. Such a number stays in the table and is in
+    no order; scripts/session_check.py holds a sitting of the dashboard for the same findings."""
+    import record_truth
+    import session_check
+    import sitting_facts
+    if not records or records[0][0]["platform"] not in ("mac", "ios"):
+        return {}
+    def build_of(row):
+        key = session_check.prefill_key(row)      # MLX's context is a limit, no allocation: the dashboard gives it another one
+        return (key[:5] + ("",) + key[6:] if row["runtime"] == "mlx-swift" else key), row["engine_version"]
+    runs, mine, older = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(list))
+    for row, record in records:
+        cell = row["runtime"], row["model_id"], row["task"]
+        runs[cell] += [] if run_flags.left_out(row) else [record_truth.Run("", record, reply=record.get("outputSample"))]
+        mine[build_of(row)].append(build_summary.as_csv_row(row))
+    found = {cell: [words for _, words in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]] for cell, cell_runs in runs.items()}
+    for _, words in sitting_facts.pass_facts([record for _, record in records]):
+        for cell in found:
+            found[cell] += [words] if " ".join(map(str, cell)) in words else []
+    summary = ROOT / "results" / "summary" / "device-runs.csv"
+    if summary.is_file():
+        with open(summary, newline="", encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                older[build_of(row)][row["campaign"]].append(row)
+    for key, rows in mine.items():
+        sittings = sorted((s for campaign, s in older[key].items() if campaign != rows[0]["campaign"]),
+                          key=lambda s: max(r["timestamp"] for r in s), reverse=True)
+        if before := next(filter(render_leaderboard.is_full_and_counted, sittings), None):
+            cell = tuple(key[0][i] for i in (2, 3, 4))
+            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f} on the same build in {Path(before[0]['campaign']).name}"
+                            for what, now, then in sitting_facts.moved(key[0][0], cell[2], *map(render_leaderboard.arm_row, (rows, before)))]
+    return {cell: words for cell, words in found.items() if words}
+
+
+def print_orders(platform, task, one, another, doubted=()):
+    """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply. `doubted`: what
+    speaks against one of the two numbers (doubts)."""
+    if doubted:
+        print(f"  no order: {doubted[0]}")
+        return
     for word, metric in (("prompt", "prefill_tps"), ("reply", "decode_tps")):
         print(f"  {word}: {render_leaderboard.order_words(platform, task, one, another, metric)}")
 
@@ -1865,7 +1907,7 @@ def report_phone(directory, manifest):
     build_summary.mark_first_ever_launches([row for row, _ in rows])
     build_summary.mark_first_ever_launches([row for cell in cells.values() for row in cell])
     requested = requested_cells(manifest)
-    refused = refused_cells(requested, rows)
+    refused, doubted = refused_cells(requested, rows), doubts(rows)
     told = reply_words(rows)
     arms = {cell: with_replies(render_leaderboard.arm_row(cells[cell]), cell, told) for cell in requested if cells[cell]}
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
@@ -1896,17 +1938,17 @@ def report_phone(directory, manifest):
                   f"{number(spread if count else None)} | {text_label(arm)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell not in missing:
-                results.append((runtime, regime, prefill, decode, (runtime, arm)))
+                results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
         print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
-        judged = render_leaderboard.settled(manifest["platform"], task, {one[0]: one for *_, one in results})
-        results = [(*r[:4], judged[r[0]]) for r in results]
-        for runtime, regime, prefill, decode, one in results:
-            for other, other_regime, p, d, another in results:
+        judged = render_leaderboard.settled(manifest["platform"], task, {r[0]: r[4] for r in results})
+        results = [(*r[:4], judged[r[0]], r[5]) for r in results]
+        for runtime, regime, prefill, decode, one, why_one in results:
+            for other, other_regime, p, d, another, why_other in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
                         and regime == other_regime and None not in (prefill, decode, p, d)):
                     print(f"{runtime} / {other}: prefill {number(prefill / p)}x, decode {number(decode / d)}x"
                           + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
-                    print_orders(manifest["platform"], task, one, another)
+                    print_orders(manifest["platform"], task, one, another, why_one + why_other)
     for line in sorted(others):
         print(line)
     compare_extra.print_notes(manifest["platform"], rows)
@@ -1942,7 +1984,7 @@ def report_campaign(directory):
     files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    refused, told = refused_cells(requested_cells(manifest), records), reply_words(records)
+    refused, told, doubted = refused_cells(requested_cells(manifest), records), reply_words(records), doubts(records)
     groups = defaultdict(lambda: defaultdict(list))
     for row, record in records:
         identity = row["runtime"], row["model_id"]
@@ -1974,14 +2016,14 @@ def report_campaign(directory):
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
             print(f"| {runtime} | {number(arm['prefill'])} | {number(arm['warm'])}{words} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
-            results.append((runtime, ref, arm))
+            results.append((runtime, ref, arm, doubted.get((runtime, mid, task), [])))
         print_left_out(read)
-        judged = render_leaderboard.settled(platform, task, {runtime: (runtime, arm) for runtime, _, arm in results})
-        results = [(runtime, ref, judged[runtime][1]) for runtime, ref, _ in results]
-        for runtime, ref, arm in results:
+        judged = render_leaderboard.settled(platform, task, {runtime: (runtime, arm) for runtime, _, arm, _ in results})
+        results = [(runtime, ref, judged[runtime][1], why) for runtime, ref, _, why in results]
+        for runtime, ref, arm, why_one in results:
             if runtime != "litert-lm":
                 continue
-            for other, other_ref, theirs in results:
+            for other, other_ref, theirs, why_other in results:
                 if other == runtime:
                     continue
                 decode, d = arm["warm"], theirs["warm"]
@@ -1989,7 +2031,7 @@ def report_campaign(directory):
                       f"{prefill_ratio((runtime, arm), (other, theirs))}, "
                       f"decode {number(decode / d if decode is not None and d else None)}x"
                       + render_leaderboard.pair_mark(platform, task, (runtime, arm), (other, theirs)))
-                print_orders(platform, task, (runtime, arm), (other, theirs))
+                print_orders(platform, task, (runtime, arm), (other, theirs), why_one + why_other)
     print_failures(directory)
     print_mac_engines(records)
     compare_extra.print_notes("mac", records)

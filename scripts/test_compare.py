@@ -2187,7 +2187,9 @@ class CompareTest(unittest.TestCase):
             for i, (prefill, decode, cold, fail) in enumerate([
                 (999, 999, True, False), (147, 20, False, False),
                 (153, 40, False, False), (999, 999, False, True)]):
-                records.append({"id": f"{file['runtime']}-{i}", "timestamp": f"2026-12-07T00:00:0{i}Z",
+                records.append({"id": f"{file['runtime']}-{i}", "timestamp": f"2026-12-07T00:0{factor}:0{i}Z",
+                    "outputSample": "On-device AI answers without a network, so the phone stays useful on a plane or in a tunnel. It also keeps private "
+                                    "data where it is, costs nothing per question, and shows its first words sooner.",
                     "runtime": file["runtime"], "engineVersion": "v1.0",
                     "schemaVersion": 1,
                     "model": {"id": file["model_id"], "hfRepoId": file["repo"],
@@ -2212,6 +2214,74 @@ class CompareTest(unittest.TestCase):
         """The prompt's and the reply's, LiteRT-LM first, as in the ratio above them."""
         self.assertEqual(order_lines(self, str(self.report_fixture())), {"LiteRT-LM / llama.cpp": [
             "  prompt: litert-lm against llama.cpp, prefill_tps", "  reply: litert-lm against llama.cpp, decode_tps"]})
+
+    def test_a_number_that_cannot_be_true_is_in_no_order(self):
+        """It stays in the table: a person sees it, and why it is ordered with nothing."""
+        def report(change, history=()):
+            for old in self.private.glob("*"):
+                shutil.rmtree(old)
+            campaign = self.report_fixture()
+            path = campaign / "llama.cpp.jsonl"
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            for i, record in enumerate(records):
+                change(record, i)
+            path.write_text("\n".join(map(json.dumps, records)) + "\n")
+            rc, output, error = self.cli("--report", str(campaign))
+            self.assertEqual(rc, 0, error)
+            self.assertIn("| llama.cpp | ", output)
+            return [line for line in output.splitlines() if line.startswith("  ")]
+        self.assertTrue(report(lambda r, i: None)[0].startswith("  prompt: "))
+        for change, words in (
+                (lambda r, i: r["metrics"].update(promptTokenCount=1355, firstTokenLatencyMS=0.149), "the first token after 0.149 ms"),
+                (lambda r, i: r["metrics"].update(decodeTokensPerSecondWallClock=5.0), "by the engine's clock, 5 by the runner's"),
+                (lambda r, i: r.update(timestamp=r["timestamp"].replace("T00:01:", "T00:02:")), "while"),
+                (lambda r, i: r.update(timestamp="2026-12-07T00:01:00Z", metrics={**r["metrics"], "promptTokensPerSecond": 150, "decodeTokensPerSecond": 30}),
+                 "one pass is in the sitting 3 times")):
+            lines = report(change)
+            self.assertEqual(len(lines), 1, (words, lines))
+            self.assertIn("  no order: ", lines[0])
+            self.assertIn(words, lines[0])
+
+    def test_a_number_far_from_its_last_one_is_in_no_order(self):
+        campaign = self.report_fixture()
+        earlier = []
+        for record in map(json.loads, (campaign / "llama.cpp.jsonl").read_text().splitlines()):
+            record["metrics"].update(promptTokensPerSecond=150, decodeTokensPerSecond=90)       # today: 150 and 30
+            record["timestamp"] = record["timestamp"].replace("12-07", "12-01")
+            row = build_summary.device_row("results/raw/2026-12-01-earlier-mac/llama.cpp.jsonl", record, {}, campaign="results/raw/2026-12-01-earlier-mac")
+            earlier.append(build_summary.as_csv_row(row))
+        summary = compare.ROOT / "results/summary"
+        summary.mkdir(parents=True, exist_ok=True)
+        with open(summary / "device-runs.csv", "w", newline="") as fh:
+            table = csv.DictWriter(fh, list(earlier[0]))
+            table.writeheader()
+            table.writerows(earlier)
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("  no order: llama.cpp ", output)
+        self.assertIn("reply speed 30.0, but 90.0 on the same build in 2026-12-01-earlier-mac", output)
+
+    def test_mlx_is_compared_with_its_last_number_whatever_its_context(self):
+        """A prompt answered from MLX's cache: no field says it, and the dashboard runs MLX at another context than a comparison."""
+        def rows(day, prompt, context):
+            out = []
+            for i in range(4):
+                record = self.mac_record("mlx-swift", {"id": "org/mlx", "quantization": "4bit"}, "long-context-1024-gen256", i, 360)
+                record.update(timestamp=f"2026-12-{day}T00:00:{i * 9:02d}Z", engineVersion="ca661dc6", outputSample="The model answers without a network. " * 6)
+                record["metrics"].update(promptTokensPerSecond=prompt, contextTokensConfigured=context)
+                out.append((build_summary.device_row(f"results/raw/2026-12-{day}-x-mac/x.jsonl", record, {}, campaign=f"results/raw/2026-12-{day}-x-mac"), record))
+            return out
+        summary = compare.ROOT / "results/summary"
+        summary.mkdir(parents=True, exist_ok=True)
+        earlier = [build_summary.as_csv_row(row) for row, _ in rows(20, 9465, 2554)]
+        with open(summary / "device-runs.csv", "w", newline="") as fh:
+            table = csv.DictWriter(fh, list(earlier[0]))
+            table.writeheader()
+            table.writerows(earlier)
+        self.assertEqual(compare.doubts(rows(21, 9300, 2048)), {})
+        found = compare.doubts(rows(21, 113585, 2048))
+        self.assertEqual(list(found), [("mlx-swift", "org/mlx", "long-context-1024-gen256")])
+        self.assertIn("prompt speed 113585.0, but 9465.0 on the same build in 2026-12-20-x-mac", found["mlx-swift", "org/mlx", "long-context-1024-gen256"][0])
 
     def test_report_uses_arm_row(self):
         campaign = self.report_fixture()
@@ -3910,14 +3980,15 @@ class PhoneCompareTest(unittest.TestCase):
         folder = self.phone_folder("iphone18pro", "ios")
         (folder / "device-jsonl").mkdir()
         speeds = {"litert-lm": 60, "llama.cpp": 40, "mlx-swift": 50}
-        for runtime, model_id, task in json.loads((folder / "compare.json").read_text())["requested_cells"]:
+        for minute, (runtime, model_id, task) in enumerate(json.loads((folder / "compare.json").read_text())["requested_cells"]):
             for run in range(4):
                 (folder / f"device-jsonl/{runtime}_{task}_{run}.json").write_text(json.dumps({
                     "id": f"{runtime}-{task}-{run}", "runtime": runtime, "engineVersion": "v1", "task": task,
-                    "schemaVersion": 1, "timestamp": f"2026-12-23T00:00:0{run}Z", "model": {"id": model_id},
+                    "schemaVersion": 1, "timestamp": f"2026-12-23T00:{minute:02d}:{run * 12:02d}Z", "model": {"id": model_id},
                     "device": {"systemName": "iOS", "modelIdentifier": "iPhone0,0"},
                     "outputSample": replies.get(runtime, "1. On-device AI answers offline, so the phone works with no "
-                                                         "network. 2. It keeps private data on the device, not in a cloud."),
+                                                         "network. 2. It keeps private data on the device, not in a cloud. "
+                                                         "3. It costs nothing per question, and its first words come sooner."),
                     "metrics": {"decodeTokensPerSecond": speeds[runtime] + run, "coldRun": run == 0,
                                 "promptTokensPerSecond": 10 * speeds[runtime], "generatedTokenCount": 256,
                                 "promptTokenCount": 1024 if task.startswith("native-") else 1355,
@@ -3937,7 +4008,7 @@ class PhoneCompareTest(unittest.TestCase):
         # a reply to another question: the numbers stand on both tasks with the words beside them, in no order
         rc, output, error = self.cli("--report", str(self.iphone_records({
             "litert-lm": '<think>\nOkay, the user mentioned "I need to write a story about a man who is a doctor and a scientist, '
-                         'and he has a dream."'})))
+                         'and he has a dream." First I should decide where he lives, and then who the people around him are.'})))
         self.assertEqual(rc, 0, error)
         self.assertEqual(len(re.findall(r"\| litert-lm \| \S+ \| warm \| 600\.00 \| 62\.00 \(the reply never mentions what was asked\) \| 3 \|",
                                         output)), 2)

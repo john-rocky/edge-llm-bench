@@ -743,8 +743,11 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
     def record(self, file, task, index, catalog, fail):
         runtime = run_mac_matrix.identity_of(file)[0]
         speed = {"litert-lm": 40, "llama.cpp": 20, "executorch-xnnpack": 10, "core-ai": 32}[runtime]
+        hour = 2 * [40, 20, 10, 32].index(speed) + (task == NATIVE)       # one after the other, no two at once
         record = {"schemaVersion": 1, "id": f"{runtime}-{task}-{index}", "runtime": runtime, "engineVersion": "v1.5.1",
-                  "timestamp": f"2026-12-23T00:00:0{index}Z", "task": task, "outputSample": "The model runs locally on the device.",
+                  "timestamp": f"2026-12-23T{hour:02d}:0{index}:00Z", "task": task,
+                  "outputSample": "On-device AI answers without a network, so the phone stays useful on a plane or in a tunnel. It also keeps "
+                                  "private data where it is, costs nothing per question, and shows its first words sooner.",
                   "model": dict(catalog[file["runtime"]][0]),
                   "device": {"systemName": "macOS", "modelIdentifier": "Mac16,9"},
                   "parameters": {"maxTokens": 256, "temperature": 0, "topP": 1},
