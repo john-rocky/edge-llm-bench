@@ -62,6 +62,7 @@ beside the others, in two processes.
 
   python3 scripts/dashboard_post_selftest.py     # exit 0 = pass
 """
+import ast
 import contextlib
 import csv
 import datetime
@@ -1659,7 +1660,43 @@ END {{ for (i = 1; i <= NR; i++) {{ p = pid[i]; for (n = 0; p != top && p > 1 &&
 """
 
 
+# Every function of cases that has to run, by the alphabet and one a line, so that two changes seldom meet in one line. One that a merge has
+# lost from main() is still here, and the test then ends with 2.
+MUST_RUN = """
+capped_count_case
+device_id_scrub_cases
+ff_cases
+hand_message_case
+job_message_case
+page_lock_cases
+public_message_case
+untracked_page_file_case
+""".split()
+
+
+def not_as_listed(text):
+    """The functions of cases in `text`, this file, that stand only there or only in MUST_RUN, or twice, or that nothing uses."""
+    body = ast.parse(text).body
+    here = [n.name for n in body if isinstance(n, ast.FunctionDef) and re.fullmatch(r"\w+_cases?", n.name)]
+    used = {n.id for part in body for n in ast.walk(part) if isinstance(n, ast.Name)}
+    return sorted(set(here) ^ set(MUST_RUN) | {n for n in here + MUST_RUN if max(here.count(n), MUST_RUN.count(n)) > 1} | set(here) - used)
+
+
+def lists_hold(text):
+    """What not_as_listed says when one function is lost, or only its call."""
+    lost = [n for n in MUST_RUN if not_as_listed(re.sub(rf"^def {n}\(", "def other(", text, flags=re.M)) != [n]
+            or not_as_listed(re.sub(rf"(?<!def )\b{n}\b", "ok", text)) != [n]]
+    ok(not lost, f"each of the {len(MUST_RUN)} functions of cases is missed by its name when it or its call is lost ({lost or 'none is overlooked'})")
+
+
 def main():
+    with open(__file__, encoding="utf-8") as fh:
+        text = fh.read()
+    lost = not_as_listed(text)
+    if lost:
+        print(f"NOT AS LISTED: {', '.join(lost)}: in this file or in MUST_RUN alone, or nothing uses it; nothing was run")
+        return 2
+    lists_hold(text)
     tmp = tempfile.mkdtemp(prefix="dashboard-post-selftest-")
     write(os.path.join(tmp, "bin", "ps"), STUB_PS.format(ps=shutil.which("ps"), top=os.getpid()))
     os.chmod(os.path.join(tmp, "bin", "ps"), 0o755)

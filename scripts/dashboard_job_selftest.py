@@ -33,6 +33,7 @@ Each group is a process with a temp dir, a fake phone and a dashboard_job of its
 group has left.
 """
 import argparse
+import ast
 import collections
 import concurrent.futures
 import contextlib
@@ -2100,6 +2101,37 @@ def choice_cases(tmp, dj, state):
         counts = dj.cells_with_records("results/raw/x-mac", xcells, "mac", "Mac16,9", "m4max")
     ok(counts == (1, 0), f"cells_with_records: Mac expects exclude-on, skips unsupported beside ({counts})")
 
+def not_as_listed(groups, text=""):
+    """The functions of cases that stand only in `groups` or only in MUST_RUN, or twice, or with a share missing, and the functions in `text`, this
+    file, that nothing uses: a comment, a string or a name to compare with is no use."""
+    parts = [(p.func.__name__, p.keywords) if isinstance(p, functools.partial) else (p.__name__, None) for cases in groups.values() for p in cases]
+    whole = [n for n, share in parts if not share]
+    for n in {n for n, share in parts if share}:
+        shares = [share for m, share in parts if m == n]
+        if sorted(s["share"] for s in shares) == list(range(len(shares))) and {s["shares"] for s in shares} == {len(shares)}:
+            whole.append(n)
+    body = ast.parse(text).body
+    compared = {id(n) for part in body for c in ast.walk(part) if isinstance(c, ast.Compare)
+                for side in (c.left, *c.comparators) for n in (side, *getattr(side, "elts", ()))}
+    used = {n.id for part in body for n in ast.walk(part) if isinstance(n, ast.Name) and id(n) not in compared}
+    return sorted(set(whole) ^ set(MUST_RUN) | {n for n in whole + MUST_RUN if max(whole.count(n), MUST_RUN.count(n)) > 1}
+                  | {n.name for n in body if isinstance(n, ast.FunctionDef)} - used)
+
+
+def lists_hold(text):
+    """What not_as_listed says when one name is lost from GROUPS, or from GROUPS and MUST_RUN."""
+    def without(n):
+        return {g: tuple(p for p in cases if getattr(p, "func", p).__name__ != n) for g, cases in GROUPS.items()}
+    lost = [n for n in MUST_RUN if not_as_listed(without(n)) != [n]]
+    ok(not lost and not_as_listed({**GROUPS, "more": (ok,)}) == ["ok"] and not_as_listed({**GROUPS, "more": GROUPS["parts"][:1]}) == [GROUPS["parts"][0].__name__],
+       f"each of the {len(MUST_RUN)} functions of cases is missed by its name when GROUPS has lost it ({lost or 'none is overlooked'})")
+    share = {g: cases for g, cases in GROUPS.items() if g != "weeks-2"}
+    ok(not_as_listed(share) == ["whole_weeks"], f"so are the weeks when one of their {WEEK_SHARES} shares is lost ({not_as_listed(share)})")
+    a = text.index("\nGROUPS = {\n")
+    left = sorted(set(MUST_RUN) - set(not_as_listed(GROUPS, text[:a] + text[text.index("\n}\n", a) + 3:])))
+    ok(not left, f"one that both have lost is missed as a function that nothing uses ({left or 'all of them'})")
+
+
 def run_group(name):
     """One group of cases in this process -> the exit code."""
     tmp, dj, state = set_up()
@@ -2118,12 +2150,15 @@ def main():
     ap.add_argument("--group", choices=GROUPS, help="run this group of cases alone, in this process")
     ap.add_argument("--jobs", type=int, default=4, help="groups at a time (default: 4)")
     args = ap.parse_args()
-    if args.group:
-        return run_group(args.group)
     with open(__file__, encoding="utf-8") as fh:
         text = fh.read()
-    idle = [n for n in re.findall(r"^def (\w+)\(tmp, dj", text, re.M) if len(re.findall(rf"\b{n}\b", text)) < 2]
-    ok(not idle, f"every function of cases is in a group, or called by one that is ({idle})")
+    lost = not_as_listed(GROUPS, "" if args.group else text)
+    if lost:
+        print(f"NOT AS LISTED: {', '.join(lost)}: in GROUPS or in MUST_RUN alone, or a function that nothing uses; nothing was run")
+        return 2
+    if args.group:
+        return run_group(args.group)
+    lists_hold(text)
 
     def group(name):
         return subprocess.run([sys.executable, os.path.abspath(__file__), "--group", name], stdin=subprocess.DEVNULL,
@@ -2131,9 +2166,9 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
         for name, p in zip(GROUPS, pool.map(group, GROUPS)):
             print(f"\n=== {name}\n{p.stdout.rstrip()}", flush=True)
-            if p.returncode:
+            if p.returncode or not p.stdout.endswith("\nselftest OK\n"):      # an exit with 0 in the middle is no pass
                 _fails.append(name)
-    print(f"\n{len(_fails)} group(s) with a failure: {', '.join(_fails)}" if _fails else "\nselftest OK, every group")
+    print(f"\n{len(_fails)} group(s) with a failure: {', '.join(_fails)}" if _fails else f"\nselftest OK, every group ({len(GROUPS)})")
     return 1 if _fails else 0
 
 
@@ -10819,6 +10854,65 @@ def night_cases(tmp, dj):
                for p in ev.values()),
        f"plists: an evening step per phone with an own firing at 20:30 ({sorted(ev)})")
 
+
+# Every function of cases that has to run, by the alphabet and one a line, so that two changes seldom meet in one line. One that a merge has
+# lost from GROUPS is still here, and the test then ends with 2.
+MUST_RUN = """
+beside_count_cases
+beside_night_cases
+cache_marker_cases
+choice_cases
+comparison_sitting_cases
+comparison_twice_case
+cut_cases
+cut_list_cases
+day_cases
+for_now_cases
+gate_deadline_cases
+gone_list_cases
+hold_cases
+hold_estimate_cases
+host_step_cases
+host_wait_cases
+ios_gate_cases
+iphone_evening_cases
+iphone_length_cases
+iphone_list_cases
+iphone_missing_case
+iphone_model_file_cases
+iphone_neural_cases
+iphone_reason_cases
+iphone_time_cases
+iphone_weeks_cases
+line_cases
+list_limit_cases
+long_list_cases
+long_night_cases
+lost_nights_cases
+missing_id_cases
+native_hours_case
+native_nights
+night_cases
+owed_cases
+own_firing_cases
+own_records_cases
+part_cases
+parts_cases
+pause_cases
+release_by_cases
+release_order_cases
+retake_cases
+room_cases
+schedule_hours_case
+short_list_cases
+side_build_cases
+told_cases
+turns_case
+unknown_flag_cases
+week_cases
+whole_weeks
+window_cases
+""".split()
 
 # {name: its functions of cases}, the longest first; each group is a process of its own, and any of them can run alone
 GROUPS = {
