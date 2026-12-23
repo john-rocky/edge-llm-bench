@@ -32,6 +32,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import gone  # noqa: E402
 
 
 def rebuild_summary():
@@ -160,6 +161,8 @@ def run_quality(args):
 
 
 def main():
+    if "device" in sys.argv[1:] and "quality" not in sys.argv[1:]:
+        gone.say("regression_diff.py device")
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["quality"])
@@ -171,9 +174,6 @@ def main():
     ap.add_argument("--no-rebuild", action="store_true",
                     help="skip regenerating results/summary/ first")
     ap.add_argument("--json-out", help="write the verdicts for a program")
-    if sys.argv[1:2] == ["device"]:
-        ap.error("speed and memory have one rule, that of ./bench digest: "
-                 "./bench digest --subject <runtime> --run <folder of results/raw> --baseline engine:<version> --print")
     args = ap.parse_args()
     if not args.no_rebuild:
         rebuild_summary()
