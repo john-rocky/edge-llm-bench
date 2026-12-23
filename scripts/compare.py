@@ -298,6 +298,9 @@ def print_models(device):
     else:
         raise ValueError("--list shows what a Mac or a Linux computer can compare. For a phone, ./bench compare MODEL --device "
                          f"{device} --dry-run says whether it can.")
+    here = platform != "mac" or this_computer() == DEVICE
+    if not here:
+        where = "a Mac with as much memory as this computer"
     limit, rows, large, marks, named = MEMORY_SHARE * memory_bytes(), [], 0, {}, []
     for model in data["models"]:
         sets = comparable(model, runtimes, platform)
@@ -329,6 +332,8 @@ def print_models(device):
         other, _, short, name = min(named)
         print(f"\nTo download the {'smallest' if other else 'first'} one: ./bench compare {short} --set {name} --fetch")
     print(f"For files of your own: ./bench compare myteam/MyModel --set w4 {file_words(runtimes)}")
+    if not here:
+        print("This computer is not a Mac: type these commands on a Mac.")
 
 
 def bit_label(bits):
@@ -1675,7 +1680,9 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
             if missing:
                 raise ValueError("model inputs remain incomplete after fetching")
             print(f"All model inputs are local.\n{disk_line(files)}")
-            screen.say(f"All model files are here. {disk_line(files)}\nTo measure: {bench_command(args)}")
+            after = (f"To measure: {bench_command(args)}" if this_computer() == DEVICE else
+                     "Nothing was measured: this computer is not a Mac.")
+            screen.say(f"All model files are here. {disk_line(files)}\n{after}")
             return
         if missing and not screen.verbose:
             raise ValueError(not_here(missing, args))
@@ -1689,9 +1696,11 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
     print(f"{'Queue' if queue else 'Run'}: {shlex.join(command)}")
     if args.dry_run:
         print(disk_line(files))
-        if mac_program.find(ROOT) is None:
+        mac = this_computer() == DEVICE
+        program = mac_program.find(ROOT) is not None
+        if mac and not program:
             print(f"There is no benchmark program here yet: run {mac_program.SETUP} before the measurement.")
-        screen.dry_run(hold, disk_line(files), bench_command(args), program=mac_program.find(ROOT) is not None)
+        screen.dry_run(hold, disk_line(files), bench_command(args), program=program, mac=mac)
         return
     if args.device in model.get("skip", {}) or (queue and any(f["bytes"] > device["max_file_bytes"] for f in files)):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")

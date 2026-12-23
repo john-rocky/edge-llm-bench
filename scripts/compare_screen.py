@@ -292,10 +292,15 @@ class Screen:
                  + (", without that first load" if first else "") + "; other Macs take longer. If measurements have to be "
                  f"repeated{' or the first load is slow' if first else ''}, it can take up to {minutes(limit)}.")
 
-    def dry_run(self, limit, note, command, fetch=None, program=True):
-        """The end of --dry-run: what a measurement would take. (With --verbose, the plan as the programs read it.)"""
+    def dry_run(self, limit, note, command, fetch=None, program=True, mac=True):
+        """The end of --dry-run: what a measurement would take. (With --verbose, the plan as the programs read it.)
+        mac=False: a Mac's comparison, planned on a computer that is not a Mac."""
         self.times(limit)
         self.say(note)
+        if not mac:
+            line = f"Nothing was measured. This computer is not a Mac. To measure, run this on a Mac: {command}"
+            print(line, file=self.out, flush=True)  # with --verbose too: say() is silent there
+            return
         if not program:
             self.say(f"There is no benchmark program here yet: run {mac_program.SETUP} before the measurement.")
         self.say("Nothing was measured." + (f" To download: {fetch}\nThen, to measure: {command}" if fetch else

@@ -2852,6 +2852,22 @@ class CompareTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
+    def test_a_mac_comparison_planned_elsewhere_ends_with_that(self):
+        self.no_local_tools()
+        with patch.object(compare, "this_computer", return_value="linux-cpu"):
+            for extra in ((), ("--verbose",)):
+                rc, output, error = self.cli("test/toy", "--device", "mac", "--dry-run", *extra)
+                self.assertEqual((rc, error), (0, ""))
+                self.assertTrue(output.endswith(
+                    "\nNothing was measured. This computer is not a Mac. To measure, run this on a Mac: "
+                    "./bench compare test/toy --set w8 --device m4max\n"), output)
+                self.assertNotIn("There is no benchmark program here", output)
+            with patch.object(compare.model_list, "load", return_value={"models": [self.model], "devices": {"m4max": {"platform": "mac"}}}):
+                rc, output, error = self.cli("--list", "--device", "mac")
+            self.assertEqual((rc, error), (0, ""))
+            self.assertIn(" can be compared on a Mac with as much memory as this computer.", output)
+            self.assertTrue(output.endswith("\nThis computer is not a Mac: type these commands on a Mac.\n"), output)
+
     def test_linux_cpu_for_a_reader(self):
         """No word of ours to type or to read, and every refusal comes before a download."""
         self.on_linux()
@@ -4017,6 +4033,14 @@ class PhoneCompareTest(unittest.TestCase):
         queue = next(line for line in output.splitlines() if line.startswith("Queue: "))
         self.assertNotIn("BENCH_EXTRA_CATALOG", queue)
         self.assertIn("dashboard_job.py iphone18pro --cells", queue)
+        last = output.splitlines()[-1]
+        self.assertTrue(last.startswith("Nothing was measured. "), last)
+        for more in ((), ("--verbose",)):
+            with patch.object(compare, "on_a_mac", return_value=False):
+                rc, output, error = self.dry("iphone18pro", *more)
+            self.assertEqual(rc, 0, error)
+            self.assertEqual(output.splitlines()[-1], "Nothing was measured. To measure on the Mac that has the phone on its USB cable: "
+                             "./bench compare test/toy --set w8 --device iphone18pro")
 
     def test_iphone_row_whose_id_the_app_cannot_resolve_is_held(self):
         catalog = json.loads(self.catalog.read_text())
