@@ -7441,6 +7441,119 @@ def for_now_cases(tmp, dj):
        f"the last night of the week says that a list does not run this week, any other that a later firing takes it ({words})")
 
 
+def protocol_rows(dj, cells, key):
+    """{(arm, model file, engine build, task)} of a cells file's payload rows on the phone `key`, the session anchor left out."""
+    import run_campaign as rc
+    return {(rc.arm_of(c), c["opts"].get("file", c["model_id"]), c["opts"].get("engine-build", ""), c["task"])
+            for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c)}
+
+
+def native_hours_case(tmp, dj):
+    """expected_hours of each list of the 1,024 / 256 task against its rows' seconds from the records
+    (scripts/testdata/native-row-seconds.json) with the runner's own rounds, order and rests. Nothing else notices a wrong
+    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs."""
+    import run_campaign as rc
+    with open(os.path.join(ROOT, "scripts", "testdata", "native-row-seconds.json"), encoding="utf-8") as fh:
+        seconds = json.load(fh)["phones"]
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    said, wrong = [], []
+    for key, known in seconds.items():
+        plans = [dj.schedule_at(schedule, at)["devices"][key] for at in (datetime.datetime.min, datetime.datetime.max)]
+        for tag, e in {t: e for plan in plans for t, e in dj.tagged_lists(plan).items() if t.startswith("native-")}.items():
+            anchors, payload, _ = rc.parse_cells(os.path.join(ROOT, e["cells"]))
+            total, before = 0.0, rc.own_rest(anchors[-1])
+            for _, _, _, c in rc.payload_schedule([c for c in payload if key not in rc.exclude_on(c)]):
+                row = f"{rc.arm_of(c)} {c['opts']['file']}"
+                if row not in known:
+                    wrong.append(f"{key} {tag}: {row} has no seconds")
+                    break
+                total += rc.rest_before(c, before)[0] + (rc.launch_cooldown(c) if c["runtime"] == "llama.cpp" else 0) + known[row]["seconds"]
+                before = rc.own_rest(c)
+            else:
+                ratio, most = e["expected_hours"] * 3600 / total, 1.25 if (e.get("env") or {}).get("GATE_RETRY") == "0" else 2.2
+                said.append(f"{key} {tag} {e['expected_hours']} h of {total / 3600:.2f}")
+                if not 0.98 <= ratio <= most:
+                    wrong.append(f"{key} {tag}: {e['expected_hours']} h written, {total / 3600:.2f} h reckoned")
+    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)})")
+
+
+def native_nights(tmp, dj):
+    """The nights of 2026-12-25 to 12-27 with schedule.json for_now, by the job's own code, from each state the phones can be
+    in on the evening of 12-24; and the week after them, with nothing taken back by hand."""
+    print("--- the nights of 2026-12-25 to 12-27: the 1,024 / 256 lists of schedule.json for_now")
+    monday = datetime.datetime(2099, 1, 5)      # 2026-12-21
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    if not schedule.get("for_now"):
+        return
+    ok(schedule["for_now"]["until"] == "2026-12-27T12:00", "the change ends on Sunday 2026-12-27 at noon, after its last night")
+    pinned = str(pinned_tree(tmp, "native-nights"))
+    for key, change in schedule["for_now"]["devices"].items():
+        dev, ours = schedule["devices"][key], {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
+        standing, resting = dj.tagged_lists(dev), dj.for_now_rests(change)
+        rows = {t: protocol_rows(dj, e["cells"], key) for t, e in {**standing, **ours}.items()}
+        lost = {t: rows[t] - set().union(*(rows[o] for o, e in ours.items() if t in e.get("instead_of", ())))
+                for t in resting if t not in (change.get("rests") or {})}
+        ok(not any(lost.values()), f"native nights: {key}: every row of the lists that rest is in the lists that run instead ({lost})")
+        # two engines can be compared on a phone's CPU only when one sitting has both; on the Pixels' GPU LiteRT-LM runs alone
+        alone = []
+        for tag, e in ours.items():
+            has = collections.defaultdict(set)
+            for arm, name, *_ in rows[tag]:
+                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm2(?:\.5)?-[\d.]+[mb]", name.split("/")[-1].lower().replace("_", "-"))
+                has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
+            alone += [f"{tag} {model}{' GPU' if gpu else ''}: {' '.join(have)}" for (model, gpu), have in has.items()
+                      if len(have) < 2 and not (gpu and "litert" in have)]
+        ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
+           f"GPU ({alone})")
+    # (phone, GB free, lists whose files are there, lists that ran this week) -> {list of for_now: its night}
+    for key, free, done, want in (
+            ("s26", 79.6, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}),
+            # with less room one model waits a night, and the others keep theirs
+            ("s26", 74.0, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 2, "native-gpu-2": 2}),
+            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}),
+            ("pixel11pro", 249.8, ("t",), {"native-qwen4b": 1, "native-gemma2b": 2, "native-qwen06": 2}),
+            ("pixel11pro", 249.8, ("t", "a"), {"native-qwen4b": 0, "native-gemma2b": 1, "native-qwen06": 1}),
+            ("pixel8a", 24.8, (), {"native-qwen06": 2}), ("pixel8a", 21.8, (), {"native-qwen06": 1})):
+        w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}", free, done or ("t",), pinned, until="2099-01-11T12:00")
+        files = {t: f for f, t in w.tags.items()}
+        for n, t in enumerate(done):
+            w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
+        change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
+        ours, resting = {e["tag"] for e in change["first"] if isinstance(e, dict)}, dj.for_now_rests(change)
+        for n in range(3):          # the evenings of 12-24, 12-25 and 12-26, and the nights after them
+            before, evening = len(w.done), monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
+            w.expected = []
+            w.an_evening(evening)
+            for h, m in ((2, 0), (5, 30)):
+                at = evening.replace(hour=0, minute=0) + datetime.timedelta(days=1, hours=h, minutes=m)
+                if h == 2 or w.clock.at < at:
+                    w.a_night(at)
+            nights.append([w.tags[f] for f, _ in list(w.done.values())[before:]])
+        ran = [t for night in nights for t in night]
+        rows = collections.Counter(r for t in ran for r in protocol_rows(dj, files[t], key))
+        twice = sorted(" ".join(r) for r, n in rows.items() if n > 1)
+        late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
+        lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
+        ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
+           and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor
+           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == ours & set(ran)
+           and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
+           f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done: {want}, each list and row once, over by "
+           f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for these lists alone "
+           f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f})")
+        # the change is over: the next evening and night are the standing week's
+        first, w.envs, w.expected = len(w.done), {}, []
+        w.an_evening(monday + datetime.timedelta(days=6, hours=20, minutes=30))
+        w.a_night(monday + datetime.timedelta(days=7, hours=2))
+        after = [w.tags[f] for f, _ in list(w.done.values())[first:]]
+        ok(after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
+           and not ours & {t for ln in w.expected for t in ln} and not any("GATE_RETRY" in e for e in w.envs.values()),
+           f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone, with their "
+           f"block re-runs ({after})")
+
+
 def schedule_hours_case(tmp, dj):
     """A run with no length on record is taken to need its entry's expected_hours (schedule.json)."""
     cells = os.path.join(tmp, "hours-new-list.cells")
@@ -8314,7 +8427,7 @@ GROUPS = {
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
-               night_cases, for_now_cases),
+               night_cases, for_now_cases, native_hours_case, native_nights),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),

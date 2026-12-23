@@ -1,0 +1,14 @@
+# Pixel 11 Pro and Pixel 8a, CPU and GPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27: Qwen3 0.6B
+# No weekly list has this model in this task. Both 4-bit files of llama.cpp: Q4_0, whose weights it repacks for the phone's
+# CPU, and Q4_K_M, the file of the text rows.
+# Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
+# benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
+# take turns and a sitting that ends early leaves every row short, not the last ones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-0.6B ---
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_K_M.gguf

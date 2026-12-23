@@ -1,0 +1,24 @@
+# Galaxy S26, GPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27: part 2 of 2, four models
+# LiteRT-LM (v0.21.0-pregpu) and llama.cpp's official Snapdragon build (OpenCL, llama-bench) one after the other.
+# Needs on the phone: the engines of its rows (engine-build=). Without them the job skips this file.
+# Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
+# benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
+# take turns and a sitting that ends early leaves every row short, not the last ones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3.5-0.8B ---
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3.5-0.8B-Q4_K_M.gguf
+
+# --- LFM2.5-350M ---
+android litert-lm litert-community/LFM2.5-350M native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM2.5-350M_int4_v0200.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2.5-350M-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM2.5-350M-Q4_K_M.gguf
+
+# --- LFM2-700M ---
+android litert-lm litert-community/LFM2-700M native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM2-700M_int4_v0200.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2-700M-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM2-700M-Q4_K_M.gguf
+
+# --- LFM2-2.6B ---
+android litert-lm litert-community/LFM2-2.6B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=LFM2-2.6B_int4_v0200.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2-2.6B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=LFM2-2.6B-Q4_K_M.gguf

@@ -1,0 +1,18 @@
+# Galaxy S26, CPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27
+# Qwen3 4B and Gemma 4 E4B: the CPU rows of the weekly lists -native-b1 and -native-b2, which rest meanwhile (schedule.json
+# for_now), and a Q4_0 row of Qwen3 4B. All files of a model are in one list, so that they are measured in turn.
+# Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
+# benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
+# take turns and a sitting that ends early leaves every row short, not the last ones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-4B ---
+# llama.cpp runs two files: Q4_0 with every weight at 4 bits, as LiteRT-LM's file stores them, and Q4_K_M.
+android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
+
+# --- Gemma-4-E4B ---
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf

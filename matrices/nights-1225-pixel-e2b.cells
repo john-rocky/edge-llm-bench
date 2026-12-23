@@ -1,0 +1,14 @@
+# Pixel 11 Pro, CPU and GPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27
+# Gemma 4 E2B: the rows of the weekly list -native-e2b, which rests meanwhile (schedule.json for_now), and a Q4_0 row.
+# Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
+# benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
+# take turns and a sitting that ends early leaves every row short, not the last ones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Gemma-4-E2B ---
+# llama.cpp runs two files, Q4_0 and Q4_K_M: neither stores the bits of LiteRT-LM's file.
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
+android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_0.gguf

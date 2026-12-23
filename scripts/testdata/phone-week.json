@@ -55,7 +55,17 @@
   "unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q4_K_M.gguf": 1107409472,
   "unsloth_Qwen3-4B-GGUF_Qwen3-4B-Q4_K_M.gguf": 2497281312,
   "unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf": 3106738272,
-  "unsloth_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q4_K_M.gguf": 4977171584
+  "unsloth_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q4_K_M.gguf": 4977171584,
+  "LiquidAI_LFM2-2.6B-GGUF_LFM2-2.6B-Q4_K_M.gguf": 1563668704,
+  "LiquidAI_LFM2-700M-GGUF_LFM2-700M-Q4_K_M.gguf": 468624320,
+  "LiquidAI_LFM2.5-350M-GGUF_LFM2.5-350M-Q4_K_M.gguf": 229312224,
+  "ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_0.gguf": 428970080,
+  "litert-community_LFM2-2.6B_LFM2-2.6B_int4_v0200.litertlm": 1531609088,
+  "litert-community_LFM2-700M_LFM2-700M_int4_v0200.litertlm": 481968128,
+  "litert-community_LFM2.5-350M_LFM2.5-350M_int4_v0200.litertlm": 248922112,
+  "unsloth_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q4_K_M.gguf": 532517120,
+  "ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf": 2841481184,
+  "ggml-org_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q4_0.gguf": 4590807392
  },
  "lengths": {
   "s26": {
