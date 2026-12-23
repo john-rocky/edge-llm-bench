@@ -21,7 +21,7 @@ import changed
 import render_leaderboard as judge
 import run_flags
 from bench_common import launch_rows
-from names import PIVOT, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
+from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone
 
@@ -377,7 +377,7 @@ def _split(live, pivot):
     for cls in sorted(classes, key=str):
         part = {rt: [x for x in found if x["current"]["bits"]["class"] == cls] for rt, found in live.items()}
         part = {rt: found for rt, found in part.items() if found}
-        label = f"{cls}-bit" if isinstance(cls, int) else str(cls or "bits not recorded")
+        label = bits_label(cls)
         mains = part.get(pivot) or [None]
         contexts = {main["context"] for main in mains if main}
         for number, main in enumerate(mains):

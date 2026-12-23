@@ -19,7 +19,7 @@ import os
 import re
 
 import changed
-from names import RUNTIMES, file_name, model_name, own_build, runtime_of, same_version, version_key, version_name
+from names import RUNTIMES, file_label, file_name, model_name, own_build, runtime_of, same_version, version_key, version_name
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read_json, row_of
 import prompt_clock
 import run_flags
@@ -680,19 +680,21 @@ def reason_text(reason):
 
 
 def missing(folder, lines, last):
-    """Rows that gave no number in the last run: [{device, runtime, processor, model, task, version, why, never}]. A row that failed or
+    """Rows that gave no number in the last run: [{device, runtime, processor, model, label, file, task, version, why, never}]. A row that failed or
     was skipped is none of them where the run has a number of the same version for it. Where only another version has one, the
     entry names its version: a new release that stops beside the old one must not pass as if all went well. Where no version has
     one, a release is named only if it alone was asked for that row, and a build of one's own always. A row that left no record and no
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
     device cannot run it at all, or its own list says of the runtime alone, with no file and no processor, why there is nothing to run (listed: true for every task). cut: the
-    cost limit left it out. second: it belongs to a model's second job, with each runtime's own file."""
-    seen, asked, counted = {}, {}, collections.defaultdict(list)
+    cost limit left it out. second: it belongs to a model's second job, with each runtime's own file. label: "4-bit",
+    or "(name of the file)", where the model has a number from another file in this run."""
+    seen, asked, counted, files = {}, {}, collections.defaultdict(list), collections.defaultdict(dict)
     gone = {sitting: _vanished(folder, sitting) for sitting in sorted(last)}
     for line in lines:
         for p in line["every"]:
             if p["sitting"] in last and p["decode_tps"]:
                 counted[line["device"], line["arm"], p["model_id"], line["task"]].append(p)
+                files[line["device"], line["family"], line["processor"], model_name(p["model_id"], p["file"])][p["file"]] = p["bits"]["class"]
 
     def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False):
         session = folder.sessions.get(sitting, {})
@@ -707,13 +709,15 @@ def missing(folder, lines, last):
                        if not file or os.path.basename(p["file"]) == os.path.basename(file)]
             without = _without_number(folder, sitting, one or arm, model_id, task, beside, failed, numbers)
             family, processor, variant = runtime_of(platform, one or arm)
+            model = model_name(model_id, file)
+            label = file_label(model_id, file, files.get((ident, family, processor, model), {})) if one else ""
             for version, release in without:
                 named = numbers or own_build(version)
-                key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model_name(model_id, file), task,
-                       named and version or "", "" if one else why, second)    # each reason is a row of its own where the row is not known
+                key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model, task,
+                       named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
                 if key not in seen:
-                    seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version"), key), family=family, why=why,
-                                     sitting=sitting, never=listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT))
+                    seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
+                                     sitting=sitting, never=listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file))
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
 
@@ -750,7 +754,7 @@ def missing(folder, lines, last):
         if (not p["status"].startswith(("text-fail", "run-ended")) or any(row == other and same_version(engine, p["engine"]) for other, engine in good)
                 or (row in known and known[row]["version"] in ("", p["engine"]))):
             continue
-        known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"],
+        known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"], label="", file=p["file"],
                           why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut=False)
         seen[*row, p["engine"], "records"] = known[row]
     return list(seen.values())

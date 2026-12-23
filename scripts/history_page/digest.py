@@ -595,7 +595,7 @@ def lost_line(data, missing):
 
 def _row_words(data, m):
     task = f" ({task_name(m['task'])})" if task_name(m["task"]) else ""
-    return f"{with_version(m)} with {m['model']} on the {device(data, m['device'])}, {processor_of(m)}{task}"
+    return f"{with_version(m)} with {(m['model'] + ' ' + m.get('label', '')).strip()} on the {device(data, m['device'])}, {processor_of(m)}{task}"
 
 
 def failed_words(m):
@@ -647,7 +647,8 @@ def changes(data):
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
             "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),
-                                "processor": m["processor"] or None, "model": m["model"], "task": m["task"], "runtime": m["runtime"],
+                                "processor": m["processor"] or None, "model": (m["model"] + " " + m["label"]).strip(), "file": m["file"] or None,
+                                "task": m["task"], "runtime": m["runtime"],
                                 "version": version_name(m["version"]) if m["version"] else None, "own_build": own_build(m["version"]) or None,
                                 "sitting": m["sitting"], "reason": m["why"], "never": m["never"]} for m in data["missing"]],
             "failed_runs": [{"device": m["device"], "device_name": _plain_name(data, m["device"]), "processor": m["processor"] or None,

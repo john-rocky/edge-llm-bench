@@ -153,6 +153,22 @@ def repo_of(model_id):
     return "/".join(model_id.split("/")[:2])
 
 
+def bits_label(cls):
+    """The class of bits_of as it stands behind a model's name where the page has more than one file of the model."""
+    return f"{cls}-bit" if isinstance(cls, int) else str(cls or "bits not recorded")
+
+
+def file_label(model_id, file, counted):
+    """What stands behind the model of a row without a number where another file of that model has one: its bits, or the file's name where
+    those are not known or the same. '' where none has. counted: {name of a file: the class of its bits} of those with a number."""
+    def stem(name):
+        return re.sub(r"\.(gguf|litertlm|pte|onnx)$", "", os.path.basename(name))
+    row = {"model_id": model_id, "model_file": file, "quantization": "", "_sha256": ""}
+    name, bits = file_name(row), bits_of(row)["class"]
+    others = {cls for other, cls in counted.items() if stem(other) != stem(name)}
+    return "" if not name or not others else f"({os.path.basename(name)})" if bits is None or bits in others else bits_label(bits)
+
+
 def model_name(model_id, file=""):
     """One name for one model, whichever publisher's file a runtime runs. A repository with several models says nothing about the
     model: there the folder and the file do. Where no name fits, or more than one, the file's own name stands: no guess."""

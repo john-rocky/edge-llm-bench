@@ -1199,7 +1199,7 @@ def failed_runs(data):
 
 
 def _rows(data, head, found, first=""):
-    rows = first + "".join(f'<tr><td>{esc(m["model"])}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
+    rows = first + "".join(f'<tr><td>{esc((m["model"] + " " + m.get("label", "")).strip())}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
                    f'<td>{esc(with_version(m))}<small>{esc(lower(task_words(m["task"])[0]))}</small></td><td>{esc(sentence(words))}</td></tr>'
                    for m, words in found)
     return (f'<div class="scroll"><table class="changes"><thead><tr><th>Model and device</th>'
