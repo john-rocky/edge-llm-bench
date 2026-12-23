@@ -4,6 +4,7 @@
   ./bench check-against their.csv                        # against results/summary/device-runs.csv
   ./bench check-against their.csv --map my-map.json      # the file says which column holds what
   ./bench check-against bench.json --set device="Pixel 8a"      # llama-bench -o json names no device
+  ./bench check-against their.csv --their-version v0.21.0 --their-run second   # what is the same for all their rows
   ./bench check-against their.csv --known known.json --csv out.csv --html out.html
   ./bench check-against their.csv --table                # both numbers side by side, only where the conditions are equal
 
@@ -24,6 +25,7 @@ Which runs of a device-runs.csv count, when two numbers agree and which clock li
 render_leaderboard.py (why_not_counted, agreement, ceilings_alike).
 """
 import argparse
+import concurrent.futures
 import csv
 import datetime
 import difflib
@@ -50,12 +52,14 @@ from build_summary import as_csv_row, device_row, iter_device_records, keyed_jso
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
 from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
                                 ceilings_alike, fnum, why_not_counted, place, sets_apart)
+import hub_history  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 
 MAPS = os.path.join(HERE, "check_against_maps")
 OURS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 MODEL_LIST = os.path.join(ROOT, "models", "tracked-models.json")
+FILE_BITS = os.path.join(ROOT, "models", "file-bits.json")
 ENGINE_DEFAULT = "engine default"   # threads of a CPU run whose command names no number
 FILE_DEFAULT = "the file's default"  # context size of a run whose command names none
 CLOCK_EARLY = "prompt-clock-early"  # the flag of a run that counts, but whose prompt speed does not
@@ -78,7 +82,9 @@ WORDS = {"chip": "chip", "version": "version", "file": "file", "threads": "threa
 # conditions that come after the thing the number measures: they cannot be the first difference of that number
 AFTERWARDS = {"prefill": ("output_tokens", "depth"), "first_token": ("output_tokens", "depth")}
 RUNS = {"first-ever": "first after install", "first": "first of a process", "later": "second or later in a process"}
-FIELDS = KEYS + CONDITIONS + ("file_sha256", "revision", "platform", "date", "session", "launches")
+FIELDS = KEYS + CONDITIONS + ("file_sha256", "revision", "repository", "platform", "date", "session", "launches")
+# what a sheet often leaves out because it is the same for every row: an option --their-… says it once
+SAID_ONCE = ("runtime", "accelerator", "version", "run", "context", "threads", "clock", "task", "prompt_tokens", "output_tokens", "date")
 SAME, NEARLY, UNKNOWN, DIFFERS = range(4)
 
 
@@ -494,8 +500,9 @@ def unit_of(field, column, spec):
 
 # ------------------------------------------------------------------------------------------------ rows
 
-def load_set(path, map_name, side, fixed=None, where=None, capped=False):
+def load_set(path, map_name, side, fixed=None, where=None, capped=False, said=None):
     """One set of measurements: rows (one per set of conditions and sitting) with a median and the runs of each number.
+    fixed: values for every row, whatever a cell says. said: values for the rows that do not say it themselves.
     path: a file, a results folder (its summary/device-runs.csv is read) or the folder of one run (its records are)."""
     folder, sessions, semicolons = None, [], False
     if os.path.isdir(path):
@@ -532,14 +539,14 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False):
                                   f"mean in avg_ts ({' / '.join(taken[:3])})")
     else:
         unread = [h for h in header if h]
-        singles = list(_table(records, header, m, path, fixed or {}, unread, read_as, semicolons, hints))
+        singles = list(_table(records, header, m, path, {**(said or {}), **(fixed or {})}, unread, read_as, semicolons, hints))
         if m.get("counting") == "bench":
             unread = []
     out = SimpleNamespace(path=path, map=map_name, side=side, singles=[], left_out=[], rows=[], older=0, uncounted=[],
-                          read_as=read_as)
+                          read_as=read_as, said={**(said or {}), **(fixed or {})}, own_words=Counter())
     out.unread, out.hints = unread, hints
     for s in singles:
-        _name(s, m, fixed or {}, out)
+        _name(s, m, fixed or {}, out, said or {})
     if not out.singles and out.left_out:
         raise CannotCompare(f"{path}: {out.left_out[0][1]}")
     here = os.path.abspath(path)
@@ -609,7 +616,7 @@ def _raw_records(folder):
     return rows
 
 
-_CALLED = {"device": "Device", "model": "Model", "runtime": "Runtime", "decode": "Decode (tok/s)", "prefill": "Prefill (tok/s)", "first_token": "TTFT (ms)",
+_CALLED = {"device": "Device", "model": "Model", "runtime": "Runtime", "accelerator": "Accelerator", "decode": "Decode (tok/s)", "prefill": "Prefill (tok/s)", "first_token": "TTFT (ms)",
            "memory": "Peak RSS (MB)", "version": "Version", "file": "SHA256", "chip": "Chip", "threads": "Threads", "run": "Run", "bits": "Bits",
            "context": "Context size", "clock": "Clock limit", "prompt_tokens": "Prompt tokens", "output_tokens": "Output tokens",
            "depth": "Tokens before the reply", "counted": "Which repetition counts", "settings": "Settings"}  # a name that sheet.json reads for each
@@ -650,10 +657,13 @@ def _table(records, header, m, path, fixed, unread, read_as, semicolons=False, h
             if field in ("decode", "prefill") and not spec.get("unit") and not split_header(column)[1]:
                 read_as[column] = f"the column {column!r} names no unit; its numbers are taken as tok/s"
         have = {p[0] for p in plan} | set(plans[-1][1]) | set(fixed)
-        for need in ("device", "model", "runtime"):
-            if need not in have and not (need == "model" and "file" in have):
-                raise CannotCompare(f'{path} has no column for the {need}. Call it "{_CALLED[need]}", or give it for all rows with '
-                                    f'--set {need}="…". {_shape(records, header)}')
+        needs = [f for f in ("device", "model", "runtime") if f not in have and not (f == "model" and {"file", "repository"} & have)]
+        if needs:  # then all that no row can do without is asked for at once
+            needs += [f for f, instead in (("accelerator", None), ("prompt_tokens", "task")) if f not in have and instead not in have]
+            names = {"prompt_tokens": "prompt length"}
+            raise CannotCompare(f"{path} has no column for the {', the '.join(names.get(f, f) for f in needs)}. Call {'it' if len(needs) == 1 else 'them'} "
+                                + ", ".join(f'"{_CALLED[f]}"' for f in needs) + ", or say what is the same for all rows with "
+                                + " ".join(f'{_option(f)}"…"' for f in needs) + f". {_shape(records, header)}")
         speeds = _speeds_not_read(unread, have, m.get("columns") != load_map("sheet")["columns"])
         if not have & set(NUMBERS):
             raise CannotCompare(f"{path} has no column for {', '.join(n for n, _ in NUMBERS.values())}. "
@@ -810,14 +820,19 @@ def _lines(lines):
     return f"lines {few}" if len(lines) > 1 else f"line {few}"
 
 
-def _name(s, m, fixed, out):
+def _option(field):
+    """How a value for every row is given on the command line."""
+    return f"--their-{field.replace('_', '-')} " if field in SAID_ONCE else f"--set {field}="
+
+
+def _name(s, m, fixed, out, said):
     """Gives a single row its key and its conditions, or notes why it cannot be compared."""
     try:
         if s.get("skip"):
             if m.get("counting") != "bench":  # there a record without a speed is another kind of test
                 raise CannotCompare(s["skip"])
             return
-        _key(s, m, fixed, out)
+        _key(s, m, fixed, out, said)
         out.singles.append(s)
     except TwoReadings as e:
         raise CannotCompare(f"{out.path}, line {s['line']}: {e}")
@@ -825,7 +840,22 @@ def _name(s, m, fixed, out):
         out.left_out.append((s, f"line {s['line']} {e}"))
 
 
-def _key(s, m, fixed, out):
+_LINK = re.compile(r"(?:https?://)?(?:www\.)?(?:huggingface\.co|hf\.co)/([^/\s]+/[^/\s?#]+)(?:/(?:blob|resolve|tree|raw)/([^/\s]+)(?:/([^\s?#]+))?)?\S*", re.I)
+
+
+def _from_link(s):
+    """Repository, revision and file of a row that gives them as an address of the Hub."""
+    for field in ("model", "repository", "file"):
+        link = _LINK.fullmatch(str(s[field] or "").strip())
+        if link:
+            repo, revision, path = link.groups()
+            s["repository"] = repo if field == "repository" else s["repository"] or repo
+            s["revision"] = s["revision"] or (revision if re.fullmatch(r"[0-9a-f]{40}", revision or "") else None)
+            s["file"] = path or None if field == "file" else s["file"] or path
+            s["model"] = repo if field == "model" else s["model"]
+
+
+def _key(s, m, fixed, out, said):
     words = {f: {str(k).lower(): v for k, v in w.items()} for f, w in (m.get("words") or {}).items()}
     for field in FIELDS:
         value = fixed.get(field, s.get(field))
@@ -833,18 +863,23 @@ def _key(s, m, fixed, out):
             value = f"{fixed[field]} {s[field]}"
         value = None if value is None or (isinstance(value, str) and _NO_NUMBER.fullmatch(value)) else value
         s[field] = words.get(field, {}).get(str(value).lower(), value) if value is not None else None
-    s["model"] = s["model"] or s["file"]
+        if s[field] is None:
+            s[field] = said.get(field)
+        elif field in said and str(s[field]).strip().lower() != str(said[field]).strip().lower():
+            out.own_words[field] += 1
+    _from_link(s)
+    s["model"] = s["model"] or s["repository"] or s["file"]
     missing = [k for k in ("device", "model", "runtime") if not s[k]]
     if missing:
         column = (s.get("columns") or {}).get(missing[0])
         raise CannotCompare(f"has nothing under {column!r}: fill it in on every line (a merged cell is saved on its first line only)" if column else
-                            f'has no {missing[0]}: add a column, or --set {missing[0]}="…"')
+                            f'has no {missing[0]}: add a column, or {_option(missing[0])}"…"')
     family, accel, backend = engine_of(str(s["runtime"]), str(s["accelerator"]) if s["accelerator"] else None)
     accel = accel or (m.get("accelerator_by_platform") or {}).get(s["platform"])
     if accel is None:
         raise CannotCompare(f"does not say whether {s['runtime']} ran on the cpu, the gpu or the npu: "
                             + (f"fill in {s['columns']['accelerator']!r}" if "accelerator" in (s.get("columns") or {}) else "add a column")
-                            + ", or --set accelerator=gpu")
+                            + ", or --their-accelerator gpu")
     s["backend"] = s["backend"] or backend
     if re.fullmatch(r"\s*\d+(\s+(launches|runs))?\s*", str(s["launches"]), re.I):
         s["launches"] = None  # how many they made, not which of them count
@@ -871,7 +906,8 @@ def _key(s, m, fixed, out):
             s["odd"] = {**s.get("odd", {}), field: str(s[field])}  # "1K", "a short story", "4 big cores"
         s[field] = int(count) if count is not None else None
     s["bits"] = s["bits"] if s["bits"] not in (None, "") else bits_in_name(s["file"], s["model"])
-    s["file"] = os.path.basename(str(s["file"])) if s["file"] else None
+    s["path"] = str(s["file"] or "").strip().strip("/")
+    s["file"] = os.path.basename(s["path"]) or None
     for field, size in (("file_sha256", 64), ("revision", 40)):
         text = str(s[field] or "").strip().lower()
         if text and not re.fullmatch(rf"[0-9a-f]{{{size}}}", text):
@@ -988,7 +1024,7 @@ def collect(data, keys=None):
         first = runs[0]
         row = SimpleNamespace(**{f: first[f] for f in FIELDS}, key=key, family=first["family"], accel=first["accel"],
                               sitting=sitting, line=first["line"], notes=notes, values={}, medians={}, words={},
-                              parts=first.get("parts"), record=None, absent=None, origin=set(), side=data, serial=None, origin_text="",
+                              parts=first.get("parts"), record=None, absent=None, origin=set(), side=data, file_open=None, settles=None, serial=None, origin_text="",
                               day=max(s["day"] for s in runs), job=None, rest=None, heat=set(), met=None, singles=[first], lines=[first["line"]],
                               ceiling=None if first["clock"] is None else [first["clock"]] * 2, stamp=first["stamp"])
         if len(runs) > 1 and not data.counting:
@@ -1087,10 +1123,96 @@ def _listed_files():
             for f in files if f.get("file")}
 
 
-def repository(row):
-    """"publisher/name" of a model id that has both, else None."""
-    parts = str(row.model or "").lower().split("/")
-    return "/".join(parts[:2]) if len(parts) in (2, 3) and all(parts) else None
+def repository(row, as_written=False):
+    """"publisher/name" of a row's repository, or of a model id that has both, else None. as_written: the Hub tells capital letters from small ones."""
+    parts = str(row.repository or row.model or "").strip().split("/")
+    name = "/".join(parts[:2]) if len(parts) in (2, 3) and all(parts) else None
+    return name if as_written or not name else name.lower()
+
+
+def _known_here(ours):
+    """({(repository, file): {sha256}} of the model list and the list of bits, the same of the rows of our side)."""
+    known, measured = defaultdict(set), defaultdict(set)
+    for (repo, file, _), sha in _listed_files().items():
+        known[repo, file].add(sha)
+    try:
+        with open(FILE_BITS, encoding="utf-8") as fh:
+            read = {sha: str(x.get("read_from")).lower().split("/") for sha, x in json.load(fh).items()}
+    except (OSError, ValueError, AttributeError):
+        read = {}
+    for sha, parts in read.items():
+        known["/".join(parts[:2]), parts[-1]].add(sha)
+    for s in ours.singles:
+        repo = repository(SimpleNamespace(repository=s["repository"], model=s["model"]))
+        if s["file_sha256"] and repo and s["file"]:
+            before = repo.replace("/", "_") + "_"  # a phone keeps the file under publisher_name_file
+            measured[repo, s["file"].lower().removeprefix(before)].add(s["file_sha256"])
+    return known, measured
+
+
+def _day(stamp):
+    return stamp[:10]
+
+
+def _of_hub(t, history):
+    """(sha256 or None, what is said about it, the column that would settle it) for a file by its history on the Hub."""
+    name = t.singles[0].get("path") or t.file
+    if t.revision:
+        return history.at(t.revision, name), f"looked up on the Hub at revision {t.revision[:8]}", None
+    contents, day = history.contents(name), _day(str(t.day or ""))
+    first = _day(contents[0].since)
+    if day and day < first:
+        return None, f"public under this name since {first}, and theirs is of {day}", "SHA256"
+    if len({c.sha256 for c in contents}) == 1:
+        return contents[0].sha256, f"looked up on the Hub: one content since {first}", None
+    starts = list({c.sha256: _day(c.since) for c in reversed(contents)}.values())[::-1]  # of a content that came back its first day
+    several = f"{len(starts)} files were public under this name, from {', '.join(starts[:-1])} and {starts[-1]}"
+    if not day:
+        return None, f"{several}: give the date of the measurement or the revision", "Date"
+    # a day of theirs has no time zone, and a file may have been fetched the day before
+    near_by = [str(datetime.date.fromisoformat(day) + datetime.timedelta(days=n)) for n in (-1, 1)]
+    then = [c for c in contents if _day(c.since) <= near_by[1] and (c.until is None or _day(c.until) >= near_by[0])]
+    if len({c.sha256 for c in then}) != 1:
+        return None, f"{several}, and the date of theirs, {day}, does not settle which: give the revision or the sha256", "Model revision"
+    until = f"until {_day(then[-1].until)}" if then[-1].until else "until today"
+    return then[0].sha256, f"looked up on the Hub: {len(starts)} contents, the one from {_day(then[0].since)} {until} by the date of theirs", None
+
+
+def name_files(rows, ours, offline=False):
+    """Gives the rows that name a repository and a file, and no hash, the hash of that file, or says why it stays open. The history of the
+    file on the Hub answers; without a network the files this repository knows do. A name alone is never enough."""
+    rows = [t for t in rows if t.file and not t.file_sha256 and repository(t)]
+    histories = {repository(t): hub_history.Repository(repository(t, as_written=True)) for t in rows}
+    silent = ["the Hub was not asked (--offline)"] if offline else []
+
+    def ask(t):
+        if silent:
+            return None
+        try:
+            return _of_hub(t, histories[repository(t)])
+        except hub_history.NotFound as e:
+            return None, str(e), "SHA256"
+        except hub_history.NoAnswer as e:
+            silent.append(str(e))
+            return None
+
+    if rows and not offline:
+        print("Asking the Hugging Face Hub which bytes their files held (--offline does not ask) ...", file=sys.stderr)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(ask, rows))
+    listed, measured = _known_here(ours) if None in answers else ({}, {})
+    for t, answer in zip(rows, answers):
+        if answer is None:
+            name = repository(t), t.file.lower()
+            found = {sha for sha in listed.get(name, ()) if sha}
+            every = found | measured.get(name, set())
+            answer = ((*found, f"{silent[0]}; from this repository's own list, the one content it knows", None) if len(found) == len(every) == 1 else
+                      (None, f"{silent[0]}; " + (f"this repository knows {len(every)} files of this name" if len(every) > 1 else "this repository's own list has no file of this name"), "SHA256"))
+        t.file_sha256, words, t.settles = answer
+        if t.file_sha256:
+            t.notes.append(f"file: {words}")
+        else:
+            t.file_open = words
 
 
 def from_record(row):
@@ -1735,6 +1857,8 @@ def loose(pair):
 
 def same_name(pair):
     """What is missing where two files have one name and nothing says that they hold the same bytes, else None."""
+    if "file" in pair.out and pair.theirs.file_open:
+        return pair.theirs.file_open
     lacks = [who for who, r in (("theirs", pair.theirs), ("ours", pair.ours)) if not r.file_sha256]
     if "file" in pair.out and _name_status(pair.theirs, pair.ours) == SAME:
         return f"same name, no sha256 on {'either side' if len(lacks) > 1 else lacks[0]}"
@@ -1858,9 +1982,22 @@ def to_add(result):
     """The columns their sheet lacks and ours has, each with the number of rows that need it. A file of llama-bench is told with --set, and ours has its own."""
     if result.theirs.map in ("device-runs", "llama-bench"):
         return []
-    lacks = Counter(_CALLED[f] for p in result.pairs for f in p.out if f in _CALLED and _lacks(p.theirs, p.ours, f) and not _lacks(p.ours, p.theirs, f))
-    return [f"Their sheet leaves out what a row needs to be compared: {', '.join(f'{c} ({n})' for c, n in lacks.most_common())}. "
-            "docs/check-against.md says how to write each."] if lacks else []
+    def column(t, field):
+        if field != "file":
+            return _CALLED[field]
+        return "File" if not t.file else "Repository" if not repository(t) else t.settles or "SHA256"
+    lacks = [(f, column(p.theirs, f)) for p in result.pairs for f in p.out if f in _CALLED and _lacks(p.theirs, p.ours, f) and not _lacks(p.ours, p.theirs, f)
+             and not (f == "bits" and "file" in p.out)]  # the file says its bits
+    once = [_option(f).strip() for f in SAID_ONCE if any(f == x or f == "date" and c == "Date" for x, c in lacks)]
+    return [f"Their sheet leaves out what a row needs to be compared: {', '.join(f'{c} ({n})' for c, n in Counter(c for _, c in lacks).most_common())}. "
+            "docs/check-against.md says how to write each." + (f" What is the same for every row can be said once: {', '.join(once)}." if once else "")] if lacks else []
+
+
+def said_once(side):
+    """What the command line said for a whole sheet, and where a row said otherwise."""
+    words = ", ".join(f"{f.replace('_', ' ')} {v}" for f, v in side.said.items())
+    other = ", ".join(f"{f.replace('_', ' ')} in {_n(n, 'row')}" for f, n in side.own_words.items())
+    return [f"You said this for the whole sheet: {words}." + (f" The sheet itself says something else, and that counts: {other}." if other else "")] if words else []
 
 
 def group(pair):
@@ -1922,7 +2059,7 @@ def left_out(result):
 
 def taken_as(result):
     """What this program took for granted while it read the two files, and what it did not read."""
-    out = left_out(result) + [f"{x}." for x in result.theirs.hints + result.ours.hints] + [f"Read as: {x}." for x in result.theirs.read_as.values()] + [f"Read as (ours): {x}." for x in result.ours.read_as.values()]
+    out = said_once(result.theirs) + left_out(result) + [f"{x}." for x in result.theirs.hints + result.ours.hints] + [f"Read as: {x}." for x in result.theirs.read_as.values()] + [f"Read as (ours): {x}." for x in result.ours.read_as.values()]
     return out + [f"Columns of {side.side} that are not read: {', '.join(side.unread)}." for side in (result.theirs, result.ours)
                   if side.unread]
 
@@ -2199,8 +2336,8 @@ def html_table(result):
 
 # ------------------------------------------------------------------------------------------------ the command
 
-def check(theirs, ours, tolerance, max_spread=REPEATS_APART_PCT, known=(), known_bad=()):
-    """Compares two sets made by load_set."""
+def check(theirs, ours, tolerance, max_spread=REPEATS_APART_PCT, known=(), known_bad=(), offline=True):
+    """Compares two sets made by load_set. offline: the history of a file on the Hub is not asked for."""
     collect(theirs)
     newest_only(theirs)
     collect_all(ours, {r.key for r in theirs.rows})
@@ -2208,6 +2345,8 @@ def check(theirs, ours, tolerance, max_spread=REPEATS_APART_PCT, known=(), known
     same_file = {id(s) for s in ours.parts if os.path.realpath(theirs.path) == os.path.realpath(s.path)}
     for o in ours.rows:
         by_key[o.key].append(o)
+    if not theirs.counting:
+        name_files([t for t in theirs.rows if by_key[t.key]], ours, offline)
     result = SimpleNamespace(theirs=theirs, ours=ours, pairs=[], alone=[], tolerance=tolerance, older=theirs.older)
     # A measurement always agrees with itself, so what one build did in a sitting of theirs is not compared with what it did in
     # a sitting of ours that holds one of the same records, or the same line of the same file. The name of a sitting is no sign:
@@ -2290,6 +2429,12 @@ def parser():
     ap.add_argument("--map", help="how to read it: device-runs, llama-bench, sheet or a file (default: from its columns)")
     ap.add_argument("--set", action="append", metavar="NAME=VALUE",
                     help="a value for every row of theirs, e.g. device='Pixel 8a' or run=first")
+    once = ap.add_argument_group("what their sheet leaves out, said once for all rows", "A cell that says something else wins; --set would win over the cell.")
+    for field in SAID_ONCE:
+        once.add_argument(_option(field).strip(), metavar=_CALLED.get(field, field).split(" (")[0].upper().replace(" ", "_"))
+    ap.add_argument("--offline", action="store_true",
+                    help="do not ask the Hugging Face Hub which bytes a file of theirs held; without it the Hub is asked for the history of a "
+                         "file that is given by repository and name, and has no sha256")
     ap.add_argument("--ours", action="append", metavar="PATH",
                     help="our set: a file, a results folder or the folder of one run (default: results/summary/device-runs.csv). Give it "
                          "again for another set beside the first; nothing is copied")
@@ -2328,6 +2473,10 @@ def run(argv):
     odd = sorted(set(fixed) - set(FIELDS))
     if odd:
         raise CannotCompare(f"--set does not know {odd[0]!r}; the names are {', '.join(FIELDS)}")
+    said = {f: v for f in SAID_ONCE if (v := getattr(args, f"their_{f}")) is not None}
+    twice = sorted(set(said) & set(fixed))
+    if twice:
+        raise CannotCompare(f"{_option(twice[0]).strip()} and --set {twice[0]}= say the same thing; give one of them")
     known, bad = load_known(args.known) if args.known else ((), ())
     capped = args.include_cpu_capped
     args.ours = args.ours or [OURS]
@@ -2340,9 +2489,9 @@ def run(argv):
             raise CannotCompare(f"{option}: {path} is a folder; name a file in it")
         if path and os.path.exists(path) and any(os.path.exists(p) and os.path.samefile(p, path) for p in read):
             raise CannotCompare(f"{option} would write over {path}, which is read here; give another name")
-    theirs = load_set(args.theirs, args.map, "theirs", fixed, _pairs(args.where, "--where"), capped)
+    theirs = load_set(args.theirs, args.map, "theirs", fixed, _pairs(args.where, "--where"), capped, said)
     ours = joined([load_set(path, args.ours_map, "ours", None, _pairs(args.ours_where, "--ours-where"), capped) for path in args.ours])
-    result = check(theirs, ours, tolerance, args.max_spread, known, bad)
+    result = check(theirs, ours, tolerance, args.max_spread, known, bad, args.offline)
     sys.stdout.write(text_table(result) if args.table else text_report(result))
     if args.csv:
         with atomic_write(args.csv, "w", newline="", encoding="utf-8") as fh:

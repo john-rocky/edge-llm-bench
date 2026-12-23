@@ -3,7 +3,7 @@
 `./bench check-against` reads another set of speed numbers and compares it with the ones measured here. It says which
 numbers agree and which do not. Two numbers are compared only when the conditions listed below are known on both sides and
 the same. For every other pair it names the first condition that differs or is not known. Anything else that is not known
-stands under the row. It reads files only: no device, no network.
+stands under the row. It uses no device. It asks the network for one thing: which bytes a model file held (`--offline` leaves that out).
 Use it when you have speed numbers of your own, from a sheet or from `llama-bench`, and want to know whether they agree
 with the ones here.
 
@@ -21,7 +21,7 @@ Device,Model,Runtime,Version,Accelerator,File,SHA256,Threads,Prompt tokens,Outpu
 
 | Needed | Without it |
 |---|---|
-| Device, model, runtime | The command stops and lists the columns it found |
+| Device, model, runtime | The command stops and says what to add |
 | Accelerator: CPU, GPU or NPU | The row is not read, unless the runtime's name says it |
 | Prompt and output length, or a task name of this repository | The row finds no partner |
 | One of: decode, prompt speed, first token, memory | The command stops |
@@ -31,7 +31,7 @@ These have to be there too, or the row is shown and not compared:
 | Condition | How to give it |
 |---|---|
 | Version of the runtime | `Version`, with the kind of file where a release has several: `b13368-snapdragon` |
-| The model file | `SHA256` of its bytes. A name is not enough: publishers use the same names, and some files changed under one name. `Model revision`, the commit on the Hugging Face Hub, works when both sides give it with the repository and the file |
+| The model file | `Repository` on the Hugging Face Hub and `File`. The command looks up there which bytes had that name. If the file was changed under its name, `Date` or `Model revision` says which one you had. Or give `SHA256` |
 | Threads of a CPU run | `Threads`; `default` when the command names no number |
 | First or second run | `Run` |
 | Context size | `Context size` |
@@ -54,7 +54,8 @@ Give one row per number, for example the median of your runs. When two rows have
 taken from them, and the report names both. Of two dates the newer counts. Without a column for the bits, they are read from
 the file's or the model's name (`Q4_K_M`, `int8`, `4bit`).
 
-`--set` gives one value to every row. llama-bench needs it: its files name no device, no hash and no clock limit. These two
+What is the same for every row can be said once: `--their-version v0.21.0 --their-run second --their-context 2048`. A cell that says something else wins.
+`./bench check-against --help` lists these options. `--set` also gives one value to every row, and wins over the cells. llama-bench needs it: its files name no device, no hash and no clock limit. These two
 commands measure what our llama.cpp rows measure (`native-benchmark-1024x256`):
 
 ```bash

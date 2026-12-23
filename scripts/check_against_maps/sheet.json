@@ -5,6 +5,7 @@
   "chip": ["chip", "chipset", "soc"],
   "model": ["model", "model name", "model id"],
   "file": ["file", "model file", "file name", "artifact"],
+  "repository": ["repository", "repo", "hub repository", "hugging face repository", "hf repo"],
   "file_sha256": ["file sha256", "sha256", "sha 256"],
   "revision": ["model revision", "file revision", "hub commit"],
   "runtime": ["runtime", "engine", "framework"],

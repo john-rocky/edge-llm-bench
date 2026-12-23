@@ -17,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from collections import Counter
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,6 +25,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import check_against as ca  # noqa: E402
 from bench_common import get_records, left_out_records  # noqa: E402
+import hub_history  # noqa: E402
 import render_leaderboard  # noqa: E402
 from render_leaderboard import agreement, arm_row, ceilings_alike, why_not_counted  # noqa: E402
 
@@ -38,6 +40,11 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
+        hub = mock.patch.object(hub_history, "fetch", side_effect=hub_history.NoAnswer("no network in a test"))
+        real = hub_history.fetch
+        self.hub = hub.start()
+        self.hub.temp_original = real
+        self.addCleanup(hub.stop)
 
     def need_records(self, *folders):
         """The README's small clone holds no results/raw: a test that reads records of ours is skipped there."""
@@ -1465,6 +1472,209 @@ class Closeness(Case):
         self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
 
 
+class FakeHub(Case):
+    """Repositories on the disk in place of the Hub: each large file is the small text with its sha256 that git keeps for it."""
+    A, B, C = ("a" * 64, "b" * 64, "c" * 64)
+
+    def setUp(self):
+        super().setUp()
+        self.asked = []
+
+        def fetch(name, folder, real=self.hub.temp_original):
+            self.asked.append(name)
+            return real(name, folder)
+        self.hub.side_effect = fetch
+        for name, value in (("HUB", "file://" + os.path.join(self.dir, "hub")), ("SECONDS", 20)):
+            patch = mock.patch.object(hub_history, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def publish(self, name, *states):
+        """A repository; each state is (day, {path: sha256, text or None for a file taken away}). -> the commits"""
+        folder, commits = os.path.join(self.dir, "hub", name), []
+        os.makedirs(folder)
+
+        def git(*args, day="2026-01-01"):
+            when = f"{day}T12:00:00Z"
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", *args], cwd=folder, check=True, capture_output=True,
+                                  text=True, env={**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}).stdout.strip()
+        git("init", "-q")
+        git("config", "uploadpack.allowFilter", "true")
+        for day, files in states:
+            for path, sha in files.items():
+                full = os.path.join(folder, path)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                if sha is None:
+                    os.remove(full)
+                    continue
+                with open(full, "w", encoding="utf-8") as fh:
+                    fh.write(f"version https://git-lfs.github.com/spec/v1\noid sha256:{sha}\nsize 123\n" if re.fullmatch("[0-9a-f]{64}", sha) else sha)
+            git("add", "-A", day=day)
+            git("commit", "-q", "-m", "x", day=day)
+            commits.append(git("rev-parse", "HEAD"))
+        return commits
+
+
+class FileHistory(FakeHub):
+    """hub_history.py: which bytes a name of a public repository stood for, and when."""
+
+    def spans(self, name, repo="acme/m"):
+        return [(c.sha256[0], c.since[:10], c.until and c.until[:10]) for c in hub_history.Repository(repo).contents(name)]
+
+    def test_every_content_and_its_days(self):
+        self.publish("acme/m", ("2026-01-01", {"README.md": "x"}), ("2026-02-01", {"m.litertlm": self.A}), ("2026-02-05", {"README.md": "y"}), ("2026-03-01", {"m.litertlm": self.B}),
+                     ("2026-04-01", {"m.litertlm": self.A}), ("2026-05-01", {"m.litertlm": None, "gguf/n.gguf": self.C}), ("2026-06-01", {"m.litertlm": self.C}))
+        self.assertEqual(self.spans("m.litertlm"), [("a", "2026-02-01", "2026-03-01"), ("b", "2026-03-01", "2026-04-01"), ("a", "2026-04-01", "2026-05-01"), ("c", "2026-06-01", None)])
+        self.assertEqual(self.spans("M.LiteRTLM"), self.spans("m.litertlm"))
+        self.assertEqual(self.spans("n.gguf"), [("c", "2026-05-01", None)])
+        self.assertEqual(self.spans("gguf/n.gguf"), self.spans("n.gguf"))
+
+    def test_one_question_for_a_repository(self):
+        self.publish("acme/m", ("2026-01-01", {"a.gguf": self.A, "b.gguf": self.B}))
+        r = hub_history.Repository("acme/m")
+        self.assertEqual([r.contents(x)[0].sha256 for x in ("a.gguf", "b.gguf", "a.gguf")], [self.A, self.B, self.A])
+        self.assertEqual(self.asked, ["acme/m"])
+
+    def test_what_cannot_be_found(self):
+        self.publish("acme/m", ("2026-01-01", {"x/a.gguf": self.A, "y/a.gguf": self.B, "small.txt": "no hash", "big.txt": "z" * 3000}))
+        for repo, name, said in (("acme/m", "a.gguf", "2 files of this repository have this name"), ("acme/m", "none.gguf", "never had a file of this name"),
+                                 ("acme/m", "small.txt", "gives no sha256"), ("acme/m", "big.txt", "gives no sha256"), ("acme/none", "a.gguf", "shows no repository acme/none without a sign-in")):
+            with self.assertRaisesRegex(hub_history.NotFound, said):
+                hub_history.Repository(repo).contents(name)
+        with self.assertRaisesRegex(hub_history.NotFound, "revision 00000000 of this repository holds no such file"):
+            hub_history.Repository("acme/m").at("0" * 40, "x/a.gguf")
+
+    def test_no_answer(self):
+        for error, kind, said in (("remote: We had to rate limit your IP\nfatal: unable to access: The requested URL returned error: 429", hub_history.NoAnswer, "too many questions"),
+                                  ("fatal: unable to access: Could not resolve host: huggingface.co", hub_history.NoAnswer, "cannot be reached"),
+                                  ("fatal: could not read Username for 'https://huggingface.co': terminal prompts disabled", hub_history.NotFound, "without a sign-in")):
+            with mock.patch.object(hub_history.subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", error)), self.assertRaisesRegex(kind, said):
+                hub_history.Repository("acme/m").contents("a.gguf")
+        for error, said in ((subprocess.TimeoutExpired("git", 20), "did not answer within 20 seconds"), (FileNotFoundError(2, "No such file or directory"), "git cannot be started")):
+            with mock.patch.object(hub_history.subprocess, "run", side_effect=error), self.assertRaisesRegex(hub_history.NoAnswer, said):
+                hub_history.Repository("acme/m").contents("a.gguf")
+
+
+class NamedFile(FakeHub):
+    """A file that a sheet names by repository and name. A file is its sha256: the Hub's history gives it, a name alone never does."""
+    HEAD = "Phone,Model,Repository,File,Runtime,Accelerator,Version,Prompt tokens,Output tokens,Run,Threads,Context,Clock limit,Decode (tok/s),{}\n"
+    ROW = "Pixel 8a,Qwen3 0.6B,{},{},LiteRT-LM,CPU,0.21.0,1024,256,first,4,2048,0,20,{}\n"
+
+    def ask(self, extra="", cell="", *more, repo="acme/Qwen3-0.6B", file="m.litertlm", ours=None):
+        """The pair of their one row with ours, which holds the bytes A."""
+        code, text, rows = self.bench(self.file("t.csv", self.HEAD.format(extra or "Fan") + self.ROW.format(repo, file, cell)), "--ours",
+                                      self.file("o.csv", SHEET + (ours or line(sha=self.A, file="m.litertlm"))), *more)
+        return code, text, rows
+
+    def test_one_content(self):
+        self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.A}), ("2026-03-01", {"README.md": "x"}))
+        code, text, rows = self.ask()
+        self.assertEqual((code, rows[0]["result"]), (0, "agree"), text)
+        self.assertIn("file: looked up on the Hub: one content since 2026-02-01", text)
+        # the address of the file says the same, and so does a model with its owner
+        for how in (dict(repo="", file="https://huggingface.co/acme/Qwen3-0.6B/blob/main/m.litertlm"), dict(repo="https://huggingface.co/acme/Qwen3-0.6B/tree/main"), dict(repo="hf.co/acme/Qwen3-0.6B")):
+            self.assertEqual(self.ask(**how)[0], 0, how)
+        sheet = self.HEAD.replace("Model,Repository", "Repository,Model").format("Fan") + self.ROW.format("", "m.litertlm", "").replace("Qwen3 0.6B,", ",acme/Qwen3-0.6B").replace("Qwen3-0.6B,m.", "Qwen3-0.6B,m.")
+        self.assertIn("one content since", self.bench(self.file("t.csv", sheet), "--ours", self.file("o.csv", SHEET + line(sha=self.A)))[1])
+        # other bytes than ours are another file
+        code, text, rows = self.ask(ours=line(sha=self.B, file="m.litertlm"))
+        self.assertEqual(rows[0]["first_difference"][:4], "file", text)
+        self.assertIn("one content since", text)
+        # theirs is older than the file
+        code, text, rows = self.ask("Date", "2026-01-20")
+        self.assertIn("file (public under this name since 2026-02-01, and theirs is of 2026-01-20)", text)
+        self.assertEqual(rows[0]["result"], "not compared")
+
+    def test_two_contents(self):
+        first, second = self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.B}), ("2026-03-01", {"m.litertlm": self.A}))
+        code, text, rows = self.ask()
+        self.assertEqual((code, rows[0]["result"]), (3, "not compared"))
+        self.assertIn("file (2 files were public under this name, from 2026-02-01 and 2026-03-01: give the date of the measurement or the revision)", text)
+        self.assertIn("a row needs to be compared: Date (1). docs/check-against.md says how to write each. What is the same for every row can be said once: --their-date.", text)
+        self.assertIn("Same file? 2 files were public under this name", self.ask("Fan", "", "--table")[1])
+        for how in (("Date", "2026-04-01"), ("Fan", "", "--their-date", "2026-04-01"), ("Model revision", second)):
+            code, text, rows = self.ask(*how)
+            self.assertEqual((code, rows[0]["result"]), (0, "agree"), text)
+        self.assertIn(f"file: looked up on the Hub at revision {second[:8]}", text)
+        self.assertIn("file: looked up on the Hub: 2 contents, the one from 2026-03-01 until today by the date of theirs", self.ask("Date", "2026-04-01")[1])
+        for how in (("Date", "2026-02-15"), ("Model revision", first)):  # the older bytes, which ours are not
+            self.assertEqual(self.ask(*how)[2][0]["first_difference"][:4], "file")
+        for day in ("2026-02-28", "2026-03-01", "2026-03-02"):  # a day of theirs may be another day in UTC
+            _, text, rows = self.ask("Date", day)
+            self.assertIn(f"and the date of theirs, {day}, does not settle which: give the revision or the sha256", text)
+            self.assertIn("needs to be compared: Model revision (1)", text)
+            self.assertEqual(rows[0]["result"], "not compared")
+
+    def test_what_is_not_asked(self):
+        self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.A}))
+        self.ask("SHA256", self.A)                                   # the sheet says it
+        self.ask(ours=line(sha=self.A, device="Pixel 9"))            # no row of ours to compare it with
+        self.assertIn("needs to be compared: Repository (1)", self.ask(repo="")[1])
+        self.assertIn("needs to be compared: File (1)", self.ask(file="")[1])
+        _, text, _ = self.ask("Fan", "", "--offline")
+        self.assertEqual(self.asked, [], text)
+        self.assertIn("file (the Hub was not asked (--offline); this repository's own list has no file of this name)", text)
+
+    def test_without_a_network(self):
+        """Then the lists of this repository answer for the files they know, and only when nobody here has met other bytes under that name."""
+        self.hub.side_effect = hub_history.NoAnswer("the Hub cannot be reached")
+        self.addCleanup(ca._listed_files.cache_clear)
+        models = {"models": [{"files": [{"repo": "acme/Qwen3-0.6B", "file": "m.litertlm", "revision": "1" * 40, "sha256": self.A}]}]}
+        bits = {self.B: {"read_from": "acme/Qwen3-0.6B/m.litertlm"}}
+        for listed, known, said, result in ((models, {}, "from this repository's own list, the one content it knows", "agree"), (models, bits, "this repository knows 2 files of this name", "not compared"),
+                                            ({}, {self.A: bits[self.B]}, "the one content it knows", "agree"), ({}, {}, "own list has no file of this name", "not compared")):
+            with mock.patch.object(ca, "MODEL_LIST", self.file("list.json", listed)), mock.patch.object(ca, "FILE_BITS", self.file("bits.json", known)):
+                ca._listed_files.cache_clear()
+                _, text, rows = self.ask()
+            self.assertIn("the Hub cannot be reached; ", text)
+            self.assertIn(said, text)
+            self.assertEqual(rows[0]["result"], result, text)
+        # our own runs met other bytes: the list alone does not settle it
+        with mock.patch.object(ca, "MODEL_LIST", self.file("list.json", models)), mock.patch.object(ca, "FILE_BITS", self.file("bits.json", {})):
+            ca._listed_files.cache_clear()
+            text = self.ask(ours=line(sha=self.C, model="acme/Qwen3-0.6B", file="acme_Qwen3-0.6B_m.litertlm"))[1]
+        self.assertIn("this repository knows 2 files of this name", text)
+
+
+class SaidOnce(FakeHub):
+    """What is the same for a whole sheet is said on the command line, and the report repeats it."""
+    ONCE = ("--their-run", "first", "--their-context", "2048", "--their-version", "v0.21.0", "--their-runtime", "LiteRT-LM", "--their-accelerator", "gpu", "--their-prompt-tokens", "1024",
+            "--their-output-tokens", "256")
+
+    def test_a_tidy_sheet_of_ten_rows(self):
+        """Model, repository and file, phone and reply speed: with what is the same for all rows said once, every row stands beside ours."""
+        files = {f"m{i}.litertlm": hashlib.sha256(str(i).encode()).hexdigest() for i in range(5)}
+        self.publish("acme/Qwen3-0.6B", ("2026-02-01", files))
+        phones = ("Pixel 8a", "Pixel 11 Pro")
+        sheet = "Model,Repository,File,Phone,Reply speed (tok/s)\n" + "".join(f"Qwen3 0.6B,acme/Qwen3-0.6B,{f},{p},{20 + i}\n" for p in phones for i, f in enumerate(files))
+        ours = "".join(line(device=p, accelerator="GPU", file=f, sha=sha, decode=20 + i, threads="") for p in phones for i, (f, sha) in enumerate(files.items()))
+        theirs, ours = self.file("t.csv", sheet), self.file("o.csv", SHEET + ours)
+        code, text, rows = self.bench(theirs, "--ours", ours, *self.ONCE)
+        self.assertEqual((code, Counter(r["result"] for r in rows)), (0, {"agree": 10}), text)
+        self.assertIn("You said this for the whole sheet: runtime LiteRT-LM, accelerator gpu, version v0.21.0, run first, context 2048, prompt tokens 1024, output tokens 256.\n", text)
+        self.assertNotIn("Nothing to compare", text)
+        self.assertEqual(self.asked, ["acme/Qwen3-0.6B"])
+        # without them the command asks for all that no row can do without, at once
+        code, text, _ = self.bench(theirs, "--ours", ours)
+        self.assertEqual(code, 2)
+        self.assertIn('has no column for the runtime, the accelerator, the prompt length. Call them "Runtime", "Accelerator", "Prompt tokens", or say what is the same for all rows with '
+                      '--their-runtime "…" --their-accelerator "…" --their-prompt-tokens "…".', text)
+
+    def test_the_sheet_wins(self):
+        row = line(version="0.20.0") + line(version="", device="Pixel 9")
+        code, text, rows = self.pair(row, line() + line(device="Pixel 9"), "--their-version", "0.21.0")
+        self.assertEqual({r["device"]: r["result"] for r in rows}, {"Pixel 8a": "not compared", "Pixel 9": "agree"}, text)
+        self.assertIn("You said this for the whole sheet: version 0.21.0. The sheet itself says something else, and that counts: version in 1 row.", text)
+        self.assertEqual({r["result"] for r in self.pair(row, line() + line(device="Pixel 9"), "--set", "version=0.21.0")[2]}, {"agree"})  # --set wins over the sheet
+        code, text, _ = self.pair(row, line(), "--set", "version=0.21.0", "--their-version", "0.21.0")
+        self.assertEqual(code, 2)
+        self.assertIn("--their-version and --set version= say the same thing; give one of them", text)
+
+    def test_each_option_is_named_where_it_helps(self):
+        text = self.pair(line(version="", run="", context=""), line())[1]
+        self.assertIn("What is the same for every row can be said once: --their-version, --their-run, --their-context.", text)
+
+
 class AnotherShape(Case):
     """Sheets as other people write them. Each is either read, or the report says what to write instead."""
     HEAD = "Phone,Network,Engine,Backend,{}\n"
@@ -1509,8 +1719,8 @@ class AnotherShape(Case):
 
     def test_a_sheet_that_is_no_list_of_measurements(self):
         ready = "Device,Model,Runtime,Accelerator,Decode (tok/s),Prompt tokens\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,20,1024\n"
-        for text, said in ((self.HEAD.format("Decode") + self.ROW.format(20), 'no column for the model. Call it "Model", or give it for all rows with --set model="…". Each measurement needs a row of its own'),
-                           ("Model,CPU speed\nQwen3 0.6B,20\n", 'Call it "Device"'), (",Pixel 8a,Pixel 9\nQwen3 0.6B,20,30\n", "Each measurement needs a row of its own under these names. Its columns: , Pixel 8a, Pixel 9\n"),
+        for text, said in ((self.HEAD.format("Decode") + self.ROW.format(20), 'no column for the model, the prompt length. Call them "Model", "Prompt tokens", or say what is the same for all rows with --set model="…" --their-prompt-tokens "…". Each measurement needs a row of its own'),
+                           ("Model,CPU speed\nQwen3 0.6B,20\n", 'Call them "Device", "Runtime", "Accelerator", "Prompt tokens"'), (",Pixel 8a,Pixel 9\nQwen3 0.6B,20,30\n", "Each measurement needs a row of its own under these names. Its columns: , Pixel 8a, Pixel 9\n"),
                            ("| Device | Model |\n|---|---|\n| Pixel 8a | Qwen3 0.6B |\n", "It is a Markdown table: put it into a spreadsheet and save that as CSV"),
                            ("Week 51,made up,,,,\n" + ready, 'seem to stand in line 2: delete the lines above it, or write "skip_lines": 1 in a map'),
                            ("Pixel 8a runs Qwen3 0.6B at 20 tok/s\n", "holds one line of text. It needs a line with the names of the columns"),
@@ -1518,7 +1728,7 @@ class AnotherShape(Case):
                            (ready.replace("Decode (tok/s)", "CPU speed"), "The names are Decode (tok/s), Prefill (tok/s), TTFT (ms), Peak RSS (MB). Each measurement needs a row of its own"),
                            (ready.replace("Decode (tok/s)", "TPS"), "The column 'TPS' looks like a speed and is not read"),
                            (ready.replace("Decode (tok/s)", "TTFT (parsec)"), "the unit of 'TTFT (parsec)' is 'parsec', which is not known here: write one of ms, s"),
-                           (ready.replace(",CPU,", ",,"), "fill in 'Accelerator', or --set accelerator=gpu")):
+                           (ready.replace(",CPU,", ",,"), "fill in 'Accelerator', or --their-accelerator gpu")):
             code, out, _ = self.ask(text)
             self.assertEqual(code, 2, out)
             self.assertIn(said, out)
@@ -1536,8 +1746,9 @@ class AnotherShape(Case):
 
     def test_what_a_row_still_needs(self):
         text = self.ask("Device,Model,Runtime,Accelerator,Decode (tok/s),Prompt tokens,Threads\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,20,1024,big cores\n")[1]
-        want = "Version (1), SHA256 (1), Threads (1), Run (1), Output tokens (1), Bits (1), Context size (1), Clock limit (1)"
-        self.assertIn(f"Their sheet leaves out what a row needs to be compared: {want}. docs/check-against.md says how to write each.", text)
+        want = "Version (1), File (1), Threads (1), Run (1), Output tokens (1), Context size (1), Clock limit (1)"
+        self.assertIn(f"Their sheet leaves out what a row needs to be compared: {want}. docs/check-against.md says how to write each. What is the same for every row can be said once: --their-version, "
+                      "--their-run, --their-context, --their-threads, --their-clock, --their-output-tokens.", text)
         self.assertIn("threads ('big cores' is no number, theirs)", text)
         for name in want.replace(" (1)", "").split(", "):  # each name is one that a sheet is read by
             self.assertIn(ca.split_header(name)[0], [n for names in ca.load_map("sheet")["columns"].values() for n in names if isinstance(n, str)])
