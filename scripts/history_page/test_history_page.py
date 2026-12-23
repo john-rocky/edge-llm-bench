@@ -1211,6 +1211,34 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(heads(page), [["Decode", "Prompt speed"], ["First token", "Memory"]])
         self.assertEqual(page.count('<p class="soft">LiteRT-LM v0.21.0; ExecuTorch v1.6.0; llama.cpp b13500.</p>'), 1)
 
+    def test_runs_two_fold_apart_stand_beside_their_number(self):
+        stalled = {"each": [(0.5, 100.0), (0.9, 101.0), (0.4, 99.0)]}
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 1, 100, stalled), ("llama.cpp-gpu", "b13500", 13, 800)], run="0001")
+        page = self.page()
+        self.assertIn("runs 0.4 to 0.9", page)
+        self.assertEqual(page.count("runs 0.4 to 0.9"), page.count(">0.5</"))     # beside every place the number stands
+        self.assertNotIn("runs 99", page)
+
+    def test_the_top_links_to_a_test_that_has_an_order(self):
+        rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 50, 500)]
+        self.results.session("2026-12-23", rows, run="0001")
+        self.assertNotIn("in these tests further down", self.page())
+        self.results.session("2026-12-23", [(*row, {"task": "native-benchmark-20x128"}) for row in rows], run="0002", at="12:00", tag="chat")
+        page = self.page()
+        (link,) = re.findall(r'in these tests further down: <a href="#([^"]+)">Galaxy S26 \(cloud phone m1q-36\), GPU, 20 tokens in, 128 out</a>\.', page)
+        self.assertIn(f'<details class="task" id="{link}">', page)
+
+    def test_a_console_log_under_a_record_name_is_not_a_lost_record(self):
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")
+        (folder,) = os.listdir(os.path.join(self.results.path, "raw"))
+        for name, text in (("engine.jsonl", "YARDSTICK_NATIVE_OK prefill_tokens=1024\n"), ("cut.jsonl", '{"runtime": "litert-lm-gpu", \n')):
+            with open(os.path.join(self.results.path, "raw", folder, name), "w") as fh:
+                fh.write(text)
+        page = self.page()
+        self.assertIn("1 record file left out: not readable", page)
+        self.assertIn("cut.jsonl", page)
+        self.assertNotIn("engine.jsonl", page)
+
     # ---------------------------------------------------------------- against the other runtimes
 
     def test_another_runtime_that_got_faster_is_news(self):

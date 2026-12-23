@@ -338,7 +338,25 @@ def stand(data):
         parts.append(f"<p>Not in this list, because no model there has a number of {f'{esc(subject)} and of another runtime' if subject else 'two runtimes'} "
                      f"in their newest versions: {'; '.join(without)}. What was measured there stands in the sections below.</p>")
     return "\n".join(["<section>", f"<h2>{f'Where {esc(subject)} stands' if subject else 'Which runtime is the fastest'}</h2>",
-                      stand_legend(shown) + cap_legend(shown), *parts, "</section>"])
+                      stand_legend(shown) + cap_legend(shown), ordered_elsewhere(data), *parts, "</section>"])
+
+
+def task_anchor(device, processor, task):
+    return slug(device, processor, task)
+
+
+def ordered_elsewhere(data):
+    """Links to the tests below in which a speed has an order, and so a colour; the first tables show one test each. "" without one."""
+    links = []
+    for platform, device in devices_of(data):
+        for processor in sorted({key[2] for key in data["tables"] if key[:2] == (platform, device)}, key=processor_order):
+            first = S.head_task(data["tables"], platform, device, processor)
+            for task in sorted(k[3] for k in data["tables"] if k[:3] == (platform, device, processor) and k[3] != first):
+                rows = [r for r in data["tables"][(platform, device, processor, task)] if not stale(r, data)]
+                if any(S.ranking(r, m) for r in rows for m in S.SPEEDS):
+                    links.append(f'<a href="#{task_anchor(device, processor, task)}">{esc(device_words(data, device))}, {esc(processor)}, '
+                                 f'{esc(task_name(task) or lower(task_words(task)[0]))}</a>')
+    return f"<p>Numbers can be ranked, and are coloured, in these tests further down: {'; '.join(links)}.</p>" if links else ""
 
 
 def stand_legend(rows):
@@ -429,6 +447,14 @@ def small_table(groups, runtimes, metric, notes, last, dated=False):
             f'<thead><tr><th scope="col">Model</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
 
 
+def runs_apart(point, metric):
+    """'runs 0.4 to 0.9' where the counted runs of one speed lie two fold apart or more, as on a phone that stalled; else ""."""
+    values = [run[metric] for run in point["runs"] if run.get(metric)]
+    if len(values) < 2 or max(values) < 2 * min(values):
+        return ""
+    return f"runs {number(metric, min(values))} to {number(metric, max(values))}"
+
+
 def small_cell(row, rt, metric, versions, ranks, notes, last):
     line = row["cells"].get(rt)
     value = line and S.regression_value(line["current"], metric)
@@ -438,7 +464,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
     return (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t) + "</td>"
 
@@ -616,10 +642,11 @@ def device_section(data, platform, device):
             if old:
                 content += (f"<details><summary>{plural(len(old), 'model')} last measured more than {STALE_WEEKS} weeks before the last run"
                             f"</summary>{task_block(data, old)}</details>")
+            anchor = task_anchor(device, processor, task)
             if count == 0:
-                out.append(f"<h4>{esc(heading)}</h4>{content}")
+                out.append(f'<h4 id="{anchor}">{esc(heading)}</h4>{content}')
             else:
-                out.append(f'<details class="task"><summary>{esc(heading)}: {plural(len(rows), "model")}</summary>{content}</details>')
+                out.append(f'<details class="task" id="{anchor}"><summary>{esc(heading)}: {plural(len(rows), "model")}</summary>{content}</details>')
     out.append("</section>")
     return "\n".join(out)
 
@@ -712,6 +739,8 @@ def cell(data, row, rt, metric, versions, notes, ranks):
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["again"].get(metric)) if step and step["verdict"] in CALLED]
+    if metric in S.SPEEDS and (apart := runs_apart(point, metric)):
+        small.append(esc(apart))
     if metric == "decode_tps":
         if point["engine"] != versions.get(rt):
             small.append(esc(version_name(point["engine"])))

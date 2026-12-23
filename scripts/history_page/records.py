@@ -132,6 +132,9 @@ def _unreadable(raw, seen):
                 continue
             try:
                 if path.endswith(".jsonl"):
+                    with open(path, encoding="utf-8", errors="replace") as fh:
+                        if not any(line.lstrip().startswith("{") for line in fh):
+                            continue        # a console log under that name: it holds no record, and none is lost with it
                     build_summary.keyed_jsonl(path)
                     continue
                 with open(path, encoding="utf-8") as fh:
