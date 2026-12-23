@@ -843,6 +843,27 @@ class StandInTimeoutTest(unittest.TestCase):
         self.assertEqual(tool.wait(timeout=5), 130)
         tool.stdout.close()
 
+    def test_a_signal_while_the_command_starts(self):
+        """The command runs already and this program does not know its number yet."""
+        early = ("import os, runpy, subprocess, sys\n"
+                 "start, number = subprocess.Popen, int(sys.argv[1])\n"
+                 "def popen(*args, **options):\n"
+                 "    child = start(*args, **options)\n"
+                 "    print(child.pid, flush=True)\n"
+                 "    os.kill(os.getpid(), number)\n"
+                 "    return child\n"
+                 "subprocess.Popen, sys.argv = popen, sys.argv[2:]\n"
+                 "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+        numbers = signal.SIGINT, signal.SIGTERM, signal.SIGHUP
+        for number in numbers:
+            with self.subTest(signal=number.name):
+                run = subprocess.run([sys.executable, "-c", early, str(int(number)), self.TOOL, "20", "sleep", "20"], text=True,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60,
+                                     preexec_fn=lambda: [signal.signal(n, signal.SIG_DFL) for n in numbers])
+                self.assertEqual((run.returncode, run.stderr), (128 + number, ""))
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(int(run.stdout), 0)
+
 
 class SmallCloneTest(unittest.TestCase):
     """The README's clone without results/raw: its summary keeps every committed row."""

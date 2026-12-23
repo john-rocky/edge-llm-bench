@@ -408,7 +408,8 @@ def require_disk(files):
 
 @contextlib.contextmanager
 def ended_by_signals():
-    """A closed terminal and a plain `kill` end the run the way Ctrl-C does, through every `finally`."""
+    """A closed terminal and a plain `kill` take this program through every `finally`, so the staged models are removed.
+    They do not stop an engine that runs in a process group of its own."""
     before = {number: signal.signal(number, run_mac_matrix.terminate) for number in (signal.SIGTERM, signal.SIGHUP)}
     try:
         yield

@@ -22,21 +22,28 @@ def main(argv):
         print(__doc__.split("\n")[0], file=sys.stderr)
         return 125
     seconds, command = float(argv[0]), argv[1:]
-    try:
-        child = subprocess.Popen(command, preexec_fn=os.setpgrp)
-    except OSError as exc:
-        print(f"gtimeout: {command[0]}: {exc.strerror}", file=sys.stderr)
-        return 127 if isinstance(exc, FileNotFoundError) else 126
+    child, early = None, []
 
     def stop(number):
+        if child is None:
+            early.append(number)  # it came while the command starts: handed on below
+            return
         try:
             os.killpg(child.pid, number)
         except ProcessLookupError:
             pass
 
+    # Before the start: the command has a process group of its own and would go on without this program.
     for number in FORWARDED:
         if signal.getsignal(number) != signal.SIG_IGN:
             signal.signal(number, lambda received, _frame: stop(received))
+    try:
+        child = subprocess.Popen(command, preexec_fn=os.setpgrp)
+    except OSError as exc:
+        print(f"gtimeout: {command[0]}: {exc.strerror}", file=sys.stderr)
+        return 127 if isinstance(exc, FileNotFoundError) else 126
+    for number in early:
+        stop(number)
     try:
         code = child.wait(timeout=seconds)
     except subprocess.TimeoutExpired:

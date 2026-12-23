@@ -475,12 +475,13 @@ def run(args):
     if (len(set(cells)) != len(cells) or set(cells) != expected
             or any((rt, mid) not in files for rt, mid, _ in cells)):
         raise ValueError("the cells do not match the campaign manifest")
-    if any(directory.glob("*.jsonl")) or any(directory.glob("*.log")):
-        raise ValueError("campaign already contains records")
-    try:
-        measure(args, directory, plan, manifest, files, rows)
-    finally:
-        matrix.remove_staged(plan / "models")
+    with matrix.run_lock(plan, args.campaign):
+        if any(directory.glob("*.jsonl")) or any(directory.glob("*.log")):
+            raise ValueError("campaign already contains records")
+        try:
+            measure(args, directory, plan, manifest, files, rows)
+        finally:
+            matrix.remove_staged(plan / "models")
     print("Report: " + shlex.join([sys.executable, str(Path(compare.__file__).resolve()), "--report", str(directory)]))
 
 

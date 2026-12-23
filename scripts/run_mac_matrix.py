@@ -55,6 +55,9 @@ def comparison_root(campaign):
     if not campaign or Path(campaign).name != campaign or campaign in (".", ".."):
         raise ValueError("private campaign must be a single directory name")
     root = Path.home().resolve() / ".cache/edge-llm-bench/compare" / campaign
+    link = next((folder for folder in (root, *root.parents) if folder.is_symlink()), None)
+    if link:
+        raise ValueError(f"comparisons need a real folder at {root.parent}, and {link} is a link to {link.resolve()}")
     if (root.resolve() != root or root.is_relative_to(REPO.resolve())
             or any((p / ".git").is_file() or (p / ".git/HEAD").is_file()
                    for p in (root, *root.parents))):
@@ -86,6 +89,18 @@ def comparison_summary_target(path, root, campaign):
     if not target.is_relative_to(comparison_root(campaign)):
         raise ValueError(f"comparison summary must be in the campaign's own folder: {path}")
     return target
+
+
+def run_lock(plan, campaign):
+    """The lock of a comparison's one run, held as long as the returned file is open. While another run of it is going
+    on, this one is refused before it touches the staged models."""
+    lock = (plan / ".run.lock").open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise ValueError(f"{campaign}: another run of this comparison is going on") from None
+    return lock
 
 
 def remove_staged(models):
@@ -401,11 +416,7 @@ def main(argv=None):
             if (Path(os.environ["BENCH_MODELS_DIR"]) != models or models.resolve() != models
                     or Path(os.environ["BENCH_EXTRA_CATALOG"]) != plan / "catalog.json"):
                 raise ValueError("cleanup requires this campaign's own staged model directory")
-            running = (plan / ".run.lock").open("w")
-            try:
-                fcntl.flock(running, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise ValueError(f"{campaign}: another run of this comparison is going on") from None
+            running = run_lock(plan, campaign)
             # From here on the models are this run's, and every ending removes them. A launch that the queue tries
             # again stages them anew.
             cleanup = models

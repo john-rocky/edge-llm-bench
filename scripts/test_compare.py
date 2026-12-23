@@ -2509,6 +2509,36 @@ class CompareTest(unittest.TestCase):
         self.assertIn("| litert-lm | 600.00 | 60.00 | 3 | 50.00 | unchecked", output)
         self.assertNotIn("LiteRT-LM / ", output)
 
+    def test_linux_second_launch_leaves_the_running_one_alone(self):
+        campaign, cell = "2026-12-23-compare-toy-linux-cpu", ["llama.cpp", "org/m/q8", linux.TEXT]
+        plan, raw, _ = compare.locations(campaign, True)
+        models, records = plan / "models", raw / campaign
+        records.mkdir(parents=True)
+        models.mkdir(parents=True)
+        (models / "weights").write_text("x")
+        (plan / "compare.cells").write_text(f"linux-cpu {' '.join(cell)} runs=4 context-tokens=2048\n")
+        (records / "compare.json").write_text(json.dumps({
+            "platform": "linux-cpu", "requested_cells": [cell], "files": [{"runtime": cell[0], "model_id": cell[1]}]}))
+        args = [str(plan / "compare.cells"), "--campaign", campaign]
+        error = io.StringIO()
+        with (plan / ".run.lock").open("w") as running, contextlib.redirect_stderr(error):
+            fcntl.flock(running, fcntl.LOCK_EX)
+            self.assertEqual(linux.main(args), 2)
+        self.assertEqual(error.getvalue(), f"run_linux_cpu: {campaign}: another run of this comparison is going on\n")
+        self.assertTrue((models / "weights").is_file())
+        with patch.object(linux, "measure"), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(linux.main(args), 0)
+        self.assertFalse(models.exists())
+
+    def test_a_linked_cache_folder_is_named(self):
+        home = self.repo.parent / "linked-home"
+        (home / "other-disk").mkdir(parents=True)
+        (home / ".cache").symlink_to(home / "other-disk")
+        with patch.object(Path, "home", return_value=home), self.assertRaises(ValueError) as refused:
+            compare.locations("x", True)
+        self.assertEqual(str(refused.exception), f"comparisons need a real folder at {home}/.cache/edge-llm-bench/compare, and "
+                                                 f"{home}/.cache is a link to {home}/other-disk")
+
     def test_linux_local_file_and_staged_hashes(self):
         rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private",
                                      "--file", f"llama.cpp={self.path}")
