@@ -5,8 +5,10 @@ replaced under the same name. No network, no phone, no model."""
 import contextlib
 import hashlib
 import io
+import itertools
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -83,13 +85,13 @@ class Lookup(Cache):
     def test_a_moved_refs_main_hides_nothing(self):
         entry = self.put(R1, OLD, main=True)
         self.put(R2, b"another file", name="other.litertlm", main=True)
+        self.measure(OLD)
         found = mf.find(REPO, NAME)
         self.assertEqual((found.state, found.path, found.sha256, found.why), (mf.HERE, str(entry), sha(OLD), ""))
-        self.measure(OLD)
-        self.assertEqual(mf.find(REPO, NAME).path, str(entry))
 
     def test_a_snapshot_by_commit_only(self):
         entry = self.put(R1, OLD)
+        self.measure(OLD)
         self.assertFalse((self.repo() / "refs").exists())
         self.assertEqual(mf.find(REPO, NAME).path, str(entry))
 
@@ -108,16 +110,44 @@ class Lookup(Cache):
         self.assertIn(sha(NEW)[:8], found.why)
         self.assertIn(sha(OLD)[:8], found.why)
 
-    def test_no_record_takes_what_came_last_and_says_so(self):
-        # The commit names sort the other way, and refs/main names the older one: neither decides.
-        self.put(R3, OLD, main=True)
-        last = self.put(R1, NEW)
+    def test_no_record_refs_main_decides_and_nothing_else(self):
+        """Two versions in the cache: the older one's folder is listed first or last, its entry is made first or last, its
+        bytes are older or newer by the file's time. The answer is the version refs/main names, or a row's commit."""
+        for case, (old_commit, new_commit, old_last, old_bytes_newer) in enumerate(
+                itertools.product((R1, R3), (R2,), (False, True), (False, True))):
+            repo = f"org/case{case}"
+            order = [(new_commit, NEW), (old_commit, OLD)] if old_last else [(old_commit, OLD), (new_commit, NEW)]
+            paths = {data: self.put(commit, data, repo=repo) for commit, data in order}
+            for data, newer in ((OLD, old_bytes_newer), (NEW, not old_bytes_newer)):
+                os.utime(paths[data], (self.clock + newer * 60,) * 2)
+            for main, data in ((new_commit, NEW), (old_commit, OLD)):
+                with self.subTest(repo=repo, old_listed_first=old_commit == R1, old_last=old_last,
+                                  old_bytes_newer=old_bytes_newer, main=main[0]):
+                    self.main(main, repo)
+                    found = mf.find(repo, NAME)
+                    self.assertEqual((found.state, found.path, found.sha256), (mf.HERE, str(paths[data]), sha(data)))
+                    self.assertIn("2 versions of it are here and no record", found.why)
+                    for commit, content in order:
+                        self.assertEqual(mf.find(repo, NAME, commit).path, str(paths[content]))
+
+    def test_no_record_no_other_version_stands_in(self):
+        old = self.put(R1, OLD)
+        entry = self.put(R2, NEW, main=True)
+        entry.resolve().unlink()                                       # its bytes are gone
         found = mf.find(REPO, NAME)
-        self.assertEqual((found.path, found.want), (str(last), None))
-        self.assertIn("2 versions", found.why)
-        self.link(R2, self.repo() / "blobs" / sha(NEW))
-        self.link("4" * 40, self.repo() / "blobs" / sha(OLD))
-        self.assertEqual(mf.find(REPO, NAME).sha256, sha(OLD))
+        self.assertEqual((found.state, found.path, found.link), (mf.ABSENT, None, str(entry)))
+        entry.unlink()
+        self.link(R2, Path("/Volumes/no-such-disk") / "blobs" / sha(NEW))   # its bytes are on a disk that is away
+        found = mf.find(REPO, NAME)
+        self.assertEqual((found.state, found.path), (mf.AWAY, None))
+        self.main(R3)                                                  # a commit whose folder lacks it
+        found = mf.find(REPO, NAME)
+        self.assertEqual((found.state, found.path), (mf.ABSENT, None))
+        self.assertIn("no record says which content is measured", found.why)
+        (self.repo() / "refs" / "main").unlink()                       # downloaded by commit
+        self.assertEqual(mf.find(REPO, NAME).path, None)
+        self.measure(OLD)
+        self.assertEqual(mf.find(REPO, NAME).path, str(old))
 
     def test_a_row_that_names_a_revision_gets_that_one(self):
         old = self.put(R1, OLD)
@@ -153,7 +183,9 @@ class Lookup(Cache):
         self.put(R3, b"{}", name="config.json", main=True)
         own = str(self.repo() / "snapshots" / R1)
         self.assertEqual(mf.find_folder(REPO, R1), own)
-        self.tracked.write_text(json.dumps([{"repo": REPO, "file": None, "revision": R1, "bytes": 1,
+        for name, body in data.items():   # another folder with every name, listed first, with other weights
+            self.put("0" * 40, body if name != "model.safetensors" else b"others", name=name)
+        self.tracked.write_text(json.dumps([{"repo": REPO, "file": "", "revision": R1, "bytes": 1,   # as the lists write it
                                              "sha256": model_bits.content_key({n: sha(b) for n, b in data.items()})}]))
         self.assertEqual(mf.find_folder(REPO, R1), str(self.repo() / "snapshots" / R2))
         import mlxlm_mac
@@ -178,7 +210,7 @@ class Lookup(Cache):
         self.assertEqual(mf.find(REPO, NAME, sha256=sha(b"x"), size=1).state, mf.OTHER)
 
     def test_a_link_to_a_file_that_is_gone(self):
-        entry = self.put(R1, OLD)
+        entry = self.put(R1, OLD, main=True)
         entry.resolve().unlink()
         for _ in range(2):
             found = mf.find(REPO, NAME)
@@ -194,7 +226,7 @@ class Lookup(Cache):
         blob = self.repo() / "blobs" / sha(OLD)
         blob.parent.mkdir(parents=True)
         blob.symlink_to(far)
-        self.link(R1, blob)
+        self.link(R1, blob, main=True)
         mounted = {str(volumes / "Disk")}
         with mock.patch.object(mf, "VOLUMES", str(volumes)), mock.patch.object(mf, "is_mounted", mounted.__contains__):
             for _ in range(2):
@@ -205,9 +237,16 @@ class Lookup(Cache):
             mounted.clear()
             found = mf.find(REPO, NAME)
             self.assertEqual((found.state, found.path), (mf.AWAY, None))
-            self.assertIn("Disk, which is not mounted", found.why)
+            self.assertIn("Disk, a disk that is not mounted", found.why)
             self.record.unlink()
             self.assertEqual(mf.find(REPO, NAME).state, mf.AWAY)
+            shutil.rmtree(self.repo())   # the whole folder of the repo is a link to that disk
+            self.repo().symlink_to(volumes / "Disk" / "models--org--model")
+            for _ in range(2):
+                found = mf.find(REPO, NAME)
+                self.assertEqual((found.state, found.path), (mf.AWAY, None))
+                self.assertIn("a disk that is not mounted", found.why)
+                self.measure(OLD)
 
     def test_the_name_of_the_shared_store_is_no_sha256(self):
         other = sha(b"a hash of another kind")
@@ -266,7 +305,7 @@ class Lookup(Cache):
         self.assertEqual(mf.find(REPO, NAME)[:2], (mf.ABSENT, None))
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(mf.main(["find", REPO, NAME]), 1)
-            self.put(R1, OLD)
+            self.put(R1, OLD, main=True)
             self.assertEqual(mf.main(["find", REPO, NAME]), 0)
         self.assertIn("no record names this file", out.getvalue())
 
@@ -363,6 +402,43 @@ class Runner(Cache):
             self.launch()
         self.assertEqual((self.fetched, self.pushed[1][0]), ([("main", False)], str(self.repo() / "blobs" / sha(OLD))))
 
+    def test_the_command_line_hands_the_row_s_commit_on(self):
+        class Asked(Exception):
+            pass
+
+        for more in ([], ["--revision", R3]):
+            with mock.patch.object(self.rc, "load_pins", lambda serial: {}), \
+                    mock.patch.object(self.rc, "ensure_model", side_effect=Asked) as ensure, \
+                    mock.patch.object(sys, "argv", ["run_cell.py", "--model-id", REPO, "--runtime", "litert-lm", "--backend",
+                                                    "cpu", "--task", "short-chat", "--file", NAME, "--serial", "s",
+                                                    "--out", str(self.top), *more]), \
+                    self.assertRaises(Asked):
+                self.rc.main()
+            self.assertEqual(ensure.call_args.args, (REPO, NAME, "litert-lm", "s", R3 if more else None))
+
+    def test_a_night_with_two_versions_and_no_record(self):
+        new = self.put(R2, NEW, main=True)
+        self.put(R3, OLD)                                              # an older version, fetched later by its commit
+        copy, = self.rc.cell_copies(REPO, "litert-lm", NAME)
+        self.assertEqual((copy.local, copy.sha), (str(new), sha(NEW)))
+        with mock.patch.object(self.rc, "no_send_window", return_value="02:00-07:00"):
+            self.launch()
+            self.assertEqual(os.path.realpath(self.pushed[0][0]), str(new.resolve()))
+            new.resolve().unlink()
+            with self.assertRaisesRegex(SystemExit, "no-send window"):
+                self.launch()
+        self.assertEqual((len(self.pushed), self.fetched), (1, []))
+        self.assertIsNone(self.rc.cell_copies(REPO, "litert-lm", NAME)[0].local)
+
+    def test_a_copy_whose_hash_is_not_known_is_not_taken_for_the_hub_s(self):
+        self.on_hub = {"main": NEW}
+        self.put(R1, bytes(reversed(NEW)), blob=self.repo() / "blobs" / hashlib.sha1(OLD).hexdigest(), main=True)
+        with mock.patch.dict(os.environ, {self.rc.WAIT_TOOL: "/nonexistent"}), mock.patch.object(mf, "SMALL", 0), \
+                mock.patch.object(self.rc, "report", lambda *a: None), \
+                mock.patch.object(self.rc, "host_stage", lambda *a: contextlib.nullcontext()):
+            self.launch()
+        self.assertEqual((self.fetched, self.pushed[0][0]), ([("main", False)], str(self.repo() / "blobs" / sha(NEW))))
+
     def test_a_row_with_a_revision(self):
         self.on_hub = {"main": NEW, R3: OLD}
         self.put(R2, NEW, main=True)
@@ -373,6 +449,7 @@ class Runner(Cache):
     def test_the_copies_of_a_row(self):
         entry = self.put(R1, OLD, main=True)
         self.put(R2, b"else", name="other", main=True)
+        self.measure(OLD, since="2026-11-01")
         copies = self.rc.cell_copies(REPO, "litert-lm", NAME)
         self.assertEqual([(c.local, c.sha, c.why) for c in copies], [(str(entry), sha(OLD), "")])
         self.measure(NEW)
@@ -400,11 +477,21 @@ class Runner(Cache):
         registry = {"recipes": [{"model_id": REPO, "folder": folder, "revision": R2, "files": {
             n: {"sha256": sha(b), "bytes": len(b)} for n, b in data.items()}}]}
         with mock.patch.object(self.rc.ortgenai_recipe, "load_registry", lambda: registry):
+            self.put(R3, b"{}", name=f"{folder}/genai_config.json")     # another commit, with half of the folder
+            self.put("0" * 40, b"{}", name=f"{folder}/genai_config.json")
+            self.put("0" * 40, b"others!", name=f"{folder}/model.onnx")   # and one with other bytes, listed first
             copies = self.rc.cell_copies(REPO, "onnxruntime-genai", folder, R2)
             self.assertEqual([os.path.basename(c.path) for c in copies if c.local], sorted(data))
-            (self.repo() / "blobs" / sha(b"weights")).unlink()
-            lost, = [c for c in self.rc.cell_copies(REPO, "onnxruntime-genai", folder, R2) if not c.local]
-            self.assertEqual((os.path.basename(lost.path), bool(lost.why)), ("model.onnx", True))
+            with mock.patch.object(self.rc, "no_send_window", return_value="02:00-07:00"), \
+                    mock.patch.object(self.rc.ortgenai_recipe, "folder_files", lambda local, digest: local), \
+                    mock.patch.object(self.rc, "host_stage", lambda *a: contextlib.nullcontext()):
+                launch = lambda commit: self.rc.resolve_ortgenai_folder(REPO, folder, commit)[0]  # noqa: E731
+                self.assertEqual({os.path.realpath(os.path.join(launch(R2), n)) for n in data}, {c.local for c in copies})
+                self.assertEqual(launch(R1), str(self.repo() / "snapshots" / R1 / folder))
+                (self.repo() / "blobs" / sha(b"weights")).unlink()
+                self.assertFalse(all(c.local for c in self.rc.cell_copies(REPO, "onnxruntime-genai", folder, R2)))
+                with self.assertRaisesRegex(SystemExit, "not a GenAI folder"):
+                    launch(R2)
         self.recipes.write_text(json.dumps(registry))
         self.assertEqual(mf.find(REPO, f"{folder}/genai_config.json", R2).state, mf.HERE)
 
@@ -461,6 +548,25 @@ class Job(Cache):
         self.assertEqual(self.job.hub_files_on(wanted, str(disk), str(self.hub)), ({}, []))
 
 
+    def test_the_disk_with_no_record(self):
+        disk = self.top / "disk"
+        disk.mkdir()
+        self.put(R1, OLD)
+        (disk / "new").write_bytes(NEW)
+        entry = self.link(R2, disk / "new", main=True)
+        for revision in (R1, R2):
+            (disk / revision).write_bytes(b"by commit")
+            self.link(revision, disk / revision, repo="org/bycommit")
+        wanted = {REPO: [NAME], "org/bycommit": [NAME]}
+        ask = lambda: self.job.hub_files_on(wanted, str(disk), str(self.hub))  # noqa: E731
+        self.assertEqual(ask(), ({REPO: len(NEW), "org/bycommit": 2 * len(b"by commit")}, []))
+        disk.rename(self.top / "disk-gone")
+        on, gone = ask()
+        self.assertEqual((on, str(entry) in gone, len(gone)), ({}, True, 3))
+        self.main(R1)
+        self.assertEqual(len(ask()[1]), 2)
+
+
 class Prefetch(Cache):
     """scripts/prefetch_models.py: bytes that are here under another commit are not counted, and not missed offline."""
 
@@ -472,9 +578,14 @@ class Prefetch(Cache):
 
     def test_offline(self):
         self.put(R1, OLD, main=True)
+        ask = lambda: self.p.offline_status(self.hub, self.target, {NAME: len(OLD)}, None)  # noqa: E731
+        self.assertEqual(ask(), ("cached (recorded sizes)", "0", self.repo() / "snapshots" / R1))
         self.put(R2, b"else", name="other", main=True)
-        status, amount, folder = self.p.offline_status(self.hub, self.target, {NAME: len(OLD)}, None)
-        self.assertEqual((status, amount, folder), ("cached (recorded sizes)", "0", self.repo() / "snapshots" / R1))
+        self.assertEqual(ask(), ("missing", str(len(OLD)), None))      # no record: refs/main decides
+        (self.repo() / "refs" / "main").unlink()
+        self.assertEqual(ask()[0], "unverified (no cached ref)")
+        self.measure(OLD, since="2026-11-01")
+        self.assertEqual(ask(), ("cached (recorded sizes)", "0", self.repo() / "snapshots" / R1))
         self.measure(NEW)
         self.assertEqual(self.p.offline_status(self.hub, self.target, {NAME: len(NEW)}, None)[:2], ("missing", str(len(NEW))))
 
@@ -482,9 +593,16 @@ class Prefetch(Cache):
         target = self.p.Target(REPO, self.p.MLX_PATTERNS, "config.json")
         for name in ("config.json", "tokenizer.json", "model.safetensors"):
             self.put(R1, name.encode(), name=name)
+            self.measure(name.encode(), name=name)
         self.put(R2, b"config.json", name="config.json", main=True)   # a later look at the settings alone
+        self.put(R3, b"other weights", name="model.safetensors")
         status, amount, folder = self.p.offline_status(self.hub, target, {}, None)
         self.assertEqual((status, amount, folder), ("cached (manifest unverified)", "0", self.repo() / "snapshots" / R1))
+        for name in ("config.json", "tokenizer.json", "model.safetensors"):   # a folder with every name, other weights
+            self.put("0" * 40, b"other weights" if name == "model.safetensors" else name.encode(), name=name)
+        self.assertEqual(self.p.offline_status(self.hub, target, {}, None)[2], folder)
+        (self.repo() / "blobs" / sha(b"model.safetensors")).write_bytes(b"cut")
+        self.assertEqual(self.p.offline_status(self.hub, target, {}, None)[0], "missing")
 
     def test_live(self):
         self.put(R1, OLD, main=True)
@@ -501,31 +619,61 @@ class Prefetch(Cache):
                                              "bytes": len(OLD)}]))
         self.assertEqual(self.p.offline_status(self.hub, target, {NAME: len(OLD)}, None)[0], "cached (recorded sizes)")
 
-    def prefetch(self, after):
-        """A whole prefetch of one row whose repo is at R1 when its sizes are read; `after`: what the download leaves."""
-        small = b"settings"
-        blob_id = hashlib.sha1(b"blob %d\0" % len(small) + small).hexdigest()
-        siblings = [types.SimpleNamespace(rfilename=NAME, size=len(OLD), lfs=types.SimpleNamespace(sha256=sha(OLD))),
-                    types.SimpleNamespace(rfilename="config.json", size=len(small), lfs=None, blob_id=blob_id)]
-        api = types.SimpleNamespace(model_info=lambda *a, **k: types.SimpleNamespace(sha=R1, siblings=siblings))
+    def prefetch(self, moved=None, cut=False):
+        """A whole prefetch of one row with two files: NAME is missing here and config.json is here at R1 (cut: NAME is here
+        too short, and config.json has its bytes here and no link in R1's folder).
+        `moved`: {file: bytes} of the commit R2 made on the Hub during the download -> [(names, forced)] asked."""
+        hub = {R1: {NAME: OLD, "config.json": b"settings"}, R2: moved}
+        self.head, asked = R1, []
+
+        def info(repo, revision, files_metadata):
+            return types.SimpleNamespace(sha=self.head, siblings=[types.SimpleNamespace(
+                rfilename=name, size=len(data), blob_id=hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(),
+                lfs=types.SimpleNamespace(sha256=sha(data)) if name == NAME else None) for name, data in hub[self.head].items()])
+
+        def blob(name, data):
+            return self.repo() / "blobs" / (sha(data) if name == NAME else hashlib.sha1(
+                b"blob %d\0" % len(data) + data).hexdigest())
+
+        def download(repo_id, revision, cache_dir, allow_patterns, force_download):
+            self.head = R2 if moved else R1
+            asked.append((sorted(allow_patterns), force_download))
+            for name in allow_patterns:
+                data = hub[self.head][name]
+                if force_download:
+                    blob(name, data).write_bytes(data)
+                if not os.path.lexists(self.repo() / "snapshots" / self.head / name):
+                    self.put(self.head, data, name=name, blob=blob(name, data))
+            self.main(self.head)
+        self.put(R3 if cut else R1, b"settings", name="config.json", blob=blob("config.json", b"settings"))
+        self.main(R1)
+        if cut:
+            self.put(R1, OLD)
+            blob(NAME, OLD).write_bytes(OLD[:3])
         row = types.SimpleNamespace(target=self.p.Target(REPO, (NAME, "config.json"), NAME))
         with contextlib.redirect_stdout(io.StringIO()), mock.patch.multiple(
                 self.p, runtime_cache=lambda *a, **k: None, runner_cache=lambda row, cache: self.hub,
                 print_row=lambda *a: None, report_volumes=lambda *a: True):
-            return self.p.prefetch([row], self.hub, api, lambda **k: after(small, self.repo() / "blobs" / blob_id), [None])
+            self.assertEqual(self.p.prefetch([row], self.hub, types.SimpleNamespace(model_info=info), download, [None]), 0)
+        return asked
 
-    def test_a_commit_made_during_the_prefetch(self):
-        def same(small, blob):
-            self.put(R2, OLD, main=True)
-            self.put(R2, small, name="config.json", blob=blob, main=True)
+    def test_a_prefetch_with_no_commit_meanwhile(self):
+        self.assertEqual(self.prefetch(), [([NAME], False)])
 
-        def replaced(small, blob):
-            self.put(R3, NEW, main=True)
-            self.put(R3, small, name="config.json", blob=blob, main=True)
+    def test_a_commit_meanwhile_that_leaves_the_files_as_they_are(self):
+        self.assertEqual(self.prefetch({NAME: OLD, "config.json": b"settings", "README.md": b"more"})[-1],
+                         (["config.json", NAME], False))
+        self.assertTrue((self.repo() / "snapshots" / R2 / "config.json").is_file())   # where the app looks
 
-        with self.assertRaisesRegex(RuntimeError, f"{NAME} changed on the Hub"):
-            self.prefetch(replaced)
-        self.assertEqual(self.prefetch(same), 0)
+    def test_a_commit_meanwhile_that_changes_a_file(self):
+        for name, moved in ((NAME, {NAME: NEW, "config.json": b"settings"}),
+                            ("config.json", {NAME: OLD, "config.json": b"others!!"}), (NAME, {"config.json": b"settings"})):
+            with self.subTest(name, moved=len(moved)), self.assertRaisesRegex((RuntimeError, KeyError), name):
+                self.prefetch(moved)
+            shutil.rmtree(self.hub)
+
+    def test_only_a_cut_file_is_fetched_by_force(self):
+        self.assertEqual(self.prefetch(cut=True), [([NAME], True), (["config.json"], False)])
 
 
 class Compare(Cache):

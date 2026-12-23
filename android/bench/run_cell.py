@@ -455,7 +455,8 @@ def hub_copy(model_id, entry):
     """This host's whole copy of the content the Hub names now for a file (its entry in hub_files), whatever snapshot of
     the cache holds it; None when it is not here or the Hub gives no sha256."""
     sha = getattr(getattr(entry, "lfs", None), "sha256", None)
-    return measured_files.find(model_id, entry.rfilename, sha256=sha, size=entry.size).path if sha else None
+    found = measured_files.find(model_id, entry.rfilename, sha256=sha, size=entry.size) if sha else None
+    return found.path if found and found.state == measured_files.HERE else None   # never one whose hash is not known
 
 
 def bytes_to_fetch(model_id, entry):
@@ -607,27 +608,37 @@ def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
     return [Copy(path, prefix, local, hub_blob_sha(local))]
 
 
-def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
-    local, hub = None, False
-    if folder.startswith(("/", "~")):
-        local = os.path.expanduser(folder)
-    elif revision:
-        local, hub = os.path.join(measured_files.repo_dir(repo), "snapshots", revision, folder), True
+def ortgenai_folder_here(model_id, folder, revision, repo=None):
+    """(the folder of this host's Hub cache an ONNX row uses, {name: registered entry} of its files). The folder is the
+    commit's own, or, when that lacks a registered file, another commit's that has them all with the same bytes. The
+    plan and the launch both ask here, so a folder the plan has seen is the one the launch opens."""
     entry = next((e for e in ortgenai_recipe.load_registry().get("recipes", [])
                   if (e.get("model_id"), e.get("folder"), e.get("revision")) == (model_id, folder, revision)), None)
-    names = {n: f.get("sha256") for n, f in ((entry or {}).get("files") or {}).items()}
+    files = (entry or {}).get("files") or {}
+    own = os.path.join(measured_files.repo_dir(repo or model_id), "snapshots", revision or "-", folder)
+    if files and not all(os.path.isfile(os.path.join(own, n)) for n in files):
+        for top in measured_files.snapshots(repo or model_id):
+            if all(measured_files.holds(os.path.join(top, folder), n, want) for n, want in files.items()):
+                return os.path.join(top, folder), files
+    return own, files
+
+
+def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
+    local, files = ortgenai_folder_here(model_id, folder, revision, repo)
+    if folder.startswith(("/", "~")):
+        local = os.path.expanduser(folder)
+    elif not revision:
+        local = None
+    names = {n: f.get("sha256") for n, f in files.items()}
     if not names and local and os.path.isdir(local):
         names = {n: None for n in sorted(os.listdir(local))}
     if not names:
         return [Copy(path, prefix, None, None)]
     out = []
     for n, sha in sorted(names.items()):
-        # the folder's file by its content: the commit's own snapshot, or another one with the same bytes
-        found = measured_files.find(repo, f"{folder}/{n}", revision, sha256=sha) if hub else None
-        entry = found.path if hub else os.path.join(local, n) if local else None
+        entry = os.path.join(local, n) if local else None
         real = os.path.realpath(entry) if entry and os.path.isfile(entry) else None
-        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None),
-                        found.why if hub and not real else ""))
+        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(entry) if real else None)))
     return out
 
 
@@ -1079,10 +1090,8 @@ def resolve_ortgenai_folder(model_id, folder, revision):
         if not revision:
             raise SystemExit("onnxruntime-genai: --revision <HF commit> is required for a folder in "
                              "an HF repo (cells revision=)")
-        from huggingface_hub import snapshot_download
-        declared = None
-        # in the no-send window the folder of this host's cache, as ensure_model
-        cached = {"local_files_only": True} if no_send_window() else {}
+        # in the no-send window the folder of this host's cache, as ensure_model: the one the plan named
+        cached, declared = bool(no_send_window()), None
         if os.environ.get(WAIT_TOOL) and not cached:
             sizes = [bytes_to_fetch(model_id, f) for f in hub_files(model_id, revision)
                      if f.rfilename.startswith(folder + "/")]
@@ -1091,8 +1100,12 @@ def resolve_ortgenai_folder(model_id, folder, revision):
             else:
                 report(f"phone host download {folder}: source size unavailable")
         with host_stage(f"download {folder}", 0 if cached else declared):
-            local = os.path.join(snapshot_download(model_id, revision=revision, **cached,
-                                                   allow_patterns=[f"{glob.escape(folder)}/*"]), folder)
+            if cached:
+                local = ortgenai_folder_here(model_id, folder, revision)[0]
+            else:
+                from huggingface_hub import snapshot_download
+                local = os.path.join(snapshot_download(model_id, revision=revision,
+                                                       allow_patterns=[f"{glob.escape(folder)}/*"]), folder)
     if not (os.path.isfile(os.path.join(local, "genai_config.json"))
             and os.path.isfile(os.path.join(local, "model.onnx"))):
         raise SystemExit(f"{local}: not a GenAI folder (genai_config.json and model.onnx expected)")

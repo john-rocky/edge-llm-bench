@@ -195,21 +195,21 @@ def cached_revision(cache, target):
     return None
 
 
+def recorded_files(target):
+    """{name: entry} of the files of a target that models/measured-files.json names."""
+    return {} if target.revision != "main" else {name: want for (repo, name), want in measured_files.load_record().items()
+                                                 if repo == target.repo and matches(name, target.patterns)}
+
+
 def local_snapshot(cache, target):
-    """The snapshot folder that holds a target here, by its files and not by refs/main (measured_files.find): the pinned
-    revision's; else the one with the measured primary file, for an MLX folder one that has its weights too."""
-    if re.fullmatch(r"[0-9a-f]{40}", target.revision):
-        return repo_dir(cache, target.repo) / "snapshots" / target.revision
-    if target.patterns == MLX_PATTERNS:
-        folders = [Path(path).parent for path in measured_files.entries(target.repo, target.primary, hub=str(cache))]
-        return next((f for f in folders if complete(f / target.primary, None) and matches_any_file(f, ("*.safetensors",))),
-                    folders[0] if folders else None)
-    names = [target.primary] if target.primary else measured_files.matching(target.repo, target.patterns, str(cache))
-    for name in names:
-        path = measured_files.find(target.repo, name, hub=str(cache)).path
-        if path and (Path(path).parents[len(Path(name).parts)].name == "snapshots"):
-            return Path(path).parents[len(Path(name).parts) - 1]
-    return None
+    """The snapshot folder that holds a target here: the pinned revision's; else the one with the measured content of its
+    files, whatever commit it is; with no record of them, the one refs/main names."""
+    wanted = recorded_files(target)
+    if wanted:
+        return next((Path(top) for top in measured_files.snapshots(target.repo, str(cache))
+                     if all(measured_files.holds(top, name, want) for name, want in wanted.items())), None)
+    rev = cached_revision(cache, target)
+    return repo_dir(cache, target.repo) / "snapshots" / rev if rev else None
 
 
 def is_here(cache, target, name, size):
@@ -306,6 +306,12 @@ def runner_cache(row, cache):
     return (Path.home() / ".cache/huggingface/hub").resolve()
 
 
+def content_tags(info):
+    """{name: what the Hub names its content by} of a repo's files: the sha256 of a big one, the git blob id of a small."""
+    return {file.rfilename: getattr(getattr(file, "lfs", None), "sha256", None) or getattr(file, "blob_id", None)
+            for file in info.siblings}
+
+
 def content_here(cache, repo, name, size, tag):
     """Whether the bytes the Hub named for a file are in the cache under any commit. `tag`: the sha256 of a big file, the
     git blob id of a small one; the cache names a repo's blobs by it."""
@@ -366,6 +372,8 @@ def offline_sizes():
 def offline_status(cache, target, known, estimate):
     snapshot = local_snapshot(cache, target)
     amount = f"~{estimate}" if estimate is not None else "unknown"
+    if not snapshot and not recorded_files(target) and (repo_dir(cache, target.repo) / "snapshots").is_dir():
+        return "unverified (no cached ref)", amount, None
     if known:
         missing = {name: size for name, size in known.items() if not is_here(cache, target, name, size)}
         if not missing:
@@ -598,9 +606,7 @@ def prefetch(rows, cache, api, download, staged):
         key = target.repo, target.revision
         if key not in metadata:
             info = api.model_info(target.repo, revision=target.revision, files_metadata=True)
-            metadata[key] = (info.sha, {file.rfilename: file.size for file in info.siblings},
-                             {file.rfilename: getattr(getattr(file, "lfs", None), "sha256", None)
-                              or getattr(file, "blob_id", None) for file in info.siblings})
+            metadata[key] = info.sha, {file.rfilename: file.size for file in info.siblings}, content_tags(info)
         base = runner_cache(row, cache)
         plan = plans.get((target, base)) or live_plan(base, target, metadata[key])
         plans[target, base] = plan
@@ -629,22 +635,33 @@ def prefetch(rows, cache, api, download, staged):
         target = Target(repo, (), revision=requested)
         if not missing and cached_revision(base, target) == revision:
             continue
-        # Missing/truncated files only. Force a re-download if an existing
-        # snapshot entry is incomplete (Hub normally trusts an existing path).
+        # Missing/truncated files only. Force a re-download of an existing
+        # snapshot entry that is incomplete (Hub normally trusts an existing
+        # path), and of no other: its bytes were not counted.
         snapshot = repo_dir(base, repo) / "snapshots" / revision
-        force = any((snapshot / name).is_file() for name in missing)
-        download(repo_id=repo, revision=requested, cache_dir=str(base),
-                 allow_patterns=[escape(name) for name in missing], force_download=force)
+        cut = [name for name in missing if (snapshot / name).is_file()]
+        for names, force in ((cut, True), ([name for name in missing if name not in cut], False)):
+            if names or (not cut and not force):
+                download(repo_id=repo, revision=requested, cache_dir=str(base),
+                         allow_patterns=[escape(name) for name in names], force_download=force)
     for (target, base), plan in plans.items():
-        # By content: a commit made on the Hub meanwhile that leaves these files as they are changes nothing.
-        snapshot = repo_dir(base, target.repo) / "snapshots" / plan.revision
-        tags = metadata[target.repo, target.revision][2]
-        lost = [name for name, size in plan.files.items() if not complete(snapshot / name, size)
-                and not content_here(base, target.repo, name, size, tags.get(name))]
-        if lost and cached_revision(base, target) != plan.revision:
-            raise RuntimeError(f"{target.repo}: {', '.join(lost)} changed on the Hub during prefetch; retry the sitting")
-        if lost:
-            raise RuntimeError(f"{target.repo}: incomplete snapshot after prefetch ({', '.join(lost)})")
+        revision, tags = plan.revision, metadata[target.repo, target.revision][2]
+        if cached_revision(base, target) != revision:
+            # The repo moved meanwhile, and the runner reads the branch. The sitting goes on when its files, those that
+            # were here before too, have the same bytes there, and the branch's folder then gets a link to each.
+            info = api.model_info(target.repo, revision=target.revision, files_metadata=True)
+            now = content_tags(info)
+            changed = sorted(name for name in plan.files if not tags.get(name) or now.get(name) != tags[name])
+            if changed:
+                raise RuntimeError(f"{target.repo}: {', '.join(changed)} changed on the Hub during prefetch; retry the sitting")
+            download(repo_id=target.repo, revision=target.revision, cache_dir=str(base),
+                     allow_patterns=[escape(name) for name in plan.files], force_download=False)
+            revision = info.sha
+            if cached_revision(base, target) != revision:
+                raise RuntimeError(f"{target.repo}: revision changed during prefetch; retry the sitting")
+        snapshot = repo_dir(base, target.repo) / "snapshots" / revision
+        if any(not complete(snapshot / name, size) for name, size in plan.files.items()):
+            raise RuntimeError(f"{target.repo}: incomplete snapshot after prefetch")
     print("All Hub inputs present.")
     return 0
 

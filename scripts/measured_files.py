@@ -2,12 +2,12 @@
 """One question for every reader of model files: is the file this row measures on this computer, and is it the one we
 measure?
 
-find(repo, name) answers it from the content, whatever snapshot of the Hub cache holds it. `refs/main` is never read: a
-download of any other file of the same repo moves it to a snapshot folder that lacks the first file (2026-12-23, two
-files of a night's lists). What is measured is what models/measured-files.json names (one entry per file: its sha256,
+find(repo, name) answers it from the content, whatever snapshot of the Hub cache holds it, and not from the cache's
+`refs/main`: a download of any other file of the same repo moves that to a snapshot folder that lacks the first file
+(2026-12-23, two files of a night's lists). What is measured is what models/measured-files.json names (one entry per file: its sha256,
 its size, the date since which it is measured, and a commit of the repo that has it), so a file replaced on the Hub under
 the same name does not change the measured thing by itself. A row that names a commit means the content at that commit:
-the same bytes under another commit are the same file.
+the same bytes under another commit are the same file. For a file no entry names, `refs/main` still says which one it is.
 
 Nothing here writes, downloads or asks the Hub. Standard library only.
 
@@ -31,7 +31,7 @@ HERE = "here"                         # the measured content is on this computer
 UNREAD = "here, its hash not read"    # a whole copy of the right size whose name in the cache does not tell its sha256
 OTHER = "another version"             # this computer has the file, with other bytes than the measured ones
 CUT = "cut short"                     # the measured content, not all of it: a download that was stopped
-AWAY = "on a volume that is not here" # its bytes are on a disk that is not mounted
+AWAY = "on a disk that is not mounted"
 ABSENT = "not here"
 
 # path: the copy to use (HERE and UNREAD, else None). sha256: that copy's, None when it is not known without reading it.
@@ -123,7 +123,7 @@ def content_at(repo, name, revision):
         def walk(node):
             if isinstance(node, dict):
                 if node.get("repo") and node.get("revision") and is_sha256(node.get("sha256")):
-                    known[node["repo"], node.get("file"), node["revision"]] = {
+                    known[node["repo"], node.get("file") or None, node["revision"]] = {   # "": a folder
                         k: node.get(k) for k in ("repo", "file", "revision", "sha256", "bytes")}
                 node = list(node.values())
             if isinstance(node, list):
@@ -175,12 +175,32 @@ def matching(repo, patterns, hub=None):
     return [n for n in names(repo, hub) if patterns is None or any(fnmatch.fnmatchcase(n, p) for p in patterns)]
 
 
-def entries(repo, name, revision=None, hub=None):
+def main_snapshot(repo, hub=None):
+    """The snapshot folder the cache's own refs/main names, None when it has none (a repo downloaded by commit)."""
+    top = repo_dir(repo, hub)
+    try:
+        with open(os.path.join(top, "refs", "main"), encoding="utf-8") as fh:
+            commit = fh.read().strip()
+    except OSError:
+        return None
+    return os.path.join(top, "snapshots", commit) if commit else None
+
+
+def holds(folder, name, want):
+    """Whether a snapshot folder has the content of an entry (`want`), whole."""
+    path = os.path.join(folder, name)
+    have = size_of(path)
+    if have is None or want.get("bytes") not in (None, have):
+        return False
+    return (blob_sha256(path) or (sha256_of(path) if have <= SMALL else None)) == want["sha256"]
+
+
+def entries(repo, name, hub=None):
     """The snapshots' entries of this name, broken links too, the one made last first."""
     out = []
     for top in snapshots(repo, hub):
         path = os.path.join(top, name)
-        if (revision is None or os.path.basename(top) == revision) and os.path.lexists(path):
+        if os.path.lexists(path):
             out.append((os.lstat(path).st_mtime_ns, path))
     return [path for _, path in sorted(out, reverse=True)]
 
@@ -208,16 +228,12 @@ def find(repo, name, revision=None, sha256=None, size=None, hub=None):
 
     Which content that is, first that applies: `sha256` (and `size`) of the caller; the content at `revision` (a commit,
     for a row that names one), under whatever commit it is here, or that commit's own snapshot when no list of ours has
-    its content; the record's entry; with none of them, the copy whose entry in the cache was made last."""
+    its content; the record's entry; with none of them, the snapshot the cache's own refs/main names (_unrecorded)."""
     want = {"repo": repo, "file": name, "sha256": sha256, "bytes": size} if sha256 else \
         content_at(repo, name, revision) if revision else recorded(repo, name)
-    listed = entries(repo, name, None if want else revision, hub)
     if want is None:
-        found = _any(listed, revision)
-        if revision and not listed and entries(repo, name, hub=hub):
-            return found._replace(why=f"not here at commit {revision[:12]}; other commits of it are, and no list of ours "
-                                      "says what this one has")
-        return found
+        return _unrecorded(repo, name, revision, hub)
+    listed = entries(repo, name, hub=hub)
     if revision:   # its own snapshot before another one with the same bytes
         own = os.path.join(repo_dir(repo, hub), "snapshots", revision, name)
         listed.sort(key=lambda path: path != own)
@@ -248,27 +264,38 @@ def find(repo, name, revision=None, sha256=None, size=None, hub=None):
         have = f"sha256 {named[path][:8]}…" if named[path] else "a sha256 its name does not tell"
         return Found(OTHER, None, None, want, f"another version is here ({have}, {size_of(path):,} bytes); measured is "
                                               f"{describe(want)}", path)
-    return _gone([about[0]] if about else listed, want)
+    return _gone([about[0]] if about else listed, want, repo_dir(repo, hub))
 
 
-def _any(listed, revision):
-    """find() when nothing says which content is measured."""
-    whole = [path for path in listed if size_of(path)]
-    if not whole:
-        return _gone(listed, None)
-    first = whole[0]
-    contents = {blob_sha256(path) or os.path.realpath(path) for path in whole}
+def _unrecorded(repo, name, revision, hub):
+    """find() when nothing says which content is measured: the file of the row's commit, or of the snapshot the cache's own
+    refs/main names, the answer the Hub's library gives without a network. No other version ever stands in for it; `why`
+    tells of the others."""
+    top = os.path.join(repo_dir(repo, hub), "snapshots", revision) if revision else main_snapshot(repo, hub)
+    path = os.path.join(top, name) if top else None
+    listed = entries(repo, name, hub=hub)
+    if path is None or not os.path.lexists(path):
+        if not listed:
+            return _gone([], None, repo_dir(repo, hub))
+        why = (
+            f"not here at commit {revision[:12]}; other commits of it are, and no list of ours says what this one has"
+            if revision else "not here at the cache's refs/main; other commits of it are, and no record says which "
+                             "content is measured")
+        return Found(ABSENT, None, None, None, why, None)
+    if size_of(path) is None:
+        return _gone([path], None, repo_dir(repo, hub))
+    contents = {blob_sha256(other) or os.path.realpath(other) for other in {path, *listed} if size_of(other) is not None}
     why = "" if len(contents) == 1 or revision else (f"{len(contents)} versions of it are here and no record says which "
-                                                     "one is measured: the one that came last")
-    return Found(HERE, first, blob_sha256(first), None, why, first)
+                                                     "one is measured: the one of the cache's refs/main")
+    return Found(HERE, path, blob_sha256(path), None, why, path)
 
 
-def _gone(listed, want):
-    """find() when no entry leads to bytes."""
-    for path in listed:
+def _gone(listed, want, folder):
+    """find() when no entry leads to bytes. `folder`: the repo's own, which can be a link to another disk as a whole."""
+    for path in (*listed, folder):
         volume = missing_volume(path)
         if volume:
-            return Found(AWAY, None, None, want, f"its bytes are on {volume}, which is not mounted", path)
+            return Found(AWAY, None, None, want, f"its bytes are on {volume}, a disk that is not mounted", path)
     if listed:
         return Found(ABSENT, None, None, want, "not here: the cache holds a link to a file that is gone", listed[0])
     return Found(ABSENT, None, None, want, "not here", None)

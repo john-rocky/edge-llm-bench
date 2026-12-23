@@ -333,9 +333,9 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
             print("PASS cache completeness and 50 GB guard (one byte below boundary, no downloads)")
             rc, out, err = run(p.MIN_FREE + need)
             assert rc == 0, (out, err)
-            assert len(calls) == 2 and calls[0]["allow_patterns"] == [gguf.primary]
-            assert calls[1]["allow_patterns"] == ["model-00002-of-00002.safetensors", "tokenizer.json"]
-            assert calls[1]["force_download"] and all(Path(call["cache_dir"]).resolve() == cache.resolve() for call in calls)
+            assert [(call["allow_patterns"], call["force_download"]) for call in calls] == [
+                ([gguf.primary], False), (["model-00002-of-00002.safetensors"], True), (["tokenizer.json"], False)]
+            assert all(Path(call["cache_dir"]).resolve() == cache.resolve() for call in calls)
             assert len(queries) == 6  # one metadata request per distinct repo per invocation
             calls.clear()
             rc, out, err = run(p.MIN_FREE)

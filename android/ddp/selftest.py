@@ -450,6 +450,7 @@ def check_model_file(tmp):
     snap = os.path.join(hub_dir, "models--" + model_id.replace("/", "--"), "snapshots", "0" * 40, filename)
     os.makedirs(os.path.dirname(snap))
     os.symlink(os.path.relpath(blob, os.path.dirname(snap)), snap)
+    write(os.path.join(hub_dir, "models--" + model_id.replace("/", "--"), "refs", "main"), "0" * 40)
     sha, size = run_cell.sha256_file(blob), os.path.getsize(blob)
     other = hashlib.sha256(b"other bytes").hexdigest()
     hub_lfs, calls = [sha], []

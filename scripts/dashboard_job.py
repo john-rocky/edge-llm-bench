@@ -1238,16 +1238,20 @@ def hub_files_on(wanted, mount=None, hub=None):
     for repo, patterns in sorted(wanted.items()):
         for name in measured_files.matching(repo, patterns, hub):
             found = measured_files.find(repo, name, hub=hub)
-            real = os.path.realpath(found.link) if found.link else ""
-            if found.state == measured_files.OTHER or not real.startswith(mount + "/"):
-                continue
-            if not present:
-                gone.append(found.link)
-                continue
-            try:
-                on[repo] = on.get(repo, 0) + os.path.getsize(real)
-            except OSError:
-                pass
+            links = [found.link] if found.link and found.state != measured_files.OTHER else []
+            if found.want is None and measured_files.main_snapshot(repo, hub) is None:
+                links = measured_files.entries(repo, name, hub)   # downloaded by commit: which one, only the row says
+            for link in links:
+                real = os.path.realpath(link)
+                if not real.startswith(mount + "/"):
+                    continue
+                if not present:
+                    gone.append(link)
+                    continue
+                try:
+                    on[repo] = on.get(repo, 0) + os.path.getsize(real)
+                except OSError:
+                    pass
     return on, gone
 
 
