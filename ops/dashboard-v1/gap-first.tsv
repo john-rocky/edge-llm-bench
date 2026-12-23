@@ -1,0 +1,7 @@
+# The open cells a gap run takes before the shortest ones (scripts/gap_fill.py), in this order: a cell as
+# `python3 scripts/gap_fill.py cells` names it, a tab, one reason. A line whose cell has a number is done: take it out.
+cell	reason
+pixel11pro litert-lm-gpu litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256	the page compares the runtimes on this model first
+pixel11pro llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256	the page compares the runtimes on this model first
+pixel11pro litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256	the page compares the runtimes on this model next
+s26 llama.cpp-gpu unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256	the last open 1K text cell of the GPU build; its launches wait for a cool battery

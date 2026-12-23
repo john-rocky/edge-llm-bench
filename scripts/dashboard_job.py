@@ -135,6 +135,7 @@ import argparse
 import ast
 import collections
 import contextlib
+import copy
 import csv
 import datetime
 import fcntl
@@ -182,6 +183,7 @@ import iphone_store  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
+import gap_fill  # noqa: E402
 import switches  # noqa: E402
 
 PY = sys.executable
@@ -2359,6 +2361,7 @@ def run_tag(cells_file, extras):
 Part = collections.namedtuple("Part", "cells floor tag kind")
 # (RETAKE: a retake sitting's file, in the evening's plan of a night alone)
 RERUN, HALF, WHOLE, EXTRA, RETAKE = "rerun", "half", "set", "extra", "retake"
+GAP = "gap"     # a list of the page's open cells (scripts/gap_fill.py, §21): the run of a sitting with args.gap
 
 
 def week_reruns(schedule, key, dev, left, date):
@@ -2410,7 +2413,7 @@ def payload_plan(schedule, dev, args, info):
              for f, rows in reruns.items()]
     plan = ([p for p in again if not runs_once(p.cells)]
             + first_of_week(
-                [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
+                [Part(f, floor, tag(f), HALF if halves else GAP if getattr(args, "gap", None) else WHOLE) for f, floor in plan]
                 + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()],
                 getattr(args, "week_left", None), lambda p: [p.cells, *([h["cells"] for h in dev.get("split") or []]
                                                                         if p.kind == WHOLE and not part else [])])
@@ -2594,7 +2597,8 @@ def part_state_without(schedule, key, dev, args, info, part, later, phone, now, 
     want = max(room, adds + dfloor if dfloor is not None else 0.0)
     keep = kept_models(schedule, key, dev, args, part, later, now) if free is None or free < want else set()
     drops = []
-    if free is None or free < want:
+    # a gap run makes no room for itself: nothing on the phone goes for it
+    if (free is None or free < want) and part.kind != GAP:
         need = float("inf") if free is None else want - free
         done = week_done(schedule, dev, None if args.cells else getattr(args, "week_left", None))
         todo = {p.cells for p in payload_plan(schedule, dev, args, info)}
@@ -2668,7 +2672,8 @@ def kept_models(schedule, key, dev, args, part, later=(), now=None):
     done = set(getattr(args, "skip_tonight", None) or ())
     keep = android_models_of(part.cells, dev) | android_models_of(schedule["anchors"], dev)
     for f, names in sent_ahead(key, now).items():
-        if f not in done:
+        # a gap run's copies are kept from other gap runs only: a run of the week may take their room
+        if f not in done and (part.kind == GAP or not gap_fill.is_list(f)):
             keep |= names
     if no_send_until(now) is not None:
         for p in later:
@@ -2781,7 +2786,13 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, st
     that starts once more goes first (info "again", for payload_plan). A --cells file is a person's or a retake's: never.
     The lines of a newer release that a run leaves out (beside_out) take no time, and a list that is too long because of them
     runs without them (beside_too_long)."""
-    lengths = hold_eta.history(LOG_DIR, key, want=run_keys(schedule, dev, args, info))
+    gap = getattr(args, "gap", None) or {}
+    # a gap run's list is a new one every night: no older log has it (`history`: read before, by the caller)
+    lengths = gap.get("history") or hold_eta.history(LOG_DIR, key, want=None if gap else run_keys(schedule, dev, args, info))
+    if gap:
+        lengths = copy.deepcopy(lengths)    # its estimates are its own: no run of the week is counted with them
+    for label, seconds in (gap.get("launches") or {}).items():
+        lengths["launches"].setdefault(label, [seconds])    # a row this phone never ran: gap_fill's estimate
     if dev["platform"] == "android":
         lengths["forms"] = forms_there(key, dev)
     # the device's expected_hours is the weekly set's (a part's, on a device whose set is in parts):
@@ -4499,7 +4510,7 @@ def android_prune(serial, dev, dry, schedule=None, hold=None):
     keep = set()
     for cells_file in sorted(weekly_files(schedule, dev)):
         keep.update(android_models_of(cells_file, dev))
-    keep.update(*sent_ahead(device_key_of(dev)).values())    # a retake's file need not be a weekly one
+    keep.update(*sent_ahead(device_key_of(dev)).values())    # a retake's or a gap run's file need not be a weekly one
 
     beside = weekly_files(schedule, dev)     # what a run that was stopped left: the others' went when they ended
     if dry:
@@ -5500,6 +5511,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         raise ConfigError(dev["no_list"])
     platform = dev["platform"]
     date = datetime.date.today().isoformat()
+    gap = getattr(args, "gap", None)
     suffix = ("-" + args.suffix.strip("-")) if args.suffix else ""   # always one leading dash
     # a device whose weekly set is in parts runs one part per sitting, named in its campaigns
     part, part_why = sitting_part(schedule, key, dev, args)
@@ -5816,7 +5828,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     break
                 log(f"between parts (§13): no keeper waits in the phone's line; {tag} follows at once"
                     + (" [dry-run]" if dry else ""))
-            run_env = dict(env)
+            run_env = dict(env, **(gap or {}).get("env", {}))
             if kind == EXTRA:
                 run_env.update(extras[cells_file].get("env") or {})
             catalog = entry_catalog(dev, cells_file)
@@ -5825,7 +5837,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             gone = info.get("side_build_missing", {}).get(cells_file) if platform == "android" else None
             if gone:
                 run_env["BENCH_TOOLS_NOT_THERE"] = " ".join(sorted(gone))
-            camp = base if kind == WHOLE else f"{base}-{tag}"
+            camp = base if kind in (WHOLE, GAP) else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
                 # the run under way was never stopped. The hold's own estimate has read this sitting's
@@ -5869,6 +5881,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     + (" [dry-run]" if dry else ""))
             rel_path = campaign_rel(camp, platform)
             session_timeout = run_limit(schedule, key, dev, args, info, cells_file, list_limit(dev, p, plan))
+            if gap and deadline is not None and not dry:
+                # its lengths may be estimates: it is stopped when the phone is due back, whatever it is doing
+                session_timeout = min(session_timeout, max((deadline - datetime.datetime.now()).total_seconds(), 1.0))
             # Capture the runnable payload before launch, independently of later regeneration.
             rung = not dry and platform == "mac" and is_rung_file(
                 cells_key(cells_file), {cells_key(f) for q in device_parts(dev) for f in q.get("rungs", [])})
@@ -6024,6 +6039,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      **({"release_by": deadline.strftime("%Y-%m-%d %H:%M")}
                                         if deadline is not None else {}),
                                      **({"retake": args.retake} if getattr(args, "retake", None) else {}),
+                                     **({"gap": {k: gap[k] for k in ("cells", "rows")}} if gap else {}),
                                      **({"profile": {"exit": prof_rc, "dir": f"{rel_path}/profiles"}}
                                         if prof_rc is not None else {}),
                                      **campaign_notes(rel_path)})
@@ -6766,8 +6782,8 @@ def device_sessions(schedule, rows, admitted, skip=()):
             camp = r["campaign"]
             if (DASHBOARD_CAMPAIGN not in camp or re.search(ANCHOR_CAMPAIGN_RE, camp) or camp in skip
                     or r["platform"] != plat or r["device"] != dev["identifier"]
-                    or not admitted.get(camp, True)):
-                continue
+                    or not admitted.get(camp, True) or gap_fill.is_campaign(camp)):
+                continue    # (a gap run is no session of the week, whatever it left: without its SESSION.json it would be all of it)
             t = parse_ts(r["timestamp"])
             if t and (camp not in ended or t > ended[camp]):
                 ended[camp] = t
@@ -6803,8 +6819,8 @@ def load_session_gate():
                 d = json.load(fh)
         except (OSError, ValueError):
             continue
-        if not isinstance(d, dict) or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
-            continue
+        if not isinstance(d, dict) or d.get("gap") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
+            continue    # what a gap run left is the next gap run's, never a rerun run of the week
         left_out = filter(None, (beside_guard.read_line(ln) for ln in d.get("skipped") or [] if isinstance(ln, str)))
         releases = sorted({*(r for r in d.get("releases") or [] if isinstance(r, str)),
                            *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)})
@@ -7940,7 +7956,9 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 figures += f", and {sum(engines.values()):.2f} GB of side builds"
             # what the run needs whatever the floor is; a phone with no floor of its own is held to that
             short = float("inf") if phone.free is None else reserved + adds + (dfloor or 0.0) - phone.free
-            drops = copies_for_room(phone.sizes, short, spare, keep) if 0 < short < float("inf") else []
+            # for a gap run no copy goes that a run of this week still needs, tonight's or not
+            drops = copies_for_room(phone.sizes, short, spare[:1] if p.kind == GAP else spare,
+                                    keep) if 0 < short < float("inf") else []
             gone = sum(phone.sizes[n] for n in drops)
             if not lacks and drops and gone >= short and p.tag not in roomed:
                 return Send(p, None, 0.0, 0.0, end, drops), words, nights, stuck_runs
@@ -7953,7 +7971,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                                 + f" less {reserved:.1f} GB for the runs before it less up to {adds:.1f} GB for it "
                                 + f"({figures}) " + ("is too little" if dfloor is None else "would fall below the phone's "
                                                      f"floor {dev['free_floor_gib']:g} GiB = {dfloor:.1f} GB"))
-                if phone.free is not None:
+                if phone.free is not None and p.kind != GAP:
                     others = copies_for_room(phone.sizes, float("inf"), [models_of(weekly_files(schedule, dev), dev)],
                                              models_of(held + [p.cells], dev))
                     lacking = adds + (dfloor or 0.0) - phone.free - sum(phone.sizes[n] for n in others)
@@ -8122,7 +8140,9 @@ def evening_turns(schedule, key, dev, args, start, end):
     why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, *_ in runs)] if runs else [], dev)
     if why:
         log(f"WARN tonight's firing will not start: {why}")
-    week = week_files(schedule, key, dev, start) if runs else None
+    done, order = week_files(schedule, key, dev, start)
+    # what earlier gap runs left on the phone goes with the copies this week is done with, the first to go
+    week = set(done) | set(gap_fill.leftovers(sys.modules[__name__], key, dev)), order
 
     def tags(plan):
         return ", ".join(p.tag for p in plan) or "nothing"
@@ -8142,6 +8162,7 @@ def evening_turns(schedule, key, dev, args, start, end):
     except ValueError as e:
         log(f"WARN the hours by day cannot be read, nothing is sent for them: {e}")
         hours = by_day = ()
+    gaps = None     # the gap runs of the night (gap_fill.evening), once the week has all it gets this evening
     while True:
         phone = PhoneNow(dev)
         if gone:
@@ -8177,6 +8198,15 @@ def evening_turns(schedule, key, dev, args, start, end):
             by_day = hours
             log(f"expected by day on {start:%F}, after the night's: {tags(day_plan(runs, plan, hours))}")
             continue
+        if send is None and gaps is None:
+            def ask(more, ph=phone):
+                return evening_next(schedule, key, dev, runs + [(p, 0.0) for p in more], week, builds, ph, start, end, sent,
+                                    gave_up, roomed=roomed, by_day=by_day)[:2]
+            gaps = gap_fill.evening(sys.modules[__name__], schedule, key, dev, args, start,
+                                    [(p, seconds) for p, seconds, *_ in runs if p in plan], ask, log)
+            runs = runs + [(p, 0.0) for p in gaps]      # their time is counted: they fit after the week's (gap_fill.sittings)
+            if gaps:
+                continue
         if send is None:
             break
         name, about = "room for its caches", "every copy is there"
@@ -8557,7 +8587,19 @@ def own_firing(schedule, args):
 
 
 def own_sittings(schedule, args):
-    """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code.
+    """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code: the week's
+    (week_firing). What the week leaves of the night goes to the page's open cells (gap_fill.firing, §21), whose sittings
+    have their own ledger lines and change nothing of the week's exit code."""
+    largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
+    code, over = week_firing(schedule, args, largs)
+    if over and not args.cells:
+        gap_fill.firing(sys.modules[__name__], schedule, largs)
+    return code
+
+
+def week_firing(schedule, args, largs):
+    """The week's part of own_firing -> (its exit code, whether the week needs no more of this night: nothing is left of it,
+    or nothing of it can start any more; False after a sitting that ended badly, a phone that is not ready or busy).
 
     One sitting per part. Each sitting joins the phone's line through a keeper at the bench rank (line_join, in
     attempt()), takes the phone in its turn, runs the anchor phase and one part (args one_part) and gives the phone
@@ -8574,7 +8616,6 @@ def own_sittings(schedule, args):
     sitting by hand runs on the phone it chooses again after the busy poll, within the busy window."""
     schedule = schedule_at(schedule, getattr(args, "started_at", None) or datetime.datetime.now())
     key = args.only
-    largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
     retry = schedule.get("retry", {})
     poll = float(retry.get("busy_poll_minutes", 15)) * 60
     busy_left = max(int(float(retry.get("busy_window_minutes", 120)) * 60 // max(poll, 1)), 0)
@@ -8623,7 +8664,7 @@ def own_sittings(schedule, args):
                         "verdict": VERDICT_NAME.get(code, str(code)) if code != EXIT_OK else NOTHING, "reason": reason, "exit": code,
                         "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-            return code
+            return code, code == EXIT_OK
         away = ""
         open_log(k)
         weekly_done = any(e.get("weekly_done") for e in report)
@@ -8660,7 +8701,7 @@ def own_sittings(schedule, args):
         if stop:
             _unlock(f".job.lock.{k}")
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-            return code
+            return code, weekly_done and (code == EXIT_OK or reason.startswith("retake: "))
         t0, started = time.time(), time.strftime("%F %T")
         camp, sitting, noroom, passed = "", [], False, False
         try:
@@ -8700,7 +8741,7 @@ def own_sittings(schedule, args):
         open_log("auto")
         if noroom or left_none:
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-            return code
+            return code, True
         if passed:
             continue
         if code == EXIT_ABORTED and aborts_left > 0 and not lasting(reason):
@@ -8716,7 +8757,7 @@ def own_sittings(schedule, args):
             continue
         if code != EXIT_OK or not payload_dirs(sitting):
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-            return code
+            return code, False
         made = True
 
 

@@ -494,7 +494,7 @@ build), as the session `-npu` after the ONNX Runtime one: about 2.1 h, `timeout_
 (`docs/dashboard-cells-v1.md`, "NPU and Android GPU rows in the weekly set", has the derivation).
 Its 1K and protocol rows stay by-hand: on 2026-10-08 one such launch raised the battery up to
 4.1 °C (1K) and 6.4 °C (llama-bench 1024/256) against at most 1.6 °C for a short-chat launch, and
-the job has no battery-temperature stop — the runner waits up to 600 s for thermal status 0
+the job sets no battery stop for a weekly list (§21 has one for gap runs) — the runner waits up to 600 s for thermal status 0
 before a launch, then runs. Its five GGUF files are the storage halves' own copies, so its
 `min_free_gb` (7) is the room to push back the three a rotation between the halves can take
 away (Qwen3 1.7B, Gemma 4 E2B, Qwen3 4B: 6.6 GB as the job counts space), not its 11.8 GB footprint: a floor above what
@@ -2470,3 +2470,162 @@ not in the night's list of what must stay: a list of the night that needs the ro
 takes it.
 
 `scripts/dashboard_job_selftest.py` pins this section ("the hours by day").
+
+## 21. The page's open cells in the free hours of a night (2026-12-23)
+
+A phone's week leaves hours of its nights free, and the results page has cells
+with no number. `scripts/gap_fill.py` puts the two together: when a phone's own
+firing (§13) has nothing of the week left that could still start and end before
+the phone goes back, it runs open cells.
+
+**Which cells.** Every night the job reads the page's `cells.json` and gives each
+open cell of the phone one class. No list is kept by hand.
+
+| Class | Meaning | What happens |
+|---|---|---|
+| `weekly` | a weekly list of the phone has the row | it comes with that list |
+| `gap` | no weekly list has it, the page gives no other reason, nothing is missing | a gap run |
+| `needs` | a file, a side build or the check of a stored reply comes first | the words say what |
+| `left out` | the row is excluded on this phone alone (`exclude-on=`) | never run; the plan shows what it would cost a week |
+| `no test` | the harness has no 1,024 / 256 test for this runtime or model | never run |
+| `cannot` | an exclusion, another reason of the page, a phone no night measures, a record that says so, two failed nights | never run |
+
+A gap run takes a cell only when the page says no more than that no run of it came yet:
+its status is `not measured`, or `excluded:` with the page's own words for a test that
+exists and that no weekly list runs, and the sentence beside it (`empty_reason`, where the
+page has one) says the same. The words are compared, not a class (`NO_RUN_YET` in the
+script). Any other word (it does not fit, there is no file, it is run by hand only) keeps the
+cell out for good, and so does a new wording until the script has it; `plan` and `cells` print it.
+
+The page shows 1,024 / 256 cells that no file has a row for. Such a row is the
+cell's 1K text row with its task changed and nothing else, when there is exactly
+one and `scripts/validate_cells.py` accepts the result. Otherwise the cell is
+named and nothing is guessed. An exclusion that says how many tokens a model file
+holds is checked against the file on this computer: files are replaced under the
+same name. `proposals` then takes the exclusion out; no excluded row runs before that.
+
+The rows of a device's `monthly` lists in `schedule.json` belong to
+`scripts/long_inputs.py`. No gap run takes one and none counts as an open cell; the
+plan says how many there are and how many `long_inputs.due` still names this month.
+
+**Which tasks.** While `ops/dashboard-v1/gap-tasks.tsv` names a task, gap runs
+measure the open cells of that task only, from the night written beside it (`-`:
+every night); every other cell waits as `needs` with the reason written there. A file with no task
+line, or no file, lifts the limit. The weekly lists are not touched by it.
+
+**A number needs its partners.** Two numbers can be put in order only when one
+sitting took both, launch by launch in turn. So the unit is a job: one model at one
+bit width on one phone in one night. A cell brings the rows it is compared with: the
+rows of the phone's weekly lists with the same model, bit width, task and place (CPU,
+GPU or NPU) whose files are here. For a cell of the 1,024 / 256 task that no weekly list of the phone names, the
+files `matrices/dashboard-native-v1-android*.cells` give these rows, and the cell's own:
+they hold the task as the phones measure it, whether a week runs them or not. A phone takes only
+the arms its page has. The runner goes through the list round by round,
+which puts them in turn. The bits are the file's own (`models/file-bits.json`), else
+what the page, a record or the file's name says; a file halfway between two widths is
+left to its name.
+
+**The order.** The jobs with a cell of `ops/dashboard-v1/gap-first.tsv` first (one
+reason a line), then the one with the shortest cell, as many as end before
+`release_by`. All open cells of a job run together or none does, and a job without
+room or time leaves its place to the next one. The file is an order and nothing more: a
+cell that would not run without it does not run with it.
+
+**The week comes first.**
+
+- A phone whose week fills its nights (the Galaxy S26, §3) gets a gap run only in an end of a
+  night that no weekly run fits into. Its cells wait, and the plan says until when.
+- No gap run starts while a weekly run or a pending retake could still start
+  tonight (`line_room` of the job).
+- The evening step sends the files of the gap runs, a side build among them, after
+  everything the week gets. For them go only copies that no run left of the week
+  needs: what earlier gap runs brought and what this week is done with.
+- A file that a later run of this week brings is sent early only when the phone has
+  room for it beside everything the runs before that one bring. Two such files
+  (2 GB) cost the Galaxy S26 two weekly runs in a simulated week. Without that room
+  the cell waits for the night of that run.
+- A gap run without room is left out; the evening's line names only weekly runs that lack room.
+- A gap run is stopped when the phone is due back.
+- A gap session never counts as a session of the week, whatever it left behind.
+- A fault in this part ends in one ledger line, in the evening and at night. The
+  week's exit code stands.
+
+**A gap run** is a sitting of its own with its own anchor phase, campaign suffix
+`gap` (`gap2` for the second of a night), over a generated list
+`logs/dashboard-job/gap-<date>-<phone>.cells`. A list is never written over by another
+one: the night's takes the next number (`.2`, and `gap2` for its campaign) when it is not
+the one the evening sent files for. So every copy that came for a gap run stays known by a list, and goes when the
+week needs the room. A night makes at most four. Two
+kinds of row never share a sitting with others: the 2K text rows, which the runner
+takes in rounds only (`ROUNDS=3`), and the long-input rows of the Snapdragon side
+build.
+
+**The battery stop.** One launch of those rows adds up to 4.1 °C (1K) or 6.4 °C
+(llama-bench 1,024 / 256) to the battery. With `BENCH_BATTERY_STOP_C` set (38 for
+these sittings) `android/bench/run_campaign.py` starts a launch only while the
+battery is `BENCH_BATTERY_RISE_C` under the stop, waits up to
+`BENCH_BATTERY_WAIT` (1800 s) for it to cool, and does not make the launch
+otherwise; `SKIPPED.txt` says so. A launch that adds more than expected raises the
+room the next one needs. Nothing is re-run in a block under the stop. Without the
+variable the runner behaves as before.
+
+**Giving up.** A cell that failed on one night runs on the next only with its
+partners, in no list with another open cell. After the second it is not tried again, and `python3 scripts/gap_fill.py proposals` prints
+the row with an exclusion and the reason its record gives, as a diff to
+apply. The ledger line of the second try names that command; the line of a
+fault names `python3 scripts/gap_fill.py plan --device <phone>`, which shows the fault. The nights are counted from `results/raw`; a run whose
+capture was put aside counts as a failed night, a phone that was taken away does not.
+Whatever ended them, two gap runs of a cell in one week without a number are the last
+of that week: the cell waits until Monday. A cell that was tried and has no number goes
+behind all others, so it does not take the next free hours again.
+
+**The coming nights, for the page.** The jobs of the coming seven nights of every device
+that has a `release_by`, in the form of `schema/night-plan.v1.json`:
+
+```json
+{"jobs": [{"device": "s26", "date": "2026-12-26", "reason": "weekly", "list": "matrices/dashboard-native-v1-android-b1.cells",
+           "model": "Qwen 3 4B", "bits": 4, "rows": ["<a row as a .cells file has it>"], "minutes": 116, "gb": 5.2}]}
+```
+
+`date` is the day the night ends in. `reason` is `weekly`, `gap` or `retake`; only a
+weekly job names a `list`. A weekly list of several models gives one job a model.
+`minutes` are the rows' own launches and rests, without the anchor phase of the
+sitting; `gb` is the size of the model files. `scripts/gap_fill.py nights --no-phone --json FILE`
+makes the file from the records on this disk. No post makes it: a phone's next weekly run waits for the post of the
+one before, and the nights of all phones take minutes to plan. It is in no commit: a commit of results holds nothing
+but records and their summary. `gap_fill.py nights` writes nothing that is not of the form, and its self-test holds it to the schema's example,
+which a test of the page can read too. Reading no phone, it
+counts the room the evening step last read there (`logs/dashboard-job/gap-room.json`, eight days).
+
+**On and off.** Gap runs are made where the post builds a page: `page_repo` of the
+checkout's own switches (`scripts/switches.py`) names its folder, and the cells are
+read from `dist/cells.json` there. `"page_cells"` in `ops/local-paths.json` names another
+file. `"page_cells": "off"` switches them off: the next evening and the next firing do
+nothing for open cells and write no line. When the named file is not there or cannot be read,
+no gap run is made either, and the night's ledger has one line that says so.
+
+The ledger lines of gap runs begin with `gap: ` and the day of the page their cells are from
+(`page of 2026-12-24`): an old page is taken like a new one, and the line shows it. They follow the week's line, and the morning
+report (`scripts/night_report.py`) judges a phone's nights without them: it shows them, and
+calls a person for one only when it names a step for a person or says `CONFIG`: then the gap
+runs themselves are broken, and the open cells stay open until somebody looks.
+
+**Reading and setting it.**
+
+```bash
+python3 scripts/gap_fill.py plan        # per phone: tonight's cells with minutes, each later night, the last day
+python3 scripts/gap_fill.py plan --tsv FILE     # the same, one line a cell, for the page
+python3 scripts/gap_fill.py cells       # every open cell with its class, reason and row
+python3 scripts/gap_fill.py nights      # the coming nights as the page would read them now
+python3 scripts/gap_fill.py proposals
+```
+
+Minutes come from the job's own logs. One marked `estimate` is another phone's
+time scaled, or a default where no log has the row. Two keys of
+`ops/local-paths.json` belong to it: `page_cells` (above), and `gap_hold`, a tab-separated hold list
+(`set`, `kind`, `reason`, `who`, `date`) whose first column names cells by the
+first words of their name. With that key set and the file unreadable nothing runs.
+
+`scripts/gap_fill_selftest.py` pins all of this. Its longest cases run simulated weeks of
+each Android phone twice, without gap runs and with them, and fail when a run of the week
+comes later or not at all.

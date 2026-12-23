@@ -456,6 +456,59 @@ def cause_cases(nr):
     w.night(0, "r1", words="ok; a setting was not restored; next: by a person: ./bench phone-settings p1 --restore")
     c = w.calls(at(0))
     ok(starts(c, "person") and c["person:p1"].step == f"cd {w.root} && ./bench phone-settings p1 --restore", "a ledger line that asks for a person: its own words are the step")
+    # a gap run's line (scripts/gap_fill.py) comes after the week's: the report says the same of the phone's week as without it
+    end, cell = at(0, "02:00") + 3.5 * H, "gap: 1 cell (p1 llama.cpp m/x short-chat x.gguf -): "
+    asks = "ok; a setting was not restored; next: by a person: ./bench phone-settings p1 --restore"
+    wrong = []
+    for words in ("ok", "ok; skipped, side build not on the phone: dashboard-text-v1-android-r2.cells", asks):
+        got = {}
+        for line in (None, ("OK", "gap: nothing run: no cell left for a gap run; every cell of the phone has a number or a reason"), ("OK", cell + "ok"),
+                     ("TIMEOUT", cell + "stopped at 08:00"),
+                     ("OK", f"gap: nothing run: the checkout {nr.STAYED}, where the week may have more lists: no network; the next firing asks again"),
+                     ("CONFIG", "gap: stopped: RuntimeError: x; next: python3 scripts/gap_fill.py plan --device p1")):
+            for minutes in (1, 50):
+                w = Week(nr, files=2)
+                w.night(0, "r1", words=words)
+                if line:
+                    w.row("p1", end + minutes * H / 60, end + (minutes + 9) * H / 60, *line)
+                f = w.facts(at(0))
+                said = [x for x in f["findings"] if x.id == "gap:p1"]
+                broken = bool(line) and line[0] == "CONFIG"
+                if len(said) != broken or broken and said[0].step != f"cd {w.root} && python3 scripts/gap_fill.py plan --device p1":
+                    wrong.append((line, minutes, said))
+                got[line, minutes] = (sorted((x.id, x.what) for x in f["findings"] if x not in said), f["verdicts"], f["stopped"],
+                                      dict(f["counts"])["nights without a hand, this week"])
+        other = {k: v for k, v in got.items() if v != got[None, 1]}
+        ok(not other and bool(got[None, 1][0]) is (words != "ok"), f"a gap run's line after '{words[:60]}' changes nothing of it ({other})")
+    ok(not wrong, f"a fault of the gap runs themselves is a call with its next command, and no other line of theirs is one ({wrong})")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    w.row("p1", at(0, "20:45") - 24 * H, at(0, "20:46") - 24 * H, "CONFIG", "gap: no file sent this evening: OSError: x; next: python3 scripts/gap_fill.py plan "
+          "--device p1; the checkout stayed behind origin/main: no network")
+    w.row("p1", end + H / 60, end + H / 6, "OK", "gap: nothing run: no cell has its files on the phone")
+    c = w.calls(at(0))
+    ok(list(c) == ["gap:p1"] and c["gap:p1"].step.endswith("plan --device p1"), f"the evening's fault is a call too, though the night's line is OK ({c})")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    w.row("p1", end + H / 60, end + H / 6, "OK", cell + asks)
+    w.row("p1", end + H / 5, end + H / 4, "OK", "gap: nothing run: no cell left for a gap run")
+    ok(starts(w.calls(at(0)), "person"), "a setting that a gap run did not put back: a person, also when a later line of the gap runs says nothing of it")
+    w.night(1, "r2")
+    ok(not w.calls(at(1)), "and the next line of the week, which says nothing of it, ends that")
+
+    w = Week(nr, files=2)
+    row, name = {}, w.night(0, "r1", posted=False)
+    import dashboard_post
+    with tempfile.TemporaryDirectory() as top, contextlib.redirect_stdout(io.StringIO()):
+        os.makedirs(os.path.join(top, "ops"))
+        with open(os.path.join(top, "ops", "local-paths.json"), "w") as fh:
+            json.dump({"page_host": "h", "page_clone": "~/x/clone"}, fh)
+        dashboard_post.leave_page(top, row)
+    w.post(at(0, "05:45"), [name], **row)
+    c = w.calls(at(0))
+    ok(list(c) == ["page"] and "page_host_dir in ops/local-paths.json is missing" in c["page"].what and c["page"].step.endswith("ops/local-paths.json"),
+       f"half of the page host's keys: a call with the key that is missing ({c})")
+
     w = Week(nr, files=2)
     w.night(0, verdict="CONFIG", words="no such cells file")
     ok(starts(w.calls(at(0)), "config"), "a sitting that could not run as set does not heal by itself: a person at once")

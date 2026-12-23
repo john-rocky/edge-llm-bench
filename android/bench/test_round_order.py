@@ -129,6 +129,15 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(campaign.wakefulness_lines(power), "  mWakefulness=Dozing\n")
         self.assertEqual(campaign.wakefulness_lines("no such line\n"), "")
 
+    def test_a_launch_the_battery_stop_held_back_does_not_hide_the_large_one_before_it(self):
+        large, last = row("B", "cooldown=300 runs=1"), row("c", "runs=1")
+        with patch.object(campaign, "battery_room", side_effect=lambda c, _out: c["model_id"] != "o/x"), \
+             patch.object(campaign, "battery_rise") as rise:
+            self.campaign(large, row("x", "runs=1"), last)
+        self.assertEqual([(name, said) for name, _, said in self.rests],
+                         [("B", {"seconds": 300, "from": "own"}), ("c", {"seconds": 300, "from": "neighbour"})])
+        self.assertEqual(rise.call_count, 2)    # after the launches that were made
+
     def test_the_dry_run_prints_the_rests(self):
         rows = [ANCHOR, row("a"), row("B", "cooldown=300")]
         plan = [json.loads(line) for line in self.campaign(*rows, dry=True)[1].splitlines()]

@@ -205,6 +205,11 @@ _fails = []
 _warm = []      # the Python every run of the step is a fork of
 
 
+STUB_NIGHTS = """import os
+open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "asked.txt"), "w").write("asked")
+"""
+
+
 def ok(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
     if not cond:
@@ -936,6 +941,14 @@ def ff_cases(tmp, tools):
        and f"{fifteen[0]}/notes.txt" in files and f"{fifteen[0]}/REVIEW.md" not in files and not os.path.exists(os.path.join(b, fifteen[0], "REVIEW.md")),
        f"again: it is posted again all the same, and the note is in no commit ({rc}, {len(rows)} lines)")
 
+    print("--- a post plans no nights: the phone's next run waits for it")
+    b, r, w, raw = repo("night-plan")
+    write(os.path.join(b, "scripts", "gap_fill.py"), STUB_NIGHTS)
+    commit_paths(b, "a maker of the night plan", "scripts/gap_fill.py")
+    rc, out = post_in(b, sitting(raw, 12), sw_off)
+    ok(rc == 0 and dp.results_commit(b, at(b)) and not os.path.exists(os.path.join(b, "asked.txt")),
+       f"a post that commits a sitting does not start scripts/gap_fill.py (exit {rc}, {last_row(b)['note'][:120]})")
+
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
         overlap = case == "overlap"
@@ -1483,6 +1496,17 @@ def page_lock_cases(tmp, tools):
     head = at(b)
     rc, out = post_in(b, sitting(raw, 8), sw, "--page-again")
     ok(rc == 2 and at(b) == head and "run python3 scripts/page_job.py --again" in out, f"--page-again points to the page job, nothing is done (exit {rc})")
+    said = {}
+    for key in ("page_cells", "page_host", "page_host_dir", "page_clone", "page_host_quiet"):
+        write(keys, json.dumps({key: "off"}))
+        said[key] = dp.page_host(b)
+    ok(said.pop("page_cells") == (None, None) and all(host is None and "is missing" in why for host, why in said.values()),
+       f"one key of the page host is enough to leave the page to it, a key of another script says nothing of the page ({said})")
+    write(keys, json.dumps({"page_cells": "off"}))
+    rc, out = post_in(b, sitting(raw, 4), sw)
+    row = last_row(b)
+    ok(rc == 0 and row["page_commit"] and row["page_commit"] == at(page) == remote_main(pr) != page_base and os.path.exists(marker),
+       f"with the switch of the gap runs alone in the file the post builds, commits and publishes the page (exit {rc}; {row['page']})")
 
     print("--- (xvi) a job whose post waits is no running sitting: origin/main moved, two posts at once")
     sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")

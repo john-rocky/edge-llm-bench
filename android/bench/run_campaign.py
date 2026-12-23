@@ -11,7 +11,8 @@ Order and discipline (fairness rules as code):
     Every second round runs backwards (round_order), so that no arm always follows the same other arm; a
     first=1 row stays at the head of every round.
   - >=COOLDOWN s between runs; the thermal gate waits for status 0 (nominal)
-    up to THERMAL_WAIT s and records the state either way.
+    up to THERMAL_WAIT s and records the state either way. BENCH_BATTERY_STOP_C
+    (off by default) also holds a payload launch until the battery is cool enough.
     A payload launch waits its own row's cooldown= or that of the row that ran just before it, whichever is
     longer (rest_before): a small model after a large one starts as rested as the large one.
   - a llama.cpp row with backend=npu|gpu engine-build=<tag> runs that side build
@@ -83,7 +84,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from device_probe import NO_ADB, battery_wait, thermal_status, adb  # noqa: E402
+from device_probe import NO_ADB, battery_wait, thermal_status, adb, battery  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
 import phone_settings  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command,  # noqa: E402
@@ -107,6 +108,11 @@ GATE_RETRY = os.environ.get("GATE_RETRY", "1") == "1"
 # the time the gate's block re-runs of the payload must end by (epoch seconds; unset = none): the dashboard
 # job's release_by less what it does after this runner exits (scripts/dashboard_job.py GATE_RESERVE_S)
 GATE_DEADLINE = float(os.environ.get("BENCH_GATE_DEADLINE") or "inf")
+# the battery stop, off when unset: a payload launch starts only while the battery is BENCH_BATTERY_RISE_C (what one launch
+# of these rows is known to add; a greater rise seen here takes its place) under BENCH_BATTERY_STOP_C
+BATTERY_STOP_C = float(os.environ.get("BENCH_BATTERY_STOP_C") or "inf")
+BATTERY_WAIT = int(os.environ.get("BENCH_BATTERY_WAIT", "1800"))
+BATTERY = {"rise": float(os.environ.get("BENCH_BATTERY_RISE_C") or "0"), "start": None}
 LAUNCH_WALL = {}   # cell id -> seconds of each of its one-run launches this session (run_cell_once)
 NO_FILE = {}       # id(row) -> the row, for those of this run that lack a model file on this host (no_file)
 GUARD = None       # beside_guard.Guard of this run: the beside= rows that a sick release takes out of it (main)
@@ -237,11 +243,14 @@ def cool_enough(cell, out_dir, made):
 
 def run_payload_once(cell, out_dir, made):
     """One run of a payload row, `made` of its runs being there: after its look at the battery and the thermal wait -> the
-    launch's exit code (TOO_WARM: none was made)."""
+    launch's exit code (TOO_WARM: none was made, and the row is out; 1 also for a launch the battery stop held back)."""
     if not cool_enough(cell, out_dir, made):
         return TOO_WARM
     wait_nominal(out_dir)
+    if not battery_room(cell, out_dir):
+        return 1
     rc = run_cell_once(cell, out_dir, 1)
+    battery_rise()
     if rc == TOO_WARM:
         drop_row(cell, out_dir, f"battery-over-{cell['opts']['battery-max']}C-between-the-two-launches-of-a-run", made)
     return rc
@@ -251,6 +260,37 @@ def drop_row(cell, out_dir, why, made):
     """`cell` runs no more in this session: SKIPPED.txt says why, and how many of its runs were `made`."""
     cell["left_out"] = why + (f"-with-{made}-of-{cell['opts'].get('runs', '3')}-runs-made" if made else "")
     note(out_dir, "SKIPPED.txt", f"CELL_SKIP {cell_id(cell)} reason={cell['left_out']}")
+
+
+def battery_room(cell, out_dir):
+    """Whether a launch of `cell` may start under the battery stop: waits for the battery to cool, up to BATTERY_WAIT s and
+    never past GATE_DEADLINE. A launch that does not get there, or whose battery cannot be read, is not made; SKIPPED.txt
+    says so."""
+    if BATTERY_STOP_C == float("inf"):
+        return True
+    limit, end = BATTERY_STOP_C - BATTERY["rise"], min(time.time() + BATTERY_WAIT, GATE_DEADLINE)
+    while True:
+        temp = battery(SERIAL)["temperatureC"]
+        if temp is not None and temp <= limit:
+            BATTERY["start"] = temp
+            return True
+        if time.time() >= end:
+            break
+        print(f"battery stop: {temp} C, a launch starts at {limit:.1f} C or below — waiting…")
+        time.sleep(min(30, max(0, end - time.time())))
+    note(out_dir, "SKIPPED.txt", f"LAUNCH_SKIP {cell_id(cell)} battery at {temp} C, above {limit:.1f} C (the stop at "
+         f"{BATTERY_STOP_C:.1f} C less the {BATTERY['rise']:.1f} C one launch adds)")
+    return False
+
+
+def battery_rise():
+    """After a launch under the battery stop: what it added, when that is more than was expected."""
+    if BATTERY_STOP_C == float("inf"):
+        return
+    temp = battery(SERIAL)["temperatureC"]
+    if temp is not None and temp - BATTERY["start"] > BATTERY["rise"]:
+        BATTERY["rise"] = temp - BATTERY["start"]
+        print(f"battery stop: the launch added {BATTERY['rise']:.1f} C (to {temp} C): the next ones need that much room")
 
 
 def launch_records(out_dir, launch):
@@ -1034,7 +1074,8 @@ def main():
             os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
             rc = run_payload_once(cell, out_dir, rnd - 1)
             made += rc != TOO_WARM
-            # a launch that failed may have stopped before the engine ran: then the heat of the one before it still counts
+            # a launch that failed may have stopped before the engine ran, and one the battery stop held back never did: then the
+            # heat of the one before it still counts
             before = max(before, own_rest(cell)) if rc else own_rest(cell)
             if rnd == int(cell["opts"].get("runs", "3")) and not left_out(cell):
                 gate_ahead(cell, out_dir, rnd)
@@ -1047,7 +1088,9 @@ def main():
     for cell in payload:  # a payload cell is complete only after its last round
         if left_out(cell):
             continue
-        apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")), deadline=GATE_DEADLINE)
+        # no block re-run under the battery stop: nothing would hold its launches apart
+        apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")),
+                   deadline=GATE_DEADLINE if BATTERY_STOP_C == float("inf") else 0.0)
     for line in GUARD.whole():
         note(out_dir, "BESIDE.txt", line)
     print(f"\ncampaign dir: {os.path.dirname(out_dir)}")

@@ -161,6 +161,9 @@ PAGE_INDEPENDENT = "tools/check_independent.py"
 # own clone of the page repo here; optional "page_host_min_gap_minutes" between two builds (PAGE_HOST_GAP_MIN without it),
 # "page_host_limit_minutes" for one build (PAGE_HOST_LIMIT_MIN without it), "page_host_quiet", a file there that keeps a build
 # from starting, and "mac_timing_lock", the file that holds a line while a timing run uses this computer
+# with one of these the page is built there and by no post. By name: another key may begin with page_ and say nothing of it
+# (page_cells, scripts/gap_fill.py)
+PAGE_HOST_KEYS = "page_host", "page_host_dir", "page_clone", "page_host_quiet"
 PAGE_HOST_GAP_MIN = 170         # no day has more than 8 builds
 PAGE_HOST_LIMIT_MIN = 15
 LOCAL_PATHS_REL = "ops/local-paths.json"
@@ -1194,7 +1197,7 @@ def page_checks(repo):
 
 
 def page_host(top):
-    """The page host of this checkout, from its LOCAL_PATHS_REL -> (its settings, None); (None, None) without its keys: a post
+    """The page host of this checkout, from its LOCAL_PATHS_REL -> (its settings, None); (None, None) without PAGE_HOST_KEYS: a post
     builds the page here; (None, why) when the file or the keys cannot be used: no page is built, here or there."""
     path = os.path.join(top, LOCAL_PATHS_REL)
     if not os.path.lexists(path):
@@ -1206,7 +1209,7 @@ def page_host(top):
         return None, f"{LOCAL_PATHS_REL} is unreadable ({type(e).__name__}), so whether it names a page host is unknown"
     if not isinstance(doc, dict):
         return None, f"{LOCAL_PATHS_REL} is not an object"
-    if not any(k.startswith("page_") for k in doc):
+    if not any(k in doc for k in PAGE_HOST_KEYS):
         return None, None
     folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
     host = {}

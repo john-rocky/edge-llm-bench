@@ -198,6 +198,10 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_host_quiet` | optional: a file on the host; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
 
+  One of `page_host`, `page_host_dir`, `page_clone` and `page_host_quiet` is enough to say that the page is built there. A
+  key that is missing or cannot be used then stops the page, and the morning report calls with its name. No other key counts,
+  also not one that begins with `page_` (`page_cells` belongs to `scripts/gap_fill.py`).
+
   - **When it builds.** For the newest commit of the bench's `origin/main`, when a path the page reads (`READS` in the
     script) changed since the bench commit the published page names, or when the page repo changed outside `dist/` since
     the published build. One build covers every sitting since the last one. Two builds lie `page_host_min_gap_minutes`

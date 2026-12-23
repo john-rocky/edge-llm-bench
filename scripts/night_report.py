@@ -575,6 +575,12 @@ def no_sitting(r):
     return r["verdict"] in ("EVENING", "NOTHING") or r["words"].startswith("evening step")
 
 
+def of_gap(r):
+    """Whether a ledger line is of a gap run (scripts/gap_fill.py): what a firing did with the hours its week left free, or why it
+    did nothing. It follows the week's line and says nothing of the week, so the phone's nights are judged without it."""
+    return r["words"].startswith("gap: ")
+
+
 def asked_for(r, seen):
     """Whether a phone's own firing left the line: it asked for the phone, found it taken or gone and chose nothing."""
     return any(c.only == r["device"] and abs(c.at - r["started"]) <= datetime.timedelta(minutes=LATE_START_MIN) for c in seen)
@@ -1818,6 +1824,11 @@ def page_finding(posts, built, main_at, off=False):
     older than the records on main (not while it is switched `off`: no post renews it then)."""
     said = next((p for p in reversed(posts) if p.get("page") or "page held" in (p.get("note") or "")), None)
     if said and (built is None or built < said["at"].timestamp()):
+        m = re.search(r"which cannot start: (.*)$", said.get("page") or "")
+        if m:       # some of the page host's keys are there and cannot be used: no page is built, here or there
+            return Finding("page", True, f"no page is built since the post of {said['at']:%m-%d %H:%M}: {job.one_line(m.group(1), 160)}",
+                           look("ops/local-paths.json"), cause_of(m.group(1)),
+                           f"once that is corrected: {here('python3 scripts/page_job.py --again')}")
         m = re.search(r"FAIL (.*)$", said.get("page") or "") or re.search(r"page held: ([^;]*)", said.get("note") or "") \
             or re.search(r"not published \(([^)]*)\)", (said.get("publish") or "") + (said.get("note") or ""))
         if m:
@@ -2095,10 +2106,11 @@ def build(schedule, now, probes, before=None, earlier=None):
     seen, sessions = choices(since, now), load_sessions(since)
     unlisted, rows = [r for r in rows if r["verdict"] == job.NO_LIST], [r for r in rows if r["verdict"] != job.NO_LIST]     # no sittings
     posts = [p for p in posted if p.get("dirs") != "page job"]      # the page's own job writes into the same ledger
-    old = [r for r in rows if STAYED in r["words"]]
+    old = [r for r in rows if STAYED in r["words"] and not of_gap(r)]      # the week's line of that firing says why
     refused = [r for r in rows if NO_START in r["words"]]
     lines = rows
     rows = [r for r in lines if not no_sitting(r)]
+    weekly = [r for r in rows if not of_gap(r)]
     evening = [r for r in lines if no_sitting(r) and r["verdict"] != "NOTHING"]
     devices, findings, stopped, verdicts = schedule["devices"], [], [], []
     known = known_now()
@@ -2156,7 +2168,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     said = [(r["ended"], f"{r['device']}, the firing of {r['started']:%m-%d %H:%M}: {begin(r['words'], 300)}") for r in refused]
     said += [(p["at"], f"since the post of {p['at']:%m-%d %H:%M}: the {part.strip()}") for p in posts
              for part in (p.get("note") or "").split("; the ")[1:] if NO_START in part]
-    said = [x for x in said if x[0] >= cut and not any(r["verdict"] == "OK" and r["started"] > x[0] for r in rows)]     # measured since: repaired
+    said = [x for x in said if x[0] >= cut and not any(r["verdict"] == "OK" and r["started"] > x[0] for r in weekly)]     # measured since: repaired
     if said:
         findings.append(Finding("start", True, max(said)[1],
                                 here("./bench dashboard-job auto --dry-run"), NO_START,
@@ -2264,7 +2276,7 @@ def build(schedule, now, probes, before=None, earlier=None):
             p["short"] = p["free_gb"] + (p.get("copies_gb") or 0) < floor
 
     # 4. what stopped: each device's nights, then what is held back
-    attempts = sorted(rows + [r for r in refused if r not in rows], key=lambda r: r["started"])
+    attempts = sorted(weekly + [r for r in refused if r not in weekly], key=lambda r: r["started"])
     lost = {k: lost_nights(schedule, k, now - datetime.timedelta(days=7), seen, attempts, took(k), week) for k in plan}
     for k in plan:
         # what became known since the last report: a sitting that began before it may have ended after it
@@ -2277,7 +2289,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                                     *plists(probes, job.firing_label(k), CROWDED, f"\"only\": \"{k}\" slots in ops/dashboard-v1/schedule.json come first; ")))
         ago = lost[k][-SAME_CAUSE:]
         if len(ago) == SAME_CAUSE and all(c == HELD for _, c, _ in ago) and ago[-1][0] >= cut and not any(
-                r["device"] == k and r["verdict"] == "OK" and r["started"] > ago[0][0] for r in rows):
+                r["device"] == k and r["verdict"] == "OK" and r["started"] > ago[0][0] for r in weekly):
             findings.append(Finding(f"held:{k}", True, f"{k} was held by other work at its firings {SAME_CAUSE} nights in a row ({ago[-1][2]})",
                                     look(devices[k].get("hold") or "logs/dashboard-job/ledger.tsv"), HELD, f"it names the holder: agree on a night for {k}"))
     nights = {text for k in plan for _, _, text in lost[k]}       # a night's own line says it
@@ -2291,23 +2303,32 @@ def build(schedule, now, probes, before=None, earlier=None):
                                         "until a person has looked", look(f"results/raw/{tried[0]}/SESSION.json"), tried[0],
                                         f"to measure it again: {here(f'./bench dashboard-job {k}')}"))
         mine = [r for r in rows if r["device"] == k]
-        last = mine[-1] if mine else None
-        if last is None:
+        if not mine:
             continue
+        last = next((r for r in reversed(mine) if not of_gap(r)), dict(mine[0], verdict="", words=""))
         m = SKIPPED.search(last["words"])
         if m and last["started"] >= monday and k in plan:
             files = sorted(f.strip() for f in m.group(1).split(","))
             blocked[k] = {f for f in plan[k]["left"] if os.path.basename(f) in files}
             findings.append(Finding(f"build:{k}", True, f"{k}: a side build is not on the phone, so {', '.join(files)} is skipped every night",
                                     look("android/README.md"), ",".join(files), f"its part 'Side builds' has the lines that put the build on {k}"))
-        m = BY_PERSON.search(last["words"])
+        # a gap run can leave something for a person too, and the next one's line does not take that back
+        since_last = [r for r in reversed(mine) if of_gap(r) and r["started"] >= last["started"]]
+        said, m = next(((r, m) for r in [last, *since_last] if (m := BY_PERSON.search(r["words"]))), (None, None))
         if m:
-            step, after = typed(m.group(1).strip(), f"logs/dashboard-job/{last['started']:%F}-{k}.log")
-            findings.append(Finding(f"person:{k}", True, f"{k}: {begin(last['words'], 200)}", step, cause_of(last["words"]), after))
+            step, after = typed(m.group(1).strip(), f"logs/dashboard-job/{said['started']:%F}-{k}.log")
+            findings.append(Finding(f"person:{k}", True, f"{k}: {begin(said['words'], 200)}", step, cause_of(said["words"]), after))
         if last["verdict"] == "CONFIG" and "holds a sitting already" not in last["words"]:     # tomorrow's has a name of its own
             findings.append(Finding(f"config:{k}", True, f"{k}: the job could not run as set: {begin(last['words'], 200)}",
                                     look(f"logs/dashboard-job/{last['started']:%F}-{k}.log"), cause_of(last["words"]),
                                     "correct what it names in ops/dashboard-v1/schedule.json or in the call"))
+        # a fault of the gap runs themselves: no other line says it, and a later one of theirs does not take it back
+        fault = next((r for r in reversed(mine) if of_gap(r) and r["verdict"] == "CONFIG" and r["ended"] >= cut), None)
+        if fault:
+            m = re.search(r"; next: ([^;]+)", fault["words"])
+            step, after = typed(m and m.group(1).strip(), f"logs/dashboard-job/{fault['started']:%F}-{k}.log")
+            findings.append(Finding(f"gap:{k}", True, f"{k}: the runs for the page's open cells do not work: {job.one_line(fault['words'], 200)}",
+                                    step, cause_of(fault["words"]), after))
         for r in mine:
             if r["ended"] >= cut:
                 for words, step in signs_in(r):
@@ -2560,7 +2581,7 @@ def build(schedule, now, probes, before=None, earlier=None):
         nxt += [f"{day(t)} {t:%H:%M}: the firing {k or 'shared'}"] if t else []
     seven = [p for p in posts if p["at"] > now - datetime.timedelta(days=7)]
     both = {k: lost_nights(schedule, k, last_week, seen, attempts, took(k), week) for k in plan}
-    hands = hand_nights(schedule, last_week, now, seen, rows, posts, sessions, both, probes.on_main(sessions), {k: plan[k]["left"] for k in plan},
+    hands = hand_nights(schedule, last_week, now, seen, weekly, posts, sessions, both, probes.on_main(sessions), {k: plan[k]["left"] for k in plan},
                         {k for k in plan if probes.running(k)}, week)
     empty = empty_cells(schedule, probes.page_cells(page))
     for k, got in hands.items():
