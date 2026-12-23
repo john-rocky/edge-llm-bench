@@ -89,7 +89,7 @@ TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
 SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
 STANDING_DAYS = 3       # so many mornings after its first one a finding that a person was called for counts as taken up by nobody
-STANDS = ("behind:the phones", "date", "hand", "held", "phone", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
+STANDS = ("date", "hand", "held", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 DIED = re.compile(r"\((exit|signal) -?\d+\): ([^;]*)")      # the line `./bench` writes for a job that ended without one of its own
@@ -117,6 +117,7 @@ LATE_START_MIN = 10     # a firing that starts later than this after its time wa
 LOOKBACK_DAYS = 14      # how old a session that never reached main may be and still be named
 POST_WAIT_H = 1.5       # a sitting's post is over by then,
 POST_LONGEST_H = 6      # and while the firing that measured it still lives (posts wait for each other), by then
+PUSH_OFF_H = 6          # what a push that is switched off on purpose may hold back before a person is called
 PAGE_LAG_H = 24         # the page may be this much older than the newest weekly records on main
 PAGE_JOB_H = 4          # the page's own job runs every ten minutes: silent or stuck for longer is a person's
 HOLD_PAST_H = 2         # the job's own hold this long after the device's release_by
@@ -1379,6 +1380,20 @@ def not_sent(top, waiting, measured):
                    + (f"; waiting: {', '.join(x['what'] for x in mine)}" if mine else ""), step, wrong, "; ".join(dict.fromkeys(after)))
 
 
+def left_off(top, waiting, now):
+    """The finding for a push that is switched off on purpose, or None: a pause is short, and what has waited in the checkout for more
+    than PUSH_OFF_H would stay there with nobody to notice. `waiting`: what of it is not on main."""
+    mine = sorted((x for x in waiting if x["why"].startswith(NOT_SENT)), key=lambda x: x["since"])
+    if not mine or not switch_state(top)[2] or now - mine[0]["since"] <= datetime.timedelta(hours=PUSH_OFF_H):
+        return None
+    path = os.path.join("ops", "autopilot", "switch.local.json")
+    off = read_json(os.path.join(top, path), {}).get("push_bench") is False
+    step = here(f"perl -pi -e 's/(\"push_bench\": *)false/${{1}}true/' {path}", top) if off else look(path, top)
+    return Finding(f"switch:{os.path.basename(top)}:off", True, f"measured, not sent out: the push of the checkout {os.path.basename(top)} is switched off, and "
+                   f"{len(mine)} captured session{'s wait' if len(mine) > 1 else ' waits'} there since {mine[0]['since']:%m-%d %H:%M}: "
+                   + ", ".join(x["what"] for x in mine), step, "push off", "; ".join(dict.fromkeys(x["step"] for x in mine)))
+
+
 def prepare_step(folder):
     """(the command, what follows) that prepares the request for a newer release. version-trigger reads the newest versions from
     a file, and refuses to write a request into the checkout it reads."""
@@ -1712,7 +1727,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     """The facts of the sheet, from the last whole report (`before`; at least a day, at most a week) to now -> {"first": the
     numbers that are watched, "head": the night in one line, "should", "ran", "pages", "stopped", "next": [lines],
     "verdicts": [(key, verdict, words)], "findings": [Finding], "counts": [(name, words)], "left_out": {"week", "mark", "lists"}: what
-    never had room in this week}. `earlier`: the "left_out" of the week before."""
+    never had room in this week, "silent": the ids standing() leaves out}. `earlier`: the "left_out" of the week before."""
     schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
@@ -1954,9 +1969,11 @@ def build(schedule, now, probes, before=None, earlier=None):
     failed = [(t, k, c) for k in plan for t, c, text in lost[k] if c not in (HELD, CROWDED, NO_FIRING, TOO_LATE, NO_START)]
     failed += [(r["started"], r["device"], cause_of(r["words"])) for r in rows if (devices.get(r["device"]) or {}).get("platform") == "ddp"
                and r["verdict"] not in ("OK", "CONFIG") and r["started"] > now - datetime.timedelta(days=7)]
+    whose = {}      # finding -> the devices it is about
     for cause, n in collections.Counter(c for _, _, c in failed).items():
         hit = sorted(x for x in failed if x[2] == cause)
         if n >= SAME_CAUSE and hit[-1][0] >= cut:
+            whose[f"repeat:{cause}"] = {k for _, k, _ in hit}
             findings.append(Finding(f"repeat:{cause}", True, f"\"{cause}\" ended {n} sittings in 7 days ("
                                     + ", ".join(f"{k} {t:%m-%d}" for t, k, _ in hit) + "): the retries do not cure it",
                                     look(f"logs/dashboard-job/{hit[-1][0]:%F}-{hit[-1][1]}.log"), cause))
@@ -1979,8 +1996,9 @@ def build(schedule, now, probes, before=None, earlier=None):
                          then="in the daytime" + {WENT: ", once the phone is back", FULL: ", once there is room on the phone"}.get(cause, "")
                          + "; it measures the part whole and posts it: the job counts the part as measured this week, so no firing does")
     late = [x for x in waiting or [] if x["since"] >= cut and x.get("kind") != "row"]
-    f = not_sent(ROOT, waiting or [], bool(rows))
+    f = not_sent(ROOT, waiting or [], bool(rows)) or left_off(ROOT, waiting or [], now)
     findings += [f] if f else []
+    unsent = [dict(x, person=False, next="a person: the push of this checkout first") for x in waiting or [] if f and x["why"].startswith(NOT_SENT)]
     waiting = [x for x in waiting if not f or not x["why"].startswith(NOT_SENT)] if waiting is not None else None
     for top in checkouts()[1:]:
         name, theirs = os.path.basename(top), ledger_rows(since, now, top)
@@ -1988,7 +2006,7 @@ def build(schedule, now, probes, before=None, earlier=None):
         got, hand = held_now(schedule, now, there, theirs, post_rows(since, now, top), probes, top=top)
         stopped += [f"{n}: a sitting by hand in {name}, not on main" for n in hand if there[n]["at"] >= cut]
         late += [x for x in got or [] if x["since"] >= cut]
-        f = not_sent(top, got or [], bool(theirs))
+        f = not_sent(top, got or [], bool(theirs)) or left_off(top, got or [], now)
         findings += [f] if f else []
         waiting = (waiting or []) + [dict(x, why=f"{x['why']}, in {name}") for x in got or []
                                      if not f or not x["why"].startswith(NOT_SENT)] if waiting is not None else None
@@ -2125,7 +2143,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     stopped += [f"{c}: records and no SESSION.json, a sitting that runs now or was cut off; not counted" for c in sorted(young)]
 
     # the night part by part: only what was measured to its end is made
-    parts, good = parts_of(now, cut, rows, sessions, posts, plan, planned, lost, probes.on_main(sessions), asked, waiting or [], young)
+    parts, good = parts_of(now, cut, rows, sessions, posts, plan, planned, lost, probes.on_main(sessions), asked, (waiting or []) + unsent, young)
     for k in plan:
         got_runs[k] |= good[k]
     made = {(k, f) for k, f in of if f in got_runs[k]}
@@ -2172,7 +2190,15 @@ def build(schedule, now, probes, before=None, earlier=None):
     if late:
         head += f"; measured and not on main: {len(late)} session{'' if len(late) == 1 else 's'}"
     first = f"Nights without a hand, this week: {counts[0][1]}; last week: {counts[1][1]}. Empty cells of the page: {empty}."
-    return {"left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
+    # what `standing` leaves out: the nights a week has lost (their cause is a finding of its own), and a phone somebody took with a word: a hold
+    # with a name, not the job's own, or a line in phones_lent
+    lent = set(job.local_path("phones_lent").replace(",", " ").split())
+    held = {k: str(((asked.get(k) or {}).get("hold") or {}).get("script") or "") for k in plan}
+    silent = [f.id for f in findings if f.id.startswith("behind:") and f.id.split(":")[1] in {"the phones", *plan}]
+    silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
+    away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
+    silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
+    return {"silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
             "findings": findings, "counts": counts}
 
 
@@ -2340,18 +2366,18 @@ def things(f):
     return [f"{f.id} {n}" for n in f.names or ()] or [re.sub(r":\d{4}-\d\d-\d\d$", "", f.id)]
 
 
-def standing(findings, notes, now, told=True):
+def standing(findings, notes, now, told=True, silent=()):
     """(whether something a person was called for is taken up by nobody, the new notes). `notes`: {thing: {"since", "seen", "said"}}, days.
     A thing keeps its first day when it was called for again, when a number in its words changed and when it is listed under another
     cause; one that comes new beside it has its own day. After more than RETURN_DAYS away it starts anew (a computer's turn of
     the week: QUIET_DAYS). It is said STANDING_DAYS after its first day and every QUIET_DAYS after that, by each report of that day; not
-    on a day when the call itself reached nobody (`told`)."""
+    on a day when the call itself reached nobody (`told`). `silent`: ids that are none of these today, and whose days do not count."""
     today, new, out = now.date(), {}, False
 
     def since(text):
         return (today - datetime.date.fromisoformat(text)).days
     for f in findings:
-        if not f.person or f"{f.id}:".startswith(tuple(f"{x}:" for x in STANDS)):
+        if not f.person or f.id in silent or f"{f.id}:".startswith(tuple(f"{x}:" for x in STANDS)):
             continue
         for k in things(f):
             old = notes.get(k)
@@ -2513,7 +2539,7 @@ def main(argv=None):
                 with open(os.path.join(MORNING, "FAILED"), "a", encoding="utf-8") as fh:
                     fh.write(f"{now:%F %H:%M}\tnobody was told of {len(calls)} finding{'s' if len(calls) > 1 else ''}: {words}\n")
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
-        stands, notes = standing(facts["findings"], day_notes(), now, sent is not False)
+        stands, notes = standing(facts["findings"], day_notes(), now, sent is not False, facts["silent"])
         write_whole(os.path.join(MORNING, "since.json"), json.dumps(notes, indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
                                                                    "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,

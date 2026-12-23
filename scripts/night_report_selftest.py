@@ -606,8 +606,22 @@ def switch_cases(nr):
     f = w.facts(at(1))
     ok(not [x for x in f["findings"] if x.person] and "measured and not on main: 1 session" in f["head"] and any("its owner left the push off" in x for x in f["stopped"])
        and "Phone 1 1 of 2" in f["first"], "its owner left the push off in the file: said in the night's own line, nobody is called")
+    w.write(own, '{\n  "push_bench": false,\n  "push_page": false\n}\n')
+    late = at(1, "14:00")
+    x = w.calls(late)[f"switch:{name}:off"]
+    ok("the push of the checkout" in x.what and "is switched off, and 1 captured session waits there since" in x.what and n in x.what and f"dashboard_post.py results/raw/{n}" in x.then,
+       "what was measured waits for more than six hours: a person")
+    said = lambda: [s for s in w.facts(late)["parts"] if s.startswith("p1 r2: ")]       # noqa: E731
+    ok(len(said()) == 1 and said()[0].endswith("not on main yet; next: a person: the push of this checkout first"), "and its own line does not say that a post is at work")
+    ok(not nr.to_call([x], nr.to_call([x], {}, late)[1], at(2))[0], "told once")
+    ok(subprocess.run(["/bin/sh", "-c", x.step]).returncode == 0 and json.load(open(os.path.join(w.root, own))) == {"push_bench": True, "push_page": False}
+       and f"switch:{name}:off" not in w.calls(late), "that command, run as printed, switches the push on and nothing else")
+    ok(sorted(os.listdir(os.path.join(w.root, "ops", "autopilot"))) == ["switch.json", "switch.local.json"], "and leaves no other file")
+    w.write(own, '{"push_page": true}')
+    ok(w.calls(late)[f"switch:{name}:off"].step == f"no command: look at {w.root}/{own}", "off by the committed file alone: the file to look at")
     w.write("ops/local-paths.json", json.dumps({"switch_place": "bash place.sh"}))
     os.remove(os.path.join(w.root, own))
+    ok(any(s.startswith("p1 r2: ") and s.endswith("next: a person: the push of this checkout first") for s in w.facts(at(1))["parts"]), "nor when the file is missing")
     ok(w.calls(at(1))[f"switch:{name}"].step == "bash place.sh", "a computer with a command of its own for it: that one is named")
     w.write("ops/local-paths.json", "{}")
     w.write(own, '{"push_bench": true, "pusch": true}')
@@ -816,8 +830,8 @@ def standing_cases(nr):
     ok(days([held(1)], [held(1)], [held(2)], [held(2)], [held(2)]) == [], "the old one gone and a new one there: a new day")
     ok(days([held(1)], [held(1)], [held(1, why="not pushed: push failed")], [held(1, why="not pushed: push failed")]) == [3], "the same session under another cause: its day stays")
     ok(days(same, [], same, same) == [3] and days(same, [], [], [], same, same) == [], "away for one morning: the same; for three: a new one")
-    ok(all(days(*[[finding("x", i)]] * 12) == [] for i in ("release:a/b", "pin:a", "plan", "date:x", "held:p1", "phone:p1", "behind:the phones:2026-03-02", "word:a-1", "hand:a-1", "request:a-1")),
-       "a release, a pin, a week without room, a phone lent out or away, lost nights: never")
+    ok(all(days(*[[finding("x", i)]] * 12) == [] for i in ("release:a/b", "pin:a", "plan", "date:x", "held:p1", "word:a-1", "hand:a-1", "request:a-1")),
+       "a release, a pin, a week without room, a phone other work holds: never")
     ok(days(*[[finding("x", person=False)]] * 12) == [], "a line of the sheet: never")
     turn = lambda monday: [finding("x", f"behind:c1:{monday}")]       # noqa: E731
     ok(days(turn("2026-03-02"), turn("2026-03-02"), *[[]] * 5, turn("2026-03-09")) == [7], "a computer not measured in two weeks running: from its first day, across the week")
@@ -826,6 +840,33 @@ def standing_cases(nr):
     for d in (0, 1, 2, 3, 3):
         said, notes = nr.standing(same, notes, at(d))
     ok(said and not nr.standing(same, notes, at(4))[0], "a second report of the same day says the same, the next day not")
+
+    # a phone that is away: with a hold of somebody, with the job's own one, with none, and lent out by a line
+    def away(hold=None, lent=None, till=9, own=False):
+        w, notes, out = Week(nr, files=9, own=own), {}, []
+        w.write("ops/local-paths.json", json.dumps(dict({"morning_call": "cat > /dev/null"}, **({"phones_lent": lent} if lent else {}))))
+        for d in range(6):
+            w.choice(at(d, "02:00"), None, p1=("not-ready", "not visible to adb"))
+            w.given = {"phones": {"p1": {"state": None, "hold": dict(hold, started=stamp(at(d, "02:00"))) if hold and d < till else None}}}      # begun anew each night
+            f = w.facts(at(d))
+            said, notes = nr.standing(f["findings"], notes, at(d), True, f["silent"])
+            out += [d] if said else []
+            if not any(x.id == "phone:p1" and x.person for x in f["findings"]):
+                out.append("no call")
+        return out
+    other = {"script": "other/measure.py", "pid": 7, "started": stamp(at(0, "01:00"))}
+    ok(away() == [3], "a phone that does not answer and that nobody holds: called, and on the fourth morning taken up by nobody")
+    ok(away(other) == [], "the same phone with a hold of somebody: never, though the same failure on three nights is a finding too")
+    ok(away(dict(other, script="edge-llm-bench/scripts/dashboard_job.py")) == [3], "with the hold of the job itself, which nobody asked for: as without one")
+    ok(away(lent="p2 p1") == [], "lent out by a line in phones_lent: never")
+    ok(away(other, till=2) == [5], "held for two days, then away without a hold: the days of the hold do not count")
+    w = Week(nr, files=7, own=True, slots=("02:00",))
+    w.given = {"installed": {LABEL + ".p1": at(-3).timestamp()}}
+    for d in range(3):
+        w.night(d, verdict="ABORTED", words="anchor collapse 0.41 of 104", only="p1")
+    f = w.facts(at(2))
+    lost = [x.id for x in f["findings"] if x.id.startswith("behind:")]
+    ok(lost == [f"behind:p1:{MON:%F}"] and lost[0] in f["silent"], "the nights a phone with timers of its own has lost: not counted either")
 
     # through the program itself
     w = Week(nr, files=7)

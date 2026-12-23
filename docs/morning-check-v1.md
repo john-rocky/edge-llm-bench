@@ -94,7 +94,8 @@ its push was refused: whoever ran it was there.) What the check before the push 
 with the file that holds the words of that check; the next sitting stopped for the same cause adds its name and makes no
 second call. A checkout that measures and has no `ops/autopilot/switch.local.json` (the file with the switches git never
 carries) stands before everything else: its nights look good and nothing of them leaves the computer. Where the owner left
-the push off in that file, the sheet says what stayed here and nobody is called.
+the push off in that file, the sheet says what stayed here; when something has waited for more than six hours, a person is
+called, with the command that switches the push on and the posts that follow.
 
 The firings come from the slots of `schedule.json`: the shared one, and each phone's own where a slot names it. A phone's own
 firing is asked for from the day its launchd agent was put in place; the nights before that belong to the shared one. One
@@ -139,6 +140,8 @@ In `ops/local-paths.json` (untracked):
   `last.json` has `"sent": false` (`true`: it went out; `null`: there was nothing to tell), and the next morning makes it again.
 - `timers_off`: the agents that are not loaded on purpose, by what follows the common part of their label, with spaces between
   them (`pixel11pro pixel11pro.evening`; `shared` for the one without). The sheet asks for none of them.
+- `phones_lent`: the phones that are lent out, by their key in the schedule, with spaces between them. One that does not
+  answer is called for as any other, but is never told as something nobody takes up.
 - `morning_call`, `mac_timing_lock`, `coreai_bundles`: what the job does without one of these keys is less, and it does not say
   so. The sheet has one line with those that are missing and what is off.
 - `version_requests`: the folder for the requests of new releases, outside this checkout. Without it the sheet cannot name the
@@ -174,14 +177,15 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 
 ## What nobody takes up
 
-`morning/last.json` says for every report whether the call went out (`sent`: true, false, or null when there was nothing to
-tell) and whether something waits that nobody has taken up (`standing`). A thing is one captured session, one name of a finding,
-or the finding itself. `morning/since.json` keeps the day each one was first there; that day stays when the call is made again,
-when a number in its words changes and when a session is listed under another cause. One that was away for more than two days starts
-anew. `standing` is true three days after the first one, and every seven days after that. Left out are the kinds that stand by
-their nature or that nobody here can end: a release and its request, a pin, a date, a week without room, the nights a week has
-lost, a phone that is lent out or away. A check that broke or did not start leaves `morning/broken.json` (`at`, `sent`), which
-the next whole report removes.
+`morning/last.json` says for every report whether the call went out (`sent`: true, false, or null when there was nothing
+to tell) and whether something waits that nobody has taken up (`standing`). A thing is one captured session, one name of a
+finding, or the finding itself. `morning/since.json` keeps the day each one was first there; that day stays when the call
+is made again, when a number in its words changes and when a session is listed under another cause. One that was away for
+more than two days starts anew. `standing` is true three days after the first one, and every seven days after that. Left
+out are the kinds that stand by their nature or that nobody here can end: a release and its request, a pin, a date, a week
+without room, the nights a week has lost, and a phone somebody has taken: its hold file names other work that runs, or it
+stands in `phones_lent`. A phone that does not answer and that nobody has taken counts. A check that broke or did not
+start leaves `morning/broken.json` (`at`, `sent`), which the next whole report removes.
 
 ## When the check itself fails
 
