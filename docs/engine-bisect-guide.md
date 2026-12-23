@@ -40,7 +40,9 @@ It prints the minutes of the first session, the libraries that changed between t
 phone minutes and builds the whole search may take. That can be more than a day of phone time: read it before you go on.
 
 **2. One session: does the drop come back?** The same command with `--max-sessions 1 --go` in place of `--dry-run`. The answer is
-the line under question 1. Exit 8: there is no drop, you are done. Exit 5: the last line names the next question. If that is
+the line under question 1. Exit 8: there is no drop, you are done. Exit 1 with "too small to decide in one session": no drop
+was seen, but one of 3 to 5 % may be there. Measure once more with `--turns 6` and a new `--campaign`; the same command only reads
+the first session again. Exit 5: the last line names the next question. If that is
 the first question again, one session was not enough: `--max-sessions 2`. If it is another one, the drop is there: go on with
 step 3. With any other exit the last line says what the next step needs.
 

@@ -10,7 +10,7 @@ UNDECIDED = "Not decided yet: scripts/changed.py has not called this change. The
 PLACE = {"litert_lm": "LiteRT-LM", "litert": "LiteRT"}
 WORDS = {"prefill": "prompt speed", "decode": "reply speed"}
 HEAD = {"commit": "The change was found", "merge": "The change was found, a merge of several commits",
-        "narrowed": "Narrowed, not found", "candidate": "One commit is left, and it was not shown to be the cause", "not-reproduced": "The drop does not come back", "run-state": "Not a slower build: the runs differed",
+        "narrowed": "Narrowed, not found", "candidate": "One commit is left, and it was not shown to be the cause", "not-reproduced": "No drop was found", "run-state": "Not a slower build: the runs differed",
         "parts": "No one commit holds the drop", "own-build": "Not the version: our own build", "undecided": "Not decided", "waiting": "Waiting for the next session",
         "stopped": "Stopped"}
 

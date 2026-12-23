@@ -15,7 +15,7 @@ import math
 LEVEL = 0.99        # two-sided certainty a single difference needs
 MIN_EFFECT = 0.02   # log units: a smaller difference is never called one, whatever the noise says
 SIDE = 0.5          # share of the whole drop a gap must hold to be followed when the other is not seen, and a commit to be named
-GONE = 0.05         # log units: a fall that can be no larger than this is no fall
+GONE = 0.05         # log units: no more launches for a fall that can be no larger than this; what is said of it: Walk.hides
 CONTROL = 0.5       # share of the drop first seen that the two ends of a later session must show again
 
 

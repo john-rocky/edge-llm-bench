@@ -18,6 +18,8 @@ import math
 import os
 import re
 
+import changed
+
 from . import builds, judge, launches
 from .sources import Unknown
 
@@ -341,17 +343,22 @@ class Walk:
             if word in ("gone", "smaller") and first == "back":  # the first session showed a drop, so there is one to explain
                 if states[0] == states[1]:
                     raise Ended("undecided", f"two readings do not agree: {judge.pct(d):+.1f} % (margin {100 * m:.1f}) at first, "
-                                             f"{self.at_most(word, d2, m2)} with the engine's caches in one state. The caches do not explain it, both "
-                                             "builds had them in the same states at first too (more launches would show it: --turns)")
-                raise Ended("run-state", f"{'the drop' if word == 'gone' else 'most of the drop'} is the state of the engine's caches, not a "
-                                         f"slower build: {kinds['cache']}. With the state alike the builds differ by {self.at_most(word, d2, m2)}",
+                                             f"{self.at_most(d2, m2)} with the engine's caches in one state. The caches do not explain it, both "
+                                             f"builds had them in the same states at first too ({self.MORE})")
+                if self.hides(d2, m2) and d2 + m2 >= 0.5 * d:
+                    raise Ended("undecided", f"{judge.pct(d):+.1f} % (margin {100 * m:.1f}) at first, {self.at_most(d2, m2)} with the engine's caches "
+                                             f"in one state: {self.SMALL if d2 + m2 < judge.GONE else 'the launches spread too much to decide'}")
+                raise Ended("run-state", f"{'most of the drop' if self.hides(d2, m2) else 'the drop'} is the state of the engine's caches, not a "
+                                         f"slower build: {kinds['cache']}. With the state alike the builds differ by {self.at_most(d2, m2)}",
                             stateDrop=d, sameState=[d2, m2])
             d, m = d2, m2
-        if word == "gone":
-            raise Ended("not-reproduced", self.no_drop(good, bad, d, m))
-        if word == "smaller":
-            raise Ended("not-reproduced", f"in turns on one device the two builds differ by {self.at_most(word, d, m)}: whatever fall there is, it "
-                                          f"is smaller than the alert's {judge.pct(self.drop):+.1f} % (more launches would show it: --turns)")
+        if word in ("gone", "smaller"):
+            if not self.hides(d, m):
+                raise Ended("not-reproduced", self.no_drop(good, bad, d, m))
+            if not self.drop or d + m >= 0.5 * self.drop:
+                raise Ended("undecided", f"no fall was seen in turns on one device: {bad['label']} against {good['label']} {self.at_most(d, m)}: {self.SMALL}")
+            raise Ended("not-reproduced", f"in turns on one device the two builds differ by {self.at_most(d, m)}: whatever fall there is, it "
+                                          f"is smaller than the alert's {judge.pct(self.drop):+.1f} % ({self.MORE})")
         if word != "back":
             raise Ended("undecided", "the launches spread too much to say whether the drop comes back")
         if self.drop and d < 0.5 * self.drop:
@@ -361,12 +368,21 @@ class Walk:
 
     @staticmethod
     def no_drop(good, bad, d, m):
-        return f"there is no drop: {bad['label']} against {good['label']} {judge.pct(d):+.1f} % (margin {100 * m:.1f}) in turns on one device"
+        return (f"there is no drop{', it is a rise' if d < -m else ''}: {bad['label']} against {good['label']} {judge.pct(d):+.1f} % "
+                f"(margin {100 * m:.1f}) in turns on one device")
+
+    # the same command, and the same campaign with other --turns, only read the first session again
+    MORE = "more launches would show it: --turns 6 with a new --campaign"
+    SMALL = f"too small to decide in one session (scripts/changed.py: a fall of more than {changed.MORE_NIGHTS:.0f} % counts when two nights show it; {MORE})"
 
     @staticmethod
-    def at_most(word, d, m):
+    def hides(d, m):
+        """No fall was seen, and one that scripts/changed.py would call after a second night can still be there."""
+        return d >= -m and -judge.pct(d + m) >= changed.MORE_NIGHTS
+
+    def at_most(self, d, m):
         """A difference in words, with the largest fall it leaves room for when no fall was seen."""
-        return f"{judge.pct(d):+.1f} % (margin {100 * m:.1f}" + (f", so a fall of up to {-judge.pct(d + m):.1f} % is possible)" if word == "smaller" else ")")
+        return f"{judge.pct(d):+.1f} % (margin {100 * m:.1f}" + (f", so a fall of up to {-judge.pct(d + m):.1f} % is possible)" if self.hides(d, m) else ")")
 
     def recipe(self, good, bad):
         """Our own building: on record, then with one source in the two recipes, then with both versions in one recipe."""
@@ -399,7 +415,9 @@ class Walk:
                 raise
             return self.leave_open(f"our own build is not ruled out by these records: {n}")
         if word in ("gone", "smaller"):
-            raise Ended("own-build", f"built the same way the two versions differ by {self.at_most(word, d, m)}: {'the' if word == 'gone' else 'most of the'} drop "
+            if self.hides(d, m) and d + m >= 0.5 * self.drop:
+                raise Ended("undecided", f"{judge.pct(self.drop):+.1f} % as published, {self.at_most(d, m)} with both versions built one way: {self.SMALL}")
+            raise Ended("own-build", f"built the same way the two versions differ by {self.at_most(d, m)}: {'most of the' if self.hides(d, m) else 'the'} drop "
                                      f"comes from how we built them ({'; '.join(diff or ['recipe not on record'])})")
         if word == "back" and d + m < self.drop:
             self.leave_open(f"{'most' if d < judge.SIDE * self.drop else 'a part'} of the drop is our own build ({'; '.join(diff or ['recipe not on record'])}): built one way the versions "

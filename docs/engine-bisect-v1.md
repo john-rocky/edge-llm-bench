@@ -43,6 +43,9 @@ person who wants it to go on says `--go`; that starts builds and sessions, it do
    the session is run again with the caches built in every launch (`--fresh=1` of the phone script). A drop that is gone
    ends the walk here, with nothing built. It is put down to the caches only when their states differed between the
    versions; with the same states on both sides the two readings do not agree, which decides nothing (exit 1).
+   "There is no drop" (exit 8) means that no fall of 3 % or more is possible. `scripts/changed.py` may call such a fall once
+   two nights show it, so without an alert, or with one of a few percent, the answer is then "too small to decide in one
+   session" (exit 1). Against a larger alert it is exit 8, with the largest fall that is still possible.
 2. **Is it our own build?** The NDK and compiler of each published build are in `releases/android-build-facts.tsv`,
    read from the binary itself (`.comment`) where no build record names them. Alike: ruled out. Different: one version
    that was published in both ways is measured against itself, else both versions are built one way and measured. A drop

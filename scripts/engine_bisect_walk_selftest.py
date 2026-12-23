@@ -282,12 +282,13 @@ def test_early_ends(world, root):
           and not made.made and "caches" in res["words"], res["words"])
     res, _, made = go(world, root, Phone(world, {}, cache={"v1.3.0": "built"}, recipe={"v1.3.0": 1.045}, noise=0.01))
     check("the newer version is faster, the caches in two states: there is no drop, and none is explained", res["status"] == "not-reproduced"
-          and res["words"].startswith("there is no drop: v1.3.0 against v1.0.0 +") and "caches" not in res["words"] and not made.made, res["words"])
+          and res["words"].startswith("there is no drop, it is a rise: v1.3.0 against v1.0.0 +") and "caches" not in res["words"] and not made.made
+          and report.HEAD["not-reproduced"] == "No drop was found", res["words"])
     # the first session, its caches in two states, shows no fall for sure; with the state alike the newer version is faster
     for word, drop in (("smaller", 0.25), ("unclear", None)):
         res, w, _ = go(world, root, Phone(world, {}, cache={"v1.0.0": "built"}, recipe={"v1.3.0": 1.26}), drop=drop)
         check(f"caches in two states, a first session that is {word}: no drop was seen, and none is explained", w.state["steps"][0]["word"] == word
-              and res["status"] == "not-reproduced" and res["words"].startswith("there is no drop: v1.3.0 against v1.0.0 +") and "caches" not in res["words"],
+              and res["status"] == "not-reproduced" and res["words"].startswith("there is no drop, it is a rise: v1.3.0 against v1.0.0 +") and "caches" not in res["words"],
               f"{w.state['steps'][0]['answer']} | {res['words']}")
 
     class Mixed(Phone):
@@ -311,6 +312,32 @@ def test_early_ends(world, root):
     phone.built = ("v1.3.0",)
     res, _, _ = go(world, root, phone, drop=0.25)
     check("... on one side only: it is", res["status"] == "run-state" and "caches, not a slower build" in res["words"], f"{res['status']}: {res['words']}")
+
+    # no fall is seen, and one that scripts/changed.py would call after a second night is not excluded
+    def answered(first, then, drop, clang=None):
+        """The walk with these answers of its first two questions: (word, log difference, margin)."""
+        cache = first[0] == "back" and not clang
+        states = [{"arm": a, "kind": "m", "value": 1, "state": {"cache": s}} for a, s in (("v1.0.0", "built"), ("v1.3.0", "loaded"))]
+        seen = argparse.Namespace(unlike=[("cache", "in two states")] if cache else [], step={"launches": states})
+        answers = iter([(*first, seen), (*then, argparse.Namespace(unlike=[]))] if then else [(*first, seen)])
+        with patch.object(walk.Walk, "pair", lambda *a: next(answers)):
+            res, _, made = go(world, root, Phone(world, {}), drop=drop, clang=clang)
+        return res["status"], res["words"]
+    other = {"v1.3.0": "21.0.0"}
+    for name, asked, status, words in (
+            ("a fall of up to 4.4 % is possible, no alert", (("gone", 0.015, 0.03), None, None), "undecided", "too small to decide in one session"),
+            ("the same, an alert of 4 %", (("gone", 0.015, 0.03), None, 0.04), "undecided", "too small to decide in one session"),
+            ("the same, an alert of 26 %", (("gone", 0.015, 0.03), None, 0.3), "not-reproduced", "so a fall of up to 4.4 % is possible"),
+            ("a fall of up to 2.5 %", (("gone", 0.005, 0.02), None, None), "not-reproduced", "there is no drop: v1.3.0 against v1.0.0 -0.5 %"),
+            ("a drop of 4 %, and up to 4.4 % of it left with the caches alike", (("back", 0.045, 0.02), ("gone", 0.015, 0.03), None), "undecided", "too small to decide"),
+            ("a drop of 14 %, and up to 11.3 % of it left with the caches alike", (("back", 0.15, 0.02), ("smaller", 0.02, 0.1), 0.3), "undecided", "spread too much"),
+            ("a drop of 26 %, and up to 4.4 % of it left with the caches alike", (("back", 0.3, 0.02), ("gone", 0.015, 0.03), None), "run-state", "most of the drop is"),
+            ("a drop of 26 %, and nothing of it left with the caches alike", (("back", 0.3, 0.02), ("gone", 0.0, 0.02), None), "run-state", "the drop is"),
+            ("a drop of 4 %, and up to 4.4 % of it left built one way", (("back", 0.045, 0.02), ("gone", 0.015, 0.03), None, other), "undecided", "too small to decide"),
+            ("a drop of 26 %, and up to 4.4 % of it left built one way", (("back", 0.3, 0.02), ("gone", 0.015, 0.03), None, other), "own-build", ": most of the drop comes"),
+            ("a drop of 26 %, and nothing of it left built one way", (("back", 0.3, 0.02), ("gone", 0.0, 0.02), None, other), "own-build", ": the drop comes")):
+        got = answered(*asked)
+        check(f"{name}: {status}", got[0] == status and words in got[1], str(got))
     said = []
     for k in range(1, 9):
         res, _, _ = go(world, root, Phone(world, {world.x[30]: 0.08}, seed=k), drop=0.36, limit=3)
@@ -1032,8 +1059,16 @@ def test_command(world, root):
           and st["case"]["alert"] == "2026-01-01-x" and abs(judge.pct(st["case"]["drop"]) + 24) < 1e-9
           and st["result"]["point"]["sha"] == world.x[30] and "BISECT_DONE status=commit" in out, out[-300:])
     ends = ["--good", "v1.0.0", "--bad", "v1.3.0"]
-    code, out = run(f"{cells}:2", *ends, "--metric", "prefill", "--campaign", "b", phone=Phone(world, {}, files=True))
-    check("<cells file>:<line> with --good and --bad; no drop: exit 8", code == 8, out[-300:])
+    code, out = run(f"{cells}:2", *ends, "--metric", "prefill", "--campaign", "b", phone=Phone(world, {}, files=True, noise=0.005))
+    check("<cells file>:<line> with --good and --bad; no drop: exit 8", code == 8 and "there is no drop: " in out, out[-300:])
+    code, out = run(f"{cells}:2", *ends, "--metric", "prefill", "--campaign", "b2", phone=Phone(world, {}, files=True))
+    check("... launches that spread more: a fall of up to 3.8 % is possible, exit 1", code == 1 and "of up to 3.8 % is possible): too small to decide" in out
+          and "--turns 6 with a new --campaign" in out, out[-400:])
+    phone = Phone(world, {}, files=True, noise=0.01)
+    code, out = run(f"{cells}:2", *ends, "--metric", "prefill", "--campaign", "b2", "--turns", "6", phone=phone)
+    code2, out2 = run(f"{cells}:2", *ends, "--metric", "prefill", "--campaign", "b3", "--turns", "6", phone=phone)
+    check("... the way out that it names: a new --campaign with --turns 6 measures again and decides; the old campaign only reads", code == 1 and code2 == 8
+          and phone.count == 1 and "there is no drop: " in out2, f"{code} {code2} {phone.count} {out2[-300:]}")
     code, out = run(*ends, "--cells", cells, "--row", "2", "--verdict", "speed:prefill<=-5%", "--route", "ddp:m1q-36", "--campaign", "c",
                     "--max-sessions", "1", phone=Phone(world, slow, files=True))
     check("the older form with a speed verdict goes the same way; the session limit: exit 5", code == 5, out[-300:])
