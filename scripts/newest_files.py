@@ -12,16 +12,19 @@ so: model_list.gpu_form) that has no speed from a Mac yet, new or not, it
      and the next night of the attached ones (scripts/newer_files.py says when the older one leaves); a file for a Mac's GPU
      gets rows in the Mac's week alone, until it has its first speed;
   3. prints one line for each of found, passed and did not pass, and adds it to newest-files-news.txt. Only "did not pass",
-     "not judged", "no answer" and "no speed" need a person.
+     "not judged", "no answer" and "no speed" need a person;
+  4. keeps the public files of the listed models that no list takes, each with its reason, in newest-files-left-out.json
+     (scripts/left_out.py), and prints a line when new ones come.
 
 A second start tells and queues nothing twice (newest-files.json remembers). When Hugging Face does not answer it says so, and
 ends with 1. It commits nothing: `git status` shows the changed lists and the new answer records.
 
-Two settings, in ops/local-paths.json or as environment variables. Without them the check runs here.
+Settings, in ops/local-paths.json or as environment variables. Without the first two the check runs here.
 
   answer_queue    BENCH_ANSWER_QUEUE     the command that puts a check into a queue. {command} is the check, to run in a clone
                                          of this repository; {name}, {memory_gb} and {disk_gb} describe it
   answer_collect  BENCH_ANSWER_COLLECT   the command that brings the finished records into the folder {folder}
+  left_out_file   BENCH_LEFT_OUT_FILE    another place for newest-files-left-out.json
 
     python3 scripts/newest_files.py ask RUNTIME ORG/REPO/FILE --revision COMMIT --sha256 SHA256
 
@@ -55,6 +58,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check
+import left_out as leaves
 import litertlm_context
 import long_inputs
 import model_bits
@@ -195,6 +199,29 @@ def bring(pending: dict[str, dict]) -> int:
                 to.write_text(path.read_text())
                 count += 1
     return count
+
+
+def left_out_path() -> Path:
+    return Path(setting("left_out_file") or ROOT / "newest-files-left-out.json").expanduser()
+
+
+def left_out() -> dict | None:
+    """What the last start left out: {"read_on": day, "files": [{"ref", "sha256" (None when the Hub names none), "day" of its last
+    commit, "runtime", "base", "reason"}], "not_read": [sentences]}. None before the first reading. Asks no Hub."""
+    try:
+        kept = json.loads(left_out_path().read_text())
+    except FileNotFoundError:
+        return None
+    return {k: kept[k] for k in ("read_on", "files", "not_read")}
+
+
+def tell_left_out(d: dict, today: str) -> list[str]:
+    path = left_out_path()
+    before = json.loads(path.read_text()) if path.exists() else {}
+    now = leaves.read(d, before, today)
+    save(path, now)
+    print("\n".join([f"left out: {len(now['files'])} files, in {path}", *(f"not looked at: {x}" for x in now["not_read"])]))
+    return leaves.news(before, now)
 
 
 def save(path: Path, state: dict) -> None:
@@ -398,6 +425,10 @@ def day(a, today: str) -> int:
             out.write("".join(f"{today} {x}\n" for x in news))
         print("\n".join(news))
     save(a.state, state)
+    if late_news := tell_left_out(d, today):      # last: what comes before is written whatever happens here
+        with open(a.news, "a", encoding="utf-8") as out:
+            out.write("".join(f"{today} {x}\n" for x in late_news))
+        print("\n".join(late_news))
     return 0 if well else 1
 
 

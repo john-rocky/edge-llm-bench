@@ -231,6 +231,12 @@ A file of another program (GGUF, MLX) that no phone runs keeps its entry when it
 answer check of the new content its set would lose its rows. One start makes about 900 requests, and Hugging Face takes 500 in five
 minutes from one address: a start takes about ten minutes, and says so while it waits.
 
+**What no list takes.** Each start also keeps the public files of the listed models that stand in no list, in
+`newest-files-left-out.json`: `ref`, `sha256`, `day` (its last commit), `runtime`, `base` and `reason` (made for one chip, another
+quantization, too large, ONNX, a repository without the model's name ...). The first reading is one line, later files get one line a
+repository: `left out: ...`. It reads the accounts named in `scripts/left_out.py`, no other account, and says what it did not get to. A
+program reads the result with `newest_files.left_out()`, which asks no Hub.
+
 The lines are printed and added to `newest-files-news.txt`, each once: `newest-files.json` holds what earlier starts did. The
 command commits nothing. `git status` shows what a person or a job has to commit: the lists and, in `results/answer-check`, the records.
 It ends with 0 when all steps worked, also when a file did not pass.

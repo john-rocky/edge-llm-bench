@@ -62,6 +62,9 @@ jobs:
       - name: a new model file gets its answer check and its rows without a person (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newest_files.py
+      - name: the public files that no list takes, each with its reason (made-up Hub; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_left_out.py
       - name: no list of a phone holds a model file above the largest one that phone loads
         if: ${{ !cancelled() }}
         run: python scripts/test_phone_limits.py

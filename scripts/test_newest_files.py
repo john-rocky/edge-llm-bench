@@ -65,6 +65,7 @@ class NewestFiles(test_newer_files.MadeUpHub):
         self.settings = {"answer_queue": f"{sys.executable} {queue} {self.top / 'queue.txt'} {{name}} {{memory_gb}} 'cd clone && {{command}}'",
                          "answer_collect": f"cp -R {self.there}/. {{folder}}"}
         self.refuse, self.speeds = [], (set(), {})
+        self.leaves = self.enterContext(mock.patch.object(nf, "tell_left_out", return_value=[]))
         self.lengths = self.top / "context-lengths.json"
         self.enterContext(mock.patch.object(long_inputs, "FILES", dict(long_inputs.FILES)))
         self.enterContext(mock.patch.object(long_inputs, "FILES_FILE", self.lengths))
@@ -256,6 +257,13 @@ class NewestFiles(test_newer_files.MadeUpHub):
         self.answer(sha, name="another.litertlm")
         (self.there / "x.json").write_text("[1]")
         self.assertEqual((self.start("2026-12-25"), list(self.records.glob("*/*"))), ([], []))
+
+    def test_what_no_list_takes_is_told_at_the_end(self):
+        self.leaves.return_value = ["left out: a file: a reason"]
+        self.assertEqual(self.start(), ["left out: a file: a reason"])
+        self.leaves.reset_mock()
+        self.start(dry=True)
+        self.leaves.assert_not_called()
 
     def test_a_name_that_no_command_takes(self):
         for name in ("a;b.litertlm", "$(x).litertlm", "a b.litertlm", "-x.litertlm"):

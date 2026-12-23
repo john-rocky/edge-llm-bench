@@ -8,6 +8,7 @@
 cells-valid	26	python scripts/model_list_selftest.py	model list selftest (no network, no model)
 weekly-job-selftest	15	python scripts/test_track.py	following a model by its name, bench track (stand-in Hub and answers; no network, no model)
 cells-valid	2	python scripts/test_newest_files.py	a new model file gets its answer check and its rows without a person (a made-up Hub answer, no network)
+cells-valid	1	python scripts/test_left_out.py	the public files that no list takes, each with its reason (made-up Hub; no network)
 cells-valid	2	python scripts/test_phone_limits.py	no list of a phone holds a model file above the largest one that phone loads
 cells-valid	2	python scripts/model_bits_selftest.py	bits per weight of a LiteRT-LM file whose decoder is stored without its graph
 cells-valid	1	python scripts/test_model_bits_pte.py -v	bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
