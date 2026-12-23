@@ -663,6 +663,15 @@ class WeekTest(unittest.TestCase):
             if row.split()[1] == "executorch":      # behind the CPU rows of its own job
                 self.assertEqual((release.label_of(on[n - 1]), "backend=gpu" in on[n - 1]), (release.label_of(row), False))
 
+    def test_the_list_of_the_bench_runs_dry_on_the_stand_in(self):
+        for row in android.rows_of(Path(settings.ROOT, settings.LISTS["android"]), True):
+            words = row.split()
+            self.fake.model(words[2], next(w for w in words if w.startswith("file="))[5:], b"a made-up model")
+        self.settings(devices=["m1q-36"], lists={})
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: no price, its engine build could not be fetched$")
+
     def test_an_executorch_build_that_cannot_be_had(self):
         """It costs its own rows alone; so does a file that the list does not name."""
         self.fake.pins["android_pins"]["executorch"] = ET

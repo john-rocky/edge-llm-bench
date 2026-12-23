@@ -145,6 +145,10 @@ class Fake:
             self.litert(build, prompt, reply)
         self.llama("b13368", 161.25, 61.25)
         self.llama("b13368-snapdragon", 701.25, 51.25)
+        # the list of the bench has rows of ExecuTorch, which a dry run prices whether they are asked for or not: it needs the pin.
+        # The build itself is not here until executorch() puts one.
+        pins = Path(__file__).resolve().parents[2] / "android/engine-pins.json"
+        self.pins["android_pins"]["executorch"] = json.loads(pins.read_text())["android_pins"]["executorch"]
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Handler,), {"fake": self}))
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
