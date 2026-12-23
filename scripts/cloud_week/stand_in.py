@@ -62,12 +62,12 @@ def week(scratch, results):
 
 def mark(results):
     """The page and the short text say it themselves: somebody may get one of them without the lines that were printed."""
-    page, text = results / "page/index.html", results / "page/digest.txt"
+    page = results / "page/index.html"
     if page.is_file():
         html = re.sub(r"<title>[^<]*</title>", f"<title>{MADE_UP.capitalize()}</title>", page.read_text(encoding="utf-8"), count=1)
         html, found = re.subn(r"<body[^>]*>", lambda tag: tag[0] + BANNER, html, count=1)
         page.write_text(html if found else BANNER + html, encoding="utf-8")
-    if text.is_file():
+    for text in (*results.glob("page/digest.txt"), *results.glob("raw/*/digest.txt")):      # ./bench digest --run shows the second
         said = re.sub(r" ?https://storage\.cloud\.google\.com/made-up-bucket/\S+", "", text.read_text(encoding="utf-8"))  # leads nowhere
         text.write_text(f"{MADE_UP.capitalize()}: nothing here was measured.\n{said}", encoding="utf-8")
 

@@ -482,6 +482,78 @@ class HistoryPage(unittest.TestCase):
             code, printed = self.run_command("digest", *self.subject, *wrong)
             self.assertEqual((code, why in printed), (2, True), printed)
 
+    def said(self, *args):
+        """(exit code, the short text, the changes) of ./bench digest with these options."""
+        code, _ = self.run_command("digest", *args)
+        with open(os.path.join(self.results.path, "page", "digest.txt")) as text, open(os.path.join(self.results.path, "page", "changes.json")) as found:
+            return code, text.read(), json.load(found)
+
+    def test_a_run_says_what_it_said_when_it_was_made(self):
+        """However many came after it: a night tells of its own numbers against those before it, and never of a later one."""
+        lost = {"row": "android litert-lm-gpu a/b native-benchmark-1024x256", "reason": "the job ended at its limit"}
+        said, codes = {}, []
+        self.results.weeks(["v1.4.0"] * 6)
+        for n, (version, decode) in enumerate((("v1.5.0", 92.0), ("v1.5.0", 92.0), (None, None), ("v1.5.0", 92.5), ("v1.6.0", 110.0), ("v1.6.0", 70.0))):
+            day = datetime.date(2026, 11, 12) + datetime.timedelta(days=7 * n)
+            rows = [("litert-lm-gpu", version, decode, 1000.0)] if version else []
+            name = self.results.session(str(day), rows, run=f"{n + 7:04d}", rows_without_number=[] if version else [lost])
+            for side in ((), self.subject):
+                said[name, side] = self.said("--run", name, *side)
+            codes.append(said[name, side][0])
+        self.assertEqual((codes[0], codes[4]), (10, 10), codes)
+        empty = said["2026-11-26-cloud-week-m1q-36-android", ()][1]
+        self.assertIn("No number, 26 November 2026", empty)        # not the day on which somebody asks
+        self.assertIn("the job ended at its limit", empty)
+        for (name, side), was in said.items():
+            self.assertEqual(self.said("--run", name, *side), was, (name, side))
+
+    def test_the_words_that_a_run_left_in_its_folder_are_what_it_said(self):
+        self.results.weeks(["v1.4.0"] * 3)
+        raw = os.path.join(self.results.path, "raw")
+        first, second, third = sorted(os.listdir(raw))
+        found = {"schema": "bench-changes.v1", "run": "0002", "subject": "LiteRT-LM", "last_day": "2026-10-08", "sittings": [first, second],
+                 "changed": True, "cells": [{"made": "up"}]}
+
+        def leave(folder, text="As it was.\n", **more):
+            for name, content in (("digest.txt", text), ("changes.json", json.dumps({**found, **more}))):
+                with open(os.path.join(raw, folder, name), "w") as fh:
+                    fh.write(content)
+        leave(second)
+        for side in ((), self.subject):
+            self.assertEqual(self.said("--run", second, *side), (10, "As it was.\n", found))
+        code, printed = self.run_command("digest", "--run", second)
+        self.assertIn("1 changed cell; wrote ", printed)
+        self.assertIn("; in the words that this run left)", printed)
+        # something else was asked for, or the words are not those of all these folders: made from the records
+        for more in (("--subject", "llama.cpp"), ("--link", "https://example.org/p"), ("--next", "2026-12-30"), ("--run", third), ("--run", first)):
+            self.assertNotIn("As it was.", self.said("--run", second, *more)[1], more)
+        leave(first)
+        self.assertEqual(self.said("--run", first, "--run", second)[1], "As it was.\n")       # two folders of one run
+        leave(first, "Another run.\n", run="0001")
+        self.assertNotIn("run.", self.said("--run", first, "--run", second)[1])
+        for torn in ({"schema": "bench-changes.v2"}, {"sittings": [first]}, {"sittings": None}, {"text": "As it w"}, {"text": ""}):
+            leave(second, **torn)
+            self.assertNotIn("As it was.", self.said("--run", second)[1], torn)
+        self.assertNotIn("As it was.", self.said()[1])      # the newest week is never told in old words
+
+    def test_the_search_for_a_fall_in_the_words_that_a_run_left(self):
+        """They keep the command they had, with its path. The screen has one search for one fall, also under words from before the text had it."""
+        self.pair_of_a_list("2026-12-23", "0001")
+        (name,) = os.listdir(os.path.join(self.results.path, "raw"))
+        text, found = self.digest("--changes", "page/0001.json")
+        line = text.splitlines()[1]
+        self.assertIn(": ./bench bisect page/0001.json:1 --route ", line)
+        for words, plain, shown in ((text, [line], "./bench bisect page/0001.json:1 "), (text.replace(line + "\n", ""), [], f"/raw/{name}/list.cells")):
+            for file, content in (("digest.txt", words), ("changes.json", json.dumps(found))):
+                with open(os.path.join(self.results.path, "raw", name, file), "w") as fh:
+                    fh.write(content)
+            self.assertEqual(self.said("--run", name), (10, words, found))
+            with unittest.mock.patch.dict("os.environ", CI=""):
+                screen, whole = (self.run_command("digest", "--run", name, *more)[1] for more in ((), ("--print",)))
+            self.assertEqual([one for one in screen.splitlines() if "bench bisect" in one], plain)
+            (search,) = [one for one in whole.splitlines() if "bench bisect" in one]
+            self.assertIn(shown, search)
+
     def regress(self, rows, *more, rc=0, runs=3, day="2026-12-10", notes=(), cells=()):
         """./bench regress with a stand-in for the measuring -> (exit code, printed text). The folder is as ./bench matrix leaves it."""
         loader = importlib.machinery.SourceFileLoader("bench_command", os.path.join(records.ROOT, "bench"))

@@ -20,6 +20,8 @@ digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 --run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.
+        It says what the run said when it was made, however many came after it: the text and the changes that ./bench cloud-week left in
+        the folder. Where there are none, or with --link, --next or another --subject, they are made from the records up to this run.
 --baseline, with --run and --subject: the older version to compare with. ./bench regress gives both after it has measured. Below the
         text stand then the rows in which the new version failed (exit code 1) and the time to the first token of each row, on
         which no rule decides. --version: the version that the run was made for; without a record of it the exit code is 1 too.
@@ -106,7 +108,30 @@ def main(argv=None):
         except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
             traceback.print_exc()
             return stop("the comparison itself broke, and says nothing about the new version")
-    return write_digest(args, news.compute(records.read(results), subject, args.next or "", set(args.run)), target, atomic_write)
+    said = None if args.link or args.next else as_it_said(results, args.run, subject)
+    folder = records.read(results)
+    if args.run:
+        news.up_to(folder, set(args.run))
+    data = news.compute(folder, said[1]["subject"] if said else subject, args.next or "", set(args.run))
+    return write_digest(args, data, target, atomic_write, said)
+
+
+def as_it_said(results, run, subject):
+    """(the short text, the changes) as a weekly run left them in each of the folders `run` when it had measured them. None where a folder
+    has none, where they are of different runs, or where they were told from another side than `subject`."""
+    kept = set()
+    try:
+        for name in run:
+            with open(os.path.join(results, "raw", name, "digest.txt"), encoding="utf-8") as text, \
+                    open(os.path.join(results, "raw", name, "changes.json"), encoding="utf-8") as found:
+                kept.add((text.read(), found.read()))
+        (text, found), = kept
+        found = json.loads(found)
+        fits = (found["schema"] == "bench-changes.v1" and set(run) <= set(found["sittings"]) and subject in (None, found["subject"])
+                and text.endswith("\n"))      # else a full disk cut it
+    except (OSError, ValueError, TypeError, LookupError):
+        return None
+    return (text, found) if fits else None
 
 
 def against_older(args, results, subject, target, atomic_write):
@@ -150,25 +175,28 @@ def write_page(args, data, target, atomic_write):
     return 0
 
 
-def write_digest(args, data, target, atomic_write):
+def write_digest(args, data, target, atomic_write, said=None):
+    """said: the text and the changes that are there already (as_it_said); None = they are made from `data`."""
     import digest
     from engine_bisect_lib.digest_falls import typed
     out = os.path.abspath(args.out) if args.out else target
     os.makedirs(out, exist_ok=True)
     at = args.changes or typed(os.path.join(out, "changes.json"))
-    text, found = digest.text(data, args.link, at), digest.changes(data)
+    text, found = said or (digest.text(data, args.link, at), digest.changes(data))
     if args.baseline:
         below, more = digest.against(data, args.older, args.version)
         text, found = text + below, {**found, **more}
     for name, content in (("digest.txt", text), ("changes.json", json.dumps(found, indent=1, ensure_ascii=False) + "\n")):
         write(os.path.join(out, name), content, atomic_write)
     count = len(found["cells"])
-    print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json ({summary(data)})")
-    step = digest.step_line(data, at, still=True)
+    print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json "
+          f"({summary(data)}{'; in the words that this run left' if said else ''})")
+    # words that a run left keep the command they had; an older run's have none
+    step = next((line for line in text.splitlines() if "./bench bisect " in line), "") if said else digest.step_line(data, at, still=True)
     if step and not os.environ.get("CI") and not (args.show and step in text):
         print(step)
     if args.show:
-        print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data, at), end="" if not os.environ.get("CI") else "\n")
+        print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data, at if step or not said else ""), end="" if not os.environ.get("CI") else "\n")
     return FAILED if found.get("failed") else CHANGED if found["changed"] else 0
 
 

@@ -196,7 +196,7 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 
 No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
 
-`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged.
+`./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged. With `--run` and the name of a folder in `raw/`, `digest` says what that run said when it was made, also after later runs.
 
 Under a line that says "Slower" stands a command: it searches for the release, the library or the commit behind the fall ([guide](engine-bisect-guide.md)). As printed, it shows the plan and the price and bills nothing.
 

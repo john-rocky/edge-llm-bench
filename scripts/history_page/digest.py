@@ -383,11 +383,11 @@ def weight(data, c):
 
 def next_steps(data, at):
     """For the terminal, never in the text for a chat: the commands that look into the first change for the worse that has any. The search
-    for the commit behind a change stands once: under "Slower" where the text has it."""
+    for the commit behind a change stands once: under "Slower" where the text has it. at: as in text(), "" = this text has none."""
     if not data["lines"]:
         return ""
     found, first = data["changes"], lambda items: sorted((c for c in items if c["pct"] < 0), key=lambda c: weight(data, c), reverse=True)
-    above = called_slower(data) if step_line(data, at) else None
+    above = called_slower(data) if at and step_line(data, at) else None
     for c in (*first(found["new"]), *first(told(data)), *first(found["open"])):
         if commands := [(why, command) for why, command in steps.commands(data, c) if c is not above or not command.startswith("./bench bisect ")]:
             row, task = c["row"], task_name(c["row"]["task"])

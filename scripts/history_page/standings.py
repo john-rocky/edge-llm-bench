@@ -243,21 +243,27 @@ def mark_newest(lines, last):
 
 # ---------------------------------------------------------------- the last run
 
+def _began(folder, name):
+    """The day on which a session began, "" where its SESSION.json does not say it."""
+    day = str(folder.sessions.get(name, {}).get("started") or "")[:10]
+    return day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else ""
+
+
 def last_run(folder, lines, run=()):
     """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
     its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
     run that a new release started has a name, not the next number. run: the folders that are it, where the caller knows them."""
     if run:
-        days = [r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [datetime.date.today().isoformat()]
+        days = ([r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [day for name in run if (day := _began(folder, name))]
+                or [datetime.date.today().isoformat()])
         return set(run), min(days), max(days)
     days = {}
     for line in lines:
         for p in line["points"]:
             days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
-    for name, session in folder.sessions.items():
-        started = str(session.get("started") or "")[:10]
-        if name not in days and re.fullmatch(r"\d{4}-\d{2}-\d{2}", started):
-            days[name] = started
+    for name in folder.sessions:
+        if name not in days and _began(folder, name):
+            days[name] = _began(folder, name)
     if not days:
         return set(), None, None
     newest = max(days, key=lambda n: (str(folder.sessions.get(n, {}).get("started") or days[n]), n))

@@ -1765,7 +1765,8 @@ class WeekTest(unittest.TestCase):
     def test_the_second_week_answers_the_first(self):
         """A release that is much slower is told after one session, as not decided yet. The next week calls it, the one after that has nothing
         to tell, and where the next week does not show the fall that is told too: each once. A fall that comes again after that is a new one.
-        The end of a fall is no red job (cloud-week.yml looks for */log/*-news-*.txt)."""
+        The end of a fall is no red job (cloud-week.yml looks for */log/*-news-*.txt). Asked for one of these runs after the last, ./bench
+        digest --run says what that run said."""
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
@@ -1784,6 +1785,13 @@ class WeekTest(unittest.TestCase):
                 self.assertTrue(said in told if said else not told, (name, week, told))
                 self.assertEqual(set(self.folder.glob("*/log/*-news-*.txt")) != news, red, (name, week))
                 self.fake.ahead += 7 * DAY
+        results = self.folder / "results-holds"
+        for folder, said in zip(sorted((results / "raw").iterdir()), (once, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", "", "")):
+            asked = subprocess.run([sys.executable, os.path.join(settings.ROOT, "bench"), "digest", "--results", results, "--run", folder.name],
+                                   capture_output=True, text=True)
+            words = (results / "page/digest.txt").read_text()
+            self.assertEqual((asked.returncode, words, said in words), (10 if "Slower" in said else 0, (folder / "digest.txt").read_text(), True),
+                             (folder.name, asked.stdout, asked.stderr))
 
     TOO_NEW = ("The newest list of models is for a newer version of this program, so this run measures the list of its own version. "
                "Write the sha of a newer commit into your workflow, or update your clone.")
@@ -2482,6 +2490,10 @@ class StandInTest(unittest.TestCase):
             self.assertRegex(page.read_text(), r"<body[^>]*><p [^>]*>MADE-UP NUMBERS FROM THE STAND-IN\.")
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())
             self.assertNotIn("made-up-bucket", short.read_text(), "no address that leads nowhere")
+            results = short.parent.parent
+            (folder,) = os.listdir(results / "raw")
+            subprocess.run([sys.executable, os.path.join(settings.ROOT, "bench"), "digest", "--results", results, "--run", folder], check=True, capture_output=True)
+            self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())    # the words of the run's folder
         self.assertEqual(sorted(path.name for path in self.here.iterdir()), ["cloud-week-stand-in", "cloud-week-stand-in-2"])
         self.assertEqual(list(self.temp.iterdir()), [], "nothing is left beside the reader's folder")
 

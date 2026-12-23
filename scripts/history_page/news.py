@@ -107,12 +107,19 @@ def older_version(folder, run, subject, baseline):
 DEVICES = {"mac": "Mac", "ios": "iPhone", "android": "Android phone"}
 
 
+def up_to(folder, run):
+    """The records as they stood when the folders `run` were measured: out go the later ones, whose numbers would take the place of these."""
+    end = (max((r["timestamp"] for r in folder.rows if r["campaign"] in run), default="")
+           or max((str(folder.sessions.get(name, {}).get("started") or "") for name in run), default=""))       # it left no record
+    folder.rows = [r for r in folder.rows if r["campaign"] in run or not end or r["timestamp"] <= end]
+
+
 def as_it_stood(folder, run, subject, old, cells=""):
-    """The records as they stood when the folders `run` were measured, for a text about them against the version `old`. Out go the later
-    runs, whose number would take the place of this one's, and what `subject` measured in versions between `old` and the newest one that
-    `run` has of that device: the rule compares a version with the one directly before it. Where that is `old` nothing goes, so the
-    answer is the one that ./bench digest gives. cells: the list that was measured, so that a row without a record is seen."""
-    end = max((r["timestamp"] for r in folder.rows if r["campaign"] in run), default="")
+    """The records up to the folders `run` (up_to), for a text about them against the version `old`. Out goes also what `subject` measured
+    in versions between `old` and the newest one that `run` has of that device: the rule compares a version with the one directly before
+    it. Where that is `old` nothing goes, so the answer is the one that ./bench digest gives. cells: the list that was measured, so that a
+    row without a record is seen."""
+    up_to(folder, run)
     now = versions_here(folder, run, subject)
     new = {device: newest(versions) for device, versions in now.items()}
 
@@ -120,7 +127,7 @@ def as_it_stood(folder, run, subject, old, cells=""):
         key = version_key(r["engine_version"])
         return (key and version_key(old) and new.get(r["device"]) and r["engine_version"] not in now[r["device"]]
                 and version_key(old) < key < version_key(new[r["device"]]) and runtime_of(r["platform"], r["runtime"])[0] == subject)
-    folder.rows = [r for r in folder.rows if r["campaign"] in run or not (end and r["timestamp"] > end or between(r))]
+    folder.rows = [r for r in folder.rows if r["campaign"] in run or not between(r)]
     here = {r["campaign"] for r in folder.rows}
     for name in run if cells else ():
         platform = name.rsplit("-", 1)[-1]
