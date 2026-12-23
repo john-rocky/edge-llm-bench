@@ -65,7 +65,7 @@ def put_record(d, row, i, when, engine, prefill, tag="", text="PASS", prompt=190
            "task": task, "timestamp": (when + datetime.timedelta(seconds=i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "device": {"modelIdentifier": "SM-S942Q", "systemName": "Android"}, "parameters": {"maxTokens": 128},
            "metrics": {"decodeTokensPerSecond": 20.0, "promptTokensPerSecond": prefill, "promptTokenCount": prompt,
-                       "generatedTokenCount": 128, "coldRun": True},
+                       "generatedTokenCount": 40, "coldRun": True},
            "conditions": {"textCheck": {"status": text, "flags": [] if text == "PASS" else ["repetition"]}, "exitCode": code},
            "provenance": {"modelShaSource": "device", "rawLog": base + ".log"}}
     if dead:        # it left no speed and no reply
@@ -78,7 +78,7 @@ def put_record(d, row, i, when, engine, prefill, tag="", text="PASS", prompt=190
     if arm == "litert-lm-gpu":
         rec["conditions"].update(gpuAccelerator="prebuilt-dynamic", gpuAcceleratorLine="Dynamically loaded")
     write(os.path.join(d, "app-path-android", base + ".json"), json.dumps(rec, indent=1))
-    write(os.path.join(d, "app-path-android", base + ".log"), "engine\n" + ON_TASK + "\n")
+    write(os.path.join(d, "app-path-android", base + ".log"), "engine\n" + (ON_TASK if code == 0 else ON_TASK[:70]) + "\n")
 
 
 def session(top, name, day, phase, **over):
@@ -148,7 +148,7 @@ def with_imports(script):
             out.append(f)
             with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
                 names = re.findall(r"^ *(?:from|import) (\w+)", fh.read(), re.M)
-            todo += [g for n in names for g in (f"scripts/{n}.py", f"scripts/history_page/{n}.py", f"android/bench/{n}.py") if os.path.exists(os.path.join(ROOT, g))]
+            todo += [g for n in names for g in (f"scripts/{n}.py", f"android/bench/{n}.py", f"scripts/history_page/{n}.py") if os.path.exists(os.path.join(ROOT, g))]
     return out
 
 
