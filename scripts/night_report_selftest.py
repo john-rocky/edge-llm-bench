@@ -2557,7 +2557,8 @@ def guard_cases(nr):
                 fh.write(text or whole.replace("\nimport ", "\n<<<<<<< Updated upstream\nimport ", 1))
         with open(os.path.join(top, "ops", "local-paths.json"), "w") as fh:
             json.dump({"morning_call": f"cd {top} && {call}"} if call else {}, fh)
-        p = subprocess.run([sys.executable, os.path.join(top, "scripts", "night_report_guard.py"), *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        p = subprocess.run([sys.executable, os.path.join(top, "scripts", "night_report_guard.py"), *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))      # what it leaves running writes nothing into the folder that the next one deletes
         path = os.path.join(top, "called.txt")
         return p.returncode, p.stdout + p.stderr, open(path).read() if os.path.exists(path) else ""
     failed = os.path.join(top, "logs", "dashboard-job", "morning", "FAILED")
