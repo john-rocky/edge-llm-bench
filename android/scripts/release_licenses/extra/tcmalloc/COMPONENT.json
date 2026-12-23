@@ -1,0 +1,7 @@
+{
+  "name": "tcmalloc",
+  "version": "",
+  "source": "https://github.com/google/tcmalloc",
+  "licence": "Apache-2.0",
+  "found": "libwebgpu_dawn.so, libLiteRtClGlAccelerator.so"
+}

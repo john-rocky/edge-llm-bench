@@ -1,0 +1,8 @@
+{
+  "name": "webgpu-headers",
+  "version": "b3f67b89929c133403fd95638be4ef96b56ddca0",
+  "source": "https://github.com/webgpu-native/webgpu-headers",
+  "licence": "BSD-3-Clause",
+  "found": "libwebgpu_dawn.so",
+  "note": "libwebgpu_dawn.so records no version. The commit is the one Dawn v20260720.160313 pins (DEPS); that is the Dawn release LiteRT v2.5.0 builds against."
+}

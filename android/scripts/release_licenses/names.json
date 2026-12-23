@@ -1,0 +1,96 @@
+{
+  "about": "What the check looks for in the shipped binaries. 'folders': a third_party/<folder>/ path in a binary -> what a component's name or Bazel repository must match. 'names': a text in a binary -> the same. An external/<repository>/ path needs a component of that repository by itself.",
+  "folders": {
+    "absl": "^com_google_absl$",
+    "darts_clone": "^sentencepiece$",
+    "protobuf": "^(sentencepiece|com_google_protobuf)$",
+    "dawn": "^Dawn and Tint$",
+    "gloop": "^gloop$",
+    "tcmalloc": "^tcmalloc$",
+    "ml_drift": "^ml_drift$",
+    "odml": "^litert$",
+    "tensorflow": "^org_tensorflow$"
+  },
+  "names": {
+    "abseil": {
+      "mark": "absl::|_ZN4absl",
+      "component": "^com_google_absl$"
+    },
+    "antlr": {
+      "mark": "antlr4",
+      "component": "antlr"
+    },
+    "cpuinfo": {
+      "mark": "cpuinfo",
+      "component": "^cpuinfo$"
+    },
+    "Dawn": {
+      "mark": "wgpu::|dawn::",
+      "component": "^Dawn and Tint$"
+    },
+    "Eigen": {
+      "mark": "Eigen::|N5Eigen",
+      "component": "(?i)^eigen"
+    },
+    "FlatBuffers": {
+      "mark": "flatbuffers",
+      "component": "^flatbuffers$"
+    },
+    "KleidiAI": {
+      "mark": "kai_(run|get)_",
+      "component": "^KleidiAI$"
+    },
+    "Kiss FFT": {
+      "mark": "kiss_fft|kissfft",
+      "component": "(?i)kiss"
+    },
+    "llguidance": {
+      "mark": "llguidance",
+      "component": "llguidance"
+    },
+    "miniaudio": {
+      "mark": "miniaudio",
+      "component": "(?i)miniaudio"
+    },
+    "nlohmann/json": {
+      "mark": "nlohmann",
+      "component": "(?i)nlohmann|^json$"
+    },
+    "Oniguruma": {
+      "mark": "[Oo]niguruma|onig_(new|search)",
+      "component": "onig"
+    },
+    "Protocol Buffers": {
+      "mark": "google::protobuf|google/protobuf/",
+      "component": "^(com_google_protobuf|sentencepiece)$"
+    },
+    "pthreadpool": {
+      "mark": "pthreadpool",
+      "component": "^pthreadpool$"
+    },
+    "RE2": {
+      "mark": "re2::|_ZN3re2",
+      "component": "re2"
+    },
+    "sentencepiece": {
+      "mark": "sentencepiece",
+      "component": "^sentencepiece$"
+    },
+    "SPIRV-Tools": {
+      "mark": "spvtools|SPIRV-Tools",
+      "component": "^SPIRV-Tools$"
+    },
+    "stb": {
+      "mark": "stbi_|stb_image",
+      "component": "(?i)^stb"
+    },
+    "XNNPACK": {
+      "mark": "xnn_",
+      "component": "^XNNPACK$"
+    },
+    "zlib": {
+      "mark": "(in|de)flate 1\\.[0-9]",
+      "component": "(?i)zlib"
+    }
+  }
+}

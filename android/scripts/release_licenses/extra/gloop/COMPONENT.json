@@ -1,0 +1,8 @@
+{
+  "name": "gloop",
+  "version": "",
+  "source": "Google's library; no public repository of its own was found",
+  "licence": "Apache-2.0",
+  "found": "libwebgpu_dawn.so",
+  "note": "The licence is the one LiteRT-LM v0.21.0's own distribution notices give for gloop."
+}

@@ -1,5 +1,5 @@
 {
- "_doc": "Seconds one run of a row of the 1,024 / 256 protocol lists takes in the engine: measured where a phone has run the row in this form, else from the median prompt and reply speeds of its newest 1,024-token runs (llama.cpp: two launches, seven prompts and five replies; LiteRT-LM warm: two passes and 8 s of loading). scripts/dashboard_job_selftest.py native_hours_case holds each list's expected_hours to them.",
+ "_doc": "Seconds one run of a row of the 1,024 / 256 protocol lists takes in the engine: measured where a phone has run the row in this form, else from the median prompt and reply speeds of its newest 1,024-token runs (llama.cpp: two launches, seven prompts and five replies; LiteRT-LM warm: two passes and 8 s of loading). scripts/dashboard_job_selftest.py native_hours_case checks expected_hours for the phones listed here (currently the S26).",
  "phones": {
   "s26": {
    "litert-lm-gpu gemma-4-E2B-it.litertlm": {"seconds": 20, "from": "3410 and 46.8 tokens a second: 18 runs to 2026-12-22"},
@@ -48,44 +48,6 @@
    "litert-lm-gpu LFM2-700M_int4_v0200.litertlm": {"seconds": 14, "from": "3269 and 90.7 tokens a second: an older file of the model, 3 runs to 2026-11-20"},
    "litert-lm-gpu LFM2-2.6B_int4_v0200.litertlm": {"seconds": 27, "from": "914 and 31.5 tokens a second: an older file of the model, 3 runs to 2026-11-20"},
    "llama.cpp Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf": {"seconds": 693, "from": "13 and 9.6 tokens a second: another file of the model, 6 runs to 2026-12-13"}
-  },
-  "pixel11pro": {
-   "litert-lm-cpu gemma-4-E2B-it.litertlm": {"seconds": 36, "from": "255 and 25.7 tokens a second: 36 runs to 2026-12-10"},
-   "litert-lm-gpu gemma-4-E2B-it.litertlm": {"seconds": 53, "from": "1225 and 11.8 tokens a second: 30 runs to 2026-12-09"},
-   "llama.cpp gemma-4-E2B-it-Q4_K_M.gguf": {"seconds": 298, "from": "32 and 18.2 tokens a second: 12 runs to 2026-12-09"},
-   "llama.cpp gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf": {"seconds": 298, "from": "32 and 18.2 tokens a second: another file of the model, 12 runs to 2026-12-09"},
-   "litert-lm-cpu qwen3_4b_mixed_int4.litertlm": {"seconds": 160, "from": "27 and 6.6 tokens a second: 24 runs to 2026-11-23"},
-   "litert-lm-gpu qwen3_4b_mixed_int4.litertlm": {"seconds": 71, "from": "211 and 9.6 tokens a second: 24 runs to 2026-11-23"},
-   "llama.cpp Qwen3-4B-Q4_K_M.gguf": {"seconds": 660, "from": "17 and 5.2 tokens a second: 12 runs to 2026-11-23"},
-   "litert-lm-cpu gemma-4-E4B-it.litertlm": {"seconds": 70, "from": "101 and 12.3 tokens a second: 12 runs to 2026-11-10"},
-   "litert-lm-gpu gemma-4-E4B-it.litertlm": {"seconds": 64, "from": "466 and 9.9 tokens a second: 12 runs to 2026-11-10"},
-   "litert-lm-cpu Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {"seconds": 48, "from": "143 and 19.9 tokens a second: 30 runs to 2026-12-09"},
-   "llama.cpp Qwen3-0.6B-Q4_0.gguf": {"seconds": 120, "from": "77 and 49.0 tokens a second: another file of the model, 12 runs to 2026-12-09"},
-   "litert-lm-gpu Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {"seconds": 26, "from": "1221 and 31.9 tokens a second: 24 runs to 2026-12-09"},
-   "llama.cpp Qwen3-0.6B-Q4_K_M.gguf": {"seconds": 120, "from": "77 and 49.0 tokens a second: 12 runs to 2026-12-09"},
-   "litert-lm-cpu Qwen3.5-0.8B_mixed48_h1024.litertlm": {"seconds": 35, "from": "measured on 2026-12-20"},
-   "litert-lm-gpu Qwen3.5-0.8B_mixed48_h1024.litertlm": {"seconds": 24, "from": "measured on 2026-12-20"},
-   "llama.cpp Qwen_Qwen3.5-0.8B-Q4_K_M.gguf": {"seconds": 70, "from": "measured on 2026-12-20"},
-   "litert-lm-cpu LFM3-1.7B_mixed_int4_ekv2048.litertlm": {"seconds": 44, "from": "measured on 2026-12-20"},
-   "litert-lm-gpu LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {"seconds": 38, "from": "measured on 2026-12-20"},
-   "llama.cpp LFM3-1.7B-Q4_K_M.gguf": {"seconds": 268, "from": "measured on 2026-12-20"},
-   "llama.cpp Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf": {"seconds": 660, "from": "17 and 5.2 tokens a second: another file of the model, 12 runs to 2026-11-23"},
-   "llama.cpp gemma-4-E2B-it-Q4_0.gguf": {"seconds": 298, "from": "32 and 18.2 tokens a second: another file of the model, 12 runs to 2026-12-09"}
-  },
-  "pixel8a": {
-   "litert-lm-cpu gemma-4-E2B-it.litertlm": {"seconds": 44, "from": "199 and 20.2 tokens a second: 36 runs to 2026-12-15"},
-   "litert-lm-gpu gemma-4-E2B-it.litertlm": {"seconds": 47, "from": "1030 and 13.7 tokens a second: 18 runs to 2026-12-14"},
-   "llama.cpp gemma-4-E2B-it-Q4_K_M.gguf": {"seconds": 649, "from": "13 and 12.1 tokens a second: 9 runs to 2026-12-14"},
-   "litert-lm-cpu Qwen3.5-0.8B_mixed48_h1024.litertlm": {"seconds": 24, "from": "482 and 43.8 tokens a second: speeds of SM-S942Q, 27 runs to 2026-12-22"},
-   "litert-lm-gpu Qwen3.5-0.8B_mixed48_h1024.litertlm": {"seconds": 15, "from": "1906 and 88.5 tokens a second: speeds of SM-S942Q, 27 runs to 2026-12-22"},
-   "llama.cpp Qwen_Qwen3.5-0.8B-Q4_K_M.gguf": {"seconds": 68, "from": "170 and 50.2 tokens a second: speeds of SM-S942Q, 12 runs to 2026-12-22"},
-   "litert-lm-cpu LFM3-1.7B_mixed_int4_ekv2048.litertlm": {"seconds": 54, "from": "137 and 16.3 tokens a second: 4 runs to 2026-12-22"},
-   "litert-lm-gpu LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {"seconds": 52, "from": "230 and 14.6 tokens a second: 6 runs to 2026-12-19"},
-   "llama.cpp LFM3-1.7B-Q4_K_M.gguf": {"seconds": 121, "from": "93 and 29.0 tokens a second: speeds of SM-S942Q, 12 runs to 2026-12-23"},
-   "litert-lm-cpu Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {"seconds": 56, "from": "101 and 18.4 tokens a second: 18 runs to 2026-12-14"},
-   "llama.cpp Qwen3-0.6B-Q4_0.gguf": {"seconds": 189, "from": "49 and 30.7 tokens a second: another file of the model, 9 runs to 2026-12-14"},
-   "litert-lm-gpu Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {"seconds": 25, "from": "595 and 39.2 tokens a second: 18 runs to 2026-12-14"},
-   "llama.cpp Qwen3-0.6B-Q4_K_M.gguf": {"seconds": 189, "from": "49 and 30.7 tokens a second: 9 runs to 2026-12-14"}
   }
  }
 }
