@@ -607,6 +607,11 @@ def payload_schedule(payload):
             yield rnd, place, len(cells), cell
 
 
+def wakefulness_lines(power):
+    """The lines of `dumpsys power` that the round's screen state is read from, for power_roundNN.txt."""
+    return "".join(line + "\n" for line in power.splitlines() if "mWakefulness=" in line)
+
+
 def round_schedule(anchors, payload, rounds):
     """One launch/cell/round; reversing the WHOLE order preserves triples. rounds None: the order of the normal mode, each
     anchor row first as one block of its runs (round 0)."""
@@ -799,7 +804,7 @@ def main():
                     wake = re.search(r"\bmWakefulness=(\w+)", power)
                     os.environ["BENCH_ROUND_WAKEFULNESS"] = wake.group(1) if wake else "unknown"
                     with open(os.path.join(out_dir, f"power_round{rnd:02d}.txt"), "w") as fh:
-                        fh.write(power)
+                        fh.write(wakefulness_lines(power))
                     note(out_dir, "round_state.jsonl", json.dumps({"round": rnd, "timestamp": time.strftime('%F %T'), "mWakefulness": os.environ["BENCH_ROUND_WAKEFULNESS"]}))
                 except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
                     pending_stop = "device-lost-at-round-probe"

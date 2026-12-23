@@ -153,7 +153,7 @@ def screen_conditions(serial=None):
     admissible for speed cells (the display is not used; the session anchor
     decides the sitting), so the state is recorded, never enforced.
     BENCH_ROUND_WAKEFULNESS (run_campaign.py's sitting mode, one dumpsys power
-    read per round, kept in power_roundNN.txt) wins with its raw value, and
+    read per round, its mWakefulness line kept in power_roundNN.txt) wins with its raw value, and
     then no extra adb call is made."""
     env = os.environ.get("BENCH_ROUND_WAKEFULNESS")
     if env:

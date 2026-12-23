@@ -102,7 +102,7 @@ grep -q "OK (1 test)" "$OUT/am_instrument.txt" && TEST_RC=0
 # a full logcat dump is 1+ MB of unrelated device chatter and not a measurement
 "${ADB[@]}" logcat -d -v threadtime </dev/null 2>/dev/null > "$OUT/.logcat-full.txt"
 TEST_PID=$(grep -m1 "EDGE_LLM_BENCH" "$OUT/.logcat-full.txt" | awk '{print $3}')
-if [ -n "$TEST_PID" ]; then awk -v p="$TEST_PID" '$3==p' "$OUT/.logcat-full.txt" > "$OUT/logcat-process.txt"; else cp "$OUT/.logcat-full.txt" "$OUT/logcat-process.txt"; fi
+if [ -n "$TEST_PID" ]; then awk -v p="$TEST_PID" '$3==p' "$OUT/.logcat-full.txt" > "$OUT/logcat-process.txt"; else grep -F "io.github.johnrocky.edgellmbench" "$OUT/.logcat-full.txt" > "$OUT/logcat-process.txt" || true; fi  # no process: the lines that name the test's app
 rm -f "$OUT/.logcat-full.txt"
 # a record whose gate FAILED must not rank: quarantine it as <name>.json.gate-fail (stays on disk as
 # audit trail, outside the summary's *.json glob — the repo's *.attempt1 convention)

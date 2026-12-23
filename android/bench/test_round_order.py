@@ -124,6 +124,11 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(self.rested(large, row("x", "runs=1"), last, fails=("x",)), "B300 x300< c300<")
         self.assertEqual(self.rested(row("a", "runs=1"), large, last, fails=("B",)), "a120 B300 c300<")  # it may have run and failed
 
+    def test_the_file_of_a_round_keeps_the_screen_line_alone(self):
+        power = "POWER MANAGER (dumpsys power)\n\n  mWakefulness=Dozing\n  mWakefulnessChanging=false\n  Wake Locks: size=1\n"
+        self.assertEqual(campaign.wakefulness_lines(power), "  mWakefulness=Dozing\n")
+        self.assertEqual(campaign.wakefulness_lines("no such line\n"), "")
+
     def test_the_dry_run_prints_the_rests(self):
         rows = [ANCHOR, row("a"), row("B", "cooldown=300")]
         plan = [json.loads(line) for line in self.campaign(*rows, dry=True)[1].splitlines()]
