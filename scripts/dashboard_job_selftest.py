@@ -9642,6 +9642,7 @@ def owed_cases(tmp, dj):
     nb = bench("others")
     here = argparse.Namespace(dry_run=False, post_page_out=None, no_page_commit=False, started_at=night)
     units, kept = {"mac": {"platform": "mac"}, "lab": {"platform": "ddp", "display": "Lab", "ddp_id": "u-1"}}, {}
+    waits = []
     for key, dev in units.items():
         rel, posts = f"results/raw/2099-01-01-dashboard-v1-{key}-x", []
         os.makedirs(os.path.join(nb.base, rel))
@@ -9653,7 +9654,11 @@ def owed_cases(tmp, dj):
                 commits(nb, dirs)
             posts.append(list(dirs))
         made = (dj.EXIT_OK, "ok", rel, [rel])
-        with nb.on(night, post_sitting=sent, sitting_of=lambda *a: made, ddp_sitting=lambda *a: made):
+        gates = []
+        with nb.on(night, post_sitting=sent, sitting_of=lambda *a: made, ddp_sitting=lambda *a: made,
+                   phone_gate_env=lambda dev, *a, _real=dj.phone_gate_env, **k: gates.append(_real(dev, *a, **k)) or {},
+                   quiet_tools_dir=lambda: nb.base):
+            Path(nb.base, "quiet_wait.py").touch()
             if key == "lab":
                 dj.ddp_slot({"devices": units}, key, dev, here)
             else:
@@ -9664,7 +9669,8 @@ def owed_cases(tmp, dj):
                 dj.take_owed(key, dev, here)
                 dj.after_phone()
             dj._unlock(f".post.lock.{key}")
-        kept[key] = len(posts), dj.owed_posts(key)
+        kept[key], waits = (len(posts), dj.owed_posts(key)), waits + [bool(g.get(dj.WAIT_TOOL)) for g in gates]
+    ok(len(waits) >= 2 and all(waits), f"owed post: a Mac's and a lab unit's too wait for this host's timing ({waits})")
     ok(noted == [["results/raw/2099-01-01-dashboard-v1-mac-x"]] and kept == {"mac": (2, []), "lab": (2, [])},
        f"owed post: a Mac's sitting and a lab unit's whose post gave up behind another one are posted by the next firing, once "
        f"({noted}; {kept})")

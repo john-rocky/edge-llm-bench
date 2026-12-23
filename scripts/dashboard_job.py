@@ -4907,14 +4907,15 @@ def owing_phones(schedule, key, own=None):
 def take_owed(key, dev, args, sitting=()):
     """What earlier firings of this device still owe goes to this firing's own work after it (after_phone). None while the
     firing that owes it is still at it: that one keeps .post.lock.<key> until its process ends, however it ends.
-    `sitting`: the campaign dirs this command measured itself; leave_post posts them."""
+    `sitting`: the campaign dirs this command measured itself; leave_post posts them. Each waits for this host's timing,
+    also a Mac's or a lab unit's: its own sitting is long over, and another one may be measuring now."""
     name = f".post.lock.{key}"
     if args.dry_run or NO_POST or (name not in _LOCKS and _try_lock(name) is not None):
         return
     for owed in owed_posts(key):
         if owed["tries"] < POST_TRIES and not set(owed["dirs"]) <= set(sitting):
             log(f"the post of {' '.join(owed['dirs'])} had not ended: it follows, try {owed['tries'] + 1} of {POST_TRIES}")
-            _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
+            _AFTER.append(("post-sitting", phone_gate_env(dict(dev, platform="android"), args, after_release=True),
                            functools.partial(post_noted, key, owed["dirs"], owed["extra"])))
 
 
