@@ -5,7 +5,9 @@ folder, the live machine's answers injected (Probes). No phone, no launchd, no n
   python3 scripts/night_report_selftest.py [week_cases ...]      # all, or the named groups
 """
 import ast
+import collections
 import contextlib
+import copy
 import csv
 import datetime
 import io
@@ -1883,6 +1885,56 @@ def second_firing_cases(nr):
            f"a firing that broke is named and a person called, whatever line the next one left ({verdict})")
 
 
+def one_state_cases(nr):
+    """One run of the check reads a file once, and sees it in one state."""
+    names, asked = ("load_rows", "load_cells"), collections.Counter()
+    real = {n: getattr(nr.job, n) for n in names}
+
+    def counted(name):
+        def f(*a, **k):
+            asked[name, str(a[0]) if a else ""] += 1
+            return real[name](*a, **k)
+        return f
+    w = Week(nr, files=3)
+    dev = w.schedule["devices"]["p1"]
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
+    w.night(0, "r1")
+    with mock.patch.multiple(nr.job, **{n: counted(n) for n in names}):
+        whole = w.facts(at(0))
+    ok(len(asked) > 3 and max(asked.values()) == 1, f"the summary and each list are read once in a run, however many nights are looked at ({asked.most_common(3)})")
+    ok(all(getattr(nr.job, n) is real[n] for n in names) and not getattr(nr, "ANSWERS", None), "after it the job's functions read for themselves again")
+
+    # the one row of a list is taken out while the check runs
+    path = os.path.join(w.root, "matrices", "dashboard-text-v1-android-r3.cells")
+    text = open(path).read()
+    other = w.write("matrices/other.cells", text.rstrip() + " exclude=gone\n")
+
+    def once_then_gone(p, *a, **k):
+        got = real["load_cells"](p, *a, **k)
+        if str(p) == path and os.path.exists(other):
+            os.replace(other, path)     # as a checkout does it: not by this program
+        return got
+    said = lambda f: (f["head"], f["verdicts"], f["should"], f["stopped"], f["counts"], [x._replace(names=()) for x in f["findings"]])     # noqa: E731
+    with mock.patch.object(nr.job, "load_cells", once_then_gone):
+        ok(said(w.facts(at(0))) == said(whole), "a list that changes while the check runs: the sheet holds its first state alone")
+    ok(open(path).read() != text and said(w.facts(at(0))) != said(whole), "... and the next run sees the new one")
+    w.write("matrices/dashboard-text-v1-android-r3.cells", text)
+
+    seen, keep = {}, getattr(nr, "kept", None)
+
+    def watched(key, question, answer):
+        new, got = key not in nr.ANSWERS, keep(key, question, answer)
+        if new:
+            seen[key] = got, copy.deepcopy(got)
+        return got
+    with mock.patch.object(nr, "kept", watched, create=True):
+        w.facts(at(0))
+    ok(len(seen) > 10 and all(a == b for a, b in seen.values()), f"nobody changes an answer that the next one gets too ({len(seen)} kept)")
+    with mock.patch.object(nr, "known_now", side_effect=nr.Overrun("over")), contextlib.suppress(nr.Overrun):
+        nr.build(w.schedule, at(0), nr.Probes(w.save()))
+    ok(all(getattr(nr.job, n) is real[n] for n in names) and not getattr(nr, "ANSWERS", None), "a run that is cut leaves nothing of it behind")
+
+
 def join_cases(nr):
     """What the other parts of the job leave: their own lines, lists and classes."""
     w = Week(nr, files=7, own=True)
@@ -2754,7 +2806,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

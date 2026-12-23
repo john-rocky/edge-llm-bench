@@ -36,9 +36,11 @@ morning, once.
 only the live machine can say, see Probes.
 """
 import argparse
+import builtins
 import collections
 import csv
 import datetime
+import functools
 import glob
 import hashlib
 import importlib
@@ -1155,6 +1157,77 @@ def evening_steps(schedule, start, rows, now, cut):
     return out, gone
 
 
+# ---------------------------------------------------------------- one run of the check, one state of what it reads
+
+OPEN = io.open
+ANSWERS = {}       # only while build() runs: {what was asked: (the question, the answer, what it broke with)}
+
+
+def told(*args, **more):
+    """What tells one question from another: a text, a number or a time by what it says, a table by being the same one."""
+    return *(id(x) if isinstance(x, (dict, list, set, tuple)) else str(x) for x in (*args, *more.values())), *more
+
+
+# the job's functions that read a file, or work over all records of it: {name: what tells its questions apart}
+READERS = {**dict.fromkeys(("load_rows", "load_cells", "read_session_json", "has_row", "schedule_at"), told),
+           "device_sessions": lambda schedule, *tables, **more: (*((k, d.get("platform"), d.get("identifier"), d.get("ddp_id")) for k, d in schedule["devices"].items()), *told(*tables, **more)),
+           "built_forms": lambda rows, device, gone=(): (id(rows), device, str(gone)),
+           "_typical": lambda s, own, key=None, st=None: (id(s.hist), str(own), key and key[1], str(st.replies_of(key[0]) if key and st is not None else None))}      # the phone's median launch
+
+
+def kept(key, question, answer):
+    """The answer to `key`, worked out at the first question of a run of the check. The question is kept with it: a table is known by its id."""
+    if key not in ANSWERS:
+        try:
+            ANSWERS[key] = question, answer(), None
+        except (OSError, ValueError) as e:
+            ANSWERS[key] = question, None, e
+    _, got, broke = ANSWERS[key]
+    if broke:
+        raise broke
+    return got
+
+
+def first_open(path, mode="r", buffering=-1, encoding=None, errors=None, newline=None, **more):
+    """open() while build() runs: a file of this checkout that is read again is as it was the first time, whichever module reads it. One that the check itself
+    writes is read anew."""
+    name = os.path.abspath(path) if isinstance(path, (str, os.PathLike)) else ""
+    if not name.startswith(ROOT + os.sep) or set(mode) & set("wax+"):
+        ANSWERS.pop(("open", name), None)
+        return OPEN(path, mode, buffering, encoding, errors, newline, **more)
+
+    def held():
+        with OPEN(path, "rb") as fh:
+            return fh.read()
+    raw = io.BytesIO(kept(("open", name), path, held))
+    return raw if "b" in mode else io.TextIOWrapper(raw, encoding=encoding, errors=errors, newline=newline)
+
+
+def one_state(build):
+    """build() on one state of the files it reads, each read once. The looks ahead over the week ask the job's functions for every night of every phone, and each
+    time they would read the summary, a list or a SESSION.json again: they answer from memory."""
+    @functools.wraps(build)
+    def run(*args, **more):
+        places, times, plain = [(m, n, getattr(m, n)) for m in (job, job.hold_eta, job.hold_eta.Sitting) for n in READERS if hasattr(m, n)], job.parse_ts, (builtins.open, io.open)
+
+        def asked(n, f):
+            return functools.wraps(f)(lambda *a, **k: kept((f, *READERS[n](*a, **k)), (a, k), lambda: f(*a, **k)))
+        ANSWERS.clear()
+        try:
+            builtins.open = io.open = first_open
+            job.parse_ts = functools.lru_cache(None)(times)
+            for m, n, f in places:
+                setattr(m, n, asked(n, f))
+            return build(*args, **more)
+        finally:
+            builtins.open, io.open = plain
+            job.parse_ts = times
+            for m, n, f in places:
+                setattr(m, n, f)
+            ANSWERS.clear()
+    return run
+
+
 # ---------------------------------------------------------------- the week run forward
 
 def known_now():
@@ -2004,6 +2077,7 @@ def lists_mark(schedule):
     return h.hexdigest()[:16]
 
 
+@one_state
 def build(schedule, now, probes, before=None, earlier=None):
     """The facts of the sheet, from the last whole report (`before`; at least a day, at most a week) to now -> {"first": the
     numbers that are watched, "head": the night in one line, "should", "ran", "pages", "stopped", "next": [lines],
