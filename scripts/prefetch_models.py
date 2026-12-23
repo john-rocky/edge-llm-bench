@@ -27,8 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # The reserve every volume keeps after the sitting's downloads and runtime caches; a host with a higher floor
 # for its own disk names it in BENCH_PREFETCH_MIN_FREE (bytes).
 MIN_FREE = int(os.environ.get("BENCH_PREFETCH_MIN_FREE") or 50_000_000_000)
-# The most a run may download, in bytes, for a sitting whose files were fetched beforehand: a timing slot is not spent on a
-# download. Empty = no limit.
+# The most a run may download, in bytes: a timing slot is not spent on a download. Empty = no limit. With --left-out the rows
+# that do not fit into it are left out and the others run; without, the run stops before its first download.
 MAX_FETCH = os.environ.get("BENCH_PREFETCH_MAX_FETCH", "")
 # MLX loads weights, configuration and tokenizer assets via HubDownloaderBridge.
 # The MLX tokenizer uses tokenizer.json; merges.txt is not requested.
@@ -56,6 +56,8 @@ class Row:
     task: str = ""
     backend: str = ""
     local_target: Target | None = None
+    cell: str = ""          # the row as bench_matrix_mac.sh lists it: "<runtime> <model> <task> [k=v ...]"
+    anchor: bool = False
 
 
 @dataclass
@@ -90,6 +92,36 @@ def cache_dir():
                 Path(home) / "hub").expanduser().resolve()
 
 
+COMMENT = re.compile(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def compiled_entry(text):
+    """The fields of one literal ModelInfo. "unread" names those that stand there in a form this reader does not know (a list
+    or a size by name, a sum): only a cells file that uses the entry stops on it (resolve_rows)."""
+    text = COMMENT.sub(lambda m: m[1] or "", text)
+    fields = dict(re.findall(r'^\s*(id|hfRepoId|primaryFile): "([^"]*)"', text, re.M))
+    unread = [name for name in ("hfRepoId", "primaryFile") if name not in fields and re.search(rf"\b{name}:", text)]
+    # A list may stand on several lines, with a comma after its last name; a name may hold a bracket.
+    names = re.search(r'^\s*hfFilePatterns: \[\s*((?:"(?:[^"\\\n]|\\.)*"\s*(?:,\s*)?)*)\]\s*(?:,|\Z)', text, re.M)
+    try:
+        if names:
+            fields["hfFilePatterns"] = json.loads(f"[{names[1].strip().rstrip(',')}]")
+        elif "hfFilePatterns:" in text:
+            raise ValueError
+        else:
+            fields["hfFilePatterns"] = ["*"]
+    except ValueError:
+        unread.append("hfFilePatterns")
+    size = re.search(r"^\s*onDiskSizeMB: ([^,\n]+)", text, re.M)
+    try:        # a number may be written 32_898
+        fields["onDiskSizeMB"] = float(size[1].replace("_", "")) if size and size[1].strip() != "nil" else None
+    except ValueError:
+        unread.append("onDiskSizeMB")
+    if unread:
+        fields["unread"] = ", ".join(unread)
+    return fields
+
+
 def catalogs(extra_catalog=None):
     """Read the literal ModelInfo declarations, then the add-only JSON catalog.
 
@@ -100,16 +132,10 @@ def catalogs(extra_catalog=None):
     result = {}
     for runtime, block in re.findall(r'withExtra\("([^"]+)", \[(.*?)\n    \]\)', swift, re.S):
         for entry in re.findall(r'ModelInfo\(\n(.*?)\n        \)', block, re.S):
-            fields = dict(re.findall(r'^\s*(id|hfRepoId|primaryFile): "([^"]*)"', entry, re.M))
-            if "id" not in fields or "hfRepoId" not in fields:
-                raise ValueError(f"Cannot read compiled {runtime} ModelInfo: {entry}")
-            # A list may stand on several lines, with a comma after its last name, and a number may be written 32_898.
-            patterns = re.search(r'^\s*hfFilePatterns: \[(.*?)\]', entry, re.M | re.S)
-            size = re.search(r'^\s*onDiskSizeMB: ([\d._]+)', entry, re.M)
-            if (patterns is None) != ("hfFilePatterns" not in entry) or (size is None) != ("onDiskSizeMB" not in entry):
-                raise ValueError(f"Cannot read hfFilePatterns or onDiskSizeMB of {runtime} {fields['id']}")
-            fields["hfFilePatterns"] = json.loads(f"[{patterns[1].strip().rstrip(',')}]") if patterns else ["*"]
-            fields["onDiskSizeMB"] = float(size[1].replace("_", "")) if size else None
+            fields = compiled_entry(entry)
+            if "id" not in fields:      # a row that names it says that it is absent
+                print(f"The compiled {runtime} catalog has an entry whose id cannot be read: {' '.join(entry.split())[:120]}", file=sys.stderr)
+                continue
             result[runtime, fields["id"]] = fields
     extra = Path(extra_catalog or os.environ.get("BENCH_EXTRA_CATALOG") or ROOT / "models/extra-catalog.json").expanduser()
     for runtime, entries in read_json(extra).items():
@@ -121,7 +147,7 @@ def catalogs(extra_catalog=None):
 
 
 def resolve_rows(path, platform, catalog, anchors_only=False):
-    rows = []
+    rows, texts = [], {}
     for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         cols = raw.split("#", 1)[0].split()
         if not cols or cols[0] != platform:
@@ -135,6 +161,7 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
         if "beside" in opts and runtime != "executorch":
             continue  # bench_matrix_mac.sh skips unsupported beside lines
         line = f"{path.name}:{lineno}" if anchors_only else str(lineno)
+        texts[line] = " ".join(cols[1:]), opts.get("anchor") == "1"
         if runtime in LOCAL_RUNTIMES:
             rows.append(Row(line, runtime, model, None))
             continue
@@ -176,6 +203,8 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
         entry = catalog.get((runtime, model))
         if entry is None:
             raise ValueError(f"{path}:{lineno}: {runtime} model {model!r} absent from catalog")
+        if entry.get("unread"):
+            raise ValueError(f"{path}:{lineno}: cannot read {entry['unread']} of the compiled {runtime} model {model!r}")
         repo = entry["hfRepoId"]
         if runtime == "mlx-swift":
             # MLXRuntime uses ModelConfiguration(id: model.id), and the bridge
@@ -194,6 +223,8 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
                         round(size * 1e6) if size is not None else None,
                         staged_repo=repo, task=task, backend=opts.get("backend", ""),
                         local_target=target if local else None))
+    for row in rows:
+        row.cell, row.anchor = texts[row.line]
     return rows
 
 
@@ -604,21 +635,54 @@ def report_volumes(downloads, extras, dry=False):
     return fits
 
 
-def prefetch(rows, cache, api, download, staged):
+def fetch_limit():
+    """MAX_FETCH as a number of bytes, or None."""
+    if not MAX_FETCH.strip():
+        return None
+    if not MAX_FETCH.strip().isdigit():
+        raise ValueError(f"BENCH_PREFETCH_MAX_FETCH is {MAX_FETCH!r}, not a number of bytes")
+    return int(MAX_FETCH)
+
+
+def too_big(wants, limit):
+    """The rows whose missing files do not fit into `limit` bytes, as {position in `wants`: the bytes it lacks}. `wants`: one
+    (row, {file: bytes to download}) each. The anchors come first, then the rows that lack least; a file counts once."""
+    taken, out = {}, {}
+    for i in sorted(range(len(wants)), key=lambda i: (not wants[i][0].anchor, sum(wants[i][1].values()))):
+        files = wants[i][1]
+        more = sum(size for name, size in files.items() if name not in taken)
+        if more and sum(taken.values()) + more > limit:
+            out[i] = sum(files.values())
+        else:
+            taken.update(files)
+    return out
+
+
+def lacked(files):
+    """What a row lacks, in words: "<repo> <file> (5.3 GB)", or the number of files when there are several."""
+    repo, size = next(iter(files))[1], sum(files.values()) / 1e9
+    return f"{repo} {next(iter(files))[3]} ({size:.1f} GB)" if len(files) == 1 else f"{repo} ({len(files)} files, {size:.1f} GB)"
+
+
+def prefetch(rows, cache, api, download, staged, left_out=None):
     metadata, plans = {}, {}
     print(TABLE_HEADER)
-    unique = {}
+    wants, keys = [], []     # per row: (row, what it has to download), its plan
     extras = []
     for row, location in zip(rows, staged):
         target = row.target
         if target is None:
             extra = runtime_cache(row, location)
             extras.append(extra)
+            wants.append((row, {}))
+            keys.append(None)
             print_local(row, extra)
             continue
         if location is not None:
             extra = runtime_cache(row, location)
             extras.append(extra)
+            wants.append((row, {}))
+            keys.append(None)
             print_row(row, target.patterns, "staged", 0, location, extra)
             continue
         key = target.repo, target.revision
@@ -634,17 +698,31 @@ def prefetch(rows, cache, api, download, staged):
         extras.append(extra)
         status = "cached" if ready or not plan.fetch else "missing"
         print_row(row, plan.files, status, sum(plan.fetch.values()), snapshot, extra)
-        for name, size in plan.fetch.items():
-            unique[base, target.repo, plan.revision, name] = size
+        wants.append((row, {(base, target.repo, plan.revision, name): size for name, size in plan.fetch.items()}))
+        keys.append((target, base))
+    limit, out = fetch_limit(), {}
+    if limit is not None and left_out:
+        out = too_big(wants, limit)
+        for i in sorted(out):
+            print(f"LEFT OUT {wants[i][0].cell}: {out[i]} bytes are not here yet, and this run may download {limit} at most "
+                  "(BENCH_PREFETCH_MAX_FETCH)")
+        # read by the runner (scripts/bench_matrix_mac.sh, BENCH_CELLS_LEFT_OUT): "<row><tab><what it lacks>" each
+        Path(left_out).write_text("".join(f"{wants[i][0].cell}\t{lacked(wants[i][1])}\n" for i in sorted(out)), encoding="utf-8")
+        if any(wants[i][0].anchor for i in out) or out and all(i in out or row.anchor for i, (row, _) in enumerate(wants)):
+            print(f"STOP: the files of {'an anchor' if any(wants[i][0].anchor for i in out) else 'every row'} are not here yet: "
+                  "fetch them before the sitting", file=sys.stderr)
+            return 3
+        wants, extras, keys = ([x for i, x in enumerate(got) if i not in out] for got in (wants, extras, keys))
+        plans = {key: plan for key, plan in plans.items() if key in keys}
     # A dedicated CLI may use a different cache. Sum all missing bytes on each
     # volume before downloading anything, including overlapping cache roots.
     downloads = {base: 0 for _, base in plans}
-    for (base, _, _, _), size in unique.items():
+    for (base, _, _, _), size in {name: size for _, files in wants for name, size in files.items()}.items():
         downloads[base] += size
     if not report_volumes(downloads, extras):
         return 3
-    if MAX_FETCH and sum(downloads.values()) > int(MAX_FETCH):
-        print(f"STOP: {sum(downloads.values())} bytes are not here yet, and this run may download {MAX_FETCH} at most "
+    if limit is not None and sum(downloads.values()) > limit:
+        print(f"STOP: {sum(downloads.values())} bytes are not here yet, and this run may download {limit} at most "
               "(BENCH_PREFETCH_MAX_FETCH): fetch them before the sitting", file=sys.stderr)
         return 3
 
@@ -684,7 +762,7 @@ def prefetch(rows, cache, api, download, staged):
         snapshot = repo_dir(base, target.repo) / "snapshots" / revision
         if any(not complete(snapshot / name, size) for name, size in plan.files.items()):
             raise RuntimeError(f"{target.repo}: incomplete snapshot after prefetch")
-    print("All Hub inputs present.")
+    print("All Hub inputs present." if not out else f"All Hub inputs present but those of {len(out)} rows left out.")
     return 0
 
 
@@ -694,6 +772,8 @@ def main(argv=None):
     parser.add_argument("--platform", choices=["mac", "android"], help="default: mac when the file has Mac rows, else android")
     parser.add_argument("--anchors", type=Path, help="also prefetch the dashboard's separate anchor phase")
     parser.add_argument("--extra-catalog", help="extra catalog for the payload, with anchors using the environment's catalog")
+    parser.add_argument("--left-out", metavar="FILE", help="with BENCH_PREFETCH_MAX_FETCH: leave out the rows whose missing files are "
+                        "more than that, write them to this file, and go on with the others")
     parser.add_argument("--dry-run", action="store_true", help="offline resolution only")
     args = parser.parse_args(argv)
     try:
@@ -701,6 +781,7 @@ def main(argv=None):
         args.platform = args.platform or ("mac" if "mac" in there else "android")
         if args.platform not in there:
             raise ValueError(f"{args.cells}: no {args.platform} row, so nothing was looked for")
+        fetch_limit()
         catalog = catalogs(args.extra_catalog)
         rows = resolve_rows(args.cells, args.platform, catalog)
         if args.anchors:
@@ -719,7 +800,7 @@ def main(argv=None):
         return 2
     try:
         return prefetch(rows, cache, HfApi() if needs_hub else None,
-                        snapshot_download if needs_hub else None, staged)
+                        snapshot_download if needs_hub else None, staged, args.left_out)
     except Exception as exc:
         print(f"Prefetch failed: {exc}", file=sys.stderr)
         return 4

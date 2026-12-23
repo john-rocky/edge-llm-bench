@@ -117,6 +117,9 @@ part_env=(env "WEEKLY_MAC_WORKTREE=$W" "WEEKLY_MAC_LOG=$L" "WEEKLY_MAC_PYTHON=$P
 [ -z "${ET_PYTHON:-}" ] || part_env+=("ET_PYTHON=$ET_PYTHON")
 [ -z "${BENCH_EXTRA_PINS:-}" ] || part_env+=("BENCH_EXTRA_PINS=$BENCH_EXTRA_PINS")
 [ -z "${BENCH_PREFETCH_MIN_FREE:-}" ] || part_env+=("BENCH_PREFETCH_MIN_FREE=$BENCH_PREFETCH_MIN_FREE")
+# A queued part downloads up to 5 GB of missing model files; rows that need more are left out and named (part.sh, 5c).
+# Set it empty for no limit.
+part_env+=("BENCH_PREFETCH_MAX_FETCH=${BENCH_PREFETCH_MAX_FETCH-5000000000}")
 
 # the job reads its own checkout: bring it to origin/main first (as part.sh does), so the schedule and the
 # rung rules it plans with are the ones the queued jobs will use

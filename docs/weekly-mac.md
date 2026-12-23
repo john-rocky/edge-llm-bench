@@ -66,6 +66,26 @@ logs or other incidental writes. Dry runs use recorded file sizes, catalog
 estimates or staged file sizes and report unknown sizes when offline information
 is insufficient.
 
+### Rows left out
+
+`BENCH_PREFETCH_MAX_FETCH` is the most a sitting may download, in bytes, all its files
+together. `stack.sh` gives every part it queues 5000000000 (5 GB) unless the variable
+is set; set it empty for no limit. Rows whose missing files do not fit are left out,
+the rows that need least are fetched first, and the rest of the list is measured. The
+part stops with exit 3 when an anchor or every row lacks its files. A row that was left
+out is no failure: it is in `SKIPPED.txt` as `CELL_NO_FILE` and in `SESSION.json` as
+`not_run`. It is measured with the next week's list, or by hand once its files are
+here; a rung with such a row does not count as measured.
+
+`part.sh` adds one line per part to `left-out.log` beside its log: the files, the number
+of rows and the command that fetches them. For the morning check to name them, add to
+`morning_logs` in `ops/local-paths.json` of the checkout that check runs in:
+
+```json
+{"name": "weekly Mac", "log": "<folder of WEEKLY_MAC_LOG>/left-out.log",
+ "person": {"left out": 1}, "step": "tail -5 <folder of WEEKLY_MAC_LOG>/left-out.log"}
+```
+
 After successful prefetch it runs the dashboard job once, reads the last matching row of
 `logs/dashboard-job/autopilot-ledger.tsv` in the job worktree that started at
 or after the measurement start timestamp, and rejects a missing row, any
@@ -107,6 +127,7 @@ globbing.
 | `WEEKLY_MAC_QUEUE_FILE` | stack | Readable queue JSONL: `add` records with `id` and `label`, `state` records with `id` and `state`. The last state wins, defaulting to `queued`. |
 | `WEEKLY_MAC_WAIT_CMD` | stack, except dry mode | Command accepting `--max-wait 7200 --poll 30 -- <command> ...`. Wait for benchmark timing to be idle, polling every 30 seconds for up to 7200 seconds, then run the supplied argument vector and return its status. Return a nonzero status on timeout. |
 | `WEEKLY_MAC_NOTIFY_CMD` | optional, stack and part | Executable accepting a single English message argument. If unset, empty or unsuccessful, append the message to `notify-fallback.txt` beside the log. |
+| `BENCH_PREFETCH_MAX_FETCH` | optional, stack and part | The most a sitting may download, in bytes ("Rows left out"). `stack.sh` hands on 5000000000 when unset; `part.sh` by itself has no limit. |
 | `LEG_MARK` | stack, part | Existing host capture-mark Python helper file used by the Mac matrix runner. |
 | `PATH` | all | Include Git, `jq`, Python 3, Bash and required host tools. |
 | `TMPDIR` | optional, stack and part | Temporary directory for script copies and the default LiteRT-LM cache directory (defaults to `/tmp`). Resolved to an absolute path on startup. |

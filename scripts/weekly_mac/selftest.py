@@ -217,7 +217,9 @@ if '--dry-run' in sys.argv:
 else:
     with open(os.path.join(os.environ['TEST_ROOT'], 'jobs.jsonl'), 'a') as f:
         print(json.dumps({'args': sys.argv[1:], 'branch': os.environ['DASHBOARD_POST_FF_BRANCHES'],
-                          'mark': os.environ['LEG_MARK']}), file=f)
+                          'mark': os.environ['LEG_MARK'],
+                          **({'left': Path(os.environ['BENCH_CELLS_LEFT_OUT']).read_text()}
+                             if os.environ.get('BENCH_CELLS_LEFT_OUT') else {})}), file=f)
     outcome = os.environ.get('TEST_JOB_OUTCOME', 'failed')
     if outcome == 'failed':
         sys.exit(17)
@@ -269,6 +271,8 @@ assert os.environ['BENCH_EXTRA_CATALOG'] == os.environ.get('TEST_CALLER_CATALOG'
 with (Path(os.environ['TEST_ROOT']) / 'prefetch.jsonl').open('a') as f:
     f.write(json.dumps(args) + '\\n')
 print('fixture prefetch table')
+if os.environ.get('TEST_LEFT_OUT'):
+    Path(args[args.index('--left-out') + 1]).write_text(os.environ['TEST_LEFT_OUT'])
 sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
 ''')
     write(origin / "scripts/dashboard_plan.py", (SCRIPTS.parent / "dashboard_plan.py").read_text())
@@ -389,6 +393,7 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
         assert f"WEEKLY_MAC_WORKTREE={worktree}" in payload and f"WEEKLY_MAC_LOG={env['WEEKLY_MAC_LOG']}" in payload
         assert f"WEEKLY_MAC_NOTIFY_CMD={env['WEEKLY_MAC_NOTIFY_CMD']}" in payload
         assert f"TMPDIR={env['TMPDIR']}" in payload and "WEEKLY_MAC_FORCE=1" in payload
+        assert "BENCH_PREFETCH_MAX_FETCH=5000000000" in payload, payload     # the nights' limit
     assert f"WEEKLY_MAC_CELLS={rung1}" in adds[0] and "WEEKLY_MAC_PART=a" in adds[0]
     assert adds[0][adds[0].index("--note") + 1] == "stack.sh: rung of part a, 2 of 4 lines of expected_hours 2, + anchor, x 1.25"
     assert adds[1][adds[1].index("--note") + 1] == "stack.sh: expected_hours 0.333333 x 1.25"
@@ -481,6 +486,24 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     jobs = [json.loads(line) for line in (root / "jobs.jsonl").read_text().splitlines()]
     assert jobs == [{"args": ["m4max", "--once", "--part", "b"], "branch": "weekly-test", "mark": env["LEG_MARK"]}], jobs
     print("PASS part fake job: job args, branch export, exit status")
+
+    # a download limit: the rows the prefetch leaves out reach the job by a file, and the morning check by one line each
+    big = "\torg/big big.gguf (8.1 GB)\n"
+    left, left_log = f"llama.cpp org/big short-chat{big}llama.cpp org/big long-chat{big}mlx-lm org/two short-chat\torg/two (2 files, 9.0 GB)\n", root / "left-out.log"
+    run(env, "part.sh", "b", expected=17, BENCH_PREFETCH_MAX_FETCH="5000000000")
+    assert "--left-out" in json.loads(prefetches.read_text().splitlines()[-1]) and not left_log.exists()
+    run(env, "part.sh", "b", expected=17, BENCH_PREFETCH_MAX_FETCH="5000000000", TEST_LEFT_OUT=left)
+    jobs = [json.loads(line) for line in (root / "jobs.jsonl").read_text().splitlines()]
+    assert "left" not in jobs[-2] and jobs[-1]["left"] == left, jobs
+    quoted = str(worktree).replace(" ", "\\ ")
+    want = (f"2026-12-21 09:00:00 b left out for want of their model files: org/big big.gguf (8.1 GB), org/two (2 files, 9.0 GB); rows: 3; "
+            f"to fetch them: cd {quoted} && BENCH_EXTRA_CATALOG=models/extra-catalog.json BENCH_PREFETCH_MAX_FETCH= ")
+    assert left_log.read_text().startswith(want) and left_log.read_text().endswith(f" scripts/prefetch_models.py {part_b} --platform mac --anchors matrices/anchors.cells\n"), left_log.read_text()
+    run(env, "part.sh", "b", expected=3, BENCH_PREFETCH_MAX_FETCH="5000000000", TEST_LEFT_OUT=left, TEST_PREFETCH_STATUS="3")
+    assert len(left_log.read_text().splitlines()) == 2 and len((root / "jobs.jsonl").read_text().splitlines()) == len(jobs)
+    run(env, "part.sh", "b", WEEKLY_MAC_DRY="1", BENCH_PREFETCH_MAX_FETCH="5000000000")
+    assert "--left-out" not in json.loads(prefetches.read_text().splitlines()[-1])
+    print("PASS part download limit: the left-out rows reach the job and left-out.log, also when the prefetch stops the part")
 
     jobs_before = (root / "jobs.jsonl").read_text()
     out = run(env, "part.sh", "b", expected=3, TEST_FAIL_START_DATE="1", TMPDIR="tmp")

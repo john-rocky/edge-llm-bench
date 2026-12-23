@@ -5,6 +5,7 @@ import hashlib
 from io import StringIO
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -239,6 +240,121 @@ def android_test(root):
         assert p.main([str(cells), "--platform", "mac"]) == 2
     assert err.getvalue().count("so nothing was looked for") == 2
     print("PASS an Android file's rows are fetched, and a file without rows is an error")
+
+
+def small_checkout(root, swift, extra):
+    """A checkout with this compiled catalog and extra catalog and nothing else -> the patches a run on it needs."""
+    path = root / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift"
+    path.parent.mkdir(parents=True)
+    path.write_text(swift)
+    models = root / "models"
+    models.mkdir()
+    (models / "extra-catalog.json").write_text(json.dumps(extra))
+    for name, field in (("tracked-models", "models"), ("artifact-bytes", "artifacts"), ("ortgenai-recipes", "recipes")):
+        (models / (name + ".json")).write_text(json.dumps({field: []}))
+    return (patch.object(p, "ROOT", root),
+            patch.dict(os.environ, {"HOME": str(root), "HF_HUB_CACHE": str(root / "hub")}, clear=True))
+
+
+def unread_entry_test(root):
+    """A compiled entry in a form this reader does not know stops the lists that use it, and no other list."""
+    good = """            hfRepoId: "org/{0}",
+            hfFilePatterns: ["{0}.gguf"],
+            primaryFile: "{0}.gguf",
+            onDiskSizeMB: 1_300"""
+    odd = {
+        "list-by-name": ('hfFilePatterns: ["{0}.gguf"]', "hfFilePatterns: shared", "hfFilePatterns"),
+        "list-of-names": ('hfFilePatterns: ["{0}.gguf"]', "hfFilePatterns: [first, second]", "hfFilePatterns"),
+        "size-by-name": ("onDiskSizeMB: 1_300", "onDiskSizeMB: Double(1300)", "onDiskSizeMB"),
+        "size-a-product": ("onDiskSizeMB: 1_300", "onDiskSizeMB: 1300 * 3", "onDiskSizeMB"),
+        "repo-by-name": ('hfRepoId: "org/{0}"', "hfRepoId: owner", "hfRepoId"),
+        "file-by-name": ('primaryFile: "{0}.gguf"', "primaryFile: name", "primaryFile")}
+    fine = {
+        "comment": ('hfFilePatterns: ["{0}.gguf"]', '// hfFilePatterns: by hand once\n            hfFilePatterns: ["{0}.gguf"]'),
+        "comment-inside": ('["{0}.gguf"]', '[\n                "{0}.gguf",  // the only one\n            ]'),
+        "no-size": ("onDiskSizeMB: 1_300", "onDiskSizeMB: nil")}
+    fields = {"plain": good, **{n: good.replace(a, b) for n, (a, b, _) in odd.items()}, **{n: good.replace(a, b) for n, (a, b) in fine.items()},
+              "bracket": good.replace('["{0}.gguf"]', '["{0}[a-b].gguf"]')}
+    entries = "".join(f'        ModelInfo(\n            id: "org/{n}",\n{text.replace("{0}", n)}\n        ),\n' for n, text in fields.items())
+    swift = f'        withExtra("llama.cpp", [\n{entries}        ModelInfo(\n            id: made,\n            hfRepoId: "org/x"\n        ),\n    ])\n'
+    checkout, env = small_checkout(root, swift, {"llama.cpp": [dict(id="org/size-by-name", hfRepoId="wrong/repo", primaryFile="w.gguf")]})
+    with checkout, env, redirect_stderr(StringIO()) as err:
+        got = p.catalogs()
+        assert "id: made" in err.getvalue(), err.getvalue()
+        assert got["llama.cpp", "org/plain"]["onDiskSizeMB"] == 1300 and got["llama.cpp", "org/no-size"]["onDiskSizeMB"] is None
+        assert got["llama.cpp", "org/bracket"]["hfFilePatterns"] == ["bracket[a-b].gguf"]
+        for name in ("plain", *fine):
+            assert got["llama.cpp", f"org/{name}"]["hfFilePatterns"] == [f"{name}.gguf"], (name, got["llama.cpp", f"org/{name}"])
+        cells = root / "x.cells"
+        for name in fields:
+            cells.write_text(f"mac llama.cpp org/plain short-chat\nmac llama.cpp org/{name} short-chat\n")
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
+                rc = p.main([str(cells), "--dry-run"])
+            if name in odd:
+                assert rc == 2 and f"x.cells:2: cannot read {odd[name][2]}" in err.getvalue() and f"org/{name}" in err.getvalue(), (name, rc, err.getvalue())
+            else:
+                assert rc == 0, (name, rc, err.getvalue())
+    print("PASS a compiled entry that cannot be read stops only the lists that use it, and is named")
+
+
+def left_out_test(root):
+    """A limit on the download with --left-out: the rows that need more are left out and named, the others are fetched."""
+    sizes = {"anchor": 1, "a": 2, "b": 3, "big": 90, "huge": 95}
+    checkout, env = small_checkout(root, "", {"llama.cpp": [
+        *(dict(id=f"org/{n}", hfRepoId=f"org/{n}", hfFilePatterns=[f"{n}.gguf"], primaryFile=f"{n}.gguf") for n in sizes),
+        dict(id="org/two", hfRepoId="org/two", hfFilePatterns=["1.gguf", "2.gguf"], primaryFile="1.gguf")]})
+    files = {**{f"org/{n}": {f"{n}.gguf": size} for n, size in sizes.items()}, "org/two": {"1.gguf": 60, "2.gguf": 60}}
+    fetched, out_file, cells = [], root / "left-out", root / "x.cells"
+
+    def info(repo, revision, files_metadata):
+        return SimpleNamespace(sha=REV, siblings=[SimpleNamespace(rfilename=n, size=b) for n, b in files[repo].items()])
+
+    def download(**kwargs):
+        base = p.repo_dir(root / "hub", kwargs["repo_id"])
+        for name in kwargs["allow_patterns"]:
+            fetched.append(name)
+            for path, data in ((base / "refs/main", REV), (base / "snapshots" / REV / name, "x" * files[kwargs["repo_id"]][name])):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(data)
+
+    def run(limit, rows, *options, free=p.MIN_FREE + 1000):
+        fetched.clear()
+        shutil.rmtree(root / "hub", ignore_errors=True)
+        out_file.unlink(missing_ok=True)
+        cells.write_text("".join(f"mac  llama.cpp {row}   # a remark\n" for row in rows))
+        hub = SimpleNamespace(HfApi=lambda: SimpleNamespace(model_info=info), snapshot_download=download)
+        with patch.dict(sys.modules, {"huggingface_hub": hub}), patch.object(p, "MAX_FETCH", limit), patch.object(p, "free_space", return_value=free), \
+                redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            rc = p.main([str(cells), *options])
+        return rc, sorted(fetched), out_file.read_text().splitlines() if out_file.exists() else None, out.getvalue() + err.getvalue()
+
+    rows = ["org/anchor short-chat anchor=1", "org/big short-chat backend=gpu", "org/a short-chat", "org/a long-chat", "org/b short-chat",
+            "org/two short-chat"]
+    out = ("--left-out", str(out_file))
+    big, two = "llama.cpp org/big short-chat backend=gpu\torg/big big.gguf (0.0 GB)", "llama.cpp org/two short-chat\torg/two (2 files, 0.0 GB)"
+    with checkout, env:
+        # 1 + 2 + 3 bytes fit exactly: a file two rows use counts once
+        rc, got, left, said = run("6", rows, *out)
+        assert (rc, got, left) == (0, ["a.gguf", "anchor.gguf", "b.gguf"], [big, two]), (rc, got, left, said)
+        assert "LEFT OUT llama.cpp org/big short-chat backend=gpu: 90 bytes" in said and "but those of 2 rows left out" in said, said
+        assert run("5", rows, *out)[1:3] == (["a.gguf", "anchor.gguf"], [big, "llama.cpp org/b short-chat\torg/b b.gguf (0.0 GB)", two])
+        # nor does the second row of a file ask for room the first one has already
+        assert run("3", rows[:4], *out)[1:3] == (["a.gguf", "anchor.gguf"], [big])
+        # what is left out needs no room on the disk
+        assert run("6", rows, *out, free=p.MIN_FREE + 6)[0] == 0 and run("6", rows, *out, free=p.MIN_FREE + 5)[0] == 3
+        print("PASS a limit leaves out the rows that need more, by name, and fetches the others")
+        for limit in ("", " "):
+            rc, got, left, said = run(limit, rows, *out)
+            assert (rc, len(got), left) == (0, 6, None), (rc, got, left, said)
+        assert run("6", rows)[:3] == (3, [], None), "without --left-out the run stops, as before"
+        rc, got, left, said = run("6", ["org/huge short-chat anchor=1", *rows[2:]], *out)
+        assert (rc, got) == (3, []) and "files of an anchor" in said and left, (rc, got, left, said)
+        rc, got, left, said = run("6", rows[:2], *out)
+        assert (rc, got, left) == (3, [], [big]) and "files of every row" in said, (rc, got, left, said)
+        for limit in ("5e9", "10GB", "-1"):
+            rc, got, left, said = run(limit, rows, *out)
+            assert (rc, got, left) == (2, [], None) and repr(limit) in said, (limit, rc, said)
+    print("PASS no limit fetches all; an anchor or every row without its files stops; a limit that is no number stops at once")
 
 
 def main(root):
@@ -502,6 +618,8 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="prefetch-selftest-") as temp:
         entry_catalog_test(Path(temp) / "entry-catalog")
+        unread_entry_test(Path(temp) / "unread-entry")
+        left_out_test(Path(temp) / "left-out")
         main(Path(temp))
     import subprocess
     probe = [sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'scripts'); import prefetch_models as p; print(p.MIN_FREE)"]

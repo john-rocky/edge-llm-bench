@@ -24,7 +24,7 @@ if [ "${_WEEKLY_MAC_PART_COPY:-}" != "$0" ] || [[ "$0" != "${TMPDIR%/}"/weekly-m
 fi
 D=${_WEEKLY_MAC_PART_DIR:?}
 unset _WEEKLY_MAC_PART_COPY _WEEKLY_MAC_PART_DIR
-trap 'rm -f "$0"; rmdir "$(dirname "$0")"' EXIT
+trap 'rm -f "$0" "$0.left-out"; rmdir "$(dirname "$0")"' EXIT
 [ -n "${1:-}" ] || config_error "usage: part.sh <part tag>"
 TAG=$1
 for name in WEEKLY_MAC_WORKTREE WEEKLY_MAC_LOG WEEKLY_MAC_PYTHON LEG_MARK; do
@@ -187,7 +187,20 @@ print((scheduled_entry(dev, sys.argv[1], os.getcwd()) or {}).get("extra_catalog"
   [ -z "$entry_catalog" ] || prefetch_args+=(--extra-catalog "$entry_catalog")
 fi
 [ "$DRY" = 1 ] && prefetch_args+=(--dry-run)
+# With a limit on the download (BENCH_PREFETCH_MAX_FETCH, stack.sh) the rows that need more are left out: the runner reads
+# them from this file (BENCH_CELLS_LEFT_OUT), and left-out.log gets one line for the morning check, the files first
+# (docs/weekly-mac.md, "Rows left out").
+left_out="$0.left-out"
+printf -v fetch ' %q' "$PY" scripts/prefetch_models.py "${prefetch_args[@]}"
+if [ -n "${BENCH_PREFETCH_MAX_FETCH:-}" ] && [ "$DRY" != 1 ]; then prefetch_args+=(--left-out "$left_out"); fi
 "$PY" scripts/prefetch_models.py "${prefetch_args[@]}" </dev/null >> "$L" 2>&1; prc=$?
+if [ -s "$left_out" ]; then
+  export BENCH_CELLS_LEFT_OUT="$left_out"
+  lacks=$(cut -f2- "$left_out" | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }')
+  log "left out, their model files are not here ($lacks): $(cut -f1 "$left_out" | awk '{ printf "%s%s", sep, $0; sep = "; " }')"
+  printf '%s %s left out for want of their model files: %s; rows: %s; to fetch them: cd %q && BENCH_EXTRA_CATALOG=%q BENCH_PREFETCH_MAX_FETCH=%s\n' \
+    "$(date '+%F %T')" "$TAG" "$lacks" "$(wc -l < "$left_out" | tr -d ' ')" "$W" "$BENCH_EXTRA_CATALOG" "$fetch" >> "$STATE_DIR/left-out.log" || log "cannot write left-out.log"
+fi
 if [ "$prc" != 0 ]; then
   log "STOP: model prefetch exited $prc (see $L)"
   notify "Stopped before measuring: model prefetch exited $prc (see $L)"
