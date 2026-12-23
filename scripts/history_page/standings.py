@@ -36,12 +36,17 @@ HIGHER = "the higher number"   # in a reason of order(): the side whose number i
 
 # ---------------------------------------------------------------- points
 
-def make_point(sitting, engine, rows):
+def _read(rows, later):
+    """-> (arm_row's result, regime, decode, spread, how many) of these rows. A lab phone's capped CPU runs count."""
+    a = arm_row(rows, include_cpu_capped=on_lab_phone(rows[0]), later=later)
+    return (a, "warm", a["warm"], a["spread"], a["warm_n"]) if later else (a, *headline(rows[0]["platform"], rows[0]["task"], a))
+
+
+def make_point(sitting, engine, rows, later=False):
     """One line in one set of runs with one version, its numbers by render_leaderboard.arm_row, which also counts the builds under
-    that version. A lab phone's capped CPU runs count: the page shows the mark with the fall beside the number."""
+    that version. The page shows the mark of a capped run with the fall beside the number. later: see later_answers."""
     first = rows[0]
-    a = arm_row(rows, include_cpu_capped=on_lab_phone(first))
-    regime, decode, spread, n = headline(first["platform"], first["task"], a)
+    a, regime, decode, spread, n = _read(rows, later)
     point = {
         "campaign": f"{sitting}|{engine}", "sitting": sitting, "engine": engine, "captured": a["date"], "shown": True,
         "time": max(r["timestamp"] for r in rows), "began": min(instant(r["timestamp"]) for r in rows), "regime": regime, "status": headline_status(a, decode), "n": n,
@@ -56,9 +61,18 @@ def make_point(sitting, engine, rows):
         "tokens": sorted({(r["prompt_tokens"], r["gen_tokens"]) for r in rows}),
         "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
         "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
-    point["all_runs"] = _runs(rows, regime)
+    point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     return point
+
+
+def later_answers(p):
+    """A point whose speeds are those of the first answer of each launch, read from the later answers of the same launches; None
+    where there are none. The tables keep the first ones, and a change of a version is read from these where both have them."""
+    if "later" not in p:
+        rows = [r for r in p["rows"] if r["cold_run"] == "False"]
+        p["later"] = dict(make_point(p["sitting"], p["engine"], rows, later=True), night=p["night"], answer="later") if rows else None
+    return p["later"]
 
 
 def behind(points):
@@ -74,15 +88,14 @@ def instant(stamp):
     return re.sub(r"\.\d+", "", stamp)
 
 
-def _runs(rows, regime):
+def _runs(rows, regime, later=False):
     """The runs behind a point's numbers, each read by the same rule: arm_row on the one run. The speeds are of one kind of
     run, the first of a process or the later ones; the memory is of both, so a run of the other kind has only that. A launch
     that names its passes gives one number, the middle of them, and is one run here: launch_rows puts them together, as for
     the point itself, because a pass alone has no number."""
     out = []
     for row in sorted(launch_rows(rows), key=lambda r: r["timestamp"]):
-        one = arm_row([row], include_cpu_capped=on_lab_phone(row))
-        kind, decode, _, _ = headline(row["platform"], row["task"], one)
+        one, kind, decode, _, _ = _read([row], later)
         same = bool(decode) and kind == regime
         if one["n"] and (same or one["mem_peak"]):
             out.append({"decode_tps": decode if same else None, "prefill_tps": one["prefill"] if same else None,

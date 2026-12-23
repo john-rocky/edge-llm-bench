@@ -6,6 +6,7 @@ import statistics
 import changed
 from names import own_build, version_name
 from regression_rule import MIN_SPREAD_SAMPLES, SPREAD_FLAG
+from render_leaderboard import START_DROP
 from standings import HEAD_TASK, HIGHER
 
 # metric: name, unit, unit in a narrow column
@@ -54,6 +55,14 @@ def days(first, last):
 
 
 # ---------------------------------------------------------------- comparisons
+
+ANSWERS = {"first": "the first answer after the start", "later": "the later answers"}     # what was timed, where a reader has to know it
+
+
+def speed_name(step):
+    """'Prompt speed', or 'Prompt speed of the first answer after the start' where both versions were timed on that one."""
+    return METRIC[step["metric"]][0] + (f" of {ANSWERS[step['answer']]}" if step["answer"] else "")
+
 
 def natural_change(before, now):
     return (now / before - 1) * 100
@@ -135,8 +144,12 @@ def rule_sentences():
             f"moves on that device by itself, or by a third; each run with two launches or more, and none of them overlapping. The first such run "
             f"is told as not decided yet; the second one, on another night and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
             f"version is not told.",
-            "The first answer after a program starts decides nothing, whichever way it was measured: it holds work that is done once per start. "
-            "Where the records have no later answer, its number stands in the tables, and a change of it is listed as not decided.")
+            "The first answer after a program starts holds work that is done once per start, so it is compared with another first answer only. "
+            "Side by side, one night of it is told as not decided yet, however large the change, and a second night in the same direction makes "
+            "it one. Where both versions gave later answers too, those are compared instead. Between two days a first answer decides nothing.",
+            f"A phone's CPU: a change of a speed is called only when every run of both versions started with the clock at {100 - START_DROP} % of its "
+            "maximum or more. A phone of a device lab holds the clock down; there it has to be the same clock for both. An iPhone shows no "
+            "clock; there the phone has to be cool at every start.")
 
 
 def pass_words(text):

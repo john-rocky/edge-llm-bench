@@ -41,6 +41,10 @@ are missed (prefill on the phones' CPUs first of all): there "no change" says no
   v["sign"], v["one_night"]                                 # -1 slower, 1 faster, 0 not called; True: one night so far
   changed.words(v, changed.known(*where))                   # what stands beside the number
 
+The first answer after a program starts holds work that is done once per start, and on a phone it is often the only one on record.
+Two versions are compared on it when both were timed on it, never with a later answer, and one night calls no change of it, however
+large: verdict(..., first=True).
+
 regression_rule.py is another question: two sessions on two days, one version each, in a long series of one configuration.
 """
 import datetime
@@ -56,6 +60,7 @@ WRONG = 0.05           # the share of one version's own moves that may pass the 
 MIN_PAIRS = 15         # fewer comparisons than this say nothing about a place
 ONE_NIGHT_WORDS = "one night so far"
 FEW_WORDS = f"cannot tell: fewer than {MIN_RUNS} counted runs"
+FIRST_WORDS = "one night so far, and a change of the first answer after the start needs a second one"
 MOVES = Path(__file__).resolve().parent / "data/version_moves.json"
 
 RUNTIMES = (("litert-lm", "LiteRT-LM"), ("llama.cpp", "llama.cpp"), ("mlx", "MLX"), ("executorch", "ExecuTorch"),
@@ -178,24 +183,25 @@ def blind(*where, nights=1):
     return share is not None and share < 0.5
 
 
-def verdict(measurements, limit):
-    """measurements: [(start of the first run, old side, new side)] of one configuration and one speed; limit: place_limit's.
+def verdict(measurements, limit, first=False):
+    """measurements: [(start of the first run, old side, new side)] of one configuration and one speed; limit: place_limit's; first:
+    both sides are first answers after the start.
     -> dict(sign: 1 faster, -1 slower, 0 not called; nights: how many; one_night: called on one night only; under: the percent
     that the change of a single night did not pass although its runs are apart, else None; open: one night cannot judge this
-    place, and a second one is not there; few: no measurement has enough runs)."""
+    place, and a second one is not there; few: no measurement has enough runs; first: as given)."""
     measurements = [m for m in measurements if tells(*m[1:])]
     if not measurements:
-        return dict(sign=0, nights=0, one_night=False, under=None, open=False, few=True)
+        return dict(sign=0, nights=0, one_night=False, under=None, open=False, few=True, first=first)
     count = max(nights([start for start, _, _ in measurements])) + 1
     signs = {apart(old, new) for _, old, new in measurements}
     one_way = signs.pop() if len(signs) == 1 else 0
     # the medians of runs that lie apart lie the same way, so the sign of the runs is the sign of the change
     large = bool(one_way) and all(abs(percent(old, new)) > (MORE_NIGHTS if count > 1 else ONE_NIGHT) for _, old, new in measurements)
     if count == 1:
-        large = large and limit < DOUBLED and all(swing(old, new) > limit for _, old, new in measurements)
+        large = large and not first and limit < DOUBLED and all(swing(old, new) > limit for _, old, new in measurements)
     return dict(sign=one_way if large else 0, nights=count, one_night=large and count == 1,
                 under=least(limit, one_way) if one_way and not large and count == 1 else None,
-                open=count == 1 and limit >= DOUBLED, few=False)
+                open=count == 1 and limit >= DOUBLED, few=False, first=first)
 
 
 def no_history(under):
@@ -216,6 +222,8 @@ def words(v, has_history=True):
         return ONE_NIGHT_WORDS
     if v["under"] is None:
         return ""
+    if v["first"]:
+        return FIRST_WORDS
     if v["open"]:
         return cannot_judge(has_history)
     return f"{ONE_NIGHT_WORDS}, too small to tell" if has_history else f"{ONE_NIGHT_WORDS}; {no_history(v['under'])}"

@@ -415,7 +415,7 @@ class HistoryPage(unittest.TestCase):
         """The case that parts the two ways to compare the clocks: over all runs of both sides no number of nights decides, turn by
         turn the second night does."""
         self.lab_phone()
-        wanted = {"over all runs": [([], "the phone's CPU clock stood lower when one of the versions started")] * 2,
+        wanted = {"over all runs": [([], "the CPU clock was not the same for both")] * 2,
                   "turn by turn": [([], "20 % higher; one night so far"), (["faster"], "faster in prompt speed than v1.4.0")]}
         ceiling = lambda mhz: {"policy6": {"start": mhz, "min": 1700, "hw": 4000, "cpus": "6-7"}}
         sides = [{"each": [(decode, prompt, ceiling(mhz)) for decode, prompt, mhz in runs]} for runs in self.SANK.values()]
@@ -432,7 +432,7 @@ class HistoryPage(unittest.TestCase):
                 ("under 5 %", lambda: self.pair(new=(100, 951), more=two), ""),
                 ("the good direction", lambda: self.pair((25, 250), (25, 300), more=two), "20 % higher; one night so far; not enough history on this device yet"),
                 ("two runs a side", lambda: self.pair(runs=2), "25 % lower; cannot tell: fewer than 3 counted runs"),
-                ("the clock stood lower", lambda: self.pair(more=({}, {"start_mhz": 2900.0})), "25 % lower; the phone's CPU clock stood lower when one of the versions started"),
+                ("the clock stood lower", lambda: self.pair(more=({}, {"start_mhz": 2900.0})), "25 % lower; the CPU clock was not the same for both"),
                 ("another runtime fell", lambda: self.pair(arm="llama.cpp", names=("b13000", "b13500")), "25 % lower; one night so far; not enough history on this device yet"),
                 ("two sessions", lambda: (self.results.session("2026-12-16", [("litert-lm-cpu", "v1.4.0", 100, 1000)], run="0001"),
                                           self.results.session("2026-12-23", [("litert-lm-cpu", "v1.5.0", 100, 750)], run="0002")), None)):
@@ -691,7 +691,7 @@ class HistoryPage(unittest.TestCase):
         said = "6 numbers fell on another day, not decided yet (LiteRT-LM 6)."
         self.assertNotRegex(text, "slower|nothing changed")
         page = self.page()
-        self.assertIn("6 numbers moved by more than 5 %, but cannot be decided yet</a>: 6 for the worse, 0 for the better.", page)
+        self.assertIn("6 numbers moved by more than 5 %, but cannot be decided</a>: 6 for the worse, 0 for the better.", page)
         self.assertIn("Not decided: 6. More than 5 % apart, but the runs do not allow a verdict; 6 for the worse, 0 for the better", page)
         lines = {"change_line": lambda data, items, word: f"[{word}]", "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data: "[unlike]",
                  "versions": lambda data: "[versions]", "not_run": lambda data: "[missing]"}
@@ -924,9 +924,9 @@ class HistoryPage(unittest.TestCase):
             text, changes = self.weeks_of_two((60.0, {}, lapped))
             self.assertEqual((changes["cells"], changes["tell"], [(c["metric"], c["change_pct"]) for c in changes["open"]]), ([], False, [("decode_tps", -40.0)]))
             self.assertIn(f"Not decided: LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with v1.4.0, 60.0 tokens per second with v1.5.0, 40 % lower; {words}", text)
-            self.assertIn("o change is certain yet (3 comparisons with an older version", text)
+            self.assertIn("o change is certain (3 comparisons with an older version", text)
             page = self.page()
-            self.assertIn('Against older versions: <a href="#changed">no change is certain yet</a>.', page)
+            self.assertIn('Against older versions: <a href="#changed">no change is certain</a>.', page)
             self.assertNotRegex(text + page, "[Nn]othing changed")
         self.assertIn("overlap in 2 of 3 sessions.", self.weeks_of_two((60.0,))[0])
 
@@ -1045,7 +1045,13 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v1.5.0", 60, 600, text)], run="0006")
         heads, rows, board = self.board()
         self.assertEqual((heads[0], rows), ("▼ LiteRT-LM speed down: none certain, 2 not decided", []))
-        self.assertIn("Not drawn: 2 numbers of first answers after the program starts, which decide nothing", board)
+        self.assertIn("Not drawn: 2 numbers of first answers after the start, which decide nothing between two days", board)
+        # side by side a second night decides it
+        self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+        self.beside((300, 210))
+        heads, rows, board = self.board()
+        self.assertEqual((heads[0], rows), ("▼ LiteRT-LM speed down: none certain, 1 not decided", ["open"]))
+        self.assertIn("Galaxy S26 (cloud), CPU, a long text, the first answer after the start</small>", board)
 
     def test_the_board_of_a_subject_holds_its_own_changes_and_an_own_build_has_no_version(self):
         for week in range(5):
@@ -1409,9 +1415,140 @@ class HistoryPage(unittest.TestCase):
                          ([], [(1, 1, ["fewer than 3 runs on one side"])]))
         self.assertIn("v0.20.0, 21 Nov, 1\u00a0run → v0.21.0, 28 Nov, 1\u00a0run", self.page())
 
-    def test_a_first_answer_decides_nothing(self):
-        """With the new version the first answer after the program starts reads the prompt slower, the second one in the same start
-        faster. The table has the first one, and no sentence may call the version slower."""
+    def beside(self, *nights, arm="litert-lm-cpu", old={}, new={}, **options):
+        """v1.3.0 and v1.4.0 side by side on a phone, night after night, each timed on the first answer after the start: nights = the
+        two prompt speeds. old, new: options of one version; later = (its later prompt speed) of the same launches -> (text, changes)."""
+        session = {k: options.pop(k) for k in ("phone", "runs") if k in options}
+        for speeds in nights:
+            self.night = getattr(self, "night", 0) + 1
+            day, rows = datetime.date(2026, 12, self.night), []
+            for version, speed, own in (("v1.3.0", speeds[0], dict(old)), ("v1.4.0", speeds[1], dict(new))):
+                later = own.pop("later", None)
+                rows.append((arm, version, 20, speed, {"cold": True, "task": LONG, **options, **own}))
+                rows += [(arm, version, 20, later, {"task": LONG, **options, **own})] if later else []
+            self.results.session(str(day), rows, run=f"{self.night:04d}", **session)
+        return self.digest("--next", str(day + datetime.timedelta(days=1)))
+
+    def called(self, changes):
+        return [(c["metric"], c["direction"], c["change_pct"], c["answer"]) for c in changes["cells"]]
+
+    def waiting(self, changes):
+        return [(c["metric"], c["change_pct"], c["tell"], *c["why_open"]) for c in changes["open"]]
+
+    def test_a_fall_of_the_first_answer_is_told_after_one_night_and_called_after_two(self):
+        """A phone often has no later answer on record. Two versions side by side, each on its first one, are alike."""
+        text, changes = self.beside((300, 210))
+        self.assertIn("Not decided yet: 30 % lower in one session; the next session is 2 December 2026. LiteRT-LM prompt speed of the first answer after "
+                      "the start with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU (a long text): 300 with v1.3.0, 210 tokens per second with v1.4.0.", text)
+        self.assertEqual((changes["changed"], changes["tell"], self.waiting(changes)),
+                         (False, True, [("prefill_tps", -30.0, True, news.changed.FIRST_WORDS)]))
+        self.assertIn("<h3>Not decided yet, a second night is missing: 1</h3>", self.page())
+        text, changes = self.beside((300, 210))
+        self.assertTrue(text.startswith("Slower: LiteRT-LM v1.4.0 is 30 % slower in prompt speed of the first answer after the start than v1.3.0 with Qwen 3 0.6B "
+                                        "on the Galaxy S26 (cloud), CPU (a long text): 300 to 210 tokens per second, measured side by side, on 2 nights.\n"), text)
+        self.assertEqual((self.called(changes), changes["tell"], changes["open"]), ([("prefill_tps", "slower", -30.0, "first")], False, []))
+        page = self.page()
+        self.assertIn("<small>Prompt speed of the first answer after the start, measured side by side, on 2 nights; a change counts from 3\u00a0%</small>", page)
+        self.assertRegex(page, "30.% vs v1.3.0, the first answer after the start</small>")
+
+    def test_what_is_no_fall_of_the_first_answer(self):
+        for _ in range(2):
+            text, changes = self.beside((300, 300))
+            self.assertEqual((changes["cells"], changes["open"], changes["back"], changes["tell"]), ([], [], [], False))
+        self.assertIn(": nothing changed (", text)
+        # the third night alone shows it, against the older version and against the two nights before
+        changes = self.beside((300, 210))[1]
+        self.assertEqual((changes["cells"], self.waiting(changes)), ([], [("prefill_tps", -30.0, False, "the runs of the two versions overlap in 2 of 3 sessions"),
+                                                                          ("prefill_tps", -30.0, False, "1 session so far", news.FIRST_ANSWERS)]))
+
+    def test_a_first_answer_is_not_held_against_a_later_one(self):
+        """Not even where the table has both as the first pass of a launch: a run before it can have done the work of the start."""
+        real = judge.pass_state
+        with unittest.mock.patch.object(judge, "pass_state", lambda r: judge.FULL_PASS if r["engine_version"] == "v1.4.0" else real(r)):
+            for _ in range(2):
+                changes = self.beside((300, 210))[1]
+                self.assertEqual((changes["cells"], changes["tell"], self.waiting(changes)), ([], False, [("prefill_tps", -30.0, False, news.OTHER_ANSWER)]))
+
+    def test_a_first_answer_that_comes_back(self):
+        self.beside((300, 210))
+        text, changes = self.beside((300, 301))
+        self.assertEqual((changes["cells"], changes["open"], changes["tell"], changes["back"][0]["said"]), ([], [], True, "the 30 % fall of 1 Dec did not come back"))
+        self.assertIn("Not confirmed: the 30 % fall of 1 Dec did not come back. LiteRT-LM prompt speed of the first answer after the start with ", text)
+
+    def test_a_fall_that_is_back_when_the_release_runs_alone(self):
+        """It is read from the answer that called it: the first one after the start, or the later ones of the same launches."""
+        for answer, first, later in (("the first answer after the start", 210, 0), ("the later answers", 300, 280)):
+            self.results, self.night = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+            both = {"old": {"later": 400}, "new": {"later": later}} if later else {}
+            self.beside((300, first), (300, first), **both)
+            for n, (now, said) in enumerate((((first, later), "Still slower: "), ((301, later and 401), "No longer slower: "), ((301, later and 401), ""))):
+                rows = [("litert-lm-cpu", "v1.4.0", 20, speed, {"task": LONG, "cold": cold}) for speed, cold in zip(now, (True, False)) if speed]
+                self.results.session(f"2026-12-{10 + n}", rows, run=f"{3 + n:04d}")
+                text, changes = self.digest()
+                self.assertEqual([word for word in ("Still slower: ", "No longer slower: ") if word in text], [said] if said else [], text)
+                self.assertEqual(changes["tell"], said.startswith("No"))
+                if said.startswith("No"):
+                    self.assertIn(f"No longer slower: LiteRT-LM prompt speed of {answer} with ", text)
+
+    def test_a_rise_of_the_first_answer(self):
+        changes = self.beside((300, 390))[1]
+        self.assertEqual((changes["cells"], changes["tell"], self.waiting(changes)), ([], False, [("prefill_tps", 30.0, False, news.changed.FIRST_WORDS)]))
+        self.assertEqual(self.called(self.beside((300, 390))[1]), [("prefill_tps", "faster", 30.0, "first")])
+
+    def test_the_later_answers_speak_where_both_versions_have_them(self):
+        """With the new version the first answer reads the prompt slower, the second one faster."""
+        text, changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})
+        self.assertEqual((self.called(changes), changes["tell"]), ([("prefill_tps", "faster", 40.0, "later")], False))
+        self.assertIn("LiteRT-LM v1.4.0 is 40 % faster in prompt speed of the later answers than v1.3.0 with ", text)
+        self.assertNotRegex(text, "slower|lower")
+        page = self.page()
+        self.assertIn(">210</a>", page)      # the table keeps the first answer
+        self.assertRegex(page, "40.% vs v1.3.0, the later answers</small>")
+        # the night after, one version has none: the first answers are compared, and only with nights that compared them too
+        for tell in (True, False):
+            changes = self.beside((300, 210), new={"later": 336})[1]
+            self.assertEqual((changes["tell"], self.waiting(changes)), (tell, [("prefill_tps", -30.0, True, news.changed.FIRST_WORDS)] if tell else []))
+        self.assertEqual(self.called(changes), [("prefill_tps", "slower", -30.0, "first")])
+
+    def test_the_start_of_a_phones_cpu(self):
+        """There one version alone moves by 1.3 times from one hour to the next when the phone is warm."""
+        own, lowered = {"ddp": None}, {"start_mhz": 2400.0}
+        for what, options, why in (
+                ("lowered", {"phone": own, **lowered}, "the phone had lowered its CPU clock before the start"),
+                ("lowered for one version", {"phone": own, "new": lowered}, "the phone had lowered its CPU clock before the start"),
+                ("not recorded", {"phone": own, "cpuMaxFreqMHz": {}}, "the CPU clock at the start was not recorded"),
+                ("a lab phone held at two clocks", {"new": lowered}, "the CPU clock was not the same for both"),
+                ("two jobs of the lab", {who: {"ddp": {"jobId": who}} for who in ("old", "new")}, "not known to have run on the same phone of the lab"),
+                ("free", {"phone": own}, None), ("a lab phone held at one clock", lowered, None),
+                ("not on the CPU", {"phone": own, "arm": "litert-lm-gpu", **lowered}, None)):
+            with self.subTest(what), tempfile.TemporaryDirectory() as scratch:
+                self.results, self.night = Results(scratch), 0
+                text, changes = self.beside((300, 210), (300, 210), **options)
+                self.assertEqual((self.called(changes), self.waiting(changes)),
+                                 ([], [("prefill_tps", -30.0, False, why)]) if why else ([("prefill_tps", "slower", -30.0, "first")], []))
+                self.assertEqual(changes["changed"] or changes["tell"], not why)
+                if why:     # its memory alone was compared
+                    self.assertRegex(text, r"[Nn]o change is certain \(1 comparison with an older version[,)]")
+
+    def test_a_start_that_is_not_known_decides_nothing_between_days_either(self):
+        """Two versions of different days, then one version after itself: each is called where the clock is on record and free."""
+        def weeks(*runs, **options):
+            self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+            for n, (version, prompt) in enumerate(runs):
+                self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * n)), [("litert-lm-cpu", version, 20, prompt, options)],
+                                     run=f"{n + 1:04d}", phone={"ddp": None})
+            changes = self.digest()[1]
+            return [(c["measured"], c["direction"]) for c in changes["cells"]], changes["tell"], [c["why_open"][-1] for c in changes["open"]]
+        unknown, words = {"cpuMaxFreqMHz": {}}, "the CPU clock at the start was not recorded"
+        days = [("v1.3.0", 300 + n % 3) for n in range(6)] + [("v1.4.0", 200)]
+        self.assertEqual(weeks(*days), ([("on different days", "lower")], False, []))
+        self.assertEqual(weeks(*days, **unknown), ([], False, [words]))
+        after = [("v1.4.0", 300), ("v1.4.0", 200)]
+        self.assertEqual((weeks(*after)[:2], weeks(*after, after[-1])[:2]), (([], True), ([("one version, run after run", "slower")], False)))
+        self.assertEqual((weeks(*after, **unknown), weeks(*after, after[-1], **unknown)), (([], False, [words]), ([], False, [words])))
+
+    def test_between_two_days_a_first_answer_decides_nothing(self):
+        """The table has the first one, and no sentence may call the version slower."""
         def week(n, version, first, second, runs=3):
             self.results.session(f"2026-11-{4 * n + 1:02d}", [("litert-lm-cpu", version, 20, prompt, {"cold": cold, "task": LONG})
                                                               for prompt, cold in ((first, True), (second, False))], run=f"{n + 1:04d}", runs=runs)
@@ -1425,16 +1562,6 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         self.assertNotRegex(page, "▼</span> *<span[^>]*>worse: </span>2")
         self.assertIn("230", page)      # the number itself stays
-        # side by side neither, on however many nights
-        for n in (7, 8):
-            self.results.session(f"2026-12-{n:02d}", [("litert-lm-cpu", version, 20, prompt, {"cold": True, "task": LONG})
-                                                      for version, prompt in (("v1.5.0", 230), ("v1.6.0", 150))], run=f"{n + 1:04d}")
-            changes = self.digest()[1]
-            self.assertEqual((changes["cells"], [c["why_open"][-1] for c in changes["open"] if c["measured"] == "side by side"]), ([], [news.FIRST_ANSWERS]))
-        self.place(120.0, True)      # where one night alone decides nothing, a first answer does not wait for a second one
-        self.results.session("2026-12-20", [("litert-lm-cpu", version, 20, prompt, {"cold": True, "task": LONG})
-                                            for version, prompt in (("v1.6.0", 150), ("v1.7.0", 90))], run="0010")
-        self.assertFalse(self.digest()[1]["tell"])
 
     def between_days(self, days, now, **changes):
         """The decode of v0.20.0 on six or more days, then of v0.21.0 -> (called, open with its reasons). changes: options of the last."""

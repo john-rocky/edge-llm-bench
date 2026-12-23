@@ -455,6 +455,11 @@ def _phone_cpu_unlike(plat, a, b):
         yield "not measured in turns that change direction", "not in turns", "not in turns"
     if min(len(a["launches"]), len(b["launches"])) < 2:
         yield "one side has a single launch", *("one launch" if len(x["launches"]) < 2 else "" for x in (a, b))
+    yield from _start_unlike(plat, a, b)
+
+
+def _start_unlike(plat, a, b, one_job=True):
+    """The start of each launch on a phone's CPU, as _phone_cpu_unlike asks for it; one_job: on a lab phone in one job, too."""
     if plat == "ios":
         heat = [x["start_heat"] for x in (a, b)]
         if any(h != ["nominal"] for h in heat):    # elsewhere on an iPhone _blocked asks it
@@ -465,7 +470,7 @@ def _phone_cpu_unlike(plat, a, b):
     if None in starts:
         yield ("the processor's clock at the start was not recorded",
                *("clock at the start not recorded" if s is None else "" for s in starts))
-    elif a["lab_phone"] and b["lab_phone"] and not (len(_lab_jobs(a) | _lab_jobs(b)) == 1 and all(_lab_jobs(a) | _lab_jobs(b))):
+    elif one_job and a["lab_phone"] and b["lab_phone"] and not (len(_lab_jobs(a) | _lab_jobs(b)) == 1 and all(_lab_jobs(a) | _lab_jobs(b))):
         # the phones of one lab differ by up to 1.6 times on the CPU, and each job of a session may run on another one
         yield "not known to be measured inside one job on one phone of the lab", "another job", "another job"
     elif a["lab_phone"] and b["lab_phone"]:
@@ -522,6 +527,14 @@ def same_start(plat, arm, a, b):
         return not lab or a["campaign"] == b["campaign"]
     apart = max(high for _, high in starts) - min(low for low, _ in starts)
     return apart <= (HELD_WITHIN if lab else START_DROP)
+
+
+def slowed_start(plat, arm, a, b, one_job=True):
+    """Why the starts of two numbers of one runtime keep a change of its version from being called, "" where they do not: on a
+    phone's CPU every launch needs the start that an order of two runtimes needs there (_start_unlike). One version with one file
+    gave 24.4, 18.4 and 19.2 tok/s there within 50 minutes. one_job=False: numbers of two days, which a lab measures in two jobs;
+    what its phones do to a number is in the moves that changed.py has counted there."""
+    return next((why for why, _, _ in _start_unlike(plat, a, b, one_job)), "") if _on_phone_cpu(plat, arm) else ""
 
 
 def same_bits(a, b):
@@ -1354,9 +1367,10 @@ def ttft_note(why):
     return f" ({why})" if why else ""
 
 
-def arm_row(rows, include_cpu_capped=False):
-    """One leaderboard line from one cell's latest-session rows."""
-    sess, date = latest_session(rows, include_cpu_capped)
+def arm_row(rows, include_cpu_capped=False, later=False):
+    """One leaderboard line from one cell's latest-session rows. later: from the later passes of its launches alone, where the
+    platform's number is the first one (REGIME)."""
+    sess, date = latest_session([r for r in rows if r["cold_run"] == "False"] if later else rows, include_cpu_capped)
     sess = launch_rows(sess)
     # firstEver rows are the engine-cache build (cold-warm-split: reported
     # separately, never as the engine's speed) — they stay in the session for
@@ -1451,7 +1465,7 @@ def arm_row(rows, include_cpu_capped=False):
         second_pass_due = (plat in SECOND_PASS_PLATFORMS and not task.startswith(PROTOCOL_TASK_PREFIX)
                            and _four_passes(sess))
         if task.startswith(PROTOCOL_TASK_PREFIX) or plat in REGIME:
-            p_regime = headline_regime(plat, task, {"warm_n": len(warm), "second_pass_due": second_pass_due})
+            p_regime = "warm" if later else headline_regime(plat, task, {"warm_n": len(warm), "second_pass_due": second_pass_due})
         elif warm:      # Linux: a first pass enters none of the three numbers (_reads_warm)
             p_regime = "warm"
     p_runs = ([r for r in meas if r["cold_run"] == ("False" if p_regime == "warm" else "True")]

@@ -9,7 +9,7 @@ from names import device_name, own_build, same_version, version_key, version_nam
 from news import CALLED, FIRST_ANSWERS, list_row
 from regression_rule import SPREAD_FLAG
 from words import (METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, sentence,
-                   shorter, task_name, task_words, why_no_order, processor_of, with_version)
+                   shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version)
 
 LINES = 5
 FEW = 2   # so many cases at most are told with their numbers, more are counted
@@ -78,7 +78,8 @@ def state(data):
     older = f"{plural(found['compared'], 'comparison')} with an older version" if found["compared"] else ""
     again = f"{found['again']} with earlier runs of the same version" if older else f"{plural(found['again'], 'comparison')} with earlier runs of the same version"
     known, sure = found["still"] or found["back"], confirmed(data)
-    words = ("nothing else is certain yet" if sure else "nothing new is certain yet" if known else "no change is certain yet") if found["open"] else (
+    yet = " yet" if any(c.get("waits") for c in found["open"]) else ""        # only where a later night can decide it
+    words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if found["open"] else (
         "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] else "nothing changed")
     return words, f"({', '.join(filter(None, (older, again if found['again'] else '')))})"
 
@@ -268,7 +269,7 @@ def change_line(data, items, word):
 def change_sentence(data, c):
     """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other."""
     metric, row, own = c["metric"], c["row"], c["line"]["own"]     # a build of one's own has its label in the runtime's name
-    (name, unit, _), old, new = METRIC[metric], version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
+    name, unit, old, new = speed_name(c), METRIC[metric][1], version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
     sure = c["beside"] and c["verdict"] in CALLED
     what = change_words(metric, c["prev_value"], c["value"], beside=sure)
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
@@ -297,7 +298,7 @@ def told(data):
 
 def told_line(data, items):
     c = _largest(data, items)
-    (name, unit, _), row = METRIC[c["metric"]], c["row"]
+    name, unit, row = speed_name(c), METRIC[c["metric"]][1], c["row"]
     new = "the own build" if c["line"]["own"] else version_name(c["point"]["engine"])
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
     more, rest = numbers(items) - 1, numbers(others([x for x in data["changes"]["open"] if x["beside"]], items))
@@ -314,7 +315,7 @@ def told_line(data, items):
 def open_line(data, short=False):
     """What nobody can call yet. A fall that waits for a second night comes first. Without one: the largest fall that the runs do not allow
     to call, or else the largest rise of two versions side by side, with its numbers. The others are counted, and with `short` all of
-    them. A number that differs between two days and rests on first answers is counted, never named: a first answer decides nothing."""
+    them. A number that differs between two days and rests on first answers is counted, never named: there a first answer decides nothing."""
     waits, found = told(data), [c for c in data["changes"]["open"] if not c["tell"]]
     beside, worse = [c for c in found if c["beside"]], [c for c in data["changes"]["new"] if c["pct"] < 0]
     between = others([c for c in found if not c["beside"] and c["pct"] < 0], [*waits, *beside, *worse])
@@ -353,7 +354,7 @@ def back_line(data):
         return ""
     c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], not c["line"]["own"], c["metric"] != "mem_peak_mb",
                                   abs(natural_change(c["back"]["prev_value"], c["back"]["value"]))))
-    (name, unit, _), row, own = METRIC[c["metric"]], c["row"], c["line"]["own"]
+    name, unit, row, own = speed_name(c), METRIC[c["metric"]][1], c["row"], c["line"]["own"]
     new = "the own build" if own else version_name(c["point"]["engine"])
     up, called = c["back"]["value"] > c["back"]["prev_value"], (c["beside"] or c["same"]) and c["back"]["called"]
     head = ("more memory" if up else "less memory") if c["metric"] == "mem_peak_mb" else ("faster" if up else "slower") if called else "higher" if up else "lower"
@@ -547,7 +548,7 @@ def _cell(data, c):
             "measured": "side by side" if c["beside"] else "one version, run after run" if c["same"] else apart, "times": c["times"],
             "limit_pct": None if c["limit"] is None else round(c["limit"], 1),
             "usual_spread_pct": None if c["spread"] is None else round(c["spread"], 1), "why_open": c["why"],
-            "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
+            "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
 
 
 def _gap(data, g):

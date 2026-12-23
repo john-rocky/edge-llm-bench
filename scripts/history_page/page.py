@@ -19,8 +19,9 @@ import standings as S
 from names import COLOURS, OTHER_COLOUR, device_name, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
-from words import (METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number,
-                   pass_words, plural, processor_of, rule_sentences, sentence, task_name, task_words, why_no_order, with_version)
+from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number,
+                   pass_words, plural, processor_of, rule_sentences, sentence, speed_name, task_name, task_words,
+                   why_no_order, with_version)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIVALS_PER_TABLE = 3
@@ -173,7 +174,8 @@ def top(data):
     more = f' <a href="#changed">{plural(unlike, "number")} could not be compared with the version before</a>.' if unlike else ""
     if undecided:
         down, up = (digest.numbers([c for c in undecided if (c["pct"] < 0) is side]) for side in (True, False))
-        more += (f' <a href="#changed">{plural(digest.numbers(undecided), "number")} moved by more than {SPREAD_FLAG:g} %, but cannot be decided yet</a>: '
+        yet = " yet" if all(c.get("waits") for c in undecided) else ""
+        more += (f' <a href="#changed">{plural(digest.numbers(undecided), "number")} moved by more than {SPREAD_FLAG:g} %, but cannot be decided{yet}</a>: '
                  f"{down} for the worse, {up} for the better.")
     if same:
         more += f' <a href="#changed">{plural(len(same), "number")} fell with the same version</a>, in more than one run in a row.'
@@ -252,7 +254,7 @@ def board(data):
         other = digest.numbers(digest.others(left, [c for c in left if FIRST_ANSWERS in c["why"]]))
         parts = []
         if first:
-            parts.append(f"{plural(first, 'number')} of first answers after the program starts, which decide nothing")
+            parts.append(f"{plural(first, 'number')} of first answers after the start, which decide nothing between two days")
         if other:
             parts.append(f"{other}{' more' if first else ' numbers' if other > 1 else ' number'} that the runs do not decide")
         if parts:
@@ -286,6 +288,7 @@ def board_row(data, c):
     by = f"{new / old:.1f}×" if new >= 2 * old else f"{abs(new / old - 1) * 100:.0f}\u00a0%"
     where = f"{digest.device(data, row['device'])}, {row['processor']}, {task_name(row['task']) or '1,024 tokens'}"
     was, now = version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
+    where += f", {ANSWERS[c['answer']]}" if c["answer"] else ""
     versions = f"{was}, same version" if c["same"] and not own else f"{was} → {now}"
     bars = "".join(f'<span class="d">{esc(day(point["captured"], short=True))}</span>'
                    f'<span class="track"><span class="bar {when}" style="width:{100 * value / max(old, new):.1f}%"></span></span>'
@@ -531,11 +534,11 @@ def change_table(data, items):
     rows = []
     for c in items:
         row, metric, called = c["row"], c["metric"], c["verdict"] in CALLED
-        name, unit, _ = METRIC[metric]
+        unit = METRIC[metric][1]
         rows.append(
             f'<tr class="{"bad" if c["pct"] < 0 and called else ""}"><td>{arrow(c["pct"] < 0) if called else ""} <b>{esc(c["runtime"])}</b> '
             f'{esc(change_words(metric, c["prev_value"], c["value"], beside=called and (c["beside"] or c["same"])))}'
-            f'<small>{esc(name)}, {esc(how_measured(c))}; {esc(limit_words(data, c))}</small></td>'
+            f'<small>{esc(speed_name(c))}, {esc(how_measured(c))}; {esc(limit_words(data, c))}</small></td>'
             f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'
             f'<td>{number(metric, c["prev_value"])} → <b>{number(metric, c["value"])}</b> {esc(unit)}'
             f'<small>{esc(version_name(c["prev_engine"]))}, {day(c["prev"]["captured"], short=True)}{esc(few_runs(c["runs"][0]))} → '
@@ -718,7 +721,8 @@ def step_words(step):
     """'▼ 25 % vs v1.4.0' for a version measured side by side, '▼ 12 % vs 1 Oct' for one of another day."""
     than = f"vs {version_name(step['prev_engine']) if step['beside'] else day(step['prev']['captured'], short=True)}"
     return (arrow(step["verdict"] == "slower") + " "
-            + esc(f"{change_words(step['metric'], step['prev_value'], step['value'], short=True)} {than}{', same version' if step['same'] else ''}"))
+            + esc(f"{change_words(step['metric'], step['prev_value'], step['value'], short=True)} {than}{', same version' if step['same'] else ''}"
+                  f"{', ' + ANSWERS[step['answer']] if step['answer'] else ''}"))
 
 
 def why_missing(data, row, rt):
@@ -992,7 +996,8 @@ def mark_lines(p):
 def change_lines(mark):
     if mark.get("verdict") in CALLED:
         words = change_words("decode_tps", mark["prev_value"], mark["value"], beside=bool(mark.get("beside")))
-        return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"]
+        return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"
+                + (f" ({ANSWERS[mark['answer']]})" if mark.get("answer") else "")]
     if mark.get("engine_changed") is False and mark.get("build_changed"):
         return ["the same version, built anew"]
     return []

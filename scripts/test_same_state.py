@@ -710,6 +710,31 @@ class SameState(unittest.TestCase):
                 self.assertEqual(board.order(plat, NATIVE, *pair) is None, bool(want), (plat, launches))
                 self.assertEqual(want in board.not_ranked(plat, NATIVE, *pair) if want else board.not_ranked(plat, NATIVE, *pair) == [], True)
 
+    def test_a_change_of_a_version_needs_the_start_of_an_order(self):
+        """On a phone's CPU; one function says it for two runtimes and for two versions of one."""
+        def why(a, b, arm="litert-lm-cpu", plat="android", lab=False):
+            sides = [{"cpu_start_drops": x, "lab_phone": lab, "start_heat": x} for x in (a, b)]
+            return board.slowed_start(plat, arm, *sides, one_job=False)
+        lowered = "the processor's clock was already lowered at the start"
+        self.assertEqual([why([0, 0], [0, 5]), why([0, 0], [0, 5.1]), why([28, 28], [28, 28])], ["", lowered, lowered])
+        self.assertEqual(why(None, [0, 0]), "the processor's clock at the start was not recorded")
+        self.assertEqual([why([28.3, 28.3], [27, 28.3], lab=True), why([28.3, 28.3], [26, 28.3], lab=True)],
+                         ["", "the lab phone did not hold the processor's clock alike"])
+        with patch.object(board, "_lab_jobs", lambda a: a["jobs"]):
+            same, other = ({"cpu_start_drops": [28, 28], "lab_phone": True, "jobs": {job}} for job in ("a", "b"))
+            self.assertEqual([board.slowed_start("android", "litert-lm-cpu", same, b, one_job=one) for b in (same, other) for one in (True, False)],
+                             ["", "", "not known to be measured inside one job on one phone of the lab", ""])
+        self.assertEqual([why(["nominal"], [heat], plat="ios") for heat in ("nominal", "fair")], ["", "a launch did not start at the heat state nominal"])
+        self.assertEqual([why([0, 0], [30, 30], "litert-lm-gpu"), why(None, None, "litert-lm-gpu"), why([0, 0], [30, 30], plat="mac")], [""] * 3)
+
+    def test_the_later_passes_alone(self):
+        """A phone's text cell reads the first pass of each launch; both speeds of the later ones are there when somebody asks."""
+        rows = [row("android", "litert-lm-cpu", LONG, cold, decode, minute=m, prefill_tps=str(prompt + m))
+                for m in range(3) for cold, decode, prompt in ((True, 20, 300), (False, 24, 400))]
+        first, later = board.arm_row(rows), board.arm_row(rows, later=True)
+        self.assertEqual((first["cold_median"], first["prefill"], later["warm"], later["prefill"]), (20, 301, 24, 401))
+        self.assertEqual((board.first_full_pass("android", LONG, first), board.first_full_pass("android", LONG, later)), (True, False))
+
     def test_a_prompt_clock_that_stopped_early_is_in_no_order(self):
         """llama.cpp in the Mac app before 2026-12-05 22:27 UTC (run_flags.PROMPT_CLOCK_EARLY): the rate is no number, and no
         other llama.cpp row with the same fault is held against it either."""

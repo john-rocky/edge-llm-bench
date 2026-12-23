@@ -46,6 +46,24 @@ def moves(*entries):
 
 
 class Verdict(unittest.TestCase):
+    def test_first_answers_take_two_nights(self):
+        """However large the change is, and a rise as well as a fall. Two nights are judged as for every other number."""
+        old, one, two = side(100), night(1), night(2)
+        for what, measured, want, words in (
+                ("one night", [(one, old, side(30))], 0, changed.FIRST_WORDS),
+                ("a rise on one night", [(one, old, side(180))], 0, changed.FIRST_WORDS),
+                ("two sessions of one night", [(one, old, side(70)), (night(1, 23), old, side(70))], 0, changed.FIRST_WORDS),
+                ("two nights", [(one, old, side(70)), (two, old, side(72))], -1, ""),
+                ("two nights, up", [(one, old, side(130)), (two, old, side(125))], 1, ""),
+                ("two nights that do not agree", [(one, old, side(70)), (two, old, side(130))], 0, ""),
+                ("the second night shows nothing", [(one, old, side(70)), (two, old, side(100))], 0, ""),
+                ("nothing", [(one, old, side(100)), (two, old, side(100))], 0, ""),
+                ("too few runs", [(one, old, side(70, n=2))], 0, changed.FEW_WORDS)):
+            with self.subTest(what):
+                v = changed.verdict(measured, 5, first=True)
+                self.assertEqual((v["sign"], v["one_night"], changed.words(v)), (want, False, words))
+        self.assertEqual(changed.verdict([(one, old, side(30))], 5)["sign"], -1, "a later answer: one night is enough")
+
     def test_nights(self):
         old, one, two = side(100), night(1), night(2)
         for what, measured, limit, want in (

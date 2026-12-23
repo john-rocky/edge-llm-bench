@@ -6,7 +6,9 @@ Whether a version changed a number is said by the bench's own two rules:
   different days   regression_rule.py: past 5 % and past what repeats of one version usually differ on this row; and it has to
                    hold in the runs and against every day of the older version (_between_days)
   one version      against its own earlier runs: only a fall, and only from its second run on (_same_version)
-None of them calls a speed that comes from the first answer after the program starts (render_leaderboard.first_full_pass).
+A speed of the first answer after the program starts (render_leaderboard.first_full_pass) is compared with another first answer only,
+side by side, and it takes two nights; where both versions gave later answers too, those are compared. Between two days it calls
+nothing. On a phone's CPU no rule calls a change of a speed from a slowed start (render_leaderboard.slowed_start).
 
 A step is one such comparison: the newest version of a line against an older one, for one metric.
 """
@@ -22,10 +24,10 @@ from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read
 import prompt_clock
 from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
 from regression_watch import diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
-from render_leaderboard import first_full_pass, same_start
+from render_leaderboard import first_full_pass, headline_state, same_start, slowed_start
 from run_flags import told_words
-from standings import BETTER, METRICS, SPEEDS, build_lines, build_rows, last_run, mark_newest, order, order_of, stand_in, why_empty
-from words import number
+from standings import BETTER, METRICS, SPEEDS, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, stand_in, why_empty
+from words import number, shorter
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -122,13 +124,15 @@ def _since(line, step, metric, last):
     shows it says so. Back = within SPREAD_FLAG of the older version, and as far away from what the called runs read."""
     if not step or step["verdict"] not in CALLED or step["pct"] > 0:
         return step
-    old, new = step["prev"], step["point"]
-    alone = [p for p in own_sessions(line, metric) if p["began"] > new["began"] and same_start(line["platform"], line["arm"], old["a"], p["a"])
+    old, new, points = step["prev"], step["point"], own_sessions(line, metric)
+    if step["answer"] == "later":       # the pair was read from the later answers of the launches
+        points = [p for p in map(later_answers, points) if p and regression_value(p, metric)]
+    alone = [p for p in points if p["began"] > new["began"] and same_start(line["platform"], line["arm"], old["a"], p["a"])
              and changed.tells(_side(old, metric), _side(p, metric))]
 
     def is_back(p):
         return _step(old, p, metric)["pct"] >= -SPREAD_FLAG and _step(new, p, metric)["pct"] > SPREAD_FLAG
-    if not alone or alone[-1] is not line["current"] or not is_back(alone[-1]):
+    if not alone or alone[-1]["sitting"] != line["current"]["sitting"] or not is_back(alone[-1]):
         return step
     told = any(is_back(p) for p in [p for p in alone if p["sitting"] not in last][-1:])
     return {**step, **_step(old, alone[-1], metric), "verdict": "small", "news": not told,
@@ -163,7 +167,8 @@ def _step(old, new, metric, **more):
     value, before = regression_value(new, metric), regression_value(old, metric)
     return {"metric": metric, "same": False, "prev": old, "point": new, "prev_engine": old["engine"], "value": value, "prev_value": before,
             "pct": diff_pct(value, before, BETTER[metric] == "higher"), "why": [], "spread": None,
-            "runs": tuple(len(_runs(p, metric)) for p in (old, new)), **more}
+            "runs": tuple(len(_runs(p, metric)) for p in (old, new)),
+            "answer": "" if metric not in SPEEDS else new.get("answer") or ("first" if answer_of(old) and answer_of(new) else ""), **more}
 
 
 def _side(point, metric):
@@ -177,17 +182,16 @@ def _side_by_side(line, engine, metric, last):
     """The newest version against `engine` in every session that measured both, or None. changed.py forms the nights from the
     start of the first run of each pair. What one session said, the next one answers: it is confirmed, or it did not come back, and
     then the sessions after that one are judged anew."""
-    pairs = [(old, new) for old, new in measured_beside(line["every"], engine, line["current"]["engine"])
+    pairs = [_answers(old, new, metric) for old, new in measured_beside(line["every"], engine, line["current"]["engine"])
              if regression_value(old, metric) and regression_value(new, metric)]
     if not pairs:
         return None
-    alike = [(old, new) for old, new in pairs if same_start(line["platform"], line["arm"], old["a"], new["a"])]
-    telling = [(old, new) for old, new in alike if changed.tells(_side(old, metric), _side(new, metric))]
-    old, new = (telling or alike or pairs)[-1]
+    alike = [(old, new) for old, new in pairs if not _not_judged(line, old, new, metric)]
     place, known = (changed.place_limit(*_where(line, metric)), changed.known(*_where(line, metric))) if metric in SPEEDS else (changed.ONE_NIGHT, True)
 
     def judge(some):
-        return changed.verdict([(min(a["began"], b["began"]), _side(a, metric), _side(b, metric)) for a, b in some], place)
+        return changed.verdict([(min(a["began"], b["began"]), _side(a, metric), _side(b, metric)) for a, b in some], place,
+                               first=metric in SPEEDS and any(answer_of(b) for _, b in some))
 
     def one_order(some):     # an iPhone starts each version once in a run, and can be slower in the second of two starts
         return line["platform"] == "ios" and len({a["began"] < b["began"] for a, b in some}) < 2
@@ -195,28 +199,32 @@ def _side_by_side(line, engine, metric, last):
     def heard(some):
         """What the last of these sessions told somebody: the sign of a change, "fall" where only the next one can decide, or 0."""
         said = judge(some)
-        if not some or _first_answers(*some[-1], metric):
-            return 0
         if said["sign"] and not one_order(some):
             return said["sign"]
         return "fall" if (said["sign"] or said["under"] is not None) and _step(*some[-1], metric)["pct"] < -SPREAD_FLAG else 0
-    begin = 0
-    for n in range(1, len(telling) - 1):
-        if heard(telling[begin:n]) and not heard(telling[begin:n + 1]):
-            begin = n + 1
-    telling = telling[begin:]
-    first = (telling if begin else pairs)[0][1]     # the chart has one point a night
+
+    def told(some):
+        """The sessions among these that are judged together: with enough runs, on the same answer after the start as the last of
+        them, and after the last one that took back what was said before it."""
+        some = [(a, b) for a, b in some if changed.tells(_side(a, metric), _side(b, metric))]
+        some = [(a, b) for a, b in some if metric not in SPEEDS or bool(answer_of(b)) == bool(answer_of(some[-1][1]))]
+        begin = 0
+        for n in range(1, len(some) - 1):
+            if heard(some[begin:n]) and not heard(some[begin:n + 1]):
+                begin = n + 1
+        return some[begin:]
+    telling, earlier = told(alike), told([(a, b) for a, b in alike if b["sitting"] not in last])
+    old, new = (telling or alike or pairs)[-1]
+    first = (telling or pairs)[0][1]     # the chart has one point a night
     first = next((p for p in line["points"] if (p["night"], p["engine"]) == (first["night"], first["engine"])), first)
     step = _step(old, new, metric, beside=True, first=first, times=1)
     if not alike:
-        return dict(step, verdict="open", news=new["sitting"] in last, limit=None,
-                    why=["the phone's CPU clock stood lower when one of the versions started"])
-    earlier = [(a, b) for a, b in telling if b["sitting"] not in last]
+        return dict(step, verdict="open", news=new["sitting"] in last, limit=None, judged=False, why=[_not_judged(line, old, new, metric)])
     now, before, nights, up = judge(telling), heard(earlier), judge(earlier)["nights"], 1 if BETTER[metric] == "higher" else -1
     verdict = "faster" if now["sign"] * up > 0 else "slower" if now["sign"] else "small"
     step["times"] = max(now["nights"], 1)
     # what the number had to pass: a loss is the same move as the gain it is the other way round, and a smaller percent
-    limit = (changed.MORE_NIGHTS if step["times"] > 1 else None if now["open"] else
+    limit = (changed.MORE_NIGHTS if step["times"] > 1 else None if now["open"] or now["first"] else
              changed.least(place, changed.percent(_side(old, metric), _side(new, metric))))
     if verdict in CALLED and one_order(telling):      # the run with the other order decides
         verdict, step["waits"] = "open", len({b["sitting"] for _, b in telling})
@@ -225,8 +233,6 @@ def _side_by_side(line, engine, metric, last):
         verdict, step["why"] = "open", [changed.words(now, known) or _disagree(telling, metric)]
         # the runs lie apart, only the second night is missing: in how many sessions it was seen
         step["waits"] = len({b["sitting"] for _, b in telling}) if now["under"] is not None else 0
-    if verdict != "small" and _first_answers(old, new, metric):
-        verdict, step["why"], step["waits"] = "open", [*step["why"], FIRST_ANSWERS], 0
     if verdict not in CALLED and not step.get("waits") and before:
         step["back"] = _was(*earlier[-1], metric, called=before != "fall", times=nights)
     if verdict in CALLED and before == now["sign"] and nights == 1 and now["nights"] > 1:
@@ -235,6 +241,7 @@ def _side_by_side(line, engine, metric, last):
 
 
 OVERLAP = "the runs of the two versions overlap"
+OTHER_ANSWER = "the two versions were not timed on the same answer after the start"
 
 
 def _disagree(pairs, metric):
@@ -302,11 +309,12 @@ def _fallen(line, points, metric, last):
 
     def called(some):
         return len(some) > 1 and changed.verdict([(p["began"], _side(base, metric), _side(p, metric)) for p in some], limit)["sign"] < 0
-    low, first = points[-count:], _first_answers(base, new, metric)
-    sure = called(low) and not first
-    return _step(base, new, metric, beside=False, same=True, times=count, waits=int(count == 1 and not first), limit=changed.least(limit, -1),
+    low, first = points[-count:], bool(answer_of(base) or answer_of(new))
+    why = FIRST_ANSWERS if first else next(filter(None, (_start(line, base, p, metric) for p in low)), "")
+    sure = called(low) and not why
+    return _step(base, new, metric, beside=False, same=True, times=count, waits=int(count == 1 and not why), limit=changed.least(limit, -1),
                  verdict="slower" if sure else "open", news=not called([p for p in low if p["sitting"] not in last]) if sure else True,
-                 why=[] if sure else [f"{count} session{'' if count == 1 else 's'} so far", *([FIRST_ANSWERS] if first else [])])
+                 why=[] if sure else [f"{count} session{'' if count == 1 else 's'} so far", *filter(None, [why])])
 
 
 def _different_days(line, metric, last):
@@ -330,12 +338,34 @@ def _different_days(line, metric, last):
     return dict(_step(prev, line["current"], metric, beside=False, times=1, verdict=verdict, news=not held, limit=limit), spread=vp["spread"], why=why, **back)
 
 
-FIRST_ANSWERS = "these are first answers after the program starts, and a first answer decides nothing"
+FIRST_ANSWERS = "these are first answers after the start, and between two days a first answer decides nothing"
 
 
-def _first_answers(old, new, metric):
-    """Is a speed of one of the two the first full pass of a process? The memory is that of the whole run."""
-    return metric != "mem_peak_mb" and any(first_full_pass(p["platform"], p["task"], p["a"]) for p in (old, new))
+def answer_of(point):
+    """The judge's word for the answer that a point's speeds come from where that is a first one after the start, else ''."""
+    where = point["platform"], point["task"], point["a"]
+    return headline_state(*where) if first_full_pass(*where) else ""
+
+
+def _answers(old, new, metric):
+    """The two points of one session as a speed of them is compared: where the table has the first answer of each launch and both
+    versions gave later ones too, those. The memory is that of the whole run."""
+    if metric in SPEEDS and answer_of(old) and answer_of(new):
+        later = [later_answers(p) for p in (old, new)]
+        if all(p and regression_value(p, metric) for p in later):
+            return tuple(later)
+    return old, new
+
+
+def _start(line, old, new, metric, beside=False):
+    """What the starts of two points say against calling a change of a speed, or ''. beside: they are of one session."""
+    return shorter(slowed_start(line["platform"], line["arm"], old["a"], new["a"], one_job=beside)) if metric in SPEEDS else ""
+
+
+def _not_judged(line, old, new, metric):
+    """Why nobody can say whether a version changed a speed between two points of one session, or ''."""
+    states = {answer_of(p) for p in (old, new)} if metric in SPEEDS else {""}
+    return OTHER_ANSWER if len(states) > 1 or " / " in "".join(states) else _start(line, old, new, metric, beside=True)
 
 
 def _between_days(line, old, new, metric, verdict):
@@ -345,8 +375,10 @@ def _between_days(line, old, new, metric, verdict):
     more than half of its days, the number is where the older version had been before: "small"."""
     if verdict not in (*CALLED, "open"):
         return verdict, []
-    if _first_answers(old, new, metric):
+    if metric in SPEEDS and (answer_of(old) or answer_of(new)):
         return "open", [FIRST_ANSWERS]
+    if why := _start(line, old, new, metric):
+        return "open", [why]
     days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric)
             and (p is old or not why_unlike(line, p, new))]
     up, value = regression_value(new, metric) > regression_value(old, metric), regression_value(new, metric)
@@ -459,7 +491,7 @@ def changes(tables, last, subject=None):
                         if step["verdict"] == "unlike":
                             out["unlike"].append(item)
                             continue
-                        met = not line["own"] and step is not fall
+                        met = not line["own"] and step is not fall and step.get("judged", True)
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
                         if "back" in step and (own or step["back"]["called"]):
                             out["back"].append(item)
