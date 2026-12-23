@@ -7447,13 +7447,14 @@ def pause_cases(tmp, dj):
        f"timing run: a pause of 40 minutes, or four of them, is no dead phone: the push under the job's end has no limit of "
        f"its own (a sitting's push keeps its 30 min), and the job counts the send's own time only ({asked}; {ends})")
 
-    # --- the log says how long, and the rate is that of the time the send went on (none here: a second at least counts)
+    # --- the log says how long, and the rate is that of the time the send went on (none here: a second at least counts); the
+    # anchors file of 0.4 GB goes first
     nb = NightBench(tmp, dj, "pause")
     paused = iter([0.0, 2460.0, 2460.0])
     with contextlib.redirect_stderr(io.StringIO()):
         nb.evening(datetime.datetime(2099, 1, 1, 21, 0), sends_paused=lambda: next(paused, 2460.0))
     said = [ln for ln in nb.said.getvalue().splitlines() if ": sent m_" in ln]
-    ok(len(said) > 1 and ", 4000.0 MB/s; paused for 41m of it in all, a timing run used this computer)" in said[0]
+    ok(len(said) > 1 and ", 400.0 MB/s; paused for 41m of it in all, a timing run used this computer)" in said[0]
        and "paused" not in said[1], f"timing run: the log says how long a send was paused in all, its MB/s without that, and "
        f"nothing of one that was not ({said[:2]})")
 
@@ -7591,6 +7592,19 @@ def told_cases(tmp, dj):
        and out["retake"] == (dj.EXIT_OK, ["anchors", "a", "b", "x"], ["DEVICE", "OK"], 1) and nb.retakes() == ["pending"],
        f"side build: a firing whose runs all lack theirs ends as DEVICE with a line, a retake that lacks one gives the night to the "
        f"week's runs, and neither reads as done ({out})")
+
+    # --- the anchors' model file changed on the Hub: the evening sends it, or no run of the night could start
+    nb.retake(monday)       # none pending: a retake's list has the anchors' rows in it
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    was = nb.hub[("m/anchor", "anchor.litertlm")]
+    nb.hub[("m/anchor", "anchor.litertlm")] = nb.blob("anchor.litertlm, a newer one", 0.5)
+    _, sent, _ = nb.evening(night - datetime.timedelta(hours=5))
+    code, made, reasons = nb.fire(night)
+    nb.hub[("m/anchor", "anchor.litertlm")] = was
+    ok([n for n, _ in sent] == ["m_anchor_anchor.litertlm"] and (code, made) == (dj.EXIT_OK, ["anchors", "a", "b", "x"]),
+       f"evening: the anchors' own file is sent ahead when this host has another one than the phone ({[n for n, _ in sent]}; {code}; "
+       f"{made}; {reasons})")
 
 
 def night_cases(tmp, dj):

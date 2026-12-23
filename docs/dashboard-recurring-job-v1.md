@@ -1646,6 +1646,8 @@ that firing, one sitting each, counted as the firing counts them.
 - What to send is decided with the phone held, from the files and the free
   space as they are then. The floor is held against everything this part and
   the parts before it still add, their caches included.
+- The files of the anchor rows go first when the phone lacks one: no run of the
+  night starts without them.
 - It sends the very file this host checked, under the send limit and with the
   runner's own checks: the file of the Hub cache at the row's revision, an
   export, each file of a folder. No model file is downloaded: one this host lacks

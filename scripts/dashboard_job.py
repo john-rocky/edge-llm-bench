@@ -5946,8 +5946,8 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
     the runs without room that would have none with the copies of every other weekly run gone either (the second number
     counts them as gone), so that no later evening helps: a person makes the room. It is asked before a turn in the
     phone's line and again with the phone held: only the second answer is sent. A side build the run launches (`builds`,
-    NightBuilds) counts as one file and goes first. The first file missing of the first run that could then run tonight
-    whole:
+    NightBuilds) counts as one file and goes first; before it the anchors' own files. The first file missing of the first
+    run that could then run tonight whole:
     - none of the files it lacks was given up this evening; one this host has no copy of (nothing is downloaded) keeps
       only its own rows out (host_lacks), a run of which nothing is left gets none;
     - all of them would be over by `end`;
@@ -5982,7 +5982,10 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 words[p.tag] = f"not sent ahead: side build {'; '.join(stuck)}"
                 out.add(p.cells)
                 break
-            lacks = [(c, s) for c, s in [(c, "") for c in engines] + lacks if c.path not in sent]
+            # the anchors' files go first: no run starts without them (send_block), and no list of the night need name them
+            named = {c.path for c, _ in lacks} | set(sent)
+            first = [(c, s) for c, s in phone.lacks(schedule["anchors"]) or [] if c.local and c.path not in named]
+            lacks = first + [(c, s) for c, s in [(c, "") for c in engines] + lacks if c.path not in sent]
             if any(not c.local for c, _ in lacks):
                 names, rest = host_lacks(p.cells, dev)
                 if not rest:
@@ -5996,6 +5999,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 out.add(p.cells)
                 break
             _, adds, figures = part_takes(schedule, dev, p, phone)
+            adds += sum(send_bytes(c) for c, _ in first) / 1e9
             engines = {c.path: send_bytes(c) / 1e9 for c in engines if c.path not in counted}
             if engines:
                 adds += sum(engines.values())
