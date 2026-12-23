@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19020 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 19275 per-run device records (speed / memory / energy cells)
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
 
 Engine version is absent from pre-v1 rows (see the gap audit). Builds from
@@ -31,6 +31,7 @@ yardstick loaded the v0.16.0 dylib while the pins file stamped v0.18.0 (bench_co
 `model_file` (after `model_id`, 2026-10-19) is the artifact file the run loaded (the record's `model.file`, or
 `model.primaryFile` on the Apple native path; empty before): one model id can ship several files, and the
 session checker keys the prompt-token history by it (quant-label-rule: the recipe is visible in every row).
+`quantization` is the record's label in the words used now (`bench_common.current_label`); a record keeps its own.
 `prompt_version` (after `task`, 2026-10-19) is the version of the task's prompt text (the record's
 `conditions.promptVersion`, `prompts/text/versions.tsv`), empty where the record names none:
 `long-context-1024-gen256` reads `noref-2026-10-19` from the filler tail on, empty before (the "passage above"
@@ -38,7 +39,7 @@ tail); `long-context-2048-gen256-noref` reads `noref-2026-10-12` from 2026-10-19
 text. The session checker keys the prompt-token history by it, and a regression series across two versions is
 marked, never compared (`scripts/regression_watch.py` prompt_changed; `docs/dashboard-cells-v1.md` "1K task tail").
 `text_check` (after the peaks, 2026-10-06) is the record's `conditions.textCheck`:
-`PASS`, `FAIL:<flags>`, or empty where the run's decoded text was not checked; a
+`PASS`, `MARKED:<flags>`, `FAIL:<flags>`, or empty where the run's decoded text was not checked; a
 `FAIL` run stays a row here and in raw but pools into no number
 (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` text-check-rule).
 A Mac or iPhone record carries no `conditions.textCheck`: its `text_check` comes from
@@ -48,7 +49,11 @@ run's reply (`scripts/session_check.py`): `FAIL:<rules>` (`reply-empty`, `reply-
 Unlike the Android runner's check, written into the record at capture time from the
 stored decoded text, the screen runs on the sitting's dir before its commit and is kept
 beside the records (the same lexical tests, `android/bench/parsers.text_integrity`,
-and the cell gate's loop test).
+and the loop test). Since 2026-12-23 the stored reply sets either verdict right (`scripts/stored_reply.py`):
+`FAIL:reply-without-its-prompt` and `FAIL:reply-broken` give no number; `MARKED:reply-repeats-itself` and
+`MARKED:reply-off-task` give one that stands with the reason beside it and is in no order. The screen cannot call a
+reply off the question by its beginning, and where the record keeps no more nobody can: `FAIL:reply-not-checked`,
+no number.
 
 `cpu_capped` / `cpu_max_freq` (after `text_check`, 2026-10-07) are the CPU frequency
 cap the Android runner read during the run: `cpu_capped` = `true` when a cpufreq
@@ -58,7 +63,9 @@ below, empty where they were not read; `cpu_max_freq` = `p<N> <min>/<hw>` MHz pe
 policy (`conditions.cpuMaxFreqMHz`). A `true` run stays a row here and in raw; it
 pools into no number when `cpu_cap_drop_pct` is above the line
 (`render_leaderboard.CPU_CAP_MAX_DROP_PCT`, 15) and pools, counted, when it is at or
-below it (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` cpu-cap-rule).
+below it (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` cpu-cap-rule). On a
+long-input task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the
+engine release on that §13 names) and on the Android NPU and GPU arms it pools, counted, at any fall.
 
 `backend_registered` (after `cpu_max_freq`, 2026-10-07) reads the device lines in
 `conditions.backendRegistered` for Android llama.cpp side builds and Mac LiteRT-LM NPU.
@@ -74,13 +81,59 @@ cpufreq policies of those CPUs (`conditions.cpusAllowedList`, else the launch ma
 else every CPU), one decimal; `0.0` where the caps were read and none of them fell,
 empty where they were not read. `render_leaderboard.arm_row` keeps a `cpu_capped`
 `true` run out of every number when it is above `CPU_CAP_MAX_DROP_PCT` (15) and pools
-it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule).
+it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule); the long-input and
+accelerator-arm runs above pool whatever this column says.
 
-`run_flags` (before `source_record`, 2026-12-23) is the run's flags, comma-separated: the record's
+`run_flags` (after `cpu_cap_start_drop_pct`, 2026-12-23) is the run's flags, comma-separated: the record's
 `conditions.protocolFlags`, and what other fields say about how it ended (`engine-exit-<n>`, `stop-<reason>`,
 `status-failed`, `endurance-<status>`, a `native-benchmark-<P>x<D>` run's other token counts). The table in
 `scripts/run_flags.py` says which of them end the run: such a run stays a row here and in raw but pools into no number (`render_leaderboard.arm_row`;
-`methodology/fairness-rules.md` run-ended-rule). So does a run with a flag the table does not know.
+`methodology/fairness-rules.md` run-ended-rule). So does a run with a flag the table does not know. A run with
+`prompt-clock-early` counts, but its `prefill_tps` does not: llama.cpp in the Mac and iPhone app before
+2026-12-05 22:27 UTC, every task but `native-benchmark-*`. Its `harness_stamp` ends with the same words, so no
+series is compared across the fix of that clock.
+
+The `harness_stamp` of an MLX `native-benchmark-<P>x<D>` run of more than 1,024 tokens ends with the largest chunk in
+which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxPrefillSplit`). The chunks changed on
+2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.
+
+The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,
+`scripts/stored_reply.py`). `reply-without-its-prompt` and `reply-broken`: the run pools into no number.
+`reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says
+so beside its number, and no order is
+read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode
+speed. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
+keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most
+often), so nobody can check it.
+
+`bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on
+llama-bench rows only (Android and Windows `llama.cpp*`, `native-benchmark-<P>x<D>`): which repetition
+`prefill_tps` and `decode_tps` are (`prefill 1 of 5; decode 2 of 5`), and the means of the repetitions,
+which the two columns held until then. The repetitions come from the record or, on a record of before
+2026-12-23, from its log; where the log has none, the mean stays and `bench_pass` says so
+(`decode mean, no log`); a decode launch of one repetition reads `decode first of 1`, and neither pools with
+counted runs (`render_leaderboard.arm_row`). `after 5 prompt passes` marks the records whose two tests
+shared one launch (`methodology/fairness-rules.md` same-pass-rule).
+
+`model_sha256` (after `decode_tps_mean`, 2026-12-23) is the sha256 of the model file where the record has one: the
+Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.
+`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often
+rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.
+
+`counted_pass` and `launch_pass` (2026-12-23) are filled on a text launch that does its task several times: the
+launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's
+number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other
+pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,
+`methodology/fairness-rules.md` cold-warm-split).
+
+`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine
+had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,
+`new engine in a used process`); empty on every record that does not say.
+
+`ttft_clock` (before `source_record`, 2026-12-23): what `ttft_ms` spans on a text task of the Mac and the
+iPhone. `call to first text`: the program's clock from its call to the first text of the reply. `prompt pass
+and first pick`: ONNX Runtime's Mac records before that day, without the chat template, the tokenizer and the
+generator's creation. Empty: not said. One median holds one clock (`render_leaderboard.arm_row`).
 
 Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,
 MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =
@@ -90,6 +143,23 @@ minus their measured overlaps with the first two); `mem_external_*` =
 `memory{Median,Peak}ExternalMB`, the mapped file pages in the page table;
 `mem_overlap_at_total_peak_mb` = the overlaps subtracted at the total's peak
 (`memoryAtTotalPeak.overlapMB`). Definitions: `methodology/memory.md` "Three places and a total".
+
+`first_step_ms`, `first_step_warm_ms`, `first_step_max_ms` (after `model_sha256`, 2026-12-23), LiteRT-LM
+rows only: the time from the end of the prompt's clock to the first output token. `first_step_ms`: this run's,
+measured. `first_step_warm_ms`: after a warm-up, from the second pass of the same process. Both from the stored
+logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to
+the first streamed text. `ttft_ms` of a row whose number the engine wrote is no such time: it adds one mean
+decode step to the prompt. No record is changed. `methodology/measurement.md` "TTFT".
+`ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first
+text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).
+
+`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,
+where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.
+
+Stored numbers known to read wrong until they are measured again:
+
+- Too low: ExecuTorch v1.5.1 on the Pixel 8a's CPU with Qwen3 0.6B, rows of 2026-10-07 and 10-08. ExecuTorch counts all 9 cores of this phone and starts 9 threads, but our launch leaves it 4 cores (`taskset f0`). With `--cpu_threads=4` the same file replies at 59.3 and 58.9 tok/s against 33.4 and 32.9 (launches in turn, 2026-12-23; their records are not in this repository). Short chat: reply 32.6 tok/s (low by 44 %), prompt 204.3 (by 7 %); 1K text: reply 11.6 (by 30 %), prompt 203.9 (by 9 %). The other ExecuTorch rows of this phone ran with 9 threads too; 4 were not tried with them.
+- Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
 
 Release-regression diffing over this layer: `scripts/regression_diff.py`
 (quality joins on tag; device cells join on device/runtime/model/task/cold-warm
