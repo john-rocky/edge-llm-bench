@@ -3,7 +3,7 @@
 version_trigger.py --upstream reads it) and "upstream_releases" (what was checked of each).
 
   ./bench release-watch --json FILE
-  python3 scripts/upstream_index.py add --from FILE [--index INDEX] [--out INDEX]    # the newest named release
+  python3 scripts/upstream_index.py add --from FILE [--index INDEX] [--out INDEX]    # the build that FILE names
   python3 scripts/upstream_index.py check [--index INDEX] [--before OLD]             # the form; nothing but additions
 
 add downloads the release's own archive for each platform (scripts/release_watch.py LLAMA_ARCHIVES), takes its SHA-256 here
@@ -115,14 +115,14 @@ def entry_of(found, build, day):
 
 
 def added(index, found, root, day):
-    """INDEX with the newest named release checked and entered -> (the new index, what was added in words, "" for nothing)."""
+    """INDEX with the build that FOUND names checked and entered -> (the new index, what was added in words, "" for nothing)."""
     require(found.get(RUNTIME), f"{RUNTIME} was not read: {(found.get('not_read') or {}).get(RUNTIME)}")
     build = found[RUNTIME]
     after = copy.deepcopy(index)
     table = after.setdefault(RELEASES, {}).setdefault(RUNTIME, {})
     new = build not in table
     entry = table.setdefault(build, entry_of(found, build, day) if new else None)
-    words = [f"{RUNTIME} {build} ({entry['release']}), {len(entry['archives'])} archives checked"] if new else []
+    words = [f"{RUNTIME} {build} ({entry['release'] or 'no named release'}), {len(entry['archives'])} archives checked"] if new else []
     for archive in entry["archives"]:
         platform = archive["platform"]
         listed = {run["device"] for run in archive.get("ran_on", ())}
@@ -162,7 +162,8 @@ def problems(index):
         f"newest checked release is {newest(table)}")
     for build, entry in table.items():
         ask(set(entry) == {"release", "published", "checked", "archives"}, f"{build}: its fields are {sorted(entry)}")
-        ask(RELEASE.fullmatch(str(entry.get("release"))), f"{build}: release {entry.get('release')!r}")
+        # null: a build of a day, which no named release belongs to
+        ask("release" in entry and (entry["release"] is None or RELEASE.fullmatch(str(entry["release"]))), f"{build}: release {entry.get('release')!r}")
         days = [str(entry.get(key)) for key in ("published", "checked")]
         ask(all(map(DAY.fullmatch, days)) and days[0] <= days[1], f"{build}: published {days[0]}, checked {days[1]}")
         archives = entry.get("archives") or []

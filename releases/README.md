@@ -38,8 +38,8 @@ curl -fsSL https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/rele
   jq '.upstream["llama.cpp"] as $build | .upstream_releases["llama.cpp"][$build]'
 ```
 
-`release` is the named release the build belongs to (llama.cpp tags several builds a day; `vX.Y.Z` is the one it names),
-`published` its day, `checked` the day it was checked here. `archives` has one archive for each platform (`android-arm64`,
+`release` is the named release the build belongs to (llama.cpp tags several builds a day; `vX.Y.Z` is the one it names)
+or `null`, `published` its day, `checked` the day it was checked here. `archives` has one archive for each platform (`android-arm64`,
 `linux-x64`, `macos-arm64`, `windows-x64`; the plain CPU one on Linux and Windows) with its size and SHA-256, and
 `android-arm64-snapdragon`, the one for a Snapdragon phone's GPU and NPU, when the build has it.
 `"checked": "hash"` means that it was downloaded here and its SHA-256 taken from those bytes. `"checked": "ran"` means

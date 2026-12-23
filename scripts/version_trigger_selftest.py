@@ -775,7 +775,7 @@ def checked_upstream(temp, case):
         change(new, new["upstream_releases"]["llama.cpp"]["b300"])
         return new
     android = lambda e: e["archives"][0]        # noqa: E731
-    for change in (lambda n, e: e.pop("release"), lambda n, e: e.update(published="2026-12-31"), lambda n, e: e["archives"].pop(),
+    for change in (lambda n, e: e.pop("release"), lambda n, e: e.update(release=""), lambda n, e: e.update(release="b300"), lambda n, e: e.update(published="2026-12-31"), lambda n, e: e["archives"].pop(),
                    lambda n, e: android(e).update(sha256="1"), lambda n, e: android(e).update(checked="hash"),
                    lambda n, e: e["archives"][1].update(checked="ran"), lambda n, e: android(e)["ran_on"][0].pop("date"),
                    lambda n, e: n["upstream_releases"].update(other={}), lambda n, e: e.update(note="x"),
@@ -786,6 +786,15 @@ def checked_upstream(temp, case):
                    lambda n, e: e["archives"][1].update(name=android(e)["name"])):
         assert upstream_index.problems(changed(change)), change
     case("the check names a wrong form")
+    index.write_text(before)
+    put(temp, found.name, {**whole, "releases": {"llama.cpp": {**whole["releases"]["llama.cpp"], "release": None}}})
+    said, _ = add(10)
+    unnamed = read(index)["upstream_releases"]["llama.cpp"]["b300"]
+    assert "llama.cpp b300 (no named release), 4 archives checked" in said and unnamed == {
+        **unnamed, "release": None, "published": "2026-12-16", "checked": DAY} and upstream_index.problems(read(index)) == [], (said, unnamed)
+    put(temp, found.name, whole)
+    index.write_text(text)
+    case("a build that no named release belongs to is entered under its own name, its release null")
     # a build that has the Snapdragon archive: a fifth one, by its own label in the registry
     hub.llama("v1.4.0", "b310", "4" * 40, gpu=True)
     hub.tags(("b310", "4" * 40))
