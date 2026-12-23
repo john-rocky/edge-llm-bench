@@ -693,8 +693,9 @@ def write_reviews(top, dirs, results, verdicts, why, said=None):
 
 
 def remove_reviews(top, dirs):
-    """A REVIEW.md this step wrote at an earlier hold goes before the commit (a person's own
-    REVIEW.md, without the mark, stays)."""
+    """A REVIEW.md this step wrote at an earlier hold goes once the commit stands (a person's own
+    REVIEW.md, without the mark, stays). Not before: a post that is killed in between leaves the
+    sitting held, with its note, and it is posted again (stopped_sittings)."""
     for d in dirs:
         if own_review(top, d):
             os.remove(os.path.join(top, d, REVIEW))
@@ -709,13 +710,14 @@ def build_tree(top, head, dirs, tmp, back=(), also=()):
     (index, tree dir, lines before, lines after). `back`: files of the dirs that stay out (a held
     row's; one HEAD holds already is never taken away); `also`: files outside the dirs that go in."""
     index, tree = os.path.join(tmp, "index"), os.path.join(tmp, "tree")
+    notes_here = [f":(exclude){d}/{REVIEW}" for d in dirs if own_review(top, d)]       # of an earlier hold: never in the commit
     rc, have = git(top, "ls-tree", "-r", "-z", "--name-only", head, "--", *dirs, *also) if back or also else (0, "")
     if rc != 0:
         raise RuntimeError(f"git ls-tree failed: {short(have, 300)}")
     have = set(have.split("\0"))
     also = [p for p in also if p in have or os.path.exists(os.path.join(top, p))]
     out_of_it = sorted(set(back) - have)
-    for args in ([["read-tree", head], ["add", "--"] + list(dirs) + also]
+    for args in ([["read-tree", head], ["add", "--"] + list(dirs) + also + notes_here]
                  + [["update-index", "--force-remove", "--"] + out_of_it[i:i + 200] for i in range(0, len(out_of_it), 200)]):
         rc, out = git(top, *args, index=index)
         if rc != 0:
@@ -3056,7 +3058,7 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     def hold_git(why, said=None):
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
-        # REVIEW.md marks a sitting that waits for a decision by hand: a second look that took it away (remove_reviews) writes it again
+        # REVIEW.md marks a sitting that waits for a decision by hand: a second look leaves the one that is there
         if not args.dry_run and not (again and not said and all(os.path.exists(os.path.join(top, d, REVIEW)) for d in dirs)):
             write_reviews(top, dirs, results, verdicts, why + " (every dir passed the checker)" * (not held_dirs), said)
         log("held: " + why)
@@ -3066,6 +3068,8 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
 
     def hold_message(why):
         """The generated message is at fault, not the dirs: held, the ledger line, no REVIEW.md."""
+        if not args.dry_run:
+            remove_reviews(top, dirs)
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
         log("held: " + why)
@@ -3076,8 +3080,6 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
         return hold_git(f"a {busy} is in progress in the checkout: post again when it is done")
     if not branch:
         return hold_git("HEAD is detached: the post commits onto a branch")
-    if not args.dry_run:
-        remove_reviews(top, dirs)
     kept = held.kept_files(entries, names)
     rows = None
     if the_plan is not None and (rows_on or kept):
@@ -3150,6 +3152,8 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
                 return hold_git(f"a row that stays back is in the rebuilt summary: {short('; '.join(left), 200)}")
         rc, _ = git(top, "diff", "--cached", "--quiet", head, index=index)
         if rc == 0:
+            if not args.dry_run:
+                remove_reviews(top, dirs)
             notes.append("nothing to commit: the dirs and the summary are in HEAD already")
             log(notes[-1])
             did["there"] = True
@@ -3205,6 +3209,7 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
         sha, why, said = commit_index(top, index, head, branch, msg_file, list(dirs) + [SUMMARY_REL] + also, sw["push_bench"])
         if sha:
             did["commit"] = True
+            remove_reviews(top, dirs)
             break
         if not why.startswith("moved:") or attempt == 3:
             return hold_git(f"not committed: {why}", said)

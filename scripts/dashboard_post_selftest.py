@@ -813,7 +813,8 @@ def ff_cases(tmp, tools):
     ruled = os.path.join(tmp, "again.words")      # the lines the hook stops: they can change between two posts, and between the question and the push
     hook = os.path.join(b, ".git", "hooks", "pre-push")
     write(hook, f"#!/bin/sh\nwhile read -r l new r old; do\n  [ -e {ruled}.push ] && [ \"$l\" = \"$new\" ] && [ ! -e {ruled}.asked ] && {{ touch {ruled}.asked; exit 0; }}\n"
-          f"  git diff $old $new -- results/raw | grep '^+' | grep -qf {ruled} && {{ echo 'stopped: one line'; exit 1; }}\ndone\nexit 0\n")
+          f"  git diff $old $new -- results/raw | grep '^+' | grep -qf {ruled} && {{ echo 'stopped: one line'\n"
+          f"    [ -e {ruled}.kill ] && {{ rm {ruled}.kill; kill -9 $(ps -o ppid= -p $PPID); }}; exit 1; }}\ndone\nexit 0\n")
     os.chmod(hook, 0o755)
 
     def names(s):
@@ -906,6 +907,21 @@ def ff_cases(tmp, tools):
     ok(rc == 0 and out(twelve, thirteen, fourteen) == [True] * 3 and len(rows) == 1 and at(b) == remote_main(r)
        and not os.path.exists(os.path.join(b, twelve[0], "REVIEW.md")),
        f"again: a commit origin has by now stays, though the hook stops its line ({rc}, {out(twelve, thirteen, fourteen)}, {rows[-1]['note'][:120]})")
+    write(ruled, "black\n")
+    fifteen, _, _ = night(15, "black")
+    yesterday()
+    write(ruled + ".kill", "")        # the second try of it is killed while the hook is asked
+    _, rc, rows = night(16)
+    note = os.path.exists(os.path.join(b, fifteen[0], "REVIEW.md"))
+    ok(rc == 0 and len(rows) == 1 and note and not os.path.exists(ruled + ".kill"),
+       f"again: a second try that is killed leaves the note, and no ledger line ({rc}, {len(rows)} line, note {note})")
+    yesterday()
+    write(ruled, "white\n")
+    seventeen, rc, rows = night(17)
+    files = sh(b, "git", "--git-dir", r, "ls-tree", "-r", "--name-only", "main", "results/raw")
+    ok(rc == 0 and [x["dirs"] for x in rows] == [names(seventeen), names(fifteen)] and out(fifteen, seventeen) == [True, True]
+       and f"{fifteen[0]}/notes.txt" in files and f"{fifteen[0]}/REVIEW.md" not in files and not os.path.exists(os.path.join(b, fifteen[0], "REVIEW.md")),
+       f"again: it is posted again all the same, and the note is in no commit ({rc}, {len(rows)} lines)")
 
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
