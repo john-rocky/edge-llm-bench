@@ -111,10 +111,9 @@ Why weekly and not nightly:
 
 Release-triggered pass: after a pin bump and rebuild (OPERATIONS runbook
 "an engine shipped a release"), run `./bench regress
-matrices/dashboard-text-v1.cells --engine <arm> --version <v> --baseline
-campaign:<previous admitted campaign of that device>` per device. That path
-already exists; it produces the anchor-normalized verdicts and
-`results/summary/history.csv`. The weekly slot that follows becomes the
+matrices/dashboard-text-v1.cells --engine <runtime> --baseline
+campaign:<previous admitted campaign of that device>` per device. It says what
+changed by the rule of `./bench digest`. The weekly slot that follows becomes the
 first ordinary session on the new pin.
 
 The 2026-10-15 Android LiteRT-LM bump (v0.16.0 → v0.18.0, `android/engine-pins.json`

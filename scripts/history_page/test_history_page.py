@@ -3,9 +3,12 @@
 
     python3 scripts/history_page/test_history_page.py [-v]
 """
+import argparse
 import contextlib
 import datetime
 import html
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -23,6 +26,7 @@ import history  # noqa: E402
 import news  # noqa: E402
 import page as page_module  # noqa: E402
 import records  # noqa: E402
+import regression_diff  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
@@ -177,6 +181,247 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("Lower than on an earlier day, or more memory: 1", page)
         self.assertNotIn("Slower, or more memory", page)
         self.assertNotIn("or less memory", page)
+
+    def answer(self, code_and_print):
+        """(exit code, what is certain, what is open and why) of a digest that was just written, without the names of the folders."""
+        with open(os.path.join(self.results.path, "page", "changes.json")) as fh:
+            found = json.load(fh)
+        return code_and_print[0], *([(c["runtime"], c["metric"], c["direction"], c["change_pct"], c["before"]["version"], c["now"]["version"], c["why_open"])
+                                     for c in found[key]] for key in ("cells", "open")), len(found["not_comparable"])
+
+    def test_the_text_about_one_run_says_what_the_text_about_the_week_says(self):
+        """--run and --baseline choose what the text is about. They change no verdict on the same records."""
+        slow = {"v1.5.0": (92.0, 1000.0)}
+        self.results.weeks(["v1.3.0"] * 4 + ["v1.4.0"] * 5 + ["v1.5.0"], **slow)
+        older, newest = sorted(os.listdir(os.path.join(self.results.path, "raw")))[-2:]
+        week = self.answer(self.run_command("digest", *self.subject))
+        self.assertEqual((week[0], [c[4:6] for c in week[1]]), (10, [("v1.4.0", "v1.5.0")]))
+        about = ("digest", *self.subject, "--run", newest)
+        for chosen in ((), ("--baseline", "engine:v1.4.0"), ("--baseline", "engine:v1.4"), ("--baseline", "campaign:2026-11-26")):
+            self.assertEqual(self.answer(self.run_command(*about, *chosen)), week, chosen)
+        # an older one: what lies between the two is left out, and the text names the version it was held against
+        self.assertEqual({c[4:6] for part in self.answer(self.run_command(*about, "--baseline", "engine:v1.3.0"))[1:3] for c in part}, {("v1.3.0", "v1.5.0")})
+        # each device has its own newest version: here the other phone still runs v1.4.0
+        pixel = self.results.session("2026-12-04", [("litert-lm-gpu", "v1.4.0", 50, 500)], tag="pixel", phone={**PHONE, "modelIdentifier": "Pixel 8a", "ddp": {"deviceId": "akita-35"}})
+        both = self.answer(self.run_command(*about, "--run", pixel, "--baseline", "engine:v1.3.0"))
+        self.assertEqual({c[4:6] for part in both[1:3] for c in part}, {("v1.3.0", "v1.5.0")})
+        # another folder of the same week is none of its business
+        self.results.session("2026-12-04", [("litert-lm-gpu", "v1.4.0", 50, 500, {"model": "Other-1B"})], run=None, tag="other")
+        self.assertEqual(self.answer(self.run_command(*about)), week)
+        for wrong, why in ((("--run", "nowhere"), "has no folder of that name"), (("--run", newest, "--baseline", "engine:v9"), "no stored run of LiteRT-LM fits"),
+                           (("--run", older, "--baseline", "engine:v1.5.0"), "is v1.5.0, and this run measured v1.4.0"),
+                           (("--baseline", "engine:v1.4.0"), "needs --run and --subject")):
+            code, printed = self.run_command("digest", *self.subject, *wrong)
+            self.assertEqual((code, why in printed), (2, True), printed)
+
+    def regress(self, rows, *more, rc=0, runs=3, day="2026-12-10", notes=(), cells=()):
+        """./bench regress with a stand-in for the measuring -> (exit code, printed text). The folder is as ./bench matrix leaves it."""
+        loader = importlib.machinery.SourceFileLoader("bench_command", os.path.join(records.ROOT, "bench"))
+        bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_command", loader))
+        with unittest.mock.patch.object(sys, "path", list(sys.path)), unittest.mock.patch.dict(os.environ, {"BENCH_RAW_ROOT": os.path.join(self.results.path, "raw")}):
+            loader.exec_module(bench)
+            ran, out = [], io.StringIO()
+
+            def measure(args):
+                ran.append(args.campaign)
+                args.nothing = not rows
+                if rows:
+                    raw = os.path.join(self.results.path, "raw")
+                    os.rename(os.path.join(raw, self.results.session(day, rows, runs=runs, tag="new")), os.path.join(raw, f"{args.campaign}-android"))
+                    for name, *lines in notes:
+                        self.note(f"{args.campaign}-android", name, *lines)
+                return rc
+
+            def command(words, env=None):
+                self.assertEqual(words[1:3], [os.path.join(records.ROOT, "scripts", "history_page", "history.py"), "digest"])
+                self.assertTrue(words[words.index("--out") + 1].endswith(os.path.join("regression-reports" if "--report" in more else ".dashboard/regress", ran[0])))
+                if "--report" in more:
+                    return history.main(words[2:])
+                return history.main([os.path.join(self.results.path, "page") if words[n - 1] == "--out" else word for n, word in enumerate(words) if n > 1])
+            with open(os.path.join(os.path.dirname(self.results.path), "any.cells"), "w") as fh:
+                fh.write("".join(line + "\n" for line in cells))
+            if rows is not None:
+                bench.do_matrix = measure
+            bench.run = command if rows is not None else lambda words, env=None: 0       # None = the real do_matrix, whose programs do nothing
+            with unittest.mock.patch.object(sys, "argv", ["bench", "regress", os.path.join(os.path.dirname(self.results.path), "any.cells"), *more]), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = bench.main()
+        return code, out.getvalue(), ran
+
+    def test_regress_answers_by_the_rule_of_the_digest(self):
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 68, 1000)
+            self.place(120.0, True)     # one session decides nothing here
+            self.results.session("2026-12-02", [old, self.theirs])
+            chosen = ("--engine", "litert-lm", "--baseline", "engine:v1.4.0")
+            code, text, ran = self.regress([old, new, self.theirs], *chosen, "--version", "v1.5.0", "--campaign", "first")
+            self.assertEqual((code, ran), (0, ["first"]))
+            self.assertIn("Not decided yet: 32 % lower in one session", text)
+            self.assertNotIn("REGRESSION", text)
+            said = self.answer((code,))
+            self.assertEqual(said, self.answer(self.run_command("digest", *self.subject)), "the same records, the same answer")
+            code, text, _ = self.regress([old, new, self.theirs], *chosen, "--campaign", "second", rc=1, day="2026-12-11")
+            self.assertEqual(code, 10)
+            self.assertIn("Slower: LiteRT-LM ", text)
+            self.assertIn("the measuring ended with exit code 1", text)
+
+    def old_rule(self, baseline, campaign):
+        """(exit code, text) of the rule that ./bench regress had before, on the same records: the medians of the two selections, 5 % apart."""
+        args = argparse.Namespace(baseline=baseline, candidate=f"campaign:{campaign}", anchors=os.path.join(records.ROOT, "matrices", "anchors.cells"),
+                                  engine_under_test="litert-lm-gpu", min_n=3, threshold_pct=5.0, spread_limit=5.0)
+        out = io.StringIO()
+        with unittest.mock.patch.object(regression_diff, "load_csv", lambda name: records.read(self.results.path).rows), contextlib.redirect_stdout(out):
+            return regression_diff.run_device(args), out.getvalue()
+
+    def test_two_verdicts_that_the_rule_of_the_digest_turned(self):
+        """One session of each version on one day was a regression for the old rule: here it is lower, and not confirmed. Two versions in turns in
+        two sessions, every run of the new one below every run of the old one, gave no verdict: here the version is slower."""
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 90, 1000)
+            chosen = ("--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign")
+            self.results.session("2026-12-10", [old, self.theirs], at="07:00")
+            code, text, _ = self.regress([new, self.theirs], *chosen, "apart")
+            was, said = self.old_rule("engine:v1.4.0", "apart")
+            self.assertEqual((was, "REGRESSION " in said), (1, True), said)
+            self.assertEqual((code, "Slower" in text), (0, False), text)
+            self.assertIn("Not decided", text)
+        self.results = Results(os.path.join(self.results.path, "other"))
+        self.results.session("2026-12-02", [old, self.theirs])
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            self.regress([old, new, self.theirs], *chosen, "first")
+            code, text, _ = self.regress([old, new, self.theirs], *chosen, "second", day="2026-12-11")
+            was, said = self.old_rule("engine:v1.4.0", "second")
+            self.assertEqual((was, "REGRESSION" in said, "UNRELIABLE " in said), (0, False, True), said)
+            self.assertEqual((code, "LiteRT-LM v1.5.0 is 10 % slower in decode than v1.4.0" in text), (10, True), text)     # told before, and still so
+
+    def test_regress_ends_with_1_where_the_new_version_failed(self):
+        old, new, head = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 100, 1000), f"litert-lm-gpu {self.head}"
+        row = "LiteRT-LM v1.5.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU"
+        base, loop, other = os.path.dirname(self.results.path), {"protocolFlags": ["text-repetition-loop"]}, {"model": "Other-1B"}
+        line = f"android litert-lm {self.head} backend=gpu"
+        for name, rows, notes, more, code, said, *cells in (
+                ("fine", [new], (), (), 0, ()),
+                ("crashed", [self.theirs, (*new, other)], (("FAILURES.txt", f"FAIL {head} rc=139"),), (), 1, ("  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: the runtime stopped",)),
+                ("crashed-once", [new], (("FAILURES.txt", f"FAIL {head} rc=139"),), (), 1, (f"{row}: 1 of 4 runs (exit code 139) ended with an error",)),
+                ("loops", [(*new, loop)], (), (), 1, (f"{row}: the reply repeats itself",)),
+                ("both-loop", [(*new, loop), (*old, loop)], (), (), 0, ()),
+                ("not-there", [new], (("SKIPPED.txt", f"SKIP {head.replace('Qwen3-0.6B', 'Qwen3-4B')} model-file-not-staged"),), (), 0, ()),
+                ("only-skipped", [self.theirs], (("SKIPPED.txt", f"SKIP {head} model-file-not-staged"),), (), 1, ("LiteRT-LM: no number of it in this run",)),
+                ("the-old-one-crashed", [new], (("FAILURES.txt", f"FAIL {head} beside=v1.4.0 rc=139"),), (), 0, ()),
+                # the list says which of the two versions is the pinned one, and which rows were asked for
+                ("the-new-one-never-ran", [old], (("FAILURES.txt", f"FAIL {head} rc=1"),), (), 1,
+                 ("  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: a run of it ended with an error",), line, line + " beside=v1.4.0"),
+                ("the-new-one-crashed-each-time", [old], (("FAILURES.txt", f"FAIL {head} rc=139"),), (), 1,
+                 ("  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: the runtime stopped",), line, line + " beside=v1.4.0"),
+                ("the-pinned-old-one-crashed", [new], (("FAILURES.txt", f"FAIL {head} rc=139"),), (), 0, (), line, line + " beside=v1.5.0"),
+                ("no-trace-of-a-row", [(*new, other)], (), (), 1, ("no record of it was found, although it was in the list",), line),
+                ("a-model-without-an-older-version", [new, (*new, {**other, **loop})], (), (), 1,
+                 ("with Other-1B on the Galaxy S26 (cloud), GPU: the reply repeats itself", "No number of v1.4.0 to compare with in 1 row: LiteRT-LM v1.5.0 with Other-1B")),
+                ("asked", [new], (), ("--version", "v1.5.0"), 0, ()),
+                ("asked-for-the-current-one", [new], (), ("--version", "current"), 1, ("LiteRT-LM current: no run of it is here, the versions are v1.5.0",)),
+                # a list for two devices, and one of them left nothing: no folder at all, or only the lines about its rows
+                ("the-mac-left-nothing", [new], (), (), 1,
+                 (f"  LiteRT-LM with Qwen 3 0.6B on the Mac, GPU: no record of it was found, although it was in the list",), line, f"mac litert-lm {self.head}"),
+                ("the-mac-has-another-runtime-only", [new], (), (), 0, (), line, f"mac mlx-lm {self.head}"),
+                ("the-mac-was-not-asked", [new], (), ("--platform", "android"), 0, (), line, f"mac litert-lm {self.head}"),
+                ("the-mac-has-manual-rows-only", [new], (), (), 0, (), line, f"mac litert-lm {self.head} manual=1"),
+                ("another-version", [new], (), ("--version", "v1.6.0"), 1, ("LiteRT-LM v1.6.0: no run of it is here, the versions are v1.5.0",))):
+            with self.subTest(name), unittest.mock.patch.dict(os.environ):
+                os.environ.pop("CI", None)
+                self.results = Results(os.path.join(base, name))
+                self.results.session("2026-12-02", [(*old, loop) if name == "both-loop" else old, self.theirs])
+                got, text, _ = self.regress([*rows, self.theirs] if self.theirs not in rows else rows, "--engine", "litert-lm", "--baseline", "engine:v1.4.0",
+                                            "--campaign", name, *more, notes=notes, cells=cells)
+                self.assertEqual((got, "(exit code 1):" in text), (code, bool(code)), text)
+                for words in said:
+                    self.assertIn(words, text)
+
+    def test_regress_shows_the_first_token_without_a_verdict_and_keeps_a_report_when_asked(self):
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000), self.theirs])
+            code, text, _ = self.regress([("litert-lm-gpu", "v1.5.0", 100, 1024), self.theirs], "--engine", "litert-lm", "--baseline", "engine:v1.4.0",
+                                         "--campaign", "kept", "--report")
+        self.assertEqual(code, 0, text)
+        line = "  LiteRT-LM with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 1,024 ms with v1.4.0, 1,000 ms with v1.5.0"
+        self.assertIn("Time to the first token, no verdict:\n" + line + "\n", text)
+        kept = os.path.join(self.results.path, "regression-reports", "kept")
+        self.assertEqual(sorted(os.listdir(kept)), ["changes.json", "digest.txt", "invocation.txt"])
+        with open(os.path.join(kept, "digest.txt")) as fh:
+            self.assertIn(line, fh.read())
+        with open(os.path.join(kept, "changes.json")) as fh:
+            found = json.load(fh)
+        self.assertEqual(([(t["before"], t["now"]) for t in found["first_token_ms"]], found["failed"]), ([(1024.0, 1000.0)], []))
+        with open(os.path.join(kept, "invocation.txt")) as fh:
+            self.assertEqual(fh.read(), f"./bench regress {os.path.dirname(self.results.path)}/any.cells --engine litert-lm --baseline engine:v1.4.0 --campaign kept --report\n")
+
+    def test_a_text_about_a_run_stays_as_it_was_after_a_later_one(self):
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 60, 1000)
+            self.results.session("2026-12-02", [old, self.theirs])
+            code, _, _ = self.regress([old, new, self.theirs], "--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign", "first")
+            first = self.answer((code,))
+            self.results.session("2026-12-17", [new, self.theirs])
+            again = self.run_command("digest", *self.subject, "--run", "first-android", "--baseline", "engine:v1.4.0")
+            self.assertEqual((first[0], self.answer(again)), (10, first))
+
+    def test_a_version_older_than_the_newest_on_record(self):
+        """v1.6.0 was measured before, and this run is about v1.5.0: the answer is about v1.5.0, and not that the run has no number."""
+        old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 60, 1000)
+        for number, (rows, code, said) in enumerate((
+            ([old, new], 10, "Slower: LiteRT-LM v1.5.0"),
+            ([old, (*new[:2], 100, 1000)], 0, "ms with v1.4.0, 1,024 ms with v1.5.0"),
+            ([old, (*new, {"protocolFlags": ["text-repetition-loop"]})], 1, "LiteRT-LM v1.5.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: the reply repeats itself"),
+        )):
+            with self.subTest(said), unittest.mock.patch.dict(os.environ):
+                os.environ.pop("CI", None)
+                self.setUp()
+                self.results.session("2026-12-02", [old, self.theirs])
+                self.results.session("2026-12-03", [("litert-lm-gpu", "v1.6.0", 100, 1000), self.theirs], tag="newest")
+                got, text, _ = self.regress([*rows, self.theirs], "--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign", f"older{number}", "--version", "v1.5.0")
+                self.assertEqual((got, said in text, "no number of it in this run" in text), (code, True, False), text)
+
+    def test_a_device_that_left_no_record(self):
+        """The words about its rows come from its own notes: a crash is a failure of the new version, a file that is not there is none."""
+        old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000), ("litert-lm-gpu", "v1.5.0", 100, 1000)
+        self.results.session("2026-12-02", [old, self.theirs])
+        cells = [f"android litert-lm {self.head} backend=gpu", f"mac litert-lm {self.head}"]
+        for number, (name, note, code, said) in enumerate((
+            ("FAILURES.txt", "FAIL litert-lm {} rc=139", 1, "on the Mac, GPU: the runtime stopped with an error (exit code 139)"),
+            ("SKIPPED.txt", "SKIPPED litert-lm {} reason=model-file-not-staged", 0, "on the Mac, GPU"),
+        )):
+            with self.subTest(name), unittest.mock.patch.dict(os.environ):
+                os.environ.pop("CI", None)
+                os.makedirs(os.path.join(self.results.path, "raw", f"r{number}-mac"))
+                self.note(f"r{number}-mac", name, note.format(self.head))
+                got, text, _ = self.regress([new, self.theirs], "--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign", f"r{number}", cells=cells, day=f"2026-12-1{number}")
+                self.assertEqual((got, said in text, "LiteRT-LM failed in 1 place" in text), (code, True, code == 1), text)
+
+    def test_a_comparison_that_breaks_blames_no_version(self):
+        self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000)])
+        with unittest.mock.patch.object(news, "compute", side_effect=KeyError("a field")):
+            code, text, _ = self.regress([("litert-lm-gpu", "v1.5.0", 100, 1000)], "--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign", "broken")
+        self.assertEqual((code, "the comparison itself broke, and says nothing about the new version" in text), (2, True), text)
+
+    def test_a_list_that_measures_nothing_tells_nothing_of_an_older_folder(self):
+        self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000)])
+        words = ("--engine", "litert-lm", "--baseline", "engine:v1.4.0", "--campaign", "twice")
+        self.regress([("litert-lm-gpu", "v1.5.0", 100, 1000)], *words)
+        code, text, _ = self.regress(None, *words, "--platform", "android", cells=[f"mac litert-lm {self.head}"])
+        self.assertEqual((code, "nothing was measured" in text, "v1.5.0" in text), (2, True, False), text)
+
+    def test_regress_asks_before_it_measures(self):
+        self.results.session("2026-12-02", [self.ours])
+        for words, why in ((("--engine", "litert", "--baseline", "engine:v0.21.0"), "want one of litert-lm, llama.cpp"),
+                           (("--engine", "litert-lm", "--baseline", "v0.21.0"), "want campaign:"),
+                           (("--engine", "litert-lm", "--baseline", "campaign:nowhere"), "no directory under")):
+            code, text, ran = self.regress([self.ours], *words)
+            self.assertEqual((code, why in text, "nothing was run" in text, ran), (2, True, True, []), text)
+        code, text, _ = self.regress([], "--engine", "litert-lm-gpu", "--baseline", "engine:v0.21.0")
+        self.assertEqual((code, "nothing was measured" in text), (2, True))
 
     def test_the_same_version_measured_again_reports_nothing(self):
         self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"] * 2)

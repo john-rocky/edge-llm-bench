@@ -11,8 +11,8 @@
   ./bench autopilot --ddp <DDP device id> [--project <p>] [--bucket gs://<b>] [--cells FILE] [--runs N]
                   [--dry-run] [--no-commit]   # one lab-unit sitting by hand, end to end (scripts/autopilot.py)
   ./bench autopilot --switches              # what this checkout may push, publish or spend, and which file says so
-  ./bench regress <cells-file> --engine <arm> [--version vX] --baseline <selector>
-                  [--platform ...] [--campaign NAME]
+  ./bench regress <cells-file> --engine <runtime> --baseline engine:<version>|campaign:<part of a folder name>
+                  [--version vX] [--platform ...] [--campaign NAME] [--report]
   ./bench profile <row> [--beside <version|runtime|row>] [--ddp <DDP device id>]   # a row name, a record or a cells file
                   # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
   ./bench memory  <record | row>            # one stored run's memory over time: load, prompt and reply apart
@@ -46,7 +46,8 @@
 pinned command" registry; this file is the forward-looking driver.) matrix =
 validate -> platform runners -> build_summary -> render_results ->
 render_leaderboard. regress = matrix into a fresh campaign, then
-regression_report (exit 1 on REGRESSION or a candidate TEXT-FAIL / RUN-ENDED). manual=1
+./bench digest about that campaign alone: its rule, its words and its exit codes (10 = a number changed; 1 = the new
+version gave no number in a row, crashed or failed the text check). manual=1
 cells (energy) are never run here — the unplug discipline is a human step
 (docs/OPERATIONS.md).
 dashboard-job = preflight -> anchors -> session admission -> matrix ->
@@ -57,9 +58,11 @@ dashboard's red points -> the retake / bisect requests, on a host with no
 phone; docs/dashboard-autopilot-v1.md section 10.
 """
 import argparse
+import csv
 import datetime
 import glob
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -240,6 +243,7 @@ def do_matrix(args):
               "android/README.md, \"Build from head or a PR\")", file=sys.stderr)
         return 2
     if run([PY, os.path.join(ROOT, "scripts", "validate_cells.py"), args.cells]):
+        args.nothing = True
         return 2
     present = cells_platforms(args.cells)
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-matrix"
@@ -265,52 +269,97 @@ def do_matrix(args):
         print(f"error: no cells for platform(s) [{want}] in {args.cells} — "
               f"nothing was measured (file has: {', '.join(sorted(present))})",
               file=sys.stderr)
+        args.nothing = True
         return 2
+    args.nothing = not measured
     if rc and not measured:
         print(f"error: nothing was measured (no new result under {os.path.join(raw, campaign)}-*): "
               "results/summary and LEADERBOARD.md are not rebuilt", file=sys.stderr)
-        args.nothing = True
         return NOTHING
     rc |= postprocess()
     return rc
 
 
-def baseline_misses(selector):
+def failures(raw, campaign):
+    """What the FAILURES.txt files of a campaign hold now."""
+    out = {}
+    for path in glob.glob(os.path.join(glob.escape(os.path.join(raw, campaign)) + "-*", "**", "FAILURES.txt"), recursive=True):
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            out[path] = fh.read()
+    return out
+
+
+def baseline_misses(selector, subject="", cells=""):
     """Why this --baseline can select no earlier row, "" when it may. Asked before a run that takes hours."""
     kind, _, value = selector.partition(":")
     if kind not in ("campaign", "engine") or not value:
         return f"--baseline {selector}: want campaign:<part of a directory name under results/raw> or engine:<version>"
+    from bench_common import get_records, left_out_records
+    own = not os.environ.get("BENCH_RAW_ROOT")
     raw = os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw")
-    if kind == "campaign" and not glob.glob(os.path.join(raw, f"*{glob.escape(value)}*")):
-        from bench_common import left_out_records
-
-        # a small clone keeps the records off the disk; the comparison reads their rows in the summary
-        if not os.environ.get("BENCH_RAW_ROOT") and any(value in path.split("/")[2] for path in left_out_records(ROOT)):
+    if kind == "campaign":
+        if glob.glob(os.path.join(raw, f"*{glob.escape(value)}*")):
             return ""
-        return f"--baseline {selector}: no directory under {raw} has that in its name"
-    return ""
+        away = sorted(path for path in left_out_records(ROOT) if value in path.split("/")[2]) if own else []
+        return f"--baseline {selector}: " + (f"this clone leaves out these records: {get_records(away)}" if away else
+                                             f"no directory under {raw} has that in its name")
+    summary = os.path.join(ROOT, "results", "summary", "device-runs.csv")
+    if not own or not os.path.exists(summary):
+        return ""
+    with open(summary, encoding="utf-8") as fh:
+        stored = sorted({r["campaign"] for r in csv.DictReader(fh)
+                         if (r["engine_version"] or "").startswith(value) and runtime_family(r["platform"], r["runtime"]) == subject})
+    if any(os.path.isdir(os.path.join(ROOT, campaign)) for campaign in stored):
+        return ""
+    if stored:
+        return f"--baseline {selector}: this clone leaves out these records: {get_records(stored)}"
+    try:
+        with open(cells, encoding="utf-8") as fh:
+            beside = f" beside={value}" in fh.read()       # the list measures that version itself
+    except OSError:
+        beside = False
+    return "" if beside else f"--baseline {selector}: no stored run of {subject} has that version"
+
+
+def runtime_family(platform, arm):
+    """The runtime of an arm as ./bench digest names it: litert-lm-gpu -> LiteRT-LM."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts", "history_page"))
+    from names import runtime_of
+    return runtime_of(platform, arm)[0]
 
 
 def do_regress(args):
-    why = baseline_misses(args.baseline)
+    """Measure the list, then say what changed by the rule and in the words of ./bench digest: one rule for one set of records."""
+    subject = runtime_family("", args.engine)
+    from names import RUNTIMES
+    raw = os.path.abspath(os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw"))
+    why = "" if subject in dict(RUNTIMES).values() else f"--engine {args.engine}: want one of {', '.join(arm for arm, _ in RUNTIMES)}"
+    why = why or baseline_misses(args.baseline, subject, args.cells)
+    if not why and os.path.basename(raw) != "raw":
+        why = f"BENCH_RAW_ROOT={raw}: the comparison reads a results folder, so the last part has to be raw"
     if why:
         print(f"error: {why}; nothing was run", file=sys.stderr)
         return 2
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-regress-{args.engine}"
-    m = argparse.Namespace(cells=args.cells, platform=args.platform, campaign=campaign)
+    m, before = argparse.Namespace(cells=args.cells, platform=args.platform, campaign=campaign), failures(raw, campaign)
     rc = do_matrix(m)
-    if getattr(m, "nothing", False):
-        return rc
+    if getattr(m, "nothing", False) and failures(raw, campaign) == before:
+        if not rc:      # else it said why
+            print(f"error: nothing was measured (no new result and no failed row under {os.path.join(raw, campaign)}-*)", file=sys.stderr)
+        return NOTHING
     if rc:
-        print(f"capture finished with rc={rc} — diff runs anyway (failed cells "
-              "stay visible; failed-runs-stay)", file=sys.stderr)
-    report_cmd = [PY, os.path.join(ROOT, "scripts", "regression_report.py"),
-                  "--engine", args.engine, "--version", args.version or "current",
-                  "device",
-                  "--baseline", args.baseline,
-                  "--candidate", f"campaign:{campaign}",
-                  "--anchors", os.path.join(ROOT, "matrices", "anchors.cells")]
-    return run(report_cmd)
+        print(f"the measuring ended with exit code {rc}; the comparison is made all the same, and names the rows without a number", file=sys.stderr)
+    # a device of the list that left nothing is named too, for its new version may have stopped in every row
+    asked = cells_platforms(args.cells) & {PLATFORM_TOKEN[name] for name in args.platform or RUNNERS}
+    folders = [f"{campaign}-{token}" for token in PLATFORM_TOKEN.values() if token in asked or records(os.path.join(raw, f"{campaign}-{token}"))]
+    out = os.path.join(os.path.dirname(raw), "regression-reports", campaign) if args.report else os.path.join(ROOT, ".dashboard", "regress", campaign)
+    rc = run([PY, os.path.join(ROOT, "scripts", "history_page", "history.py"), "digest", "--results", os.path.dirname(raw), "--subject", subject,
+              *(word for name in folders for word in ("--run", name)), "--baseline", args.baseline,
+              *(("--version", args.version) if args.version else ()), "--cells", os.path.abspath(args.cells), "--out", out, "--print"])
+    if args.report and rc != 2:
+        with open(os.path.join(out, "invocation.txt"), "w", encoding="utf-8") as fh:
+            fh.write(shlex.join(["./bench", *sys.argv[1:]]) + "\n")
+    return rc
 
 
 def do_profile(argv):
@@ -346,11 +395,12 @@ def main():
 
     r = sub.add_parser("regress", help="measure a list again and compare it with an earlier engine version")
     r.add_argument("cells")
-    r.add_argument("--engine", required=True, help="arm under test (report naming + anchor confound check)")
-    r.add_argument("--version", help="candidate engine version label")
-    r.add_argument("--baseline", required=True, help="campaign:<substr> or engine:<prefix>")
+    r.add_argument("--engine", required=True, help="the runtime under test, for example litert-lm")
+    r.add_argument("--version", help="the version that you want to measure: without a run of it the exit code is 1")
+    r.add_argument("--baseline", required=True, help="the older version: engine:<version>, or campaign:<part of a folder name> for the one measured there")
     r.add_argument("--platform", action="append", choices=list(RUNNERS))
     r.add_argument("--campaign")
+    r.add_argument("--report", action="store_true", help="keep the text in results/regression-reports/<campaign>/, to commit it")
 
     sub.add_parser("pair", help="check a two-runtime comparison and trace its numbers")
     forwarded = sys.argv[2:] if sys.argv[1:2] == ["--"] else sys.argv[1:]

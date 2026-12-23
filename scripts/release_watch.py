@@ -171,8 +171,8 @@ def main(argv=None):
                             if c.get("tag")})[-1] if litert.get("captures") else litert.get("default_tag")
     rows.append(("litert-lm", "google-ai-edge/LiteRT-LM",
                  latest_release("google-ai-edge/LiteRT-LM"), litert_pinned,
-                 "./bench regress matrices/release-regression-litert.cells "
-                 "--engine litert-lm  (bump LITERTLM_TAG in bootstrap.sh first)"))
+                 "./bench regress matrices/release-regression-litert.cells --engine litert-lm "
+                 f"--baseline engine:{litert_pinned}  (bump LITERTLM_TAG in bootstrap.sh first)"))
 
     try:
         llama_newest = llama_build()[0]

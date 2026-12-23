@@ -3,6 +3,7 @@
 
   ./bench page   [--results DIR] [--out FILE] [--include FILE] [--subject NAME]
   ./bench digest [--results DIR] [--out DIR] [--link URL] [--next WHEN] [--subject NAME] [--print]
+                 [--run FOLDER ... [--baseline engine:VERSION|campaign:PART [--version VERSION] [--cells FILE]]]
 
 DIR is a results folder (default: this checkout's results/); only DIR/raw is read. Python 3.9 or newer, no network.
 
@@ -16,10 +17,17 @@ digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when
         the newer number.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
+--run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.
+--baseline, with --run and --subject: the older version to compare with. ./bench regress gives both after it has measured. Below the
+        text stand then the rows in which the new version failed (exit code 1) and the time to the first token of each row, on
+        which no rule decides. --version: the version that the run was made for; without a record of it the exit code is 1 too.
+        --cells: the list that was measured, so that a row without any record is seen. What was measured later is left out.
 For this checkout's own results/ the files go to .dashboard/history/, which git ignores: generated pages
 are not committed here.
 
 Exit code: 0 = written (digest: nothing changed), 10 = digest found a changed number, 2 = the folder cannot be read.
+With --baseline, 10 also stands for a fall that an earlier run told already and this one shows again, and 1 = the new version gave no
+number in a row, had runs that ended with an error, or failed the text check.
 Standard output never carries a speed, so both commands may run where the log is public. digest --print shows the text
 on a terminal; it is ignored where CI is set.
 """
@@ -28,12 +36,13 @@ import datetime
 import json
 import os
 import sys
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
-CHANGED = 10
+CHANGED, FAILED = 10, 1
 
 
 def main(argv=None):
@@ -45,6 +54,12 @@ def main(argv=None):
     text = sub.add_parser("digest", help="at most five lines for a chat, and changes.json")
     text.add_argument("--out", metavar="DIR", help="default: DIR/page")
     text.add_argument("--link", default="", metavar="URL", help="the address of the page, put into the text")
+    text.add_argument("--run", metavar="FOLDER", action="append", default=[], help="tell of this folder of DIR/raw, not of every one of the last "
+                                                                                 "week; repeat it for more folders")
+    text.add_argument("--baseline", metavar="SELECTOR", help="with --run and --subject: the older version, engine:<version> or campaign:<part of a "
+                                                             "folder name>; default: the version directly before")
+    text.add_argument("--version", metavar="VERSION", default="", help="with --baseline: the version that this run was made for")
+    text.add_argument("--cells", metavar="FILE", default="", help="with --baseline: the list that this run measured; a row of it without a record is told")
     text.add_argument("--print", action="store_true", dest="show", help="show the text on this terminal")
     for one in (page, text):
         one.add_argument("--next", metavar="WHEN", type=moment, help="when the next session is, a day or a time with its zone "
@@ -74,10 +89,32 @@ def main(argv=None):
     if args.subject and not subject:
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")
     target = os.path.join(records.ROOT, ".dashboard", "history") if mine else os.path.join(results, "page")
-    data = news.compute(records.read(results), subject, args.next or "")
     if args.command == "page":
-        return write_page(args, data, target, atomic_write)
-    return write_digest(args, data, target, atomic_write)
+        return write_page(args, news.compute(records.read(results), subject, args.next or ""), target, atomic_write)
+    away = [name for name in args.run if not os.path.isdir(os.path.join(results, "raw", name))]
+    if away and (not args.cells or away == args.run):       # with the list, a device that left nothing is told by its rows
+        return stop(f"--run {away[0]}: {results}/raw has no folder of that name")
+    if args.baseline and not (args.run and subject):
+        return stop("--baseline needs --run and --subject")
+    if args.baseline:
+        try:
+            return against_older(args, results, subject, target, atomic_write)
+        except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
+            traceback.print_exc()
+            return stop("the comparison itself broke, and says nothing about the new version")
+    return write_digest(args, news.compute(records.read(results), subject, args.next or "", set(args.run)), target, atomic_write)
+
+
+def against_older(args, results, subject, target, atomic_write):
+    """The digest of one run against the version that --baseline names, with the records as they stood then."""
+    import news
+    import records
+    folder = records.read(results)
+    args.older, why = news.older_version(folder, set(args.run), subject, args.baseline)
+    if why:
+        return stop(why)
+    news.as_it_stood(folder, set(args.run), subject, args.older, args.cells)
+    return write_digest(args, news.compute(folder, subject, args.next or "", set(args.run)), target, atomic_write)
 
 
 def moment(text):
@@ -114,13 +151,16 @@ def write_digest(args, data, target, atomic_write):
     out = os.path.abspath(args.out) if args.out else target
     os.makedirs(out, exist_ok=True)
     text, found = digest.text(data, args.link), digest.changes(data)
+    if args.baseline:
+        below, more = digest.against(data, args.older, args.version)
+        text, found = text + below, {**found, **more}
     for name, content in (("digest.txt", text), ("changes.json", json.dumps(found, indent=1, ensure_ascii=False) + "\n")):
         write(os.path.join(out, name), content, atomic_write)
     count = len(found["cells"])
     print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json ({summary(data)})")
     if args.show:
         print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text, end="" if not os.environ.get("CI") else "\n")
-    return CHANGED if found["changed"] else 0
+    return FAILED if found.get("failed") else CHANGED if found["changed"] else 0
 
 
 def write(path, content, atomic_write):

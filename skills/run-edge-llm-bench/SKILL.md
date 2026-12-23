@@ -115,15 +115,16 @@ Read `FLAGGED.txt`, `FAILURES.txt` and `SKIPPED.txt` beside the records first (t
 section).
 
 **5. Compare only through a control.** A device drifts 16-25% between
-sittings, so today's number and last week's are not a delta. To compare with
-an earlier campaign, add that platform's `anchor=1` line from `matrices/anchors.cells` and run
-`./bench regress <cells> --engine litert-lm --version <label> --baseline campaign:<earlier>`.
-Verdicts land in `results/regression-reports/<date>-litert-lm-<label>/verdicts.json`:
-`OK`, `IMPROVED`, `REGRESSION`, `UNRELIABLE` (spread too wide - re-run, never
-average) or `INFO-ONLY` (no anchor, or too few runs); a different budget is a
-different task and never joins. An anchor measured by the engine under test
-is excluded, so the anchor's runtime differs from LiteRT-LM by design and its
-binary must be on the device too (`android/README.md`). Exit 1 = REGRESSION.
+sittings, so today's number and last week's are not a delta. To measure a list and compare it with
+an earlier version, run `./bench regress <cells> --engine litert-lm --baseline campaign:<earlier>` (or
+`engine:<version>`). It prints what `./bench digest` says of the new campaign, by the same rule: `Slower` / `Faster` only of
+two versions that ran in one session, `Lower` / `Higher` across days, `Not decided yet` where one session is not
+enough, `Not comparable` and `No number` with the reason. The same for a program:
+`.dashboard/regress/<campaign>/changes.json`. Exit 1 = the new version crashed, failed the text check or gave no number in a row
+that was not skipped (the rows stand below the text); 10 = a number changed; 0 = no change is certain, which is no all-clear: read
+the text; 2 = nothing was measured, or no stored run fits `--baseline`. The time to the first token of each row stands below, without a
+verdict. No verdict across days is corrected by an anchor row. `--version vX` says which version you mean to measure: exit 1 when no
+run of it is there. `--report` keeps the text in `results/regression-reports/<campaign>/`.
 
 **6. See where a row's time goes.** The row runs again with the engine's timers and a
 sampling profiler; `--beside` runs a second version, runtime or row and lists the
@@ -350,7 +351,7 @@ results/raw/<campaign>-mac/<runtime>_<model>_<task>.jsonl   FAILURES.txt  SKIPPE
 results/raw/<campaign>/<arm>_<model>_<task>.jsonl            host-logs/<invocation>/  decoded/   (Windows)
 results/raw/<campaign>-android/profiles/                     PROFILE.md  <row>/profile.html  <row>/profile.json  SKIPPED.txt  FAILURES.txt
 results/summary/device-runs.csv                              one row per run, regenerated
-results/regression-reports/<date>-<engine>-<version>/        report.md  verdicts.json  invocation.txt
+.dashboard/regress/<campaign>/                               digest.txt  changes.json   (./bench regress; git ignores it)
 ```
 
 Tested on: Pixel 8a (Android 16, LiteRT-LM v0.16.0 pinned binary, cpu and gpu) and a

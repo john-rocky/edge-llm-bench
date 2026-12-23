@@ -239,10 +239,13 @@ def mark_newest(lines, last):
 
 # ---------------------------------------------------------------- the last run
 
-def last_run(folder, lines):
+def last_run(folder, lines, run=()):
     """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
     its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
-    run that a new release started has a name, not the next number."""
+    run that a new release started has a name, not the next number. run: the folders that are it, where the caller knows them."""
+    if run:
+        days = [r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [datetime.date.today().isoformat()]
+        return set(run), min(days), max(days)
     days = {}
     for line in lines:
         for p in line["points"]:

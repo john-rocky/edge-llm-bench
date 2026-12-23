@@ -1137,18 +1137,36 @@ class SmallCloneTest(unittest.TestCase):
         self.record(self.small, "2099-01-02-b-mac", "two", 2)
         self.assertEqual([speed for _, speed in self.summary(self.small)[1]], ["1", "2", "3"])
 
-    def test_regress_takes_a_campaign_that_is_left_out(self):
-        """The comparison reads the summary, which keeps the rows of the campaign."""
+    def test_regress_says_before_it_measures_which_records_are_left_out(self):
+        """The comparison reads the records of the older version, which this clone does not have on the disk."""
         loader = importlib.machinery.SourceFileLoader("bench_command", str(REPO / "bench"))
         bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_command", loader))
         loader.exec_module(bench)
-        with patch.object(bench, "ROOT", str(self.small)), patch.dict(os.environ):
+        table, cells = self.small / "results/summary/device-runs.csv", self.small / "week.cells"
+        with table.open() as stream:
+            rows = list(csv.DictReader(stream))
+        with table.open("w", newline="") as stream:
+            out = csv.DictWriter(stream, rows[0])
+            out.writeheader()
+            out.writerows({**row, "engine_version": "v1.4.0"} for row in rows)
+        cells.write_text("mac litert-lm org/m short-chat beside=v1.6.0\n")
+
+        def misses(selector):
+            return bench.baseline_misses(selector, "LiteRT-LM", str(cells))
+        get = "run `git sparse-checkout add '/results/raw/{}/'` first"
+        with patch.object(bench, "ROOT", str(self.small)), patch.dict(os.environ), patch.object(sys, "path", list(sys.path)):
             os.environ.pop("BENCH_RAW_ROOT", None)
-            self.assertEqual(bench.baseline_misses("campaign:01-03-c"), "")
-            self.assertIn("no directory", bench.baseline_misses("campaign:2098"))
-            self.assertIn("no directory", bench.baseline_misses("campaign:three"))   # the name of a file, not of a campaign
+            self.assertIn(get.format("2099-01-03-c-mac"), misses("campaign:01-03-c"))
+            self.assertIn("no directory", misses("campaign:2098"))
+            self.assertIn("no directory", misses("campaign:three"))   # the name of a file, not of a campaign
+            self.assertIn("leaves out these records: run `git sparse-checkout add '/results/raw/2099-01-01-a-mac/' '/results/raw/2099-01-03-c-mac/'` first", misses("engine:v1.4"))
+            self.assertIn("no stored run of LiteRT-LM has that version", misses("engine:v1.5.0"))
+            self.assertEqual(misses("engine:v1.6.0"), "")               # the list measures it beside the new one
+            self.git("sparse-checkout", "add", "/results/raw/2099-01-01-a-mac/", cwd=self.small)
+            self.assertEqual((misses("engine:v1.4"), misses("campaign:01-01-a")), ("", ""))
             os.environ["BENCH_RAW_ROOT"] = str(self.small)
-            self.assertIn("no directory", bench.baseline_misses("campaign:01-03-c"))
+            self.assertIn("no directory", misses("campaign:01-03-c"))
+            self.assertEqual(misses("engine:v1.4"), "")                 # another place has no summary to ask
 
     def test_the_dashboard_asks_for_the_records(self):
         err = io.StringIO()

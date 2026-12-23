@@ -6,8 +6,8 @@ Every run emits schema-v1 JSON per record plus its raw console log
 (`results/raw/<campaign>/`) — a number without a stored report is not a
 measurement. `results/summary/*.csv` is the derived accumulation layer; a
 local `LEADERBOARD.md` renders from it (`scripts/render_leaderboard.py`);
-regression verdicts persist as machine-readable JSON under
-`results/regression-reports/`. CI keeps all of it consistent.
+what changed between two versions is read from the records again at any time
+(`./bench digest`, and `changes.json` for a program). CI keeps all of it consistent.
 
 ## What keeps the numbers honest
 

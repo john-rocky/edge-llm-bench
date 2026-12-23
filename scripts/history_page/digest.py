@@ -5,9 +5,10 @@ import collections
 
 import standings as S
 from changed import MIN_RUNS
-from names import device_name, own_build, same_version, version_key, version_name
-from news import CALLED, FIRST_ANSWERS, before_run, list_row
+from names import device_name, model_name, own_build, runtime_of, same_version, version_key, version_name
+from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_here
 from regression_rule import SPREAD_FLAG
+from run_flags import told_words
 from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, recovered, sentence,
                    shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version, cut_name)
 
@@ -640,6 +641,93 @@ def empty_reason(data):
 
 
 # ---------------------------------------------------------------- changes.json
+
+def against(data, old, asked=""):
+    """What ./bench regress says below the text, for one version against the version `old` -> (its lines, the same for changes.json)."""
+    wrong, times, alone = broken(data, old, asked), first_tokens(data), without_older(data, old)
+    lines = [f"{data['subject']} failed in {plural(len(wrong), 'place')} (exit code 1):", *(f"  {where}: {why}" for where, why in wrong)] if wrong else []
+    if alone:
+        lines.append(f"No number of {version_name(old)} to compare with in {plural(len(alone), 'row')}: {alone[0]}" + (f", and {len(alone) - 1} more." if alone[1:] else "."))
+    if times:
+        lines += ["Time to the first token, no verdict:", *(f"  {where}: {number('ttft_ms', t['before'])} ms with {t['version_before']}, "
+                                                            f"{number('ttft_ms', t['now'])} ms with {t['version']}" for where, t in times)]
+    return "".join(line + "\n" for line in lines), {"failed": [{"row": where, "reason": why} for where, why in wrong], "without_older": alone,
+                                                    "first_token_ms": [{"row": where, **t} for where, t in times],
+                                                    # a fall that an earlier run told already is no news for a chat, and it is an answer here
+                                                    "changed": any(not c["past"] for c in (*data["changes"]["new"], *data["changes"]["still"]))}
+
+
+def under_test(data, old=None):
+    """-> a test of a row of the last run: is it one of the version under test? That is the newest one of each device, and a build of one's
+    own. A row without a record may not name its version: then it is the pinned one, which is the older one where the list has a beside=
+    line of this runtime and that names another version than `old`."""
+    subject, here = data["subject"], versions_here(data["folder"], data["last"], data["subject"])
+
+    def test(m):
+        if m["family"] != subject:
+            return False
+        if not m["version"]:
+            beside = {c["opts"]["beside"] for name in data["last"] for c in data["folder"].planned.get(name, ())
+                      if c["opts"].get("beside") and runtime_of(c["platform"], c["arm"])[0] == subject}
+            return not beside or any(same_version(old, version) for version in beside)
+        top = newest(here.get(m["device"], ()))
+        return not (top and version_key(m["version"]) and version_key(m["version"]) < version_key(top))
+    return test
+
+
+def broken(data, old, asked=""):
+    """[(row, what is wrong)] of the version under test: a row without a number that was started, runs that ended with an error, replies
+    that fail the text check, unless those of the older version do too. asked: the version that the run was made for; a run without a
+    record of it says nothing about it."""
+    subject, tested = data["subject"], under_test(data, old)
+    found = set().union(*versions_here(data["folder"], data["last"], subject).values())
+    if asked and not any(same_version(asked, v) for v in found):
+        return [(f"{subject} {asked}", f"no run of it is here, the versions are {listing(sorted(map(version_name, found))) or 'none'}")]
+    out = [(_row_words(data, m), m["why"]) for m in data["missing"] if tested(m) and not (m["never"] or m["cut"] or m["skipped"])]
+    out += [(_row_words(data, m), f"{failed_words(m)} ended with an error") for m in data["failed_runs"] if tested(m)]
+    lines = [(line, row) for line, row in _measured(data) if tested(row)]
+    for line, row in lines:
+        before = [step["prev"] for steps in line["steps"].values() for step in steps]
+        if (words := told_words(line["current"]["rows"])) and not (before and all(told_words(p["rows"]) for p in before)):
+            out.append((_row_words(data, row), words))
+    if not out and not any(line["current"]["decode_tps"] or line["current"]["prefill_tps"] for line, _ in lines):
+        out.append((subject, "no number of it in this run"))
+    return out
+
+
+def _as_measured(data):
+    """The lines with the version that the last run measured, also where a newer one is on record (standings.as_measured)."""
+    return [line["older"] or line for line in data["lines"]]
+
+
+def _measured(data):
+    """[(line, its row as news.missing names one)] of what the last run measured."""
+    return [(line, {**{k: line[k] for k in ("device", "runtime", "processor", "task", "family")}, "version": line["current"]["engine"],
+                    "model": model_name(line["current"]["model_id"], line["current"]["file"])})
+            for line in _as_measured(data) if line["current"]["sitting"] in data["last"]]
+
+
+def without_older(data, old):
+    """The rows of the version under test that no run of `old` has a number of."""
+    tested = under_test(data, old)
+    return sorted(_row_words(data, row) for line, row in _measured(data) if tested(row) and not line["own"] and not same_version(row["version"], old)
+                  and (line["current"]["decode_tps"] or line["current"]["prefill_tps"])
+                  and not any(same_version(p["engine"], old) and (p["decode_tps"] or p["prefill_tps"]) for p in line["every"]))
+
+
+def first_tokens(data):
+    """[(row, {before, version_before, now, version})] in ms, of each row that the last run compares with an older version. No rule judges it."""
+    out = []
+    for line in _as_measured(data):
+        steps = [step for metric in S.SPEEDS for step in line["steps"][metric][:1] if step["verdict"] != "unlike" and step["point"]["sitting"] in data["last"]]
+        if line["family"] == data["subject"] and steps and all(steps[0][side]["ttft_ms"] for side in ("prev", "point")):
+            old, new = steps[0]["prev"], steps[0]["point"]
+            row = {**{k: line[k] for k in ("device", "runtime", "processor", "task")}, "version": "", "model": model_name(new["model_id"], new["file"])}
+            out.append((_row_words(data, row) + (f", {ANSWERS[steps[0]['answer']]}" if steps[0]["answer"] else ""),
+                        {"before": round(old["ttft_ms"], 1), "version_before": version_name(old["engine"]), "now": round(new["ttft_ms"], 1),
+                         "version": version_name(new["engine"])}))
+    return sorted(out, key=lambda item: item[0])
+
 
 def changes(data):
     found = data["changes"] if data["lines"] else {

@@ -96,8 +96,15 @@ A `.cells` file lists what to measure. Each line, called a cell, names a platfor
 ./bench release-watch        # upstream releases vs environment.lock.json
 ./bench matrix  matrices/apple-warm-matrix.cells
 ./bench regress matrices/release-regression-litert.cells \
-    --engine litert-lm --version v0.16.0 --baseline engine:v0.15.0
+    --engine litert-lm --baseline engine:v0.18.0
 ```
+
+`regress` measures the list, then prints what changed against the version you name. It follows the same rule as `./bench digest`
+and uses the same words. A number of another day is called lower or higher. A version is called slower or faster only where both
+ran in one session, which [`./bench cloud-week`](docs/cloud-week.md) does for each new LiteRT-LM release. Exit code 10 means that a
+number changed. 1 means that the new version crashed, failed the text check or gave no number in a row that was not skipped; the text
+names the rows. 0 means that no change is certain, not that all is well: the text says what is not decided yet and what could not be
+compared.
 
 The `matrix` line measures on an iPhone, the `regress` line on a Mac, an iPhone and an Android phone on a USB cable. Set them up
 first (above). `--platform android` takes only the Android lines; `mac` and `iphone` work the same way. Many lines of the

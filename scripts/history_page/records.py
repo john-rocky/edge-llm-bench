@@ -251,6 +251,11 @@ def row_of(text):
     return arm_of(platform, runtime, opts), model_id, task
 
 
+def list_lines(path):
+    """The lines of a cells file, as _cells reads them."""
+    return _cells(path, os.path.basename(path))
+
+
 _CELLS = {}
 
 

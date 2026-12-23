@@ -20,7 +20,7 @@ import re
 
 import changed
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
-from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read_json, row_of
+from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, platform_of, read_json, row_of
 import prompt_clock
 import run_flags
 from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
@@ -34,11 +34,11 @@ JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's thr
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
 
 
-def compute(folder, subject=None, next_session=""):
+def compute(folder, subject=None, next_session="", run=()):
     """The whole content of the page and of the short text. subject: the runtime they are about; None = no side taken.
-    next_session: the day or the time of the next one, "" when none is planned."""
+    next_session: the day or the time of the next one, "" when none is planned. run: the folders of the last run, where they are given."""
     lines = build_lines(folder)
-    last, first_day, last_day = last_run(folder, lines)
+    last, first_day, last_day = last_run(folder, lines, run)
     for line in lines:
         line["older"] = as_measured(line, last)
     if any(line["older"] for line in lines):       # apart, because the usual spread is counted over the lines that are given
@@ -50,6 +50,62 @@ def compute(folder, subject=None, next_session=""):
             "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
             "failed_runs": failed_runs(folder, lines, last, subject),
             "subject": subject, "next_session": next_session}
+
+
+def newest(versions):
+    return max((v for v in versions if version_key(v)), key=version_key, default=None)
+
+
+def versions_here(folder, run, subject):
+    """{device: the versions of `subject` that the folders `run` have a record of}"""
+    found = collections.defaultdict(set)
+    for r in folder.rows:
+        if r["campaign"] in run and runtime_of(r["platform"], r["runtime"])[0] == subject:
+            found[r["device"]].add(r["engine_version"])
+    return found
+
+
+def older_version(folder, run, subject, baseline):
+    """(the version that `baseline` names, why there is none). baseline: engine:<beginning of a version> or campaign:<part of a folder
+    name>, the newest version in there."""
+    kind, _, value = baseline.partition(":")
+    mine = [r for r in folder.rows if runtime_of(r["platform"], r["runtime"])[0] == subject]
+    if kind == "engine":
+        named = {r["engine_version"] for r in mine if r["engine_version"].startswith(value)}
+    else:
+        named = {r["engine_version"] for r in mine if value in r["campaign"] and r["campaign"] not in run}
+    if not named:
+        return None, f"no stored run of {subject} fits --baseline {baseline}; ./bench digest without --baseline compares with the version directly before"
+    old, last = newest(named), newest(set().union(*versions_here(folder, run, subject).values()))
+    if old and last and version_key(old) > version_key(last):
+        return None, f"--baseline {baseline} is {old}, and this run measured {last}: name an older version"
+    return old or max(named), ""
+
+
+DEVICES = {"mac": "Mac", "ios": "iPhone", "android": "Android phone"}
+
+
+def as_it_stood(folder, run, subject, old, cells=""):
+    """The records as they stood when the folders `run` were measured, for a text about them against the version `old`. Out go the later
+    runs, whose number would take the place of this one's, and what `subject` measured in versions between `old` and the newest one that
+    `run` has of that device: the rule compares a version with the one directly before it. Where that is `old` nothing goes, so the
+    answer is the one that ./bench digest gives. cells: the list that was measured, so that a row without a record is seen."""
+    end = max((r["timestamp"] for r in folder.rows if r["campaign"] in run), default="")
+    now = versions_here(folder, run, subject)
+    new = {device: newest(versions) for device, versions in now.items()}
+
+    def between(r):
+        key = version_key(r["engine_version"])
+        return (key and version_key(old) and new.get(r["device"]) and r["engine_version"] not in now[r["device"]]
+                and version_key(old) < key < version_key(new[r["device"]]) and runtime_of(r["platform"], r["runtime"])[0] == subject)
+    folder.rows = [r for r in folder.rows if r["campaign"] in run or not (end and r["timestamp"] > end or between(r))]
+    here = {r["campaign"] for r in folder.rows}
+    for name in run if cells else ():
+        platform = name.rsplit("-", 1)[-1]
+        if name not in here:        # it left no record, and no record says which device it was
+            folder.sessions.setdefault(name, {"platform": platform, "device_identifier": DEVICES.get(platform, platform)})
+        folder.planned[name] = [c for c in list_lines(cells) if c["platform"] == platform and not c["exclude_on"]
+                                and not any(c["opts"].get(option) for option in ("exclude", "manual"))]
 
 
 # ---------------------------------------------------------------- one version against another
@@ -738,8 +794,9 @@ def missing(folder, lines, last):
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
     device cannot run it at all, or its list leaves the row out and says why (exclude=), the same every week; where such a row names no file
     and no processor, it speaks of the runtime alone and so of every task (listed). A row that failed stands before such a note. cut: the
-    cost limit left it out. second: it belongs to a model's second job, with each runtime's own file. label: "4-bit",
-    or "(name of the file)", where the model has a number from another file in this run, or another file of the same job gave none, either."""
+    cost limit left it out. skipped: it was not started, for its model file is not there for example. second: it belongs to a model's second
+    job, with each runtime's own file. label: "4-bit", or "(name of the file)", where the model has a number from another file in this run,
+    or another file of the same job gave none, either."""
     seen, asked, counted, files, fell = {}, {}, collections.defaultdict(list), collections.defaultdict(dict), collections.defaultdict(dict)
     gone = {sitting: _vanished(folder, sitting) for sitting in sorted(last)}
     for line in lines:
@@ -774,7 +831,8 @@ def missing(folder, lines, last):
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
                 if key not in seen or seen[key]["never"] and not (never or listed or why in NEVER):      # a failure stands before a note
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
-                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file))
+                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file),
+                                     skipped=line == "SKIPPED.txt")
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
 
@@ -821,7 +879,7 @@ def missing(folder, lines, last):
                 or (row in known and known[row]["version"] in ("", p["engine"]))):
             continue
         known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"], label="", file=p["file"],
-                          why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut=False)
+                          why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut=False, skipped=False)
         seen[(*row, p["engine"], "records")] = known[row]
     return list(seen.values())
 

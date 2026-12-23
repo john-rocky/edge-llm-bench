@@ -11,7 +11,7 @@ working-rule slug table); this file is only *how to run the machine*.
 ./bench doctor               # preflight: what is missing, with the fix command
 ./bench release-watch        # upstream releases vs environment.lock.json pins (needs gh, signed in)
 ./bench matrix  <cells>      # standing matrix -> summary -> RESULTS -> LEADERBOARD
-./bench regress <cells> --engine <arm> --version <v> --baseline <selector>
+./bench regress <cells> --engine <runtime> --baseline <selector>   # matrix, then what ./bench digest says of it
 ./bench profile <row> [--beside <version>]  # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
 ./bench page                 # the newest numbers, their history, what changed: .dashboard/history/index.html
 ./bench digest --print       # what changed, in at most five lines; exit 0 = nothing, 10 = a number changed (no error)
@@ -31,9 +31,10 @@ summary and `LEADERBOARD.md` as they are.
   (stored-report-rule).
 - `results/summary/*.csv` is the derived accumulation layer (CI: `summary-fresh`);
   `LEADERBOARD.md` renders from it (CI: `leaderboard-check`).
-- Regression verdicts persist under `results/regression-reports/<date>-<engine>-<ver>/`
-  (report.md + verdicts.json + invocation.txt) and flatten into
-  `results/summary/history.csv`.
+- What `./bench regress` says goes to `.dashboard/regress/<campaign>/` (digest.txt + changes.json), which git
+  ignores: the records hold it, and the `digest` command that regress prints says it again at any time.
+  `--report` keeps it in `results/regression-reports/<campaign>/` instead. The three reports of August 2026
+  there have an older form and flatten into `results/summary/history.csv`.
 
 ## Runbook: an engine shipped a release (worked example: LiteRT-LM v0.16.0)
 
@@ -125,16 +126,20 @@ summary and `LEADERBOARD.md` as they are.
      build stamps the *observed* pins into every row (the witness) — if they
      disagree, the row is telling you the truth.
 3. Speed/regression capture:
-   `./bench regress matrices/release-regression-litert.cells --engine litert-lm --version v0.16.0 --baseline campaign:<last-litert-campaign>`
-   - Anchors run first; cross-session verdicts are anchor-normalized
-     (`--anchors matrices/anchors.cells` is applied automatically). An anchor
-     whose runtime is the engine under test is marked CONFOUNDED — that is why
-     `anchors.cells` carries a non-litert anchor per platform. An anchor
-     normalizes a pair only when its rows carry the same engine_version,
-     harness_stamp and engine_artifact on both sides; with no such anchor the
-     verdict is INFO-ONLY.
-   - Exit 1 = REGRESSION somewhere; read the report dir before believing or
-     disbelieving it (UNRELIABLE = spread too wide, throw out and re-run).
+   `./bench regress matrices/release-regression-litert.cells --engine litert-lm --baseline campaign:<last-litert-campaign>`
+   - It prints what `./bench digest` says of the new campaign: one rule, one set of words
+     (`scripts/changed.py`, `scripts/regression_rule.py`). `--baseline` names the older version, by
+     `engine:<version>` or by the campaign that measured it.
+   - A number of another day is called lower or higher. Slower or faster needs both versions in one
+     session: on Android a second line with `beside=<version>` (`docs/dashboard-cells-v1.md`), or
+     `./bench cloud-week`.
+     No verdict across days is corrected by an anchor row: the anchor rows say whether a session is
+     admitted, no more.
+   - Exit 1 = the new version crashed, failed the text check or gave no number in a row that was not skipped
+     (the rows stand below the text; with `--version vX` also when no run of vX is there); 10 = a number
+     changed; 0 = no change is certain. 0 is no all-clear: read what is not decided yet, what cannot be
+     compared and which rows were skipped.
+   - The time to the first token stands below the text for each row, without a verdict.
 4. Quality gate (absolute, not anchor-relative):
    bump the instrument pin in `tools/litert-mac-verify/Package.swift`, rebuild
    it, then run `scripts/parity_gsm8k.py --which int4 --n 100 --litertlm <file>` for the pinned
@@ -145,7 +150,7 @@ summary and `LEADERBOARD.md` as they are.
    with the published Gemma-4 baselines.
    The script ends with exit code 2 and writes no score when the instrument or
    the model file is not there, or when the first call gives no answer.
-5. Commit the new campaign dir + regression report + regenerated summary/
+5. Commit the new campaign dir + regenerated summary/
    RESULTS/LEADERBOARD. CI holds it all together.
 
 ## Runbook: run an endurance baseline (Mac, LiteRT-LM)
