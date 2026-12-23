@@ -34,6 +34,9 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            how many lines, by whom, the checks, and how to take it out
   follow   how the first nights went. Lines that failed on every phone in its first two nights, or a build that kept a phone's
            list from running on two nights, are taken out again (lines a person put there: the line asks the person)
+  wanted   logs/releases/WANTED.tsv: the pairs of a release beside the pin that had no time in a phone's week, with both rows word
+           for word, the page's first table first; for runs in a phone's free hours (wanted()). A pair stands there for
+           seven days from its first night, or fourteen from the landing without one, and leaves with the release
   numbers  NUMBERS.md in the request: old against new per phone and model, by the one rule the page has too (changed.py). The word
            about the pin is asked with it, not before, and not while one night leaves a number open (slower on one night only,
            too few runs, or a device nobody has a history of): one more night is measured first. This script never moves a pin
@@ -107,6 +110,9 @@ WISH = "DROP.json"              # in a release's folder: `drop`, typed while a t
 LOG_CHARS = 200000              # of a failed preparation's log that are kept
 TRIES = 3                       # the first and two more for one cause, then a person
 A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
+WANTED_REL = os.path.join(STATES_REL, "WANTED.tsv")
+WANTED_HEAD = ("phone", "release", "until", "cells", "pinned", "beside", "why")
+WANTED_DAYS = 7, 14             # from a pair's first night; from the landing, for a pair without one
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
 NIGHTS = 2                      # a phone's first nights that decide about the lines
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
@@ -1598,7 +1604,8 @@ class Road:
         import changed      # here: the copy of this file that runs on the page host has no neighbours
         request, pairs = rel.request, self.pairs(rel, tip)
         phones = {k: p for k, p in request["beside"]["phones"].items() if p["lines"]}
-        have = {k: sum(1 for key in pairs if key[0] == k) for k in phones}
+        aside = {k: [w["pair"] for w in p.get("wanted", [])] for k, p in phones.items()}      # no list has them: not waited for
+        have = {k: sum(1 for key in pairs if key[0] == k and list(key[2:6]) not in aside[k]) for k in phones}
         want = sum(p["lines"] for p in phones.values())
         found = dict(whole=all(have[k] >= p["lines"] for k, p in phones.items()), have=sum(have.values()), want=want, back=[], again={})
         parts = []
@@ -1661,6 +1668,28 @@ class Road:
             write(path, text)
         rel.save(pairs=found["have"])
         return found
+
+    def write_wanted(self):
+        """WANTED.tsv anew, whole or not at all: the pairs without time of every release whose lines are on main."""
+        tip, rows = self.dp.rev(self.top, OWN_REF), []
+        for rel in self.releases():
+            if rel.state.get("closed") or not rel.step("landed") or not rel.request["beside"]["patch"]:
+                continue
+            landed, measured = datetime.date.fromisoformat(rel.step("landed")["at"][:10]), None
+            for key, phone in rel.request["beside"]["phones"].items():
+                for pair in phone.get("wanted", []):
+                    measured = self.pairs(rel, tip) if measured is None else measured
+                    nights = [at[:10] for p, sittings in measured.items() if p[0] == key and list(p[2:6]) == pair["pair"]
+                              for at, _, _ in sittings]
+                    until = (datetime.date.fromisoformat(min(nights)) + datetime.timedelta(days=WANTED_DAYS[0]) if nights else
+                             landed + datetime.timedelta(days=WANTED_DAYS[1]))
+                    if until >= now().date():
+                        rows.append((key, rel.release, until.isoformat(), pair["cells"], pair["pinned"], pair["beside"], pair["why"]))
+        path = os.path.join(self.top, WANTED_REL)
+        if rows:
+            write(path, "".join("\t".join(row) + "\n" for row in (WANTED_HEAD, *rows)))
+        elif os.path.exists(path):
+            os.remove(path)
 
     @staticmethod
     def one_more(found):
@@ -1939,6 +1968,7 @@ class Road:
             parts.append(f"{rel.name}: " + "; ".join([*self.events, words if words != before else "as before"]))
             rel.save(told=words)
         self.wishes()
+        self.write_wanted()
         said = os.path.join(self.top, STATES_REL, "notes.json")
         old = read(said) if os.path.exists(said) else []
         write(said, [steady(n) for n in self.notes])
@@ -1974,6 +2004,19 @@ def news(top, since):
             waits.append(dict(device=NAME, what=name, why=state["person"], since=(state.get("stop") or {}).get("since") or state.get("asked"),
                               next="", person=True, step=state["person"]))
     return out + waits
+
+
+def wanted(top, phone, day):
+    """The pairs that PHONE should measure in a free hour of DAY, the most wanted first: [{column of WANTED_HEAD: value}]. [] without
+    the file; ValueError when it has another form."""
+    path = os.path.join(top, WANTED_REL)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        rows = [line.rstrip("\n").split("\t") for line in fh]
+    if not rows or tuple(rows[0]) != WANTED_HEAD or any(len(row) != len(WANTED_HEAD) for row in rows):
+        raise ValueError(f"{WANTED_REL} has not the columns {', '.join(WANTED_HEAD)}")
+    return [row for row in (dict(zip(WANTED_HEAD, row)) for row in rows[1:]) if row["phone"] == phone and row["until"] >= str(day)]
 
 
 def find(top, name, road=None):
@@ -2092,6 +2135,7 @@ def main(argv=None):
                 platform = AUTO_NAMES.get(args.platform)
                 road.drop(rel, args.why, "a person", platform)
                 road.close(rel, args.why, platform)
+                road.write_wanted()
                 code, words = 0, f"{rel.name}: " + "; ".join([*(road.events or ["its lines are not in the lists"]), *road.notes])
         except (Waits, Held) as e:
             if args.command == "drop" and not args.dry_run:     # somebody waits for the lines to be gone: never a 0, and no tick repeats it

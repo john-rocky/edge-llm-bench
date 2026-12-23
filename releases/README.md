@@ -199,6 +199,10 @@ without a person, then ends. It can be started at any time and twice. Its state 
 6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
    rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
    measured on one more night first.
+   A phone's week does not always have the time for every line of a new version. The lines of its first table on the page
+   come first, then the others in the order of its lists. What had no time stands in `logs/releases/WANTED.tsv`, both rows
+   word for word, for seven days from its first night, for runs in a phone's free hours
+   (`release_road.wanted(checkout, phone, day)`).
 7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
 
 A LiteRT-LM release that only some platforms have starts for those at once. When more platforms have it, the same

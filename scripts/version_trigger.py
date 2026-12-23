@@ -59,6 +59,8 @@ FORCED_TASK = "native-benchmark-1024x256"
 STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
 NOT_NAMED = "new-release-not-measured-on-this-phone"    # and on a phone that the request leaves out (--on)
+# the tasks in the order of the page (scripts/history_page/standings.py TASK_ORDER): the first one that a phone runs is its first table
+PAGE_TASKS = ("native-benchmark-1024x256", "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
 BY_HAND = ("mac",)      # the platforms where a person does a step before the push (device_steps)
 # What the scan of a run reads, taken from HEAD (pin_watch.report and the competitor pins).
 SCAN_PATHS = ("environment.lock.json", "android/engine-pins.json", "ios/BenchmarkApp/scripts/bootstrap.sh",
@@ -426,10 +428,11 @@ def named_on(root, names):
 
 
 def fit_phones(root, twins, logs, given=None, named=None):
-    """Which phone runs which line beside, by the time its week has: a run takes one more of them, in the order of its
-    file, while it still ends in one night (LATE_START_S to spare) and the phone's week in WEEK_NIGHTS (or in the nights it takes without
-    them). Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
-    twins: {file: {line number: (the line beside, its identity)}}; the lengths are read from the job logs in LOGS, or
+    """Which phone runs which line beside, by the time its week has: first the lines of the phone's first table on the page
+    (PAGE_TASKS), then the others in the order of its lists. A run takes one more of them while it still ends in one night
+    (LATE_START_S to spare) and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
+    in the phone's "wanted", in the same order. Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
+    twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, or
     are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {identity: [the phones
     without the time for it]}, {identity: [the phones that run it]}, {identity: [the phones that NAMED leaves out]}."""
     schedule = read_json(root / pin_watch.SCHEDULE)
@@ -441,35 +444,41 @@ def fit_phones(root, twins, logs, given=None, named=None):
                    given.get(key) or hold_eta.history(os.devnull, key))
         week = hold_eta.PhoneWeek(schedule, key, lengths, root=str(root))
         before = [week.need(run) for run in week.runs]
-        needs, most, runs, out = list(before), max(week.nights(before), WEEK_NIGHTS), {}, []
-        cells = set()
+        needs, most, runs, out, wanted = list(before), max(week.nights(before), WEEK_NIGHTS), {}, [], []
+        cells, rows, lines = set(), [[] for _ in week.runs], []
         for n, run in enumerate(week.runs):
-            rows = []
-            for number, (line, cell) in sorted(twins.get(run.cells, {}).items()):
-                platform, runtime, model, task, opts = parse_line(line)
-                if key in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ()):
+            for number, (line, cell, pinned) in sorted(twins.get(run.cells, {}).items()):
+                parsed = parse_line(line)
+                if key in (parse_exclude_on(parsed[4]["exclude-on"]) if "exclude-on" in parsed[4] else ()):
                     continue
                 if named is not None and key not in named:
                     others[cell].append(key)
                     continue
-                more = [*rows, hold_eta.launch_row(platform, runtime, model, task, opts)]
-                need = week.need(run, more)
-                fits = hold_eta.night_holds([need + LATE_START_S], week.room) == 1
-                if fits and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
-                    rows, needs[n] = more, need
-                    cells.add(cell)
-                    kept[cell].append(key)
-                else:
-                    left[cell].append(key)
-                    out.append(f"{run.tag}: {arm_of(platform, runtime, opts)} {model} {task} ("
-                               + ("the run would not end in one night" if not fits else
-                                  f"the week would take more than {most} nights") + ")")
-            if rows:
+                lines.append((n, number, line, cell, pinned, parsed))
+        first = next((task for task in PAGE_TASKS if any(task == entry[-1][3] for entry in lines)), None)
+        for n, number, line, cell, pinned, (platform, runtime, model, task, opts) in sorted(
+                lines, key=lambda entry: (entry[-1][3] != first, entry[0], entry[1])):
+            run = week.runs[n]
+            more = [*rows[n], hold_eta.launch_row(platform, runtime, model, task, opts)]
+            need = week.need(run, more)
+            fits = hold_eta.night_holds([need + LATE_START_S], week.room) == 1
+            if fits and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
+                rows[n], needs[n] = more, need
+                cells.add(cell)
+                kept[cell].append(key)
+            else:
+                left[cell].append(key)
+                why = "the run would not end in one night" if not fits else f"the week would take more than {most} nights"
+                out.append(f"{run.tag}: {arm_of(platform, runtime, opts)} {model} {task} ({why})")
+                wanted.append(dict(cells=run.cells, pinned=pinned, beside=line, why=why,
+                                   pair=[arm_of(platform, runtime, opts), model, opts.get("file", "").rsplit("/", 1)[-1], task]))
+        for n, run in enumerate(week.runs):
+            if rows[n]:
                 runs[run.tag] = [round(before[n]), round(needs[n])]
         if cells or out:
             phones[key] = dict(display=schedule["devices"][key].get("display", key), lines=len(cells), runs=runs,
                                added_s=round(sum(needs) - sum(before)), nights=[week.nights(before), week.nights(needs)],
-                               of=WEEK_NIGHTS, measured=bool(lengths.get("rounds")), left_out=out)
+                               of=WEEK_NIGHTS, measured=bool(lengths.get("rounds")), left_out=out, wanted=wanted)
     return phones, left, kept, others
 
 
@@ -517,7 +526,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                         ", whose lines need a step by hand before the push" if platform in BY_HAND else "")
                     stats["left"] = stats.get("left", 0) + 1
                 else:
-                    twins[file][number] = twin, identity(twin)
+                    twins[file][number] = twin, identity(twin), line
             if reason:
                 count(platform, reason)
     phones, left, kept, others = (fit_phones(root, twins, logs, lengths, (on or {}).get("android")) if (whole | forced) & twins.keys()
@@ -531,7 +540,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
         # an earlier round's note in this file speaks for the new lines too
         noted = any(map(beside_note(version).match, raw_lines))
         for number, raw in enumerate(raw_lines):
-            twin, cell = found.get(number, (None, None))
+            twin, cell, _ = found.get(number, (None, None, None))
             if twin is None:
                 output.append(raw)
                 continue

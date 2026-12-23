@@ -796,8 +796,29 @@ def phone_weeks(temp, case):
     case("a run with lines beside has a quarter of an hour to spare in its night")
     _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1700}, longs=5)
     assert (phones["s26"]["nights"], phones["s26"]["left_out"]) == ([7, 7], [
-        "t: litert-lm-gpu example/gpu short-chat (the run would not end in one night)",
-        "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)"]), phones["s26"]
+        "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)",
+        "t: litert-lm-gpu example/gpu short-chat (the run would not end in one night)"]), phones["s26"]
+    week = "full-1", {"pixel8a": 900, "s26": 900}, 6
+    # the page's first table is of this task, so its line gets the time, though its list runs after the other one
+    root, _, _, _, _, phones = tree(*week)
+    s26, late = phones["s26"], "(the week would take more than 7 nights)"
+    assert s26["nights"] == [7, 7] and s26["runs"] == {"t": [6060, 8760], "native": [3360, 6060]}, s26
+    assert s26["left_out"] == [f"t: litert-lm-gpu example/gpu short-chat {late}"], s26
+    with mock.patch.object(version_trigger, "PAGE_TASKS", ("another-task",)):
+        *_, other = tree("full-2", *week[1:])
+    assert other["s26"]["left_out"] == [f"native: litert-lm-cpu example/other native-benchmark-1024x256 {late}"], other["s26"]
+    # and what is left is written down, both rows word for word
+    assert [(w["cells"], w["pinned"], w["beside"], w["pair"]) for w in s26["wanted"]] == [
+        (text, gpu, twin(gpu, "v0.21.0-pregpu"), ["litert-lm-gpu", "example/gpu", "gpu.litertlm", "short-chat"])], s26["wanted"]
+    case("a line of the page's first table gets the time of a full week before the others; what has none is written down whole")
+    for wanted in s26["wanted"]:
+        put(root, "matrices/free.cells", wanted["pinned"] + "\n" + wanted["beside"] + "\n")
+        run([sys.executable, "-B", str(SCRIPTS / "validate_cells.py"), "matrices/free.cells"], root)
+    source = (SCRIPTS / "history_page/standings.py").read_text(encoding="utf-8")
+    first = re.search(r'^HEAD_TASK = "([^"]+)"', source, re.M)[1]
+    tasks = re.findall(r'"([^"]+)"', re.search(r"^TASK_ORDER = \(HEAD_TASK, (.+)\)$", source, re.M)[1])
+    assert version_trigger.PAGE_TASKS == (first, *tasks)
+    case("the rows written down are valid cells, and the order of the tasks is the page's own")
     case("a week that is full takes no line that would need one more night")
 
 

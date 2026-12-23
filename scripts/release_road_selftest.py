@@ -1545,6 +1545,46 @@ def measured(w):
 
 
 @case()
+def wanted(w):
+    """a pair that had no time in a phone's week stands in WANTED.tsv until its week is over, and is not waited for"""
+    w.switch(beside_auto=True)
+    w.tick()
+    path = w.top / rr.WANTED_REL
+    assert not path.exists() and rr.wanted(str(w.top), "phone", TODAY) == []
+    request = read(w.folder / "request/REQUEST.json")
+    pinned = "android litert-lm example/later short-chat backend=cpu file=later.litertlm"
+    beside = f"{pinned} engine-build={NEW} beside={NEW}"
+    request["beside"]["phones"]["phone"]["wanted"] = [
+        dict(cells=CELLS, pinned=pinned, beside=beside, why="no time", pair=["litert-lm-cpu", "example/later", "later.litertlm", "short-chat"])]
+    put(w.folder, "request/REQUEST.json", request)
+    w.tick()
+    end = lambda days: (TODAY + datetime.timedelta(days=days)).isoformat()      # noqa: E731
+    row = dict(phone="phone", release=NAME, until=end(14), cells=CELLS, pinned=pinned, beside=beside, why="no time")
+    assert rr.wanted(str(w.top), "phone", TODAY) == [row] == rr.wanted(str(w.top), "phone", end(14)), path.read_text()
+    assert rr.wanted(str(w.top), "phone", end(15)) == [] == rr.wanted(str(w.top), "other", TODAY)
+    # its first night: seven days more, and it does not count for the pairs of the lists
+    night = lambda source, version, n: dict(        # noqa: E731
+        platform="android", timestamp=f"{TODAY}T0{n}:00:00Z", runtime="litert-lm-cpu", engine_version=version, model_id="example/later",
+        model_file="later.litertlm", task="short-chat", decode_tps=10 + n, cold_run="True", device="Phone", source=source.format(n))
+    w.session(TODAY, name="phone-gap", rows=[night("a_{}.json", OLD, n) for n in range(3)] + [night(f"a__beside{NEW}_{{}}.json", NEW, n) for n in range(3)])
+    w.tick()
+    assert rr.wanted(str(w.top), "phone", TODAY) == [{**row, "until": end(7)}] and w.state["pairs"] == 0, w.state
+    older(w, 15)
+    w.session(TODAY, name="phone", have=1)
+    w.tick()
+    assert path.exists() and not w.state.get("closed")
+    w.road("drop", NAME)
+    assert not path.exists()
+    path.write_text("phone\trelease\n")
+    try:
+        rr.wanted(str(w.top), "phone", TODAY)
+    except ValueError as e:
+        assert "has not the columns phone, release, until, cells, pinned, beside, why" in str(e)
+    else:
+        raise AssertionError("another form was read")
+
+
+@case()
 def android_first(w):
     """a release that only the phones have runs there at once; the others' round adds no line twice and brings the patch for the pin"""
     w.push(out_on(ANDROID))
