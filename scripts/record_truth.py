@@ -181,6 +181,7 @@ def engine_log(run):
         if said and said != {own.group(1)}: return f"stamped {run.stamp}, but the log says build {', '.join('b' + s for s in sorted(said))}"
     folders = set(re.findall(r"/engines/([^/\s:]+)/", str(run.conditions.get("engineCommand") or "")))
     built = str(run.conditions.get("engineBuild") or "")
+    if " " in built: built = ""      # a build of main on a Mac: a sentence on how it was made, no name (import_litert_cli.py)
     if folders and built:
         asked = True
         if folders != {built}: return f"recorded as {built}, but started from the folder {', '.join(sorted(folders))}"
@@ -301,6 +302,8 @@ def _tool(run):
     """The program a launch started: one release's builds have several (litert_lm_main, litert_lm_advanced_main)."""
     started = re.search(r"(?:^|/| )(litert_lm_\w+|llama-[a-z]+)(?= |$)", str(run.conditions.get("engineCommand") or ""))
     if started: return started.group(1).replace("-", "_")
+    if run.runtime.startswith("executorch"):     # its program goes by the model's family, and native benchmarks have one of their own
+        return f"{run.file[1] or run.model.get('id')} {str(run.record.get('task')).startswith('native-')}"
     names = {k.removesuffix("_sha256") for e in ("litert-lm", "llama.cpp") for entry in _json("android/engine-pins.json")[e].values()
              if isinstance(entry, dict) for k, v in entry.items() if v == run.record.get("engineArtifact")}
     return min(names, default=run.record.get("task") or "")

@@ -186,6 +186,27 @@ class RecordTruth(unittest.TestCase):
             launches[1]["model"]["sha256"] = OTHER
             self.assertIn("the model file changed in the middle", truth.changed_midway(runs)[0])
 
+    def test_executorch_has_a_program_for_each_family(self):
+        """llama_main for Qwen3, gemma4_e2e_runner for Gemma 4, et_native_bench for the forced counts: no change of the engine.
+        Another program under one of them is."""
+        pins = PINS["executorch"]["v1.5.1"]
+        def launch(minute, tool, model, task="short-chat"):
+            return truth.Run("r.json", {"runtime": "executorch-xnnpack", "engineVersion": "v1.5.1", "engineArtifact": pins.get(f"{tool}_sha256", OTHER),
+                                        "timestamp": f"2026-12-23T19:{minute}:00Z", "task": task, "conditions": {}, "metrics": {},
+                                        "device": {"systemName": "Android"}, "model": {"id": f"own-export/{model}", "file": f"{model}.pte"}})
+        runs = [launch(10, "llama_main", "Qwen3-0.6B"), launch(11, "gemma4_e2e_runner", "gemma-4-E2B-it"), launch(12, "et_native_bench", "Qwen3-0.6B", "native-benchmark-1024x256"),
+                launch(13, "llama_main", "Qwen3-0.6B"), launch(14, "gemma4_e2e_runner", "gemma-4-E2B-it")]
+        self.assertEqual(truth.changed_midway(runs), [])
+        self.assertIn("the engine changed in the middle", truth.changed_midway([*runs, launch(15, "another", "Qwen3-0.6B")])[0])
+
+    def test_a_build_of_main_is_told_in_a_sentence(self):
+        record, log = litert()
+        record["engineVersion"] = "main-5dcf06020"
+        record["conditions"].update(engineBuild="litert_lm_advanced_main built for macos_arm64 at 5dcf06020", engineCommand="./litert_lm_advanced_main --backend=gpu")
+        self.assertIsNone(truth.engine_log(truth.Run("r.json", record, log)))
+        record["conditions"]["engineBuild"] = "v0.19.0-pregpu"
+        self.assertIn("recorded as v0.19.0-pregpu", truth.engine_log(truth.Run("r.json", record, log)))
+
     def test_no_question_is_asked_of_one_engine_only(self):
         """What a LiteRT-LM record can be held for, a llama.cpp record can be held for, and the other way round."""
         sides = [set(asked(*litert())), set(asked(*llama()))]
