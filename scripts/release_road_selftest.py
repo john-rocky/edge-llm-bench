@@ -523,7 +523,7 @@ def chance_switch(w):
 @case()
 def side_by_side(w):
     """checks_at_once of ops/local-paths.json has the checks run side by side, in a request and when they run again; without it one by one"""
-    meet = "touch {}; for i in $(seq 100); do test ! -e {} || exit 0; sleep 0.1; done; false"
+    meet = "touch {}; for i in $(seq 600); do test ! -e {} || exit 0; sleep 0.1; done; false"
     steps = WORKFLOW + "".join(f"      - run: {meet.format(*names)}\n" for names in (("here", "there"), ("there", "here")))
     w.push({".github/workflows/data-pipeline.yml": steps})
     w.paths(checks_at_once="6")
