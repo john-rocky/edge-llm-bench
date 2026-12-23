@@ -840,7 +840,8 @@ def join_cases(nr):
     w.choice(t, None, only="p1", p1=("busy", "device held by pid 5 (other)"))
     w.row("p1", t, t + 2 * H, "BUSY", "device held by pid 5 (other)", campaign="")
     f = w.facts(at(4))
-    ok(any(x.startswith("p1: no run: BUSY") and "by hand" not in x for x in f["ran"]) and "Phone 1 3 of 5" in f["first"], "its own timer found the phone taken: a lost night, nobody's hand")
+    ok(any(x.startswith("p1: no run: BUSY") and "by hand" not in x for x in f["ran"]) and "Phone 1 3 of 5" in f["first"]
+       and any(x.startswith("p1, night of Fri 03-06: lost, held") for x in f["ran"]), "its own timer found the phone taken: a lost night, nobody's hand")
 
     w = Week(nr, files=5, own=True)
     w.given = {"installed": {LABEL + ".p1": at(1, "15:00").timestamp()}}
@@ -922,6 +923,13 @@ def join_cases(nr):
     ok(there == absent and absent[1] == "Phone 1 3 of 4, all phones 3 of 4", "nobody answered any call: every night still reads good or lost by its own records")
 
 
+def besides_cases(nr):
+    w = Week(nr, files=7)
+    w.night(0, "r5")
+    head = w.facts(at(0))["head"]
+    ok(head.startswith("the night made 0 of the 1 runs planned for it: not p1 r1") and "; made besides: p1 r5" in head, "a run of the week made in place of the one planned is told")
+
+
 def count_cases(nr):
     def said(w, now, which="this week"):
         return dict(w.facts(now)["counts"])[f"nights without a hand, {which}"]
@@ -952,6 +960,11 @@ def count_cases(nr):
     t = at(2, "12:00")
     w.row("p1", t, t + H)
     ok(said(w, at(3)) == "Phone 1 3 of 4, all phones 3 of 4", "a sitting started by hand before the next firing took it up: a hand")
+    w.ledger.pop()
+    t = at(2, "06:30")
+    w.row("p1", t, t + H, "BUSY", "device held by pid 5 (other)", campaign="")
+    w.log("auto", t, "auto --only p1 @ 2026-03-04 06:30 (week of Mon 2026-03-02):", "  p1           busy       device held by pid 5 (other)", "  -> no device to measure now")
+    ok(said(w, at(3)) == "Phone 1 4 of 4, all phones 4 of 4", "the phone's own later timer that found it taken is no hand")
     w.ledger.pop()
     w.posts[-2].update(note="")
     ok(said(w, at(3)).startswith("Phone 1 3 of 4"), "held without a named rule: not")
@@ -1008,7 +1021,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, firing_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, join_cases, count_cases)
+        cases = (week_cases, firing_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, join_cases, count_cases, besides_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

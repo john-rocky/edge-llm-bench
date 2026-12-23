@@ -1323,6 +1323,9 @@ def build(schedule, now, probes, before=None):
     if of - made:
         head += ": not " + "; ".join(f"{k} {', '.join(plan[k]['tags'][f] for f in planned[k] if (k, f) not in made)}"
                                      for k in planned if any((k, f) not in made for f in planned[k]))
+    besides = {k: [t for f, t in plan[k]["tags"].items() if f in got_runs[k] and (k, f) not in of] for k in plan}
+    if any(besides.values()):       # another phone's turn, because the one planned was held
+        head += "; made besides: " + "; ".join(f"{k} {', '.join(tags)}" for k, tags in besides.items() if tags)
     findings.sort(key=lambda f: (0 if f.id.startswith("switch:") else 1 if f.id.startswith("unposted:") else 2))
     if late:
         head += f"; measured and not on main: {len(late)} session{'' if len(late) == 1 else 's'}"
