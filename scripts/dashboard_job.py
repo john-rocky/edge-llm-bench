@@ -1492,7 +1492,7 @@ def check_slots(schedule):
 
 
 # what schedule.json for_now may say of a phone
-FOR_NOW_KEYS = ("set", "first", "rests")
+FOR_NOW_KEYS = ("set", "first", "rests", "again")
 
 
 def for_now_until(block):
@@ -1519,7 +1519,8 @@ def for_now_rests(change):
 
 def check_for_now(schedule):
     """ValueError unless schedule.json `for_now`, where there is one, is {"until": "YYYY-MM-DDTHH:MM" (local), "devices":
-    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}}}} with nothing else but `_` notes.
+    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}, "again": [tags]}}} with nothing else
+    but `_` notes.
     A tag is that of a standing list; an entry is a list of its own, with a cells file that is there, a tag no standing
     list has and its hours."""
     block = schedule.get("for_now")
@@ -1573,6 +1574,9 @@ def check_for_now(schedule):
         need(not wrong and all(isinstance(w, str) and w for w in resting.values()),
              f"devices.{key}: only a standing list outside the set and not in first can rest, each with a word why "
              f"(got {', '.join(wrong) or rests!r})")
+        again = change.get("again", [])
+        need(isinstance(again, list) and all(t in standing and t not in resting for t in again),
+             f"devices.{key}.again: standing lists that do not rest (got {again!r})")
 
 
 def schedule_at(schedule, begins):
@@ -1607,7 +1611,33 @@ def schedule_at(schedule, begins):
                                       if tag not in halves and tag not in first and tag not in resting]
         if resting:
             dev["resting"] = {tag: (until, why) for tag, why in resting.items()}
+        if change.get("again"):
+            dev["again"] = {standing[tag]["cells"]: key for tag in change["again"]}
         out["devices"][key] = dev
+    return out
+
+
+def beside_tags(cells, key):
+    """The newer releases that a cells file has lines of for the phone `key` (beside=)."""
+    return {c["opts"]["beside"] for c in load_cells(os.path.join(ROOT, cells))
+            if c["opts"].get("beside") and c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"]}
+
+
+def beside_measured(rel_path):
+    """The newer releases that a campaign has captures of (run_cell.capture_stem puts __beside<tag> into their names)."""
+    names = glob.glob(os.path.join(ROOT, rel_path, "app-path-android", "*__beside*.json"))
+    return {m.group(1) for m in (re.search(r"__beside([^_]+)_", os.path.basename(n)) for n in names) if m}
+
+
+def runs_again(dev, sessions, session_cells, monday):
+    """The lists of `again` (schedule.json for_now) that have lines of a newer release no session of this week has captures
+    of: they are left again, once. A release that gives no captures at all takes one more night from the week, not every
+    one. A list without such lines is done with its session, as ever."""
+    out = set()
+    for cells, key in (dev.get("again") or {}).items():
+        made = [camp for t, camp in sessions if t >= monday and session_cells.get(camp) == cells]
+        if len(made) == 1 and beside_tags(cells, key) - beside_measured(made[0]):
+            out.add(cells)
     return out
 
 
@@ -5593,6 +5623,7 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
         f = session_cells.get(camp)
         hand = hand or f is None
         files.add(f)
+    files -= runs_again(dev, sessions, session_cells, monday)
     split = [h["cells"] for h in dev.get("split", [])]
     if hand or (schedule.get("cells") and schedule["cells"] in files):
         rest = None

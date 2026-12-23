@@ -7403,6 +7403,7 @@ def for_now_cases(tmp, dj):
             ("a new list with no hours", phone(first=[{k: v for k, v in new.items() if k != "expected_hours"}])),
             ("a tag the week has", phone(first=[dict(new, tag="npu")])), ("a file the week has", phone(first=[dict(new, cells=s26["split"][0]["cells"])])),
             ("a list twice", phone(first=["npu", "npu"])), ("env with a number", phone(first=[dict(new, env={"GATE_RETRY": 0})])),
+            ("again a list that rests", phone(again=["npu"], rests={"npu": "x"})), ("again no list of the phone", phone(again=["zz"])),
             ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
             ("a rest with no word", phone(rests={"npu": ""}))):
         try:
@@ -7420,6 +7421,30 @@ def for_now_cases(tmp, dj):
                         "--schedule", broken], capture_output=True, text=True, timeout=120)
     ok(not bad and r.returncode == dj.EXIT_CONFIG and "for_now: until" in r.stderr,
        f"for_now: whatever is wrong in it is refused with a word, by the job too (exit {r.returncode}); {bad}")
+
+    # again: a list that has run this week is left once more when lines of a newer release came into it, and only then
+    base, camp = os.path.join(tmp, "again"), "results/raw/c1"
+    os.makedirs(os.path.join(base, camp, "app-path-android"))
+    row = "android llama.cpp m/x-GGUF short-chat file=x.gguf"
+    path = os.path.join(base, "x.cells")
+    phone8 = dict(plain["devices"]["pixel8a"], split=[{"cells": path}], extra_cells=[])
+    dev8 = dj.schedule_at(dict(plain, devices=dict(plain["devices"], pixel8a=phone8), for_now={
+        "until": "2099-01-11T12:00", "devices": {"pixel8a": {"again": [dj.run_tag(path, {})]}}}), D(2099, 1, 8))["devices"]["pixel8a"]
+    sessions8, monday8 = [(D(2099, 1, 7).astimezone(), camp)], D(2099, 1, 5).astimezone()
+    twice = [*sessions8, (D(2099, 1, 6).astimezone(), "results/raw/c0")]
+    got, line = [], f"{row}\n{row} engine-build=b9 beside=b9"
+    for text, made, capture in ((row, sessions8, None), (f"{line} exclude-on=s26:x", sessions8, None), (line, twice, None),
+                                (f"{line} exclude-on=pixel8a:x", sessions8, None),
+                                (line, sessions8, "llama.cpp_m_x-GGUF_short-chat__besideb9_2099_run1.json")):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+        if capture:
+            open(os.path.join(base, camp, "app-path-android", capture), "w").close()
+        with mock.patch.object(dj, "ROOT", base):
+            got.append([bool(dj.plan_left(plain, d, made, {c: path for _, c in made}, monday8)["set"]) for d in (dev8, phone8)])
+    ok(got == [[False, False], [True, False], [False, False], [False, False], [False, False]],
+       f"again: a list that has run once is left once more when it has a line of a newer release for this phone that the session "
+       f"has no capture of ({got}: with again, without)")
 
     # the job itself, as far as its choice of the phone
     got = {}
@@ -7524,6 +7549,13 @@ def native_nights(tmp, dj):
         return
     ok(schedule["for_now"]["until"] == "2026-12-27T12:00", "the change ends on Sunday 2026-12-27 at noon, after its last night")
     pinned = str(pinned_tree(tmp, "native-nights"))
+    # the same lists after a newer llama.cpp has come beside the pinned one in the text list t
+    beside, text = str(pinned_tree(tmp, "native-nights-beside")), "matrices/dashboard-text-v1-android-t.cells"
+    with open(os.path.join(beside, text), encoding="utf-8") as fh:
+        lines = [ln.partition("#")[0].rstrip() for ln in fh]
+    with open(os.path.join(beside, text), "a", encoding="utf-8") as fh:
+        fh.writelines(f"{ln} engine-build=b99999 beside=b99999\n" for ln in lines
+                      if ln.split()[1:2] == ["llama.cpp"] and "anchor=1" not in ln)
     for key, change in schedule["for_now"]["devices"].items():
         dev, ours = schedule["devices"][key], {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
         standing, resting = dj.tagged_lists(dev), dj.for_now_rests(change)
@@ -7542,16 +7574,20 @@ def native_nights(tmp, dj):
                       if len(have) < 2 and not (gpu and "litert" in have)]
         ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
            f"GPU ({alone})")
-    # (phone, GB free, lists whose files are there, lists that ran this week) -> {list of for_now: its night}
-    for key, free, done, want in (
-            ("s26", 79.6, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}),
+    # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now: its night}
+    for key, free, done, want, tree in (
+            ("s26", 79.6, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}, pinned),
             # with less room one model waits a night, and the others keep theirs
-            ("s26", 74.0, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 2, "native-gpu-2": 2}),
-            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}),
-            ("pixel11pro", 249.8, ("t",), {"native-qwen4b": 1, "native-gemma2b": 2, "native-qwen06": 2}),
-            ("pixel11pro", 249.8, ("t", "a"), {"native-qwen4b": 0, "native-gemma2b": 1, "native-qwen06": 1}),
-            ("pixel8a", 24.8, (), {"native-qwen06": 2}), ("pixel8a", 21.8, (), {"native-qwen06": 1})):
-        w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}", free, done or ("t",), pinned, until="2099-01-11T12:00")
+            ("s26", 74.0, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 2, "native-gpu-2": 2}, pinned),
+            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}, pinned),
+            ("pixel11pro", 249.8, ("t",), {"native-qwen4b": 1, "native-gemma2b": 2, "native-qwen06": 2}, pinned),
+            ("pixel11pro", 249.8, ("t", "a"), {"native-qwen4b": 0, "native-gemma2b": 1, "native-qwen06": 1}, pinned),
+            ("pixel8a", 24.8, (), {"native-qwen06": 1}, pinned), ("pixel8a", 21.8, (), {"native-qwen06": 1}, pinned),
+            # t has run this week: it runs again, first of all, when it has lines of a newer release, and only then
+            ("pixel8a", 24.8, ("t", "b1", "b2"), {"native-qwen06": 1}, pinned),
+            ("pixel8a", 24.8, ("t", "b1", "b2"), {"native-qwen06": 1}, beside)):
+        w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, done or ("t",), tree,
+                      until="2099-01-11T12:00")
         files = {t: f for f, t in w.tags.items()}
         for n, t in enumerate(done):
             w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
@@ -7570,13 +7606,16 @@ def native_nights(tmp, dj):
         ran = [t for night in nights for t in night]
         rows = collections.Counter(r for t in ran for r in protocol_rows(dj, files[t], key))
         twice = sorted(" ".join(r) for r, n in rows.items() if n > 1)
+        first_night = [t for t in nights[0] if t in halves][:1] == ["t"]
         late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
+           and (key != "pixel8a" or first_night == ("t" not in done or tree == beside))
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor
            and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
-           f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done: {want}, each list and row once, over by "
+           f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
+           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once, over by "
            f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
            f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f})")
         # the change is over: the next evening and night are the standing week's

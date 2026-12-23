@@ -124,9 +124,15 @@
         }
       },
       "pixel8a": {
+        "set": [
+          "t"
+        ],
+        "again": [
+          "t"
+        ],
         "first": [
-          "native-e2b",
           "native-t",
+          "native-e2b",
           {
             "cells": "matrices/nights-1225-pixel-qwen06.cells",
             "tag": "native-qwen06",

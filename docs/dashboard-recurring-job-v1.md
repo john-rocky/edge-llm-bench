@@ -1832,6 +1832,9 @@ before this change.
   off. Every extra list with LiteRT-LM and llama.cpp in one task has it: a row that is run again after the last round has no
   other engine beside it, and the pair is lost. Its rows keep their scatter mark. The halves of the weekly set keep the
   re-runs.
+- `again`: standing lists that run once more this week when a newer release has lines in them (`beside=`) that the week's
+  session has no captures of. They run at most twice in a week, so a release that never answers takes one night from the
+  others and not all. Without such lines it changes nothing: a list that has run is done for the week.
 
 `check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
 
@@ -1844,6 +1847,10 @@ file: on the S26's CPU it ran a Q4_0 file faster than a Q4_K_M file. A list has 
 are compared on a phone's CPU only within one sitting; with too little room on the phone a whole model waits a night.
 `native-t` rests on the S26 and the Pixel 11 Pro, where its rows have just run. Both Pixels get Qwen3 0.6B, which no weekly
 list has in this task.
+
+On the Pixel 8a the text list `t` stands first and in `again`: when lines of a newer release come into it, its first night
+after that measures them beside the pinned rows, though the list may have run in the night of 12-24. The other nights hold
+the 1,024 / 256 lists and the list `a`.
 
 Not every list of the week fits into these nights: the S26 leaves the tracked table to the next week, and at most one of
 `b1`, `b2` and `npu` runs behind `native-gpu-2`. A run that the last night of a week does not start is said as "not this
