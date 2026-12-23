@@ -61,7 +61,7 @@ The workflow starts every day. Once a week it measures, on all other days it end
 
 A run that was cut off goes on at the next start, and its jobs are not paid again. A run that gave no number at all is started anew, at most twice, and those phone minutes are paid again.
 
-If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when a number may have changed and only the next run can decide (it is lower, or it moved by a lot, up or down), and when that run shows it again. If that run does not show it, the text says so and the job stays green. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
+If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when a number may have changed and only the next run can decide (it is lower, or it moved by a lot, up or down), and when that run shows it again. If that run does not show it, the text says so and the job stays green. A recovery that comes only after a release's two weeks beside the older version is not told: nothing measures the two side by side any more, so the first message, "slower", stands, and a second fall may not be told either. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
 
 In a public repository GitHub switches a schedule off after 60 days without activity in the repository. The workflow runs every day: if its newest run in the Actions tab is older than two days, the schedule is off, and `gh workflow enable weekly-phones.yml --repo=<owner/name>` turns it on again.
 
