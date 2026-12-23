@@ -146,7 +146,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
 | `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |
-| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own |
+| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own; one for your Mac alone needs its own `results` instead |
 | `models` | `5` | how many models of our list, from its top |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
 | `gpu_memory` | `false` | `true`: the records of the GPU rows on Android phones also hold the GPU memory of the engine's process ([how it is read](../methodology/android.md)). What the reads cost a run's speed has not been measured yet, so it is off |
