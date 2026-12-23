@@ -298,7 +298,7 @@ def linux(sides, args, keep):
             if not asset or asset["tag"] != side["engine"]:
                 raise CannotProfile(f"{side['label']}: the Linux builds on record are " + ", ".join(f"{k} {v['tag']}" for k, v in releases.items()))
             model = side["record"]["model"]
-            path = phone.own_model({"modelId": model["id"], "file": side["file"], "modelSha256": model.get("sha256"), "modelBytes": None}, given.get(side["key"]))
+            path = phone.own_model({"modelId": model["id"], "repo": model.get("hfRepoId"), "file": side["file"], "modelSha256": model.get("sha256"), "modelBytes": None}, given.get(side["key"]))
             if not path:
                 raise CannotProfile(f"{side['label']}: {side['file']} is not on this computer: --model-file <path>")
             folder = runner.Path(tmp) / side["key"]

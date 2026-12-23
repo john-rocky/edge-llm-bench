@@ -66,8 +66,10 @@ def own_model(side, given=None):
             raise legs_mod.CannotProfile(f"--model-file {given}: no such file")
     else:
         cache = os.environ.get("HF_HUB_CACHE") or os.path.join(os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface")), "hub")
-        repo = f"models--{side['modelId'].replace('/', '--')}"
-        found = glob.glob(os.path.join(cache, repo, "snapshots", "*", side["file"]))
+        found = []
+        for repo in dict.fromkeys(r for r in (side.get("repo"), side["modelId"]) if r):    # a catalog id may name more than the repository
+            found += glob.glob(os.path.join(glob.escape(cache), f"models--{glob.escape(repo.replace('/', '--'))}", "snapshots", "*", "**", glob.escape(side["file"])),
+                               recursive=True)
     want = side["modelSha256"]
     for path in sorted({os.path.realpath(p) for p in found}):
         if side["modelBytes"] and os.path.getsize(path) != side["modelBytes"]:

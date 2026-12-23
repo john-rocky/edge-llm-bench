@@ -577,6 +577,28 @@ class Launches(unittest.TestCase):
         self.assertEqual([leg["round"] for leg in legs if leg["kind"] == "control"], [0, 0, 1, 1, 2, 2])
         self.assertEqual("".join(leg["side"] for leg in legs if leg["kind"] == "functions"), "ab")
 
+    def test_the_model_file_is_found_under_its_repository(self):
+        """A comparison's record: the id says the recipe too, the Hub's cache folder has the repository's name."""
+        import phone
+        with tempfile.TemporaryDirectory() as cache:
+            for repo, folder in (("litert-community/Qwen3-0.6B", ""), ("unsloth/Qwen3-0.6B-GGUF", "Q4/")):
+                path = os.path.join(cache, f"models--{repo.replace('/', '--')}", "snapshots", "abc", folder, "m[1].bin")
+                os.makedirs(os.path.dirname(path))
+                OnThePhone.write(path, "weights")
+            self.addCleanup(os.environ.update, {k: os.environ[k] for k in ("HF_HUB_CACHE",) if k in os.environ})
+            self.addCleanup(os.environ.pop, "HF_HUB_CACHE", None)
+            os.environ["HF_HUB_CACHE"] = cache
+
+            def own(model, repo):
+                return phone.own_model({"modelId": model, "repo": repo, "file": "m[1].bin", "modelSha256": None, "modelBytes": None})
+            self.assertTrue(own("litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "litert-community/Qwen3-0.6B"))
+            self.assertTrue(own("litert-community/Qwen3-0.6B", None))
+            self.assertTrue(own("unsloth/Qwen3-0.6B-GGUF", None))                # in a folder of the repository
+            self.assertIsNone(own("litert-community/Qwen3-1.7B", "litert-community/Qwen3-1.7B"))
+        rec = record()
+        rec["model"]["hfRepoId"] = "litert-community/Qwen3-0.6B"
+        self.assertEqual(legs_mod.side_of(rec)["repo"], "litert-community/Qwen3-0.6B")
+
     def test_a_fresh_clone_says_which_build_to_get(self):
         """No engine on this computer: nothing to run (exit 2), and what is missing by name."""
         import contextlib

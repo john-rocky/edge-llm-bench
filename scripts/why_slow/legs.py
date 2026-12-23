@@ -43,7 +43,7 @@ def side_of(record, label=None, engine=None):
     tag = engine or record.get("conditions", {}).get("engineBuild") or record["engineVersion"]
     context = record.get("conditions", {}).get("contextTokens")
     return {"label": label or f"{record['runtime']} {tag}", "arm": record["runtime"], "runtime": runtime, "backend": backend,
-            "ynnpack": ynnpack, "engine": tag, "modelId": record["model"]["id"], "file": raw_file(record),
+            "ynnpack": ynnpack, "engine": tag, "modelId": record["model"]["id"], "repo": record["model"].get("hfRepoId"), "file": raw_file(record),
             "modelSha256": record["model"].get("sha256"), "modelBytes": record["model"].get("bytes"), "task": record["task"],
             "context": context if isinstance(context, int) else None,
             "promptTokens": record.get("metrics", {}).get("promptTokenCount"),
