@@ -1,0 +1,73 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.19.0 sha256:b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d",
+  "engineVersion" : "v0.19.0",
+  "id" : "6A5142CB-6300-4C9E-ACE3-E0DFA23260E2",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 91.95154036297309,
+    "decodeTokensPerSecondWallClock" : 92.6963256308939,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 61,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 10.864019393920898,
+    "interTokenLatencyP95MS" : 10.946989059448242,
+    "interTokenLatencyP99MS" : 11.155009269714355,
+    "memoryAfterGenerationMB" : 482.69140625,
+    "memoryAfterLoadMB" : 488.59765625,
+    "memoryBaselineMB" : 488.59765625,
+    "memoryFinalResidentMB" : 1483.3125,
+    "memoryMedianMB" : 488.66796875,
+    "memoryMedianResidentMB" : 1483.296875,
+    "memoryPeakDuringDecodeMB" : 488.67578125,
+    "memoryPeakResidentMB" : 1483.3125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 20,
+    "promptTokensPerSecond" : 545.9719730201398,
+    "promptTokensPerSecondWallClock" : 326.12644064699606,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 1.4314509630203247
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E2B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E2B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E2B-it-litert-lm",
+    "onDiskSizeMB" : 2650,
+    "parameterCountB" : 2,
+    "primaryFile" : "gemma-4-E2B-it.litertlm",
+    "quantization" : "wNa8o8 (int2\/int4\/int8 + int8 activations, QAT)"
+  },
+  "modelRevision" : "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+  "outputSample" : "Imagine you have a super-smart brain (an Artificial Intelligence) that lives **right on your device**, like your smartphone, laptop, or smart watch, instead of needing to constantly send all your info",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-17T20:56:10Z"
+}

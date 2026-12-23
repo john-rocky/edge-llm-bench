@@ -1,0 +1,72 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "F3F2F995-B96C-4E60-BFA7-A0CFFDFC10C7",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 71.00086517568674,
+    "decodeTokensPerSecondWallClock" : 70.45000019177208,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 63,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 14.189958572387695,
+    "interTokenLatencyP95MS" : 14.42098617553711,
+    "interTokenLatencyP99MS" : 14.660000801086426,
+    "memoryAfterGenerationMB" : 3063.9260330200195,
+    "memoryAfterLoadMB" : 3062.8479080200195,
+    "memoryBaselineMB" : 3062.8479080200195,
+    "memoryFinalResidentMB" : 3302.734375,
+    "memoryMedianMB" : 3063.9572830200195,
+    "memoryMedianResidentMB" : 3302.734375,
+    "memoryPeakDuringDecodeMB" : 3064.0041580200195,
+    "memoryPeakResidentMB" : 3302.78125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 21,
+    "promptTokensPerSecond" : 337.99526854735194,
+    "promptTokensPerSecondWallClock" : 331.0060691697451,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 1.8709419965744019
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e2b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB" : 1330,
+    "parameterCountB" : 2,
+    "primaryFile" : "",
+    "quantization" : "INT4 (PTQ)"
+  },
+  "modelRevision" : "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "outputSample" : "Imagine a computer program that can \"think\" or learn right there on your device, instead of needing to send all that information to a big, powerful computer in the cloud.\n\n**On-device AI is simply usi",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-17T21:13:37Z"
+}

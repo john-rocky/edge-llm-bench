@@ -1,0 +1,81 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 2048,
+    "flashAttn" : "auto, set to enabled",
+    "promptVersion" : "noref-2026-10-19",
+    "thinking" : "template-default"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12986-xcframework.zip",
+  "engineVersion" : "b12986",
+  "id" : "65EC5A83-BBDE-4399-A41E-DA0DBA6573BD",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+      37.26215327991524,
+      37.2828643411038
+    ],
+    "decodeTokensPerSecond" : 37.36793679931431,
+    "decodeTokensPerSecondWallClock" : 37.22232129172526,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1745,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 26.84307098388672,
+    "interTokenLatencyP95MS" : 27.705073356628418,
+    "interTokenLatencyP99MS" : 28.58102321624756,
+    "memoryAfterGenerationMB" : 426.2539749145508,
+    "memoryAfterLoadMB" : 426.2227249145508,
+    "memoryBaselineMB" : 426.2227249145508,
+    "memoryFinalResidentMB" : 2834.703125,
+    "memoryMedianMB" : 427.2695999145508,
+    "memoryMedianResidentMB" : 2834.703125,
+    "memoryPeakDuringDecodeMB" : 427.2695999145508,
+    "memoryPeakResidentMB" : 2834.703125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 780.8578705826974,
+    "promptTokensPerSecondWallClock" : 776.598199920185,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 8.595519065856934
+  },
+  "model" : {
+    "displayName" : "Qwen3-4B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen3-4B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/Qwen3-4B-GGUF",
+    "id" : "unsloth\/Qwen3-4B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 2500,
+    "parameterCountB" : 4,
+    "primaryFile" : "Qwen3-4B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means. It's AI that runs directly on the phone",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-17T23:25:44Z"
+}

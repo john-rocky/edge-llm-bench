@@ -1,0 +1,73 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "07D2E56C-EF46-4644-A8A6-025408AD79EE",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 51.691775733733934,
+    "decodeTokensPerSecondWallClock" : 51.29139316314538,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 967,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 18.60499382019043,
+    "interTokenLatencyP95MS" : 18.81706714630127,
+    "interTokenLatencyP99MS" : 19.24896240234375,
+    "loadTimeSeconds" : 231.21940100193024,
+    "memoryAfterGenerationMB" : 4647.817779541016,
+    "memoryAfterLoadMB" : 4621.177131652832,
+    "memoryBaselineMB" : 63.90807342529297,
+    "memoryFinalResidentMB" : 550.953125,
+    "memoryMedianMB" : 4647.833404541016,
+    "memoryMedianResidentMB" : 550.7734375,
+    "memoryPeakDuringDecodeMB" : 4665.052154541016,
+    "memoryPeakResidentMB" : 550.953125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 21,
+    "promptTokensPerSecond" : 22.232811200259885,
+    "promptTokensPerSecondWallClock" : 21.722961190722845,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 3.450024962425232
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (QAT 4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "id" : "mlx-community\/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "onDiskSizeMB" : 1330,
+    "parameterCountB" : 2,
+    "primaryFile" : "",
+    "quantization" : "INT4 (QAT, OptiQ)"
+  },
+  "modelRevision" : "6bf302fd09388a30f56fa96789166a9349fd0f51",
+  "outputSample" : "Imagine you have a smart device, like your smartphone, a smart speaker, or even a smart camera.\n\n**On-device AI** simply means that the \"brain\" or the \"intelligence\" of the AI lives **right on that de",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-17T21:05:13Z"
+}

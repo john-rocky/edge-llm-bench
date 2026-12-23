@@ -1,0 +1,75 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "2D917B38-4C87-44FE-A43F-2247BA6C9297",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2554,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 51.622134826504436,
+    "decodeTokensPerSecondWallClock" : 51.42223866613707,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 262,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 19.430041313171387,
+    "interTokenLatencyP95MS" : 19.739985466003418,
+    "interTokenLatencyP99MS" : 20.07591724395752,
+    "memoryAfterGenerationMB" : 4645.395927429199,
+    "memoryAfterLoadMB" : 4644.099052429199,
+    "memoryBaselineMB" : 4644.099052429199,
+    "memoryFinalResidentMB" : 1153.890625,
+    "memoryMedianMB" : 4639.489677429199,
+    "memoryMedianResidentMB" : 1153.890625,
+    "memoryPeakDuringDecodeMB" : 4892.724052429199,
+    "memoryPeakResidentMB" : 1153.890625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1124,
+    "promptTokensPerSecond" : 4480.052851421423,
+    "promptTokensPerSecondWallClock" : 4285.087622376923,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 5.228649020195007
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (QAT 4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "id" : "mlx-community\/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "onDiskSizeMB" : 1330,
+    "parameterCountB" : 2,
+    "primaryFile" : "",
+    "quantization" : "INT4 (QAT, OptiQ)"
+  },
+  "modelRevision" : "6bf302fd09388a30f56fa96789166a9349fd0f51",
+  "outputSample" : "Here are 25 distinct things an on-device AI can do on a phone that a cloud model cannot:\n\n1. **Real-time, private voice transcription:** An on-device AI can listen to your voice and transcribe it inst",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-17T21:45:18Z"
+}
