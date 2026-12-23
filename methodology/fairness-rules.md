@@ -59,22 +59,30 @@ bare run as no measurement; every llama.cpp record says which (`conditions.chatT
 equals Python jinja2's byte for byte on the five dashboard GGUFs (Gemma 4 E2B / E4B, Qwen3 0.6B / 1.7B /
 4B, both text tasks): swift-jinja 2.4.2 ignores the `{#-` / `-#}` whitespace control of comments, which
 put one `\n` after `<bos>` in the Gemma 4 template, and the adapter applies it before compiling. The
-MLX arm renders through the same swift-jinja without that step: its Gemma 4 prompts carry the extra
-token (21 / 1,107).
+MLX arm and the Core AI arm rendered through the same swift-jinja without that step: their Gemma 4 prompts carry the extra
+token (21 / 1,107) until the app is built with swift-jinja 3.4.0, which renders
+the templates of all models here as jinja2 does.
 
-Thinking is set per model family so every arm runs the mode the other arms run (`budget-mode-rule`);
-the switch is `ModelInfo.chatTemplateThinking` on the Mac / iPhone (`nil` = the family rule
-`RunConditions.familyThinking`, and nothing passed for a family without one) and
-`llama_thinking_off` in `android/bench/run_cell.py` on Android:
+**Every runtime asks the same question (2026-12-23).** A model gets the text of its maker's own chat template, with nothing
+said about thinking. Where one runtime would then send something else, all runtimes of that model are told the way the model
+takes by itself. One table holds it: `THINKING` in `android/bench/run_cell.py`.
 
-| Family | LiteRT-LM | MLX | llama.cpp, Mac / iPhone | llama.cpp, Android | Other Apple arms | Evidence |
-|---|---|---|---|---|---|---|
-| Gemma 4 (E2B, E4B) | off: nothing passed | off: nothing passed; the repo's `chat_template.jinja` defaults `enable_thinking` to false | off: `enable_thinking: false` passed (the GGUF template's default is false too); every Gemma 4 GGUF row of the catalog sets it | off since 2026-10-19: `llama-cli … -st --chat-template-kwargs '{"enable_thinking":false}'` on the flat and the side build; before, on (llama-cli's default) | — | direct replies without thought text (Mac, 2026-10-19 records) |
-| Qwen3 (0.6B, 1.7B, 4B) | on: nothing passed | on: nothing passed | on: nothing passed; the jinja render equals the built-in chatml text (19 / 1,338 tokens, unchanged) | on: nothing passed (`llama-cli … -st`, unchanged) | on: Core AI, ExecuTorch, ONNX Runtime GenAI | every arm's reply opens with its thinking (`<think>`; LiteRT-LM's thought text without the tag; llama-cli's `[Start thinking]`) |
-| Qwen3.5 (every size and file), from 2026-12-19 | off: `enable_thinking: false` passed (on the Mac / iPhone `ModelInfo.chatTemplateThinking`, else the family rule `RunConditions.familyThinking`; `--enable_thinking=false` on Android); the `.litertlm` file's own template thinks when nothing is passed | off: `enable_thinking: false` passed since 2026-12-23; before, nothing was passed: the 0.8B template does not think by default, the 4B template does, and the 9B prompt row of 2026-12-23 has thinking replies | off: `enable_thinking: false` passed (the catalog entry, else since 2026-12-23 the family rule; before, an entry that set none passed nothing and its records say `template-default`) | off: `enable_thinking: false` passed (`llama_thinking_off`) | — | Mac 2026-12-19 part t: with nothing passed, LiteRT-LM's replies opened with "Thinking Process:" while MLX's and llama.cpp's opened with the answer |
-| MiniCPM5 (1B, 2B), on Android from 2026-12-23 | off: `--enable_thinking=false` passed on Android; the `.litertlm` file's own template writes the empty think block with nothing passed too | nothing passed: the template's default, on | nothing passed: the template's default, on | off: `enable_thinking: false` passed (`llama_thinking_off`) | — | Mac 2026-12-21, nothing passed: LiteRT-LM read 1,623 prompt tokens and answered directly, llama.cpp and MLX read 1,619 and opened with `<think>`; with false both templates render the same prompt |
-| Ornith 1.5 (9B), from 2026-12-23 | off: `enable_thinking: false` passed (Mac / iPhone, `RunConditions.familyThinking`) | off: the same | off: the same | no rows | — | the MLX repo's template thinks when nothing is passed; no row was measured before the rule |
-| LFM3 (1.7B), from 2026-12-19 | on: nothing passed | on: nothing passed | on: nothing passed | on: nothing passed (`llama-cli … -st`) | — | Mac 2026-12-19 part t and its retake: every arm's reply opens with its reasoning ("We need to …") |
+| Model | By itself (maker's template, nothing said) | What we say | Why it is said |
+|---|---|---|---|
+| Gemma 4 | answers at once | off to llama.cpp | llama-cli and llama-server turn thinking on by themselves |
+| Qwen3, LFM3 | thinks | nothing | every runtime then sends the same text |
+| Qwen3.5 0.8B and 2B | answers at once | off | the 0.8B `.litertlm` file's template thinks |
+| Qwen3.5 4B and 9B | thinks | on | the 9B `.litertlm` file and unsloth's 9B GGUF carry templates that answer at once |
+| MiniCPM5 1B and 2B | thinks (five of five questions; the template writes nothing about it) | on | the `.litertlm` files answer at once, llama.cpp's tools write `<think>` |
+| Qwen3.5 4B 3D Coder | thinks | off | its `.litertlm` files always write the empty thought, whatever is said |
+| Ornith 1.5 9B | thinks | on | the `.litertlm` file's template is closed to thinking |
+| Qwen3.8 27B | thinks, after a system turn "Reasoning effort is set to xhigh. ..." | nothing | every other runtime then sends the same text; the `.litertlm` files leave the system turn out |
+| Qwen4 35B-A3B | thinks, after a system turn "Reasoning effort is set to high." | nothing | every runtime then sends the same text (swift-jinja 3.3 or newer reads the GGUF's template) |
+
+Records from before this rule keep their setting (`conditions.thinking`) and their count: Qwen3.5 of every size ran with
+thinking off from 2026-12-19, MLX with nothing said until 2026-12-23. MiniCPM5 ran with
+nothing said, and on Android for one day, from 2026-12-23, with thinking off. No order is made between a row that thinks first
+and one that answers at once in the time to the first visible text.
 
 llama.cpp's own tools are not the reference for thinking: `llama-cli` (b11721) passes
 `enable_thinking = true` unless `--chat-template-kwargs '{"enable_thinking": false}'` says otherwise,

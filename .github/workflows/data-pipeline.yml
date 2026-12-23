@@ -253,6 +253,9 @@ jobs:
       - name: "two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)"
         if: ${{ !cancelled() }}
         run: python android/bench/test_two_pass.py
+      - name: what a model's chat template is told about thinking, one table for every runner
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_thinking.py
       - name: one place for threads, cores and the start of a CPU launch, for every engine (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_phone_settings.py

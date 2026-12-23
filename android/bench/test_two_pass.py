@@ -119,14 +119,16 @@ class Request(unittest.TestCase):
     def test_every_android_text_prompt_makes_a_request(self):
         for task in ("short-chat", LONG):
             for model, name in (("/m/unsloth_Qwen3-0.6B-GGUF_x.gguf", f"{task}.http"),
-                                ("/m/unsloth_gemma-4-E2B-it-GGUF_x.gguf", f"{task}.nothink.http")):
+                                ("/m/unsloth_gemma-4-E2B-it-GGUF_x.gguf", f"{task}.nothink.http"),
+                                ("/m/openbmb_MiniCPM5-2B-GGUF_x.gguf", f"{task}.think.http")):
                 files = cell.two_pass_files(task, model)
                 local, device = files["request"]
                 self.assertEqual(device, f"{cell.DEV_DIR}/prompts/{name}")
                 body = json.loads(pathlib.Path(local).read_bytes().partition(b"\r\n\r\n")[2])
                 text = (ROOT / "prompts/text" / f"{task}.txt").read_text(encoding="utf-8")
                 self.assertEqual(body["messages"][0]["content"], text)  # no prompt file ends in a newline
-                self.assertEqual("chat_template_kwargs" in body, "nothink" in name)
+                self.assertEqual(body.get("chat_template_kwargs"), None if name == f"{task}.http" else
+                                 {"enable_thinking": "nothink" not in name})
 
 
 class Answer(unittest.TestCase):
@@ -263,11 +265,12 @@ class Commands(unittest.TestCase):
             self.assertEqual(campaign.records_per_launch(row), 2)
             if row["runtime"] == "llama.cpp":
                 self.assertEqual((binary, sampler), ("llama-server", "temperature 0 (--temp 0 --top-p 1), the rest from the model file"))
-                self.assertRegex(command, rf" sh {cell.DEV_DIR}/llama_two_pass\.sh \S+/{row['task']}(\.nothink)?\.http {rest} 1800 /\S+ ")
+                self.assertRegex(command, rf" sh {cell.DEV_DIR}/llama_two_pass\.sh \S+/{row['task']}(\.(?:no)?think)?\.http {rest} 1800 /\S+ ")
                 for flag in (" -c 2048 ", f" -n {budget} ", " -np 1 ", " --no-cache-prompt ", " --cache-ram 0 ",
                              " --ctx-checkpoints 0 ", " --temp 0 --top-p 1 "):
                     self.assertIn(flag, command + " ")
-                self.assertEqual("nothink" in command, any(f in row["model_id"].lower() for f in ("gemma-4", "qwen3.5")))
+                said = {None: "", False: ".nothink", True: ".think"}[cell.thinking(row["model_id"])]
+                self.assertIn(f"/{row['task']}{said}.http ", command)
             else:
                 self.assertEqual((binary, sampler), ("litert_lm_advanced_main", "engine-default"))
                 for flag in ("--max_num_tokens=2048", f"--max_output_tokens={budget}", "--num_iterations=2"):

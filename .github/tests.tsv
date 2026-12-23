@@ -57,6 +57,7 @@ android-driver-selftest	2	python android/bench/test_script_settings.py	a llama.c
 android-driver-selftest	1	python android/bench/test_snapdragon_cpu.py	llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
 android-driver-selftest	1	python android/bench/test_guessing_off.py	every engine is told not to guess ahead with a second model
 android-driver-selftest	4	python android/bench/test_two_pass.py	two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)
+android-driver-selftest	1	python android/bench/test_thinking.py	what a model's chat template is told about thinking, one table for every runner
 android-driver-selftest	2	python android/bench/test_phone_settings.py	one place for threads, cores and the start of a CPU launch, for every engine (no phone)
 android-driver-selftest	2	python android/bench/test_campaign_gate.py	which captures the runner makes again, and by which passes (no phone)
 android-driver-selftest	40	python scripts/pair_selftest.py	two builds in turns on one phone (fake adb)

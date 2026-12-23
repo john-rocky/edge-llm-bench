@@ -1333,7 +1333,7 @@ def two_pass_files(task, model):
     host's temporary folder under its sha256."""
     with open(os.path.join(ROOT, "prompts", "text", f"{task}.txt"), encoding="utf-8") as fh:
         request = parsers.llama_server_http(
-            parsers.llama_server_request(fh.read(), False if llama_thinking_off(model) else None, top_1=SAMPLER_TOP_1))
+            parsers.llama_server_request(fh.read(), thinking(model), top_1=SAMPLER_TOP_1))
     local = os.path.join(tempfile.gettempdir(), f"llama-request-{hashlib.sha256(request).hexdigest()}.http")
     if not os.path.isfile(local) or os.path.getsize(local) != len(request):
         part = f"{local}.{os.getpid()}"
@@ -1368,45 +1368,34 @@ def prompt_version(task):
 DEFAULT_LLAMA_CTX = 4096  # llama-cli otherwise defaults to the model's TRAINING
 # context (Qwen3: 40960) — measured 4.8 GB RSS for a 0.6B Q4 before this pin.
 
-# Thinking on the llama-cli prompt rows, per model family (budget-mode-rule; methodology/
-# fairness-rules.md §1). llama-cli hands a template that can think enable_thinking = true unless
-# told otherwise (b11721 / b11469 help: --reasoning defaults to auto, "detect from template"): every
-# Android Gemma 4 reply of b8999, b11721 and the b11469-snapdragon side build opened with
-# "[Start thinking]" (2026-10-05 to 2026-10-19), where the GGUF template's own default and every
-# other arm run Gemma 4 off. A Gemma 4 row hands the template enable_thinking = false (what the
-# Apple llama.cpp adapter passes); every other family keeps the template's default (Qwen3: thinks,
-# as on every arm).
-# Qwen3.5 (2026-12-19): the Hub template MLX and llama.cpp render on the Mac does not think, the
-# .litertlm file's own template does: every Qwen3.5 prompt row hands enable_thinking = false,
-# llama-cli through its template kwargs and LiteRT-LM through advanced_main --enable_thinking.
-# MiniCPM5 (2026-12-23, 1B and 2B): the .litertlm files' template writes the empty think block unless
-# told to think, llama-cli's default starts one: the same file pair read 1,623 prompt tokens and a direct
-# answer against 1,619 and a "<think>" reply (Mac, 2026-12-21). With enable_thinking = false both
-# templates render the same prompt; LiteRT-LM's own does not change by it, its record then says so.
-LLAMA_THINKING_OFF_FLAGS = "--chat-template-kwargs " + shlex.quote('{"enable_thinking":false}')
-LITERT_THINKING_OFF_FLAG = "--enable_thinking=false"
-THINKING_OFF_FAMILIES = ("gemma-4", "qwen3.5", "minicpm5")
-LITERT_THINKING_OFF_FAMILIES = ("qwen3.5", "minicpm5")   # LiteRT-LM's Gemma 4 command passes nothing
+# What every runner tells a model's chat template about thinking, the first match in the model id or file name (any case):
+# the way the maker's own template takes when nothing is said (methodology/fairness-rules.md section 1). It is said
+# aloud because the runtimes differ when nothing is said: llama-cli and llama-server turn thinking on, a .litertlm file and
+# a GGUF can carry a changed template. No match = nothing is said, and all runtimes then send the same text (Qwen3, LFM3).
+# Qwen3.5-4B-3D-Coder thinks by itself, but its .litertlm files are closed to it: they always write the empty thought.
+THINKING = (("gemma-4", False), ("qwen3.5-0.8b", False), ("qwen3.5-2b", False), ("qwen3.5-4b-3d-coder", False), ("qwen3.5", True),
+            ("ornith-1.5", True), ("minicpm5", True))
+LITERT_SAYS_NOTHING = ("gemma-4",)  # their files answer at once by themselves; the command stays as it was
 
 
-def thinking_off(model):
-    """True for a family every arm runs with thinking off (THINKING_OFF_FAMILIES, any case) in the
-    model's device path basename, which starts with the model id (<model id with / -> _>_<file>),
-    or in a bare model id."""
-    name = os.path.basename(model).lower()
-    return any(f in name for f in THINKING_OFF_FAMILIES)
+def thinking(model):
+    """True / False = the enable_thinking the chat template of this model gets, None = nothing is said (THINKING). `model` =
+    a model id, a file name, or a path on the device, of which only the file name counts."""
+    name = (os.path.basename(model) if model.startswith("/") else model).lower()
+    return next((value for key, value in THINKING if key in name), None)
 
 
-def llama_thinking_off(model):
-    """True for a GGUF of THINKING_OFF_FAMILIES (thinking_off)."""
-    return thinking_off(model)
+def llama_thinking_flags(value):
+    """llama-cli's words for it, one word for the phone's shell; "" where nothing is said."""
+    return "" if value is None else "--chat-template-kwargs " + shlex.quote('{"enable_thinking":%s}' % str(value).lower())
 
 
-def litert_thinking_off(model):
-    """True for a .litertlm of LITERT_THINKING_OFF_FAMILIES (thinking_off; LiteRT-LM's Gemma 4 files
-    do not think by default, and their command stays as it was)."""
-    name = os.path.basename(model).lower()
-    return any(f in name for f in LITERT_THINKING_OFF_FAMILIES)
+def litert_thinking_flag(model):
+    """advanced_main's word for it (LiteRT-LM 0.21 on: litert_thinking_flag_ok); "" where nothing is said."""
+    value = thinking(model)
+    if value is None or any(key in os.path.basename(model).lower() for key in LITERT_SAYS_NOTHING):
+        return ""
+    return f"--enable_thinking={str(value).lower()}"
 
 
 def litert_thinking_flag_ok(engine_build):
@@ -1426,21 +1415,21 @@ def litert_at_least(engine_build, major, minor):
 
 
 def litert_chat_conditions(cmd):
-    """conditions.thinking of a LiteRT-LM prompt row, read from the command that ran: false only
-    where engine_command passed LITERT_THINKING_OFF_FLAG, else nothing (as before)."""
-    return {"thinking": False} if LITERT_THINKING_OFF_FLAG in cmd else {}
+    """conditions.thinking of a LiteRT-LM prompt row, read from the command that ran: what
+    --enable_thinking said, else nothing (as before)."""
+    m = re.search(r"--enable_thinking=(true|false)\b", cmd)
+    return {"thinking": m.group(1) == "true"} if m else {}
 
 
 def llama_chat_conditions(model, two_pass=False):
     """conditions.chatMode / thinking of a llama.cpp prompt row: llama-cli's flags, or two_pass's request body."""
-    if two_pass:
-        return ({"chatMode": "one user turn, GGUF template, enable_thinking=false (llama-server, chat_template_kwargs)",
-                 "thinking": False} if llama_thinking_off(model) else
-                {"chatMode": "one user turn, GGUF template default (llama-server)", "thinking": "template-default"})
-    if llama_thinking_off(model):
-        return {"chatMode": "single-turn, GGUF template, enable_thinking=false (-st --chat-template-kwargs)",
-                "thinking": False}
-    return {"chatMode": "single-turn template default (-st)", "thinking": "template-default"}
+    value = thinking(model)
+    if value is None:
+        return {"chatMode": "one user turn, GGUF template default (llama-server)" if two_pass else
+                            "single-turn template default (-st)", "thinking": "template-default"}
+    said = f"GGUF template, enable_thinking={str(value).lower()}"
+    return {"chatMode": f"one user turn, {said} (llama-server, chat_template_kwargs)" if two_pass else
+                        f"single-turn, {said} (-st --chat-template-kwargs)", "thinking": value}
 
 
 def context_prompt(runtime, task, context_tokens):
@@ -1468,9 +1457,9 @@ def second_pass_rest(runtime, backend, engine_build=None):
 
 
 def llama_request_path(prompt_dev, model):
-    """The HTTP request of a prompt on the phone, beside the prompt: <task>.http, or <task>.nothink.http for a family
-    that runs with thinking off (push_two_pass)."""
-    return prompt_dev[:-len(".txt")] + (".nothink" if llama_thinking_off(model) else "") + ".http"
+    """The HTTP request of a prompt on the phone, beside the prompt: <task>.http, <task>.nothink.http or
+    <task>.think.http, after what the model's template is told (thinking; push_two_pass)."""
+    return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model)] + ".http"
 
 
 def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend):
@@ -1782,8 +1771,8 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 f"--input_prompt_file={prompt_dev}{ctx} --max_output_tokens={max_tokens or budget} "
                 f"--num_iterations={iterations} --async=false --benchmark --benchmark_prefill_tokens=0 "
                 f"--benchmark_decode_tokens=0 --use_session=false{ynn}")
-        if litert_thinking_off(model_dev) and litert_thinking_flag_ok(engine_build):
-            core += f" {LITERT_THINKING_OFF_FLAG}"
+        if litert_thinking_flag_ok(engine_build):
+            core += f" {litert_thinking_flag(model_dev)}".rstrip()
         if not two_pass:
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         rest = second_pass_rest(runtime, backend, engine_build)
@@ -1819,7 +1808,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             if two_pass:
                 return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
                     "llama-server", sampler, ctx
-            think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
+            think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
                 "llama-cli", "greedy", ctx
@@ -1844,7 +1833,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                     tool_dir, f"-lv 4{flags} -m {model_dev} -t {threads} -c {ctx} -n {max_tokens or budget} "
                     f"{pick} -ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}",
                     prompt_dev, model_dev, backend), "llama-server", sampler, ctx
-            think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
+            think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
                     f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, "greedy", ctx
@@ -1857,9 +1846,9 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
         # once and exits; the model's template defaults apply (Qwen3: thinking
-        # ON), Gemma 4 with thinking off (LLAMA_THINKING_OFF_FLAGS), disclosed
+        # ON), the models of THINKING with their setting said aloud, disclosed
         # via conditions.chatMode / thinking.
-        think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
+        think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
         return (f"./llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                 f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
             "llama-cli", "greedy", ctx

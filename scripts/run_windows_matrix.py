@@ -96,8 +96,8 @@ RE_FIRST_ANSWER = re.compile(r"^===TWO_PASS answer 1===\n(.*?)^===TWO_PASS ", re
 UNSAFE = frozenset(' \t"%!^&|<>')
 # run_cell's --chat-template-kwargs value for a Gemma 4 GGUF, quoted for sh: on the host one word, quoted for
 # cmd.exe and CommandLineToArgvW (no blank, its quotes balanced), the one word exempt from UNSAFE.
-THINKING_OFF_SH = shlex.quote('{"enable_thinking":false}')
-THINKING_OFF_CMD = r'"{\"enable_thinking\":false}"'
+# run_cell.llama_thinking_flags' one word, as the phone's shell and as cmd.exe want it quoted
+THINKING_WORDS = {shlex.quote('{"enable_thinking":%s}' % value): r'"{\"enable_thinking\":%s}"' % value for value in ("true", "false")}
 # The KV cache an NPU bundle was exported with, by file (conditions.contextTokens, the form of Android's own bundles:
 # "aot-fixed-<n>"). The file's metadata does not state it and the settings echo reads 0; the source is written per row.
 NPU_CACHE_TOKENS = {
@@ -407,7 +407,9 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
         bench_phase=bench_phase,
         regime=row.regime,
     )[0]
-    words, out = cmd.replace(THINKING_OFF_SH, THINKING_OFF_CMD).split()[1:], []
+    for shell, dos in THINKING_WORDS.items():
+        cmd = cmd.replace(shell, dos)
+    words, out = cmd.split()[1:], []
     while words:
         word = words.pop(0)
         if row.runtime == "llama.cpp" and word in ANDROID_FLAGS:
@@ -428,7 +430,7 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
     if row.runtime == "litert-lm" and not row.native:
         out[out.index("--num_iterations=2")] = f"--num_iterations={passes}"
     for a in out:
-        if a != THINKING_OFF_CMD and UNSAFE & set(a):
+        if a not in THINKING_WORDS.values() and UNSAFE & set(a):
             raise ValueError(f"{row.stem}: {a!r} contains a cmd.exe metacharacter")
     return out
 
@@ -464,7 +466,7 @@ def server_args(args: list, ctx_checkpoints: int | None = None) -> list:
 def server_request(row: WinRow, model_filename: str) -> dict:
     """The body a text row's llama-server gets, every pass the same (parsers.llama_server_request)."""
     return parsers.llama_server_request(prompt_file(row.task).read_text(encoding="utf-8"),
-                                        False if run_cell.llama_thinking_off(model_filename) else None)
+                                        run_cell.thinking(model_filename))
 
 
 def in_turn(rows: list) -> list:
@@ -732,12 +734,12 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
         samples = list(samples) + [{}] * max(0, passes - len(samples))
         return samples, cond, parsers.context_prompt_texts(console), off
     samples, cond, made, server = parsers.llama_two_pass_results(console, row.ctx or None, ctx["budget"], passes)
-    off_switch = run_cell.llama_thinking_off(ctx["model"])
+    said = run_cell.thinking(ctx["model"])
     cond = {
         **cond,
         "chatMode": "one user turn to llama-server /v1/chat/completions, GGUF template"
-                    + (", enable_thinking=false" if off_switch else ""),
-        "thinking": False if off_switch else "template-default",
+                    + (f", enable_thinking={str(said).lower()}" if said is not None else ""),
+        "thinking": said if said is not None else "template-default",
         "serverEnd": server["why"],
     }
     texts = [p["reply"] for p in made]

@@ -1595,7 +1595,7 @@ def check_turns(tmp):
         out_dir = os.path.join(dev, "ddp-out")
         reasons = {os.path.relpath(p, out_dir): record.read(p).strip()
                    for p in glob.glob(os.path.join(out_dir, "*", "*.skipped"))}
-        ok(r.returncode == 0 and lines.count('JSON {"enable_thinking":false}') == 2
+        ok(r.returncode == 0 and lines.count('JSON {"enable_thinking":true}') == 2
            and sum("crash.gguf" in x for x in lines) == 2 and sum("hang.gguf" in x for x in lines) == 1,
            f"the quoted argument arrives whole; a row that fails twice, or hangs once, is not started again (rc {r.returncode})")
         ok(set(reasons) == {"e/run3.skipped", "f/run2.skipped"} and "failed" in reasons["e/run3.skipped"]

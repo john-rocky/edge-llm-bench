@@ -2608,11 +2608,12 @@ def main():
     plan = [json.loads(line) for line in p.stdout.splitlines() if line.startswith("{")]
     ok(p.returncode == 0 and [kwargs in d.get("command", "") for d in plan] == [True, False, True],
        f"thinking: --dry-run plans the flag per family: {[d.get('command', '')[-70:] for d in plan]}")
-    family = getattr(run_cell, "llama_thinking_off", lambda model: None)
+    family = getattr(run_cell, "thinking", lambda model: "?")
     ok([family(m) for m in ("unsloth/Gemma-4-E4B-it-GGUF", "unsloth/Qwen3-1.7B-GGUF",
-                            "google/gemma-3-1b-it-qat-q4_0-gguf", g4_dev)] == [True, False, False, True],
+                            "google/gemma-3-1b-it-qat-q4_0-gguf", g4_dev, "openbmb/MiniCPM5-2B-GGUF",
+                            "unsloth/Qwen3.5-9B-GGUF", "ggml-org/Qwen3.5-0.8B-GGUF")] == [False, None, None, False, True, True, False],
        "thinking: the family check reads 'gemma-4' in any case, in a model id or a device path; "
-       "not Gemma 3, not Qwen3")
+       "not Gemma 3, not Qwen3; MiniCPM5 and Qwen3.5 9B are told to think, as they do by themselves")
 
     # --- LiteRT-LM on the NPU (2026-10-08): a LiteRT-LM runtime build with the Qualcomm
     # dispatch and QNN libraries, flat in DEV/engines/<tag> (the skel in dsp/), an own AOT
