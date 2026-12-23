@@ -457,15 +457,22 @@ def model_file(model_id, filename, dry_run, revision=None):
     return {"local": local, "bytes": size, "sha256": sha}
 
 
-def elapsed_basis(cell, stem, identifier, tag, expect):
+def local_records():
+    """{an app-path-android folder of results/raw: the names of its .json files}, listed once a plan."""
+    return {folder: [n for n in os.listdir(folder) if n.endswith(".json")]
+            for folder in glob.glob(os.path.join(ROOT, "results", "raw", "*", "app-path-android")) if os.path.isdir(folder)}
+
+
+def elapsed_basis(cell, stem, identifier, tag, expect, held=None):
     """The largest elapsedSeconds of this cell's local records at the release tag: on the schedule
     key's phone, else on any Android phone, else what the phone's speeds give (expect). tag = a version, several (the
-    engine bisect's), or None for any. -> (seconds, basis).
+    engine bisect's), or None for any. held: local_records(), where the caller has it. -> (seconds, basis).
     For a launch of two passes the seconds are without the rest between them, and a record of a launch
     that made one pass counts twice."""
     tags = None if tag is None else {tag} if isinstance(tag, str) else set(tag)
     tag = "any version" if tags is None else " or ".join(sorted(tags))
     two_pass = run_cell.counts_second_pass(cell["runtime"], cell["task"])
+    held = local_records() if held is None else held
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
@@ -473,7 +480,7 @@ def elapsed_basis(cell, stem, identifier, tag, expect):
                                          ynnpack=run_campaign.ynnpack_option(opts))}
     found = []
     for s in sorted(stems):
-        for path in glob.glob(os.path.join(ROOT, "results", "raw", "*", "app-path-android", s + "_*.json")):
+        for path in (os.path.join(folder, n) for folder, names in held.items() for n in names if n.startswith(s + "_")):
             try:
                 rec = load_json(path)
             except (OSError, ValueError):
@@ -567,6 +574,7 @@ def plan(cells_file, device_id, campaign, args):
     # build reads or overwrites the caches of the other (run_cell.side_model_path; ddp_cell.sh --model_links=1);
     # every side build of a turns= job does
     links = {label for label, rows in by_pair.items() if two_builds(*rows)}
+    held = local_records()
     for n, (cell, (filename, stem)) in enumerate(zip(kept, capture_names(kept)), 1):
         opts = cell["opts"]
         rt = cell["runtime"]
@@ -752,7 +760,7 @@ def plan(cells_file, device_id, campaign, args):
         if opts.get("turns"):
             elapsed, basis = round(sum(expect), 1), "the phone's speeds in android/ddp/devices.json"
         else:
-            elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), release, sum(expect))
+            elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), release, sum(expect), held)
         if two_pass:    # from here on with the rest between the passes, which elapsed is without
             expect = [expect[0] + rest * (run_cell.PASSES - 1)]
         if opts.get("turns"):

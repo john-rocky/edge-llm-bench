@@ -137,7 +137,8 @@ class Fake:
         self.bin, self.out, tools = self.folder / "bin", self.folder / "output", self.folder / "tools"
         for path in (self.bin, self.out, tools):
             path.mkdir(parents=True)
-        for name, text in {**selftest().FAKE_DEVICE_TOOLS, "gcloud": "#!/bin/sh\necho made-up-token\n", "grep": GREP}.items():
+        whole = '#!/bin/sh\nexec /bin/sleep "$1"\n'      # not that test's tenth of a wait: each launch here begins in a second of its own
+        for name, text in {**selftest().FAKE_DEVICE_TOOLS, "sleep": whole, "gcloud": "#!/bin/sh\necho made-up-token\n", "grep": GREP}.items():
             (tools / name).write_text(text)
             (tools / name).chmod(0o755)
         self.tools, self.pins = tools, {"android_pins": {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, "litert-lm": {}, "llama.cpp": {}}

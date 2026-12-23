@@ -47,6 +47,7 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
    once, a second scrub writing the same bytes and counts, bytes that are not UTF-8 kept); the CLI.
 """
 import collections
+import concurrent.futures
 import contextlib
 import copy
 import csv
@@ -921,6 +922,17 @@ esac
     "settings": "#!/bin/sh\necho 0\n",
     "logcat": "#!/bin/sh\n[ \"$1\" = -d ] && echo \"10-15 00:00:00.000 1 1 I fake: logcat line\"\nexit 0\n",
     "taskset": "#!/bin/sh\nshift\nexec \"$@\"\n",
+    # a tenth of the time asked for, by the wrapper (a second in every launch, the cooldowns) and by the fake engine alike
+    "sleep": """#!/bin/sh
+PATH=/usr/bin:/bin
+exec sleep "$(awk "BEGIN { print $1 / 10 }")"
+""",
+    # only the processes of this wrapper run: others go beside it, here and in other tests on the machine
+    "pgrep": """#!/bin/sh
+PATH=/usr/bin:/bin
+[ "$(uname)" = Linux ] && set -- -s 0 "$@"
+exec pgrep "$@"
+""",
     "timeout": """#!/usr/bin/env python3
 import subprocess, sys
 a = sys.argv[1:]
@@ -1664,7 +1676,9 @@ def check_turns(tmp):
                     for a in short["args"] if not a.startswith("--output_dir=")] + [f"--output_dir={out}"]
             return subprocess.run(["sh", run_ddp.WRAPPER] + argv, env=dict(env, FAKE_THERMAL="1"), capture_output=True,
                                   text=True, timeout=120)
+        os.remove(os.path.join(tools, "sleep"))     # a budget is counted in real seconds, so the waits of this run are real ones
         r = run_short(out_dir, budget=60)
+        write(os.path.join(tools, "sleep"), FAKE_DEVICE_TOOLS["sleep"], 0o755)
         runs = {x: len(glob.glob(os.path.join(out_dir, x, "run?.exit"))) for x in "ab"}
         ok(r.returncode == 0 and runs["a"] - 1 == runs["b"] and 1 <= runs["b"] < 3
            and os.path.isfile(os.path.join(out_dir, "a", "run3.skipped")) and os.path.isfile(os.path.join(out_dir, "b", "run3.skipped")),
@@ -1705,7 +1719,30 @@ def check_wrapper_host_run(tmp):
              "cell": "host-cell", **kw}
         argv = [f"--{k}={v}" for k, v in a.items()] + ([f"--command={command}"] if command is not None else [])
         return subprocess.run(["sh", run_ddp.WRAPPER] + argv, env=dict(env, **(extra_env or {})),
-                              capture_output=True, text=True, timeout=180)
+                              capture_output=True, text=True, timeout=180, start_new_session=True)
+
+    # a row's LiteRT-LM side build (engine-build=, BENCH_DDP_ALL_RUNTIMES=1): its tools and libs side by side in
+    # engines/<tag>/ (run_cell.SIDE_DIRS), pushed without the execute bit. Before 2026-11-03 the wrapper
+    # read the sha256 of neither (record.witness: engine unknown, the sitting held at engine-stamp)
+    def unit(name):
+        """A device folder of its own: the wrapper keeps the output of the engine that runs in <dir>/run_out.txt."""
+        return shutil.copytree(dev, os.path.join(tmp, f"host-dev-{name}"))
+
+    dirs = {name: unit(name) for name in ("slow", "fail", "budget", "hot", "bad", "side")}
+    side = os.path.join(dirs["side"], "engines", "v0.0.0-selftest-side")
+    write(os.path.join(side, "litert_lm_advanced_main"), FAKE_ENGINE, 0o644)
+    write(os.path.join(side, "litert_lm_main"), "not run\n", 0o644)
+    write(os.path.join(side, "libLiteRtGpuAccelerator.so"), "fake gpu accelerator\n")
+    # one wrapper run each, in a device folder, an output folder and a session of its own, so they go at the same time
+    pool = concurrent.futures.ThreadPoolExecutor(4)
+    at_once = {name: pool.submit(run, os.path.join(dev, f"ddp-out-{name}"), **{"runs": 1, "dir": dirs[name], **how}) for name, how in {
+        "slow": dict(extra_env={"FAKE_ENGINE_SLEEP": "30"}, timeout=2),
+        "fail": dict(extra_env={"FAKE_ENGINE_RC": "3"}),
+        "budget": dict(runs=2, timeout=20, budget=100, cooldown=30),
+        "hot": dict(extra_env={"FAKE_THERMAL": "2"}, thermal_wait=1),
+        "bad": dict(command=None),
+        "side": dict(command=chat_command("gpu", side), env=f"LD_LIBRARY_PATH={side}")}.items()}
+    pool.shutdown(wait=False)
 
     out = os.path.join(dev, "ddp-out")
     r = run(out)
@@ -1743,44 +1780,37 @@ def check_wrapper_host_run(tmp):
     ok(a_split.returncode == 0 and "EXIT_CODE=0" in t and "BenchmarkInfo:" in t,
        "--command= split at its spaces into separate args runs the same engine command")
     out_fail = os.path.join(dev, "ddp-out-fail")
-    r = run(out_fail, {"FAKE_ENGINE_RC": "3"}, runs=1)
+    r = at_once["fail"].result()
     t = open(os.path.join(out_fail, "run1.log")).read() if os.path.exists(os.path.join(out_fail, "run1.log")) else ""
     ok(r.returncode == 0 and "EXIT_CODE=3" in t and open(os.path.join(out_fail, "run1.exit")).read().strip() == "3",
        f"an engine that exits 3: EXIT_CODE=3, run1.exit 3, the wrapper still exits 0 (rc {r.returncode})")
     out_slow = os.path.join(dev, "ddp-out-slow")
-    r = run(out_slow, {"FAKE_ENGINE_SLEEP": "30"}, runs=1, timeout=2)
+    r = at_once["slow"].result()
     ok(r.returncode == 0 and os.path.exists(os.path.join(out_slow, "run1.exit"))
        and open(os.path.join(out_slow, "run1.exit")).read().strip() == "124",
        f"an engine past --timeout: timeout ends it (exit 124 in run1.exit), the wrapper exits 0 (rc {r.returncode})")
     out_budget = os.path.join(dev, "ddp-out-budget")
-    r = run(out_budget, runs=2, timeout=20, budget=100, cooldown=30)
+    r = at_once["budget"].result()
     ok(r.returncode == 0 and os.path.exists(os.path.join(out_budget, "run1.log"))
        and not os.path.exists(os.path.join(out_budget, "run2.log"))
        and "not started" in (open(os.path.join(out_budget, "run2.skipped")).read()
                              if os.path.exists(os.path.join(out_budget, "run2.skipped")) else ""),
        "--budget 100 s with a 20 s run timeout and a 30 s cooldown: run 1 runs, run 2 is not started (run2.skipped)")
     out_hot = os.path.join(dev, "ddp-out-hot")
-    r = run(out_hot, {"FAKE_THERMAL": "2"}, runs=1, thermal_wait=1)
+    r = at_once["hot"].result()
     st = record.parse_state(open(os.path.join(out_hot, "run1.state")).read()) \
         if os.path.exists(os.path.join(out_hot, "run1.state")) else {"gate": {}}
     ok(r.returncode == 0 and st["gate"].get("thermal_gate_timed_out") == "1",
        "a unit at thermal status 2: the gate times out after --thermal_wait, the run still runs, recorded")
     out_bad = os.path.join(dev, "ddp-out-bad")
-    r = run(out_bad, command=None, runs=1)
+    r = at_once["bad"].result()
     ok(r.returncode == 0 and not glob.glob(os.path.join(out_bad, "run*.log"))
        and "bad args" in (open(os.path.join(out_bad, "wrapper.log")).read()
                           if os.path.exists(os.path.join(out_bad, "wrapper.log")) else ""),
        "no --command: no run, the reason in wrapper.log, exit 0")
-    # a row's LiteRT-LM side build (engine-build=, BENCH_DDP_ALL_RUNTIMES=1): its tools and libs side by side in
-    # engines/<tag>/ (run_cell.SIDE_DIRS), pushed without the execute bit. Before 2026-11-03 the wrapper
-    # read the sha256 of neither (record.witness: engine unknown, the sitting held at engine-stamp)
-    side = os.path.join(dev, "engines", "v0.0.0-selftest-side")
-    write(os.path.join(side, "litert_lm_advanced_main"), FAKE_ENGINE, 0o644)
-    write(os.path.join(side, "litert_lm_main"), "not run\n", 0o644)
-    write(os.path.join(side, "libLiteRtGpuAccelerator.so"), "fake gpu accelerator\n")
-    side_cmd = chat_command("gpu", side)
+    # the side build
     out_side = os.path.join(dev, "ddp-out-side")
-    r = run(out_side, command=side_cmd, runs=1, env=f"LD_LIBRARY_PATH={side}")
+    r = at_once["side"].result()
     prov = record.parse_provenance(open(os.path.join(out_side, "provenance.txt")).read()) \
         if os.path.exists(os.path.join(out_side, "provenance.txt")) else {"sha": {}}
     t = open(os.path.join(out_side, "run1.log")).read() if os.path.exists(os.path.join(out_side, "run1.log")) else ""
@@ -3449,28 +3479,20 @@ def check_lab_requests():
        + ("" if p.returncode == 0 else p.stderr[-3000:]))
 
 
-def main():
-    short_waits.shorten(run_ddp)       # and a wait that stays long ends this suite, it is not waited
-    tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
-    # no phone of these checks has a llama.cpp file of its own (android/ddp/test_two_pass_ddp.py has that case)
-    run_cell.phone_settings.LLAMA_CPU.clear()
+def pair_checks(tmp, bin_dir):
     check_lab_requests()
     check_pair(tmp)
     check_pair_two_launch(tmp)
+
+
+def turn_checks(tmp, bin_dir):
     check_pair_builds(tmp)
     check_turns(tmp)
     check_gaps(tmp)
-    bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
-    if not os.path.isdir(os.path.join(bin_dir, TAG)):
-        print(f"Pair checks: {_count[0] - len(_fails)}/{_count[0]} passed")
-        print(f"FAIL: {bin_dir}/{TAG} missing — set BENCH_ANDROID_BIN_DIR to the dir that holds the pinned build")
-        print(f"Remaining checks not run; temp dir: {tmp}")
-        return 1
-    # the pinned LiteRT-LM build and no other, whatever this computer has: the rows of the other builds are left out
-    only = os.path.join(tmp, "only-pinned")
-    os.makedirs(only)
-    os.symlink(os.path.join(os.path.abspath(bin_dir), TAG), os.path.join(only, TAG))
-    bin_dir = only
+
+
+def lane(tmp):
+    """-> (the summary's root, its results/raw, the two models' files)"""
     sum_root = os.path.join(tmp, "sumroot")
     raw_root = os.path.join(sum_root, "results", "raw")
     os.makedirs(raw_root)
@@ -3478,27 +3500,102 @@ def main():
     for name in ("Qwen3_1.7B.litertlm", "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"):
         models[name] = os.path.join(tmp, "models", name)
         write(models[name], f"weights of {name}\n")
+    return sum_root, raw_root, models
+
+
+def plan_checks(tmp, bin_dir):
+    models = lane(tmp)[2]
     plans = check_plan(tmp, bin_dir, models)
     check_bench_dry_run(tmp, bin_dir)
     check_model_file(tmp)
     check_model_revision(tmp, bin_dir)
     check_engine_build(tmp, bin_dir, models)
     check_wrapper_strings(plans)
+
+
+def wrapper_checks(tmp, bin_dir):
     check_wrapper_host_run(tmp)
     check_two_launch_llama_bench(tmp, bin_dir)
     check_warm_native(tmp)
+
+
+def billed_checks(tmp, bin_dir):
+    sum_root, raw_root, models = lane(tmp)
     att_out, att_short, att_long, head = attached_records(tmp, raw_root, models)
     check_billed_path(tmp, raw_root, bin_dir, models, head, att_short, att_long)
     check_summary(sum_root, att_out)
     check_latest_session(tmp, sum_root)
     check_scrub(tmp)
-    if _fails:
-        print(f"\n{len(_fails)} of {_count[0]} check(s) failed; temp dir kept: {tmp}")
+
+
+PARTS = {f.__name__: f for f in (pair_checks, turn_checks, plan_checks, wrapper_checks, billed_checks)}
+
+
+def run_part(name, env):
+    p = subprocess.run([sys.executable, os.path.abspath(__file__), name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, start_new_session=True, env=env)
+    return p.returncode, p.stdout
+
+
+def hash_once(pinned, hash_file):
+    """run_ddp.sha256_file that reads the pinned build (126 MB) once: every plan asks for it again, and it stays as it is."""
+    hashed = {}
+
+    def sha(path):
+        if not path.startswith(pinned):
+            return hash_file(path)
+        at = os.stat(path)
+        key = (path, at.st_size, at.st_mtime_ns)
+        if key not in hashed:
+            hashed[key] = hash_file(path)
+        return hashed[key]
+    return sha
+
+
+def main(argv):
+    short_waits.shorten(run_ddp)       # and a wait that stays long ends this suite, it is not waited
+    # no phone of these checks has a llama.cpp file of its own (android/ddp/test_two_pass_ddp.py has that case)
+    run_cell.phone_settings.LLAMA_CPU.clear()
+    bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
+    held = os.path.isdir(os.path.join(bin_dir, TAG))
+    if argv or not held:
+        tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
+        if held:    # the pinned LiteRT-LM build and no other, whatever this computer has: the rows of the other builds are left out
+            only = os.path.join(tmp, "only-pinned")
+            os.makedirs(only)
+            os.symlink(os.path.join(os.path.abspath(bin_dir), TAG), os.path.join(only, TAG))
+            bin_dir = only
+        run_ddp.sha256_file = hash_once(os.path.join(bin_dir, TAG) + os.sep, run_ddp.sha256_file)
+        for name in argv or ["pair_checks", "turn_checks"]:
+            PARTS[name](tmp, bin_dir)
+        if not argv:
+            print(f"Pair checks: {_count[0] - len(_fails)}/{_count[0]} passed")
+            print(f"FAIL: {bin_dir}/{TAG} missing — set BENCH_ANDROID_BIN_DIR to the dir that holds the pinned build")
+            print(f"Remaining checks not run; temp dir: {tmp}")
+            return 1
+        if _fails:
+            print(f"\n{len(_fails)} of {_count[0]} check(s) failed; temp dir kept: {tmp}")
+            return 1
+        shutil.rmtree(tmp)
+        print(f"part OK ({_count[0]} checks)")
+        return 0
+    # each part has a temp dir and a session of its own, so they run side by side; modules are compiled once for all
+    checks, red = 0, []
+    with tempfile.TemporaryDirectory(prefix="ddp-selftest-compiled-") as compiled, \
+            concurrent.futures.ThreadPoolExecutor(min(len(PARTS), os.cpu_count() or 1)) as pool:
+        env = {**os.environ, "PYTHONPYCACHEPREFIX": compiled}
+        env.pop("PYTHONDONTWRITEBYTECODE", None)
+        for name, (rc, said) in zip(PARTS, pool.map(lambda part: run_part(part, env), PARTS)):
+            print(said, end="", flush=True)
+            checks += sum(line.startswith(("  ok  ", "  FAIL ")) for line in said.splitlines())
+            if rc or not said.endswith(" checks)\n"):
+                red.append(name)
+    if red:
+        print(f"\nfailed: {', '.join(red)} (alone: python3 android/ddp/selftest.py {red[0]})")
         return 1
-    shutil.rmtree(tmp)
-    print(f"\nddp selftest OK ({_count[0]} checks)")
+    print(f"\nddp selftest OK ({checks} checks)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
