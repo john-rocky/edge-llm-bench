@@ -7328,17 +7328,35 @@ def iphone_next(store, left, done, items, anchors, known, bundles, tried):
 def iphone_evening(schedule, key, dev, args, start, end):
     """The evening check of the iPhone (§17), with the job's lock of it taken -> exit code: the models of the part that
     tomorrow's firing makes, and the Core AI bundles of every part left, are on the phone, and there is room; each step in
-    a turn of its own in the phone's line. An evening that did something, or found what only a person can mend, leaves one
-    line in the ledger."""
-    dry, t0, started = args.dry_run, time.time(), time.strftime("%F %T")
-
-    def tags(parts):
-        return ", ".join(p["tag"] for p in parts)
+    a turn of its own in the phone's line. An evening that did something, found what only a person can mend, or was ended
+    by a TERM or an error leaves one line in the ledger."""
+    t0, started, made = time.time(), time.strftime("%F %T"), []
 
     def note(code, words):
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
                 "verdict": VERDICT_NAME[code], "exit": code, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1,
-                "reason": f"evening check: {words}".replace("\t", " ")})
+                "reason": one_line(f"evening check: {words}", 4000)})
+    try:
+        return iphone_evening_steps(schedule, key, dev, args, start, end, made, note)
+    except BaseException as e:      # the phone is given back by now; the line says why the check is not done
+        why = ("it was told to stop" if isinstance(e, (Stopped, KeyboardInterrupt)) else
+               f"{type(e).__name__}: {e}: a person has to look at the evening's log")
+        log(f"evening check ended: {why}")
+        if not args.dry_run:
+            try:
+                note(EXIT_BUSY if isinstance(e, (Stopped, KeyboardInterrupt)) else EXIT_DEVICE, "; ".join(
+                    [f"stopped: {why}", *made, "what is missing comes the next evening"]))
+            except OSError as full:
+                log(f"WARN no ledger line: {full}")
+        raise
+
+
+def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
+    """iphone_evening's own steps -> exit code; `made` takes what each one did, `note(code, words)` writes the ledger line."""
+    dry = args.dry_run
+
+    def tags(parts):
+        return ", ".join(p["tag"] for p in parts)
     why = missing_id(dev) or (None if iphone_attached(dev["udid"]) else
                               "the phone is not available to devicectl (unplugged, or not trusted)")
     if why:
@@ -7350,7 +7368,7 @@ def iphone_evening(schedule, key, dev, args, start, end):
     if not left:
         log("every part of the week is done: nothing to bring")
         return EXIT_OK
-    env, made = phone_gate_env(dev, args), []
+    env = phone_gate_env(dev, args)
     items = {p["cells"]: iphone_items(dev, p["cells"]) for p in left + done}
     anchors, known = iphone_items(dev, schedule["anchors"]), iphone_known()
     # the retakes go first tomorrow (retake_sitting): their models stay, and come if they are gone
@@ -7358,7 +7376,7 @@ def iphone_evening(schedule, key, dev, args, start, end):
     anchors += [i for i in known if (i.runtime, i.model) in again]
     bundles = expand(local_path("coreai_bundles"))
     log(f"left this week: {', '.join(p['tag'] for p in left)}; done: {', '.join(p['tag'] for p in done) or 'none'}")
-    tried, dropped, trouble, group, stop, heavy, read, box = {}, 0, {}, [], None, False, False, None
+    tried, dropped, trouble, group, stop, heavy, read, box, store = {}, 0, {}, [], None, False, False, None, None
     if not dry and not iphone_screen.reader_ready(screen_reader()):
         with host_stage("compile the reader of the screen", MIN_TRANSFER, env=env, logger=log):
             failed = iphone_screen.build_reader(iphone_store.call, screen_reader())
@@ -7449,7 +7467,7 @@ def iphone_evening(schedule, key, dev, args, start, end):
         if not dry:     # what the morning does when a run's models do not fit then (iphone_start)
             iphone_notes(key, morning={"day": f"{start:%F}", "cells": group[0]["cells"]} if group else {})
     trouble = {**({"screen": box} if box else {}), **trouble}
-    if read and store.free is None:
+    if store is not None and store.free is None:
         trouble["free"] = ("the phone's free space was not read, as when it is reached over Wi-Fi alone: "
                            "a person has to look at its cable")
     said = list(trouble.values()) + ([f"stopped: {stop}"] if stop else [])

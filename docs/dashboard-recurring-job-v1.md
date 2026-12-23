@@ -1992,7 +1992,8 @@ the week that is still to make.
 Before the first step the check takes one picture of the screen (below). Each step is a
 turn of its own in the phone's line, and the phone is read again after it. A part that has no room even so is passed over for the next one. What only a
 person can mend is one line in the ledger that evening: how much each part needs, how
-much the bench can free, and the largest other folders of the app.
+much the bench can free, and the largest other folders of the app. A cable pulled on the
+way, a stop of the job and an error leave their line too, with what was done before.
 
 **At the sitting** (`iphone_start`, before the anchor phase) the phone is read once more.
 

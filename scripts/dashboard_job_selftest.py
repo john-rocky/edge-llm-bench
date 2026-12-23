@@ -8373,6 +8373,53 @@ def iphone_evening_cases(tmp, dj):
        and mcode in (dj.EXIT_OK, dj.EXIT_BUSY) and "t" in w.took,
        f"a phone that does not tell its files: said, nothing deleted; the morning's part runs ({said}; {msaid})")
 
+    # the cable is pulled after the first turn, the job is told to stop, the disk of this host is full: one line each time,
+    # and the phone is given back
+    class Pulled(FakeIPhone):
+        """What happens at the first download."""
+        def happens(self):
+            self.gone = True
+
+        def call(self, cmd, timeout=0):
+            if "launch" in cmd and not getattr(self, "gone", False):
+                self.happens()
+                return 1, "ERROR: the connection was interrupted"
+            if getattr(self, "gone", False):
+                return 1, "ERROR: The specified device was not found."
+            return super().call(cmd, timeout)
+
+    class Told(Pulled):
+        def happens(self):
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(30)
+
+    class Full(Pulled):
+        def happens(self):
+            raise OSError(28, "No space left on device")
+    for name, kind, want, says in (("cable", Pulled, dj.EXIT_BUSY, "stopped: the phone did not tell its files"),
+                                   ("told", Told, dj.EXIT_BUSY, "stopped: it was told to stop"),
+                                   ("disk", Full, dj.EXIT_DEVICE, "stopped: OSError: [Errno 28] No space left on device: a person")):
+        w = IPhoneWeek(tmp, dj, "ipe-" + name, free=60, there=("b1", "b2", "a"))
+        w.iphone.__class__ = kind
+        freed, ended = [], ""
+        real = dj.hold_release
+        try:
+            code, said = w.an_evening(evening, hold_release=lambda hold: freed.append(hold) or real(hold))
+        except (SystemExit, OSError) as e:
+            code, said, ended = None, [r["reason"] for r in w.ledger], type(e).__name__
+        ok(len(said) == 1 and said[0].startswith("evening check: ") and says in said[0] and w.ledger[0]["exit"] == want
+           and "qwen3_4b_gpu brought" in said[0] and freed and (code == want if name == "cable" else ended in ("Stopped", "OSError")),
+           f"evening, {name}: it ends with one line that says so and what was done ({code or ended}; {said})")
+
+    # another program keeps the phone: nothing was read, and the line says why
+    w = IPhoneWeek(tmp, dj, "ipe-line", free=60)
+
+    def kept(*a, **k):
+        raise dj.NoRoom("line: no turn before 01:50")
+    code, said = w.an_evening(evening, line_join=kept)
+    ok((code, said) == (dj.EXIT_BUSY, ["evening check: stopped: line: no turn before 01:50"]) and not w.iphone.calls.count("files"),
+       f"evening: no turn in the phone's line ({code}; {said})")
+
     # unplugged in the evening: said that evening
     w = IPhoneWeek(tmp, dj, "ipe-away", free=60)
     code, said = w.an_evening(evening, iphone_attached=lambda u: False)
