@@ -2436,6 +2436,35 @@ def run_start_test(sitting, cells_file, at, profile=False):
     return need, at + datetime.timedelta(seconds=need)
 
 
+def whole_night(schedule, key, dev, sitting):
+    """Seconds a whole night of a phone has for one list: from its firing's time (the earliest one counted from its
+    release_by back) to release_by, less the anchor phase of `sitting` (planned_sitting) and GATE_RESERVE_S. None: no
+    release_by or no firing, so no night ends."""
+    times = slot_times(schedule, key) or slot_times(schedule)
+    if not dev.get("release_by") or not times:
+        return None
+    end = datetime.datetime(2000, 1, 2)     # any day: the span is asked for
+    spans = [(release_deadline(dev, end.replace(hour=int(t[:2]), minute=int(t[3:5]))) - end.replace(
+        hour=int(t[:2]), minute=int(t[3:5]))).total_seconds() for t in times]
+    return max(spans) - sitting.start_length(sitting.stages[0]) - hold_eta.GATE_RESERVE_S
+
+
+def long_list(sitting, stage, night):
+    """Whether a list (`stage`, a payload run of `sitting`: planned_sitting) is too long for a night of `night` seconds
+    (whole_night) -> None (a night holds it by its newest length, or no night ends), "again" or "waits". The one answer
+    to that question. "again": its newest run was too long and nothing else is: by the median of its newest three a
+    night holds it, so it starts once more, as the first list of a night. "waits": too long twice running (the clock
+    stopped the second try, or it took as long), or too long by its median too. It does not start until the list is
+    split; a run by hand (--cells) does not ask. Neither the send of its files nor a wait behind another list counts."""
+    if night is None:
+        return None
+    lengths = sitting.run_lengths(stage)
+    if lengths[0] <= night:
+        return None
+    twice = (sitting.hist.get("stopped") or {}).get(stage.key) or lengths[1:2] and lengths[1] > night
+    return "waits" if twice or statistics.median(lengths[:3]) > night else "again"
+
+
 def window_plan(schedule, key, dev, args, info, deadline, now=None):
     """Before the hold, a sitting of a device with a release_by (`deadline`, release_deadline) -> the
     hold_eta.Sitting of its runs, which the cut between runs reads where the hold's own estimate is not

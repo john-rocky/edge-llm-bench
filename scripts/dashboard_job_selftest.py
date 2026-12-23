@@ -3397,6 +3397,39 @@ with open(path + ".calls", "a") as fh:
 '''
 
 
+def long_list_cases(tmp, dj):
+    """A list no night holds by its newest length: started once more when it is the one slow run, else it waits."""
+    eta, key, hour = dj.hold_eta, "matrix|a.cells", 3600.0
+
+    def said(rounds, night=5 * hour, **hist):
+        st = eta.Stage("matrix", "a.cells", "a")
+        lengths = {"launches": {}, "leads": {}, "stages": {}, "rounds": {key: [h * hour for h in rounds]}, **hist}
+        return dj.long_list(eta.Sitting([eta.Stage("matrix", "anchors.cells", "anchor"), st], lengths), st, night)
+    got = [said([4, 6, 6]), said([6, 4, 4]), said([6, 6, 4, 4]), said([6, 4, 4], stopped={key: 1}), said([6]),
+           said([6, 5.5]), said([9, 4]), said([4, 4], stopped={key: 1}), said([9], night=None)]
+    ok(got == [None, "again", "waits", "waits", "waits", "waits", "waits", None, None],
+       f"a long list: one slow run starts again, two running or one with no shorter one before it wait ({got})")
+    dev = {"release_by": "08:00", "platform": "android"}
+    sched = {"slots": [{"at": "02:00", "device": "auto"}, {"at": "23:30", "device": "auto", "only": "n1"},
+                       {"at": "05:30", "device": "auto", "only": "n1"}]}
+    s = eta.Sitting([eta.Stage("matrix", "anchors.cells", "anchor")],
+                    {"launches": {}, "leads": {}, "stages": {}, "rounds": {"matrix|anchors.cells": [600.0]}})
+    nights = [dj.whole_night(sched, "n1", dev, s), dj.whole_night(sched, "n2", dev, s),
+              dj.whole_night(sched, "n2", {"platform": "android"}, s), dj.whole_night({}, "n2", dev, s)]
+    ok(nights == [8.5 * hour - 600 - eta.GATE_RESERVE_S, 6 * hour - 600 - eta.GATE_RESERVE_S, None, None],
+       f"a whole night: from the firing to release_by, less the anchor phase ({nights})")
+    logs = os.path.join(tmp, "long-list-logs")
+    os.makedirs(logs)
+    run = "[2099-01-{d:02d} 02:00:00] $ gtimeout --kill-after=60 21600 ./bench matrix a.cells --campaign c\n" \
+          "[2099-01-{d:02d} {end}] bench matrix exit {rc}\n"
+    for d, end, rc in ((1, "06:00:00", 0), (2, "06:30:00", 124), (3, "08:30:00", 0), (4, "03:00:00", 1), (5, "07:58:00", 124)):
+        Path(logs, f"2099-01-{d:02d}-n1.log").write_text(run.format(d=d, end=end, rc=rc))
+    h = eta.history(logs, "n1")
+    ok(h["rounds"] == {key: [6.5 * hour, 4 * hour]} and h["stopped"] == {key: 1},
+       f"the history: the runs the clock stopped since the newest whole one are counted, an error is not one ({h['rounds']}; "
+       f"{h.get('stopped')})")
+
+
 def release_by_cases(tmp, dj):
     """A device's release_by (schedule.json "HH:MM", design §11): the deadline is the first such time after the
     invocation began; the week is done only when every run of the plan (the set or each of its halves, each extra
@@ -8660,6 +8693,7 @@ GROUPS = {
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),
+    "long": (long_list_cases,),
 }
 
 if __name__ == "__main__":

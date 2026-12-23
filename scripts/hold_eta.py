@@ -660,19 +660,24 @@ class Sitting:
         newest, not a median: a cells file grows (the S26's whole set took 3.3 h in September, 8.2 h on
         2026-10-26), and a median of both is neither. A history without rounds lengths (written before
         2026-11-02) gives its newest whole length."""
+        cap = CAP_WAIT_S if st.rows is not None and st.kind == "matrix" and self.follows_payload(st) else 0.0
+        return self.run_lengths(st, own)[0] + cap + self.send.get(st.key, 0.0)
+
+    def run_lengths(self, st, own=None):
+        """[seconds], newest first: what the file's runs on record say its rounds take, each as start_length counts the
+        newest; one value (its rounds counted, or its expected time) for a file that has none."""
         own = self.own_lengths() if own is None else own
         counted = self.stage_split(st, datetime.datetime.now(), own)[0] if st.start is None else 0.0
         rounds = self.hist.get("rounds")
-        newest = ((rounds.get(st.key) if rounds is not None else self.hist["stages"].get(st.key)) or [None])[0]
-        had = ((self.hist.get("made") or {}).get(st.key) or [None])[0]
-        if newest and had and st.rows:
-            owed = {f"{label}|{runs}": n for (label, runs), n in st.owed().items()}
-            newest += sum((owed.get(k, 0) - had.get(k, 0)) * self.length((k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])), own)
-                          for k in owed.keys() | had.keys())
-        if newest is None and st.rows is not None:
-            newest = st.expected
-        cap = CAP_WAIT_S if st.rows is not None and st.kind == "matrix" and self.follows_payload(st) else 0.0
-        return max(counted, newest or 0.0) + cap + self.send.get(st.key, 0.0)
+        found = list((rounds.get(st.key) if rounds is not None else self.hist["stages"].get(st.key)) or ())
+        made = (self.hist.get("made") or {}).get(st.key) or ()
+        owed = {f"{label}|{runs}": n for (label, runs), n in st.owed().items()} if made and st.rows else {}
+        for i, had in enumerate(made[:len(found)] if owed else ()):
+            if found[i] and had:
+                found[i] += sum((owed.get(k, 0) - had.get(k, 0))
+                                * self.length((k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])), own)
+                                for k in owed.keys() | had.keys())
+        return [max(counted, s or 0.0) for s in found or [st.expected if st.rows is not None else None]]
 
     def estimate(self, now):
         """(expected release datetime, basis) at `now`. With a deadline (release_by), a run not yet started
@@ -750,13 +755,14 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     newest first ("rounds": a run to the end of its last round, its gate re-runs left out; "made": the
     launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them), each without the
     time the phone waited for this host (HOST_WAIT). Only runs
-    that exited 0 count; a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
+    that exited 0 count ("stopped", {"<kind>|<cells>": n}: how often the clock has stopped the file's run, exit 124, since
+    the newest of them); a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
     the caller plans; one the n newest logs have no length of is looked for in older logs, up to `deep`
     logs in all, so a part that ran last more than n logs ago still starts by its measured length
     (only its own lengths are taken there: a launch length stays the newest logs')."""
     out = {"launches": collections.defaultdict(list), "stages": collections.defaultdict(list),
            "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list),
-           "made": collections.defaultdict(list)}
+           "made": collections.defaultdict(list), "stopped": collections.Counter()}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
         paths = [p for p in paths if os.path.basename(p)[:10] < before]
@@ -775,6 +781,8 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
         except OSError:
             continue
         for st in reversed(s.stages):     # newest first within the file too
+            if st.rc == 124 and st.key not in out["rounds"] and (missing is None or st.key in missing):
+                out["stopped"][st.key] += 1
             if st.end is None or st.rc != 0 or st.start is None:
                 continue
             if missing is not None and st.key not in missing:
