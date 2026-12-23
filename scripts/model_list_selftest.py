@@ -769,6 +769,7 @@ def rung_cases_on(d: dict) -> None:
                 ml.write(copy.deepcopy(d), known)
                 eq(writer.call_count, 0, "a repeated write replaces no unchanged files")
             eq(snapshot(), before, "a repeated write is byte-identical")
+            beside_cases(d, known, root, snapshot)
 
             # The original repository may have no rungs member yet.
             no_rungs = source.replace('"rungs" : ' + old_list + ', ', '', 1)
@@ -918,6 +919,61 @@ def place_cases() -> None:
     eq([m.get("week") for m in d["models"]], [1, {"set": {"mac": "w8"}}, 2, 3, None], "a set chosen by hand stays without the place")
     ml.leave_place(d, d["models"][1])
     eq([m.get("week") for m in d["models"]], [1, {"set": {"mac": "w8"}}, 2, 3, None], "a model without a place moves nobody")
+
+
+def beside_cases(d: dict, known: dict, root: Path, snapshot) -> None:
+    """scripts/version_trigger.py puts lines into generated lists too: a newer release beside the pinned line before it."""
+    parts = sorted(p for p in (root / "matrices").glob(ml.CUT_GLOB) if ml.marked_rung(p))
+
+    def said() -> list[str]:     # the lists alone: the schedule of this folder is a made-up one
+        with patch.multiple(ml, validate=lambda _: [], cuts_unscheduled=lambda _: [], coverage=lambda _: []):
+            return [e for e in ml.check(d) if "not what the list generates" in e and "tracked-v1-android-" in e]
+
+    rows = lambda p: [x for x in p.read_text().splitlines() if " llama.cpp " in x and " anchor=" not in x]  # noqa: E731
+    part, other = [p for p in parts if rows(p)][:2]
+    before, pinned = snapshot(), rows(part)[0]
+    twin = f"{pinned} engine-build=b99999 beside=b99999"
+    note = "# beside twins (2026-01-02): each line with beside=b99999 runs the b99999 release in the same set of runs."
+    eq(said(), [], "the lists as written pass the check")
+
+    def lay(path: Path, old: str, *new: str) -> None:
+        text = path.read_text()
+        eq(text.count(old + "\n"), 1, "the line is there once")
+        path.write_text(text.replace(old + "\n", "".join(x + "\n" for x in new)))
+
+    def written() -> str:
+        with patch("sys.stderr", io.StringIO()) as err:
+            ml.write(copy.deepcopy(d), known)
+        return err.getvalue()
+
+    def clean() -> None:
+        for path in {*snapshot(), *before}:
+            path.write_bytes(before[path]) if path in before else path.unlink()
+
+    lay(part, pinned, note, pinned, twin)
+    laid = snapshot()
+    eq(said(), [], "check: a line beside its pinned one is no fault of the list")
+    eq((written(), snapshot() == laid), ("", True), "write: the line, its place and its note stay, byte for byte")
+    clean()
+    lay(part, pinned, note, pinned, twin, twin.replace("b99999", "b88888"))
+    laid = snapshot()
+    eq((said(), written(), snapshot() == laid), ([], "", True), "two newer releases beside one line stay in their order")
+    clean()
+    lay(other, rows(other)[0], rows(other)[0], twin)
+    eq([other.name in e for e in said()], [True], "check: a line after another one than its own is a fault")
+    eq((twin in written(), snapshot() == before), (True, True), "write: it goes, and is named")
+    clean()
+    gone = root / "matrices" / "dashboard-tracked-v1-android-97.cells"
+    gone.write_text("\n".join([ml.RUNG_MARK, note, pinned, twin, ""]))
+    eq((written(), gone.exists()), ("", False), "write: a part that is no longer made goes")
+    eq(part.read_text(), before[part].decode().replace(pinned + "\n", f"{note}\n{pinned}\n{twin}\n"),
+       "write: a line beside follows its pinned line into another part, with the note")
+    eq(said(), [], "check: and is right there")
+    clean()
+    lay(part, pinned, note, pinned + " cooldown=1", twin + " cooldown=1")
+    eq(len(said()), 1, "check: a pinned line the list does not make is a fault, with a line beside it or without")
+    eq((twin + " cooldown=1" in written(), snapshot() == before), (True, True),
+       "write: a line whose pinned line is gone goes too, and is named")
 
 
 def week_cases(d: dict) -> None:

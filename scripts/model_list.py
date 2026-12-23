@@ -967,6 +967,10 @@ def quant_label(f: dict, known: dict) -> str:
 ANCHOR_BYTES = 396_705_472
 CUT_GLOB = "dashboard-tracked-v1-android-[0-9]*.cells"
 PART_CELLS = r"matrices/dashboard-tracked-v1-android-\d+\.cells"
+# A line that runs a newer release beside the pinned line before it, and the note above the first one (scripts/version_trigger.py)
+BESIDE = re.compile(r"(?<!\S)beside=(\S+)")
+BESIDE_NOTE = re.compile(r"^# beside twins \(.*\): each line with beside=(\S+) .*\n", re.M)
+BESIDE_OPTIONS = ("beside=", "engine-build=", "exclude-on=", "runs=")      # what such a line may have otherwise than its pinned one
 
 
 def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
@@ -1707,6 +1711,57 @@ def marked_rung(path: Path) -> bool:
     return path.is_file() and not path.is_symlink() and RUNG_MARK.encode() in path.read_bytes().splitlines()
 
 
+def beside_in(text: str) -> tuple[dict[str, list[str]], dict[str, str], list[str]]:
+    """({pinned line: the beside= lines that follow it}, {tag: the note above them}, the beside= lines that do not repeat the pinned
+    line before them) of a list."""
+    own = lambda row: [x for x in row.partition("#")[0].split() if not x.startswith(BESIDE_OPTIONS)]  # noqa: E731
+    rows, notes, stray, pinned = {}, {}, [], ""
+    for line in text.splitlines(keepends=True):
+        if note := BESIDE_NOTE.match(line):
+            notes[note[1]] = line
+        elif BESIDE.search(line.partition("#")[0]):
+            (rows.setdefault(pinned, []) if own(line) == own(pinned) else stray).append(line)
+        elif line.partition("#")[0].strip():
+            pinned = line
+    return rows, notes, stray
+
+
+def with_beside(outputs: dict[Path, str]) -> tuple[dict[Path, str], list[str]]:
+    """(the generated files with the beside= lines that stand in the lists now, those of these lines that are left over).
+    scripts/version_trigger.py puts such a line after its pinned line while a newer release is measured, and takes it out again; the
+    list of models knows nothing of it. A line stays with its pinned line, also when that moves to another part or rung. Where the
+    pinned line is not made any more, or reads otherwise now, there is nothing left to stand beside: the line is left over."""
+    family = lambda path: next((x for x in (CUT_GLOB, RUNG_GLOB) if path.match(x)), path.name)  # noqa: E731
+    lists = {path: text.splitlines(keepends=True) for path, text in outputs.items() if path.suffix == ".cells"}
+    cut = [*(ROOT / "matrices").glob(CUT_GLOB), *(ROOT / "matrices" / "rungs").glob(RUNG_GLOB)]
+    rows, notes, left = {path: {} for path in lists}, {}, []
+    for path in sorted({*lists, *filter(marked_rung, cut)}):
+        if not path.exists():
+            continue
+        found, told, stray = beside_in(path.read_text())
+        notes.update(told)
+        left += stray
+        for pinned, beside in found.items():
+            to = next((p for p in (path, *lists) if family(p) == family(path) and pinned in lists.get(p, ())), None)
+            if to:
+                rows[to].setdefault(pinned, []).extend(x for x in beside if x not in rows[to].get(pinned, []))
+            else:
+                left += beside
+    out = dict(outputs)
+    for path, found in rows.items():
+        lines, told = [], set()
+        for line in lists[path] if found else ():
+            beside = found.pop(line, [])
+            for tag in (BESIDE.search(x)[1] for x in beside):
+                if tag in notes and tag not in told:
+                    lines.append(notes[tag])
+                    told.add(tag)
+            lines += [line, *beside]
+        if lines:
+            out[path] = "".join(lines)
+    return out, left
+
+
 def write(d: dict, known: dict | None = None) -> None:
     """Prepare all generated files and check for collisions before saving the list."""
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))
@@ -1720,6 +1775,7 @@ def write(d: dict, known: dict | None = None) -> None:
             raise ValueError(f"rung filename collision: {path.relative_to(ROOT)} is not marked as generated")
     schedule = schedule_with_parts(schedule_with_rungs(paths), android_cuts(d))
     phone_week = phone_week_with_sizes(d, row_lines(outputs[ROOT / "matrices" / "dashboard-tracked-v1-android.cells"]))
+    outputs, left = with_beside(outputs)
     obsolete = [path for path in (ROOT / "matrices" / "rungs").glob(RUNG_GLOB)
                 if path not in outputs and marked_rung(path)]
     if known is not None:
@@ -1735,6 +1791,8 @@ def write(d: dict, known: dict | None = None) -> None:
             path.unlink()
     for words in cuts_unscheduled(list(android_cuts(d))):    # a phone's parts are named by hand, and one has come or gone
         print(words, file=sys.stderr)
+    for line in left:
+        print(f"taken out, its pinned line does not stand before it: {line.strip()}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- checks
@@ -1949,8 +2007,9 @@ def check(d: dict) -> list[str]:
             errors.append("Mac part k rungs are out of date: run scripts/model_list.py write")
     except ValueError as e:
         return [str(e)]
-    for path, text in outputs.items():
-        if not path.exists() or path.read_text() != text:
+    for path, text in with_beside(outputs)[0].items():
+        # the note above the beside= lines is for the reader: where it stands is not judged
+        if not path.exists() or BESIDE_NOTE.sub("", path.read_text()) != BESIDE_NOTE.sub("", text):
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
     errors += cuts_unscheduled(list(android_cuts(d)))
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
