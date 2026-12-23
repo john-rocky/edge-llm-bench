@@ -5,6 +5,7 @@ Stand-in mlx / mlx_lm packages in two stand-in venvs; no GPU, no model, no netwo
 
   python3 scripts/test_mlxlm_mac.py
 """
+import csv
 import hashlib
 import json
 import os
@@ -381,6 +382,15 @@ class Runner(unittest.TestCase):
                 self.assertNotIn("schemaCheck", rec["provenance"])
                 if Draft7Validator:
                     self.assertEqual(list(Draft7Validator(schema).iter_errors(rec)), [])
+        # the table's columns are filled from these records: the prompt speed too, for each version its own
+        import build_summary
+        summary, count = build_summary.build_device([str(camp.parent)], str(self.repo / "summary"))
+        with open(summary, newline="", encoding="utf-8") as fh:
+            rows = [r for r in csv.DictReader(fh) if r["runtime"] == "mlx-lm"]
+        self.assertEqual((count, len(rows)), (8, 8))
+        for row in rows:
+            speed = 110.0 if row["engine_version"] == "0.33.0" else 100.0
+            self.assertEqual([round(float(row[k] or 0), 6) for k in ("prefill_tps", "decode_tps")], [10 * speed, speed], row["engine_version"])
         # the weekly job tells the beside capture from the pinned one by its name
         for name in captures:
             self.assertEqual(dashboard_job.is_beside_capture("mac", "mlx-lm", MODEL, "long-context-1024-gen256",

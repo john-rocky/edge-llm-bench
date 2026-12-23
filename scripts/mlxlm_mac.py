@@ -19,8 +19,8 @@ The measurement is mlx-lm's own `benchmark` loop: one model load, one unmeasured
 generation, then --runs timed generations in the same process (all warm: metrics.coldRun false). Each decodes exactly the
 task budget (prompts/text/budgets.tsv) with the stop tokens emptied, greedy, prefill step 2048.
 The prompt is the task's text (prompts/text/<task>.txt) as one user turn under the model
-folder's own chat template. prefillTokensPerSecond / decodeTokensPerSecond are mlx-lm's
-prompt_tps / generation_tps; memoryPeakAllocatedMB is mx.get_peak_memory() (reset per run) / 1e6.
+folder's own chat template. promptTokensPerSecond (= prefillTokensPerSecond) / decodeTokensPerSecond are
+mlx-lm's prompt_tps / generation_tps; memoryPeakAllocatedMB is mx.get_peak_memory() (reset per run) / 1e6.
 
 The model is a local folder: --file <folder>, or the Hugging Face cache snapshot of --revision
 (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub). Nothing is downloaded
@@ -284,7 +284,9 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             flags.append(f"counter-{key}-not-positive-finite")
             res = dict(res, **{key: None})
-    metrics = {"prefillTokensPerSecond": res["prompt_tps"], "decodeTokensPerSecond": res["generation_tps"],
+    # promptTokensPerSecond is the name every reader of a record takes the prompt speed from (build_summary.py)
+    metrics = {"promptTokensPerSecond": res["prompt_tps"], "prefillTokensPerSecond": res["prompt_tps"],
+               "decodeTokensPerSecond": res["generation_tps"],
                "promptTokenCount": res["prompt_tokens"], "generatedTokenCount": res["generation_tokens"],
                "firstTokenLatencyMS": 1000.0 * res["prompt_tokens"] / res["prompt_tps"] if res["prompt_tps"] else None,
                "decodeTokensPerSecondWallClock": res["generation_tokens"] / wall if wall > 0 else None,
