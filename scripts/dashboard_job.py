@@ -4522,12 +4522,16 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
 
 
 def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open_rows=False):
-    """The rows a phone's payload run left without a number, each once with the reason (scripts/not_run.py), from the runner's
+    """The rows a payload run left without a number, each once with the reason (scripts/not_run.py), from the runner's
     GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
-    iphone_start). `open_rows`: also those without a number and without a reason; they are due again, once (week_rerun)."""
+    iphone_start). `open_rows`: also those without a number and without a reason; they are due again, once (week_rerun). The
+    Mac's runner names those whose model file is not here, and no others."""
     path = os.path.join(ROOT, rel_path)
     lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
+    no_file = not_run.file_lines(lines["SKIPPED.txt"])
+    if platform not in FIRING_PLATFORMS and not no_file:
+        return []
     want, recorded = cells_measured(rel_path, cells_file, platform, ident, key)
     _, numbers = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
     with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
@@ -4539,7 +4543,7 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
                      "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (f" beside={beside}" if beside else ""),
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
                      "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded})
-    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]), not_run.skip_lines(lines["SKIPPED.txt"]),
+    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
 
 
@@ -5400,7 +5404,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if platform == "iphone" and rc != 124:
                 iphone_model_files(dev, rel_path, cells_file, env)
             lacking = rows_not_run(rel_path, cells_file, platform, dev["identifier"], key, rows_out,
-                                   cells_file not in rerun_files and not args.cells) if platform in FIRING_PLATFORMS else []
+                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells)
             no_tool = [d["cell"] for d in lacking if d["why"] == not_run.NO_TOOL]
             if no_tool:
                 log(f"{tag}: {len(no_tool)} of {expected} rows not run, their engine is not on the phone; left for a later "
@@ -5601,8 +5605,8 @@ def retake_result(code, reason, sessions):
     """(exit code, reason) of a retake sitting as regression_watch.finish_retakes counts it, from its SESSION.json files.
     0 marks the retakes done, so only when their run was made and every row of it has a record. The busy code leaves them
     pending and counts no attempt: their run was not made (the phone busy, not ready, short of space; an anchor phase
-    that was not admitted counts, as it always has), or a row's gate re-run was deferred at release_by (its next sitting
-    takes it)."""
+    that was not admitted counts, as it always has), or a row's gate re-run was deferred at release_by, or a row did not start
+    for want of its engine or its model file (its next sitting takes it)."""
     made = [s for s in sessions if s.get("phase") == "payload"]
     if code != EXIT_OK:
         ran = bool(made) or (bool(sessions) and code in (EXIT_ABORTED, EXIT_TIMEOUT))
@@ -5610,7 +5614,8 @@ def retake_result(code, reason, sessions):
     if not made:
         return EXIT_BUSY, f"{reason}; its run was not made"
     for why, words in ((not_run.DEFERRED, "the gate's re-run was deferred at release_by in"),
-                       (not_run.NO_TOOL, "an engine was not on the phone in")):
+                       (not_run.NO_TOOL, "an engine was not on the phone in"),
+                       (not_run.NO_FILE, "a model file was not on this host in")):
         held = [str(s.get("campaign")) for s in made if not_run.of(s, why)]
         if held:
             return EXIT_BUSY, f"{reason}; {words} {', '.join(held)}"

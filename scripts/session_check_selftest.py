@@ -1077,8 +1077,8 @@ def main():
     print("--- partial: one list of the rows that did not run, each counted once")
     row = {"row": "mac llama.cpp m/x short-chat", "cell": "llama.cpp m/x short-chat"}
     reasons = [{"row": f"{row['row']} n={why}", "cell": f"{row['cell']} n={why}", "why": why, "said": f"said {why}"}
-               for why in ("no-model", "no-tool", "release-left-out", "gate-deferred", "a-word-of-tomorrow")]
-    for day, exp, listed, want in (("07", 6, reasons, "PASS"), ("08", 7, reasons, "HOLD"),
+               for why in ("no-model", "no-tool", "release-left-out", "gate-deferred", "a-word-of-tomorrow", "no-file")]
+    for day, exp, listed, want in (("07", 7, reasons, "PASS"), ("08", 8, reasons, "HOLD"),
                                    ("12", 3, [{**row, "why": "no-tool"}, {**row, "why": "gate-deferred"}], "HOLD"),
                                    ("09", 2, [{**reasons[2], "recorded": True}], "HOLD"),
                                    ("10", 2, [{**row, "why": "no-number"}], "HOLD"), ("11", 2, [], "HOLD")):
@@ -1090,7 +1090,7 @@ def main():
         said = next((n for n in r["notes"] if n.startswith(f"1 of {exp} cells with records: ")), "")
         ok(r["verdict"] == want and ("partial" in rules(r)) == (want == "HOLD") and bool(said) == (want == "PASS")
            and all(words in said for words in (("the gate deferred 1 re-run at release_by", "1 not run, the engine was not on the "
-                                               "phone", "1 did not start: ", "1 of a newer release left out: ", "said release-left-out",
+                                               "phone", "1 did not start: ", "1 did not start, the model file is not on this host: ", "1 of a newer release left out: ", "said release-left-out",
                                                "1 with the reason a-word-of-tomorrow, which this check does not know: ")
                                               if said else ())),
            f"1 of {exp} with records, listed: {', '.join(d['why'] for d in listed)}: {want} ({sorted(rules(r))}; {said[:200]})")

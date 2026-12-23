@@ -5,6 +5,7 @@
 
     why               the row                                                             again    session check
     no-model          did not start: its model is not on the phone                        no       excused
+    no-file           did not start: its model file is not on this host                   week     excused
     no-tool           did not start: the engine it starts is not on the phone             week     excused
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
     gate-deferred     ran; its gate re-run did not fit before release_by                  week     excused
@@ -12,7 +13,8 @@
 
 A row with two reasons has the first of this table, and is due again when one of them says so. A row of a newer release
 (beside=) is never due again alone, whatever the reason: its number says something only beside the pinned row's of the same
-session. A word this table does not have counts as excused, and the session check calls it by its name. A row that the runner
+session. A Mac's row whose file is not here is due with the next week's list, not again in this one ("no"). A word this table
+does not have counts as excused, and the session check calls it by its name. A row that the runner
 skipped (CELL_SKIP: excluded, by hand) is in no list: a run that expected it all the same has it missing.
 
 scripts/dashboard_job.py makes the list after the run (rows_not_run) out of what the runners write: GATE_DEFERRED.txt and
@@ -23,12 +25,13 @@ same (its launch ended without a number, or its release was left out after a lau
 import collections
 import re
 
-NO_MODEL, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER = REASONS = (
-    "no-model", "no-tool", "release-left-out", "gate-deferred", "no-number")
+NO_MODEL, NO_FILE, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER = REASONS = (
+    "no-model", "no-file", "no-tool", "release-left-out", "gate-deferred", "no-number")
 WEEK, ONCE, NO = "week", "once", "no"
-AGAIN = {NO_MODEL: NO, NO_TOOL: WEEK, LEFT_OUT: NO, DEFERRED: WEEK, NO_NUMBER: ONCE}
+AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, NO_TOOL: WEEK, LEFT_OUT: NO, DEFERRED: WEEK, NO_NUMBER: ONCE}
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
 
+FILE_LINE = re.compile(r"^CELL_NO_FILE (\S+(?:\s+\S+){3}.*?) \| (.+)$")
 GATE_LINE = re.compile(r"^GATE_DEFERRED (.*?) verdict=(\S+(?: [\d.]+)?) (.*?): row=(.*)$")
 SKIP_LINE = re.compile(r"^(CELL_SKIP|CELL_LEFT_OUT|SKIPPED) (?:(?:ios|android|mac|windows) )?(\S+) (\S+) (\S+)"
                        r"((?: [\w-]+=\S*)*)(.*)$")
@@ -36,8 +39,9 @@ SKIP_LINE = re.compile(r"^(CELL_SKIP|CELL_LEFT_OUT|SKIPPED) (?:(?:ios|android|ma
 
 def entry(row, cell, why, said):
     """One row of the list."""
-    alone = any(word.startswith("beside=") for word in (row or "").split())
-    return {"row": row, "cell": cell, "why": why, "said": said, "again": NO if alone else AGAIN[why]}
+    words = (row or "").split()
+    never = any(word.startswith("beside=") for word in words) or why == NO_FILE and words[:1] == ["mac"]
+    return {"row": row, "cell": cell, "why": why, "said": said, "again": NO if never else AGAIN[why]}
 
 
 def gate_lines(lines):
@@ -48,6 +52,16 @@ def gate_lines(lines):
         if m[4].strip():
             none = m[2] == "NO_TOOL"
             out.append(entry(m[4].strip(), m[1], NO_TOOL if none else DEFERRED, m[3].strip() if none else f"verdict {m[2]}"))
+    return out
+
+
+def file_lines(lines):
+    """The entries of the CELL_NO_FILE lines of SKIPPED.txt (`CELL_NO_FILE <the row> | <the file>`): the rows a runner did not start
+    because this host lacks their model file."""
+    out = []
+    for m in filter(None, map(FILE_LINE.match, lines)):
+        words = m[1].split()
+        out.append(entry(m[1], " ".join(words[1:4] + [w for w in words[4:] if w.startswith("beside=")]), NO_FILE, m[2].strip()))
     return out
 
 
@@ -65,15 +79,16 @@ def skip_lines(lines):
     return out
 
 
-def made(rows, gate, skips, out, open_rows):
+def made(rows, named, skips, out, open_rows):
     """The list of one run. `rows`: [{"row", "cell", "names" (runtime, arm), "model", "task", "beside", "regime", "anchor",
-    "number", "recorded"}] of the rows the phone was to run, in their file's order; `gate`: gate_lines; `skips`: skip_lines;
+    "number", "recorded"}] of the rows the device was to run, in their file's order; `named`: the entries of the lines that have
+    the row itself, gate_lines and file_lines; `skips`: skip_lines;
     `out`: {"<runtime> <model>": why} of the models that are not on the phone; `open_rows`: whether a row without a number and
     without a reason belongs in it (a phone's weekly list; its anchor row is the admission's)."""
-    listed, here = [], set()
+    listed, here = [], []
     for r in rows:
-        here.add(r["row"])
-        found = [g for g in gate if g["row"] == r["row"]]
+        here.append(r["row"].split())
+        found = [dict(g, row=r["row"]) for g in named if g["row"].split() == here[-1]]
         skipped = False
         if not r["number"]:
             model = f"{r['names'][0]} {r['model']}"
@@ -91,9 +106,9 @@ def made(rows, gate, skips, out, open_rows):
             first = min(found, key=lambda e: REASONS.index(e["why"]))
             again = min((e["again"] for e in found), key=(WEEK, ONCE, NO).index)
             listed.append({**first, "again": again, **({"recorded": True} if r["recorded"] else {})})
-    # a deferred row that the file does not hold as it is written is due all the same; no cell of the count stands for it
-    return listed + [{**g, "recorded": True} for i, g in enumerate(gate)
-                     if g["row"] not in here and g["row"] not in [e["row"] for e in gate[:i]]]
+    # a named row that the count has no cell of its own for is due all the same
+    return listed + [{**g, "recorded": True} for i, g in enumerate(named)
+                     if g["row"].split() not in here and g["row"] not in [e["row"] for e in named[:i]]]
 
 
 def of(session, *why):
@@ -107,7 +122,8 @@ def of(session, *why):
                (("rows_out", dict), ("gate_deferred", dict), ("rows_missing", str))}
         deferred = [entry(d.get("row"), d.get("cell"), NO_TOOL if d.get("verdict") == "NO_TOOL" else DEFERRED,
                           f"verdict {d.get('verdict')}") for d in old["gate_deferred"]]
-        got = (deferred + [entry(None, d.get("cell"), NO_MODEL, d.get("why")) for d in old["rows_out"]]
+        got = (deferred + [entry(d.get("row"), d.get("cell"), NO_FILE if d.get("file") else NO_MODEL, d.get("file") or d.get("why"))
+                           for d in old["rows_out"]]
                + [entry(r, r, NO_NUMBER, "no number") for r in old["rows_missing"]])
     rows, seen, named = [], set(), collections.Counter()
     for d in got:
@@ -134,6 +150,7 @@ def excused(session):
 
 
 WORDS = {NO_MODEL: "{n} did not start",
+         NO_FILE: "{n} did not start, the model file is not on this host",
          NO_TOOL: "{n} not run, the engine was not on the phone (a pinned row is left for a later sitting this week)",
          LEFT_OUT: "{n} of a newer release left out",
          DEFERRED: "the gate deferred {n} re-run{s} at release_by (quarantined, a pinned row is left for a later sitting this "

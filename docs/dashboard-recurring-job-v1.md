@@ -1851,6 +1851,7 @@ whether it is due again (`again`), as `scripts/not_run.py` has them. The week, t
 | `why` | The row | `again` | Session check |
 |---|---|---|---|
 | `no-model` | did not start: its model is not on the phone (§17) | `no` | excused |
+| `no-file` | did not start: its model file is not on this host (`CELL_NO_FILE` in `SKIPPED.txt`) | `week` on a phone; `no` on the Mac | excused |
 | `no-tool` | did not start: its engine is not on the phone | `week`: until a session has it | excused |
 | `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
 | `gate-deferred` | its gate re-run did not fit before release_by (§11) | `week` | excused |

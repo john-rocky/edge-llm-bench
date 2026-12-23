@@ -5454,7 +5454,7 @@ class NightBench:
                       "admit": lambda *a, **k: (True, "nominal", {"anchors": []}), "run_matrix": self.run,
                       "cells_with_records": lambda rel, f, *a: self.records.get(f, (1, 1)),
                       # the made-up runs write no records: a row whose model is not there is listed as in a real one
-                      "rows_not_run": lambda rel, f, *a, _made=dj.rows_not_run: (_made(rel, f, *a[:4]) if a[3] else []) + [
+                      "rows_not_run": lambda rel, f, *a, _made=dj.rows_not_run: _made(rel, f, *a[:4]) + [
                                                           dj.not_run.entry(r, r, "no-number", "no number")
                                                           for r in self.missing.get(f, [])],
                       "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
@@ -5801,8 +5801,10 @@ def part_cases(tmp, dj):
     results = [dj.retake_result(*x) for x in (
         (0, "ok", [{"phase": "anchor"}]), (5, "x", []), (4, "x", [{"phase": "anchor"}]),
         (0, "ok", [{"phase": "payload", "cells_expected": 3, "cells_with_records": 2, "campaign": "c"}]),
-        (0, "ok", [{"phase": "anchor"}, {"phase": "payload", "cells_expected": 3, "cells_with_records": 3}]))]
-    ok([r[0] for r in results] == [dj.EXIT_BUSY, dj.EXIT_BUSY, dj.EXIT_ABORTED, dj.EXIT_ABORTED, dj.EXIT_OK]
+        (0, "ok", [{"phase": "anchor"}, {"phase": "payload", "cells_expected": 3, "cells_with_records": 3}]),
+        (0, "ok", [{"phase": "payload", "cells_expected": 3, "cells_with_records": 2, "campaign": "c",
+                    "not_run": [dj.not_run.entry("android x m/y short-chat", "x m/y short-chat", "no-file", "y.gguf")]}]))]
+    ok([r[0] for r in results] == [dj.EXIT_BUSY, dj.EXIT_BUSY, dj.EXIT_ABORTED, dj.EXIT_ABORTED, dj.EXIT_OK, dj.EXIT_BUSY]
        and "2 of 3 rows" in results[3][1],
        f"retakes: done only when their run was made with a record for every row; nothing made is no attempt ({results})")
 
@@ -9915,6 +9917,34 @@ def short_list_cases(tmp, dj):
     two = dj.not_run.made([r], gate, {}, {}, True), dj.not_run.made([r], gate[:1], {}, {"a m": "not there"}, True)
     ok([[(d["why"], d["again"]) for d in got] for got in two] == [[("no-tool", "week")], [("no-model", "week")]],
        f"rows that did not run: a row with two reasons is one row, with the first of the table, and due when one says so ({two})")
+    # --- a row whose model file is not on this host: named by the runner with the row itself, on a phone and on the Mac
+    lists = {"android": ("android", "nf-android", True), "mac": ("mac", "nf-mac", False)}
+    got = {}
+    for platform, (word, folder, open_rows) in lists.items():
+        lines = [f"{word}  llama.cpp m/{m} short-chat backend={b} file={m}.gguf{more}" for m, b, more in (
+            ("here", "gpu", ""), ("gone", "cpu", ""), ("gone", "gpu", ""), ("here", "gpu", " beside=v9.9.9"), ("open", "gpu", ""))]
+        if platform == "mac":
+            lines.pop(3)        # the Mac's runner measures no such line of this engine
+        rel = f"results/raw/{folder}"
+        os.makedirs(os.path.join(nb.base, rel))
+        with open(os.path.join(nb.base, "nf.cells"), "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        with open(os.path.join(nb.base, rel, "SKIPPED.txt"), "w") as fh:
+            fh.write("CELL_SKIP llama.cpp m/else short-chat reason=x\n" + "".join(
+                f"CELL_NO_FILE {ln if platform == 'android' else ' '.join(ln.split())} | {ln.split()[2]} {ln.split('file=')[1].split()[0]} (cut short: 1 of 5 GB)\n"
+                for ln in lines[1:-1]))
+        have = [{"campaign": rel, "device": "NB", "runtime": "llama.cpp-gpu", "model_id": "m/here", "task": "short-chat", "decode_tps": "9.5",
+                 "source": ""}]
+        with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
+            rows = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb", open_rows=open_rows)
+            os.unlink(os.path.join(nb.base, rel, "SKIPPED.txt"))
+            none = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb")
+        got[platform] = ([(lines.index(d["row"]), d["why"], d["again"]) for d in rows], len(dj.not_run.excused({"not_run": rows})), none)
+        said = rows[0]["said"]
+    ok(got == {"android": ([(1, "no-file", "week"), (2, "no-file", "week"), (3, "no-file", "no"), (4, "no-number", "once")], 3, []),
+               "mac": ([(1, "no-file", "no"), (2, "no-file", "no")], 2, [])} and said == "m/gone gone.gguf (cut short: 1 of 5 GB)",
+       f"rows that did not run: one whose model file is not on this host has a reason of its own, on a phone it is due until a session has it, "
+       f"on the Mac with the next week's list ({got}; {said})")
     twins = [f"android litert-lm m/x short-chat backend={b} file=x.litertlm" for b in ("cpu", "gpu")]
     got = {why: [dj.not_run.entry(t, "litert-lm m/x short-chat", why, "said") for t in twins] for why in dj.not_run.REASONS}
     before = {"rows_out": [{"cell": "litert-lm m/x short-chat", "why": "not there"}] * 2}
@@ -9923,7 +9953,8 @@ def short_list_cases(tmp, dj):
        "rows that did not run: a model's CPU and GPU row have one name and are two rows, in a session from before the list too")
     old = {"gate_deferred": [{"cell": "c", "verdict": "SPREAD", "row": row["deferred"]}], "rows_missing": [row["nothing"]],
            "rows_out": [{"cell": "x", "why": "not there"}]}
-    ok([d["why"] for d in dj.not_run.of(old)] == ["gate-deferred", "no-model", "no-number"]
+    ok(dj.not_run.due({"rows_out": [{"row": twins[0], "cell": "x", "why": "its file is not here", "file": "x.litertlm"}]}) == twins[:1]
+       and [d["why"] for d in dj.not_run.of(old)] == ["gate-deferred", "no-model", "no-number"]
        and dj.not_run.due(old) == [row["deferred"]] and dj.not_run.due(old, dj.not_run.ONCE) == [row["nothing"]]
        and dj.not_run.of({}) == [], "rows that did not run: a session from before the list is read as before")
 
