@@ -12,6 +12,7 @@ the same bytes under another commit are the same file. For a file no entry names
 Nothing here writes, downloads or asks the Hub. Standard library only.
 
     python3 scripts/measured_files.py find ORG/REPO FILE
+    python3 scripts/measured_files.py sections FILE.litertlm
 """
 import argparse
 import collections
@@ -45,6 +46,15 @@ is_mounted = os.path.ismount
 
 SMALL = 64 << 20   # a file up to this size is read to learn its sha256
 
+# The header of a .litertlm holds the time it was written and a random id, so one model written twice makes two files by their
+# sha256. What the engine loads is in the sections: files with the same sections are one model here.
+# {sha256 of the file written again: sha256 of the measured one}; `sections FILE` prints what to compare.
+SAME_SECTIONS = {
+    # Qwen3-0.6B_qualcomm_sm8850_p1024_ekv2048_chatcal.litertlm, its five sections: docs/dashboard-cells-v1.md
+    "89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0":
+        "868a11d5cf85629305a8e310e5acbd1bf8024d7a8c963770e97cfbf442cca246",
+}
+
 
 def hub_dir():
     """The Hub cache of this process, by the same variables as the Hub's own library."""
@@ -59,6 +69,24 @@ def repo_dir(repo, hub=None):
 
 def is_sha256(text):
     return isinstance(text, str) and re.fullmatch(r"[0-9a-f]{64}", text) is not None
+
+
+def model_sha256(sha):
+    """The sha256 by which two model files are compared: the measured file's for one with the same sections, else its own."""
+    return SAME_SECTIONS.get(sha, sha)
+
+
+def sections(path):
+    """[(name, bytes, sha256)] of a .litertlm, in the order of the file: everything in it but the header and the padding."""
+    import model_bits
+    with model_bits.local_files([path]) as (src,):
+        out = []
+        for s in model_bits.litertlm_sections(src):
+            digest = hashlib.sha256()
+            for pos in range(s["begin"], s["end"], 1 << 22):
+                digest.update(src.read(pos, min(1 << 22, s["end"] - pos)))
+            out.append((s["items"].get("model_type") or f"kind {s['kind']}", s["end"] - s["begin"], digest.hexdigest()))
+    return out
 
 
 def sha256_of(path):
@@ -349,7 +377,13 @@ def main(argv=None):
     one.add_argument("repo")
     one.add_argument("file")
     one.add_argument("--revision", help="the file of this commit")
+    parts = commands.add_parser("sections", help="the sha256 of each section of a .litertlm")
+    parts.add_argument("file")
     args = parser.parse_args(argv)
+    if args.command == "sections":
+        for name, size, sha in sections(args.file):
+            print(sha, f"{size:,}", name)
+        return 0
     found = find(args.repo, args.file, args.revision)
     print(f"{found.state}: {found.path or '-'}")
     print(f"measured: {describe(found.want) if found.want else 'no record names this file'}")

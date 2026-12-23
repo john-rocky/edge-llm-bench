@@ -49,6 +49,7 @@ from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT
                           bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
+import measured_files  # noqa: E402
 import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
 import run_flags  # noqa: E402
@@ -394,7 +395,7 @@ def _bits(a):
     alone decides: a file is replaced under the same name."""
     by_sha, by_name = _known_bits()
     if a.get("model_sha256"):
-        return by_sha.get(a["model_sha256"]) or READ_HERE.get(a["model_sha256"])
+        return by_sha.get(measured_files.model_sha256(a["model_sha256"])) or READ_HERE.get(a["model_sha256"])
     name = a["model_file"].removeprefix(a["model_id"].replace("/", "_") + "_").lower()
     return by_name.get(("/".join(a["model_id"].split("/")[:2]).lower(), name))
 
@@ -410,7 +411,8 @@ def bits_words(a):
 def bits_apart(a, b):
     """The groups of weights (body, output, embedding) in which two model files differ, [] = the same bits, None = not known.
     One file on both sides has the same bits, whether or not they were ever read."""
-    if re.fullmatch("[0-9a-f]{64}", a.get("model_sha256") or "") and a["model_sha256"] == b.get("model_sha256"):
+    one, other = (measured_files.model_sha256(x.get("model_sha256") or "") for x in (a, b))
+    if re.fullmatch("[0-9a-f]{64}", one) and one == other:
         return []
     one, other = _bits(a), _bits(b)
     if not (one and other):
@@ -1374,7 +1376,7 @@ def _reads_later(sess, include_cpu_capped=False):
 def _same_engine_and_file(sess, other):
     """Did two sittings run the same version of the engine and the same model file (by its sha256 where both have one), on one device?"""
     ran = [{(r["engine_version"] or "", os.path.basename(r.get("model_file") or "")) for r in s} for s in (sess, other)]
-    sha = [{r.get("model_sha256") or "" for r in s} - {""} for s in (sess, other)]
+    sha = [{measured_files.model_sha256(r.get("model_sha256") or "") for r in s} - {""} for s in (sess, other)]
     return ran[0] == ran[1] and {r.get("device") for r in sess} == {r.get("device") for r in other} and (not all(sha) or sha[0] == sha[1])
 
 

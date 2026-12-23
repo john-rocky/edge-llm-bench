@@ -37,6 +37,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import changed  # noqa: E402
+import measured_files  # noqa: E402
 from bench_common import launch_rows  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
 from regression_watch import load_admission  # noqa: E402
@@ -103,7 +104,7 @@ def alike(rows, records):
         if isinstance(d["nativeBenchmark"], dict):          # what the run measured stands in it too
             d["nativeBenchmark"] = {k: v for k, v in d["nativeBenchmark"].items() if "easur" not in k}
         settings.add(json.dumps(d, sort_keys=True))
-        files.add(model.get("sha256") or (os.path.basename(r["model_file"] or ""), r["quantization"] or "", rec.get("modelRevision") or ""))
+        files.add(measured_files.model_sha256(model.get("sha256")) or (os.path.basename(r["model_file"] or ""), r["quantization"] or "", rec.get("modelRevision") or ""))
     return tuple(sorted(settings)), tuple(sorted(map(str, files)))
 
 

@@ -15,6 +15,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
+import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission  # noqa: E402
 from validate_cells import parse_exclude_on, parse_line  # noqa: E402
@@ -115,7 +116,7 @@ def _details(folder, path, record, key):
     return {"_record": _rel(folder, path) + (f" ({'record ' + key if not key.startswith('line:') else key})" if key else ""),
             "_command": str(conditions.get("engineCommand") or ""),
             "_build": str(conditions.get("engineBuild") or ""),
-            "_sha256": str(model.get("sha256") or ""),
+            "_sha256": measured_files.model_sha256(str(model.get("sha256") or "")),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
             "_unit": str(device.get("serialSha256") or "")[:8],
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}

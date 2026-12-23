@@ -52,6 +52,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import measured_files  # noqa: E402
 import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import context_tokens_of  # noqa: E402
@@ -108,7 +109,7 @@ def arm_base(runtime):
 def file_of(rec):
     """The model file: its sha256 where the record or its Device Run job has one (an iPhone app hashes nothing), else its name."""
     model, ddp = rec.get("model") or {}, (rec.get("conditions") or {}).get("ddp") or {}
-    return model.get("sha256") or ddp.get("modelSha256") or os.path.basename(str(model.get("file") or model.get("primaryFile") or ""))
+    return measured_files.model_sha256(model.get("sha256") or ddp.get("modelSha256")) or os.path.basename(str(model.get("file") or model.get("primaryFile") or ""))
 
 
 def row_of(rec):

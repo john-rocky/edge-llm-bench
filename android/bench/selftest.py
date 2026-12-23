@@ -2822,6 +2822,8 @@ def main():
     ok(ctx == "aot-fixed-2048" and "prefill 1024, cache 2048" in label
        and "static-range int16 activations" in label,
        f"own_npu_bundle: the Qwen3 0.6B SM8850 prefill-1024 export -> its label and cache (got {label!r}, {ctx!r})")
+    again = own("89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0") if own else None
+    ok(again == (label, ctx), f"own_npu_bundle: the same export written again -> the same label and cache (got {again!r})")
     litert_reply = getattr(parsers, "litert_reply", lambda text: None)
     jit = ("I0000 00:00:1790871082.995872   23069 litert_lm_lib.cc:868] Running single-turn conversation\n"
            "[1] graph_prepare.cc:208::ERROR:could not create op: q::Select.exe\n"

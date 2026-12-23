@@ -1098,6 +1098,24 @@ metadata section is `litert-community/Qwen3-0.6B`'s (the published CPU file's
 template, stop token and model type) with `max_num_tokens` 2,048.
 `OWN_NPU_BUNDLES` names it: `conditions.contextTokens` `aot-fixed-2048`.
 
+The file was written again on 23 December 2026: sha256
+`89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0`, the same
+size. Its five sections are the same bytes as those of the measured file; the
+header holds another time and id, so the sha256 of the whole file differs.
+The sha256 of each section, as `python3 scripts/measured_files.py sections
+<file>` prints it:
+
+| Section | Bytes | sha256 |
+| --- | --- | --- |
+| `tf_lite_prefill_decode` | 648,091,408 | `cdc687a6dd87a0f3df8567c60627cc4445564d67f146fb0537932523d85cff3d` |
+| `tf_lite_embedder` | 159,232,944 | `70f5fbc69d7fff80ea09114585918221c72e00596197aee6c377fee7aacf5159` |
+| `tf_lite_aux` | 1,144,256 | `ae39a9bf5faf94a117bf5e0b9e775368d122c2be8e41a306b81711a6ff7ccc4f` |
+| tokenizer (`kind 6`) | 2,142,149 | `f8c60e814140eff4ea766b3de0354f1236ac945273984a40b6a51bff3f2b8050` |
+| metadata (`kind 5`) | 3,247 | `59575d580fc87630c9083fbcc249c9f1729ec4da82841db9f1c177ad4ec4a523` |
+
+The tools take both files for one model (`scripts/measured_files.py`
+`SAME_SECTIONS`).
+
 Runtime. `engine-build=v0.19.1-qnn247`: LiteRT-LM v0.19.1's
 `litert_lm_advanced_main` built from the tag with its own Qualcomm dispatch
 library, the two libraries the tool needs and QAIRT 2.47.0.260601's QNN

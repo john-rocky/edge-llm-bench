@@ -67,6 +67,7 @@ from bench_common import logical_model  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, is_full_and_counted, shallow_cap  # noqa: E402
+import measured_files  # noqa: E402
 import record_truth  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
@@ -330,7 +331,7 @@ class Repo:
                     rec = json.loads(out) if rc == 0 else None
                 except ValueError:
                     rec = None
-            self._shas[source] = ((rec.get("model") or {}).get("sha256") or None) if isinstance(rec, dict) else None
+            self._shas[source] = measured_files.model_sha256((rec.get("model") or {}).get("sha256") or None) if isinstance(rec, dict) else None
         return self._shas[source]
 
     def registry_at(self, when, day=None):
@@ -1577,7 +1578,7 @@ class Check:
             row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
                 row = as_csv_row(row)
-                groups[(prefill_key(row), (r.get("model") or {}).get("sha256"))].append(row)
+                groups[(prefill_key(row), measured_files.model_sha256((r.get("model") or {}).get("sha256")))].append(row)
         mark_first_ever_launches([row for rows in groups.values() for row in rows])
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         idx = self.prefill_index()

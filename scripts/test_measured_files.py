@@ -310,6 +310,59 @@ class Lookup(Cache):
         self.assertIn("no record names this file", out.getvalue())
 
 
+class Sections(unittest.TestCase):
+    """One model written twice: other headers, the same sections."""
+    MEASURED = "868a11d5cf85629305a8e310e5acbd1bf8024d7a8c963770e97cfbf442cca246"
+    AGAIN = "89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0"
+
+    def test_the_header_is_not_compared_and_every_section_is(self):
+        import model_bits
+        found = [{"begin": 8, "end": 13, "kind": 2, "items": {"model_type": "tf_lite_embedder"}},
+                 {"begin": 16, "end": 19, "kind": 5, "items": {}}]
+        with tempfile.TemporaryDirectory() as top, mock.patch.object(model_bits, "litertlm_sections", lambda src: found):
+            read = []
+            for name, data in (("a", b"09:00 idEMBED---TOK"), ("b", b"10:00 xyEMBED---TOK"), ("c", b"09:00 idEMBED---TOX")):
+                path = Path(top, name)
+                path.write_bytes(data)
+                read.append(mf.sections(path))
+        self.assertEqual(read[0], [("tf_lite_embedder", 5, sha(b"EMBED")), ("kind 5", 3, sha(b"TOK"))])
+        self.assertEqual(read[0], read[1])
+        self.assertNotEqual(read[0], read[2])
+
+    def test_both_files_are_one_model_to_the_readers_of_records(self):
+        import check_against
+        import cloud_week_import
+        import count_moves
+        self.assertEqual([mf.model_sha256(s) for s in (self.AGAIN, self.MEASURED, "f" * 64, None)],
+                         [self.MEASURED, self.MEASURED, "f" * 64, None])
+        rec = {s: {"model": {"sha256": s}, "conditions": {}} for s in (self.AGAIN, self.MEASURED, "f" * 64)}
+        a, b, c = (cloud_week_import.file_of(rec[s]) for s in rec)
+        self.assertTrue(a == b != c)
+        records = types.SimpleNamespace(of=lambda row: rec[row])
+        a, b, c = (count_moves.alike([s], records) for s in rec)
+        self.assertTrue(a == b != c)
+        a, b, c = (types.SimpleNamespace(file_sha256=s) for s in rec)
+        self.assertEqual([check_against._file_status(a, x) for x in (b, c)], [check_against.SAME, check_against.DIFFERS])
+
+
+class OneModelInTheTables(unittest.TestCase):
+    """A check run on the file written again never takes the place of the full sitting on the measured one."""
+
+    def test_the_tables_the_history_and_the_session_check(self):
+        import regression_watch
+        import render_leaderboard as board
+        row = {s: {"model_sha256": s, "engine_version": "v1", "model_file": "m", "device": "d"} for s in (Sections.AGAIN, Sections.MEASURED, "f" * 64)}
+        a, b, c = row.values()
+        self.assertEqual([board._same_engine_and_file([a], [x]) for x in (b, c)], [True, False])
+        self.assertEqual([board.bits_apart(a, x) for x in (b, c)], [[], None])
+        with tempfile.TemporaryDirectory() as top:
+            for name, sha256 in zip("abc", row):
+                Path(top, name).write_text(json.dumps({"model": {"sha256": sha256, "file": "m"}}))
+            a, b, c = (regression_watch.point_files(top, {"sources": [name]}) for name in "abc")
+        self.assertIsNone(regression_watch.file_change(b, a))
+        self.assertIsNotNone(regression_watch.file_change(b, c))
+
+
 class Runner(Cache):
     """android/bench/run_cell.py: what the evening plan, the start test and a launch ask."""
 

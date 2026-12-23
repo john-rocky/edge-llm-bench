@@ -93,6 +93,7 @@ from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               is_beside_capture, load_cells, load_schedule, model_row)
+import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, run_ended_reason,  # noqa: E402
                                 would_pool)
@@ -1058,7 +1059,7 @@ def point_files(root, p, cache=None):
                 with open(os.path.join(root, src)) as fh:
                     d = json.load(fh)
                 m = d.get("model") if isinstance(d, dict) else None
-                cache[src] = ((m.get("sha256") or "", os.path.basename(str(m.get("file") or "")))
+                cache[src] = ((measured_files.model_sha256(m.get("sha256") or ""), os.path.basename(str(m.get("file") or "")))
                               if isinstance(m, dict) else ("", ""))
             except (OSError, ValueError):
                 cache[src] = ("", "")

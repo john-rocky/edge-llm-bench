@@ -227,7 +227,9 @@ OWN_NPU_BUNDLES = {
     # Qwen3 0.6B for SM8850, Qwen3-0.6B_qualcomm_sm8850_p1024_ekv2048_chatcal.litertlm (810,650,799 bytes):
     # the 2026-11-09 build for native-benchmark-1024x256 (one prefill_1024 signature; its metadata
     # section is litert-community/Qwen3-0.6B's with max_num_tokens 2048); docs/dashboard-cells-v1.md
-    # "Forced counts on the NPU" gives the recipe
+    # "Forced counts on the NPU" gives the recipe. The file written again, sha256
+    # 89b441f8526cae115a3df25929ccb29bd290229160554e116ff5347411adc7f0, has the same five sections
+    # and is looked up under this one (measured_files.SAME_SECTIONS)
     "868a11d5cf85629305a8e310e5acbd1bf8024d7a8c963770e97cfbf442cca246": {
         "quantization": ("own export, NPU AOT for SM8850: int8 weights (dynamic_wi8_afp32) with "
                          "static-range int16 activations, calibration 25 chat-template items x 32 decode steps, "
@@ -450,7 +452,7 @@ def own_npu_bundle(sha):
     (model.quantization label or None, conditions.contextTokens): "aot-fixed-<n>" = the KV
     cache the export fixed. An unknown export gets no label here (guess_quant then says
     'unrecorded') and a cache length marked unrecorded."""
-    entry = OWN_NPU_BUNDLES.get(sha)
+    entry = OWN_NPU_BUNDLES.get(measured_files.model_sha256(sha))
     if not entry:
         return None, "aot-fixed (cache length unrecorded)"
     return entry["quantization"], f"aot-fixed-{entry['cacheTokens']}"

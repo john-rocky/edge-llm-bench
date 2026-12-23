@@ -50,6 +50,7 @@ from build_summary import as_csv_row, device_row, iter_device_records, keyed_jso
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
 from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
                                 ceilings_alike, fnum, why_not_counted)
+import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 
 MAPS = os.path.join(HERE, "check_against_maps")
@@ -1114,7 +1115,8 @@ def _file_status(t, o):
     """Only the hash of its bytes, or its repository, name and commit there, says that two files are one: publishers use the
     same names, and some files were changed under one name."""
     if t.file_sha256 and o.file_sha256:
-        return SAME if str(t.file_sha256).lower() == str(o.file_sha256).lower() else DIFFERS
+        one, other = (measured_files.model_sha256(str(r.file_sha256).lower()) for r in (t, o))
+        return SAME if one == other else DIFFERS
     by_name = _name_status(t, o)
     commit = t.revision and t.revision == o.revision and repository(t) and repository(t) == repository(o)
     return UNKNOWN if by_name == SAME and not commit else by_name
