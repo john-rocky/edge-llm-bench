@@ -8226,6 +8226,20 @@ def for_now_cases(tmp, dj):
        f"others; one that begins at that minute has the standing week, word for word ({list(dj.tagged_lists(dev))})")
     ok(dj.resting_words(dev) == "native-b1 rests until 01-11 12:00: its rows are in new; stress rests until 01-11 12:00: not now"
        and dj.resting_words(s26) == "", f"the lists that rest are named with the reason ({dj.resting_words(dev)})")
+    # a list that has no row for the phone but the anchor is out of its week, its half too, and named; the other phones keep it
+    bare = {t: os.path.join(tmp, f"no-row-android-{t}.cells") for t in "hz"}
+    for path in bare.values():
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("android llama.cpp m/x-GGUF short-chat anchor=1 runs=3 file=x.gguf\n"
+                     "android llama.cpp m/y-GGUF short-chat file=y.gguf exclude-on=s26:too-large\n")
+    lists = dict(plain, devices={k: dict(d, split=[*d.get("split", []), {"cells": bare["h"]}], extra_cells=[*d["extra_cells"], {"cells": bare["z"]}])
+                                 if k in ("s26", "pixel8a") else d for k, d in plain["devices"].items()})
+    left = {k: dj.schedule_at(lists, D(2099, 1, 8))["devices"][k] for k in ("s26", "pixel8a")}
+    ok([{"h", "z"} <= set(dj.tagged_lists(left[k])) for k in ("s26", "pixel8a")] == [False, True]
+       and not {"h", "z"} & set(dj.tagged_lists(left["s26"])) and dj.tagged_lists(left["s26"]) == dj.tagged_lists(plain["devices"]["s26"])
+       and dj.resting_words(left["s26"]) == "h left out: it has no row for this phone; z left out: it has no row for this phone"
+       and dj.resting_words(left["pixel8a"]) == "",
+       f"a list without a row for a phone is out of its week and the ledger says so ({dj.resting_words(left['s26'])})")
     # an entry that waits for a build is not in the week while no row of its file names that build, and the list it stands for is
     gpu = dict(new, tag="gpu", cells="matrices/dashboard-llama-thinkoff-android.cells", instead_of=["native-b1"])
     copy = os.path.join(tmp, "waits.cells")
@@ -8238,7 +8252,7 @@ def for_now_cases(tmp, dj):
         dj.check_for_now(waits)
         there = dj.schedule_at(waits, D(2099, 1, 8))["devices"]["s26"]
         seen[name] = ["gpu" in dj.tagged_lists(there), "native-b1" in dj.tagged_lists(there), dj.resting_words(there)]
-    ok(seen == {"before": [False, True, ""], "after": [True, False, "native-b1 rests until 01-11 12:00: its rows are in gpu"]},
+    ok(seen == {"before": [False, True, "gpu waits: no row of it names b9"], "after": [True, False, "native-b1 rests until 01-11 12:00: its rows are in gpu"]},
        f"waits_for: the list is in the week from the moment a row of its file names the build, until then the one it stands for runs ({seen})")
     sessions = [(D(2099, 1, 6, 5).astimezone(), "c1")]
     left = dj.plan_left(during, dev, sessions, {"c1": s26["split"][0]["cells"]}, D(2099, 1, 5).astimezone())

@@ -2035,7 +2035,8 @@ it has run this week already. It stands behind the lists of these nights: before
 
 A list whose files are all above the largest one a phone loads (`exclude-on=`) is not in that phone's week since 2026-12-24: it
 would measure the anchor row alone. On the Pixel 8a these are `b1`, `b2`, `native-e2b` and `tracked5`, on the Pixel 11 Pro `b2` and
-`native-b2`, on the S26 `npu1k-gemmae4b`. `_left_out_doc` in `schedule.json` names them.
+`native-b2`, on the S26 `npu1k-gemmae4b`. `_left_out_doc` in `schedule.json` names them. A list that is in
+a phone's week with every row kept from it is left out by the job itself (`has_row`), and its ledger line says so.
 
 Not every list of the week fits into these nights: the S26 leaves `t`, `b1`, `b2`, `npu`, the tracked table and ExecuTorch to
 the hours by day or to the next week. A run that the last night of a week does not start is said as "not this week" in its ledger line, any other as "left for a later firing this week" (`later_words`).

@@ -1924,7 +1924,36 @@ def check_for_now(schedule):
         need(fine, f"devices.{key}.again: {{tag of a standing list that does not rest: \"YYYY-MM-DDTHH:MM\"}}, local time (got {again!r})")
 
 
+def has_row(cells, key):
+    """Whether something of a cells file is left to run on the phone `key`: False when it has rows beside the anchor's and each of
+    them is kept from the phone (exclude-on=, exclude=). A file with the anchor alone, or one that is not there, counts as one
+    that has: the first is written so, and the preflight names the second."""
+    path = os.path.join(ROOT, cells)
+    rows = [c for c in load_cells(path) if c["platform"] == "android" and not c["anchor"]] if os.path.isfile(path) else []
+    return not rows or any(not c["exclude"] and key not in c["exclude_on"] for c in rows)
+
+
+def lists_with_rows(schedule):
+    """The schedule without the lists of its Android phones that have no row for the phone (has_row): such a run would measure the
+    anchor row alone, or end the firing with an error, and its week would never be done. `no_row` of the phone names them. The
+    schedule itself when there is none."""
+    changed = {}
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") != "android":
+            continue
+        kept = {k: [e for e in dev[k] if not e.get("cells") or has_row(e["cells"], key)] for k in ("split", "extra_cells") if dev.get(k)}
+        if any(len(kept[k]) < len(dev[k]) for k in kept):
+            gone = [tag for tag, e in tagged_lists(dev).items() if not has_row(e["cells"], key)]
+            changed[key] = dict(dev, **kept, no_row=[*dev.get("no_row", ()), *gone])
+    return dict(schedule, devices={**schedule["devices"], **changed}) if changed else schedule
+
+
 def schedule_at(schedule, begins):
+    """standing_or_changed for a firing that begins at `begins`, less the lists that have no row for their phone."""
+    return lists_with_rows(standing_or_changed(schedule, begins))
+
+
+def standing_or_changed(schedule, begins):
     """The schedule for a firing that begins at `begins` (naive local): with the change of `for_now` while it holds, else
     the standing one; without the block itself, so a second call changes nothing. The time the firing begins counts, not the
     time of a step in it: a night under way is never cut. The evening step asks with the time of the night it sends for.
@@ -1951,6 +1980,9 @@ def schedule_at(schedule, begins):
             if tag not in keep and tag not in resting:
                 first.setdefault(tag, standing[tag])
         dev["named_order"] = True
+        waiting = {e["tag"]: e["waits_for"] for e in change.get("first") or [] if for_now_waits(e)}
+        if waiting:
+            dev["waiting"] = waiting
         # every_week: plan_left takes these before the others, in this order. A half among the extra files keeps the time
         # limit a half has when it runs alone (half_limit); without it it had an extra file's one hour (list_limit)
         front = [dict({"timeout_hours": half_limit(dev, []) / 3600} if tag in halves else {}, **dict(e, tag=tag, every_week=True))
@@ -1994,8 +2026,11 @@ def runs_again(dev, sessions, session_cells, monday):
 
 
 def resting_words(dev):
-    """The phone's resting lists in words for the ledger line, or ""."""
-    return "; ".join(f"{tag} rests until {until}: {why}" for tag, (until, why) in (dev.get("resting") or {}).items())
+    """The lists of the phone that are not in its week now, in words for the ledger line, or "": those that rest, those that
+    wait for a build (waits_for), those without a row for it."""
+    return "; ".join([f"{tag} rests until {until}: {why}" for tag, (until, why) in (dev.get("resting") or {}).items()]
+                     + [f"{tag} waits: no row of it names {build}" for tag, build in (dev.get("waiting") or {}).items()]
+                     + [f"{tag} left out: it has no row for this phone" for tag in dev.get("no_row") or ()])
 
 
 def later_words(schedule, key, now=None):
