@@ -23,6 +23,7 @@
   ./bench release-watch
   ./bench pin-watch [--index PATH_OR_URL] [--json]
   ./bench version-trigger scan|run|checks|approve|apply ...
+  ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench dashboard-job <device-key|auto>   # one slot of the recurring job (docs/dashboard-recurring-job-v1.md)
   ./bench dashboard-job auto --only <phone> # a phone's own firing (the design's section 12)
@@ -274,6 +275,10 @@ def main():
     if forwarded[:1] == ["autopilot"] and "--switches" in forwarded:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "switches.py"),
                                 *(a for a in forwarded[1:] if a != "--switches")])
+
+    sub.add_parser("night-report", help="the morning check: the night, the week, and whether a person is needed")
+    if forwarded[:1] == ["night-report"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "night_report.py"), *forwarded[1:]])
 
     d = sub.add_parser("doctor", help="preflight: what is missing, with the fix command")
     d.add_argument("--platform", action="append", choices=list(RUNNERS) + ["ddp"])

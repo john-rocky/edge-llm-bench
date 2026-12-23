@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd LaunchAgent for the morning check (docs/morning-check-v1.md): every day at 08:30, after the phones are
+  given back (release_by 08:00). NOT installed by anything in this repo: enabling it is an owner decision.
+
+  From the checkout the nightly job runs in:
+    P=~/Library/LaunchAgents/com.edge-llm-bench.morning-check.plist
+    sed -e "s|__REPO__|$PWD|g" -e "s|__HOME__|$HOME|g" ops/dashboard-v1/com.edge-llm-bench.morning-check.plist.template > $P
+    launchctl bootstrap gui/$(id -u) $P
+  check:   launchctl print gui/$(id -u)/com.edge-llm-bench.morning-check | head
+  disable: launchctl bootout gui/$(id -u)/com.edge-llm-bench.morning-check
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.edge-llm-bench.morning-check</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/zsh</string>
+		<string>-lc</string>
+		<string>export PATH="__HOME__/Library/Android/sdk/platform-tools:/opt/homebrew/bin:/usr/local/bin:$PATH"; cd "__REPO__" &amp;&amp; ./bench night-report</string>
+	</array>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key><integer>8</integer>
+		<key>Minute</key><integer>30</integer>
+	</dict>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>__REPO__/logs/dashboard-job/morning-check.out</string>
+	<key>StandardErrorPath</key>
+	<string>__REPO__/logs/dashboard-job/morning-check.err</string>
+	<key>RunAtLoad</key>
+	<false/>
+</dict>
+</plist>
