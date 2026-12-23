@@ -19,7 +19,7 @@ import os
 import re
 
 import changed
-from names import RUNTIMES, file_label, file_name, model_name, own_build, runtime_of, same_version, version_key, version_name
+from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read_json, row_of
 import prompt_clock
 import run_flags
@@ -688,8 +688,8 @@ def missing(folder, lines, last):
     device cannot run it at all, or its list leaves the row out and says why (exclude=), the same every week; where such a row names no file
     and no processor, it speaks of the runtime alone and so of every task (listed). A row that failed stands before such a note. cut: the
     cost limit left it out. second: it belongs to a model's second job, with each runtime's own file. label: "4-bit",
-    or "(name of the file)", where the model has a number from another file in this run."""
-    seen, asked, counted, files = {}, {}, collections.defaultdict(list), collections.defaultdict(dict)
+    or "(name of the file)", where the model has a number from another file in this run, or another file of the same job gave none, either."""
+    seen, asked, counted, files, fell = {}, {}, collections.defaultdict(list), collections.defaultdict(dict), collections.defaultdict(dict)
     gone = {sitting: _vanished(folder, sitting) for sitting in sorted(last)}
     for line in lines:
         for p in line["every"]:
@@ -697,21 +697,26 @@ def missing(folder, lines, last):
                 counted[line["device"], line["arm"], p["model_id"], line["task"]].append(p)
                 files[line["device"], line["family"], line["processor"], model_name(p["model_id"], p["file"])][p["file"]] = p["bits"]["class"]
 
-    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False):
+    def place(sitting, arm, model_id, task, line):
+        """-> (platform, device, the arms) of a row; line: the file beside the records that names it, "" where the run's own list does."""
         session = folder.sessions.get(sitting, {})
         platform = platform_of(session)
         if not platform:
             platform = next((r["platform"] for r in folder.rows if r["campaign"] == sitting), "")
         ident = session.get("device_identifier") or next(
             (r["device"] for r in folder.rows if r["campaign"] == sitting), session.get("device") or "")
+        return platform, ident, _arms(folder, sitting, platform, arm, model_id, task, line == "FAILURES.txt", gone[sitting]) if line else [arm]
+
+    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False):
+        platform, ident, arms = place(sitting, arm, model_id, task, line)
         failed = line == "FAILURES.txt"
-        for one in _arms(folder, sitting, platform, arm, model_id, task, failed, gone[sitting]) if line else [arm]:
+        for one in arms:
             numbers = [p for p in counted.get((ident, one, model_id, task), ())
                        if not file or os.path.basename(p["file"]) == os.path.basename(file)]
             without = _without_number(folder, sitting, one or arm, model_id, task, beside, failed, numbers)
             family, processor, variant = runtime_of(platform, one or arm)
             model = model_name(model_id, file)
-            label = file_label(model_id, file, files.get((ident, family, processor, model), {})) if one else ""
+            label = file_label(model_id, file, {**fell.get((ident, family, processor, model, second), {}), **files.get((ident, family, processor, model), {})}) if one else ""
             for version, release in without:
                 named = numbers or own_build(version)
                 key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model, task,
@@ -722,6 +727,7 @@ def missing(folder, lines, last):
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
 
+    lost = []
     for sitting in sorted(last):
         for entry in folder.sessions.get(sitting, {}).get("rows_without_number") or []:
             text = str(entry.get("row") or "") if isinstance(entry, dict) else ""
@@ -729,20 +735,27 @@ def missing(folder, lines, last):
                 text = f"{platform_of(folder.sessions[sitting])} {text}"
             if row := row_of(text):
                 arm, model_id, task = row
-                add(sitting, arm, model_id, file_of(text), task, reason_text(str(entry.get("reason") or "no reason given")), beside_of(text) or PINNED,
-                    listed=" exclude=" in text and " backend=" not in text and " file=" not in text, second=bool(re.search(r" turns=\S+-own(\s|$)", text)),
-                    never=" exclude=" in text)      # the list itself leaves it out: the same every week
+                lost.append((sitting, arm, model_id, file_of(text), task, reason_text(str(entry.get("reason") or "no reason given")), beside_of(text) or PINNED, "",
+                             " exclude=" in text and " backend=" not in text and " file=" not in text, bool(re.search(r" turns=\S+-own(\s|$)", text)),
+                             " exclude=" in text))      # the list itself leaves it out: the same every week
     for f in folder.failed:
         if f["sitting"] in last:
-            add(f["sitting"], f["arm"], f["model_id"], f["file"], f["task"], f["why"], f["beside"], line="FAILURES.txt")
+            lost.append((f["sitting"], f["arm"], f["model_id"], f["file"], f["task"], f["why"], f["beside"], "FAILURES.txt"))
     for s in folder.skipped:
         if s["sitting"] in last and s["reason"] not in QUIET_REASONS:
-            add(s["sitting"], s["arm"], s["model_id"], s["file"], s["task"], reason_text(s["reason"] or "no reason given"), s["beside"], line="SKIPPED.txt")
+            lost.append((s["sitting"], s["arm"], s["model_id"], s["file"], s["task"], reason_text(s["reason"] or "no reason given"), s["beside"], "SKIPPED.txt"))
     quiet = {(s["sitting"], s["arm"], s["model_id"], s["task"]) for s in folder.skipped if s["reason"] in QUIET_REASONS}
     for sitting in sorted(last):
         for arm, model_id, file, task, beside, why in gone[sitting]:
             if (sitting, arm, model_id, task) not in quiet:
-                add(sitting, arm, model_id, file, task, why, beside)
+                lost.append((sitting, arm, model_id, file, task, why, beside))
+    for sitting, arm, model_id, file, task, _, _, *more in lost:      # two files that both fell are two rows; a second job has words of its own
+        platform, ident, arms = place(sitting, arm, model_id, task, *more[:1] or [""])
+        name, bits = listed_file(model_id, file)
+        for family, processor, _ in [runtime_of(platform, one) for one in arms if one and name]:
+            fell[ident, family, processor, model_name(model_id, file), bool(more[2:] and more[2])][name] = bits
+    for row in lost:
+        add(*row)
     for key, versions in asked.items():
         if len(versions) == 1:
             seen[key]["version"] = versions.pop()

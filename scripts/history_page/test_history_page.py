@@ -2210,6 +2210,22 @@ class HistoryPage(unittest.TestCase):
 
     ours, theirs = ("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)
 
+    def test_two_files_of_one_model_that_both_gave_no_number_are_two_rows(self):
+        head, lost, over = "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu", "the phone was lost", "over the limit of 30 dollars"
+        where, both = "on the Galaxy S26 (cloud)", ("Qwen 3.5 0.8B 8-bit", "Qwen 3.5 0.8B 4-bit")
+        for n, (end, whys, *said) in enumerate((
+                ("", (lost, lost), f"No number for 2 rows: LiteRT-LM with {both[0]} {where}, CPU: {lost}, and 1 more."),
+                ("", (lost, over), f"No number for 1 row: LiteRT-LM with {both[0]} {where}, CPU: {lost}.", f"{over}: {both[1]} {where}."),
+                ("", (over, over), f"Not measured in the last run, {over}: {both[0]} {where}, {both[1]} {where}."),
+                (" turns=qwen-own", (lost, lost), f"No number for 2 rows: LiteRT-LM with {both[0]} {where}, CPU: {lost}, and 1 more."),
+                (" turns=qwen-own", (over, over), f"Not measured in the last run, {over}: Qwen 3.5 0.8B with each runtime's own file {where}.")), 1):
+            self.results.session(f"2026-12-{n:02d}", [("llama.cpp", "b13500", 20, 200)], run=f"{n:04d}", rows_without_number=[
+                {"row": f"{head} file=Qwen3.5-0.8B_{file}.litertlm{end}", "reason": why} for file, why in zip(("dynamic_wi8_afp32", "mixed48_h1024"), whys)])
+            text, changes = self.digest()
+            for words in said:
+                self.assertIn(words, text)
+            self.assertEqual([(m["model"], m["reason"]) for m in changes["without_number"]], list(zip(both, whys)))
+
     def test_what_the_limit_left_out_is_named(self):
         """A model without any number, the new version of one that has a number, and a second job: each once by name, not row by row."""
         head = "android litert-lm litert-community/{} native-benchmark-1024x256 backend=gpu file={} turns={}"
