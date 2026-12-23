@@ -39,6 +39,26 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def public(x):
+    """A record can become public: the home folder of the person who searches is written as ~, in a text or in every text of
+    a record (before it becomes JSON, where a line break before a path would hide the path's beginning)."""
+    if isinstance(x, dict):
+        return {k: public(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [public(v) for v in x]
+    if not isinstance(x, str):
+        return x
+    home = os.path.expanduser("~")
+    for h in sorted({home.rstrip("/"), os.path.realpath(home).rstrip("/")} - {""}, key=len, reverse=True):
+        x = re.sub(r"(?<![\w.~-])" + re.escape(h) + r"(?![\w-]|\.\w)", "~", x)
+    return x
+
+
+def nobody(text):
+    """What another machine said, without the names of the home folders there. Before any cut: half a path hides the name."""
+    return re.sub(r"(?:/var)?/(?:home|Users)/[^/\s'\":;,)]+", "~", text)
+
+
 def version_key(version):
     return tuple(int(x) for x in version[1:].split("."))
 
@@ -302,6 +322,16 @@ class LinuxBuilder:
         argv = ["ssh", "-o", "ConnectTimeout=20", self.host, command] if self.host else ["bash", "-c", command]
         return self.runner(argv, capture_output=True, text=True, stdin=kw.pop("stdin", subprocess.DEVNULL), **kw)
 
+    def error(self, what, said):
+        """An error of ssh or scp goes into the record: no person, no machine name, no address in it."""
+        said = nobody(said)
+        # an alias of ~/.ssh/config: ssh then names the user and the machine that stand behind it
+        said = re.sub(r"[\w.+-]+@[\w.:\[\]-]*[\w\]]", "<build host>", said)
+        said = re.sub(r"\b(to host|resolve hostname|closed by|reset by) (?!remote\b|peer\b)[\w.:\[\]-]*[\w\]]", r"\1 <build host>", said)
+        for name in sorted({self.host, self.host.rpartition("@")[2]}, key=len, reverse=True) if self.host else ():
+            said = re.sub(r"(?<![\w.-])" + re.escape(name) + r"(?![\w-]|\.\w)", "<build host>", said)
+        return BuildError(f"{what}: " + re.sub(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)", "<address>", said).strip()[-300:])
+
     def start(self, s):
         label = label_of(s)
         q = shlex.quote
@@ -311,7 +341,7 @@ class LinuxBuilder:
                               [f"mkdir -p {q(self.work)}/run && cat > {script}.new && mv {script}.new {script}"], stdin=fh,
                               capture_output=True, text=True)
         if put.returncode:
-            raise BuildError(f"build host: {put.stderr.strip()[-300:]}")
+            raise self.error("build host", put.stderr)
         argv = build_command(s, self.work, self.ndk, self.jobs)
         argv[1] = f"{self.work}/run/build_litert_lm_step.sh"
         run = f"{self.work}/run/{label}"
@@ -320,7 +350,7 @@ class LinuxBuilder:
                        f"{q('[ -e ' + q(run) + '.exit ] || { ' + shlex.join(argv) + '; echo $? > ' + q(run) + '.exit; }')} "
                        f"> {q(run)}.out 2>&1 < /dev/null &)")
         if r.returncode:
-            raise BuildError(f"build host: {r.stderr.strip()[-300:]}")
+            raise self.error("build host", r.stderr)
 
     def state(self, s):
         """None while it runs, else (exit code, the end of its output)."""
@@ -346,7 +376,7 @@ class LinuxBuilder:
             r = self.runner((["scp", "-q", "-r", f"{self.host}:{src}", part] if self.host else ["cp", "-r", src, part]),
                             capture_output=True, text=True)
             if r.returncode:
-                raise BuildError(f"copying {label}: {r.stderr.strip()[-300:]}")
+                raise self.error(f"copying {label}", r.stderr)
             checked_files(part)
             os.rename(part, dest)
         try:

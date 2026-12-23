@@ -478,7 +478,7 @@ class Host:
             if time.time() - t0 > self.limit:
                 raise Halt("timeout", f"{builds.label_of(s)}: no end after {self.limit // 60} minutes; it runs on, start the walk again later")
             time.sleep(self.poll)
-        code, tail = state
+        code, tail = state[0], builds.nobody(state[1])      # it goes into the record
         if code == 2:       # the folder or the call, not the commit
             self.linux.forget(s)
             raise Halt("usage", f"{builds.label_of(s)}: " + next((x for x in tail.splitlines() if x.startswith("ERROR")), tail.strip()[-300:]))

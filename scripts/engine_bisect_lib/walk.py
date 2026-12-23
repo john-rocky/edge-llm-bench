@@ -117,9 +117,11 @@ class Walk:
         if self.dir and os.path.isfile(self.path()):
             with open(self.path(), encoding="utf-8") as fh:
                 old = json.load(fh)
-            if old.get("key") != self.key():
+            if builds.public(old.get("key")) != builds.public(self.key()):
                 raise Halt("usage", f"{self.path()} holds another walk ({json.dumps(old.get('key'))}): give a new --campaign")
             self.state = dict(old, case=self.case)      # whether the change is decided can differ from the first start
+            for b in self.state["builds"].values():
+                b["folder"] = b.get("folder") and os.path.expanduser(b["folder"])       # save() wrote it with ~
         # what follows from the steps is worked out again from them, never carried over
         self.state.update(ruledOut=[], open=[], notes=[], parts=[], oneWay=False, result={"status": "running"})
 
@@ -128,8 +130,7 @@ class Walk:
             self.state["updated"] = now()
             os.makedirs(self.dir, exist_ok=True)
             with open(self.path() + ".part", "w", encoding="utf-8") as fh:
-                json.dump(self.state, fh, indent=1, ensure_ascii=False)
-                fh.write("\n")
+                fh.write(json.dumps(builds.public(self.state), indent=1, ensure_ascii=False) + "\n")
             os.replace(self.path() + ".part", self.path())
 
     def rule_out(self, what, why):

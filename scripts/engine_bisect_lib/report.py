@@ -148,11 +148,11 @@ def draft_md(state):
 
 def write(state, folder):
     with open(os.path.join(folder, "BISECT.md"), "w", encoding="utf-8") as fh:
-        fh.write(bisect_md(state))
+        fh.write(builds.public(bisect_md(state)))
     draft = os.path.join(folder, "DRAFT.md")
     if state["result"]["status"] in ("commit", "merge"):
         with open(draft, "w", encoding="utf-8") as fh:
-            fh.write(draft_md(state))
+            fh.write(builds.public(draft_md(state)))
     elif os.path.isfile(draft):
         os.remove(draft)
 

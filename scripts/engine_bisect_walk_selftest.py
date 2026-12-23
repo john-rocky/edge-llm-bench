@@ -380,6 +380,97 @@ def test_early_ends(world, root):
           res["status"] in ("undecided", "stopped", "narrowed", "not-reproduced"), res["words"])
 
 
+def test_home(world, root):
+    """The record can become public: it names nobody's home folder, and a search still goes on from it."""
+    home, slow = os.path.join(root, "somebody"), {world.x[30]: 0.25}
+    folder, broken = os.path.join(home, "raw", "a"), os.path.join(home, "raw", "b")
+
+    class Kept(Maker):
+        def make(self, s):
+            return dict(super().make(s), folder=os.path.join(home, "builds", builds.label_of(s)))
+
+    class Lost(Maker):
+        def make(self, s):
+            raise builds.BuildError(f"{home}/bin/v1: another build")
+
+    def texts(where):
+        out = {}
+        for name in ("bisect.json", "BISECT.md", "DRAFT.md"):
+            if os.path.isfile(os.path.join(where, name)):
+                with open(os.path.join(where, name), encoding="utf-8") as fh:
+                    out[name] = fh.read()
+        return out
+    with patch.dict(os.environ, {"HOME": home}):
+        res, w, made = go(world, root, Phone(world, slow), folder, Kept(world))
+        report.write(w.state, folder)
+        got = texts(folder)
+        check("the record of a search names no home folder", res["status"] == "commit" and len(got) == 3 and not any(home in t for t in got.values())
+              and '"folder": "~/builds/own-' in got["bisect.json"], f"{res['status']} {[n for n, t in got.items() if home in t]}")
+        for older in (False, True):
+            if older:       # a record with the path written out
+                with open(os.path.join(folder, "bisect.json"), "w", encoding="utf-8") as fh:
+                    fh.write(got["bisect.json"].replace("~/", home + "/"))
+            phone = Phone(world, slow)
+            res2, w2, again = go(world, root, phone, folder, Kept(world))
+            check(f"... {'a record with the path written out' if older else 'read again'}: nothing is measured or built twice, the builds are found where they lie",
+                  phone.count == 0 and not again.made and res2["words"] == res["words"]
+                  and {k: b["folder"] for k, b in w2.state["builds"].items()} == {k: b["folder"] for k, b in w.state["builds"].items()}, f"{phone.count} {again.made}")
+        res, w, _ = go(world, root, Phone(world, slow), broken, Lost(world))
+        report.write(w.state, broken)
+        got = texts(broken)
+        check("... nor does the line of a search that stopped", res["status"] == "stopped" and not any(home in t for t in got.values())
+              and all("~/bin/v1: another build" in t for t in got.values()), f"{res} {[n for n, t in got.items() if home in t]}")
+
+    class Linux:
+        start = forget = staticmethod(lambda s: None)
+
+        def __init__(self, code, tail):
+            self.state = lambda s: (code, tail)
+    tail = routes.Host(Linux(1, "ERROR: see /home/other/work/a.log and /Users/other/b.log"), root, poll=0).make(builds.spec("a" * 40))["tail"]
+    check("... nor the end of a failed build on another machine", "other" not in tail and "~/work/a.log" in tail and "~/b.log" in tail, tail)
+    ends = [routes.Host(Linux(1, "/home/other/a " + "y" * n), root, poll=0).make(builds.spec("a" * 40))["tail"] for n in range(1470, 1510)]
+    check("... wherever that end is cut", all(set(t) <= set("~/a y") for t in ends), str([t[:16] for t in ends if not set(t) <= set("~/a y")]))
+    refused = os.path.join(root, "refused")
+    res, w, _ = go(world, root, Phone(world, slow), refused, routes.Host(Linux(2, "== x\nERROR: /home/other/work/src is a clone of its own, not made here"), root, poll=0))
+    report.write(w.state, refused)
+    got = texts(refused)
+    check("... nor the line of a build that was refused for its folder", res["status"] == "stopped" and len(got) == 2
+          and all("~/work/src is a clone of its own" in t and "other" not in t for t in got.values()), f"{res}")
+
+    def fails(at):
+        """The build machine with ssh or scp failing at the call number at."""
+        left = [at]
+
+        def runner(argv, **kw):
+            left[0] -= 1
+            return subprocess.CompletedProcess(argv, 255 if left[0] == 0 else 0, "", "ssh: connect to host 10.1.2.3 port 22: refused\nother@box: /home/other/x: denied")
+        return builds.LinuxBuilder("other@box", "/w", "/ndk", runner=runner)
+    said = []
+    for call in (lambda: fails(1).start(builds.spec("a" * 40)), lambda: fails(2).start(builds.spec("a" * 40)), lambda: fails(1).bring(builds.spec("a" * 40), os.path.join(root, "into"))):
+        try:
+            said.append(f"no error: {call()}")
+        except builds.BuildError as exc:
+            said.append(str(exc))
+    check("... nor an error of ssh or scp: no name, no machine, no address", all("denied" in t and "~/x" in t and not re.search(r"other|box|10\.1", t) for t in said), str(said))
+    alias = builds.LinuxBuilder("box5", "/w", "/ndk")
+    told = [str(alias.error("build host", x)) for x in (
+        "ann@192.168.7.9: Permission denied (publickey).", "ssh: connect to host build7.example.com port 22: Connection refused",
+        "ssh: Could not resolve hostname build7.example.com: Name or service not known", "Connection closed by 2001:db8::7 port 22", "Connection reset by 10.0.0.9 port 22")]
+    check("... also when the machine is an alias, and ssh names the user and the machine behind it", all("<" in t and not re.search(r"ann|build7|example|2001|\d+\.\d+\.", t) for t in told)
+          and "Permission denied (publickey)." in told[0] and "port 22: Connection refused" in told[1], str(told))
+    plain = ("kex_exchange_identification: read: Connection reset by peer", "Connection closed by remote host")
+    check("... and an error that names nobody stays as it is", [str(alias.error("copying x", x)) for x in plain] == [f"copying x: {x}" for x in plain])
+    real = os.path.join(root, "var", "home", "ann")
+    os.makedirs(real)
+    os.symlink(os.path.join(root, "var", "home"), os.path.join(root, "home"))
+    with patch.dict(os.environ, {"HOME": os.path.join(root, "home", "ann")}):
+        h = os.environ["HOME"]
+        pairs = ((f"{h}/x", "~/x"), (f"{real}/x", "~/x"), (f"/mnt{h}/x", f"/mnt{h}/x"), (f"{h}a/x", f"{h}a/x"), (f"{h}.old/x", f"{h}.old/x"), (f"in {h}. Then", "in ~. Then"),
+                 ({"a": [f"one\n{h}/x", 1, None]}, {"a": ["one\n~/x", 1, None]}))
+        bad = [(x, builds.public(x)) for x, want in pairs if builds.public(x) != want]
+    check("the home folder is found by both of its names, at the start of a line and before a full stop, and nothing else is taken for it", not bad, str(bad))
+
+
 def test_undecided(world, root):
     """Before scripts/changed.py has called a change: the tool's own number and what costs nothing, no build, no billed session."""
     slow, said = {world.x[30]: 0.25}, []
@@ -1338,7 +1429,7 @@ def main():
         tests = {"judge": lambda: (test_judge(), test_records(world, root)), "answers": lambda: test_answers(world, root), "early": lambda: test_early_ends(world, root),
                  "undecided": lambda: test_undecided(world, root),
                  "limits": lambda: test_limits(world, root), "unit": lambda: test_unit(root), "routes": lambda: test_routes(root),
-                 "host": lambda: (test_wrong_folder(world, root), test_build_folder(root), test_host(root)), "command": lambda: test_command(world, root), "noise": lambda: test_noise(world, root)}
+                 "host": lambda: (test_wrong_folder(world, root), test_build_folder(root), test_host(root)), "command": lambda: (test_home(world, root), test_command(world, root)), "noise": lambda: test_noise(world, root)}
         for name in sys.argv[1:] or tests:  # routes needs the folders unit makes
             tests[name]()
     finally:
