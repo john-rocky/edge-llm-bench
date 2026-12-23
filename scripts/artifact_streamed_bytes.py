@@ -158,10 +158,17 @@ def safetensors_tensors(paths):
     return out
 
 
-def lookup_tables(m, tfl):
+def bytes_place(tensor, ext):
+    """Where a tensor's constant bytes are: ("ext", group, offset) of a TFLiteWeights section, else its buffer's index. Each graph of a
+    model has external buffer ids of its own for the same bytes."""
+    eid = tensor.ExternalBuffer() if ext else 0
+    return ("ext",) + ext[eid][:2] if eid in ext else tensor.Buffer()
+
+
+def lookup_tables(m, tfl, ext):
     """-> the constants of a TFLite model that every operator reading them takes as the table of a lookup (the
     values of EMBEDDING_LOOKUP, the params of GATHER; a DEQUANTIZE on the way is looked through), as
-    {buffer index or external buffer id}. A tied table is also read by the output layer, so it is not one."""
+    {bytes_place}. A tied table is also read by the output layer, in the decode graph if not in every one, so it is not one."""
     op = tfl.BuiltinOperator
     table_of = {op.EMBEDDING_LOOKUP: 1, op.GATHER: 0}
     codes = []
@@ -185,8 +192,7 @@ def lookup_tables(m, tfl):
                     yield table_of.get(code) == place
 
         for k in range(sg.TensorsLength()):
-            tn = sg.Tensors(k)
-            key = tn.Buffer() or ("ext", tn.ExternalBuffer() if hasattr(tn, "ExternalBuffer") else 0)
+            key = bytes_place(sg.Tensors(k), ext)
             for as_table in uses(k):
                 (looked if as_table else other).add(key)
     return looked - other
@@ -229,7 +235,7 @@ def litertlm_sections(path):
                     eb = m.ExternalBuffers(k)
                     ext[eb.Id()] = (eb.Group(), eb.Offset(), eb.Length())
             seen, total, gathered = set(), 0, []
-            only_looked_up = lookup_tables(m, tfl)
+            only_looked_up = lookup_tables(m, tfl, ext)
             for g in range(m.SubgraphsLength()):
                 sg = m.Subgraphs(g)
                 for t in range(sg.TensorsLength()):
@@ -252,9 +258,8 @@ def litertlm_sections(path):
                         seen.add(b)
                         total += n
                         name = tn.Name().decode() if tn.Name() else ""
-                        key = tn.Buffer() or ("ext", tn.ExternalBuffer() if hasattr(tn, "ExternalBuffer") else 0)
                         if any(fnmatch.fnmatchcase(name, p) for p in GATHERED_LITERTLM_TENSORS) or (
-                                n >= LOOKUP_TABLE_MIN and key in only_looked_up):
+                                n >= LOOKUP_TABLE_MIN and b in only_looked_up):
                             gathered.append({"name": name[-80:], "bytes": n})
             out.append((i, dtype, size, sigs, total, gathered))
     return out

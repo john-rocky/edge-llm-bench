@@ -245,8 +245,8 @@
    "resolved_files": [
     "Qwen3.5-2B_int8.litertlm"
    ],
-   "streamed_bytes": 1380690904,
-   "streamed_basis": "litertlm: decode section 1,889,250,264 B minus the lookup table(s) 508,559,360 B; the other sections are not run by text decode",
+   "streamed_bytes": 1889250264,
+   "streamed_basis": "litertlm: decode section 1,889,250,264 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49"
@@ -264,8 +264,8 @@
    "resolved_files": [
     "Qwen3.5-4B_mixed_int4.litertlm"
    ],
-   "streamed_bytes": 2013350628,
-   "streamed_basis": "litertlm: decode section 2,649,049,828 B minus the lookup table(s) 635,699,200 B; the other sections are not run by text decode",
+   "streamed_bytes": 2649049828,
+   "streamed_basis": "litertlm: decode section 2,649,049,828 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd"
@@ -416,8 +416,8 @@
    "resolved_files": [
     "Qwen3.5-0.8B_int8.litertlm"
    ],
-   "streamed_bytes": 503618640,
-   "streamed_basis": "litertlm: decode section 757,898,320 B minus the lookup table(s) 254,279,680 B; the other sections are not run by text decode",
+   "streamed_bytes": 757898320,
+   "streamed_basis": "litertlm: decode section 757,898,320 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4"
@@ -2304,8 +2304,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8.litertlm"
    ],
-   "streamed_bytes": 1544071108,
-   "streamed_basis": "litertlm: decode section 1,791,506,372 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791506372,
+   "streamed_basis": "litertlm: decode section 1,791,506,372 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "3f85ee21ad6b1b86991a5510ec4669098cea54763a9c46b6aad4d8936d265963"
@@ -2324,8 +2324,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
    ],
-   "streamed_bytes": 1544070252,
-   "streamed_basis": "litertlm: decode section 1,791,505,516 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791505516,
+   "streamed_basis": "litertlm: decode section 1,791,505,516 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4"
@@ -2484,8 +2484,8 @@
    "resolved_files": [
     "LFM2.5-1.2B-Thinking_int4.litertlm"
    ],
-   "streamed_bytes": 583276028,
-   "streamed_basis": "litertlm: decode section 717,493,756 B minus the lookup table(s) 134,217,728 B; the other sections are not run by text decode",
+   "streamed_bytes": 717493756,
+   "streamed_basis": "litertlm: decode section 717,493,756 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b"
@@ -2524,8 +2524,8 @@
    "resolved_files": [
     "LFM2.5-2.6B_int4.litertlm"
    ],
-   "streamed_bytes": 1370634576,
-   "streamed_basis": "litertlm: decode section 1,632,778,576 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1632778576,
+   "streamed_basis": "litertlm: decode section 1,632,778,576 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a"
@@ -2584,8 +2584,8 @@
    "resolved_files": [
     "LFM2.5-230M_int8.litertlm"
    ],
-   "streamed_bytes": 162764084,
-   "streamed_basis": "litertlm: decode section 229,872,948 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 229872948,
+   "streamed_basis": "litertlm: decode section 229,872,948 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169"
@@ -2644,8 +2644,8 @@
    "resolved_files": [
     "LFM2.5-350M_int8.litertlm"
    ],
-   "streamed_bytes": 287585737,
-   "streamed_basis": "litertlm: decode section 354,694,601 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 354694601,
+   "streamed_basis": "litertlm: decode section 354,694,601 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648"
@@ -2684,8 +2684,8 @@
    "resolved_files": [
     "LFM3-1.7B_int8_ekv2048.litertlm"
    ],
-   "streamed_bytes": 1468519137,
-   "streamed_basis": "litertlm: decode section 1,730,663,137 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1730663137,
+   "streamed_basis": "litertlm: decode section 1,730,663,137 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c"
@@ -2704,8 +2704,8 @@
    "resolved_files": [
     "LFM3-1.7B_mixed_int4_ekv2048.litertlm"
    ],
-   "streamed_bytes": 1138217697,
-   "streamed_basis": "litertlm: decode section 1,400,361,697 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1400361697,
+   "streamed_basis": "litertlm: decode section 1,400,361,697 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3"
@@ -3484,8 +3484,8 @@
    "resolved_files": [
     "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm"
    ],
-   "streamed_bytes": 2025866656,
-   "streamed_basis": "litertlm: decode section 2,661,565,856 B minus the lookup table(s) 635,699,200 B; the other sections are not run by text decode",
+   "streamed_bytes": 2661565856,
+   "streamed_basis": "litertlm: decode section 2,661,565,856 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "9e4dba63891773e1ebcfb977004d709235535a5b5518936acc7eca92ec4728e0"
@@ -3524,8 +3524,8 @@
    "resolved_files": [
     "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm"
    ],
-   "streamed_bytes": 2026867428,
-   "streamed_basis": "litertlm: decode section 2,662,566,628 B minus the lookup table(s) 635,699,200 B; the other sections are not run by text decode",
+   "streamed_bytes": 2662566628,
+   "streamed_basis": "litertlm: decode section 2,662,566,628 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "02cdcef47ca2b74ac0fcd9804ecb784f42fba0e4d31f6e1239c10aa7874f5611"
@@ -3684,8 +3684,8 @@
    "resolved_files": [
     "Spark-X2.6-4B_int8-kv2048.litertlm"
    ],
-   "streamed_bytes": 3777106248,
-   "streamed_basis": "litertlm: decode section 4,112,650,568 B minus the lookup table(s) 335,544,320 B; the other sections are not run by text decode",
+   "streamed_bytes": 4112650568,
+   "streamed_basis": "litertlm: decode section 4,112,650,568 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a"
@@ -4004,8 +4004,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8.litertlm"
    ],
-   "streamed_bytes": 1544071108,
-   "streamed_basis": "litertlm: decode section 1,791,506,372 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791506372,
+   "streamed_basis": "litertlm: decode section 1,791,506,372 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "3f85ee21ad6b1b86991a5510ec4669098cea54763a9c46b6aad4d8936d265963"
@@ -4024,8 +4024,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
    ],
-   "streamed_bytes": 1544070252,
-   "streamed_basis": "litertlm: decode section 1,791,505,516 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791505516,
+   "streamed_basis": "litertlm: decode section 1,791,505,516 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4"
@@ -4064,8 +4064,8 @@
    "resolved_files": [
     "LFM2.5-1.2B-Thinking_int4.litertlm"
    ],
-   "streamed_bytes": 583276028,
-   "streamed_basis": "litertlm: decode section 717,493,756 B minus the lookup table(s) 134,217,728 B; the other sections are not run by text decode",
+   "streamed_bytes": 717493756,
+   "streamed_basis": "litertlm: decode section 717,493,756 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b"
@@ -4084,8 +4084,8 @@
    "resolved_files": [
     "LFM2.5-2.6B_int4.litertlm"
    ],
-   "streamed_bytes": 1370634576,
-   "streamed_basis": "litertlm: decode section 1,632,778,576 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1632778576,
+   "streamed_basis": "litertlm: decode section 1,632,778,576 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a"
@@ -4104,8 +4104,8 @@
    "resolved_files": [
     "LFM2.5-230M_int8.litertlm"
    ],
-   "streamed_bytes": 162764084,
-   "streamed_basis": "litertlm: decode section 229,872,948 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 229872948,
+   "streamed_basis": "litertlm: decode section 229,872,948 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169"
@@ -4124,8 +4124,8 @@
    "resolved_files": [
     "LFM2.5-230M_int8.litertlm"
    ],
-   "streamed_bytes": 162764084,
-   "streamed_basis": "litertlm: decode section 229,872,948 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 229872948,
+   "streamed_basis": "litertlm: decode section 229,872,948 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169"
@@ -4144,8 +4144,8 @@
    "resolved_files": [
     "LFM2.5-350M_int8.litertlm"
    ],
-   "streamed_bytes": 287585737,
-   "streamed_basis": "litertlm: decode section 354,694,601 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 354694601,
+   "streamed_basis": "litertlm: decode section 354,694,601 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648"
@@ -4164,8 +4164,8 @@
    "resolved_files": [
     "LFM2.5-350M_int8.litertlm"
    ],
-   "streamed_bytes": 287585737,
-   "streamed_basis": "litertlm: decode section 354,694,601 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 354694601,
+   "streamed_basis": "litertlm: decode section 354,694,601 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648"
@@ -4184,8 +4184,8 @@
    "resolved_files": [
     "LFM3-1.7B_int8_ekv2048.litertlm"
    ],
-   "streamed_bytes": 1468519137,
-   "streamed_basis": "litertlm: decode section 1,730,663,137 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1730663137,
+   "streamed_basis": "litertlm: decode section 1,730,663,137 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c"
@@ -4204,8 +4204,8 @@
    "resolved_files": [
     "LFM3-1.7B_mixed_int4_ekv2048.litertlm"
    ],
-   "streamed_bytes": 1138217697,
-   "streamed_basis": "litertlm: decode section 1,400,361,697 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1400361697,
+   "streamed_basis": "litertlm: decode section 1,400,361,697 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3"
@@ -4804,8 +4804,8 @@
    "resolved_files": [
     "Qwen3.5-2B_int8.litertlm"
    ],
-   "streamed_bytes": 1380690904,
-   "streamed_basis": "litertlm: decode section 1,889,250,264 B minus the lookup table(s) 508,559,360 B; the other sections are not run by text decode",
+   "streamed_bytes": 1889250264,
+   "streamed_basis": "litertlm: decode section 1,889,250,264 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49"
@@ -4824,8 +4824,8 @@
    "resolved_files": [
     "Qwen3.5-4B_mixed_int4.litertlm"
    ],
-   "streamed_bytes": 2013350628,
-   "streamed_basis": "litertlm: decode section 2,649,049,828 B minus the lookup table(s) 635,699,200 B; the other sections are not run by text decode",
+   "streamed_bytes": 2649049828,
+   "streamed_basis": "litertlm: decode section 2,649,049,828 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd"
@@ -4844,8 +4844,8 @@
    "resolved_files": [
     "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm"
    ],
-   "streamed_bytes": 2025866656,
-   "streamed_basis": "litertlm: decode section 2,661,565,856 B minus the lookup table(s) 635,699,200 B; the other sections are not run by text decode",
+   "streamed_bytes": 2661565856,
+   "streamed_basis": "litertlm: decode section 2,661,565,856 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "9e4dba63891773e1ebcfb977004d709235535a5b5518936acc7eca92ec4728e0"
@@ -4904,8 +4904,8 @@
    "resolved_files": [
     "Spark-X2.6-4B_int8-kv2048.litertlm"
    ],
-   "streamed_bytes": 3777106248,
-   "streamed_basis": "litertlm: decode section 4,112,650,568 B minus the lookup table(s) 335,544,320 B; the other sections are not run by text decode",
+   "streamed_bytes": 4112650568,
+   "streamed_basis": "litertlm: decode section 4,112,650,568 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a"
@@ -4984,8 +4984,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
    ],
-   "streamed_bytes": 1544070252,
-   "streamed_basis": "litertlm: decode section 1,791,505,516 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791505516,
+   "streamed_basis": "litertlm: decode section 1,791,505,516 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4"
@@ -5224,8 +5224,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8.litertlm"
    ],
-   "streamed_bytes": 1544071108,
-   "streamed_basis": "litertlm: decode section 1,791,506,372 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791506372,
+   "streamed_basis": "litertlm: decode section 1,791,506,372 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "3f85ee21ad6b1b86991a5510ec4669098cea54763a9c46b6aad4d8936d265963"
@@ -5244,8 +5244,8 @@
    "resolved_files": [
     "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
    ],
-   "streamed_bytes": 1544070252,
-   "streamed_basis": "litertlm: decode section 1,791,505,516 B minus the lookup table(s) 247,435,264 B; the other sections are not run by text decode",
+   "streamed_bytes": 1791505516,
+   "streamed_basis": "litertlm: decode section 1,791,505,516 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4"
@@ -5304,8 +5304,8 @@
    "resolved_files": [
     "LFM2.5-1.2B-Thinking_int4.litertlm"
    ],
-   "streamed_bytes": 583276028,
-   "streamed_basis": "litertlm: decode section 717,493,756 B minus the lookup table(s) 134,217,728 B; the other sections are not run by text decode",
+   "streamed_bytes": 717493756,
+   "streamed_basis": "litertlm: decode section 717,493,756 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b"
@@ -5324,8 +5324,8 @@
    "resolved_files": [
     "LFM2.5-2.6B_int4.litertlm"
    ],
-   "streamed_bytes": 1370634576,
-   "streamed_basis": "litertlm: decode section 1,632,778,576 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1632778576,
+   "streamed_basis": "litertlm: decode section 1,632,778,576 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a"
@@ -5344,8 +5344,8 @@
    "resolved_files": [
     "LFM2.5-230M_int8.litertlm"
    ],
-   "streamed_bytes": 162764084,
-   "streamed_basis": "litertlm: decode section 229,872,948 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 229872948,
+   "streamed_basis": "litertlm: decode section 229,872,948 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169"
@@ -5364,8 +5364,8 @@
    "resolved_files": [
     "LFM2.5-350M_int8.litertlm"
    ],
-   "streamed_bytes": 287585737,
-   "streamed_basis": "litertlm: decode section 354,694,601 B minus the lookup table(s) 67,108,864 B; the other sections are not run by text decode",
+   "streamed_bytes": 354694601,
+   "streamed_basis": "litertlm: decode section 354,694,601 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648"
@@ -5384,8 +5384,8 @@
    "resolved_files": [
     "LFM3-1.7B_int8_ekv2048.litertlm"
    ],
-   "streamed_bytes": 1468519137,
-   "streamed_basis": "litertlm: decode section 1,730,663,137 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1730663137,
+   "streamed_basis": "litertlm: decode section 1,730,663,137 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c"
@@ -5404,8 +5404,8 @@
    "resolved_files": [
     "LFM3-1.7B_mixed_int4_ekv2048.litertlm"
    ],
-   "streamed_bytes": 1138217697,
-   "streamed_basis": "litertlm: decode section 1,400,361,697 B minus the lookup table(s) 262,144,000 B; the other sections are not run by text decode",
+   "streamed_bytes": 1400361697,
+   "streamed_basis": "litertlm: decode section 1,400,361,697 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3"
@@ -5984,8 +5984,8 @@
    "resolved_files": [
     "Qwen3.5-2B_int8.litertlm"
    ],
-   "streamed_bytes": 1380690904,
-   "streamed_basis": "litertlm: decode section 1,889,250,264 B minus the lookup table(s) 508,559,360 B; the other sections are not run by text decode",
+   "streamed_bytes": 1889250264,
+   "streamed_basis": "litertlm: decode section 1,889,250,264 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49"
@@ -6004,8 +6004,8 @@
    "resolved_files": [
     "Qwen3.5-4B_mixed_int4.litertlm"
    ],
-   "streamed_bytes": 2013350628,
-   "streamed_basis": "litertlm: decode section 2,649,049,828 B minus the lookup table(s) 635,699,200 B; the other sections are not run by text decode",
+   "streamed_bytes": 2649049828,
+   "streamed_basis": "litertlm: decode section 2,649,049,828 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd"
@@ -6024,8 +6024,8 @@
    "resolved_files": [
     "Spark-X2.6-4B_int8-kv2048.litertlm"
    ],
-   "streamed_bytes": 3777106248,
-   "streamed_basis": "litertlm: decode section 4,112,650,568 B minus the lookup table(s) 335,544,320 B; the other sections are not run by text decode",
+   "streamed_bytes": 4112650568,
+   "streamed_basis": "litertlm: decode section 4,112,650,568 B; the other sections are not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
    "streamed_checked": "2026-12-24",
    "sha256": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a"
