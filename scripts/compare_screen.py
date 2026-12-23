@@ -445,7 +445,9 @@ def verdict(rows, arms, problems, flagged, repeats, runs, failed):
                          "check. Those runs are not counted.")
     if lines:
         return ["Not all checks passed.", *(f"  {line}" for line in lines)]
-    lines = ["All checks passed: every run finished, every answer passed the text check, and the runs of each file agree "
+    read = {row.runtime for row in compared if row.task.startswith("long-context-")}
+    answers = "every answer" if read >= {row.runtime for row in compared} else "every answer that was checked"
+    lines = [f"All checks passed: every run finished, {answers} passed the text check, and the runs of each file agree "
              f"within {SPREAD_FLAG:g} %.", "The speeds below can be compared with each other."]
     if repeats:
         lines[1] += (" One measurement had to be repeated; only the repeat counts." if repeats == 1 else

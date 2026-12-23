@@ -141,6 +141,16 @@ class ScreenTest(unittest.TestCase):
                 screen.read(line)
                 self.assertIn(f"\n        {words}", self.out.getvalue())
 
+    def test_the_closing_line_claims_only_what_was_checked(self):
+        """On Linux LiteRT-LM runs its own benchmark only, and nobody reads its answers."""
+        cells = CELLS.splitlines()[1:]
+        for rows, words in ((cells, "every answer that was checked passed the text check"),
+                            ([*cells, cells[1].replace("native-benchmark-1024x256", "long-context-1024-gen256")],
+                             "every answer passed the text check")):
+            rows = self.screen(cells="\n".join(rows)).rows
+            lines = compare_screen.verdict(rows, {}, {}, {}, 0, {row.key: row.runs for row in rows}, set())
+            self.assertIn(f"All checks passed: every run finished, {words}, ", lines[0])
+
     def test_short_and_missing_results(self):
         for speed, words in (((2, None, 300.0), "Writes 300 tokens per second. Only 2 of 4 runs finished."),
                              ((4, None, None), "No speed: none of its 4 runs gave one. The log has what the program said."),
