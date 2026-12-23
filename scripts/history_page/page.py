@@ -38,6 +38,8 @@ MARKED = None   # the runtime whose columns and lines stand out (--subject); Non
 REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
 MEMORY_PAGE = REPOSITORY + "/blob/main/methodology/memory.md#peak-memory"   # what each program's memory number counts
 WORDS_PAGE = REPOSITORY + "/blob/main/docs/what-the-numbers-mean.md"
+BUILD_WORDS = "more than three times as fast"       # what a reason says of llama.cpp's Snapdragon build (render_leaderboard._build_question)
+BUILD_PAGE = REPOSITORY + "/tree/main/results/trials/2026-12-23-llama.cpp-files-s26-cpu"        # the runs behind it
 LISTED = {}     # sitting -> the lines of the lists it ran (records.Folder.commands), for a point's file=
 
 
@@ -1281,6 +1283,11 @@ def change_lines(mark):
 
 # ---------------------------------------------------------------- how each number was made
 
+def linked(said):
+    """A reason as it stands on the page: what it says of another build links to the runs."""
+    return esc(said).replace(BUILD_WORDS, f'<a href="{BUILD_PAGE}">{BUILD_WORDS}</a>')
+
+
 def reasons_block(row):
     """Every reason why two numbers of this row have no order, for each speed once."""
     out = []
@@ -1292,7 +1299,7 @@ def reasons_block(row):
                 whys.setdefault(why, []).append(METRIC[metric][0].lower())
         said = "; for ".join(f"{listing(metrics)}: {why}" for why, metrics in whys.items())
         if said:
-            out.append(f"<p>{esc(row['against'])} and {esc(rt)} are not ranked for {esc(said)}.</p>")
+            out.append(f"<p>{esc(row['against'])} and {esc(rt)} are not ranked for {linked(said)}.</p>")
     return "".join(out)
 
 

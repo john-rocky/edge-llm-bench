@@ -377,7 +377,8 @@ class HistoryPage(unittest.TestCase):
         for outside in re.findall(r'(?:src|href)="(https?:[^"]*)"|url\(|@import|<link', text):
             self.assertIn(outside, ("https://github.com/john-rocky/edge-llm-bench",
                                     "https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory",
-                                    "https://github.com/john-rocky/edge-llm-bench/blob/main/docs/what-the-numbers-mean.md"))
+                                    "https://github.com/john-rocky/edge-llm-bench/blob/main/docs/what-the-numbers-mean.md",
+                                    page_module.BUILD_PAGE))
         self.assertTrue(text.startswith("<!DOCTYPE html>") and text.endswith("</html>\n"))
         return text
 
@@ -464,6 +465,13 @@ class HistoryPage(unittest.TestCase):
         import steps
         self.assertEqual([steps.route(d) for d in ("SM-S942Q", "SM-S942U1 (DDP m1q-36)", "Pixel 9 Pro (DDP caiman-35)", "SM-A000")],
                          ["adb:s26", "ddp:m1q-36", "ddp:caiman-35", None])
+
+    def test_what_a_reason_says_of_another_build_links_to_its_runs(self):
+        judge = page_module.S.judge
+        said = judge._build_question(judge.TRIED_ON, "long-context-1024-gen256", {"engine": judge.TRIED_BUILD}, "prefill_tps")
+        self.assertEqual(said.count(page_module.BUILD_WORDS), 1, said)
+        self.assertEqual(page_module.linked(said + " <b>"), said.replace(page_module.BUILD_WORDS, f'<a href="{page_module.BUILD_PAGE}">{page_module.BUILD_WORDS}</a>') + " &lt;b&gt;")
+        self.assertEqual(page_module.linked("not timed in the same state"), "not timed in the same state")
 
     def test_a_slowdown_of_8_percent_is_reported(self):
         self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1000.0)})
