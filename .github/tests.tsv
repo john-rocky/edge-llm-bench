@@ -89,6 +89,7 @@ own-computer-selftest	10	python scripts/history_page/test_history_page.py	bench 
 
 apple-driver-selftest	34	python ios/ddp/selftest.py	iPhones of the lab (fake gcloud and server)
 apple-driver-selftest	12	python scripts/test_iphone_native.py	native benchmark rows of the iPhone runner (stand-in devicectl)
+apple-driver-selftest	10	python scripts/test_iphone_store.py	what a run needs on the iPhone's storage, and what may go (stand-in device tools)
 apple-driver-selftest	1	python scripts/test_litertlm_cpu_mac.py	LiteRT-LM on the Mac's CPU (stand-in program)
 apple-driver-selftest	31	python scripts/test_litertlm_npu_mac.py	LiteRT-LM on the Mac's NPU (stand-in program)
 apple-driver-selftest	16	python scripts/test_mlxlm_mac.py	two versions of mlx-lm in one session (stand-in packages)

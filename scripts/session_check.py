@@ -1014,6 +1014,8 @@ class Check:
             deferred = [d for d in s.get("gate_deferred") or [] if isinstance(d, dict)]
             # rows of a list with a battery stop that the phone was too warm for, or had no time for any more
             out = [r for r in s.get("left_out") or [] if isinstance(r, dict)]
+            # a row whose model was not on the phone did not start (SESSION.json rows_out, §17): the rest of the part stands
+            out = [d for d in s.get("rows_out") or [] if isinstance(d, dict)]
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
                 if explained is not None and have + len(explained) >= exp:
                     self.note(f"{have} of {exp} configurations with a number; SESSION.json gives a reason for each other: "
@@ -1022,6 +1024,10 @@ class Check:
                     self.note(f"{have} of {exp} cells with records: {len(out)} left out"
                               + (f", {len(deferred)} gate re-runs deferred" if deferred else "") + ": "
                               + "; ".join(f"{short(r.get('cell'), 90)}: {short(r.get('reason'), 90)}" for r in out))
+                elif out and have + len(out) + len(deferred) >= exp:
+                    self.note(f"{have} of {exp} cells with records: {len(out)} did not start: "
+                              + "; ".join(f"{short(d.get('cell'), 90)}: {short(d.get('why'), 90)}" for d in out)
+                              + (f"; the gate deferred {len(deferred)} at release_by" if deferred else ""))
                 elif deferred and have + len(deferred) >= exp:
                     self.note(f"{have} of {exp} cells with records: the gate deferred {len(deferred)} re-run"
                               f"{'s' if len(deferred) > 1 else ''} at release_by (quarantined, left for a later "

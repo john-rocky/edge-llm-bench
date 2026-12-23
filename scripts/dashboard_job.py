@@ -174,7 +174,8 @@ import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
 import running_script  # noqa: E402
-from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
+import iphone_store  # noqa: E402
+from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 import switches  # noqa: E402
@@ -1151,9 +1152,60 @@ def preflight_iphone(dev, dry, cells_files=()):
         raise NotReady(f"{dev['app']} is not installed on the phone")
     if rc != 0:
         log("WARN could not list apps — install state unverified")
-    log("storage: not probeable headlessly; a full container fails a cell with "
-        "'No space left on device' (failed-runs-stay)")
     return {}
+
+
+def iphone_items(dev, cells_file):
+    """What the iPhone rows of a cells file need on the phone (iphone_store.items_of), with the extra catalog the run will
+    have; [] with a WARN when the file or a catalog cannot be read: the runner then says what is wrong with it."""
+    catalog = device_env(dev, plan_entry(dev, cells_file)).get("BENCH_EXTRA_CATALOG")
+    try:
+        return iphone_store.items_of(cells_file, os.path.join(ROOT, os.path.expanduser(catalog)) if catalog else None)
+    except (OSError, ValueError, KeyError) as e:
+        log(f"WARN storage: what {cells_file} needs on the phone is not known ({type(e).__name__}: {e})")
+        return []
+
+
+def iphone_storage(dev, env):
+    """The iphone_store.Store of a phone this process holds, or None (and why in the log)."""
+    try:
+        with light_step("iPhone file listing", env=env, logger=log):
+            files = iphone_store.read_files(dev)
+        with light_step("iPhone free space", env=env, logger=log):
+            store = iphone_store.Store(files, iphone_store.read_free(dev))
+    except iphone_store.Unread as e:
+        log(f"storage: not read: {e}")
+        return None
+    log(f"storage: {len(store.files)} files of the app, {sum(store.files.values()) / 1e9:.1f} GB; free on the phone "
+        + (f"{store.free / 1e9:.1f} GB" if store.free is not None else "unknown"))
+    return store
+
+
+def iphone_start(dev, plan, anchors, env):
+    """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
+    their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file). The runner
+    gets them as BENCH_ROWS_OUT. FloorShort when the models a run still has to download do not fit: the run is passed
+    over, not measured in halves; NotReady when the storage is full whatever runs. A phone that does not tell its files
+    keeps nothing out."""
+    items = {i.name: i for f in dict.fromkeys([anchors, *plan]) for i in iphone_items(dev, f)}
+    store = iphone_storage(dev, env) if items else None
+    if store is None:
+        return {}
+    if store.free is not None and store.free < iphone_store.START_MARGIN:
+        raise NotReady(f"the phone's storage is full: {store.free / 1e9:.1f} GB free: a person has to make room")
+    missing = iphone_store.lacks(store, items.values())
+    files, _ = iphone_store.to_come(store, [i for i in missing if i.repo])
+    if files:
+        log(f"storage: {files / 1e9:.1f} GB to download during the run: "
+            f"{', '.join(i.name for i in missing if i.repo)}")
+        if store.free is not None and store.free < files + iphone_store.START_MARGIN:
+            raise FloorShort(f"the phone's storage is short: {store.free / 1e9:.1f} GB free, {files / 1e9:.1f} GB of models "
+                             "still to download: a person has to make room")
+    out = {i.name: (f"the model bundle {i.bundle} is not on the phone" if i.bundle else
+                    f"{i.file or i.model} is not on the phone and not on the Hub") for i in missing if not i.repo}
+    if out:
+        env["BENCH_ROWS_OUT"] = "\n".join(f"{name} {why}" for name, why in out.items())
+    return out
 
 
 # The USB HDD the disk cleanup of 2026-10-28 moved hub-cache blobs to (2026-11-10). The Mac
@@ -4140,6 +4192,62 @@ def beside_cell_of(cells, platform, arm, model, task, source):
     return None
 
 
+def failed_cells(rel_path, cells_file, dev, out=()):
+    """[(cell, why)] of an iPhone run's cells without a record, in the app's own words (the cell's console file); a row
+    that did not start (`out`), and one whose re-run the gate deferred, is not among them."""
+    d = os.path.join(ROOT, rel_path)
+    rows = {(c["arm"], c["model_id"], c["task"]): c for c in load_cells(os.path.join(ROOT, cells_file))}
+    want, have = recorded_cells(rel_path, cells_file, dev["platform"], dev["identifier"])
+    later = {d["cell"] for d in gate_deferred(rel_path)}
+    failed = []
+    for arm, model, task, _ in sorted(want - have, key=lambda c: (rows[c[:3]]["line"], c[:3])):
+        runtime = rows[arm, model, task]["runtime"]
+        cell = f"{runtime} {model} {task}"
+        if f"{runtime} {model}" in out or cell in later:
+            continue
+        said = ""
+        for name in dict.fromkeys((runtime, arm)):
+            path = os.path.join(d, "console_" + re.sub(r"[/.]", "_", f"{name}_{model}_{task}") + ".txt")
+            if os.path.exists(path):
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    said = iphone_store.error_words(fh.read()) or "the app printed no error"
+        failed.append((cell, said or "not started"))
+    return failed
+
+
+def out_cells(rel_path, cells_file, dev, out):
+    """[(cell, why)] of the cells of a run that did not start because their model is not on the phone (`out`: iphone_start)."""
+    if not out:
+        return []
+    want, have = recorded_cells(rel_path, cells_file, dev["platform"], dev["identifier"])
+    cells = {(c["arm"], c["model_id"], c["task"]): c["runtime"] for c in load_cells(os.path.join(ROOT, cells_file))}
+    names = [(f"{cells[c[:3]]} {c[1]}", c[2]) for c in sorted(want - have, key=str)]
+    return [(f"{name} {task}", out[name]) for name, task in names if name in out]
+
+
+def failed_words(failed, most=3):
+    """`failed` (failed_cells) for a ledger line: each reason once, with the cells it stopped."""
+    by = {}
+    for cell, why in failed:
+        by.setdefault(why, []).append(cell)
+    return "; ".join(f"{why}: {', '.join(cells[:most])}" + (f" and {len(cells) - most} more" if len(cells) > most else "")
+                     for why, cells in by.items()).replace("\t", " ")
+
+
+# reasons that another try half an hour later meets again
+LASTING = (iphone_store.FULL, "is not on the phone")
+
+
+def lasting(reason):
+    return any(words in reason.partition("; ")[0] for words in LASTING)
+
+
+def recorded_cells(rel_path, cells_file, platform, ident, key=None):
+    """(the cells the device was to run, the cells with a record), two sets (cells_measured)."""
+    want, have = cells_measured(rel_path, cells_file, platform, ident, key)
+    return set(want), have
+
+
 def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=False):
     """({cell: it} the device was to run, {cell} with a record, or with a number when `numbers`): the file's rows of the
     platform minus its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac
@@ -4174,8 +4282,10 @@ def rows_missing(rel_path, cells_file, platform, ident, key=None, deferred=()):
     reason known beforehand: not the excluded ones, those the runner names in SKIPPED.txt, or those whose gate re-run it
     left for later (`deferred`: gate_deferred). They are due again, once (week_rerun). The anchor row is the admission's."""
     want, have = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
-    known = {tuple(ln.split()[1:4]) for sub in ("app-path-android", "")
-             for ln in read_lines(os.path.join(ROOT, rel_path, sub, "SKIPPED.txt")) if ln.startswith(("CELL_SKIP ", "SKIPPED "))}
+    skipped = [ln.split()[1:] for sub in ("app-path-android", "")
+               for ln in read_lines(os.path.join(ROOT, rel_path, sub, "SKIPPED.txt")) if ln.startswith(("CELL_SKIP ", "SKIPPED "))]
+    # the iPhone's runner names the platform before the row
+    known = {tuple(w[1:4] if w[:1] == [PLATFORM_TOKEN[platform]] else w[:3]) for w in skipped}
     with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
         text = [ln.split("#", 1)[0].strip() for ln in fh]
     rows = [text[c["line"] - 1] for k, c in want.items() if k not in have and not c["anchor"] and not any(
@@ -4730,6 +4840,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if fit is not None and first is not None and first.cells != info.get("first_part"):
             log(f"the first run is {first.tag} now that the phone is this sitting's")
             window_test(fit, first, dev, args, deadline)
+    rows_out = (iphone_start(dev, [p.cells for p in payload_plan(schedule, dev, args, info)], schedule["anchors"], env)
+                if platform == "iphone" and not dry else {})
+    for name, why in rows_out.items():
+        log(f"{name}: does not start: {why}")
     created = []
     planned = []    # a dry run: the campaign dirs the sitting would create
     unknown = []    # the run flags scripts/run_flags.py does not know, as admit() reads them
@@ -4792,6 +4906,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 return EXIT_TIMEOUT, "anchor phase timed out", anchor_rel, sitting_dirs()
             with light_step("admission scan", env=gate, logger=log):
                 admitted, reason, details = admit(schedule, dev, anchor_rel, platform, sitting=created)
+            failed = (failed_cells(anchor_rel, schedule["anchors"], dev, rows_out)
+                      if platform == "iphone" and not admitted else [])
             write_session(anchor_rel, {"campaign": anchor_rel, "phase": "anchor",
                                        "cells": schedule["anchors"], "device_key": key,
                                        "device_display": dev["display"],
@@ -4801,7 +4917,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                        "admitted": admitted,
                                        "verdict": "ADMITTED" if admitted else "ABORTED",
                                        "reason": reason, "anchor": details,
+                                       **({"cells_failed": failed} if failed else {}),
                                        "runner_exit": rc, **campaign_notes(anchor_rel)})
+            if failed:
+                reason += ": " + failed_words(failed)
             log(f"admission: {'ADMITTED' if admitted else 'ABORTED'} — {reason}")
             unknown += details.get("unknown_flags", [])
             if not admitted:
@@ -4838,6 +4957,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
         came_short = []     # the lists that left rows without a number (rows_missing)
+        no_number = []  # an iPhone run's cells without a record, each with the app's own reason
         lost_hold = ""
         as_if = dry and platform == "android" and first is None
 
@@ -5002,6 +5122,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     rung_rows = measured & payload
             else:
                 expected, have = cells_with_records(rel_path, cells_file, platform, dev["identifier"], key)
+            failed = failed_cells(rel_path, cells_file, dev, rows_out) if platform == "iphone" else []
+            no_number += failed
+            stayed_out = [{"cell": cell, "why": why} for cell, why in out_cells(rel_path, cells_file, dev, rows_out)]
             deferred = gate_deferred(rel_path) if platform in GATE_DEADLINE_PLATFORMS else []
             if deferred:
                 log(f"gate: {len(deferred)} re-run{'s' if len(deferred) > 1 else ''} deferred at release_by "
@@ -5044,6 +5167,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      "reason": own_reason, "anchor": own_details,
                                      "anchor_phase": anchor_rel, "runner_exit": rc,
                                      "cells_expected": expected, "cells_with_records": have,
+                                     **({"cells_failed": failed} if failed else {}),
+                                     **({"rows_out": stayed_out} if stayed_out else {}),
                                      **({"rung_rows": sorted(rung_rows)} if rung_rows is not None else {}),
                                      **({"device_lost": lost} if lost else {}),
                                      **({"gate_deferred": deferred} if deferred else {}),
@@ -5087,6 +5212,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += f"; rows without a number, due again this week: {', '.join(came_short)}"
         if errors:
             reason += f"; the runner ended with an error in {', '.join(errors)}"
+        if rows_out and last_rel is not None:
+            reason += "; not started: " + "; ".join(f"{name}: {why}" for name, why in rows_out.items())
+        if no_number:
+            reason += f"; no number for {len(no_number)} cell{'s' if len(no_number) > 1 else ''}: {failed_words(no_number)}"
         if cut:
             why = f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: {', '.join(cut)}"
             if last_rel is None:
@@ -6780,8 +6909,8 @@ def evening_send(schedule, args):
     now = datetime.datetime.now()
     end = evening_window(schedule.get("evening_send"), now)
     log(f"evening send {key} ({dev['display']})" + (" [dry-run]" if dry else ""))
-    if dev.get("platform") != "android":
-        log("the job sends this phone no model file (its app downloads its own models): nothing to do")
+    if dev.get("platform") not in FIRING_PLATFORMS:
+        log("the job sends this device no model file: nothing to do")
         return EXIT_OK
     if end is None and not dry:
         log(f"outside the evening window {schedule.get('evening_send')}: nothing sent")
@@ -6805,7 +6934,7 @@ def evening_send(schedule, args):
         other = device_lock(key)
     try:
         with stoppable(not dry):
-            return evening_turns(schedule, key, dev, args, start, end)
+            return (iphone_evening if dev["platform"] == "iphone" else evening_turns)(schedule, key, dev, args, start, end)
     finally:
         if not dry:
             _unlock(f".job.lock.{key}")
@@ -6942,6 +7071,204 @@ def evening_turns(schedule, key, dev, args, start, end):
     return EXIT_BUSY if stop else EXIT_OK
 
 
+def week_parts(schedule, key, dev, now):
+    """(left, done) of a device in parts in the week of `now`: the parts still to make in the order its firings take them
+    (sitting_part), and those with an admitted session, the newest first."""
+    parts = device_parts(dev)
+    sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(),
+                               regression_watch.retake_sitting_dirs(ROOT))[key]
+    covered = part_sessions(parts, sessions, load_session_cells(), schedule.get("cells"))
+    pending = parts_pending(parts, covered, week_start(now))
+    return (parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered),
+            sorted((p for p in parts if p["tag"] not in pending), key=lambda p: covered[p["tag"]][0][0], reverse=True))
+
+
+IPhoneStep = collections.namedtuple("IPhoneStep", "kind what item gb")     # DROP, SEND, FETCH; what: Drops or a folder
+DROP, SEND, FETCH = "drop", "send", "fetch"
+
+
+def iphone_next(store, left, done, items, anchors, known, bundles, tried):
+    """What the iPhone's evening check does next -> (IPhoneStep or None, [the part tomorrow's firing can make], {key: what a
+    person has to know}). It changes nothing.
+
+    Tomorrow's is the first part of `left` (week_parts) whose models have room (auto_idle_hours: a firing makes one part);
+    a part before it without room is named. Room is what may go (iphone_store.removable: models no weekly run names, then
+    those of the runs this week made, then those of the parts after tomorrow's, the last one first). Its models come first:
+    room, bundles, downloads; then the bundles of the later parts, while there is room beside them. `items`: {cells file:
+    [iphone_store.Item]}; `anchors`: those of the anchor phase and the pending retakes, needed tomorrow whatever the part;
+    `known`: every model the bench runs on the phone; `bundles`: this host's folder of Core AI bundles, or None; `tried`:
+    {item name: what went wrong} of the steps made."""
+    trouble, short, group, step, mine = {}, [], [], None, []
+    for p in left:
+        mine = [*anchors, *items[p["cells"]]]
+        files, caches = iphone_store.to_come(store, mine)
+        need = files + caches + iphone_store.MARGIN
+        runs = [items[q["cells"]] for q in [*done, *(q for q in reversed(left) if q is not p)]]
+        drops = iphone_store.removable(store, mine, known, runs) if store.free is not None else []
+        chosen = iphone_store.room_for(store, need, drops) if store.free is not None else []
+        if chosen is not None:
+            group = [p]
+            if chosen:
+                step = IPhoneStep(DROP, chosen, None, sum(d.size for d in chosen) / 1e9)
+            break
+        short.append(f"{p['tag']} needs {need / 1e9:.1f} GB ({files / 1e9:.1f} GB of models to bring, "
+                     f"{caches / 1e9:.1f} GB for the engine's caches, {iphone_store.MARGIN / 1e9:.0f} GB spare) and "
+                     f"the bench can make {(store.free + sum(d.size for d in drops)) / 1e9:.1f} GB free")
+    if short:
+        others = iphone_store.largest_others(store, known)
+        trouble["room"] = (f"the phone's storage is short, {store.free / 1e9:.1f} GB free: {'; '.join(short)}; the app's "
+                           "largest other folders: " + (", ".join(f"{f} {s / 1e9:.1f} GB" for f, s in others) or "none")
+                           + "; a person has to make room")
+    if not group or step is not None:
+        return step, group, trouble
+    spare = float("inf") if store.free is None else store.free - sum(iphone_store.to_come(store, mine)) - iphone_store.MARGIN
+    tag_of = {}
+    tomorrow = {p["tag"] for p in group}
+    for p in [*group, *(q for q in left if q not in group)]:
+        for i in items[p["cells"]]:
+            tag_of.setdefault(i.name, (p["tag"], i))
+    for name, (tag, i) in tag_of.items():
+        if i.repo or not i.bundle:
+            if not i.repo and not store.has(i):
+                trouble[name] = f"{tag}: {name} is not on the phone and not on the Hub: its row stays out"
+            continue
+        source = os.path.join(bundles, i.bundle) if bundles else ""
+        here = bool(source) and os.path.isfile(os.path.join(source, "metadata.json"))
+        if store.has(i) and not (here and iphone_store.bundle_lacks(store, i, source, sent=name in tried)):
+            continue
+        size = sum(iphone_store.bundle_files(source).values()) if here else 0
+        why = ("this host has no copy of it" if not here else
+               f"sending it failed ({tried[name]})" if name in tried else
+               f"{size / 1e9:.1f} GB more do not fit" if tag not in tomorrow and size > spare else "")
+        if why:
+            trouble[name] = f"{tag}: the model bundle {i.bundle} is not whole on the phone and {why}: its row stays out"
+            continue
+        return IPhoneStep(SEND, source, i, size / 1e9), group, trouble
+    for i in iphone_store.lacks(store, mine):
+        if i.repo and i.name not in tried:
+            return IPhoneStep(FETCH, i.repo, i, (i.size or 0) / 1e9), group, trouble
+        if i.repo and tried[i.name]:
+            trouble[i.name] = f"{tag_of.get(i.name, ('the anchors',))[0]}: {i.name} did not come to the phone ({tried[i.name]})"
+    return None, group, trouble
+
+
+def iphone_evening(schedule, key, dev, args, start, end):
+    """The evening check of the iPhone (§17), with the job's lock of it taken -> exit code: the models of the part that
+    tomorrow's firing makes, and the Core AI bundles of every part left, are on the phone, and there is room; each step in
+    a turn of its own in the phone's line. An evening that did something, or found what only a person can mend, leaves one
+    line in the ledger."""
+    dry, t0, started = args.dry_run, time.time(), time.strftime("%F %T")
+
+    def tags(parts):
+        return ", ".join(p["tag"] for p in parts)
+
+    def note(code, words):
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
+                "verdict": VERDICT_NAME[code], "exit": code, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1,
+                "reason": f"evening check: {words}".replace("\t", " ")})
+    why = missing_id(dev) or (None if iphone_attached(dev["udid"]) else
+                              "the phone is not available to devicectl (unplugged, or not trusted)")
+    if why:
+        log(f"not ready: {why}: nothing checked")
+        if not dry:
+            note(EXIT_DEVICE, f"{why}: nothing checked; the next firing will not find it either")
+        return EXIT_DEVICE
+    left, done = week_parts(schedule, key, dev, start.astimezone())
+    if not left:
+        log("every part of the week is done: nothing to bring")
+        return EXIT_OK
+    env, made = phone_gate_env(dev, args), []
+    items = {p["cells"]: iphone_items(dev, p["cells"]) for p in left + done}
+    anchors, known = iphone_items(dev, schedule["anchors"]), iphone_known()
+    # the retakes go first tomorrow (retake_sitting): their models stay, and come if they are gone
+    again = {tuple(e["row"].split()[1:3]) for group in retake_groups(key, dev, write=not dry).values() for e in group}
+    anchors += [i for i in known if (i.runtime, i.model) in again]
+    bundles = expand(local_path("coreai_bundles"))
+    log(f"left this week: {', '.join(p['tag'] for p in left)}; done: {', '.join(p['tag'] for p in done) or 'none'}")
+    tried, dropped, trouble, group, stop, heavy, read = {}, 0, {}, [], None, False, False
+    while True:
+        if heavy:       # the copy waits for the window of a measurement here, with the phone given back
+            with host_stage("wait before the bundle copy", MIN_TRANSFER, env=env, logger=log):
+                heavy = False
+        hold = None
+        try:
+            if not dry:
+                hold = line_join(schedule, dev, end, 15, f"the evening check ends by {end:%H:%M}")
+                hold = hold_acquire(schedule, dev, line=hold)
+            busy = iphone_runner_busy(dev["udid"], dev)
+            if busy:
+                raise Busy(busy)
+            store = iphone_storage(dev, env)
+            if store is None:
+                stop = "the phone did not tell its files"
+                break
+            read = True
+            step, group, trouble = iphone_next(store, left, done, items, anchors, known, bundles, tried)
+            if step is None:
+                break
+            words = (f"{len(step.what)} entries of the app go, models {tags(group)} do not need ({step.gb:.1f} GB: "
+                     f"{', '.join(d.path for d in step.what[:4])}{' ...' if len(step.what) > 4 else ''})" if step.kind == DROP
+                     else f"{step.item.name}: {'the bundle ' + step.item.bundle if step.kind == SEND else 'its model'} "
+                          f"({step.gb:.1f} GB)")
+            log(f"{step.kind}: {words}" + (" [dry-run: the check stops at its first step]" if dry else ""))
+            if dry:
+                break
+            room = (end - datetime.datetime.now()).total_seconds()
+            if room <= 0:
+                stop = f"the evening ended before: {step.kind}: {words}"
+                break
+            if step.kind == DROP:
+                dropped += 1
+                failed = [f"{d.path}: {w}" for d in step.what for w in [iphone_store.remove(dev, d)] if w]
+                made.append(f"{len(step.what) - len(failed)} entries deleted ({step.gb:.1f} GB)")
+                if failed or dropped > 2:
+                    stop = f"deleting did not make the room: {failed[0] if failed else 'the free space did not grow'}"
+                    break
+                continue
+            if step.kind == SEND:
+                if window_open(env):
+                    heavy = True
+                    log("a measurement runs on this host: the copy waits, the phone goes back meanwhile")
+                    continue
+                with host_stage("Core AI bundle copy", int(step.gb * 1e9), env=env, logger=log):
+                    failed = iphone_store.send_bundle(dev, step.item, step.what, min(room, 1800))
+                tried[step.item.name] = failed or "the phone does not hold every file of it"
+            else:
+                failed = iphone_store.fetch_model(dev, step.item, min(room, 900 + step.gb * 1e9 / 3e6))
+                tried[step.item.name] = failed
+            log(f"{step.item.name}: " + (f"FAILED: {failed}" if failed else "there"))
+            if not failed:
+                made.append(f"{step.item.bundle or step.item.model} brought ({step.gb:.1f} GB)")
+        except (NoRoom, Busy) as e:
+            stop = str(e)
+            break
+        finally:
+            hold_release(hold)
+    plan = [f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []
+    if plan:
+        log(plan[0])
+    said = list(trouble.values()) + ([f"stopped: {stop}"] if stop else [])
+    for words in said:
+        log(words)
+    code = EXIT_DEVICE if trouble else EXIT_BUSY if stop else EXIT_OK
+    if (said or made) and not dry:
+        note(code, "; ".join(said + made + plan))
+    log(f"=== evening check done: {VERDICT_NAME.get(code, code)}")
+    return code
+
+
+def iphone_known():
+    """Every model a cells file of this repo runs on the iPhone: what the bench knows of the app's folders."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "matrices", "*.cells"))):
+        try:
+            for i in iphone_store.items_of(os.path.relpath(path, ROOT)):
+                out.setdefault((i.name, i.file), i)
+        except (OSError, ValueError, KeyError):
+            continue        # another platform's grammar, or a model an extra catalog names
+    return list(out.values())
+
+
 def payload_dirs(dirs):
     """The campaign dirs of a sitting that are payload runs (its anchor phase measures nothing for the table)."""
     return [d for d in dirs if not re.search(ANCHOR_CAMPAIGN_RE, d)]
@@ -7057,7 +7384,7 @@ def own_sittings(schedule, args):
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
             return code
         t0, started = time.time(), time.strftime("%F %T")
-        camp, sitting, noroom = "", [], False
+        camp, sitting, noroom, passed = "", [], False, False
         try:
             code, reason, camp, sitting = attempt(schedule, k, dev, 1, largs)
         except (NoRoom, TooLate) as e:
@@ -7067,6 +7394,13 @@ def own_sittings(schedule, args):
         except FloorShort as e:
             code, reason, noroom = EXIT_DEVICE, str(e), True
             log(f"DEVICE: {e}")
+            part = sitting_part(schedule, k, dev, largs)[0]
+            if part is not None and part["cells"] not in largs.skip_tonight:
+                # a part the phone has no room for (iphone_start) gives this firing to the next one
+                largs.skip_tonight.add(part["cells"])
+                reason, following = f"{part['tag']}: {reason}", sitting_part(schedule, k, dev, largs)[0]
+                noroom = following is None or following["cells"] in largs.skip_tonight
+                passed = not noroom
         except Busy as e:
             code, reason = EXIT_BUSY, str(e)
             log(f"BUSY: {e}")
@@ -7089,9 +7423,11 @@ def own_sittings(schedule, args):
         if noroom or left_none:
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
             return code
-        if code == EXIT_ABORTED and aborts_left > 0:
+        if passed:
+            continue
+        if code == EXIT_ABORTED and aborts_left > 0 and not lasting(reason):
             aborts_left -= 1
-            wait = float(abort_wait.get(reason, 30)) * 60
+            wait = float(abort_wait.get(reason.partition(":")[0], 30)) * 60
             log(f"aborted ({reason}) — the next sitting joins the line again in {wait / 60:.0f} min")
             time.sleep(wait)
             continue
@@ -7434,7 +7770,10 @@ def main():
             if attempt_no >= max_attempts:
                 log("max attempts reached — giving up this slot")
                 break
-            wait = float(abort_wait.get(reason, 30)) * 60
+            if lasting(reason):
+                log(f"aborted ({reason}) — another try would meet the same: giving up this slot")
+                break
+            wait = float(abort_wait.get(reason.partition(":")[0], 30)) * 60
             log(f"aborted ({reason}) — retrying once in {wait/60:.0f} min")
             time.sleep(wait)
             attempt_no += 1

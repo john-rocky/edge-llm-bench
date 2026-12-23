@@ -1,5 +1,5 @@
 {
- "_doc": "What dashboard_job_selftest.py's whole_weeks runs on: the size in bytes of every model file of the phones' weekly runs, by its name on the phone, and the run lengths in seconds from the job's logs of each phone, as hold_eta.history gives them (read 2026-12-23; the median of each launch's, the newest three of each run's, and under made the launches of the newest). A cells file with a new model needs its size here.",
+ "_doc": "What dashboard_job_selftest.py's whole_weeks runs on: the size in bytes of every model file of the phones' weekly runs, by its name on the phone, and the run lengths in seconds from the job's logs of each phone, as hold_eta.history gives them (read 2026-12-23; the median of each launch's, the newest three of each run's, and under made the launches of the newest). A cells file with a new model needs its size here. The iPhone's are its rows' lengths in the job's logs of 2026-11-12 to 12-21 (median of the newest three, the waits for the host left out) with each row's cooldown; the 1,024 / 256 list and the tracked table have not run whole: a row without a length of its own has that of the same engine's row of the nearest file size.",
  "sizes": {
   "LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf": 1099627808,
   "LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf": 1846238496,
@@ -334,6 +334,28 @@
     "matrix|matrices/dashboard-updates-v1-android-2.cells": [1.0],
     "matrix|matrices/dashboard-updates-v1-android.cells": [0.0]
    }
+  },
+  "iphone18pro": {
+   "launches": {},
+   "stages": {
+    "matrix|matrices/anchors.cells": [150.0],
+    "matrix|matrices/dashboard-text-v1-ios-t.cells": [2130.0],
+    "matrix|matrices/dashboard-text-v1-ios-b1.cells": [3060.0],
+    "matrix|matrices/dashboard-text-v1-ios-b2.cells": [3640.0],
+    "matrix|matrices/dashboard-text-v1-ios-a.cells": [5724.0],
+    "matrix|matrices/dashboard-native-v1-ios.cells": [3600.0],
+    "matrix|matrices/dashboard-tracked-v1-ios.cells": [7090.0]
+   },
+   "rounds": {
+    "matrix|matrices/anchors.cells": [150.0],
+    "matrix|matrices/dashboard-text-v1-ios-t.cells": [2130.0],
+    "matrix|matrices/dashboard-text-v1-ios-b1.cells": [3060.0],
+    "matrix|matrices/dashboard-text-v1-ios-b2.cells": [3640.0],
+    "matrix|matrices/dashboard-text-v1-ios-a.cells": [5724.0],
+    "matrix|matrices/dashboard-native-v1-ios.cells": [3600.0],
+    "matrix|matrices/dashboard-tracked-v1-ios.cells": [7090.0]
+   },
+   "leads": {}
   }
  }
 }

@@ -399,9 +399,8 @@ The driver now also drops an artifact's markers on any
 real re-push, because a marker that outlives its cache turns the next run 1
 into an unlabelled cache build that would pool as speed (found on the Pixel
 8a on 2026-09-07: 10 markers, 3 bundles; fixed in `run_cell.py`, proven by
-selftest campaign B2). The iPhone's storage is not probeable headlessly; a
-full container fails a cell with "No space left on device" and the row
-stays as the datum.
+selftest campaign B2). The iPhone's storage is read the evening before and at
+the start of a sitting (§17).
 
 The iPhone is the device that stays half manual: a headless launch needs
 the phone unlocked, and an unlocked phone left overnight is either charging
@@ -1635,7 +1634,8 @@ is open the job sends no model file from this host to any phone:
   part of the file leaves the phone.
 
 Prompts and tokenizers are small inputs and still go. The iPhone app
-downloads its own models on the phone; the job sends it no model file.
+downloads its own models on the phone; the job sends it only the Core AI
+bundles, which are on no server the app asks (§17).
 
 **A start after the night.** `release_by` is the end of the night a firing
 belongs to. A firing that starts after it (the host slept through the night)
@@ -1680,8 +1680,8 @@ that firing, one sitting each, counted as the firing counts them.
   night in `logs/dashboard-job/sent-ahead-<key>.json`, and no cleanup deletes
   those copies that night. The step's log is
   `logs/dashboard-job/<date>-<key>-evening.log`.
-- `scripts/dashboard_plists.py` renders one evening plist per Android phone
-  with an own firing (label `com.edge-llm-bench.dashboard-v1.<key>.evening`).
+- `scripts/dashboard_plists.py` renders one evening plist per phone
+  with an own firing, the iPhone's for its own check of §17 (label `com.edge-llm-bench.dashboard-v1.<key>.evening`).
   Installing it is the owner's step, as in §12.
 
 **Side builds in the evening step** (`android/README.md`, "Side builds"). A
@@ -1960,3 +1960,51 @@ The evening step uses the same order (`week_files`). It deletes the copies of th
 those are.
 
 `scripts/dashboard_job_selftest.py` walks weeks with lost nights by the job's own code (`lost_nights_cases`).
+
+## 17. The iPhone's storage and the evening before (2026-12-23)
+
+With a full storage no engine of the iPhone can load its model, and `anchor-short` in
+the ledger does not say why. Without its Core AI bundle a row cannot run. Both can be
+seen the evening before.
+
+**The evening check** (`iphone_evening`, at 20:30 with the other evening steps, `./bench
+dashboard-job auto --only iphone18pro --evening-send`). It takes the phone in its
+line, reads the free space and the files of the app, and looks at the first part of
+the week that is still to make.
+
+1. *Room.* The part needs the size of its missing models, the caches LiteRT-LM writes
+   beside its models (1.3 times the file), and 2 GB. When the phone has less, entries
+   of the app go, in this order: models the bench has cells files for and no weekly
+   run names, those of the runs this week has made, those of the parts that come
+   later. Nothing the part itself needs goes, nothing under `Documents/`, and no
+   model the bench does not know.
+2. *Core AI bundles*, of this part and then of the later ones. They are copied from the
+   folder that `ops/local-paths.json` names as `coreai_bundles`. A copy waits for this
+   host's timing run with the phone given back. A bundle that is on the phone with
+   other sizes is left alone.
+3. *Models from the Hub*, of this part. The app downloads them, with one short run of
+   16 tokens each.
+
+Each step is a turn of its own in the phone's line, and the phone is read again after
+it. A part that has no room even so is passed over for the next one. What only a
+person can mend is one line in the ledger that evening: how much each part needs, how
+much the bench can free, and the largest other folders of the app.
+
+**At the sitting** (`iphone_start`, before the anchor phase) the phone is read once more.
+
+- A row whose bundle is not there does not start. The part goes on, and the session is
+  admitted on its anchors as always. `SESSION.json` lists the row in `rows_out`, the
+  ledger names it, and the session check counts it as said, not as a fault.
+- A part whose downloads do not fit gives the morning to the next part.
+- With less than 0.5 GB free nothing starts.
+- A phone that does not tell its files is measured as before.
+
+**The reason in the ledger is the app's own.** When an anchor or a cell has no record,
+the job reads the last error line of its console file and says it in plain words, for
+example `anchor-short: the phone's storage is full (No space left on device): <cells>`.
+`SESSION.json` keeps the rule's name in `reason` and has the cells in `cells_failed`. A
+full phone or a missing bundle is not tried again half an hour later.
+
+**A week.** The iPhone makes one part a morning, so its six parts take six of the seven
+mornings. With one lost morning a week every part still comes every week. With two, the
+part that is missed comes first in the next week (§16).

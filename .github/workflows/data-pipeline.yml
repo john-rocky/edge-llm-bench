@@ -410,6 +410,9 @@ jobs:
       - name: native benchmark rows of the iPhone runner (stand-in devicectl)
         if: ${{ !cancelled() }}
         run: python scripts/test_iphone_native.py
+      - name: what a run needs on the iPhone's storage, and what may go (stand-in device tools)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_store.py
       - name: LiteRT-LM on the Mac's CPU (stand-in program)
         if: ${{ !cancelled() }}
         run: python scripts/test_litertlm_cpu_mac.py

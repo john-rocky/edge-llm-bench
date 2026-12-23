@@ -1,0 +1,149 @@
+"""The bench app's storage on the iPhone (iphone_store.py): what is there, what is missing, what may go; fake device tools."""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import iphone_store as st
+from iphone_store import Drop, Item, Store
+
+GB = 10**9
+DEV = {"udid": "FAKE", "app": "x.bench"}
+
+
+def hub(repo, file="", size=GB, runtime="mlx-swift", cached=""):
+    return Item(runtime, repo, size, repo, file, f"{st.STAGED}{runtime}/{repo.replace('/', '__')}/", cached=cached)
+
+
+A, B, C = hub("o/a"), hub("o/b", "b.gguf", 2 * GB, "llama.cpp"), hub("o/c", "c.litertlm", 3 * GB, "litert-lm", "c.litertlm")
+CORE = Item("core-ai", "core-ai/q", GB, bundle="q_gpu")
+
+
+def store(*items, free=10 * GB, more=()):
+    files = {"Documents/results/r.json": 1}
+    for i in items:
+        if i.bundle:
+            files[f"{st.BUNDLES}{i.bundle}/metadata.json"] = 600
+            files[f"{st.BUNDLES}{i.bundle}/main.mlirb"] = i.size
+        else:
+            files[f"{i.folder}blobs/{i.model[-1]}"] = i.size
+            files[f"{i.folder}snapshots/1/{i.file or 'model.safetensors'}"] = 76
+    files.update(more)
+    return Store(files, free)
+
+
+class Holds(unittest.TestCase):
+    def test_a_model_is_there_by_name_by_size_or_staged(self):
+        self.assertTrue(all(store(A, B, C, CORE).has(i) for i in (A, B, C, CORE)))
+        self.assertEqual(st.lacks(store(A), [A, B, CORE]), [B, CORE])
+        blob = Store({f"{B.folder}blobs/x": B.size})                # a listing that names no links
+        self.assertTrue(blob.has(B))
+        self.assertFalse(Store({f"{B.folder}blobs/x": B.size // 2}).has(B))      # a download that ended half way
+        self.assertTrue(Store({f"{B.staged}b.gguf": B.size}).has(B))
+        self.assertFalse(Store({f"{st.BUNDLES}q_gpu/main.mlirb": GB}).has(CORE))
+
+    def test_another_file_of_the_same_repo_is_not_the_model(self):
+        other = hub("o/b", "other.gguf", 7 * GB, "llama.cpp")
+        self.assertFalse(store(other).has(B))
+
+    def test_what_is_to_come(self):
+        files, caches = st.to_come(store(A), [A, B, B, C, C])
+        self.assertEqual((files, caches), (B.size + C.size, int(C.size * st.CACHE_RATIO)))
+        there = store(A, B, C, more={"tmp/c.litertlm_1_mldrift_weight_cache.bin": 5})
+        self.assertEqual(st.to_come(there, [A, B, C]), (0, 0))
+
+
+class MayGo(unittest.TestCase):
+    CACHE = "tmp/c.litertlm_1_mldrift_weight_cache.bin"
+
+    def test_order_and_keep(self):
+        old = hub("o/old")
+        s = store(A, B, C, old, more={self.CACHE: 4 * GB, st.HUB + "models--who--knows/blobs/1": GB,
+                                      st.STAGED + "litert-lm/own__x/x.litertlm": GB})
+        drops = st.removable(s, [A], [A, B, C, old], [[B, A], [C]])
+        self.assertEqual([d.path for d in drops], [i.folder.rstrip("/") for i in (old, B, C)] + [self.CACHE])
+        self.assertNotIn(A.folder.rstrip("/"), [d.path for d in drops])
+        kept = st.removable(s, [A, C], [A, B, C, old], [[B, A], [C]])
+        self.assertEqual([d.path for d in kept], [i.folder.rstrip("/") for i in (old, B)])
+
+    def test_a_folder_two_models_share_stays_for_the_one_that_is_needed(self):
+        twin = hub("o/b", "other.gguf", GB, "llama.cpp")
+        self.assertEqual(st.removable(store(B), [twin], [B, twin], [[B]]), [])
+
+    def test_room(self):
+        drops = [Drop("a", 2 * GB), Drop("b", 3 * GB), Drop("c", 9 * GB)]
+        s = store(free=1 * GB)
+        self.assertEqual(st.room_for(s, GB, drops), [])
+        self.assertEqual(st.room_for(s, 5 * GB, drops), drops[:2])
+        self.assertIsNone(st.room_for(s, 99 * GB, drops))
+
+    def test_only_caches_and_downloads_are_deleted(self):
+        with mock.patch.object(st, "call", return_value=(0, "")) as call:
+            for path in ("Documents/models/x", st.HUB, "tmp/", "tmp/../Documents/x", "Library/Preferences/p", "Documents"):
+                self.assertIn("not the bench's to delete", st.remove(DEV, Drop(path, 1)))
+            call.assert_not_called()
+            self.assertEqual(st.remove(DEV, Drop(A.folder.rstrip("/"), 1)), "")
+            self.assertEqual(st.remove(DEV, Drop(self.CACHE, 1)), "")
+            self.assertEqual(call.call_count, 2)
+
+    def test_the_largest_other_folders(self):
+        s = store(A, more={st.HUB + "models--who--knows/blobs/1": 4 * GB, "Documents/other/x/y": 5 * GB})
+        self.assertEqual(st.largest_others(s, [A])[:2], [("Documents/other", 5 * GB),
+                                                         (st.HUB + "models--who--knows", 4 * GB)])
+
+
+class Phone(unittest.TestCase):
+    def listing(self, fails, files=None):
+        """A device tool whose first `fails` listings end with an error."""
+        left = [fails]
+
+        def call(cmd, timeout=0):
+            if left[0]:
+                left[0] -= 1
+                return 1, "ERROR: CoreDeviceError error 3"
+            entries = [{"relativePath": p, "resources": {"isDirectory": p.endswith("/")}, "metadata": {"size": n}}
+                       for p, n in (files or {"Documents/": 0, "Documents/a": 5, "tmp/b": 6}).items()]
+            Path(cmd[cmd.index("-j") + 1]).write_text(json.dumps({"result": {"files": entries}}))
+            return 0, ""
+        return mock.patch.object(st, "call", call)
+
+    def test_a_listing_that_fails_once_is_read_again(self):
+        with self.listing(1):
+            self.assertEqual(st.read_files(DEV), {"Documents/a": 5, "tmp/b": 6})
+        with self.listing(2), self.assertRaisesRegex(st.Unread, "CoreDeviceError error 3"):
+            st.read_files(DEV)
+
+    def test_a_listing_that_is_not_the_container_is_not_read(self):
+        with self.listing(0, {"results/a": 5}), self.assertRaisesRegex(st.Unread, "names no Documents folder"):
+            st.read_files(DEV)
+
+    def test_free_space(self):
+        text = '{\n    "AmountDataAvailable": 31900000000,\n    "TotalDataAvailable": 90000000000\n}\n'
+        for answer, want in (((0, text), 31900000000), ((1, text), None), ((0, "{}"), None), ((124, "no answer"), None)):
+            with mock.patch.object(st, "call", return_value=answer):
+                self.assertEqual(st.read_free(DEV), want)
+
+    def test_bundle_of_this_host(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "tokenizer"))
+            for name, size in (("metadata.json", 600), ("main.mlirb", 1000), ("tokenizer/t.json", 3)):
+                Path(d, name).write_bytes(b"x" * size)
+            part = Store({f"{st.BUNDLES}q_gpu/metadata.json": 600, f"{st.BUNDLES}q_gpu/main.mlirb": 500})
+            self.assertEqual(st.bundle_lacks(part, CORE, d), ["tokenizer/t.json"])
+            self.assertEqual(sorted(st.bundle_lacks(part, CORE, d, sent=True)), ["main.mlirb", "tokenizer/t.json"])
+
+
+class Rows(unittest.TestCase):
+    def test_every_weekly_row_of_the_iphone_is_known(self):
+        schedule = json.loads((st.ROOT / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))
+        files = [schedule["anchors"], *(p["cells"] for p in schedule["devices"]["iphone18pro"]["parts"])]
+        items = [i for f in files for i in st.items_of(f)]
+        self.assertGreater(len(items), 30)
+        self.assertEqual([i.name for i in items if not (i.repo or i.bundle)], [])
+        self.assertEqual([i.name for i in items if not i.size], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

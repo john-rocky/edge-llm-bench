@@ -37,15 +37,13 @@ def firings(schedule):
 
 
 def evening_firings(schedule):
-    """[(phone key, [time])]: the evening step of each Android phone with an own firing (schedule.json evening_send,
-    docs/dashboard-recurring-job-v1.md §13: `./bench dashboard-job auto --only <key> --evening-send` at its "from"
+    """[(phone key, [time])]: the evening step of each phone with an own firing (schedule.json evening_send,
+    docs/dashboard-recurring-job-v1.md §13, the iPhone's §17: `./bench dashboard-job auto --only <key> --evening-send` at its "from"
     time, label com.edge-llm-bench.dashboard-v1.<key>.evening); none when evening_send is off."""
     win = schedule.get("evening_send")
     if not isinstance(win, dict) or not isinstance(win.get("from"), str):
         return []
-    devices = schedule.get("devices") or {}
-    return [(k, [win["from"]]) for k, _ in firings(schedule)
-            if k is not None and (devices.get(k) or {}).get("platform") == "android"]
+    return [(k, [win["from"]]) for k, _ in firings(schedule) if k is not None]
 
 
 def all_firings(schedule):

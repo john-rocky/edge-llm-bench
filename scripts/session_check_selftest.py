@@ -1062,6 +1062,18 @@ def main():
            and any("1 left out, 1 gate re-runs deferred" in n and "battery-38.0C-over-36C" in n for n in r["notes"]) == (want == "PASS"),
            f"{have} of 3 with records, one deferred, one left out for the battery: {want} ({sorted(rules(r))})")
 
+    print("--- partial: a row whose model was not on the phone did not start: a note, any other missing cell a HOLD")
+    gone = [{"cell": "core-ai core-ai/q short-chat", "why": "the model bundle q is not on the phone"}]
+    for day, have, deferred, want in (("08", 2, None, "PASS"), ("09", 1, None, "HOLD"), ("10", 1, dfr, "PASS")):
+        da = anchor_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-anchor-mac")
+        dp = payload_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-mac", os.path.basename(da), cells_expected=3,
+                         cells_with_records=have, rows_out=gone, **({"gate_deferred": deferred} if deferred else {}))
+        rc, res, out = run([da, dp], history=hist)
+        r = res[os.path.basename(dp)]
+        said = [n for n in r["notes"] if "1 did not start: core-ai core-ai/q short-chat: the model bundle q is not on the phone" in n]
+        ok(r["verdict"] == want and ("partial" in rules(r)) == (want == "HOLD") and len(said) == (want == "PASS"),
+           f"{have} of 3 with records, one row not started{', one deferred' if deferred else ''}: {want} ({sorted(rules(r))}; {said})")
+
     print("--- the text screen: a Mac / iPhone text cell's reply proxies per run go into text_screen.json, a note")
     # a llama.cpp cell, so the screen's cases read no LiteRT-LM pin (engine-stamp, pin-drift)
     llama = f"llama.cpp {LLAMA_MODEL} short-chat ({LLAMA})"

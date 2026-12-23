@@ -46,6 +46,7 @@ import importlib.util
 import io
 import json
 import os
+import pathlib
 import plistlib
 import re
 import shlex
@@ -7953,6 +7954,441 @@ def lost_nights_cases(tmp, dj):
            f"never measured: all the others come ({tag}; {weeks[1]}; missing: {sorted(late)}: {w.why(tag)})")
 
 
+class FakeIPhone:
+    """The bench app's container behind the two device tools (iphone_store.call): its files in bytes, the phone's free
+    space, what was deleted, copied and downloaded."""
+    HUB, TMP, BUNDLES = "Library/Caches/huggingface/hub/", "tmp/", "Documents/CoreAIModels/"
+
+    def __init__(self, free):
+        self.files, self.room, self.removed, self.brought, self.calls = {"Documents/results/r.json": 20000}, free, [], [], []
+        self.listing_fails = self.locked = 0
+        self.items = {}         # (runtime, model): Item
+
+    @property
+    def free(self):
+        return self.room - sum(self.files.values()) + 20000
+
+    def model(self, item):
+        """The app has downloaded a model: a blob, and a link of its name that the listing shows with a few bytes."""
+        blob = f"{item.folder}blobs/{hashlib.sha256(item.name.encode()).hexdigest()}"
+        self.files[blob] = item.size or int(3e8)
+        self.files[f"{item.folder}snapshots/abc/{item.file or 'model.safetensors'}"] = 76
+
+    def cache(self, item):
+        if item.cached:
+            self.files[f"{self.TMP}{item.cached}_123_mldrift_weight_cache.bin"] = int((item.size or 3e8) * 1.27)
+
+    def call(self, cmd, timeout=0):
+        def arg(name):
+            return cmd[cmd.index(name) + 1]
+        what = next((w for w in ("lockdown", "rm", "files", "to", "launch") if w in cmd), "?")
+        self.calls.append(what)
+        if what == "lockdown":
+            return 0, f'{{\n    "AmountDataAvailable": {int(self.free)},\n    "TotalDataAvailable": 99999999999\n}}\n'
+        if what == "files":
+            if self.listing_fails:
+                self.listing_fails -= 1
+                return 1, "ERROR: The operation could not be completed. (com.apple.dt.CoreDeviceError error 3.)"
+            with open(arg("-j"), "w") as fh:
+                json.dump({"result": {"files": [{"relativePath": p, "resources": {"isDirectory": False},
+                                                 "metadata": {"size": n}} for p, n in self.files.items()]
+                                      + [{"relativePath": "Documents", "resources": {"isDirectory": True}, "metadata": {}}]}}, fh)
+            return 0, ""
+        if what == "rm":
+            path = cmd[cmd.index("rm") + 2]
+            gone = [p for p in self.files if p == path or p.startswith(path + "/")]
+            for p in gone:
+                del self.files[p]
+            self.removed.append(path)
+            return (0, "") if gone else (1, "not found")
+        if what == "to":
+            source = arg("--source")
+            for d, _, names in os.walk(source):
+                for n in names:
+                    p = os.path.join(d, n)
+                    self.files[arg("--destination") + "/" + os.path.relpath(p, source)] = os.path.getsize(p)
+            self.brought.append(arg("--destination"))
+            return 0, ""
+        if self.locked:
+            return 1, "ERROR: Unable to launch because the device was not, or could not be, unlocked."
+        item = self.items[arg("--runtime"), arg("--model-id")]
+        if self.free < (item.size or 0):
+            return 0, "YARDSTICK_RUN_FAIL run=1 error=Model download failed: No space left on device\n"
+        self.model(item)
+        self.brought.append(item.model)
+        return 0, "YARDSTICK_RUN_OK run=1\n"
+
+
+class IPhoneWeek(WeekBench):
+    """The iPhone's own evenings (20:30) and mornings (05:30) by the job's own code, with the real schedule and cells files,
+    its rows' lengths on record and the models' real sizes. The phone is free, every session is admitted; a run downloads
+    what it still lacks, and its LiteRT-LM rows leave their caches."""
+    NATIVE = "matrices/dashboard-native-v1-ios.cells"
+
+    def __init__(self, tmp, dj, name, free=31.9, there=("t", "b1", "b2", "a"), bundles=True):
+        NightBench.__init__(self, tmp, dj, name)
+        self.key, self.red, self.done, self.took, self.low, self.last = "iphone18pro", None, {}, {}, float("inf"), {}
+        with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+            self.lengths = json.load(fh)["lengths"][self.key]
+        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+            schedule = json.load(fh)
+        dev = schedule["devices"][self.key]
+        dev.update(udid="FAKE", hold=self.dev["hold"], hold_also_check=[])
+        os.makedirs(os.path.join(self.base, "matrices"))
+        for f in glob.glob(os.path.join(ROOT, "matrices", "*")):
+            os.symlink(f, os.path.join(self.base, "matrices", os.path.basename(f)))
+        if not any(p["cells"] == self.NATIVE for p in dev["parts"]):
+            # the 1,024 / 256 list of the engines' own benchmarks: a part of its own between a and k
+            at = [p["tag"] for p in dev["parts"]].index("k")
+            dev["parts"].insert(at, {"tag": "native", "cells": self.NATIVE, "own_set": self.NATIVE, "expected_hours": 1.1})
+            with open(os.path.join(self.base, self.NATIVE), "w") as fh:
+                fh.write("ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3\n" + "".join(
+                    f"ios {row} native-benchmark-1024x256 runs=4 cooldown=300\n" for row in (
+                        "litert-lm litert-community/gemma-4-E2B-it-litert-lm", "mlx-swift mlx-community/gemma-4-e2b-it-4bit",
+                        "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M", "litert-lm litert-community/gemma-4-E4B-it-litert-lm",
+                        "mlx-swift mlx-community/gemma-4-e4b-it-4bit", "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M",
+                        "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "mlx-swift mlx-community/Qwen3-0.6B-4bit",
+                        "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M", "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M")))
+        for d in ("models", "android", "runtimes", "devices", "scripts", "ops", "ios"):
+            os.symlink(os.path.join(ROOT, d), os.path.join(self.base, d))
+        self.schedule, self.dev = dict(schedule, devices={self.key: dev}, hold_cli=self.schedule["hold_cli"]), dev
+        self.tags = {p["cells"]: p["tag"] for p in dev["parts"]}
+        self.iphone, self.bundles = FakeIPhone(float("inf")), os.path.join(self.base, "bundles")
+        with self.week_on(datetime.datetime(2099, 1, 5, 2)):
+            self.items = {f: dj.iphone_items(dev, f) for f in [self.schedule["anchors"], *self.tags]}
+        for f, items in self.items.items():
+            for i in items:
+                self.iphone.items[i.runtime, i.model] = i
+                if i.bundle and bundles:
+                    os.makedirs(os.path.join(self.bundles, i.bundle, "tokenizer"), exist_ok=True)
+                    for n, size in (("metadata.json", 634), ("tokenizer/tokenizer.json", 11), ("main.mlirb", i.size or 10**8)):
+                        with open(os.path.join(self.bundles, i.bundle, n), "wb") as fh:
+                            fh.truncate(size)
+            if f == self.schedule["anchors"] or self.tags[f] in there:
+                self.ran(f)
+        self.iphone.room = free * 1e9 + sum(self.iphone.files.values())
+        self.pages = []         # {run: what it had to download, what it lacked}
+
+    def ran(self, cells):
+        """A run of `cells` has been on the phone: its models and its LiteRT-LM caches; a bundle only a copy brings."""
+        for i in self.items[cells]:
+            if i.repo and not self.has(i):
+                self.iphone.model(i)
+            self.iphone.cache(i)
+
+    def has(self, item):
+        return self.dj.iphone_store.Store(self.iphone.files).has(item)
+
+    def on(self, now, **patches):
+        dj, st = self.dj, self.dj.iphone_store
+        stack = super().on(now, **{"iphone_attached": lambda u: True, "iphone_runner_busy": lambda u, d: "",
+                                   "local_path": lambda k: self.bundles if k == "coreai_bundles" else "",
+                                   "recorded_cells": lambda *a: (set(), set()), "launchd_loaded": lambda label: True,
+                                   "device_lock_holder": lambda k: None, **patches})
+        stack.enter_context(mock.patch.object(st, "call", self.iphone.call))
+        stack.enter_context(mock.patch.object(st, "ROOT", pathlib.Path(self.base)))
+        stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda dev, dry, files: {}}))
+        return stack
+
+    def week_on(self, now, **patches):
+        plat = self.dj.CSV_PLATFORM[self.dj.PLATFORM_TOKEN["iphone"]]
+        rows = [{"campaign": c, "platform": plat, "device": self.dev["identifier"],
+                 "timestamp": at.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                for c, (_, at) in self.done.items()]
+        return self.on(now, **{"load_rows": lambda path=None: [dict(r) for r in rows] + self.made_now(plat),
+                               "load_session_cells": lambda: {c: f for c, (f, _) in self.done.items()}, **patches})
+
+    def made_now(self, plat):
+        """The rows of the sittings made since this firing began."""
+        return [{"campaign": c, "platform": plat, "device": self.dev["identifier"],
+                 "timestamp": at.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                for c, (_, at) in list(self.done.items())[self.known:]]
+    known = 0
+
+    def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
+        begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
+        lacks = [i.name for i in self.items[cells] if not self.has(i)]
+        self.pass_time(self.lengths["stages"][f"matrix|{cells}"][0])
+        self.ran(cells)
+        self.low = min(self.low, self.iphone.free / 1e9)
+        os.makedirs(os.path.join(self.base, rel), exist_ok=True)
+        if cells in self.tags:
+            self.done[re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)] = (cells, self.clock.now())
+            self.took.setdefault(self.tags[cells], []).append((begin, self.clock.now(), lacks))
+        return 0
+
+    def week(self, sunday, nights=7, lost=()):
+        first = len(self.done)
+        self.last, self.expected = {}, []
+        for n in range(nights):
+            day = sunday + datetime.timedelta(days=n)
+            self.an_evening(day.replace(hour=20, minute=30))
+            if n not in lost:
+                self.a_night(day + datetime.timedelta(days=1, hours=5, minutes=30))
+        return [self.tags[f] for f, _ in list(self.done.values())[first:]]
+
+    def an_evening(self, at, **patches):
+        """One evening check -> (exit code, its ledger lines)."""
+        self.known = len(self.done)
+        self.ledger.clear()
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = self.pass_time
+        with self.week_on(at, time=clock, **patches):
+            code = self.dj.evening_send(self.schedule, argparse.Namespace(only=self.key, dry_run=False, cells=None, part=None))
+        self.low = min(self.low, self.iphone.free / 1e9)
+        return code, [r["reason"] for r in self.ledger]
+
+    def a_night(self, at, **patches):
+        self.known = len(self.done)
+        self.ledger.clear()
+        self.slept = []
+        args = argparse.Namespace(only=self.key, cells=None, no_retake=False, dry_run=False, post_page_out=None, part=None,
+                                  no_page_commit=False, suffix=None, started_at=at, release_by=None)
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+
+        def sleep(s):
+            self.slept.append(s)
+            self.pass_time(s)
+        clock.sleep = sleep
+        with self.week_on(at, time=clock, **patches):
+            code = self.dj.own_firing(self.schedule, args)
+        self.sessions = {}
+        for d in glob.glob(os.path.join(self.base, "results", "raw", "*", "SESSION.json")):
+            with open(d) as fh:
+                self.sessions[os.path.basename(os.path.dirname(d))] = json.load(fh)
+        shutil.rmtree(os.path.join(self.base, "results", "raw"))
+        os.makedirs(os.path.join(self.base, "results", "raw"))
+        return code, [r["reason"] for r in self.ledger]
+
+
+def iphone_weeks_cases(tmp, dj):
+    """Four weeks of the iPhone in a row (§17), its six runs with their lengths on record, from the 31.9 GB it had free on
+    2026-12-05: every run every week, each with its models there before it starts; also with a lost morning a week. With
+    two, five mornings are left for six runs: none is missed two weeks in a row."""
+    print("--- four weeks of the iPhone: every run, every week")
+    sunday = datetime.datetime(2099, 1, 4)
+    for lost in ((), (0,), (3,), (6,), (0, 1)):
+        w = IPhoneWeek(tmp, dj, "iphone-" + ("-".join(map(str, lost)) or "none"))
+        weeks = [w.week(sunday + datetime.timedelta(days=7 * n), lost=lost) for n in range(4)]
+        left = [[t for t in w.tags.values() if t not in ran] for ran in weeks]
+        twice = sorted({t for x, y in zip(left, left[1:]) for t in x if t in y})
+        over = [f"{t} {b:%a %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if (b.hour, b.minute) > (8, 0)]
+        lacked = {t: x for t, runs in w.took.items() for _, _, x in runs if x}
+        done = list(w.done.values())
+        at = iter(done)
+        said, ends = [], []
+        for n, ran in enumerate(weeks):
+            mine = [next(at) for _ in ran]
+            ends.append((mine[-1][1] - (sunday + datetime.timedelta(days=7 * n + 1))).total_seconds() / 86400)
+            said.append(f"week {n + 1}: " + ", ".join(f"{w.tags[f]} {e:%a %H:%M}" for f, e in mine))
+        print(f"  mornings lost each week {lost or 'none'} (each run's end): " + "; ".join(said) + f"; least free {w.low:.1f} GB")
+        ok((left == [[]] * 4 or len(lost) == 2) and not twice and all(len(set(r)) == len(r) for r in weeks) and len(w.tags) == 6
+           and not over and not lacked and w.low > 0 and max(ends) < 8,
+           f"iPhone weeks: {len(lost)} lost mornings a week: {'no run is missed twice in a row' if len(lost) == 2 else 'each of the six runs once a week'}, "
+           f"done {max(ends):.1f} days after its Monday at the latest, none past 08:00, none short of a model at its start, the "
+           f"phone never full (missed {left}; late {over}; lacked {lacked}; {w.low:.1f} GB)")
+
+
+def iphone_evening_cases(tmp, dj):
+    """The evening check (§17): what is missing is brought, what is in the way and the bench's own goes in the keep-list's
+    order, and what only a person can mend is in the ledger that evening; the morning passes over what has no room and
+    leaves out a row whose bundle is missing."""
+    print("--- the evening before: room, models, bundles; the morning after")
+    D = datetime.datetime
+    evening, morning = D(2099, 1, 4, 20, 30), D(2099, 1, 5, 5, 30)
+    st = dj.iphone_store
+
+    # bundles that no app downloads are copied, for every part of the week; the models of tomorrow's part come too
+    w = IPhoneWeek(tmp, dj, "ipe-send", free=60, there=("b1", "b2", "a"))
+    code, said = w.an_evening(evening)
+    three = sorted(p for p in w.iphone.brought if p.startswith("Documents/"))
+    ok(code == dj.EXIT_OK and three == [f"Documents/CoreAIModels/{b}" for b in ("qwen3_0_6b_4bit_gpu", "qwen3_1_7b_gpu",
+                                                                                "qwen3_4b_gpu")]
+       and all(w.has(i) for i in w.items["matrices/dashboard-text-v1-ios-t.cells"]) and not w.iphone.removed
+       and len(said) == 1 and said[0].startswith("evening check: ") and said[0].endswith("tomorrow: t")
+       and w.an_evening(evening) == (dj.EXIT_OK, []),
+       f"evening: the three Core AI bundles and the models of tomorrow's part are brought, nothing deleted, one ledger "
+       f"line; a second evening finds nothing to do ({three}; {said})")
+
+    # no room: caches and models of runs that are done or come later go first, a side-loaded file and a stranger's never
+    w = IPhoneWeek(tmp, dj, "ipe-room", free=4, there=("t", "b1", "b2", "a"))
+    keep = {"Documents/models/litert-lm/own__x/x.litertlm": int(9e9), st.HUB + "models--someone--else/blobs/1": int(8e9)}
+    w.iphone.files.update(keep)
+    w.iphone.room += sum(keep.values())
+    monday = D(2099, 1, 5)
+    for i, f in enumerate(list(w.tags)[:3]):          # t, b1, b2 are made this week: a is next
+        w.done[f"results/raw/2099-01-0{5 + i}-dashboard-v1-iphone18pro-{w.tags[f]}-ios"] = (f, monday + datetime.timedelta(days=i, hours=7))
+    for i in w.items["matrices/dashboard-text-v1-ios-a.cells"]:
+        for p in [p for p in w.iphone.files if i.cached and p.startswith(st.TMP + i.cached)]:
+            del w.iphone.files[p]
+    w.iphone.room = sum(w.iphone.files.values()) + 4e9
+    code, said = w.an_evening(D(2099, 1, 7, 20, 30))
+    a_there = all(w.has(i) for i in w.items["matrices/dashboard-text-v1-ios-a.cells"])
+    ok(code == dj.EXIT_OK and a_there and w.iphone.removed and all(p in w.iphone.files for p in keep)
+       and not any(p.startswith("Documents/") for p in w.iphone.removed) and said[0].endswith("tomorrow: a")
+       and "entries deleted" in said[0],
+       f"evening: with 4 GB free the models this week's runs are done with go, never a file under Documents/ or a model the "
+       f"bench does not know; part a has all of its own ({w.iphone.removed[:4]}; {said})")
+
+    # the same with a retake pending of a model that only a run of this week that is done has: it stays
+    q4b = "mlx-swift mlx-community/Qwen3-4B-4bit"
+    gone = {}
+    for name, rows in (("none", []), ("retake", [f"ios {q4b} short-chat runs=4"])):
+        w2 = IPhoneWeek(tmp, dj, "ipe-retake-" + name, free=4)
+        w2.done.update(w.done)
+        of_a = tuple(i.folder for i in w2.items["matrices/dashboard-text-v1-ios-a.cells"] if i.repo)     # a has to come whole
+        w2.iphone.files = {p: n for p, n in w2.iphone.files.items() if not p.startswith(of_a)}
+        w2.iphone.room = sum(w2.iphone.files.values()) + 4e9
+        if rows:
+            w2.retake(D(2099, 1, 7, 9), *rows)
+        w2.an_evening(D(2099, 1, 7, 20, 30))
+        gone[name] = [p for p in w2.iphone.removed if p.endswith("mlx-community--Qwen3-4B-4bit")]
+    ok(len(gone["none"]) == 1 and gone["retake"] == [], f"evening: a model a pending retake needs does not go ({gone})")
+
+    # not enough: the ledger says it that evening, and which part has room; the morning runs that one
+    w = IPhoneWeek(tmp, dj, "ipe-short", free=3.0, there=("a",))
+    for p in [p for p in w.iphone.files if p.startswith(st.HUB)]:
+        w.iphone.files["Documents/other/" + p.replace("/", "_")] = w.iphone.files.pop(p)        # not the bench's to delete
+    code, said = w.an_evening(evening)
+    ok(code == dj.EXIT_DEVICE and len(said) == 1 and said[0].startswith("evening check: the phone's storage is short, 3.0 GB free: "
+                                                                        "t needs ") and "; k needs " in said[0]
+       and "Documents/other " in said[0] and said[0].endswith("a person has to make room; no part has room tomorrow")
+       and not w.iphone.brought,
+       f"evening: a part with no room, even after what the bench may delete, is named with its numbers and the largest other "
+       f"folders ({code}; {said})")
+
+    # this host has no copy of a bundle: said in the evening; its row stays out in the morning and the part goes on
+    w = IPhoneWeek(tmp, dj, "ipe-bundle", free=60, bundles=False)
+    w.done.update({f"results/raw/2099-01-05-dashboard-v1-iphone18pro-{t}-ios": (f, D(2099, 1, 5, 7)) for f, t in w.tags.items()
+                   if t in ("t", "b1", "native")})
+    code, said = w.an_evening(D(2099, 1, 5, 20, 30))
+    envs = []
+
+    def run(cells, platform, camp, env, *a, **k):
+        envs.append((w.tags.get(cells), env.get("BENCH_ROWS_OUT")))
+        return w.run(cells, platform, camp, env, *a, **k)
+    b2 = ("core-ai", "core-ai/qwen3-4b-gpu", "short-chat", None)
+    mcode, msaid = w.a_night(D(2099, 1, 6, 5, 30), run_matrix=run, recorded_cells=lambda rel, f, *a: (
+        ({b2, ("mlx-swift", "x", "y", None)}, {("mlx-swift", "x", "y", None)}) if "b2" in rel else (set(), set())))
+    out = next((s for c, s in w.sessions.items() if "-b2-ios" in c), {})
+    ok(code == dj.EXIT_DEVICE and "b2: the model bundle qwen3_4b_gpu is not whole on the phone and this host has no copy of "
+       "it: its row stays out" in said[0] and mcode in (dj.EXIT_OK, dj.EXIT_BUSY) and ("b2", "core-ai core-ai/qwen3-4b-gpu the model bundle "
+                                                                       "qwen3_4b_gpu is not on the phone") in envs
+       and out.get("admitted") is True and [r["cell"] for r in out.get("rows_out") or []] == ["core-ai core-ai/qwen3-4b-gpu short-chat"]
+       and msaid[0] == "ok; not started: core-ai core-ai/qwen3-4b-gpu: the model bundle qwen3_4b_gpu is not on the phone",
+       f"a bundle nobody has: named in the evening, its row does not start, the part is made and admitted ({said}; {msaid})")
+
+    # the phone does not tell: nothing is decided, nothing kept out
+    w = IPhoneWeek(tmp, dj, "ipe-unread", free=60)
+    w.iphone.listing_fails = 2
+    code, said = w.an_evening(evening)
+    w.iphone.listing_fails = 2
+    mcode, msaid = w.a_night(morning)
+    ok(code == dj.EXIT_BUSY and said == ["evening check: stopped: the phone did not tell its files"] and not w.iphone.removed
+       and mcode in (dj.EXIT_OK, dj.EXIT_BUSY) and "t" in w.took,
+       f"a phone that does not tell its files: said, nothing deleted; the morning's part runs ({said}; {msaid})")
+
+    # unplugged in the evening: said that evening
+    w = IPhoneWeek(tmp, dj, "ipe-away", free=60)
+    code, said = w.an_evening(evening, iphone_attached=lambda u: False)
+    ok(code == dj.EXIT_DEVICE and len(said) == 1 and "not available to devicectl" in said[0], f"evening: unplugged ({said})")
+
+    # the morning of a part without room: the next one gets it
+    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a", "native"))
+    code, said = w.a_night(morning)
+    ok(code in (dj.EXIT_OK, dj.EXIT_BUSY) and said[0].startswith("t: the phone's storage is short: 3.0 GB free") and "b1" in w.took
+       and "t" not in w.took,
+       f"morning: a part whose models do not fit gives the firing to the next one ({said}; {sorted(w.took)})")
+    w = IPhoneWeek(tmp, dj, "ipm-full", free=0.2)
+    code, said = w.a_night(morning)
+    ok(code == dj.EXIT_DEVICE and said == ["the phone's storage is full: 0.2 GB free: a person has to make room"] and not w.took,
+       f"morning: a full phone runs nothing, one line ({said})")
+
+
+def iphone_missing_case(tmp, dj):
+    """Of an iPhone's list only the rows without a number and without a word of the runner are due again: its SKIPPED.txt
+    names the platform before the row."""
+    rows = [f"ios {name} short-chat runs=4" for name in ("litert-lm m/A", "mlx-swift m/B", "llama.cpp m/C")]
+    base = os.path.join(tmp, "iphone-missing")
+    rel = "results/raw/2099-01-05-x-ios"
+    os.makedirs(os.path.join(base, rel))
+    with open(os.path.join(base, "list.cells"), "w") as fh:
+        fh.write("ios mlx-swift m/X short-chat anchor=1 runs=3\n" + "\n".join(rows) + "\n")
+    with open(os.path.join(base, rel, "SKIPPED.txt"), "w") as fh:
+        fh.write("CELL_SKIP ios litert-lm m/A short-chat reason=its model is not on the phone\n")
+    made = [{"campaign": rel, "device": "I", "runtime": "llama.cpp", "model_id": "m/C", "task": "short-chat", "decode_tps": "9"}]
+    with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "sitting_rows", lambda dirs: made):
+        got = dj.rows_missing(rel, "list.cells", "iphone", "I")
+    ok(got == [rows[1]], f"an iPhone's row that did not start for a known reason is not due again, one that gave no number is ({got})")
+
+
+def iphone_reason_cases(tmp, dj):
+    """The ledger's reason of an iPhone run without a number is the app's own error in plain words (§17), and a cause that
+    half an hour does not change is not tried again."""
+    print("--- why an iPhone cell has no number")
+    st = dj.iphone_store
+    full = "YARDSTICK_RUN_FAIL run=1 error=Model load failed: The operation couldn’t be completed. No space left on device\n"
+    bundle = ("YARDSTICK_RUN_FAIL run=4 error=Model load failed: Core AI bundle 'qwen3_4b_gpu' not found. Side-load the exported "
+              "folder into Documents/CoreAIModels/qwen3_4b_gpu/ (it must contain metadata.json, the .aimodel, and tokenizer/).\n")
+    words = [st.error_words(t) for t in (full, bundle, "YARDSTICK_FATAL no such model\n", "YARDSTICK_RUN_OK run=1\n",
+                                         "ERROR: the device was not, or could not be, unlocked.\n",
+                                         "YARDSTICK_RUN_FAIL run=1 error=first\nYARDSTICK_RUN_FAIL run=1 error=second\n")]
+    ok(words == [st.FULL, "the model bundle qwen3_4b_gpu is not on the phone", "no such model", "",
+                 "the phone refused the launch: ERROR: the device was not, or could not be, unlocked.", "second"],
+       f"error words: a full storage and a missing bundle in plain words, any other as the app wrote it ({words})")
+    w = IPhoneWeek(tmp, dj, "ipr", free=60)
+    mlx = ("mlx-swift", "mlx-community/Qwen3-0.6B-4bit", "short-chat", None)
+    mlx35 = ("mlx-swift", "mlx-community/Qwen3.5-0.8B-MLX-4bit", "short-chat", None)
+    lrt = ("litert-lm", "litert-community/Qwen3-0.6B/dynamic_int8", "short-chat", None)
+
+    def failing(text):
+        def run(cells, platform, camp, env, *a, **k):
+            d = os.path.join(w.base, dj.campaign_rel(camp, platform))
+            os.makedirs(d, exist_ok=True)
+            for rt, mid, task, _ in (mlx, lrt, mlx35):
+                with open(os.path.join(d, "console_" + f"{rt}_{mid}_{task}".replace("/", "_").replace(".", "_") + ".txt"), "w") as fh:
+                    fh.write("YARDSTICK_BEGIN\n" + text)
+            w.runs_made.append(camp)
+            return 0
+        return run
+    got = {}
+    for name, text in (("full", full), ("other", "YARDSTICK_RUN_FAIL run=1 error=the engine ended\n")):
+        w.runs_made = []
+        code, said = w.a_night(datetime.datetime(2099, 1, 5, 5, 30), run_matrix=failing(text), admit=lambda *a, **k: (
+            False, "anchor-short", {}), recorded_cells=lambda *a: ({mlx, lrt}, set()))
+        got[name] = (code, said, len(w.runs_made), [s for s in w.slept if s > 60], [s.get("reason") for s in w.sessions.values()],
+                     [s.get("cells_failed") for s in w.sessions.values()])
+    ok(got["full"][:5] == (dj.EXIT_ABORTED, [f"anchor-short: {st.FULL}: litert-lm {lrt[1]} short-chat, mlx-swift {mlx[1]} short-chat"],
+                           1, [], ["anchor-short"]) and len(got["full"][5][0]) == 2,
+       f"a full phone: the ledger says so, SESSION.json keeps the rule's name beside the cells' reasons, no second try ({got['full']})")
+    ok(got["other"][0] == dj.EXIT_ABORTED and got["other"][2] == 2 and got["other"][3] == [1800.0]
+       and got["other"][1][0].startswith("anchor-short: the engine ended: "),
+       f"another failure: named too, tried once more after the abort wait ({got['other'][:4]})")
+
+    def payload(cells, platform, camp, env, *a, **k):
+        rc = failing(bundle)(cells, platform, camp, env)
+        w.run(cells, platform, camp, env, 0, False)
+        return rc
+    code, said = w.a_night(datetime.datetime(2099, 1, 5, 5, 30), run_matrix=payload,
+                           recorded_cells=lambda rel, f, *a: ({mlx, mlx35} if "-t-" in rel else set(), set()))
+    ok(said and said[0].startswith("ok; no number for 2 cells: the model bundle qwen3_4b_gpu is not on the phone: "),
+       f"a payload run's cells without a number are in the ledger line, each reason once ({said[:1]})")
+
+    # the runner leaves such a row out, without its cooldown
+    cells = os.path.join(w.base, "out-ios.cells")
+    with open(cells, "w") as fh:
+        fh.write("ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3\nios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300\n"
+                 "ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat cooldown=50\n")
+    env = dict(os.environ, DRY_RUN="1", DEV="SELFTEST-IPHONE", CAMPAIGN="selftest-rows-out", DRY_RUN_START="1800000000",
+               BENCH_ROWS_OUT="core-ai core-ai/qwen3-4b-gpu the model bundle qwen3_4b_gpu is not on the phone\nlitert-lm x y")
+    env.pop("BENCH_UDID", None)
+    r = subprocess.run(["bash", os.path.join(ROOT, "scripts", "bench_matrix_iphone.sh"), "run", cells], cwd=ROOT, env=env,
+                       capture_output=True, text=True)
+    ok(r.returncode == 0 and "CELL_SKIP ios core-ai core-ai/qwen3-4b-gpu short-chat reason=the model bundle qwen3_4b_gpu is not on the phone"
+       in r.stdout and "CELL core-ai" not in r.stdout and r.stdout.count("=== CELL ") == 2 and "cooldown 300s" not in r.stdout
+       and "cooldown 50s" in r.stdout, f"runner: BENCH_ROWS_OUT keeps a row from starting, its cooldown too (exit {r.returncode})")
+
+
 def pause_cases(tmp, dj):
     """A timing run uses this computer while the evening step sends (§13): the send waits inside the proxy with its
     connection open and goes on after it; the wait is no dead phone and is said in the log; the end of the step stops a
@@ -9002,11 +9438,11 @@ def night_cases(tmp, dj):
     tmpl = open(dp.TEMPLATE, encoding="utf-8").read()
     rendered = dp.render(real, tmpl, "/x/edge llm", "/Users/u")
     ev = {k: plistlib.loads(v.encode()) for k, v in rendered.items() if k.endswith(".evening")}
-    ok(sorted(ev) == [f"com.edge-llm-bench.dashboard-v1.{k}.evening" for k in ("pixel11pro", "pixel8a", "s26")]
+    ok(sorted(ev) == [f"com.edge-llm-bench.dashboard-v1.{k}.evening" for k in ("iphone18pro", "pixel11pro", "pixel8a", "s26")]
        and all("--evening-send" in p["ProgramArguments"][2] and p["StartCalendarInterval"] == [{"Hour": 20,
                                                                                                 "Minute": 30}]
                for p in ev.values()),
-       f"plists: an evening send per Android phone with an own firing at 20:30, none for the iPhone ({sorted(ev)})")
+       f"plists: an evening step per phone with an own firing at 20:30 ({sorted(ev)})")
 
 
 # {name: its functions of cases}, the longest first; each group is a process of its own, and any of them can run alone
@@ -9025,6 +9461,7 @@ GROUPS = {
     "release": (release_by_cases, gate_deadline_cases),
     "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
+    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case),
 }
 
 if __name__ == "__main__":

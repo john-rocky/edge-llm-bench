@@ -435,6 +435,15 @@ cmd_run(){
     [ "$rt" = litert-lm ] && [ "$be" = cpu ] && rec_rt="litert-lm-cpu"
     [ "$rt" = llama.cpp ] && [ "$be" = cpu ] && rec_rt="llama.cpp-cpu"
 
+    # a row whose model is not on the phone and cannot come during a run does not start (dashboard_job.py iphone_start)
+    local out_why
+    out_why="$(awk -v r="$rt" -v m="$mid" '$1 == r && $2 == m { $1 = $2 = ""; sub(/^ +/, ""); print; exit }' \
+      <<<"${BENCH_ROWS_OUT:-}")"
+    if [ -n "$out_why" ]; then
+      echo "CELL_SKIP ios $rt $mid $task reason=$out_why" | tee -a "$OUT/SKIPPED.txt"
+      continue
+    fi
+
     [ "$first" = 1 ] && first=0 || { log "cooldown ${cool}s"; sleep "$cool"; }
     if [ "${serious_wait:-0}" -gt 0 ]; then
       log "previous capture saw serious/critical thermal — pausing ${serious_wait}s more before this cell"

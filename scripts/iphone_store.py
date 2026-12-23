@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""The bench app's storage on the iPhone: what a run needs there, what is missing, what may go.
+
+scripts/dashboard_job.py asks here (docs/dashboard-recurring-job-v1.md §17): the evening before a sitting, to bring what
+is missing and make room, and at the sitting, to leave out a row whose files cannot come. Read over USB with the phone
+held: the free space with pymobiledevice3 (devicectl has no such reading), the files of the app's container with devicectl.
+
+Where the app keeps things (ios/BenchmarkApp/Sources/Runtimes):
+- models it downloads itself: Library/Caches/huggingface/hub/models--<org>--<repo> (HFDownloader, MLXBridges);
+- models staged by hand: Documents/models/<runtime>/<org>__<repo>/;
+- Core AI bundles, which only a copy from a host brings: Documents/CoreAIModels/<folder> (CoreAIRuntime.bundleSpec);
+- the weight and program caches LiteRT-LM writes beside a model: tmp/<model file>_*.
+Nothing under Documents/ is ever deleted here: it has no copy on the Hub.
+"""
+
+import dataclasses
+import functools
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import prefetch_models  # noqa: E402
+
+HUB, STAGED, BUNDLES, TMP = "Library/Caches/huggingface/hub/", "Documents/models/", "Documents/CoreAIModels/", "tmp/"
+# What a LiteRT-LM GPU run writes beside its model, by the model's size (iPhone 18 Pro, 2026-12-05: 1.8 GB beside Gemma 4
+# E2B's 2.6 GB, 4.7 GB beside E4B's 3.7 GB).
+CACHE_RATIO = 1.3
+MARGIN = 2.0e9          # records, logs, the other engines' caches
+START_MARGIN = 0.5e9    # what a run's downloads must leave at its start
+CALL_S = 120
+
+
+class Unread(Exception):
+    """The phone did not tell its files or its free space: nothing is decided from it."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Item:
+    """What one row needs on the phone."""
+    runtime: str
+    model: str
+    size: int | None = None     # bytes of its files, where known
+    repo: str = ""              # Hub repo the app downloads from ("": a bundle, or a side-loaded model)
+    file: str = ""              # its file in the repo ("": the repo's weights)
+    staged: str = ""            # the folder a copy staged by hand would be in
+    bundle: str = ""            # its Core AI folder
+    cached: str = ""            # the model file LiteRT-LM names its caches after
+
+    @property
+    def name(self):
+        return f"{self.runtime} {self.model}"
+
+    @property
+    def folder(self):
+        return HUB + "models--" + self.repo.replace("/", "--") + "/" if self.repo else ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Drop:
+    """One entry that may go: its path from the container's root, its bytes."""
+    path: str
+    size: int
+
+
+@dataclasses.dataclass
+class Store:
+    """The app's container as read: {path from its root: bytes}, and the phone's free bytes (None: not read)."""
+    files: dict
+    free: int | None = None
+
+    def under(self, folder):
+        return {p: n for p, n in self.files.items() if p.startswith(folder)}
+
+    def size(self, folder):
+        return sum(self.under(folder).values())
+
+    def caches(self, item):
+        return self.under(TMP + item.cached + "_") if item.cached else {}
+
+    def has(self, item):
+        """Whether the row's model is there: a file of its name (or, in a listing that names no links, one of its size)."""
+        if item.bundle:
+            return BUNDLES + item.bundle + "/metadata.json" in self.files
+        if item.staged and any(p.endswith("/" + item.file) if item.file else p.endswith(".safetensors")
+                               for p in self.under(item.staged)):
+            return True
+        if not item.repo:
+            return False
+        there = self.under(item.folder)
+        if any(p.endswith("/" + item.file) if item.file else p.endswith(".safetensors") for p in there):
+            return True
+        return bool(item.size) and any(abs(n - item.size) <= item.size * 0.005 for n in there.values())
+
+
+# ---------------------------------------------------------------- what the rows need
+
+@functools.lru_cache(maxsize=None)
+def catalogs(extra_catalog=None):
+    return prefetch_models.catalogs(extra_catalog)
+
+
+@functools.lru_cache(maxsize=None)
+def bundle_folders():
+    """{Core AI model id: its folder}, as the app maps them."""
+    text = (ROOT / "ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift").read_text(encoding="utf-8")
+    return dict(re.findall(r'case "([^"]+)":\s*return \("([^"]+)",', text))
+
+
+@functools.lru_cache(maxsize=None)
+def known_sizes():
+    """{(runtime, model id): bytes of the measured files} (models/artifact-bytes.json; an arm's backend left out)."""
+    with open(ROOT / "models" / "artifact-bytes.json", encoding="utf-8") as fh:
+        entries = json.load(fh)["artifacts"]
+    return {(re.sub(r"-(cpu|gpu|npu)$", "", a["arm"]), a["model_id"]): a["bytes"] for a in entries}
+
+
+def items_of(cells_file, extra_catalog=None):
+    """[Item] of the iPhone rows of a cells file, each model once, in the file's order. ValueError for a file whose rows
+    the catalogs do not name."""
+    catalog, sizes, folders = catalogs(extra_catalog), known_sizes(), bundle_folders()
+    out = {}
+    for row in prefetch_models.resolve_rows(ROOT / cells_file, "ios", catalog):
+        if (row.runtime, row.model) in out:
+            continue
+        size = max(sizes.get((row.runtime, row.model)) or 0, row.estimate or 0) or None
+        target = row.target or row.local_target
+        if row.runtime.startswith("core-ai"):
+            item = Item(row.runtime, row.model, size, bundle=folders.get(row.model, ""))
+        else:
+            file = target.primary if target and row.runtime != "mlx-swift" else ""
+            repo = row.staged_repo or (target.repo if target else "")
+            item = Item(row.runtime, row.model, size, row.target.repo if row.target else "", file,
+                        STAGED + row.runtime + "/" + repo.replace("/", "__") + "/" if repo else "",
+                        cached=file if row.runtime == "litert-lm" else "")
+        out[row.runtime, row.model] = item
+    return list(out.values())
+
+
+def lacks(store, items):
+    """The items whose model is not on the phone."""
+    return [i for i in items if (i.repo or i.bundle or i.staged) and not store.has(i)]
+
+
+def to_come(store, items):
+    """(bytes of the models that are missing, bytes of the caches LiteRT-LM will write beside those it has none for)."""
+    files = sum(i.size or 0 for i in {i.repo + i.file + i.bundle: i for i in lacks(store, items)}.values())
+    caches = sum(int((i.size or 0) * CACHE_RATIO) for i in {i.cached: i for i in items if i.cached}.values()
+                 if not store.caches(i))
+    return files, caches
+
+
+# ---------------------------------------------------------------- what may go
+
+def removable(store, keep, others, done):
+    """[Drop] in the order they may go: first the models the bench has run and no weekly run names (`others`), then those
+    of the runs this week has made (`done`: a list per run, the one needed again last first), each with its caches; never
+    one that `keep` (the runs still to come, the anchors) needs, nor anything the bench does not know."""
+    folders, names = {i.folder for i in keep if i.repo}, {i.cached for i in keep if i.cached}
+    weekly = {i.folder for run in done for i in run if i.repo} | folders
+    weekly_names = {i.cached for run in done for i in run if i.cached} | names
+    out = {}
+
+    def take(items, folders, names):
+        for i in items:
+            if i.repo and i.folder not in folders and store.size(i.folder):
+                out.setdefault(i.folder.rstrip("/"), Drop(i.folder.rstrip("/"), store.size(i.folder)))
+            if i.cached and i.cached not in names:
+                for path, size in store.caches(i).items():
+                    out.setdefault(path, Drop(path, size))
+    take(others, weekly, weekly_names)
+    for run in done:
+        take(run, folders, names)
+    return list(out.values())
+
+
+def room_for(store, need, drops):
+    """The first of `drops` that make `need` bytes free, or None when all of them do not."""
+    out, free = [], store.free
+    for d in drops:
+        if free >= need:
+            break
+        out.append(d)
+        free += d.size
+    return out if free >= need else None
+
+
+def largest_others(store, known, n=3):
+    """The largest folders of the app that the bench does not know: [(folder, bytes)]."""
+    folders = {}
+    for path, size in store.files.items():
+        parts = path.split("/")
+        depth = 5 if path.startswith(HUB) else 3 if path.startswith((STAGED, BUNDLES)) else 2
+        if path.startswith(TMP) and any(i.cached and path.startswith(TMP + i.cached + "_") for i in known):
+            continue
+        folder = "/".join(parts[:min(depth, max(1, len(parts) - 1))])
+        folders[folder] = folders.get(folder, 0) + size
+    mine = {i.folder.rstrip("/") for i in known if i.repo} | {BUNDLES + i.bundle for i in known if i.bundle}
+    return sorted(((f, s) for f, s in folders.items() if f not in mine), key=lambda e: -e[1])[:n]
+
+
+# ---------------------------------------------------------------- the phone
+
+def call(cmd, timeout=CALL_S):
+    """(exit code, output) of one device tool; 127 without the tool, 124 after `timeout`."""
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           errors="replace", timeout=timeout)
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired:
+        return 124, f"no answer in {timeout:.0f} s"
+    except OSError as e:
+        return 127, f"{cmd[0]}: {e.strerror}"
+
+
+def usb_tool():
+    return shutil.which("pymobiledevice3") or "/opt/homebrew/bin/pymobiledevice3"
+
+
+def container(dev):
+    return ["--device", dev["udid"], "--domain-type", "appDataContainer", "--domain-identifier", dev["app"]]
+
+
+def read_free(dev):
+    """The phone's real free bytes (AmountDataAvailable: without what iOS could purge), or None."""
+    rc, out = call([usb_tool(), "lockdown", "get", "--domain", "com.apple.disk_usage", "--udid", dev["udid"]])
+    m = re.search(r'"AmountDataAvailable":\s*(\d+)', out)
+    return int(m[1]) if rc == 0 and m else None
+
+
+def read_files(dev):
+    """{path from the container's root: bytes} of every file of the app; Unread when the listing fails twice or does not
+    look like the container."""
+    why = ""
+    for _ in range(2):      # the first listing of a session can fail and the next one pass
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "files.json")
+            rc, said = call(["xcrun", "devicectl", "device", "info", "files", *container(dev), "-j", out])
+            if rc:
+                why = f"devicectl exit {rc}: {' '.join(said.split())[-160:]}"
+                continue
+            try:
+                with open(out, encoding="utf-8") as fh:
+                    files = {e["relativePath"].lstrip("/"): int(e["metadata"]["size"])
+                             for e in json.load(fh)["result"]["files"] if not e["resources"]["isDirectory"]}
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                why = f"its listing has another shape ({type(e).__name__}: {e})"
+                continue
+        if any(p.startswith("Documents/") for p in files):
+            return files
+        why = f"its listing of {len(files)} files names no Documents folder"
+    raise Unread(why)
+
+
+def remove(dev, drop):
+    """Delete one entry of the container -> '' or what went wrong. Only what `removable` can name."""
+    if ".." in drop.path or not (drop.path.startswith(HUB + "models--") or drop.path.startswith(TMP)) or drop.path == TMP:
+        return f"{drop.path} is not the bench's to delete"
+    rc, out = call([usb_tool(), "apps", "rm", dev["app"], drop.path, "--udid", dev["udid"]], timeout=300)
+    return "" if rc == 0 else " ".join(out.split())[-160:] or f"exit {rc}"
+
+
+def bundle_files(folder):
+    """{path in the folder: bytes} of a bundle on this host."""
+    root = Path(folder)
+    return {str(p.relative_to(root)): p.stat().st_size for p in root.rglob("*") if p.is_file()}
+
+
+def bundle_lacks(store, item, source, sent=False):
+    """The files of this host's copy that the phone does not have; `sent` (this evening): nor in the same size. A bundle of
+    other sizes that was there before may be another export of the model: it is not this check's to replace."""
+    there = store.under(BUNDLES + item.bundle + "/")
+    return [p for p, n in bundle_files(source).items()
+            if (there.get(BUNDLES + item.bundle + "/" + p) != n if sent else BUNDLES + item.bundle + "/" + p not in there)]
+
+
+def send_bundle(dev, item, source, timeout):
+    """Copy a bundle of this host into the app -> '' or what went wrong."""
+    rc, out = call(["xcrun", "devicectl", "device", "copy", "to", *container(dev), "--source", str(source),
+                    "--destination", BUNDLES + item.bundle], timeout=timeout)
+    return "" if rc == 0 else " ".join(out.split())[-160:] or f"exit {rc}"
+
+
+def fetch_model(dev, item, timeout):
+    """Have the app download a model, as it does at a run's first launch: one short chat of 16 tokens -> '' or the app's
+    own words. Its record stays on the phone: a sitting takes only records that are newer than its own start."""
+    rc, out = call(["xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing",
+                    "--device", dev["udid"], dev["app"], "--", "--yardstick-autorun", "--runtime", item.runtime,
+                    "--model-id", item.model, "--task", "short-chat", "--runs", "1", "--max-tokens", "16"], timeout=timeout)
+    if "YARDSTICK_RUN_OK" in out:
+        return ""
+    return error_words(out) or (out.strip().splitlines() or [f"exit {rc}"])[-1][-160:]
+
+
+# ---------------------------------------------------------------- why a cell has no number
+
+FULL = "the phone's storage is full (No space left on device)"
+
+
+def error_words(text):
+    """The reason of a failed launch in plain words, from the last error line the app printed; '' when it printed none."""
+    lines = re.findall(r"YARDSTICK_(?:RUN_FAIL|FATAL)\b([^\n]*)", text)
+    if not lines:
+        refused = re.findall(r"[^\n]*(?:CoreDeviceError error \d+|could not be, unlocked|specified device was not found|"
+                             r"Device is not connected)[^\n]*", text)
+        return "the phone refused the launch: " + " ".join(refused[-1].split())[:160] if refused else ""
+    said = re.sub(r"^\s*(?:run=\d+\s*)?(?:error=)?", "", lines[-1]).strip()
+    if "No space left on device" in said:
+        return FULL
+    bundle = re.search(r"Core AI bundle '([^']+)' not found", said)
+    if bundle:
+        return f"the model bundle {bundle[1]} is not on the phone"
+    return " ".join(said.split())[:200]
