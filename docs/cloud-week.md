@@ -119,7 +119,7 @@ We build LiteRT-LM for Android from the tag of its release. A new release is mea
 
 ## Settings
 
-A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. Without it a run measures the default week. If nothing may start when the file is missing, give it another name, for example `phones.json`, and write that name into weekly-phones.yml, below `uses:`, as `with: {settings: phones.json}`. A run that does not find it then ends with exit code 2 and costs nothing. In a fork of this repository git ignores the file, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
+A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. Without it a run measures the default week. If nothing may start when the file is missing, give it another name, for example `phones.json`, and write that name into weekly-phones.yml, below `uses:`, as `with: {settings: phones.json}`. A run that does not find it then ends with exit code 2 and costs nothing. In a fork of this repository git ignores the file, and `cloud-daily.json` too, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
 
 | Setting | Default | |
 |---|---|---|

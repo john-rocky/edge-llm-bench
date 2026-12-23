@@ -1161,7 +1161,8 @@ class WeekTest(unittest.TestCase):
         """git add -A in a public fork."""
         ignored = (Path(settings.ROOT) / ".gitignore").read_text().splitlines()
         news = re.search(r">> (\S+)", (Path(settings.ROOT) / "docs/examples/tell.sh").read_text())[1]
-        for name in ("cloud-week.json", f"{settings.DEFAULTS['results']}/", news):
+        daily = json.loads((Path(settings.ROOT) / "docs/examples/cloud-daily.json").read_text())["results"]
+        for name in ("cloud-week.json", f"{settings.DEFAULTS['results']}/", "cloud-daily.json", f"{daily}/", news):
             self.assertIn(name, ignored)
 
     def test_the_commit_that_measured(self):
