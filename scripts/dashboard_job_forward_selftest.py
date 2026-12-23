@@ -117,8 +117,9 @@ class World:
         return git(self.other, "rev-parse", "HEAD")
 
     def launch(self, *args, **env):
-        """As launchd starts a firing: a login shell and ./bench, which stays until the job ends."""
-        return subprocess.Popen(["bash", "-lc", 'cd "$1" && shift && ./bench dashboard-job "$@"', "firing", str(self.top), *args], env=dict(self.env, **env),
+        """As launchd starts a firing: a login shell and ./bench, which stays until the job ends. Its pid had an older ./bench, which was killed."""
+        return subprocess.Popen(["bash", "-lc", 'cd "$1" && shift && mkdir -p logs/dashboard-job && : > "logs/dashboard-job/.ended.$$" && '
+                                 'exec ./bench dashboard-job "$@"', "firing", str(self.top), *args], env=dict(self.env, **env),
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
     def start(self, *args, new_session=False, **env):
@@ -235,23 +236,39 @@ def main():
         assert "CODE FOR A TURN" in waits.communicate(timeout=120)[0] and w.head == tip
         case("a firing waits for its turn while another one is at its beginning")
 
+        # nor under a post, which commits in the same checkout
+        tip = w.push("CODE BESIDE A POST")
+        at = w.head
+        lock, _ = dashboard_post.take_lock(str(w.top), 0)
+        waits = w.start()
+        time.sleep(dashboard_job.ENTERING_S + 6)
+        assert waits.poll() is None and w.head == at
+        lock.close()
+        assert "CODE BESIDE A POST" in waits.communicate(timeout=120)[0] and w.head == tip
+        case("a firing moves nothing while a post works in the checkout")
+
         # its rules in the job itself: the wait for the others of its minute comes before the move, and only the command line begins so
-        steps = []
+        steps, locks = [], [(None, "4242"), (io.StringIO(), None)]
         with mock.patch.multiple(dashboard_post, fetch_main=lambda *_, **kw: steps.append("fetch") or (0, ""),
                                  git=lambda _, what, *more, **kw: steps.append(what) or (0, "1\n" if what == "rev-list" else ""),
                                  move_note=lambda _: str(temp / "none"), running_drivers=lambda *_: [], branch_of=lambda _: "main",
+                                 take_lock=lambda _, wait: steps.append(f"lock {wait}") or locks.pop(),
                                  fast_forward=lambda *_, **kw: steps.append("move") or (None, None)), \
                 mock.patch.object(dashboard_job, "LOG_DIR", str(w.top / "logs/dashboard-job")), \
                 mock.patch.object(dashboard_job.time, "sleep", lambda seconds: steps.append(f"wait {seconds}")):
             dashboard_job.bring_forward()
-        assert steps[:4] == ["fetch", "rev-list", f"wait {dashboard_job.ENTERING_S}", "move"] and dashboard_job.ENTERING_S >= 10, steps
+            first, steps[:] = steps[:], []
+            said = dashboard_job.bring_forward()
+        begins = ["fetch", "rev-list", f"wait {dashboard_job.ENTERING_S}", f"lock {dashboard_job.POST_WAIT_S}"]
+        assert first[:5] == [*begins, "move"] and dashboard_job.ENTERING_S >= 10, first
+        assert steps == begins and "a post held the checkout" in said and "4242" in said and dashboard_job.POST_WAIT_S <= 600, (steps, said)
         with mock.patch.object(dashboard_job, "begin_on_main", side_effect=AssertionError("begun")), contextlib.redirect_stderr(io.StringIO()), \
                 mock.patch.object(sys, "argv", ["dashboard_job.py", "auto", "--only", "nophone"]):
             try:
                 dashboard_job.main()
             except SystemExit as e:
                 assert e.code == 2
-        case("it waits for the others of its minute first; a caller of main() is not started again")
+        case("it waits for the others of its minute first, and never long for a post; a caller of main() is not started again")
 
         # every run here builds the four files of results/summary again, and every post on main changes them
         files = set(git(w.top, "ls-tree", "-r", "--name-only", "HEAD", "--", "results/summary").splitlines())

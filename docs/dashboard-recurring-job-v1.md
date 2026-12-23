@@ -1379,7 +1379,7 @@ the same rules: not under a running sitting, not over local changes, only with
 `push_bench` on, and on another branch than main only when
 `DASHBOARD_POST_FF_BRANCHES` names it. Firings that launchd starts in the same
 minute take turns and do not count as sittings to each other until they are
-through. Before the checkout moves, the new commit is tried: its own code,
+through. A post that works in the checkout is waited for, up to five minutes. Before the checkout moves, the new commit is tried: its own code,
 unpacked in a folder of its own, loads the schedule, the week's lists and every
 module and program a firing uses (`--starts`, a few seconds, no phone). A commit
 that does not start is not moved to, and the line names it and its error. A

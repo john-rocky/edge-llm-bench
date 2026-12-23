@@ -112,6 +112,8 @@ def run_firing(cmd, device):
     folder = os.path.join(ROOT, "logs", "dashboard-job")
     os.makedirs(folder, exist_ok=True)
     ended, started, t0 = os.path.join(folder, f".ended.{os.getpid()}"), time.strftime("%F %T"), time.time()
+    if os.path.exists(ended):       # an older ./bench of the same pid was killed before it read it
+        os.remove(ended)
     with tempfile.TemporaryFile() as errors:    # a file, not a pipe: what the job leaves running can go on writing there
         job = subprocess.Popen(cmd, env=dict(os.environ, BENCH_JOB_ENDED=ended), stderr=errors)
         for number in (signal.SIGTERM, signal.SIGHUP):

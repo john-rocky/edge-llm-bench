@@ -3810,6 +3810,7 @@ FROM_COMMAND_LINE = False
 ENDED_ENV = "BENCH_JOB_ENDED"   # ./bench: the file that says that this firing ended by itself
 LINE_ENV = "BENCH_JOB_LINE"     # set once this firing has written a ledger line
 ENTERING_S = 10     # the firings launchd starts in one minute are all at their beginning by then
+POST_WAIT_S = 300       # how long a firing's beginning waits for a post that works in the checkout
 
 
 def behind():
@@ -3864,6 +3865,16 @@ def bring_forward():
     if not cut and (unread or left() == (0, "0\n")):
         return unread
     time.sleep(ENTERING_S)
+    lock, holder = post.take_lock(ROOT, POST_WAIT_S)        # a post commits and moves this checkout too; before the look around, which is then new
+    if lock is None:
+        return f"a post held the checkout for {POST_WAIT_S} s (pid {holder})"
+    with lock:
+        return move_forward(cut, unread, left)
+
+
+def move_forward(cut, unread, left):
+    """bring_forward() with the post's lock in hand."""
+    import dashboard_post as post
     while True:
         entering = set()
         for name in os.listdir(LOG_DIR):
