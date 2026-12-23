@@ -719,31 +719,42 @@ def litert_runs(argv, env, log, wait, cpus):
 def text_check(text):
     """parsers.text_integrity, with the loop screen session_check.reply_rules adds for the Mac and iPhone
     replies (stored_reply.repeats): a loop on one line has no repeated lines to count."""
-    verdict, slips = parsers.text_integrity(text), article_slips(text)
+    verdict, slips = parsers.text_integrity(text), len(word_slips(text))
     shared = len(QUESTION & set(re.findall("[a-z]+", text.lower())))
-    for flag, found in (("text-empty-or-degenerate", slips * WORDS_PER_SLIP > len(text.split())),
+    for flag, found in (("text-empty-or-degenerate", slips >= 2 and slips * WORDS_PER_SLIP > len(text.split())),
                         ("text-off-task-screen", shared < 2),
                         ("text-repetition-loop", stored_reply.repeats(text))):
         if found and flag not in verdict["flags"]:
             verdict = dict(verdict, status="FAIL", flags=[*verdict["flags"], flag])
-    return dict(verdict, articleSlips=slips, questionWords=shared)
+    return dict(verdict, wordSlips=slips, questionWords=shared)
 
 
 # The words of the question that stands behind the filler text. A reply to it shares some with it: of 102 long ones, each has 5
 # or more.
 QUESTION = set(re.findall("[a-z]{4,}", PROMPT.rsplit("\n\n", 1)[-1].lower()))
-# Good English can hold one such slip ("the the", "given a and b"). In pieces as long as a reply it never held three.
-WORDS_PER_SLIP = 70
-NEVER_AFTER_AN_ARTICLE = set("the a an of is was are were be been to in on and or with for by at from as that this these those "
-                             "it they we you he she than then if but not".split())
+# A reply of up to 199 words fails with two different slips, one of up to 299 words with three. Of 1,946 pieces of plain English
+# with 190 words each, one had two.
+WORDS_PER_SLIP = 100
+NEVER_AFTER_AN_ARTICLE = set("the a an of is was are were be been with from as that this these those it they we you he she than but".split())
+RARELY_AFTER_AN_ARTICLE = set("on in at by to for not then if and or".split())  # "an on device model", "a to do list", "a and b"
+NEVER_TWICE = set("of and or with from as at if but not than then they we this these those are were been".split())
 
 
-def article_slips(text):
-    """How often an article stands right before a word that cannot follow it ("the of", "a the"): a text of words in random
-    order is full of them. "Model A and model B" and "the IT team" are none."""
-    words = re.findall(r"[A-Za-z]+(?:[-'\u2019][A-Za-z]+)*|[^\sA-Za-z]", text)
-    return sum(article in ("the", "The", "a", "an", "An") and word in NEVER_AFTER_AN_ARTICLE
-               for article, word in zip(words, words[1:]))
+def word_slips(text):
+    """The different slips in the order of the words: an article right before a word that cannot follow it ("the of", "a the"),
+    and a small word twice in a row ("of of"). A text of words in random order has many. What one writer always does counts
+    once: the words of RARELY_AFTER_AN_ARTICLE are one slip together. "Model A and model B" and "the IT team" are none."""
+    words = re.findall(r"[A-Za-z]+(?:[-'\u2019\u2010\u2011][A-Za-z]+)*|[^\sA-Za-z]", text)
+    slips = set()
+    for word, after in zip(words, words[1:]):
+        if word in ("the", "The", "a", "an", "An"):
+            if after in NEVER_AFTER_AN_ARTICLE:
+                slips.add(f"the {after}")
+            elif after in RARELY_AFTER_AN_ARTICLE:
+                slips.add("the on")
+        elif after in NEVER_TWICE and word.lower() == after:
+            slips.add(f"{after} {after}")
+    return slips
 
 
 def check_metrics(metrics, task):

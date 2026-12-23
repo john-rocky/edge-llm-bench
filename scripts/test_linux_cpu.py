@@ -482,10 +482,26 @@ class Engine:
         good = ("1. Model A and model B both run on the phone. The IT team of a hospital keeps each recording on the device, so option A is "
                 "safe, and vitamin A in a food photo is found offline.\n2. A to-do list can be read aloud without a network. The word "
                 '"the" is no problem. ')
-        self.assertEqual(cpu.article_slips(good), 0)
-        slip = good + "It works on the the train. " + " ".join(["The camera names what it sees, and no picture leaves the phone."] * 3)
-        verdict = cpu.text_check(slip)
-        self.assertEqual((verdict["status"], verdict["articleSlips"]), ("PASS", 1), verdict)
+        self.assertEqual(cpu.word_slips(good), set())
+        short = "A phone can translate speech offline, and it works on the the train. It can also sort photos without a cloud server."
+        verdict = cpu.text_check(short)
+        self.assertEqual((verdict["status"], verdict["wordSlips"]), ("PASS", 1), verdict)
+
+    def test_a_way_of_spelling_is_not_garbled(self):
+        """The subject of the question in each spelling, in every item of a right reply."""
+        items = ("translates a street sign in a tunnel", "turns speech into text", "sorts pictures by their faces", "drafts a reply without a "
+                 "network", "reads your pulse at night")
+        for how, slips in (("on-device", 0), ("on\u2011device", 0), ("on\u2010device", 0), ("on device", 1)):
+            with self.subTest(how=how):
+                text = " ".join(f"{n}. An {how} model {does}, and the {how} data never leaves the phone." for n, does in enumerate(items, 1))
+                self.assertEqual(len(cpu.word_slips(text)), slips)
+                verdict = cpu.text_check(text + " An in app chat and a to do list work too.")
+                self.assertEqual((verdict["status"], verdict["wordSlips"]), ("PASS", 1), verdict)
+
+    def test_an_answer_in_another_language(self):
+        """The question is in English. The check marks an answer that shares no word with it: its speed stands, in no order."""
+        german = "Die KI auf dem Telefon \u00fcbersetzt Sprache offline, sortiert Fotos und filtert Ger\u00e4usche in einem Anruf, ganz ohne ein Netz."
+        self.assertEqual(cpu.text_check(german)["flags"], ["text-off-task-screen"])
 
     def test_one_line_loop_fails_the_text_check(self):
         line = "On-device AI keeps the recording on the phone instead of a cloud server."

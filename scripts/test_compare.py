@@ -3369,6 +3369,15 @@ class CompareTest(unittest.TestCase):
         self.assertIn("  llama.cpp has no speed below: all 4 answers to the long text are empty or meaningless, or the "
                       "text never reached the model, and a fast wrong answer is not a result.\n", output)
 
+    def test_a_long_text_answered_in_another_language(self):
+        """Such an answer names nothing that the English question asks for: the speed stands, and no engine is called faster."""
+        self.on_linux()
+        with patch.object(linux, "llama_result", lambda task, response, real=linux.llama_result: (
+                real(task, response)[0], real(task, response)[1] and "Die KI auf dem Handy sortiert Fotos und filtert Lärm im Anruf.")):
+            output, lines = self.linux_order()
+        self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp: the reply never mentions what was asked."])
+        self.assertIn("| 30.00 (the reply never mentions what was asked) |", output)
+
     def test_two_short_replies_have_no_order(self):
         """The shared rule, for two engines that both read a text."""
         def side(runtime, tokens):
