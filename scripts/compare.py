@@ -1865,6 +1865,9 @@ def comparison_rows(directory, manifest, hashes):
                 or (observed_set is not None and observed_set != target_set)
                 or (record.get("model", {}).get("bits") is not None and observed_set is None)):
             continue
+        if "local" in file and not row.get("model_sha256"):
+            # The Mac's program does not name the content it ran, and no list has this file's name. The hash was compared just above.
+            row["model_sha256"] = file["sha256"]
         yield row, record
 
 

@@ -828,18 +828,14 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                       "this Mac and is in no number.", output)
 
     def test_report_of_own_files(self):
-        """Who is faster hangs on the bits and on the name of a file, and no list has those of a file named with --file."""
+        """Who is faster hangs on the bits, the size and the name of a file, and no list has those of a file named with --file. The Mac's
+        records do not have its sha256 either."""
         rc, directory, error = self.capture(runtimes=("core-ai",))
         self.assertEqual(rc, 0, error)
         path = directory / "compare.json"
         manifest = json.loads(path.read_text())
         for file in manifest["files"]:
             file["local"] = file["ref"]
-            for log in directory.glob(f"{file['runtime'].replace('.', '_')}_*.jsonl"):
-                records = [json.loads(line) for line in log.read_text().splitlines()]
-                for record in records:
-                    record["model"]["sha256"] = file["sha256"]
-                log.write_text("".join(json.dumps(record) + "\n" for record in records))
         path.write_text(json.dumps(manifest))
         with patch.dict(render_leaderboard.READ_HERE, clear=True):
             rc, output, error = self.cli("--report", str(directory))
