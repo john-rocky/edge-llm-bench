@@ -6353,8 +6353,10 @@ def side_build_cases(tmp, dj):
     registry = os.path.join(nb.base, "extra-pins.json")
     with open(registry, "w") as fh:
         json.dump({"litert-lm": {GPU: pins["litert-lm"][GPU]}}, fh)
-    ends = {}
+    ends, reached = {}, 0
     for fault, seconds in (("3 gone", 60), ("3 wait", 3), ("3 byte", 60), ("", 60)):
+        if fault == "3 wait":      # the time has to end while the third file is sent, and a busy computer needs longer to get there
+            seconds = min(max(seconds, 2 * reached), 30)
         phone = BuildPhone(phones)
         phone.fault(fault)
         env = {"PATH": os.path.dirname(phone.script) + os.pathsep + os.environ["PATH"], "BENCH_ANDROID_BIN_DIR": bins,
@@ -6364,6 +6366,7 @@ def side_build_cases(tmp, dj):
             t0 = time.time()
             done, text, _ = dj.send_one(None, {"serial": "S"}, send, D.now() + datetime.timedelta(seconds=seconds))
             took, left = time.time() - t0, os.listdir(os.path.join(phone.dir, "engines"))
+            reached = took if fault == "3 gone" else reached
             phone.fault()
             again = dj.send_one(None, {"serial": "S"}, send, D.now() + datetime.timedelta(seconds=60))
         ends[fault] = (done, left, again[0], phone.has(GPU) == gpu, os.listdir(os.path.join(phone.dir, "engines")))
