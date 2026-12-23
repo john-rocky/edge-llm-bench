@@ -15,9 +15,13 @@ A system profile is done when three things hold, in this order:
 3. every number is tied to **one bundle, one device, one engine version** and
    read as an input to a re-test, never as a property of the runtime.
 
+Start with `./bench profile <row>` (`docs/profiling-subcommand-design.md`): it samples
+an Android row with `simpleperf` and reads the engine's own table in one go. This page is
+for what it does not cover: the GPU timeline, the iPhone, one stretch of a run looked at closely.
+
 Vocabulary: the **per-op profile** is the engine's own `--enable_profiling`
-table (`./bench profile`, `docs/profiling-subcommand-design.md`); its column
-"unprof." is the part of the decode step's wall time that no profiled op covers
+table; its row "between the operations" (column "unprof." in the tables of
+`scripts/profile/`) is the part of the decode step's wall time that no profiled op covers
 - a pointer to look wider, not a quantity of work. **System profiling** samples
 the process from outside: which code on which thread, and on Apple the GPU timeline.
 
@@ -27,7 +31,7 @@ the process from outside: which code on which thread, and on Apple the GPU timel
   the rate moved between builds and the op table did not (pool, driver,
   allocator, sampler); a GPU backend, where the op table shows launches, not
   what the CPU does between them or whether the GPU sits idle.
-- Otherwise `./bench profile` answers faster and costs no symbolisation.
+- Otherwise `./bench profile` answers faster.
 
 ## Loop
 
@@ -109,7 +113,7 @@ xcrun xctrace record --template 'Metal System Trace' --device $XDEV --time-limit
 **4. Read.** Four questions, in order:
 
 - *What code?* Top self symbols and their shared objects. On the CPU backend
-  today: the M=1 int4 GEMM kernel 36 %, the thread-pool worker loop itself
+  on 2026-09-12 (v0.16.0, Pixel 8a): the M=1 int4 GEMM kernel 36 %, the thread-pool worker loop itself
   31 % (waiting, not computing), a weight-packing kernel 7 % inside the decode
   step, `memmove` 7 %. On the GPU backend: 38 % in the (stripped) GPU
   accelerator library, 33 % in the vendor OpenCL driver setting kernel arguments,

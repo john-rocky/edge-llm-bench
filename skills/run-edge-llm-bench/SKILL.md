@@ -51,7 +51,7 @@ and pin moves stay human.
 `platform` is `android` | `mac` | `ios` | `windows`; `runtime` here is `litert-lm`;
 `model-id` is the Hugging Face repo; `task` is `short-chat` (~20-token prompt;
 the Mac and iPhone runners cap generation at 128 tokens, while the Android
-CLI at v0.16.0 ignores the cap and runs to the model's own stop, so read
+CLI does so from v0.21.0 on; before, it ran to the model's own stop, so read
 `metrics.generatedTokenCount` - disclosed in `methodology/android.md`),
 `long-context-1024-gen256`, or `native-benchmark-<P>x<D>` (the engine's own synthetic benchmark). Android
 LiteRT-LM cells need `backend=cpu|gpu` and, when the repo holds several
@@ -100,7 +100,7 @@ grep -h -o '"decodeTokensPerSecond": *[0-9.]*' results/raw/2026-09-12-skill-smok
 (A Mac native-benchmark cell writes one `YARDSTICK_NATIVE_OK ...` text line
 instead.) Fields that matter: `metrics.decodeTokensPerSecond`, `promptTokensPerSecond`,
 `memoryMedianResidentMB`, `initialThermalState`, `firstEver` (a cache-building
-run is labelled, never pooled as speed; Android `coldRun` is always `true`); `engineVersion` +
+run is labelled, never pooled as speed; on Android `coldRun` is `false` for the second run of a long text task, for `regime=warm` and for llama-bench); `engineVersion` +
 `engineArtifact` (on Android the binary found on the device, by sha256);
 `model.quantization` (Android adds `model.sha256`); the context budget in
 `conditions.contextTokens` (Android and Windows) or `metrics.contextTokensConfigured` (Mac); a
@@ -125,18 +125,18 @@ different task and never joins. An anchor measured by the engine under test
 is excluded, so the anchor's runtime differs from LiteRT-LM by design and its
 binary must be on the device too (`android/README.md`). Exit 1 = REGRESSION.
 
-**6. Profile the decode step (Android).** Per LiteRT-LM `native-benchmark-<P>x<D>`
-cell: a control capture, the same command with `--enable_profiling`, one table:
+**6. See where a row's time goes.** The row runs again with the engine's timers and a
+sampling profiler; `--beside` runs a second version, runtime or row and lists the
+differences, largest first. A cells file does every Android LiteRT-LM row and llama.cpp CPU row of the file:
 
 ```bash
-./bench profile matrices/profile-example-android.cells --campaign 2026-09-12-profile-smoke
+./bench profile "<device> <arm> <version> <model> <task>" --beside v0.21.0
+./bench profile matrices/profile-example-android.cells --campaign <name>
 ```
 
-Read `results/raw/<campaign>-android/profiles/PROFILE.md`: wall ms per decode
-step from the control, profiled op time as weight GEMV / attention+KV / transfer
-/ other, launches per step. A profiled rate is never a speed row. `./bench profile`
-drives Android; the Mac pair, run directly from the CLI built at the tag, is in
-`docs/profiling-subcommand-design.md` (Coverage: which Mac GPU accelerator profiles).
+Read `profile.html` (one row) or `results/raw/<campaign>-android/profiles/PROFILE.md`
+(a cells file). A profiled launch is never a speed row. What each engine can say, and
+which device routes have run: `docs/profiling-subcommand-design.md`.
 
 ## The two ad-hoc cases
 
@@ -164,9 +164,9 @@ per session, the pushes, an estimate) before the billed run:
 
 The host needs gcloud signed in, a project with the Device Run API enabled and
 a bucket you can write, python3 >= 3.10 with `huggingface_hub`, and the pinned
-engine files (README DDP section, step 2). `./bench doctor --platform ddp`
-checks gcloud, its sign-in, `huggingface_hub` and the 9 engine files; the README
-"Quickstart: the Android cells on a DDP lab phone" lists the whole route.
+engine files (`docs/ddp-phone.md`, step 2). `./bench doctor --platform ddp`
+checks gcloud, its sign-in, `huggingface_hub` and the engine files;
+`docs/ddp-phone.md` lists the whole route.
 
 One command does the run and what follows it: `./bench autopilot --ddp <id> --project <p> --bucket gs://<b>`
 (`--dry-run` first: no network) runs the nightly job's lab-unit sitting, checks it, commits it locally when
@@ -177,16 +177,18 @@ It starts no session until this checkout allows it: write `{"ddp_max_sessions": 
 (`./bench autopilot --switches` prints what is on; §3 there).
 
 - **One job is one lab unit and a sitting of its own.** A session's jobs start
-  together on different units (`conditions.ddp.serial`); DDP has no anchor, and
+  together on different units (`conditions.ddp.serialSha256`); DDP has no anchor, and
   the summary names the device `<model> (DDP <id>)`, so these rows never pool
   with an attached phone's.
 - **Read the cap marks.** `conditions.protocolFlags` carries `cpu-capped` (an
   engine CPU's ceiling sat below its hardware maximum) and `cpu-capped-at-start`;
   the summary's `cpu_cap_drop_pct` is the fall. A CPU-arm run past 15 % pools
-  into no number (cpu-cap-rule); a GPU-arm run pools with its mark. The wait
+  into no number (cpu-cap-rule), except on a long-input task (a fixed input of 1,024 tokens
+  or more); such a run, and a GPU-arm run, pools with its mark. A cell that has only runs past
+  the line shows their middle with a note, in no order. The wait
   before each run is per id: `cpucapWaitSeconds` in `android/ddp/devices.json`.
 - **Fields only a DDP record carries:** `device.ddp` and `conditions.ddp`
-  (session, job and execution ids, build fingerprint, serial),
+  (session, job and execution ids, build fingerprint, `serialSha256`),
   `conditions.engineCache` (what the engine caches did in that run; a later run
   can rebuild one, which `firstEver` does not show), `provenance.ddpSessionDir`.
 - **Pulled logcats carry the lab network's identifiers.** The driver replaces
@@ -346,7 +348,7 @@ read the flags in the first line before the spread.
 results/raw/<campaign>-android/app-path-android/<arm>_<model>_<task>_<timestamp>_run<N>.json  (+ .log)
 results/raw/<campaign>-mac/<runtime>_<model>_<task>.jsonl   FAILURES.txt  SKIPPED.txt  session_provenance.txt
 results/raw/<campaign>/<arm>_<model>_<task>.jsonl            host-logs/<invocation>/  decoded/   (Windows)
-results/raw/<campaign>-android/profiles/                     <tag>_<backend>_{prof,ctrl}.log  .prof.json  PROFILE.md  profile-table.csv  SKIPPED.txt  FAILURES.txt
+results/raw/<campaign>-android/profiles/                     PROFILE.md  <row>/profile.html  <row>/profile.json  SKIPPED.txt  FAILURES.txt
 results/summary/device-runs.csv                              one row per run, regenerated
 results/regression-reports/<date>-<engine>-<version>/        report.md  verdicts.json  invocation.txt
 ```

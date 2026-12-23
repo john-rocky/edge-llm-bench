@@ -1,6 +1,6 @@
 # Release index
 
-`index.json` lists every Android, macOS and iOS benchmark bundle published from this repository: its engine versions, archive names, sizes and SHA-256 digests.
+`index.json` lists every Android, macOS and iOS benchmark bundle published from this repository, and the ExecuTorch programs for Android and macOS: its engine versions, archive names, sizes and SHA-256 digests.
 
 `latest` answers "which archive carries this LiteRT-LM version" for each platform and build. From v0.19.0 on, Android has two builds of each version: `standard`, and `pregpu` with Google's prebuilt GPU accelerator, the one to use for the GPU. Prereleases and releases without an archive are left out. Among archives carrying the requested library version, the newest release publication time wins, followed by the newest archive build time and then the release tag that sorts last, with equally ranked archives from the winning release listed together.
 
@@ -12,6 +12,8 @@ curl -fsSL -o index.json https://raw.githubusercontent.com/john-rocky/edge-llm-b
 In each entry of `releases`, an archive's `litert_lm_library_version` is the version of the LiteRT-LM library inside it, read from its build record; `null` means the index read no record. For Android, the LiteRT-LM tag and the hashes of the tools and libraries inside each archive are in `android/engine-pins.json`. The library version can differ from the one in the file name: one archive of `macos-yardstick-20261214-3786ea28` is named v0.20.2 and holds the v0.20.1 library, so `latest` does not give it for v0.20.2.
 
 An archive without a recorded library version uses the release's LiteRT-LM version. An archive's optional `built` timestamp comes from its own build record. When it is absent, a date at the start of the archive name or the build date of a single-archive release can supply the time.
+
+An ExecuTorch release (`android-executorch-…`, `macos-executorch-…`) is in `releases` only: `latest` answers for LiteRT-LM. Its archive's `files` gives the SHA-256 of each program and of its two licence texts, `NOTICE.txt` and `THIRD_PARTY_LICENSES.txt`.
 
 An archive has `coreai_models_commit` when its own `BUNDLE.json` pins Core AI. The release's `engines.coreai-models.commit` is present only when every archive has that same pin.
 
@@ -83,16 +85,16 @@ the lines out again.
 
 ## Update it after a release
 
-From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `macos-yardstick` or `ios-yardstick` are indexed.
+From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `android-executorch`, `macos-yardstick`, `macos-executorch` or `ios-yardstick` are indexed.
 
-A new macOS or iOS release needs a `release.json` among its files (`scripts/release_manifest.py make`), or its build records copied to `releases/records/TAG/ARCHIVE/` (ARCHIVE without `.tar.gz`). Without either, the update stops.
+A new macOS or iOS release needs a `release.json` among its files (`scripts/release_manifest.py make`), or its build records copied to `releases/records/TAG/ARCHIVE/` (ARCHIVE without `.tar.gz`). Without either, the update stops. For an ExecuTorch release copy `BUILD_INFO.json` and `SHA256SUMS`, both in its archive.
 
 ```sh
 (
 set -eo pipefail
 work="$(mktemp -d)"
 gh api --paginate 'repos/john-rocky/edge-llm-bench/releases?per_page=100' |
-  jq -s 'add | [.[] | select(.draft | not) | select(.tag_name | test("^(android-litert-lm|macos-yardstick|ios-yardstick)"))]' > "$work/releases.json"
+  jq -s 'add | [.[] | select(.draft | not) | select(.tag_name | test("^(android-litert-lm|android-executorch|macos-yardstick|macos-executorch|ios-yardstick)"))]' > "$work/releases.json"
 jq -r '.[] | select(any(.assets[]; .name == "release.json")) | .tag_name' "$work/releases.json" |
   while read -r tag; do gh release download "$tag" --repo john-rocky/edge-llm-bench --pattern release.json --dir "$work/manifests/$tag"; done
 python3 scripts/release_manifest.py index --releases "$work/releases.json" --manifests "$work/manifests" --records releases/records --out releases/index.json

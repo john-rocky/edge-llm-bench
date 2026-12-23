@@ -1,0 +1,227 @@
+{
+  "engine": "executorch",
+  "backend": "xnnpack",
+  "requested_tag": "v1.5.1",
+  "runners": {
+    "llama_main": {
+      "engine": "executorch",
+      "binary": "llama_main",
+      "backend": "xnnpack",
+      "requested_tag": "v1.5.1",
+      "observed": "v1.5.1",
+      "commit": "3b60683923245cf472b7323426920e15623ba361",
+      "llama_main_sha256": "8a05a307720eaca7469452277648828f457ad48967333d716715232279603ce8",
+      "size_bytes": 8448416,
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so"
+      ],
+      "recipe": "examples/models/llama/README.md Step 4 (two CMake stages)",
+      "stage1_flags": [
+        "-DCMAKE_TOOLCHAIN_FILE=$NDK_ROOT/28.2.13676358/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-23",
+        "-DCMAKE_INSTALL_PREFIX=cmake-out-android",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_MODULE=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_LLM=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_LLM_RUNNER=ON",
+        "-DEXECUTORCH_ENABLE_LOGGING=1",
+        "-DPYTHON_EXECUTABLE=$BUILD_ROOT/venv/bin/python",
+        "-DEXECUTORCH_BUILD_XNNPACK=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_LLM=ON"
+      ],
+      "stage2_flags": [
+        "-DCMAKE_TOOLCHAIN_FILE=$NDK_ROOT/28.2.13676358/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-23",
+        "-DCMAKE_INSTALL_PREFIX=cmake-out-android",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DPYTHON_EXECUTABLE=$BUILD_ROOT/venv/bin/python",
+        "-DEXECUTORCH_BUILD_XNNPACK=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_LLM=ON",
+        "-DSUPPORT_REGEX_LOOKAHEAD=ON"
+      ],
+      "configured": {
+        "EXECUTORCH_PAL_DEFAULT": "posix",
+        "EXECUTORCH_ENABLE_LOGGING": "1",
+        "EXECUTORCH_LOG_LEVEL": "Info",
+        "EXECUTORCH_XNNPACK_ENABLE_KLEIDI": "ON",
+        "EXECUTORCH_XNNPACK_SHARED_WORKSPACE": "ON",
+        "EXECUTORCH_XNNPACK_ENABLE_WEIGHT_CACHE": "OFF",
+        "EXECUTORCH_BUILD_VULKAN": "OFF",
+        "EXECUTORCH_BUILD_KERNELS_TORCHAO": null,
+        "ANDROID_STL": null,
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "ndk": {
+        "path": "$NDK_ROOT/28.2.13676358",
+        "release": "r28c",
+        "revision": "28.2.13676358"
+      },
+      "cmake": "cmake version 4.5.1",
+      "codegen_python": {
+        "path": "$BUILD_ROOT/venv/bin/python",
+        "torch": "2.14.0+cpu",
+        "tag_torch_pin": "2.14.0"
+      },
+      "glslc": null,
+      "built_at": "2026-12-19T04:30:22+0900",
+      "host": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+    },
+    "gemma4_e2e_runner": {
+      "engine": "executorch",
+      "binary": "gemma4_e2e_runner",
+      "backend": "xnnpack",
+      "requested_tag": "v1.5.1",
+      "observed": "v1.5.1",
+      "commit": "3b60683923245cf472b7323426920e15623ba361",
+      "gemma4_e2e_runner_sha256": "5b3371b90a71572c073ebdac17e3f48d0d7abe3572f58143ced65fc59de0f732",
+      "size_bytes": 8528632,
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so"
+      ],
+      "recipe": "README Step 4 stage 1, then scripts/executorch/gemma4_runner/CMakeLists.txt (sha256 dd1d92e1971ef92a0734efea4847053b11548c0afb8190139adcdebeb98dfa96) over the tag's examples/models/gemma4 e2e_runner.cpp + runner/gemma4_runner.cpp, unchanged; stb f0569113c93ad095470c54bf34a17b36646bbbb5",
+      "stage1_flags": [
+        "-DCMAKE_TOOLCHAIN_FILE=$NDK_ROOT/28.2.13676358/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-23",
+        "-DCMAKE_INSTALL_PREFIX=cmake-out-android",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_MODULE=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_LLM=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_LLM_RUNNER=ON",
+        "-DEXECUTORCH_ENABLE_LOGGING=1",
+        "-DPYTHON_EXECUTABLE=$BUILD_ROOT/venv/bin/python",
+        "-DEXECUTORCH_BUILD_XNNPACK=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_LLM=ON"
+      ],
+      "stage3_flags": [
+        "-DCMAKE_TOOLCHAIN_FILE=$NDK_ROOT/28.2.13676358/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-23",
+        "-DCMAKE_INSTALL_PREFIX=cmake-out-android",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DEXECUTORCH_ROOT=$BUILD_ROOT/src/executorch",
+        "-DET_CMAKE_OUT=$BUILD_ROOT/src/executorch/cmake-out-android"
+      ],
+      "configured": {
+        "EXECUTORCH_PAL_DEFAULT": "posix",
+        "EXECUTORCH_ENABLE_LOGGING": "1",
+        "EXECUTORCH_LOG_LEVEL": "Info",
+        "EXECUTORCH_XNNPACK_ENABLE_KLEIDI": "ON",
+        "EXECUTORCH_XNNPACK_SHARED_WORKSPACE": "ON",
+        "EXECUTORCH_XNNPACK_ENABLE_WEIGHT_CACHE": "OFF",
+        "EXECUTORCH_BUILD_VULKAN": "OFF",
+        "EXECUTORCH_BUILD_KERNELS_TORCHAO": null,
+        "ANDROID_STL": null,
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "ndk": {
+        "path": "$NDK_ROOT/28.2.13676358",
+        "release": "r28c",
+        "revision": "28.2.13676358"
+      },
+      "cmake": "cmake version 4.5.1",
+      "codegen_python": {
+        "path": "$BUILD_ROOT/venv/bin/python",
+        "torch": "2.14.0+cpu",
+        "tag_torch_pin": "2.14.0"
+      },
+      "glslc": null,
+      "built_at": "2026-12-19T04:30:22+0900",
+      "host": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+    },
+    "et_native_bench": {
+      "engine": "executorch",
+      "binary": "et_native_bench",
+      "backend": "xnnpack",
+      "requested_tag": "v1.5.1",
+      "observed": "v1.5.1",
+      "commit": "3b60683923245cf472b7323426920e15623ba361",
+      "et_native_bench_sha256": "3fde898e28e211cf221d8b3ba5844ccfb3bdaf84da4335886f2841772420c671",
+      "size_bytes": 8422112,
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so"
+      ],
+      "recipe": "README Step 4 stage 1, then scripts/executorch/native_bench/CMakeLists.txt (sha256 8c1c3c3a7860baeab3178b7b58f9cdda57fcaa823acd98e97f936710b37d5238) over et_native_bench.cpp (sha256 779ed4c7ad74cf33d311b8545e805bb7d2ecab36f4de3107e29090d05b7f85fe): the tag's runner components, unchanged",
+      "stage1_flags": [
+        "-DCMAKE_TOOLCHAIN_FILE=$NDK_ROOT/28.2.13676358/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-23",
+        "-DCMAKE_INSTALL_PREFIX=cmake-out-android",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_MODULE=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_LLM=ON",
+        "-DEXECUTORCH_BUILD_EXTENSION_LLM_RUNNER=ON",
+        "-DEXECUTORCH_ENABLE_LOGGING=1",
+        "-DPYTHON_EXECUTABLE=$BUILD_ROOT/venv/bin/python",
+        "-DEXECUTORCH_BUILD_XNNPACK=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_OPTIMIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_QUANTIZED=ON",
+        "-DEXECUTORCH_BUILD_KERNELS_LLM=ON"
+      ],
+      "stage4_flags": [
+        "-DCMAKE_TOOLCHAIN_FILE=$NDK_ROOT/28.2.13676358/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-23",
+        "-DCMAKE_INSTALL_PREFIX=cmake-out-android",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DEXECUTORCH_ROOT=$BUILD_ROOT/src/executorch",
+        "-DET_CMAKE_OUT=$BUILD_ROOT/src/executorch/cmake-out-android"
+      ],
+      "configured": {
+        "EXECUTORCH_PAL_DEFAULT": "posix",
+        "EXECUTORCH_ENABLE_LOGGING": "1",
+        "EXECUTORCH_LOG_LEVEL": "Info",
+        "EXECUTORCH_XNNPACK_ENABLE_KLEIDI": "ON",
+        "EXECUTORCH_XNNPACK_SHARED_WORKSPACE": "ON",
+        "EXECUTORCH_XNNPACK_ENABLE_WEIGHT_CACHE": "OFF",
+        "EXECUTORCH_BUILD_VULKAN": "OFF",
+        "EXECUTORCH_BUILD_KERNELS_TORCHAO": null,
+        "ANDROID_STL": null,
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "ndk": {
+        "path": "$NDK_ROOT/28.2.13676358",
+        "release": "r28c",
+        "revision": "28.2.13676358"
+      },
+      "cmake": "cmake version 4.5.1",
+      "codegen_python": {
+        "path": "$BUILD_ROOT/venv/bin/python",
+        "torch": "2.14.0+cpu",
+        "tag_torch_pin": "2.14.0"
+      },
+      "glslc": null,
+      "built_at": "2026-12-19T04:30:22+0900",
+      "host": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+    }
+  }
+}

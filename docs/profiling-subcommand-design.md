@@ -1,116 +1,116 @@
-# Operator profiling as a `bench` subcommand — `./bench profile` (v1, 2026-09-12)
+# Where a row's time goes: `./bench profile`
 
-Goal: a run can carry LiteRT-LM's per-op profile next to its speed record, so
-an agent that measured a bundle can also see where the decode step goes -
-without the profile ever changing the speed number. The command below ran
-end to end on the Pixel 8a today (one size per cell); the sweep flag is
-implemented but has not been driven through `./bench profile` yet - the
-09-11 sizes came from the hand scripts stored with those captures.
+A row says how fast a model ran. This command runs the row again on the same kind of device and says where the time went:
+one HTML page, prompt and decode apart, per function and per operation, beside the speed without a profiler. It is for
+whoever makes a model file or an engine and wants it faster.
 
-## What runs today
+An Android row needs a phone on a USB cable and `adb`, or `--ddp <device>` for a phone of a device lab, with `gcloud` signed
+in. The lab is billed to `--project` (default: `$BENCH_DDP_PROJECT`, else the project `gcloud` is set to), and the files go
+through `--bucket` (default: `$BENCH_DDP_BUCKET`, else `gs://<project>-devicerun`). The engine build of each side has to be
+in `android/bin/<version>/`; a fresh clone has none, and [android/README.md](../android/README.md) says how to get one.
+A run that stops early leaves its folder under `results/raw/`. When a lab run was cut off on your side, `./bench profile --page
+<folder>` still fetches what the lab measured; that session is paid for already. Otherwise delete the folder, or name another
+with `--out`, before you run again. `--dry-run` needs the builds too. On an attached phone the model file stays in `/data/local/tmp/llmbench/models`, as
+after every other command; the engines and their caches are removed. Only CPU rows on a lab phone have run from start to end
+so far; the last table says how far each device is.
+
+**See one first, without a phone:** [`profile.html`](../results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/profile.html) of Gemma 4 E2B on LiteRT-LM v0.19.0, on the CPU of a Pixel 8a. GitHub
+shows the file as text; the first line brings the page here, to open in a browser. The README's clone leaves `results/raw/` out;
+the other two lines fetch the whole run and make its page again.
 
 ```
-./bench profile <cells> [--campaign NAME] [--max-num-tokens A,B,C] [--allow-large-context]
+curl -LO https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/profile.html
+git sparse-checkout add '/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/'
+./bench profile --page results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm
 ```
 
-- **Input.** A cells file; eligible cells are `android litert-lm ...
-  native-benchmark-<P>x<D>` (the `litert_lm_advanced_main` path - the binary
-  `--enable_profiling` belongs to; `runtime/engine/shared_flags.cc` in
-  [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), "Enable per-op
-  profiling.", present at v0.16.0 and v0.17.0). Other Android cells go to
-  `profiles/SKIPPED.txt` with the reason; lines for other platforms are
-  ignored, as in `matrix`. Example: `matrices/profile-example-android.cells`.
-- **Per cell, one pair.** The control: one normal `run_cell.py` capture
-  (thermal gate, cooldown, capture gate) whose record lands in
-  `<campaign>/app-path-android/` as an ordinary speed row; a control that
-  turns out to be the engine's cache-building run (`firstEver`) is repeated
-  once, since its wall time divides the whole table. Then the profiled twin:
-  the same on-device command plus `--enable_profiling`. The twin's console
-  log, a copy of the control's log and its record go to `<campaign>/profiles/`
-  as `<tag>_<backend>_prof.log`, `<tag>_<backend>_ctrl.log`, `<tag>_<backend>.prof.json`
-  (`conditions.profiling=true`, `provenance.controlRecord`); the tag is
-  model + bundle file + PxD + context, and an existing pair is never
-  overwritten. They live outside `app-path*/`, so `build_summary.py` never
-  counts the profiled rate as speed. The one-driver-per-device lock is the
-  campaign runner's (`android/bench/run_profile.py` imports `run_cell.py`
-  rather than changing it).
-- **Then the table.** `scripts/profile/profile_report.py` writes
-  `profiles/PROFILE.md` and `profile-table.csv`: per (model, backend) the
-  wall ms per decode step from the *control*, the profiled op time per
-  recorded decode step grouped into weight GEMV / attention+KV / transfer /
-  other, the part of the wall the profiled ops do not cover, launches per
-  step, one factual reading per row, and a cpu-vs-gpu node-type comparison
-  for every model that has both backends. The parsers `scripts/profile/prof_table.py`
-  and `prof_cmp.py` are ports of the scripts stored with the 2026-09-11
-  captures and reproduce that table row for row; `graph_slices.py` (a static
-  walk of the bundle's graphs, needs the `ai_edge_litert` wheel) is a
-  standalone tool.
-- **Sweeps.** `--max-num-tokens 1024,4096` repeats the pair per context size,
-  with the controls under `profiles/controls-ctx<N>/` so that rows differing
-  only in context never pool in the summary (the 09-11 hand sweep: 384 / 1024
-  / 4096 / 32771). Above 8192 on a phone the command refuses unless
-  `--allow-large-context`: the 32771-token GPU run rebooted the S26.
-- **Exit codes.** 0 = every pair complete; 1 = a pair lacks its control or a
-  usable profile (the failed twin's log stays on disk, `profiles/FAILURES.txt`
-  names it, and the table skips it); 2 = bad cells file, no eligible cell, or
-  a refused context size; 3 = another driver holds the device.
+**Then a row of your own choice:**
 
-## Two facts that shape it
+```
+./bench profile "Pixel 8a litert-lm-cpu litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm long-context-1024-gen256" --beside llama.cpp
+./bench profile results/raw/<campaign>/app-path-android/<record>.json --beside <runtime>
+./bench profile <row> --ddp akita-35              # a phone of a device lab (billed; at most 15 device minutes)
+./bench profile <file>.cells --campaign <name>    # every Android LiteRT-LM row and llama.cpp CPU row
+./bench profile --page <folder>                   # the page again, from what an earlier run left
+```
 
-1. **Profiling changes the number.** On the S26 (v0.16.0) the profiled run
-   decoded well below its control on the GPU (26.0 vs 59.8 tok/s Qwen3-0.6B
-   mixed_int4, 13.3 vs 27.0 Gemma 4 E2B, 10.4 vs 20.7 Qwen2.5-1.5B q8) and
-   between 24% below and 2% above on the CPU. So the profiled run's rate is
-   never a benchmark row; the wall-time budget the ops are compared against
-   comes from the control run.
-2. **The CPU profiler buffer drops events.** Three of the four S26 CPU runs
-   log one `Dropping ProfileBuffer event` (Qwen2.5-1.5B q8: none); 131-256 of
-   the 256 decode steps were recorded (Qwen3-0.6B 225, its wi4b32 build 218,
-   Gemma 4 E2B 131, Qwen2.5 q8 256). Op sums are normalized per *recorded*
-   step (`prof_table.py` reads the step count off the rows).
+A row is a record file, or words of the row as `results/summary/device-runs.csv` has them. Words that fit no
+row, or rows that differ, are answered with what to add. `--beside` takes an engine version, a runtime or another row, and
+may be given again. `--dry-run` prints what would run. Exit: 0 the page is complete, 1 something is missing in it (the page
+says what), 2 nothing to run, 3 another driver is on the phone.
 
-## Coverage
+**`--beside` says where two sides spend their time, not which is faster.** Its parts come from one sampled launch a side. A
+sentence on speed comes only from the launches without a profiler, and only where the rule of every table here allows an order
+(`render_leaderboard.py`, `methodology/fairness-rules.md` same-state-rule). One launch a side never does; `--controls 2` (a
+phone's CPU) or `--controls 3` (its GPU) runs more of them in turns.
 
-| device / route | state |
+## What runs
+
+Per side on Android: one launch to warm the caches (LiteRT-LM), the row's own command, the same under a sampling profiler, and
+for LiteRT-LM twice with the engine's own timers (2 and 66 generated tokens). On a Mac and on Linux: the row's own command and
+the same under a profiler, on a Mac after one launch that warms the caches. `profile.html` and `profile.json` hold the result,
+`phone/` what the engines and profilers printed (the folder has this name on a Mac and on Linux too).
+
+With `--ddp` the command says before it starts which lab phone, how many device minutes at most, which Cloud project and which
+bucket it uses. Without a Cloud project it starts nothing.
+
+**A launch with a profiler on is never a speed result.** The run is stored in a folder of its own, its record says
+`conditions.profiling: true`, `scripts/build_summary.py` leaves such records out, and the page prints the speeds with and
+without a profiler. On the Galaxy S26 (v0.16.0) the engine's timers more than halved the GPU's decode speed (26.0 against
+59.8 tok/s, Qwen3 0.6B mixed_int4), so a GPU's operations are held against the launch without them.
+
+## What each engine can say about its own time
+
+| engine | per operation | what it leaves out |
+|---|---|---|
+| LiteRT-LM, CPU | `--enable_profiling`: a table by node type | Prompt and decode are in one table: the page takes them apart with two launches of different length. The buffer holds 512 × 1024 events; a launch that overflowed it (`Dropping ProfileBuffer event`) is not used. A YNNPACK partition is one row, without what is inside. With some models the engine reads prompt tokens once more after the answer, two or many. Their time is in the engine's table; the page takes it off and says so. |
+| LiteRT-LM, GPU | the same flag: a row per kernel on Android (OpenCL) and with the Metal accelerator on a Mac | The WebGPU accelerator stops with `UNIMPLEMENTED: Profile is not implemented` (v0.16.0, v0.17.0). |
+| llama.cpp | nothing on the CPU and with Metal | A Vulkan build has `GGML_VK_PERF_LOGGER=1`; OpenCL's timers are a build option. With `-lv 3` llama-cli prints how long prompt and decode took, which places them in the samples. |
+| ExecuTorch | nothing: its event tracer is a build option | The runners are also stripped, so a sampler sees addresses. Not profiled. |
+
+A sampler sees functions in every engine that keeps their names: `simpleperf` on Android (no root needed), `perf` on Linux
+where `kernel.perf_event_paranoid` allows it, Instruments' Time Profiler (`xctrace`) or `sample` on a Mac.
+
+| binary | function names |
 |---|---|
-| Pixel 8a, v0.16.0 pinned binary, cpu and gpu | `./bench profile` end to end, 2026-09-12 (Qwen3-0.6B mixed_int4, 128x256, `max_num_tokens` 1024): `results/raw/2026-09-12-profile-smoke-android/profiles/` |
-| Galaxy S26, v0.16.0, cpu and gpu | captured by hand 2026-09-11 with the same command shape (four bundles): `results/raw/2026-09-11-catalog-x13-s26-android/profiles/`; `profile_report.py` runs over that directory as is |
-| Mac Studio M4 Max, v0.16.0 CLI built from the tag, cpu and gpu | run by hand 2026-09-13, since the harness's Mac runner goes through the C API, which has benchmark getters but no profiling call. `litert_lm_advanced_main` built in a clean checkout of the v0.16.0 tag with upstream's macOS command as written, `bazel build //runtime/engine:litert_lm_advanced_main` (Xcode 27, bazel 7.6.1 from `.bazelversion`); the binary links `libGemmaModelConstraintProvider.dylib` by `@rpath` and loads its GPU accelerator by name, so the tag's `prebuilt/macos_arm64` dylibs sit beside it. With all of them there, `--backend=gpu` logs `Attempting to load GPU accelerator(libLiteRtGpuAccelerator.dylib)`, then `(libLiteRtWebGpuAccelerator.dylib)`, then `RegisterAccelerator ... name=GPU WebGPU` - the accelerator the yardstick also logs; the control runs, and the profiled twin exits 13 at `delegate_webgpu.cc:470 UNIMPLEMENTED: Profile is not implemented` (node `LITERT_WEBGPU` fails to invoke); the same line (`delegate_webgpu.cc:511`) from a v0.17.0 build with the v0.17.0 dylibs. With only `libLiteRtMetalAccelerator.dylib` and `libLiteRtTopKMetalSampler.dylib` beside the binary the registry falls through to `name=GPU Metal`, and the profiled run completes with the full per-op table (Run Order, node-type summary, delegate statistics, no dropped events); the cpu pair completes too (one dropped-buffer event, 225 of 256 steps recorded, as on the Pixel 8a). Records: `results/raw/2026-09-13-profile-smoke-mac/profiles/` - the pairs as `<tag>_cpu_*`, `<tag>_gpu_*` (Metal) and `<tag>-webgpu_gpu_*` (the failed twin kept, listed under Incomplete pairs), the run script and record writer beside the logs, PROFILE.md from `profile_report.py`. One parser change came out of it: the Metal log lists the delegate's own node (`LITERT_METAL`, one row per invoke, its time containing every kernel under it), which `prof_table.py` now keeps out of the op sums and reports apart; the Android and S26 logs carry no such row and their tables are unchanged. `./bench profile` drives Android; on the Mac the pair is run directly with that script |
-| iPhone | no CLI on the device, so only route (b): an upstream C API addition, `litert_lm_engine_settings_enable_profiling` + `litert_lm_benchmark_info_get_profile_summary` - `BenchmarkInfo` already carries the summary and the executor already has `StartProfiling`, so the yardstick and the iPhone app would get it through the existing benchmark path. The Mac row says which GPU accelerator answers `--enable_profiling` today: the iPhone app runs on the Metal accelerator |
+| LiteRT-LM for Android, llama.cpp releases | yes |
+| LiteRT-LM's Linux wheel, LiteRT's GPU accelerator libraries | no, addresses only |
+| ExecuTorch runners (`-Wl,-s` in the example's CMake file) | no |
 
-## What the table surfaces (example, one phone)
+## How the parts are read
 
-S26, v0.16.0, Qwen3-0.6B mixed_int4, p128 / d256, `max_num_tokens=1024`:
-the CPU decode step is 32.1 ms wall; the profiled ops sum to 35.4 ms per
-recorded step (above the wall: the profiler's own cost sits inside the op
-times), 26.7 ms of it in attention+KV nodes, 2316 launches per step. The
-GPU decode step is 16.7 ms wall; profiled kernels sum to 9.9 ms (7.5 weight
-GEMV, 0.6 attention+KV, 856 launches), 6.8 ms outside the profiled kernels.
-The context sweep on the same phone (one bundle, four sizes, one run each)
-showed the CPU decode step growing with `max_num_tokens` while the GPU step
-did not. These are observations from one device and one version - inputs to a
-re-test, not properties of the runtime.
+- **By function** is the time of one thread, the one that gives the answer: what it computed, what it waited for, and the
+  time it was not running. The parts are shares of the time the engine itself measured for the same launch. The other
+  threads have a table of their own: four threads that share a step are not four times its length.
+- **By operation** is the engine's table. Sampling, copies and handing work to a delegate are in none of its rows; they are
+  the row "between the operations", so that the parts add up.
+- LiteRT-LM's prompt and decode are told apart by names on the stacks (`Tasks::Prefill`, `Tasks::Decode`). llama.cpp's
+  stacks have none: its own two durations are laid back from its last computation.
+- The page's notes say what is wrong or missing: samples the profiler's report left out, a launch that ran on another
+  backend, a lowered clock, timers that cover less than 95 % of the time.
 
-## Next, in order
+## A cells file
 
-1. The Pixel 8a pair set for the rest of the dashboard models. The Mac pair
-   ran by hand on 2026-09-13 (Coverage); `./bench profile` does not drive it.
-2. A fake-adb selftest for `run_profile.py` beside `android/bench/selftest.py`.
-3. System profiling: captured and read once per host on 2026-09-12 and
-   written up as the second skill, `skills/profile-litert-lm-system/SKILL.md`
-   - Android `simpleperf` on the Pixel 8a (user-space samples, whole process
-   and attached during decode, dwarf callers) and Instruments on the Mac
-   Studio (`xcrun xctrace` Metal System Trace and Time Profiler, attached to
-   the yardstick; `--launch` hung the runner before the model loaded) and,
-   on 2026-09-13, on the iPhone 17 Pro (the same two templates attached over
-   USB to the signed harness app; `results/raw/2026-09-13-profile-smoke-ios/`), each
-   paired with an unprofiled control and stored under
-   `results/raw/2026-09-12-profile-smoke-{android,mac}/profiles/system/`
-   (`SYSTEM.md` there is the reading; `scripts/profile/xctrace_tables.py`
-   turns the exported tables into GPU occupancy and CPU self-time text). The
-   profiler's cost on the rate: 13 % for whole-process sampling on the CPU
-   backend, under 1 % for Instruments attached on the Mac. Folding the
-   capture into `./bench` as a `--system` step is the part not done.
+Each Android LiteRT-LM (CPU, GPU) and llama.cpp (CPU) row first runs as `./bench matrix` runs it, into
+`<campaign>-android/app-path-android/`: an ordinary speed row, which is then profiled into `profiles/<row>/`.
+`profiles/PROFILE.md` lists the pages; `SKIPPED.txt` and `FAILURES.txt` say what has none and why.
+`--max-num-tokens A,B,C` runs each row at several context sizes, with the control runs in `profiles/controls-ctx<N>/` so that
+they never pool in the summary. Sizes above 8192 need `--allow-large-context`: a GPU profile at 32,771 tokens rebooted a
+Galaxy S26. Example: `matrices/profile-example-android.cells`.
 
-Runtime: [LiteRT](https://github.com/google-ai-edge/litert);
-engine: [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM).
+## State of each route
+
+| route | state |
+|---|---|
+| Android, device lab | has run from start to end on a lab Pixel 8a (CPU rows) |
+| Android, attached phone, and a cells file | the same script on the phone; tested with a stand-in for `adb`, not yet on a phone |
+| Mac | does not work yet: the launch under Instruments did not end within its time limit in either of two tries. The launch without a profiler works. There is no table by operation: the Mac program (`yardstick`) calls the engine through its C API, which has no profiling call |
+| Linux | tested on stored profiler output, not yet end to end. Where the system forbids `perf`, the command prints the setting that allows it |
+| iPhone | not covered; `skills/profile-litert-lm-system/SKILL.md` has the way by hand |
+
+Pairs captured before 2026-12-23 are a control and a `--enable_profiling` twin
+(`results/raw/2026-09-11-catalog-x13-s26-android/profiles/`, `results/raw/2026-09-12-profile-smoke-android/profiles/`,
+`results/raw/2026-09-13-profile-smoke-mac/profiles/`). They have no page: `PROFILE.md` in each folder is their table, made by
+`scripts/profile/profile_report.py <profiles folder>`.
+
+Code: `scripts/why_slow/`. Tests: `python3 scripts/why_slow/test_why_slow.py` (no phone, no network).

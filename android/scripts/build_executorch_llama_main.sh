@@ -63,7 +63,8 @@
 # SHA256SUMS (every runner in the directory), BUILD_INFO.json (per runner: requested tag,
 # observed describe, the flags of its stages, toolchain). The pin registry
 # (android/engine-pins.json) is not written here; the witness entry is printed for whoever
-# registers it.
+# registers it. Beside it executorch-<tag>[-vulkan]-symbols/: the function names of each runner,
+# which the runners themselves are linked without (runner_symbols.sh).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -330,5 +331,14 @@ print(json.dumps({"executorch": {key: {"requested_tag": tag, "observed": observe
                                         **{f"{name}{suffix}_sha256": entry[f"{name}_sha256"]
                                            for name, entry in sorted(runners.items())}}}}, indent=2))
 PY
+
+for runner in "${RUNNERS[@]}"; do
+  BIN="$(runner_bin "$runner")"
+  if cmp -s "$BIN" "$OUT/$runner"; then
+    "$REPO_ROOT/android/scripts/runner_symbols.sh" "$(dirname "$BIN")" "$runner" "$(dirname "$READELF")" "$OUT-symbols/$runner.symbols.txt.gz"
+  else
+    echo "WARN: $OUT/$runner is another build than this one: no function names written for it"
+  fi
+done
 
 echo "== done: $OUT"

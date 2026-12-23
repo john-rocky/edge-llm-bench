@@ -706,7 +706,7 @@ PY
   sed 's/^/    /' "$ws/device_pre.txt" | tee -a "$STATE/driver.log"
   foreign_engines >"$ws/foreign.txt" 2>&1 || true
   if [[ -s "$ws/foreign.txt" ]]; then
-    log "window $(basename "$ws"): another lane's engine runs on the phone under our hold:"; sed 's/^/    /' "$ws/foreign.txt" | tee -a "$STATE/driver.log"
+    log "window $(basename "$ws"): another engine runs on the phone under this hold:"; sed 's/^/    /' "$ws/foreign.txt" | tee -a "$STATE/driver.log"
     STOP="foreign engine on the phone"; touch "$ws/RELEASE"; wait "$KEEPER" 2>/dev/null || true; return 0
   fi
   # what this window will overwrite outside its own names, pulled first

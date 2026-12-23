@@ -11,7 +11,7 @@ this harness without prior knowledge of the repo. Same format as the skills in
   connected Android phone or a Mac, on a Developer Device Platform phone
   with no adb, or on a Windows PC over SSH, ad hoc: write the cells, run them, read the
   stored record; side-load a bundle that is not published yet, or measure a
-  build newer than the pin; profile the decode step per op on Android
+  build newer than the pin; see where a row's time goes
   (`./bench profile`, [`docs/profiling-subcommand-design.md`](../docs/profiling-subcommand-design.md)).
 
 * [`profile-litert-lm-system/`](profile-litert-lm-system/) — Profile a

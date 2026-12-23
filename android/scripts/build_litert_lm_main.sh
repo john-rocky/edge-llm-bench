@@ -28,6 +28,10 @@
 #                     (nothing cloned, fetched, built or written)
 #   ANDROID_NDK_HOME  NDK path (default: newest under ~/Library/Android/sdk/ndk)
 #   LITERTLM_SRC      scratch clone dir (default: ~/.cache/apple-silicon-llm-bench/litert-lm-<label>)
+#   LITERTLM_LOCAL_CHECKOUT  1: with LITERTLM_REF=<sha> and LITERTLM_SRC = an existing clone that holds the commit, no
+#                     fetch and no lookup: the sha resolves in that clone (git rev-parse), the checkout runs with
+#                     GIT_LFS_SKIP_SMUDGE=1 and git-lfs pulls prebuilt/android_arm64/* only; many commits built in one
+#                     clone share one bazel output base (scripts/engine_bisect.py, text verdicts)
 #   LITERTLM_GPU_ACCELERATOR  prebuilt: empty the Android branch of runtime/executor:default_static_gpu_accelerator
 #                     in the checkout, so the binaries load the checkout's prebuilt libLiteRtGpuAccelerator.so at run
 #                     time (log: "Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered"), the GPU
@@ -131,6 +135,15 @@ fi
 TAG="${LITERTLM_TAG:-}"
 REF="${LITERTLM_REF:-}"
 REF="${REF#refs/heads/}"
+LOCAL="${LITERTLM_LOCAL_CHECKOUT:-}"
+[[ "$LOCAL" != "0" ]] || LOCAL=""
+if [[ -n "$LOCAL" ]]; then
+  [[ "$REF" =~ $SHA_RE ]] || {
+    echo "ERROR: LITERTLM_LOCAL_CHECKOUT=1 builds a commit sha (LITERTLM_REF=<7-40 hex digits>), not" \
+         "'${TAG:-$REF}'" >&2; exit 1; }
+  [[ -n "${LITERTLM_SRC:-}" && -d "${LITERTLM_SRC:-}/.git" ]] || {
+    echo "ERROR: LITERTLM_LOCAL_CHECKOUT=1 needs LITERTLM_SRC = an existing clone that holds the commit" >&2; exit 1; }
+fi
 [[ -n "$TAG$REF" ]] || TAG="v0.17.0"
 
 if [[ -z "${ANDROID_NDK_HOME:-}" ]]; then
@@ -163,7 +176,12 @@ if [[ -n "$REF" ]]; then
     RESOLVED="git ls-remote $REMOTE $FETCH"
   elif [[ "$REF" =~ $SHA_RE ]]; then
     HEX="$(printf '%s' "$REF" | tr 'A-F' 'a-f')"
-    if [[ ${#HEX} -eq 40 ]]; then
+    if [[ -n "$LOCAL" ]]; then
+      COMMIT="$(git -C "$LITERTLM_SRC" rev-parse --verify --quiet "$HEX^{commit}" || true)"
+      RESOLVED="git rev-parse in $(tilde "$LITERTLM_SRC") (LITERTLM_LOCAL_CHECKOUT=1)"
+      [[ "$COMMIT" =~ $FULL_RE ]] || {
+        echo "ERROR: LITERTLM_REF=$REF: no single commit of $(tilde "$LITERTLM_SRC") starts with it" >&2; exit 1; }
+    elif [[ ${#HEX} -eq 40 ]]; then
       COMMIT="$HEX"
       RESOLVED="a full sha (no lookup)"
     else
@@ -256,6 +274,8 @@ if [[ ! -d "$SRC/.git" ]]; then
   echo "src=$(tilde "$SRC")"
 elif [[ -n "$TAG" ]]; then
   echo "src=$(tilde "$SRC") (exists: built as it is)"
+elif [[ -n "$LOCAL" ]]; then
+  echo "src=$(tilde "$SRC") (exists: checkout only, no fetch)"
 else
   echo "src=$(tilde "$SRC") (exists: fetch + checkout only)"
 fi
@@ -267,6 +287,11 @@ if [[ -n "$TAG" ]]; then
     run mkdir -p "$(dirname "$SRC")"
     run git clone --depth 1 --branch "$TAG" "$REMOTE" "$SRC"
   fi
+elif [[ -n "$LOCAL" ]]; then
+  echo "== checking out LiteRT-LM $COMMIT in $(tilde "$SRC") (no fetch)"
+  # a smudging checkout would pull every platform's prebuilt/ through git-lfs; the build needs android_arm64's
+  run env GIT_LFS_SKIP_SMUDGE=1 git -C "$SRC" checkout -q --detach "$COMMIT"
+  run git -C "$SRC" lfs pull -I 'prebuilt/android_arm64/*'
 else
   echo "== fetching LiteRT-LM $REQUESTED ($COMMIT) -> $(tilde "$SRC")"
   if [[ ! -d "$SRC/.git" ]]; then

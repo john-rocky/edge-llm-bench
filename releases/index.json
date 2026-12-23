@@ -162,6 +162,103 @@
     {
       "archives": [
         {
+          "bytes": 6357618,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "acdcb2c9f8b02ca51ef53ce6f102206d69fe3a9b3e25987799576a9816018200",
+            "THIRD_PARTY_LICENSES.txt": "45e049a5b519a70b0f08e9292ff0de8662440d12392700e02de17b96fbe890dc",
+            "gemma4_e2e_runner": "ad4b326785db9da7ed4e2b747f705a8811bd2e37a5a36e094fd57690e606e515",
+            "llama_main": "ef78a726ddec2e4d221049b3e2bd604a071cb5aa1899ccaab4981ac37d37646c"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.6.0-macos-arm64-xnnpack.tar.gz",
+          "sha256": "e01e8c299e0e92f5a07472864fbd28ee15f7eae2c0b94eb83cbe18621580b44f",
+          "variant": "xnnpack"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 6357618,
+          "name": "executorch-v1.6.0-macos-arm64-xnnpack.tar.gz",
+          "sha256": "e01e8c299e0e92f5a07472864fbd28ee15f7eae2c0b94eb83cbe18621580b44f"
+        },
+        {
+          "bytes": 111,
+          "name": "executorch-v1.6.0-macos-arm64-xnnpack.tar.gz.sha256",
+          "sha256": "a3eea7ecc1926fc105c8707c469918dc5d230e9fcbe6ee90197989889fcc8fc2"
+        }
+      ],
+      "build_source": {
+        "commit": "ee3b01c8a3312d47fa43db630cecf735b4519b6a",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154",
+          "version": "v1.6.0"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-22T03:26:32Z",
+      "source": "bundle-records",
+      "tag": "macos-executorch-v1.6.0"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 9742658,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "acdcb2c9f8b02ca51ef53ce6f102206d69fe3a9b3e25987799576a9816018200",
+            "THIRD_PARTY_LICENSES.txt": "3a1aebfdc9892d76bdda6fd2552b72b6f4572c634c4213c3f8123ed824c3269f",
+            "et_native_bench": "ea89ec1567494548460490bb47bd6ad68479b563bb74ab48120b0881d99ae218",
+            "gemma4_e2e_runner": "abe1e0ae399ecf64715a0ec5c6511434f91ec07d5a267e207fad7d8644cb2908",
+            "llama_main": "57ed79d123b898f89c0b7b02ea3f79e282fa4b9fa6bc55d8b62ac3687b455ace"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.6.0-android-arm64-xnnpack.tar.gz",
+          "sha256": "13c117171c0d9a2646f98b723b70d27c8b76963645d897fa673d5d42e7799d5f",
+          "variant": "xnnpack"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 9742658,
+          "name": "executorch-v1.6.0-android-arm64-xnnpack.tar.gz",
+          "sha256": "13c117171c0d9a2646f98b723b70d27c8b76963645d897fa673d5d42e7799d5f"
+        },
+        {
+          "bytes": 113,
+          "name": "executorch-v1.6.0-android-arm64-xnnpack.tar.gz.sha256",
+          "sha256": "78244be5f6d273fa45802788c43a3d7145f29f53e25f9244724378c21df0d518"
+        }
+      ],
+      "build_source": {
+        "commit": "ee3b01c8a3312d47fa43db630cecf735b4519b6a",
+        "repo": null
+      },
+      "built": "2026-12-18",
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "4776f71b6f0daa5dfc7d758d5836fc1cc0d40154",
+          "version": "v1.6.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-22T03:26:27Z",
+      "source": "bundle-records",
+      "tag": "android-executorch-v1.6.0"
+    },
+    {
+      "archives": [
+        {
           "bytes": 34047568,
           "default": true,
           "gpu": null,
@@ -298,6 +395,103 @@
       "published_at": "2026-12-19T06:11:27Z",
       "source": "manifest",
       "tag": "macos-yardstick-20261219-724fee63"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 6207308,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "bb8e5258e5c52b888d9bff95675737bcfb1a0abb3cd00969748d174185607da8",
+            "THIRD_PARTY_LICENSES.txt": "611a291f088b3ecb4a5992df33854601f2dd6847a1e3ba5596ddb2f20520d4ec",
+            "gemma4_e2e_runner": "3be835d1b4c7b9946671dcbfdcb9578234eb1972a0e4d562fae4a6661c783b59",
+            "llama_main": "9dcd02e2c51e9c6a3366e68080b4d15995648e15bce93aa58325b5367f887290"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.5.1-macos-arm64-xnnpack.tar.gz",
+          "sha256": "8ecd0bf1c2fe6465043e5a77c263c62c39105e2e73b889f8a710493b80d6c649",
+          "variant": "xnnpack"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 6207308,
+          "name": "executorch-v1.5.1-macos-arm64-xnnpack.tar.gz",
+          "sha256": "8ecd0bf1c2fe6465043e5a77c263c62c39105e2e73b889f8a710493b80d6c649"
+        },
+        {
+          "bytes": 111,
+          "name": "executorch-v1.5.1-macos-arm64-xnnpack.tar.gz.sha256",
+          "sha256": "cdcb67dfe63580756113c020030f9038f0b7ae2b59580ee5980864a2a00d54f3"
+        }
+      ],
+      "build_source": {
+        "commit": "aab02e5bb2ee64307bd4c90c893cd3f5d74529a3",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "3b60683923245cf472b7323426920e15623ba361",
+          "version": "v1.5.1"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-19T05:04:48Z",
+      "source": "bundle-records",
+      "tag": "macos-executorch-v1.5.1"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 9556893,
+          "default": true,
+          "files": {
+            "NOTICE.txt": "bb8e5258e5c52b888d9bff95675737bcfb1a0abb3cd00969748d174185607da8",
+            "THIRD_PARTY_LICENSES.txt": "da98adfd13f41394c40f3c54e09f8103ec764dd3aef9af0ea6a1f1b128965cda",
+            "et_native_bench": "3fde898e28e211cf221d8b3ba5844ccfb3bdaf84da4335886f2841772420c671",
+            "gemma4_e2e_runner": "5b3371b90a71572c073ebdac17e3f48d0d7abe3572f58143ced65fc59de0f732",
+            "llama_main": "8a05a307720eaca7469452277648828f457ad48967333d716715232279603ce8"
+          },
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "executorch-v1.5.1-android-arm64-xnnpack.tar.gz",
+          "sha256": "cb1374ccf9a68da974c21155fc8ee248ebcd9e3ea373ac29e618c5f4ba165d36",
+          "variant": "xnnpack"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 9556893,
+          "name": "executorch-v1.5.1-android-arm64-xnnpack.tar.gz",
+          "sha256": "cb1374ccf9a68da974c21155fc8ee248ebcd9e3ea373ac29e618c5f4ba165d36"
+        },
+        {
+          "bytes": 113,
+          "name": "executorch-v1.5.1-android-arm64-xnnpack.tar.gz.sha256",
+          "sha256": "42df9e9c288a990c9308da29e4f450dc75551ee9eff2979c2e283fea6451053c"
+        }
+      ],
+      "build_source": {
+        "commit": "0b7a770df28343afee9baa304d094f9974a16154",
+        "repo": null
+      },
+      "built": "2026-12-18",
+      "checked_on": null,
+      "engines": {
+        "executorch": {
+          "commit": "3b60683923245cf472b7323426920e15623ba361",
+          "version": "v1.5.1"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-18T21:42:24Z",
+      "source": "bundle-records",
+      "tag": "android-executorch-v1.5.1"
     },
     {
       "archives": [

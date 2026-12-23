@@ -30,6 +30,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+command -v adb >/dev/null || { echo "adb is not on PATH: install Android's platform-tools (https://developer.android.com/tools/releases/platform-tools). Nothing was pushed." >&2; exit 2; }
 DEV_DIR=/data/local/tmp/llmbench
 PINS="$REPO_ROOT/android/engine-pins.json"
 

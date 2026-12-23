@@ -5,6 +5,10 @@
 #     android/scripts/build_executorch_llama_main.sh
 #   android/scripts/package_executorch_android.sh <build root> <ndk directory>      # writes <build root>/pkg-executorch-v1.5.1/
 #
+# The runners are published without function names. The build keeps those in executorch-<tag>-symbols/, and they become a
+# second archive, -symbols.tar.gz, so that a profile of a published runner can be read later. A build that kept none is
+# packed without it, and the script says so.
+#
 # Use a neutral build root such as /var/tmp/et-v1.5.1 (__FILE__ paths end up in the runners) and build from a checkout
 # of this repository at <build root>/bench.
 set -euo pipefail
@@ -23,6 +27,24 @@ chmod 644 "$P"/*.json "$P"/*.txt
 (cd "$P" && sha256sum BUILD_INFO.json NOTICE.txt THIRD_PARTY_LICENSES.txt "${RUNNERS[@]}" > SHA256SUMS && chmod 644 SHA256SUMS)
 mkdir -p "$OUT"
 unset TAR_OPTIONS GZIP
-LC_ALL=C tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$S" -cf - "$N" |
-  gzip -n -6 > "$OUT/$N.tar.gz"
-(cd "$OUT" && sha256sum "$N.tar.gz" | tee "$N.tar.gz.sha256")
+pack() {  # one folder of $S -> $OUT/<folder>.tar.gz, the same bytes on every run
+  LC_ALL=C tar --format=gnu --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$S" -cf - "$1" |
+    gzip -n -6 > "$OUT/$1.tar.gz"
+  (cd "$OUT" && sha256sum "$1.tar.gz" | tee "$1.tar.gz.sha256")
+}
+pack "$N"
+
+NAMES=$R/bin/executorch-$TAG-symbols
+if [[ ! -d "$NAMES" ]]; then
+  echo "WARN: no $NAMES: this build kept no function names, so profiles of these runners will show addresses only"
+  exit 0
+fi
+install -d -m 755 "$S/$N-symbols"
+for runner in "${RUNNERS[@]}"; do
+  sha=$(sha256sum "$P/$runner" | cut -d' ' -f1)
+  gzip -dc "$NAMES/$runner.symbols.txt.gz" > "$S/$N-symbols/$runner.symbols.txt"
+  [[ "$(sed -n 1p "$S/$N-symbols/$runner.symbols.txt")" == "# $runner sha256 $sha: "* ]] || {
+    echo "ERROR: $NAMES/$runner.symbols.txt.gz belongs to another build of $runner" >&2; exit 1; }
+done
+chmod 644 "$S/$N-symbols"/*.txt
+pack "$N-symbols"

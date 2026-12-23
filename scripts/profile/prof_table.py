@@ -73,6 +73,11 @@ def group(node_type):
     return "other"
 
 
+def min_decode_calls(decode_steps):
+    """A node called at least this often belongs to decode: the buffer can stop well short of the requested steps."""
+    return max(2, round(decode_steps * 0.39))
+
+
 def table_row(prof, ctrl, decode_steps=256):
     """dict for one (prof, ctrl) pair, or None when a file is missing."""
     prof, ctrl = Path(prof), Path(ctrl)
@@ -82,7 +87,7 @@ def table_row(prof, ctrl, decode_steps=256):
     # decode-phase rows: called at least ~0.39*D times (100 at D=256, the threshold the
     # 2026-09-11 table used); the recorded-step count is the most common call count up to
     # D+44 (300 at 256) — per-layer-body nodes are called layers*steps and sit above it
-    min_calls = max(2, round(decode_steps * 0.39))
+    min_calls = min_decode_calls(decode_steps)
     dec = [r for r in rows if r[2] >= min_calls]
     counts = collections.Counter(r[2] for r in dec if r[2] <= decode_steps + 44)
     steps = counts.most_common(1)[0][0] if counts else decode_steps

@@ -1,0 +1,256 @@
+{
+  "name": "projects/$PROJECT/locations/global/sessions/session-350d5fac",
+  "sessionConfig": {
+    "displayName": "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert",
+    "jobConfigs": [
+      {
+        "displayName": "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert",
+        "action": {
+          "androidNativeBinary": {
+            "androidNativeBinary": {
+              "gcsInputFile": {
+                "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/wrapper/f9201ae0453a7697a5d9ca78b169ab9894e5812db2381c80fd49b0cb4a75bb9f/why_unit.sh"
+              }
+            },
+            "executionTimeout": "600s",
+            "args": [
+              "--output_dir=/data/local/tmp/llmbench/ddp-out",
+              "--legs=/data/local/tmp/llmbench/why/legs.tsv",
+              "--budget=510",
+              "--freq=400"
+            ]
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "akita-35"
+              },
+              "actions": [
+                {
+                  "androidPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/de8c840290ff971aef6142287216478bded351f23d175414856ea21f7825e3d4/litert_lm_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/litert_lm_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/2e0b50979206be39f00d676ec1363546fdfe6ae95eec5d4dff074617448b7937/litert_lm_advanced_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/litert_lm_advanced_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783/libGemmaModelConstraintProvider.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/libGemmaModelConstraintProvider.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/49055120bddce4f4bfb681ae1b929094ef22b238b5d9b91e8e57aeddcd58f8c8/libLiteRtGpuAccelerator.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/libLiteRtGpuAccelerator.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/ef9776d87b0a4fe4793e8fa3f325dd9fecca4a2faaace14973bae6c6be2698a5/libLiteRtOpenClAccelerator.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/libLiteRtOpenClAccelerator.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/5952041260e13c719754903c95d2400c813785b1f7d0de6495f401b2d0ef956c/libLiteRtWebGpuAccelerator.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/libLiteRtWebGpuAccelerator.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/engines/litert-lm/v0.19.0/bfaa7e59f07cc6b828262830832c8a9703db1b045346944c48b00af4a7290bb9/libwebgpu_dawn.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/a/libwebgpu_dawn.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/models/3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415/gemma-4-E2B-it.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://$BUCKET/automation/inputs/edge-llm-bench/why-legs/62b2c8000245fdeab835438f11051f2196cf484a6dabab5fb5cfb755bd67027e/legs.tsv"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/why/legs.tsv"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "androidPullFiles": {
+                    "paths": [
+                      "/data/local/tmp/llmbench/ddp-out"
+                    ]
+                  }
+                },
+                {
+                  "androidLogcat": {}
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert"
+        }
+      }
+    ],
+    "outputDirectoryConfig": {
+      "gcsOutputDirectory": {
+        "path": "gs://$BUCKET/automation/sessions"
+      }
+    }
+  },
+  "sessionReport": {
+    "id": "e648df96-5d8e-4125-8a2e-63e4a76f3308",
+    "jobReports": [
+      {
+        "id": "c8852c61-c35a-4f39-b920-bf2a3aa4e4fd",
+        "displayName": "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert",
+        "executionReports": [
+          {
+            "id": "35bf29bb-fde6-3664-b592-53983373b29e",
+            "displayName": "execution-000",
+            "startTime": "2026-12-23T10:33:58.464Z",
+            "endTime": "2026-12-23T10:36:51.235Z",
+            "status": {
+              "statusType": "DONE"
+            },
+            "result": {
+              "resultType": "PASSED"
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/05-timers-a-66.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/progress.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/01-warm-a.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/03-functions-a.samples.gz"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/02-control-a.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/try.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/03-functions-a.record.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/03-functions-a.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/04-timers-a-2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://$BUCKET/automation/sessions/session-350d5fac/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/unit.txt"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "161s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-23T10:33:25.256Z",
+        "endTime": "2026-12-23T10:36:53.783Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "PASSED"
+        },
+        "labels": {
+          "campaign": "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert",
+          "harness": "edge-llm-bench"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "161s",
+          "virtualDeviceDuration": "0s"
+        }
+      }
+    ],
+    "startTime": "2026-12-23T10:33:25.173Z",
+    "endTime": "2026-12-23T10:36:56.457Z",
+    "status": {
+      "statusType": "DONE"
+    },
+    "result": {
+      "resultType": "PASSED"
+    },
+    "billingReport": {
+      "physicalDeviceDuration": "161s",
+      "virtualDeviceDuration": "0s"
+    }
+  },
+  "createTime": "2026-12-23T10:33:22.682339687Z"
+}

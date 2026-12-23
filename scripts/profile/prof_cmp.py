@@ -2,8 +2,8 @@
 """CPU-vs-GPU per-node-type summary from litert_lm_advanced_main --enable_profiling logs.
 
 Reads <dir>/<tag>_cpu_prof.log and <dir>/<tag>_gpu_prof.log. Every Run Order
-row is assigned to a phase by its "times called": at least the decode-step
-count -> decode, else prefill; per (phase, node type) the ms are summed over
+row is assigned to a phase by its "times called" (prof_table.min_decode_calls:
+the profiler's buffer can stop short of the requested steps); per (phase, node type) the ms are summed over
 the turn. Output: the top node types per phase with cpu ms, gpu ms, the ratio
 and the node counts.
 
@@ -13,6 +13,8 @@ import argparse
 import re
 from collections import defaultdict
 from pathlib import Path
+
+import prof_table
 
 TAIL = re.compile(r"^(.*?)\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)%\s+([0-9.]+)%\s+"
                   r"([0-9.]+)\s+(\d+)\s+(\[.*)$")
@@ -60,7 +62,7 @@ def compare(d, tag, steps=256, top=20):
         rows, pre, dec, speed = parse(p)
         tot, cnt = defaultdict(float), defaultdict(int)
         for ntype, avg, called, _name in rows:
-            phase = "decode" if called >= steps else "prefill"
+            phase = "decode" if called >= prof_table.min_decode_calls(steps) else "prefill"
             tot[(phase, short(ntype))] += avg * called
             cnt[(phase, short(ntype))] += 1
         out[b] = (tot, cnt)
@@ -73,7 +75,7 @@ def compare(d, tag, steps=256, top=20):
         keys = sorted({k[1] for (t, _c) in out.values() for k in t if k[0] == phase},
                       key=lambda k: (-max(t.get((phase, k), 0) for (t, _c) in out.values()), k))
         lines.append("")
-        lines.append(f"=== {tag} {phase}: ms summed over the turn ({steps} decode steps / all prefill calls); (n nodes) ===")
+        lines.append(f"=== {tag} {phase}: ms summed over the recorded calls ({steps} decode steps asked for / all prefill calls); (n nodes) ===")
         lines.append(f"{'node type':36s}{'cpu ms':>10s}{'gpu ms':>10s}{'gpu/cpu':>9s}  nodes cpu/gpu")
         for k in keys[:top]:
             c = out.get("cpu", ({}, {}))[0].get((phase, k), 0.0)

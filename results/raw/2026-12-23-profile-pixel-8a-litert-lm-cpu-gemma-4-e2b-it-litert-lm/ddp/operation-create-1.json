@@ -1,0 +1,12 @@
+{
+  "name": "projects/$PROJECT/locations/global/operations/operation-1798022002503-6634a9ec1ef2b-6a2ee9bd-9104b984",
+  "metadata": {
+    "@type": "type.googleapis.com/google.cloud.devicerun.v1alpha.OperationMetadata",
+    "createTime": "2026-12-23T10:33:22.703330687Z",
+    "target": "projects/$PROJECT/locations/global/sessions/session-350d5fac",
+    "verb": "create",
+    "requestedCancellation": false,
+    "apiVersion": "v1alpha"
+  },
+  "done": false
+}

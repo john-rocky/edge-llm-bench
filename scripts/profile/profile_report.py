@@ -4,7 +4,7 @@ profile-table.csv, plus a cpu-vs-gpu node-type comparison for every tag that
 has both backends.
 
 Pairs are discovered by name: <tag>_<cpu|gpu>_prof.log with its
-<tag>_<cpu|gpu>_ctrl.log next to it (what android/bench/run_profile.py writes,
+<tag>_<cpu|gpu>_ctrl.log next to it (what `./bench profile` wrote until 2026-12-23,
 and the layout of results/raw/2026-09-11-catalog-x13-s26-android/profiles/).
 A <tag>_<backend>.prof.json record beside the pair supplies the decode-step
 count (from its task, native-benchmark-<P>x<D>); otherwise --decode-steps.
