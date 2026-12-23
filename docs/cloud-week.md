@@ -146,7 +146,7 @@ A nightly build can be measured too, but the command does not find it by itself:
 
 A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend` and `turns`. A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
 
-A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. A token that may only read that repository is enough. The log names the models and their files, so let the repository with the workflow be a private one then.
+A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. Use a token that may only read that repository. The log names the models and their files, so let the repository with the workflow be a private one then.
 
 `./bench cloud-week --dry-run` asks for the first byte of every file of your own lists. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use.
 

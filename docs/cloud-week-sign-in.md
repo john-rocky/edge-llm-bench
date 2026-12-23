@@ -15,7 +15,7 @@ This prints the commands and changes nothing. `--go` runs them; it needs `gcloud
 | an identity pool for GitHub | only the file `.github/workflows/weekly-phones.yml` on the branch `main` of this repository can sign in |
 | four secrets in the repository | the names of the project, the bucket, the pool and the account |
 
-**If somebody takes over the repository.** Whoever can push to `main` can start paid phone time, and can read, change and delete the files of the bucket: a command in `cloud-week.json` runs with the sign-in, too. Nothing else in the project is open to them. But nothing stops the bill by itself: Google's pages name no quota on phone minutes, `dollars_per_week` binds this program and nobody else, and a budget alert only sends a mail.
+**If somebody takes over the repository.** Whoever can push to `main` can start paid phone time, and can read, change and delete the files of the bucket: a command in `cloud-week.json` runs with the sign-in, too. It can also read the secrets `TELL_TO` and `HF_TOKEN`, so use a Hugging Face token that may only read the repositories of your lists. Nothing else in the project is open to them. But nothing stops the bill by itself: Google's pages name no quota on phone minutes, `dollars_per_week` binds this program and nobody else, and a budget alert only sends a mail.
 
 - Use a Cloud project and a bucket that hold nothing else, and require a review for every change on `main`. If programs push to your `main`, give the workflow and its settings a small private repository of their own, and name that one as `REPOSITORY`.
 - Let nobody else write into the bucket. The plan and the limit of a run lie there, so whoever can change them can start paid phone time.
