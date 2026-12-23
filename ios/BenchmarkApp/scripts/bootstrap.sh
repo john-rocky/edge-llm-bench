@@ -49,26 +49,20 @@ apply_litertlm_patches() {
     if grep -Fq "init(cBenchmarkInfo:" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
         benchmark_turns=litert-lm-swift-benchmarkinfo-turns-v0.21.0.patch
     fi
-
-    if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ] && [ -n "${LITERTLM_PATCH_INVENTORY:-}" ]; then
-        # Record the shared candidates in application order, including fixes already upstream.
-        # A tag whose Package.swift already names its own release zips has no release-zips patch.
-        local candidates=() patch
-        for patch in "${max_tokens}" "${release_zips}" "${benchmark_turns}"; do
-            if [ -f "patches/${patch}" ]; then
-                candidates+=("patches/${patch}")
-            fi
-        done
-        shasum -a 256 "${candidates[@]}" | tee "${LITERTLM_PATCH_INVENTORY}"
-    fi
+    local engine_public=litert-lm-swift-engine-benchmark-public.patch
+    # What each patch adds, and so how a checkout that has it is known.
+    local max_tokens_text="maxNumTokens: Int? = nil"
+    local release_zips_text="releases/download/${LITERTLM_ZIPS_TAG}/CLiteRTLM.xcframework.zip"
+    local benchmark_turns_text=prefillTokenCounts
+    local engine_public_text="public func initializeForBenchmark"
 
     # Old releases compute the context size internally. New releases expose the argument upstream.
-    if ! grep -Fq "maxNumTokens: Int? = nil" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
+    if ! grep -Fq "${max_tokens_text}" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
         echo "Applying ${max_tokens} …"
         git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${max_tokens}"
     fi
     # Some tag revisions name older binary assets. Update both targets when the tag URL is missing.
-    if ! grep -Fq "releases/download/${LITERTLM_ZIPS_TAG}/CLiteRTLM.xcframework.zip" "${LITERTLM_DIR}/Package.swift"; then
+    if ! grep -Fq "${release_zips_text}" "${LITERTLM_DIR}/Package.swift"; then
         if [ ! -f "patches/${release_zips}" ]; then
             echo "ERROR: ${LITERTLM_DIR}/Package.swift does not name the ${LITERTLM_TAG} release zips, and there is no patches/${release_zips}." >&2
             exit 1
@@ -77,9 +71,32 @@ apply_litertlm_patches() {
         git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${release_zips}"
     fi
     # Record every prefill and decode turn so the harness can report the turn that ran the prompt.
-    if ! grep -Fq "prefillTokenCounts" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
+    if ! grep -Fq "${benchmark_turns_text}" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
         echo "Applying ${benchmark_turns} …"
         git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${benchmark_turns}"
+    fi
+    # Several forced passes on one engine (MediaPipeRuntime.loadNativeBenchmark) need this method from outside the package.
+    if ! grep -Fq "${engine_public_text}" "${LITERTLM_DIR}/swift/Engine.swift"; then
+        echo "Applying ${engine_public} …"
+        git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${engine_public}" || {
+            echo "ERROR: patches/${engine_public} is not in ${LITERTLM_DIR} and could not be applied. Without it MediaPipeRuntime.swift does not compile." >&2
+            exit 1
+        }
+    fi
+
+    if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ] && [ -n "${LITERTLM_PATCH_INVENTORY:-}" ]; then
+        # The patches that are in this build, in the order above: those whose text the tag's own files lack. A release calls
+        # this twice, and the second call, which finds them applied, lists the same.
+        local applied=()
+        tag_has() { git -C "${LITERTLM_DIR}" grep -Fq "$1" HEAD -- "$2"; }
+        tag_has "${max_tokens_text}" swift/Benchmark.swift || applied+=("patches/${max_tokens}")
+        tag_has "${release_zips_text}" Package.swift || applied+=("patches/${release_zips}")
+        tag_has "${benchmark_turns_text}" swift/Benchmark.swift || applied+=("patches/${benchmark_turns}")
+        tag_has "${engine_public_text}" swift/Engine.swift || applied+=("patches/${engine_public}")
+        : > "${LITERTLM_PATCH_INVENTORY}"
+        if [ "${#applied[@]}" -gt 0 ]; then
+            shasum -a 256 "${applied[@]}" | tee "${LITERTLM_PATCH_INVENTORY}"
+        fi
     fi
 }
 

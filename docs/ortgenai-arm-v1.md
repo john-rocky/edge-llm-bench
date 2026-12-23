@@ -128,7 +128,10 @@ warm run, so a Mac table reads their cells as "records without a decode figure".
 The cut points of upstream `benchmark/c` `model_benchmark`, on every platform:
 prefill tok/s = prompt tokens / the wall clock of `AppendTokenSequences`
 (Python `append_tokens`); TTFT = that plus the first `GenerateNextToken` (a
-greedy pick from the prefill logits); decode tok/s = (generated tokens − 1) /
+greedy pick from the prefill logits), on the Mac until 2026-12-23: since then its
+`firstTokenLatencyMS` is the iPhone app's clock, from the prompt's text to the first text
+of the reply (chat template, tokenizer, generator creation, prefill, first pick, its text),
+`conditions.firstTokenClock` says so, and the shorter span stays as `firstTokenEngineMS`; decode tok/s = (generated tokens − 1) /
 the summed wall clock of the later `GenerateNextToken` calls. Generation stops
 at EOS or the task's budget — no `min_length` (`model_benchmark` sets
 `min_length` = prompt + generation length, a forced-length tool; the text-task
@@ -259,7 +262,7 @@ are the arm's; the iPhone record holds them in the app's fields:
 | prefill tok/s | prompt tokens / `AppendTokenSequences` (`promptTime`) | the same |
 | decode tok/s | `generatedTokenCount` / `generateTime` = (N − 1) / the summed `GenerateNextToken` calls 2..N (the runner's division) | (N − 1) / the same sum |
 | `generatedTokenCount` | N − 1, the decode loop's tokens (as the iPhone ExecuTorch adapter) | N, every picked token, a final EOS included |
-| TTFT | the runner's wall clock: call start → first streamed text (chat template, tokenizer, generator creation with its KV allocation, prefill, first pick, its text) | `AppendTokenSequences` + the first `GenerateNextToken` |
+| TTFT | the runner's wall clock: call start → first streamed text (chat template, tokenizer, generator creation with its KV allocation, prefill, first pick, its text) | Mac: the same since 2026-12-23; Android: `AppendTokenSequences` + the first `GenerateNextToken` |
 | memory | the runner's `phys_footprint` from the end of the load to the last token (high-water and median), as every iPhone arm | Mac: the engine process's `phys_footprint` from generator creation; Android: VmRSS / VmHWM |
 | stopReason | `stop` = EOS, `length` = the budget (a filled KV allocation also reads `length`; the console says `max_length`) | `stop` / `length` / `max_length` |
 

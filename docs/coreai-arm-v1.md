@@ -159,21 +159,21 @@ line says this launch's load specialized the bundle (`PreparedModel.isCached`, 4
 load), and the importer marks that launch's first record `firstEver` (fairness rule 2: a cache
 build is never the engine's speed).
 
-**The yardstick LiteRT-LM rows of the same cells** use LiteRT-LM's own `benchmark()` for the protocol
-(`--litert-native-benchmark 1024x256 --context-tokens 2048`; `MediaPipeRuntime.nativeBenchmark`,
-185–209): the engine's `BenchmarkInfo`, on the engine's clock — prefill tok/s = the prefill turn's
+**The yardstick LiteRT-LM rows of the same cells** use LiteRT-LM's own forced benchmark for the protocol
+(`--litert-native-benchmark 1024x256 --context-tokens 2048`; `MediaPipeRuntime.nativeBenchmarkPass`): the engine's `BenchmarkInfo`, on the engine's clock — prefill tok/s = the prefill turn's
 tokens ÷ its duration, decode tok/s = the decode turn's tokens ÷ its duration, TTFT = the prefill
 turn + one decode step (LiteRT-LM v0.16.0 `runtime/engine/io_types.cc` 287–300, 326–345,
-347–357). `--runs N` = N `benchmark()` calls in one process, each building a new engine: call 1
-cold, calls 2..N warm (only the process and the on-disk caches are warm;
-`ios/BenchmarkApp/Sources/BenchmarkApp.swift` 621–685). The two protocol instruments count
+347–357). `--runs N` = N passes in one process on one engine, each in a new conversation: pass 1
+cold, passes 2..N warm. The rows before 2026-12-23 called `benchmark()` N times, which builds a new
+engine in every call (only the process and the on-disk caches were warm); their harness stamp has no
+`+litert-one-engine`. The two protocol instruments count
 differently (decode tokens ÷ decode turn against (tokens − 1) ÷ the time after the first token; an
 engine clock against the app's), and so does each against the text task: compare a protocol row
 with a protocol row, and read the definitions with the number.
 
 **Which regime a protocol cell headlines.** Both arms' protocol cells read the protocol's
 regime (`methodology/protocol-gemma4.md`: warm for the side-by-side, cold reported
-separately as first use): the warm median — Core AI trials 1..N, LiteRT-LM `benchmark()` calls
+separately as first use): the warm median — Core AI trials 1..N, LiteRT-LM passes
 2..N — wherever the session has warm runs, with the cold first call's median beside it (the dashboard
 page's tooltip and inspector, `cold_tps`; the detail table of `scripts/render_dashboard.py`); a
 session whose launches made one call each (the LiteRT-LM protocol sittings before 2026-10-08)
@@ -193,7 +193,9 @@ The driver checks SHA-256 `b2fd0e7f8e1c13ff99b4046b1d6184595e8ad607c71ad8dba1b46
 offline. Missing inputs produce a skip (exit 75).
 
 **These deployment profiles differ in context and bits.** The NPU file fixes context at
-4096. The Core AI rows use 2048. The compiled Neural Engine decoder hides its weight types.
+4096. The Core AI rows use 2048. The NPU file's decoder is an uncompiled Core AI program that
+lists every weight block with its size: int4 in the large matrices and the output head, int8 in
+the per-layer projections, one 16-bit scale per row (read from the file on 2026-12-23).
 `prefer_activation_type` is fp16, the embedding is INT2 and the per-layer embedding is INT4.
 Core AI uses 4-bit k-means g32, 8-bit PLE gate/projection and int8 embedding and PLE tables.
 The LiteRT-LM GPU file mixes INT2, INT4 and INT8 decoder weights with INT8 matrix inputs
@@ -201,8 +203,9 @@ and uses INT2 and INT4 for the two embedding tables.
 
 Both instruments write `litert-lm-npu` schema-v1 JSONL directly. Run 1 is cold and runs
 2..N are warm in one process. The text task uses a fresh greedy conversation on one engine
-per cell. Its TTFT runs from conversation creation to the first streamed chunk. Native
-calls build a fresh `Benchmark` engine each time and take TTFT from `BenchmarkInfo`.
+per cell. Its TTFT runs from conversation creation to the first streamed chunk. The
+native passes share one `Benchmark` engine, each in a session of its own (until 2026-12-23 every
+pass built a new engine; stamp `+litert-one-engine` since), and take TTFT from `BenchmarkInfo`.
 Both use its token counts and rates with speculative decoding off. Native runs require
 exactly 1024 prompt and 256 generated tokens. The text prompt requires at least 1000
 tokens. A repetition loop in the output sample fails `conditions.textCheck`. Its rates

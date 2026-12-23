@@ -158,6 +158,15 @@ struct YardstickApp {
                     exit(2)
                 }
                 mlxNativeBenchmark = (p, d)
+            case "--mlx-native-step":
+                // Another prompt step for --mlx-native-benchmark: the package's own, or a number of tokens.
+                let raw = argv.value(after: &i)
+                guard let step = MLXNativeStep(raw) else {
+                    FileHandle.standardError.write(Data(
+                        "bad --mlx-native-step '\(raw)' — expected package or 1 to 1023\n".utf8))
+                    exit(2)
+                }
+                MLXRuntime.nativeStep = step
             case "--llama-native-benchmark":
                 let raw = argv.value(after: &i)
                 let parts = raw.lowercased().split(separator: "x")
@@ -180,6 +189,20 @@ struct YardstickApp {
                 #else
                 FileHandle.standardError.write(Data(
                     "--llama-backend unavailable in YARDSTICK_SPM build ('\(raw)')\n".utf8))
+                exit(2)
+                #endif
+            case "--llama-swa-full":
+                let raw = argv.value(after: &i).lowercased()
+                #if !YARDSTICK_SPM
+                guard raw == "on" || raw == "off" else {
+                    FileHandle.standardError.write(Data(
+                        "bad --llama-swa-full '\(raw)' — expected on|off\n".utf8))
+                    exit(2)
+                }
+                LlamaCppRuntime.swaFull = raw == "on"
+                #else
+                FileHandle.standardError.write(Data(
+                    "--llama-swa-full unavailable in YARDSTICK_SPM build ('\(raw)')\n".utf8))
                 exit(2)
                 #endif
             case "--litert-backend":
@@ -215,6 +238,22 @@ struct YardstickApp {
                     exit(2)
                 }
                 MediaPipeRuntime.engineOutputCap = (raw == "engine")
+            case "--litert-native-engine":
+                let raw = argv.value(after: &i).lowercased()
+                guard let way = MediaPipeRuntime.NativeEngine(rawValue: raw) else {
+                    FileHandle.standardError.write(Data(
+                        "bad --litert-native-engine '\(raw)' — expected one|new\n".utf8))
+                    exit(2)
+                }
+                MediaPipeRuntime.nativeEngine = way
+            case "--litert-sampler":
+                let raw = argv.value(after: &i).lowercased()
+                guard let pick = MediaPipeRuntime.SamplerPick(rawValue: raw) else {
+                    FileHandle.standardError.write(Data(
+                        "bad --litert-sampler '\(raw)' — expected file|top1\n".utf8))
+                    exit(2)
+                }
+                MediaPipeRuntime.samplerPick = pick
             case "--output":
                 outputPath = argv.value(after: &i)
             case "--warm":
@@ -324,7 +363,8 @@ struct YardstickApp {
                 model: model,
                 task: task,
                 coldRun: runs > 1 ? (runIndex == 1) : coldRun,
-                contextTokens: contextTokens
+                contextTokens: contextTokens,
+                passesBefore: runIndex - 1
             )
 
             FileHandle.standardError.write(Data(
@@ -464,9 +504,11 @@ struct YardstickApp {
     /// that looks on-protocol and is not, so the omission is warned about rather than defaulted
     /// silently.
     ///
-    /// `runs` calls run back to back in this process, one YARDSTICK_NATIVE_OK line each (stdout,
-    /// and appended to `--output` as each ends). `benchmark()` builds and releases its own engine
-    /// on every call: run 1 is cold, runs 2...N are warm only in the process and the disk caches.
+    /// `runs` passes run back to back in this process, one YARDSTICK_NATIVE_OK line each (stdout,
+    /// and appended to `--output` as each ends), on one engine that is loaded once before them
+    /// (`MediaPipeRuntime.loadNativeBenchmark`): run 1 is the first pass after the load, runs 2...N
+    /// follow a whole pass. `--litert-native-engine new` calls `benchmark()` instead, which builds and
+    /// releases its own engine on every call (the rows before 2026-12-23).
     private static func writeNativeOutput(
         outputPath: String?,
         rawLine: String,
@@ -506,8 +548,26 @@ struct YardstickApp {
         FileHandle.standardError.write(Data(
             "yardstick: native benchmark runtime=\(runtimeLabel) model=\(model.id) prefill=\(spec.prefill) decode=\(spec.decode) context_tokens=\(ctx) runs=\(runs)\n".utf8))
         let warmRuns = runs > 1 ? "runs 2...\(runs)" : "none (--runs 1)"
+        let oneEngine = MediaPipeRuntime.nativeEngine == .one
+        let harness = BenchmarkRunner.harnessStamp + MediaPipeRuntime.nativeHarnessSuffix
         FileHandle.standardError.write(Data(
-            "yardstick: native benchmark cold=run 1 (the first benchmark() call in this process) warm=\(warmRuns) (same process, no pause between calls; benchmark() builds a new engine on every call, so only the process and the on-disk caches are warm)\n".utf8))
+            "yardstick: native benchmark cold=run 1 warm=\(warmRuns) (same process, no pause between them; \(oneEngine ? "one engine for all of them" : "benchmark() builds a new engine on every call")) sampler=\(MediaPipeRuntime.samplerPick.rawValue)\n".utf8))
+        if oneEngine {
+            let loadSampler = MemorySampler()
+            await loadSampler.start()
+            let loadStart = CFAbsoluteTimeGetCurrent()
+            do {
+                try await litert.loadNativeBenchmark(
+                    model, prefillTokens: spec.prefill, decodeTokens: spec.decode, maxNumTokens: ctx)
+            } catch {
+                await loadSampler.stop()
+                throw error
+            }
+            let loadSeconds = CFAbsoluteTimeGetCurrent() - loadStart
+            await loadSampler.stop()
+            print(String(format: "YARDSTICK_NOTE litert_native_load wall_s=%.3f peak_mb=%.0f",
+                         loadSeconds, await loadSampler.peakMB))
+        }
 
         var mismatch = false
         for run in 1...runs {
@@ -517,8 +577,10 @@ struct YardstickApp {
             await sampler.start()
             let callStart = CFAbsoluteTimeGetCurrent()
             do {
-                let info = try await litert.nativeBenchmark(
-                    model, prefillTokens: spec.prefill, decodeTokens: spec.decode, maxNumTokens: ctx)
+                let info = oneEngine
+                    ? try await litert.nativeBenchmarkPass()
+                    : try await litert.nativeBenchmark(
+                        model, prefillTokens: spec.prefill, decodeTokens: spec.decode, maxNumTokens: ctx)
                 let wallSeconds = CFAbsoluteTimeGetCurrent() - callStart
                 await sampler.stop()
                 let thermalFinal = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
@@ -535,15 +597,20 @@ struct YardstickApp {
                     mismatch = true
                     continue   // no record: its rate is not the one asked for
                 }
+                let passState = PassState.native(run: run, engineKept: oneEngine)
+                let tokenPick = await litert.samplerWords
+                // The engine repeats its load time in every pass; it belongs to the first pass after it.
+                let initSeconds = oneEngine && run > 1 ? 0 : info.initTimeSeconds
                 let line = String(
                     format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f context_tokens=%d peak_mb=%.0f median_mb=%.0f median_resident_mb=%.0f samples=%d teardown_footprint_mb=%.0f thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                     runtimeLabel, run, runs, run == 1 ? 1 : 0,
                     info.prefillTokenCount, info.prefillTokensPerSecond,
                     info.decodeTokenCount, info.decodeTokensPerSecond,
-                    info.timeToFirstTokenSeconds * 1000, info.initTimeSeconds, ctx,
+                    info.timeToFirstTokenSeconds * 1000, initSeconds, ctx,
                     peakMB, medianMB, medianResidentMB, samples, teardownFootprintMB,
                     thermalInitial, thermalFinal, wallSeconds,
-                    BenchmarkRunner.harnessStamp)
+                    harness) + passState.consoleField + " sampler=\(tokenPick.replacingOccurrences(of: " ", with: "_"))"
+                    + (info.firstStepAtMostSeconds.map { String(format: " first_step_at_most_ms=%.3f", $0 * 1000) } ?? "")
                 print(line)
                 fflush(stdout)
                 let record = NativeBenchmarkRecord(
@@ -559,7 +626,8 @@ struct YardstickApp {
                         promptTokensPerSecond: info.prefillTokensPerSecond,
                         decodeTokensPerSecond: info.decodeTokensPerSecond,
                         firstTokenLatencyMS: info.timeToFirstTokenSeconds * 1000,
-                        loadTimeSeconds: info.initTimeSeconds,
+                        firstStepAtMostMS: info.firstStepAtMostSeconds.map { $0 * 1000 },
+                        loadTimeSeconds: initSeconds,
                         memoryPeakDuringDecodeMB: peakMB,
                         memoryPeakResidentMB: peakResidentMB > 0 ? peakResidentMB : nil,
                         memoryMedianMB: medianMB > 0 ? medianMB : nil,
@@ -570,11 +638,13 @@ struct YardstickApp {
                         wallSeconds: wallSeconds,
                         initialThermalState: thermalInitial,
                         finalThermalState: thermalFinal,
-                        harnessStamp: BenchmarkRunner.harnessStamp,
+                        harnessStamp: harness,
                         memoryAccounting: accounting),
                     conditions: .init(
-                        instrument: "litert-lm native benchmark() via yardstick",
-                        run: run, runs: runs))
+                        instrument: "litert-lm \(oneEngine ? "forced benchmark on one engine" : "native benchmark()") via yardstick",
+                        run: run, runs: runs, passState: passState,
+                        sampler: tokenPick,
+                        enginePackage: MediaPipeRuntime.nativePackageNote(engineArtifact: EnginePins.artifact(for: runtime.kind))))
                 try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
             } catch {
                 await sampler.stop()
@@ -603,6 +673,7 @@ struct YardstickApp {
             FileHandle.standardError.write(Data(
                 "yardstick: NOTE --mlx-native-benchmark recording context_tokens=\(contextTokens) (MLX KV cache grows dynamically)\n".utf8))
         }
+        let harness = BenchmarkRunner.harnessStamp + MLXRuntime.nativeHarnessSuffix
         let loadStart = CFAbsoluteTimeGetCurrent()
         try await mlx.loadModel(model) { _ in }
         let initSeconds = CFAbsoluteTimeGetCurrent() - loadStart
@@ -640,6 +711,7 @@ struct YardstickApp {
                 mismatch = true
                 continue
             }
+            let passState = PassState.native(run: run, engineKept: true)
             let line = String(
                 format: "YARDSTICK_NATIVE_OK runtime=mlx-swift run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f prefill_step=%d prefill_chunks=%d mlx_model_class=%@ mlx_prefill_split=%@ vocab=%d seed=%llu ids_head=%@ kv_cache=dynamic thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 run, runs, run == 1 ? 1 : 0,
@@ -647,7 +719,7 @@ struct YardstickApp {
                 r.decodeTokenCount, r.decodeTokensPerSecond,
                 r.prefillSeconds * 1000, initSeconds, r.prefillSeconds, r.decodeSeconds,
                 r.prefillStepSize, r.prefillChunks.count, r.modelClass, r.prefillSplit, r.vocabSize, r.seed, head,
-                thermalInitial, thermalFinal, wallSeconds, BenchmarkRunner.harnessStamp)
+                thermalInitial, thermalFinal, wallSeconds, harness) + passState.consoleField
             print(line)
             fflush(stdout)
             let record = NativeBenchmarkRecord(
@@ -674,11 +746,12 @@ struct YardstickApp {
                     wallSeconds: wallSeconds,
                     initialThermalState: thermalInitial,
                     finalThermalState: thermalFinal,
-                    harnessStamp: BenchmarkRunner.harnessStamp,
+                    harnessStamp: harness,
                     memoryAccounting: accounting),
                 conditions: .init(
                     instrument: "mlx-swift MLXRuntime.nativeBenchmark via yardstick",
-                    run: run, runs: runs, mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit,
+                    run: run, runs: runs, passState: passState,
+                    mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit,
                     mlxWiredLimitBytes: r.wiredLimitBytes))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
         }
@@ -701,6 +774,7 @@ struct YardstickApp {
         let loadStart = CFAbsoluteTimeGetCurrent()
         try await llama.loadModel(model) { _ in }
         let initSeconds = CFAbsoluteTimeGetCurrent() - loadStart
+        let harness = BenchmarkRunner.harnessStamp + (await llama.harnessSuffix)    // known once the model is read
         let contextTokensAllocated = await llama.recordConditions?.contextTokensAllocated
         let runtimeLabel = await runtime.recordRuntimeLabel
         let taskName = "native-benchmark-\(spec.prefill)x\(spec.decode)"
@@ -736,6 +810,7 @@ struct YardstickApp {
                 mismatch = true
                 continue
             }
+            let passState = PassState.native(run: run, engineKept: true)
             let line = String(
                 format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f vocab=%d seed=%llu ids_head=%@ context_tokens=%d thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 runtimeLabel, run, runs, run == 1 ? 1 : 0,
@@ -743,8 +818,8 @@ struct YardstickApp {
                 r.decodeTokenCount, r.decodeTokensPerSecond,
                 r.prefillSeconds * 1000, initSeconds, r.prefillSeconds, r.decodeSeconds,
                 r.vocabSize, r.seed, head, ctx,
-                thermalInitial, thermalFinal, wallSeconds, BenchmarkRunner.harnessStamp)
-                + (contextTokensAllocated.map { " context_tokens_allocated=\($0)" } ?? "")
+                thermalInitial, thermalFinal, wallSeconds, harness)
+                + (contextTokensAllocated.map { " context_tokens_allocated=\($0)" } ?? "") + passState.consoleField
             print(line)
             fflush(stdout)
             let record = NativeBenchmarkRecord(
@@ -771,11 +846,11 @@ struct YardstickApp {
                     wallSeconds: wallSeconds,
                     initialThermalState: thermalInitial,
                     finalThermalState: thermalFinal,
-                    harnessStamp: BenchmarkRunner.harnessStamp,
+                    harnessStamp: harness,
                     memoryAccounting: accounting),
                 conditions: .init(
                     instrument: "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick",
-                    run: run, runs: runs, contextTokensAllocated: contextTokensAllocated))
+                    run: run, runs: runs, passState: passState, contextTokensAllocated: contextTokensAllocated))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
         }
         if mismatch {

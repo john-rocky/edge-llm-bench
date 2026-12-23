@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Contract checks of scripts/ortgenai_mac.py's staging and --overlay (no engine, no model download).
+"""Contract checks of scripts/ortgenai_mac.py's staging, --overlay and first token (no engine, no model download).
 
   python3 scripts/test_ortgenai_mac.py
 """
+from contextlib import redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
+import types
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ortgenai_mac  # noqa: E402
@@ -37,6 +42,67 @@ def hf_like_folder(root, external_data):
         (blobs / name).symlink_to(real)
         (folder / name).symlink_to(blobs / name)
     return folder, contents
+
+
+class FakeEngine:
+    """onnxruntime_genai for the worker: every step takes a known time, and the first token has no text."""
+    __version__, __commit__ = "0", "0"
+    Config = GeneratorParams = staticmethod(lambda *a: types.SimpleNamespace(set_search_options=lambda **k: None))
+    disable_telemetry_events = staticmethod(lambda: None)
+
+    @staticmethod
+    def Model(config):
+        return types.SimpleNamespace(device_type=ortgenai_mac.DEVICE_TYPES["cpu"])
+
+    class Tokenizer:
+        def __init__(self, model):
+            self.create_stream = lambda: types.SimpleNamespace(decode=lambda token: "" if token == 1 else "Hi")
+            self.encode = lambda text: [5] * 20
+            self.decode = lambda tokens: "Hi" * len(tokens)
+
+        def apply_chat_template(self, messages, add_generation_prompt):
+            time.sleep(.01)
+            return messages
+
+    class Generator:
+        def __init__(self, model, params):
+            time.sleep(.02)
+            self.n = 0
+
+        append_tokens = staticmethod(lambda ids: time.sleep(.005))
+        is_done = staticmethod(lambda: False)
+        token_count = staticmethod(lambda: 0)
+
+        def generate_next_token(self):
+            time.sleep(.005)
+            self.n += 1
+
+        def get_next_tokens(self):
+            return [self.n]
+
+
+class FirstTextTests(unittest.TestCase):
+    def test_the_worker_times_a_run_from_its_prompt_to_its_first_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = Path(tmp) / "result.json"
+            (Path(tmp) / "genai_config.json").write_text(json.dumps(CONFIG))
+            args = types.SimpleNamespace(timeout=60, worker_result=result, telemetry="off", backend="cpu", model_dir=Path(tmp),
+                                         task="short-chat", runs=2, context_tokens=2048)
+            with patch.dict(sys.modules, onnxruntime_genai=FakeEngine), patch.dict(os.environ, ORT_DISABLE_TELEMETRY="1"), \
+                    patch.object(ortgenai_mac, "loaded_images", lambda name: []), \
+                    patch.object(sys, "stdin", io.StringIO("GO\nNEXT\nGO\nEXIT\n")), redirect_stdout(io.StringIO()):
+                rc = ortgenai_mac.worker(args)
+            data = json.loads(result.read_text())
+        self.assertEqual((rc, data["promptTokenCount"], len(data["runs"])), (0, 20, 2), data.get("error"))
+        for run in data["runs"]:
+            self.assertGreaterEqual(run["promptSeconds"], .01)
+            self.assertGreaterEqual(run["generatorSeconds"], .02)
+            self.assertGreaterEqual(run["firstTextSeconds"], .015)  # the prompt pass and two picks: the first has no text
+            engine = (run["prefillSeconds"] + run["firstStepSeconds"]) * 1000
+            self.assertGreaterEqual(ortgenai_mac.first_text_ms(run), engine + 35)
+
+    def test_a_reply_without_text_has_no_first_text(self):
+        self.assertIsNone(ortgenai_mac.first_text_ms({"promptSeconds": 1, "generatorSeconds": 1, "firstTextSeconds": None}))
 
 
 class StagingTests(unittest.TestCase):

@@ -1,0 +1,12 @@
+diff --git a/swift/Engine.swift b/swift/Engine.swift
+--- a/swift/Engine.swift
++++ b/swift/Engine.swift
+@@ -59,7 +59,7 @@ public actor Engine {
+   }
+ 
+   /// Initializes the native LiteRT-LM engine specifically for benchmarking, avoiding global state params.
+-  func initializeForBenchmark(prefillTokens: Int, decodeTokens: Int) throws {
++  public func initializeForBenchmark(prefillTokens: Int, decodeTokens: Int) throws {
+     try initializeInternal(
+       benchmarkPrefillTokens: prefillTokens, benchmarkDecodeTokens: decodeTokens)
+   }

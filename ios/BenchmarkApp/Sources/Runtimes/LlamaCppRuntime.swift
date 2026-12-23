@@ -95,9 +95,26 @@ public actor LlamaCppRuntime: LLMRuntime {
     public enum ComputeBackend: String, Sendable { case cpu, gpu }
     private let backend: ComputeBackend
 
+    /// `--llama-swa-full on|off`: the cache of sliding-window layers (Gemma) as long as the context, or as long as the
+    /// window. nil, the default, takes what llama.cpp's own programs take, off (`common.h:606`, `llama-bench.cpp:1288`,
+    /// b13368). The library's value for a caller that sets nothing is on, and our rows before 2026-12-24 ran with it.
+    /// The app has no command line for it: `LLAMA_SWA_FULL=1` or `0` in the launch environment (a trial only).
+    public nonisolated(unsafe) static var swaFull: Bool? = ProcessInfo.processInfo.environment["LLAMA_SWA_FULL"].map { $0 == "1" }
+    /// Does the loaded model have layers that look back only a window of tokens?
+    private var slidingWindow = false
+    /// The harness stamp names the cache of such a model. A row of any other model has the stamp it always had.
+    public var harnessSuffix: String {
+        slidingWindow ? (Self.swaFull == true ? "+llama-swa-full" : "+llama-swa-window") : ""
+    }
+
     public var recordRuntimeLabel: String {
         backend == .cpu ? "\(kind.rawValue)-cpu" : kind.rawValue
     }
+
+    /// The app calls `llama_init_from_model` itself. The two-token run at load (`warming up the model with an
+    /// empty run`) is `common_init_from_params`'s, in llama-cli and llama-bench, not in the framework
+    /// (common/common.cpp, b13368).
+    public var firstPassState: PassState? { .firstPass }
 
     public init() {
         _ = Self.backendInit
@@ -144,6 +161,7 @@ public actor LlamaCppRuntime: LLMRuntime {
         }
         self.model = m
         self.vocab = llama_model_get_vocab(m)
+        self.slidingWindow = llama_model_n_swa(m) > 0
         self.templateThinking = model.chatTemplateThinking ?? RunConditions.familyThinking(model.id)
         compileChatTemplate()
 
@@ -159,6 +177,7 @@ public actor LlamaCppRuntime: LLMRuntime {
         ctxParams.n_ubatch = 512
         ctxParams.n_threads = Int32(nThreads)
         ctxParams.n_threads_batch = Int32(nThreads)
+        ctxParams.swa_full = Self.swaFull ?? false
 
         Self.setFlashAttnLogged(nil)
         guard let c = llama_init_from_model(m, ctxParams) else {

@@ -94,6 +94,52 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// `--max_output_tokens` single-turn benchmark behavior (`--litert-output-cap drain` restores
     /// the legacy unbounded drain path).
     public nonisolated(unsafe) static var engineOutputCap = true
+    /// `--litert-native-engine one|new`: what the calls of one `native-benchmark-<P>x<D>` launch run on. `one`
+    /// (the default) loads the model once and opens a new conversation for each pass, as the llama.cpp and MLX
+    /// adapters do; `new` is LiteRT-LM's `benchmark()`, which builds and releases an engine in every call (the
+    /// rows before 2026-12-23, `nativeHarnessSuffix` "").
+    public enum NativeEngine: String, Sendable { case one, new }
+    public nonisolated(unsafe) static var nativeEngine: NativeEngine = .one
+    /// `--litert-sampler file|top1`: how each token is picked, in the forced passes and the text tasks. `file` (the
+    /// default) passes no sampler, so the engine uses the one the model file names, or the most likely token where
+    /// it names none; it is seeded anew for each conversation (the file's seed, 0 without one).
+    /// `top1` takes the most likely token. The endurance session keeps the sampler of its own protocol.
+    public enum SamplerPick: String, Sendable { case file, top1 }
+    public nonisolated(unsafe) static var samplerPick: SamplerPick = .file
+    /// The two switches in a native record's harness stamp: rows of two settings never read as one series, and a
+    /// row without either suffix is `benchmark()` with the model file's sampler.
+    public nonisolated static var nativeHarnessSuffix: String {
+        (nativeEngine == .one ? "+litert-one-engine" : "") + (samplerPick == .top1 ? "+litert-top1" : "")
+    }
+    /// `conditions.enginePackage` of a native record: what our copy of LiteRT-LM's Swift package changes so that
+    /// the passes can share an engine; `nil` where `benchmark()` ran. The patches touch the Swift wrapper only
+    /// (`patches/litert-lm-swift-*.patch`); the engine is the binary `engineArtifact` names by its sha256.
+    public nonisolated static func nativePackageNote(engineArtifact: String?) -> String? {
+        guard nativeEngine == .one else { return nil }
+        let released = engineArtifact.map { $0.hasPrefix("CLiteRTLM") && $0.contains(".xcframework.zip@v") } ?? false
+        return "LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every turn's counters added to BenchmarkInfo; "
+            + (released ? "the engine is the released binary" : "the engine is the binary engineArtifact names")
+    }
+    /// `conditions.sampler`: what picks the tokens, read from the model file (`LLMCapability.defaultSamplerParams`) once
+    /// and after the timed part.
+    public var samplerWords: String {
+        if Self.samplerPick == .top1 { return "greedy" }
+        guard let path = samplerFile else { return "model file" }
+        if let read = samplerRead, read.path == path { return read.words }
+        var words = "model file: its sampler could not be read"
+        if let params = LiteRTLM.ModelInfo(modelPath: path)?.llm?.defaultSamplerParams {
+            // engine_settings.cc: with no sampler in the file, or no k, the CPU and the GPU take top-k 1.
+            let temperature = String(format: "temperature %g", params.temperature)
+            switch params.type.rawValue {  // LiteRtLmSamplerType (c/engine.h): 0 unspecified, 1 top-k, 2 top-p, 3 greedy
+            case 3: words = "model file: greedy"
+            case 0 where params.topK == 0: words = "model file: none, the engine's top-k 1"
+            case 1: words = "model file: top-k \(params.topK), \(temperature)"
+            default: words = "model file: top-k \(params.topK), " + String(format: "top-p %g, ", params.topP) + temperature
+            }
+        }
+        samplerRead = (path, words)
+        return words
+    }
     /// `--litert-ynnpack on|off`: the CPU backend's YNNPACK kernels (`ExperimentalFlags.enableYnnpack`)
     /// instead of XNNPACK's; nil leaves the engine's default. Only a LiteRT-LM built with YNNPACK
     /// (`--define=litert_enable_ynnpack=true`) and an API that has the flag, compiled in with the
@@ -122,10 +168,14 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// `LLMRuntime.harnessSuffix`: where a task run stops at its output budget (`engineOutputCap`:
     /// the engine's turn ends at the budget and decode reads the engine's counters; drain: the app
     /// caps the stream and decode reads its wall clock) and the channel KV filter `loadModel` turns
-    /// off. Rows stamped before 2026-11-10 drained with the engine's default filter (on).
+    /// off. Rows stamped before 2026-11-10 drained with the engine's default filter (on). The last part says which
+    /// sampler ran (`samplerPick`); rows without one passed top-k 40 at the task's temperature 0.
     public var harnessSuffix: String {
         "+litert-cap-\(Self.engineOutputCap ? "engine" : "drain")-kvfilter-off"
+            + (Self.samplerPick == .top1 ? "+litert-top1" : "+litert-file-sampler")
     }
+    /// The engine runs nothing at load on the CPU or the GPU (v0.21.0 `runtime/executor/llm_litert_compiled_model_executor.cc`).
+    public var firstPassState: PassState? { .firstPass }
     private var cacheDirectory: String {
         #if YARDSTICK_MAC_RELEASE
         if let directory = ProcessInfo.processInfo.environment["BENCH_LITERT_CACHE_DIR"] {
@@ -138,6 +188,12 @@ public actor MediaPipeRuntime: LLMRuntime {
     private var engineBackend: Backend { backend == .cpu ? .cpu() : .gpu }
 
     private var engine: Engine?
+    private var engineOpening: EngineOpening?
+    private var samplerFile: String?
+    private var samplerRead: (path: String, words: String)?
+    /// The engine of the forced passes (`loadNativeBenchmark`); never the task runs' engine.
+    private var nativeEngineLoaded: Engine?
+    private var nativeOpening: EngineOpening?
     private var modelPath: String?
     /// `enable_thinking` handed to the model file's chat template (`ModelInfo.chatTemplateThinking`,
     /// the setting every arm of the family runs: budget-mode-rule); `nil` = nothing passed, the
@@ -205,9 +261,12 @@ public actor MediaPipeRuntime: LLMRuntime {
             // embedded prebuilt dylib (no-op with the released framework, see the type doc).
             LiteRTPrebuiltAccelerator.prepare()
             let engine = Engine(engineConfig: config)
+            let called = SteadyClock.seconds()
             try await engine.initialize()
+            engineOpening = EngineOpening(called: called, returned: SteadyClock.seconds())
             self.engine = engine
             self.modelPath = modelFile.path
+            self.samplerFile = modelFile.path
             self.loadedModelId = model.id
             self.templateThinking = model.chatTemplateThinking ?? RunConditions.familyThinking(model.id)
         } catch {
@@ -217,6 +276,9 @@ public actor MediaPipeRuntime: LLMRuntime {
 
     public func unloadModel() async {
         engine = nil
+        engineOpening = nil
+        nativeEngineLoaded = nil
+        nativeOpening = nil
         modelPath = nil
         loadedModelId = nil
         templateThinking = nil
@@ -227,7 +289,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// Nonisolated, so the config is a fresh value the call can send to the engine (an
     /// actor-isolated result is not: the non-Sendable config would stay in this actor's region).
     private nonisolated static func conversationConfig(
-        _ sampler: SamplerConfig, thinking: Bool?
+        _ sampler: SamplerConfig?, thinking: Bool?
     ) -> ConversationConfig {
         ConversationConfig(
             samplerConfig: sampler,
@@ -237,7 +299,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// What the chat template was told about thinking when the catalog sets it; otherwise no
     /// conditions, as before.
     public var recordConditions: RunConditions? {
-        get async { templateThinking.map { RunConditions(chatTemplate: nil, thinking: .passed($0)) } }
+        get async { RunConditions(chatTemplate: nil, thinking: templateThinking.map { .passed($0) }, sampler: samplerWords) }
     }
 
     /// LiteRT-LM's own benchmark entry point (`LiteRTLM.benchmark`), which prefills
@@ -258,8 +320,11 @@ public actor MediaPipeRuntime: LLMRuntime {
         public let decodeTokenCount: Int
         public let prefillTokensPerSecond: Double
         public let decodeTokensPerSecond: Double
+        /// The engine's own number: the prompt's time plus one mean decode step. Nothing times it.
         public let timeToFirstTokenSeconds: Double
         public let initTimeSeconds: Double
+        /// From the end of the prompt to the first output token, at most (`EngineOpening.firstStepAtMost`).
+        public let firstStepAtMostSeconds: Double?
     }
 
     /// - Parameter maxNumTokens: the engine's context (KV) budget. Passed **explicitly and
@@ -274,6 +339,21 @@ public actor MediaPipeRuntime: LLMRuntime {
         decodeTokens: Int,
         maxNumTokens: Int
     ) async throws -> NativeBenchmarkInfo {
+        let modelFile = try await prepareNativeBenchmark(model)
+        let info = try await LiteRTLM.benchmark(
+            modelPath: modelFile.path,
+            backend: engineBackend,
+            prefillTokens: prefillTokens,
+            decodeTokens: decodeTokens,
+            cacheDir: cacheDirectory,
+            maxNumTokens: maxNumTokens,  // as upstream added it (and the patch for older tags)
+            samplerConfig: try Self.samplerConfig()
+        )
+        return Self.nativeInfo(info) { EngineOpening.firstStepAtMost(afterOpeningThatTook: $0.initTimeInSecond, span: $0.initToFirstTokenTimeInSecond, promptTook: $1) }
+    }
+
+    /// The model file and the engine-wide flags, the same for both ways of running the forced passes.
+    private func prepareNativeBenchmark(_ model: ModelInfo) async throws -> URL {
         let snapshot = try await HFDownloader.snapshot(for: model, runtime: kind, progress: { _ in })
         let modelFile = try locateModelFile(in: snapshot, expected: model.primaryFile)
         ExperimentalFlags.optIntoExperimentalAPIs()
@@ -282,15 +362,69 @@ public actor MediaPipeRuntime: LLMRuntime {
             ExperimentalFlags.enableYnnpack = ynnpack
         }
         #endif
-        let info = try await LiteRTLM.benchmark(
+        samplerFile = modelFile.path
+        return modelFile
+    }
+
+    /// `nil` = the model file's own sampler. With k = 1 the engine reads neither the temperature nor top-p
+    /// (v0.21.0 `runtime/components/sampling_cpu_util.cc`, `top_k_gpu_sampler.cc`); 1 and 1 are what its command
+    /// line passes with `--sampler_top_k=1` alone.
+    private nonisolated static func samplerConfig() throws -> SamplerConfig? {
+        samplerPick == .top1 ? try SamplerConfig(topK: 1, topP: 1, temperature: 1) : nil
+    }
+
+    /// Loads the model once for `nativeBenchmarkPass`, with the settings `benchmark()` loads it with: every
+    /// conversation of this engine then runs a prompt of exactly `prefillTokens` ids and a reply of exactly
+    /// `decodeTokens` steps, stop tokens ignored (v0.21.0 `runtime/core/session_utils.cc`, `tasks.cc`).
+    /// `Engine.initializeForBenchmark` is internal in the package; `patches/litert-lm-swift-engine-benchmark-public.patch`
+    /// opens it.
+    public func loadNativeBenchmark(
+        _ model: ModelInfo,
+        prefillTokens: Int,
+        decodeTokens: Int,
+        maxNumTokens: Int
+    ) async throws {
+        let modelFile = try await prepareNativeBenchmark(model)
+        // `Conversation.getBenchmarkInfo()` refuses without it; `benchmark()` sets it for its own call.
+        ExperimentalFlags.enableBenchmark = true
+        let engine = Engine(engineConfig: try EngineConfig(
             modelPath: modelFile.path,
             backend: engineBackend,
-            prefillTokens: prefillTokens,
-            decodeTokens: decodeTokens,
-            cacheDir: cacheDirectory,
-            maxNumTokens: maxNumTokens  // last, as upstream added it (and the patch for older tags)
-        )
-        // One benchmark() call sends one message: its first prefill turn is the synthetic prompt.
+            maxNumTokens: maxNumTokens,
+            cacheDir: cacheDirectory
+        ))
+        let called = SteadyClock.seconds()
+        try await engine.initializeForBenchmark(prefillTokens: prefillTokens, decodeTokens: decodeTokens)
+        nativeOpening = EngineOpening(called: called, returned: SteadyClock.seconds())
+        nativeEngineLoaded = engine
+    }
+
+    /// One forced pass on the engine `loadNativeBenchmark` left, in a conversation of its own.
+    public func nativeBenchmarkPass() async throws -> NativeBenchmarkInfo {
+        guard let engine = nativeEngineLoaded, let opening = nativeOpening else { throw LLMRuntimeError.modelNotLoaded }
+        return try await Self.nativePass(on: engine, opening: opening)
+    }
+
+    /// The body of `benchmark()` after its engine is up (v0.21.0 `swift/Benchmark.swift`): the same message, a new
+    /// conversation, the counters. The conversation ends with this function, before the next one opens: the engine
+    /// then starts from an empty context instead of keeping this one's beside it, and its counters are this pass's
+    /// alone (`runtime/core/engine_advanced_impl.cc`, "Each session will have its own benchmark info").
+    /// Nonisolated for the reason `conversationConfig` is.
+    private nonisolated static func nativePass(on engine: Engine, opening: EngineOpening) async throws -> NativeBenchmarkInfo {
+        let conversation = try await engine.createConversation(
+            with: ConversationConfig(samplerConfig: try samplerConfig()))
+        let sent = SteadyClock.seconds()
+        _ = try await conversation.sendMessage(Message("How are you"))
+        return nativeInfo(try conversation.getBenchmarkInfo()) {
+            opening.firstStepAtMost(sent: sent, span: $0.initToFirstTokenTimeInSecond, openingTook: $0.initTimeInSecond, promptTook: $1)
+        }
+    }
+
+    /// `firstStep` gets the counters and the prompt's seconds.
+    private nonisolated static func nativeInfo(
+        _ info: BenchmarkInfo, firstStep: (BenchmarkInfo, Double) -> Double?
+    ) -> NativeBenchmarkInfo {
+        // One pass sends one message: its first prefill turn is the synthetic prompt.
         let prefill = info.prefillTurn(0)
         FileHandle.standardError.write("YARDSTICK_NOTE litert_turns \(info.turnsNote) prompt_turn=0\n".data(using: .utf8)!)
         return NativeBenchmarkInfo(
@@ -299,7 +433,8 @@ public actor MediaPipeRuntime: LLMRuntime {
             prefillTokensPerSecond: prefill?.tokensPerSecond ?? 0,
             decodeTokensPerSecond: info.lastDecodeTokensPerSecond,
             timeToFirstTokenSeconds: info.timeToFirstTokenInSecond,
-            initTimeSeconds: info.initTimeInSecond
+            initTimeSeconds: info.initTimeInSecond,
+            firstStepAtMostSeconds: prefill.flatMap { $0.tokensPerSecond > 0 ? firstStep(info, Double($0.count) / $0.tokensPerSecond) : nil }
         )
     }
 
@@ -623,11 +758,10 @@ public actor MediaPipeRuntime: LLMRuntime {
         // Fresh conversation per run so each measurement is independent (no
         // KV reuse across runs). No system message is injected, to keep the
         // prompt identical to the other runtimes' single-prompt path.
-        let sampler = try SamplerConfig(
-            topK: 40,
-            topP: parameters.topP,
-            temperature: parameters.temperature
-        )
+        // The task's temperature and top-p do not reach this engine: it keeps the model file's sampler
+        // (methodology/protocol-gemma4.md, "defaults, unchanged"), as `conditions.sampler` says. Until 2026-12-23
+        // a run passed top-k 40 with the task's temperature 0.
+        let sampler = try Self.samplerConfig()
         // v0.12.0 is an early-preview API: `ConversationConfig`'s `systemMessage`
         // is optional here; if a future release makes it required, pass
         // `Message("")` or fall back to `engine.createConversation()`.
@@ -762,7 +896,11 @@ public actor MediaPipeRuntime: LLMRuntime {
             generationTokenCount: decodeTokens,
             promptTime: promptTime,
             generateTime: generateTime,
-            stopReason: (capped || decodeTokens >= parameters.maxTokens) ? .length : .stop
+            stopReason: (capped || decodeTokens >= parameters.maxTokens) ? .length : .stop,
+            // The engine marks the first token of a conversation once, so only a call that is its first has one here.
+            firstTokenDecoded: prefillTurnsBefore == 0 ? bench.flatMap {
+                engineOpening?.moment(after: $0.initToFirstTokenTimeInSecond, openingTook: $0.initTimeInSecond)
+            } : nil
         )))
         continuation.finish()
     }
@@ -801,6 +939,10 @@ public final class MediaPipeRuntime: LLMRuntime, @unchecked Sendable {
     /// the LiteRTLM package (the other engines' lab builds).
     public nonisolated(unsafe) static var launchBackend: ComputeBackend = .gpu
     public nonisolated(unsafe) static var engineOutputCap = true
+    public enum NativeEngine: String, Sendable { case one, new }
+    public nonisolated(unsafe) static var nativeEngine: NativeEngine = .one
+    public enum SamplerPick: String, Sendable { case file, top1 }
+    public nonisolated(unsafe) static var samplerPick: SamplerPick = .file
     public nonisolated(unsafe) static var enableYnnpack: Bool?
     public nonisolated(unsafe) static var filterChannelContentFromKvCache = false
     public enum ComputeBackend: String, Sendable { case cpu, gpu }

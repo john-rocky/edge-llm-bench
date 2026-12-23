@@ -312,6 +312,25 @@ enum HeadlessAutoRun {
             MediaPipeRuntime.engineOutputCap = (cap == "engine")
             print("YARDSTICK_NOTE litert_output_cap=\(cap)")
         }
+        // `--litert-native-engine one|new`: how LiteRT-LM's forced benchmark runs its passes; `--litert-sampler
+        // file|top1`: how LiteRT-LM picks its tokens (see MediaPipeRuntime.nativeEngine and samplerPick).
+        if let raw = value("--litert-native-engine") {
+            guard let way = MediaPipeRuntime.NativeEngine(rawValue: raw) else { fatal("bad --litert-native-engine '\(raw)' — expected one or new") }
+            MediaPipeRuntime.nativeEngine = way
+        }
+        if let raw = value("--litert-sampler") {
+            guard let pick = MediaPipeRuntime.SamplerPick(rawValue: raw) else { fatal("bad --litert-sampler '\(raw)' — expected file or top1") }
+            MediaPipeRuntime.samplerPick = pick
+        }
+        // `--mlx-native-step package|<n>`: another prompt step for MLX's forced benchmark, the package's own or n tokens.
+        if let raw = value("--mlx-native-step") {
+            #if canImport(MLXLLM)
+            guard let step = MLXNativeStep(raw) else { fatal("bad --mlx-native-step '\(raw)' — expected package or 1 to 1023") }
+            MLXRuntime.nativeStep = step
+            #else
+            fatal("--mlx-native-step \(raw): this app was built without MLX")
+            #endif
+        }
         // `--litert-engine-counters off`: do not enable the engine's benchmark flag (see
         // MediaPipeRuntime.loadModel); the record then carries wall-clock rates only.
         if let counters = value("--litert-engine-counters") {
@@ -575,9 +594,12 @@ struct HeadlessRun {
         let contextNote = spec.contextTokens.map { " context_tokens=\($0)" } ?? ""
         let coolNote = spec.coolWaitSeconds.map { " cool_wait_s=\($0)" } ?? ""
         await log("YARDSTICK_BEGIN runtime=\(spec.runtime.rawValue) model=\(model.id) task=\(task.id) runs=\(spec.runs)\(sustainNote)\(contextNote)\(coolNote)")
+        var finishedRuns = 0
         for i in 1...spec.runs {
+            var rested: Int?
             if i > 1, let pause = spec.coolWaitSeconds {
                 let w = await HeadlessRun.coolWait(pause: pause)
+                rested = w.waited
                 await log("YARDSTICK_NOTE cool_wait run=\(i) waited_s=\(w.waited) pause_s=\(pause) thermal_before=\(w.before) thermal_after=\(w.after)")
             }
             let runner = BenchmarkRunner()
@@ -585,8 +607,12 @@ struct HeadlessRun {
             do {
                 let result = try await runner.run(
                     .init(runtime: runtime, model: model, task: task, coldRun: cold,
-                          contextTokens: spec.contextTokens)
+                          contextTokens: spec.contextTokens,
+                          // a run that failed after the load leaves the state of the next one unsaid
+                          passesBefore: cold ? 0 : (finishedRuns > 0 ? finishedRuns : nil),
+                          restBeforeSeconds: rested)
                 )
+                finishedRuns += 1
                 _ = try? await ResultStore.shared.save(result)
                 // The console transcript is the raw record a driver keeps, so it carries the
                 // fields a cell can't be audited without: the context it actually ran at, the
@@ -732,15 +758,16 @@ struct HeadlessRun {
         #endif
     }
 
-    /// Calls LiteRT-LM's own `benchmark` entry point instead of driving a task through
+    /// Runs LiteRT-LM's forced benchmark instead of driving a task through
     /// `BenchmarkRunner`. Reports the engine's internal prefill/decode counters, which
     /// is the only way to get a LiteRT prefill tok/s at a fixed prompt length: the
     /// streaming path leaves the counters unfinalized whenever output is capped.
     ///
-    /// `runs` calls run back to back in this process, one YARDSTICK_NATIVE_OK line each.
-    /// `benchmark()` builds and releases its own engine on every call, so run 1 is cold
-    /// (the first call in the process) and runs 2...N are warm only in the sense that the
-    /// process and the on-disk caches are: each one still loads a new engine.
+    /// `runs` passes run back to back in this process, one YARDSTICK_NATIVE_OK line each, on one
+    /// engine that is loaded once before them, for every runtime: run 1 is the first pass after
+    /// the load (cold), runs 2...N follow a whole pass (warm). `--litert-native-engine new` calls
+    /// LiteRT-LM's `benchmark()` instead, which builds and releases an engine in every call (the
+    /// rows before 2026-12-23).
     ///
     /// `recordTask` (`--task native-benchmark-<P>x<D>`): each call also writes one record under
     /// that task (`NativeBenchmarkRecord`). Supports LiteRT-LM (`MediaPipeRuntime`), MLX
@@ -757,8 +784,13 @@ struct HeadlessRun {
             let ttftSeconds: Double
             let initSeconds: Double
             let instrument: String
+            var sampler: String? = nil
+            var enginePackage: String? = nil
+            var firstStepAtMostSeconds: Double? = nil
             var mlxModelClass: String? = nil
             var mlxPrefillSplit: String? = nil
+
+            var harnessSuffix = ""
 
             var mlxConsoleFields: String {
                 guard let mlxModelClass, let mlxPrefillSplit else { return "" }
@@ -777,7 +809,32 @@ struct HeadlessRun {
 
         var contextTokensAllocated: Int?
         var sharedLoadSeconds: Double = 0
+        var engineKept = true
+        var harness = BenchmarkRunner.harnessStamp
         do {
+            #if canImport(LiteRTLM)
+            if let litert = runtime as? MediaPipeRuntime {
+                engineKept = MediaPipeRuntime.nativeEngine == .one
+                harness += MediaPipeRuntime.nativeHarnessSuffix
+                await log("YARDSTICK_NOTE litert_native_engine=\(MediaPipeRuntime.nativeEngine.rawValue) litert_sampler=\(MediaPipeRuntime.samplerPick.rawValue)")
+                if engineKept {
+                    let loadSampler = MemorySampler()
+                    await loadSampler.start()
+                    let t0 = CFAbsoluteTimeGetCurrent()
+                    do {
+                        try await litert.loadNativeBenchmark(
+                            model, prefillTokens: spec.prefill, decodeTokens: spec.decode, maxNumTokens: contextTokens)
+                    } catch {
+                        await loadSampler.stop()
+                        throw error
+                    }
+                    let loadSeconds = CFAbsoluteTimeGetCurrent() - t0
+                    await loadSampler.stop()
+                    let loadPeakMB = await loadSampler.peakMB
+                    await log(String(format: "YARDSTICK_NOTE litert_native_load wall_s=%.3f peak_mb=%.0f", loadSeconds, loadPeakMB))
+                }
+            }
+            #endif
             #if canImport(MLXLLM)
             if let mlx = runtime as? MLXRuntime {
                 let t0 = CFAbsoluteTimeGetCurrent()
@@ -792,6 +849,7 @@ struct HeadlessRun {
                 try await llama.loadModel(model) { _ in }
                 sharedLoadSeconds = CFAbsoluteTimeGetCurrent() - t0
                 contextTokensAllocated = await llama.recordConditions?.contextTokensAllocated
+                harness += await llama.harnessSuffix    // the cache of sliding-window layers, known once the model is read
             }
             #endif
         } catch {
@@ -801,8 +859,10 @@ struct HeadlessRun {
         }
 
         for run in 1...runs {
+            var rested: Int?
             if let pause = coolWaitSeconds {
                 let w = await HeadlessRun.coolWait(pause: pause)
+                rested = w.waited
                 await log("YARDSTICK_NOTE native_benchmark cool_wait run=\(run) waited_s=\(w.waited) pause_s=\(pause) thermal_before=\(w.before) thermal_after=\(w.after)")
             }
             let thermalInitial = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
@@ -814,17 +874,23 @@ struct HeadlessRun {
                 var outcomeOpt: CallOutcome? = nil
                 #if canImport(LiteRTLM)
                 if outcomeOpt == nil, let litert = runtime as? MediaPipeRuntime {
-                    let info = try await litert.nativeBenchmark(
-                        model, prefillTokens: spec.prefill, decodeTokens: spec.decode,
-                        maxNumTokens: contextTokens)
+                    let info = engineKept
+                        ? try await litert.nativeBenchmarkPass()
+                        : try await litert.nativeBenchmark(
+                            model, prefillTokens: spec.prefill, decodeTokens: spec.decode,
+                            maxNumTokens: contextTokens)
                     outcomeOpt = CallOutcome(
                         prefillTokenCount: info.prefillTokenCount,
                         prefillTokensPerSecond: info.prefillTokensPerSecond,
                         decodeTokenCount: info.decodeTokenCount,
                         decodeTokensPerSecond: info.decodeTokensPerSecond,
                         ttftSeconds: info.timeToFirstTokenSeconds,
-                        initSeconds: info.initTimeSeconds,
-                        instrument: "litert-lm native benchmark() via BenchmarkApp --task \(recordTask ?? "native")")
+                        // The engine repeats its load time in every pass; it belongs to the first pass after it.
+                        initSeconds: engineKept && run > 1 ? 0 : info.initTimeSeconds,
+                        instrument: "litert-lm \(engineKept ? "forced benchmark on one engine" : "native benchmark()") via BenchmarkApp --task \(recordTask ?? "native")",
+                        sampler: await litert.samplerWords,
+                        enginePackage: MediaPipeRuntime.nativePackageNote(engineArtifact: EnginePins.artifact(for: runtime.kind)),
+                        firstStepAtMostSeconds: info.firstStepAtMostSeconds)
                 }
                 #endif
                 #if canImport(MLXLLM)
@@ -838,7 +904,8 @@ struct HeadlessRun {
                         ttftSeconds: r.prefillSeconds,
                         initSeconds: run == 1 ? sharedLoadSeconds : 0,
                         instrument: "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task \(recordTask ?? "native")",
-                        mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit)
+                        mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit,
+                        harnessSuffix: MLXRuntime.nativeHarnessSuffix)
                 }
                 #endif
                 #if canImport(llama)
@@ -870,6 +937,7 @@ struct HeadlessRun {
                 let medianResidentMB = await sampler.medianResidentMB
                 let samples = await sampler.sampleCount
                 let teardownFootprintMB = MemoryMonitor.footprintMB()
+                let passState = PassState.native(run: run, engineKept: engineKept)
                 await log(String(
                     format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f context_tokens=%d peak_mb=%.0f median_mb=%.0f median_resident_mb=%.0f samples=%d teardown_footprint_mb=%.0f thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                     runtimeLabel, run, runs, run == 1 ? 1 : 0,
@@ -879,8 +947,10 @@ struct HeadlessRun {
                     contextTokens, peakMB, medianMB, medianResidentMB, samples,
                     teardownFootprintMB,
                     thermalInitial, thermalFinal, wallSeconds,
-                    BenchmarkRunner.harnessStamp
-                ) + outcome.mlxConsoleFields + (contextTokensAllocated.map { " context_tokens_allocated=\($0)" } ?? ""))
+                    harness + outcome.harnessSuffix
+                ) + outcome.mlxConsoleFields + (contextTokensAllocated.map { " context_tokens_allocated=\($0)" } ?? "")
+                    + passState.consoleField + (rested.map { " rest_before_s=\($0)" } ?? "") + (outcome.sampler.map { " sampler=\($0.replacingOccurrences(of: " ", with: "_"))" } ?? "")
+                    + (outcome.firstStepAtMostSeconds.map { String(format: " first_step_at_most_ms=%.3f", $0 * 1000) } ?? ""))
                 if let recordTask, var device = deviceAtStart {
                     let battery = DeviceSnapshot.currentBattery()
                     device.batteryState = battery.state
@@ -898,6 +968,7 @@ struct HeadlessRun {
                             promptTokensPerSecond: outcome.prefillTokensPerSecond,
                             decodeTokensPerSecond: outcome.decodeTokensPerSecond,
                             firstTokenLatencyMS: outcome.ttftSeconds * 1000,
+                            firstStepAtMostMS: outcome.firstStepAtMostSeconds.map { $0 * 1000 },
                             loadTimeSeconds: outcome.initSeconds,
                             memoryPeakDuringDecodeMB: peakMB,
                             memoryPeakResidentMB: peakResidentMB > 0 ? peakResidentMB : nil,
@@ -909,10 +980,12 @@ struct HeadlessRun {
                             wallSeconds: wallSeconds,
                             initialThermalState: thermalInitial,
                             finalThermalState: thermalFinal,
-                            harnessStamp: BenchmarkRunner.harnessStamp),
+                            harnessStamp: harness + outcome.harnessSuffix),
                         conditions: .init(
                             instrument: outcome.instrument,
-                            run: run, runs: runs, mlxModelClass: outcome.mlxModelClass,
+                            run: run, runs: runs, passState: passState, restBeforeSeconds: rested, sampler: outcome.sampler,
+                            enginePackage: outcome.enginePackage,
+                            mlxModelClass: outcome.mlxModelClass,
                             mlxPrefillSplit: outcome.mlxPrefillSplit, contextTokensAllocated: contextTokensAllocated))
                     do {
                         _ = try await ResultStore.shared.save(record, runtime: record.runtime, modelId: model.id,

@@ -62,6 +62,7 @@
 		C7FF18C2A7253F06AEF1D6A8 /* CactusParityTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD09B33052B04498B057FDFD /* CactusParityTask.swift */; };
 		D0FB4719494E6CB2F6BB27F0 /* VLMRunResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = D668F463A00B73717909816C /* VLMRunResult.swift */; };
 		D372F0FBEF9178CD0074E4FA /* EnergyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF3640AE1811511C0E152D2 /* EnergyMonitor.swift */; };
+		BFF83FEED3DC2414E022C0BF /* EngineClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F60C6FFAC3DEF4FA8C7BCF /* EngineClock.swift */; };
 		DF36935FB1804062ED47DCBE /* kernels_optimized in Frameworks */ = {isa = PBXBuildFile; productRef = 48207E88DA3679DED258FDA7 /* kernels_optimized */; };
 		E1DD762C153A4EC940302A86 /* llama.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 1FE915061AAB6815CA469C97 /* llama.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		E848E5B98A127346EB107571 /* BenchmarkTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = D70C3EAF2248579F377BDC63 /* BenchmarkTask.swift */; };
@@ -123,6 +124,7 @@
 		974742A43AD5DBC77BF1B10F /* MemoryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryMonitor.swift; sourceTree = "<group>"; };
 		9B3EC9056FE48CF26C9D8A9A /* BenchmarkRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkRunner.swift; sourceTree = "<group>"; };
 		9BF3640AE1811511C0E152D2 /* EnergyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyMonitor.swift; sourceTree = "<group>"; };
+		F4F60C6FFAC3DEF4FA8C7BCF /* EngineClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineClock.swift; sourceTree = "<group>"; };
 		9F1A34819FABEE4FF6B9335B /* QualityTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualityTask.swift; sourceTree = "<group>"; };
 		A13CB1C2963403C317092011 /* BenchmarkResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkResult.swift; sourceTree = "<group>"; };
 		5E12981D431425EDC35CAF15 /* MLXNativePrefill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLXNativePrefill.swift; sourceTree = "<group>"; };
@@ -215,6 +217,7 @@
 				24B77EFAAF7FB40FABE965E4 /* CameraVLMTask.swift */,
 				D1FBB9EEBA369E27F5E3CD53 /* EnduranceSession.swift */,
 				9BF3640AE1811511C0E152D2 /* EnergyMonitor.swift */,
+				F4F60C6FFAC3DEF4FA8C7BCF /* EngineClock.swift */,
 				974742A43AD5DBC77BF1B10F /* MemoryMonitor.swift */,
 				4B0D2BFE7EA64AFA6935F09E /* ResultStore.swift */,
 				17E3A2A1A75E34F46927BD89 /* ThermalMonitor.swift */,
@@ -466,6 +469,7 @@
 				4714D1296181DD53D038361F /* EnduranceChatTask.swift in Sources */,
 				8327A24F89FB655386263E84 /* EnduranceSession.swift in Sources */,
 				D372F0FBEF9178CD0074E4FA /* EnergyMonitor.swift in Sources */,
+				BFF83FEED3DC2414E022C0BF /* EngineClock.swift in Sources */,
 				57AF75DEE1C10E8BCD8C11CD /* EnginePins.swift in Sources */,
 				94A1DCEF7D973AE882E3C6AD /* ExecuTorchRuntime.swift in Sources */,
 				B06E843C9D661E4CDAFF7970 /* HFDownloader.swift in Sources */,

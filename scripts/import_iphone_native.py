@@ -9,7 +9,7 @@ import uuid
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from import_native_benchmark import parse, to_schema_v1
+from import_native_benchmark import ONE_ENGINE, parse, to_schema_v1
 
 INSTRUMENT = {
     "llama.cpp": "llama.cpp LlamaCppRuntime.nativeBenchmark",
@@ -139,12 +139,15 @@ def reconcile(campaign, last=False, catalog=None):
                 admitted.unlink(missing_ok=True)
                 incomplete.unlink(missing_ok=True)
                 continue
+            if ONE_ENGINE in rec["fields"].get("harness", ""):  # as BenchmarkApp.swift words it
+                instrument = instrument.replace("native benchmark()", "forced benchmark on one engine")
             row = to_schema_v1(rec, Path(log), like, start, position, instrument)
             row["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{device_id}/{label}/{log}/{i}")).upper()
             row["provenance"].update(consoleLine=rec["line"], identityRecords=identity_sources)
             if family == "mlx-swift":
                 # The attached app prints none of the Mac CLI-only MLX conditions.
-                row["conditions"] = {k: row["conditions"][k] for k in ("instrument", "launchIndex", "run", "runs")}
+                row["conditions"] = {k: v for k, v in row["conditions"].items()
+                                     if k in ("instrument", "launchIndex", "run", "runs", "passState")}
             for key in ("engineVersion", "engineArtifact"):
                 if row[key] is None:
                     del row[key]

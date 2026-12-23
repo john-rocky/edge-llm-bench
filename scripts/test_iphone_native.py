@@ -109,7 +109,8 @@ class AttachedNative(unittest.TestCase):
                 (campaign / log).write_text(f"YARDSTICK_BEGIN native_benchmark runtime={arm} model=org/m "
                     "prefill=1024 decode=256 runs=2\n" + "".join(
                     f"YARDSTICK_NATIVE_OK runtime={arm} run={i} runs=2 cold={int(i == 1)} prefill_tokens=1024 "
-                    f"decode_tokens=256 prefill_tok_s={1700+i} decode_tok_s={60+i}\n" for i in (1, 2)))
+                    f"decode_tokens=256 prefill_tok_s={1700+i} decode_tok_s={60+i} pass_state=after_a_full_pass"
+                    + (" harness=r4+litert-one-engine" if arm.startswith("litert-lm") else "") + "\n" for i in (1, 2)))
                 for i in (1, 2):
                     stamp = start.replace("00Z", f"0{i}Z")
                     filename = stamp.replace(":", "-").replace("Z", ".012Z")
@@ -135,6 +136,10 @@ class AttachedNative(unittest.TestCase):
                 row = json.loads(data)
                 self.assertEqual(row["engineVersion"], "pin-" + row["runtime"])
                 self.assertEqual(row["conditions"]["run"], 2)
+                self.assertEqual(row["conditions"]["passState"], "after a full pass")
+                one = row["runtime"].startswith("litert-lm")
+                self.assertEqual("on one engine" in row["conditions"]["instrument"], one)
+                self.assertEqual("enginePackage" in row["conditions"], one)
                 self.assertEqual(row["metrics"]["decodeTokensPerSecond"], 62)
                 self.assertNotIn("batteryLevel", row["device"])
             with contextlib.redirect_stdout(io.StringIO()):

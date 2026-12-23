@@ -441,6 +441,9 @@ cmd_run(){
     if [ "${DRY_RUN:-0}" = 1 ]; then
       printf 'DRY-RUN record runtime: %s\n' "$rec_rt" >&3
     fi
+    # a CPU row's rest between its passes (validate_cells.py: the same for every CPU row of the file); the app records it
+    local rest_s; rest_s="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
+    [ -n "$rest_s" ] && extra+=(--cool-wait "$rest_s")
     run_cell "$rt" "$mid" "$task" "$runs" ${extra[@]+"${extra[@]}"}
     local pulled verdict
     pulled="$(pull_new)"; verdict="$(cell_verdict "$rec_rt" "$mid" "$task" "$runs")"

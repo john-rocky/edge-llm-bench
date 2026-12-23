@@ -77,6 +77,31 @@ public struct BenchmarkResult: Codable, Sendable, Identifiable {
     }
 }
 
+/// What an engine had done in its process before the pass a record measures (`conditions.passState`), in the
+/// words of methodology/fairness-rules.md, "same-state-rule". The first pass of a launch is the cold number.
+public enum PassState: String, Codable, Sendable {
+    /// Nothing: the pass came right after the load.
+    case firstPass = "first pass"
+    /// The engine's own run at load, at most a few tokens.
+    case afterStartUpRun = "after a start-up run"
+    /// At least one whole pass of the same task, on the same engine.
+    case afterFullPass = "after a full pass"
+    /// Whole passes in the same process, each on an engine that was built for it and released.
+    case newEngine = "new engine in a used process"
+
+    /// Pass `run` (1-based) of a `native-benchmark-<P>x<D>` launch; `engineKept` = every pass on the engine
+    /// that was loaded once.
+    public static func native(run: Int, engineKept: Bool) -> PassState {
+        run == 1 ? .firstPass : (engineKept ? .afterFullPass : .newEngine)
+    }
+
+    /// The word as a console field (`pass_state=after_a_full_pass`): scripts/import_native_benchmark.py reads
+    /// it back.
+    public var consoleField: String {
+        " pass_state=" + rawValue.replacingOccurrences(of: " ", with: "_")
+    }
+}
+
 /// The `conditions` keys an Apple record carries (the Android runner writes many more).
 /// Since 2026-10-19 llama.cpp reports how it built the prompt from the model's chat template,
 /// and every runtime the version of a task prompt that changed under the same id; since
@@ -96,12 +121,27 @@ public struct RunConditions: Codable, Sendable {
     /// Number of tokens in the context allocated by llama.cpp.
     public let contextTokensAllocated: Int?
 
+    /// LiteRT-LM: what picked the tokens, in words (`MediaPipeRuntime.samplerWords`); `nil` for the other runtimes, which
+    /// run the task's temperature 0.
+    public let sampler: String?
+
     /// MLX on the Mac with `BENCH_MLX_WIRED=1`: the wired limit held during the generation, in bytes.
     public let mlxWiredLimitBytes: Int?
 
+    /// What the engine had done in this process before the pass; `nil` (no key) where the caller or the
+    /// runtime does not say (`BenchmarkRunner.Configuration.passesBefore`, `LLMRuntime.firstPassState`).
+    public let passState: PassState?
+
+    /// Seconds the program waited before this pass (`--cool-wait`), as they were; `nil` (no key) = it did not wait.
+    public let restBeforeSeconds: Int?
+
     public init(chatTemplate: String?, thinking: Thinking?, flashAttn: String? = nil,
                 promptVersion: String? = nil, contextTokensAllocated: Int? = nil,
-                mlxWiredLimitBytes: Int? = nil) {
+                mlxWiredLimitBytes: Int? = nil, passState: PassState? = nil, sampler: String? = nil,
+                restBeforeSeconds: Int? = nil) {
+        self.restBeforeSeconds = restBeforeSeconds
+        self.passState = passState
+        self.sampler = sampler
         self.mlxWiredLimitBytes = mlxWiredLimitBytes
         self.contextTokensAllocated = contextTokensAllocated
         self.chatTemplate = chatTemplate
@@ -110,15 +150,18 @@ public struct RunConditions: Codable, Sendable {
         self.promptVersion = promptVersion
     }
 
-    /// A runtime's conditions (`LLMRuntime.recordConditions`) with the task's prompt version:
-    /// `nil` when there is neither, so a record of an unversioned task on a runtime that
+    /// A runtime's conditions (`LLMRuntime.recordConditions`) with the task's prompt version, the
+    /// pass state and the rest before the pass:
+    /// `nil` when there is none of them, so a record of an unversioned task on a runtime that
     /// reports nothing keeps having no `conditions`.
-    static func record(_ runtime: RunConditions?, promptVersion: String?) -> RunConditions? {
-        guard runtime != nil || promptVersion != nil else { return nil }
+    static func record(_ runtime: RunConditions?, promptVersion: String?,
+                       passState: PassState? = nil, restBeforeSeconds: Int? = nil) -> RunConditions? {
+        guard runtime != nil || promptVersion != nil || passState != nil || restBeforeSeconds != nil else { return nil }
         return RunConditions(chatTemplate: runtime?.chatTemplate, thinking: runtime?.thinking,
                              flashAttn: runtime?.flashAttn, promptVersion: promptVersion,
                              contextTokensAllocated: runtime?.contextTokensAllocated,
-                             mlxWiredLimitBytes: runtime?.mlxWiredLimitBytes)
+                             mlxWiredLimitBytes: runtime?.mlxWiredLimitBytes, passState: passState,
+                             sampler: runtime?.sampler, restBeforeSeconds: restBeforeSeconds)
     }
 
     /// The thinking setting of a family every runtime runs the same way when the catalog entry
@@ -267,7 +310,13 @@ public struct Metrics: Codable, Sendable {
     public let loadTimeSeconds: Double?
     public let downloadTimeSeconds: Double?
 
+    /// Our clock, from the call to the first text the runtime handed over.
     public let firstTokenLatencyMS: Int
+    /// LiteRT-LM text tasks (v0.21.0 and later): from the same call to the end of the first decode step of this pass, the
+    /// engine's clock placed on ours (`EngineOpening`). The token can have been there up to `firstTokenDecodedSlackMS`
+    /// earlier. LiteRT-LM hands a text over once it can be read, so `firstTokenLatencyMS` can be tokens later.
+    public let firstTokenDecodedMS: Double?
+    public let firstTokenDecodedSlackMS: Double?
     public let promptTokensPerSecond: Double
     public let decodeTokensPerSecond: Double
     /// End-to-end wall-clock rates measured by the harness itself, for every
@@ -387,6 +436,8 @@ public struct Metrics: Codable, Sendable {
         loadTimeSeconds: Double?,
         downloadTimeSeconds: Double?,
         firstTokenLatencyMS: Int,
+        firstTokenDecodedMS: Double? = nil,
+        firstTokenDecodedSlackMS: Double? = nil,
         promptTokensPerSecond: Double,
         decodeTokensPerSecond: Double,
         promptTokensPerSecondWallClock: Double? = nil,
@@ -429,6 +480,8 @@ public struct Metrics: Codable, Sendable {
         self.loadTimeSeconds = loadTimeSeconds
         self.downloadTimeSeconds = downloadTimeSeconds
         self.firstTokenLatencyMS = firstTokenLatencyMS
+        self.firstTokenDecodedMS = firstTokenDecodedMS
+        self.firstTokenDecodedSlackMS = firstTokenDecodedSlackMS
         self.promptTokensPerSecond = promptTokensPerSecond
         self.decodeTokensPerSecond = decodeTokensPerSecond
         self.promptTokensPerSecondWallClock = promptTokensPerSecondWallClock
@@ -487,6 +540,8 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let promptTokensPerSecond: Double
         public let decodeTokensPerSecond: Double
         public let firstTokenLatencyMS: Double
+        /// LiteRT-LM v0.21.0 and later (`EngineOpening.firstStepAtMost`); nil for every other engine.
+        public let firstStepAtMostMS: Double?
         public let loadTimeSeconds: Double
         public let memoryPeakDuringDecodeMB: Double
         public let memoryPeakResidentMB: Double?
@@ -518,6 +573,7 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
             promptTokensPerSecond: Double,
             decodeTokensPerSecond: Double,
             firstTokenLatencyMS: Double,
+            firstStepAtMostMS: Double? = nil,
             loadTimeSeconds: Double,
             memoryPeakDuringDecodeMB: Double,
             memoryPeakResidentMB: Double? = nil,
@@ -538,6 +594,7 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
             self.promptTokensPerSecond = promptTokensPerSecond
             self.decodeTokensPerSecond = decodeTokensPerSecond
             self.firstTokenLatencyMS = firstTokenLatencyMS
+            self.firstStepAtMostMS = firstStepAtMostMS
             self.loadTimeSeconds = loadTimeSeconds
             self.memoryPeakDuringDecodeMB = memoryPeakDuringDecodeMB
             self.memoryPeakResidentMB = memoryPeakResidentMB
@@ -566,15 +623,30 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let instrument: String
         public let run: Int
         public let runs: Int
+        /// What the engine had done in this process before this pass.
+        public let passState: PassState
+        /// LiteRT-LM: what picked the tokens, in words (`MediaPipeRuntime.samplerWords`: the model file's own sampler,
+        /// or `greedy`); `nil` (no key) for the adapters that only ever take the most likely token.
+        public let sampler: String?
+        /// Seconds the program waited before this pass (`--native-cool-wait`); nil = it did not wait.
+        public let restBeforeSeconds: Int?
+        /// What our copy of the runtime's package changes for this run (`MediaPipeRuntime.nativePackageNote`);
+        /// `nil` (no key) = nothing.
+        public let enginePackage: String?
 
         public let mlxModelClass: String?
         public let mlxPrefillSplit: String?
         public let contextTokensAllocated: Int?
         public let mlxWiredLimitBytes: Int?
 
-        public init(instrument: String, run: Int, runs: Int,
+        public init(instrument: String, run: Int, runs: Int, passState: PassState, restBeforeSeconds: Int? = nil, sampler: String? = nil,
+                    enginePackage: String? = nil,
                     mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil,
                     contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil) {
+            self.passState = passState
+            self.sampler = sampler
+            self.restBeforeSeconds = restBeforeSeconds
+            self.enginePackage = enginePackage
             self.mlxWiredLimitBytes = mlxWiredLimitBytes
             self.contextTokensAllocated = contextTokensAllocated
             self.mlxModelClass = mlxModelClass

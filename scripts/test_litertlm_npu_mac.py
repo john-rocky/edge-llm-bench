@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -37,6 +38,7 @@ VALIDATOR = (Draft7Validator(json.loads((ROOT / "schema/result.v1.json").read_te
 # below are from the 2026-12-19 Mac capture (including the unrelated verify).
 FAKE = r'''
 import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from gen_task_prompts import PROMPTS
@@ -56,7 +58,7 @@ class Engine:
         self.ready = False
 
     def _get_or_create_engine(self):
-        global created
+        global created, opened
         created += 1
         if fault != "no-signature":
             size = 256 if fault == "other-size" else 128
@@ -69,7 +71,7 @@ class Engine:
         os.write(2, b"INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify\n")
         if fault in ("wrong-prefill", "other-size"):
             os.write(2, b"INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_256\n")
-        elif fault != "no-prefill" and not (created == 2 and fault == "lost"):
+        elif fault != "no-prefill":
             os.write(2, b"INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128\n")
         os.write(2, f"INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: {self.cache}\n".encode())
         if fault == "fallback":
@@ -78,6 +80,7 @@ class Engine:
         bundle.mkdir(parents=True, exist_ok=True)
         (bundle / "model.mil").write_bytes(b"compiled")
         self.ready = True
+        opened = time.perf_counter()
 
     def __enter__(self):
         self._get_or_create_engine()
@@ -87,6 +90,7 @@ class Engine:
         self.ready = False
 
     def create_conversation(self, *, sampler_config, max_output_tokens, enable_speculative_decoding):
+        time.sleep(.01)
         assert self.ready and created == 1 and not enable_speculative_decoding
         assert sampler_config.top_k == 1 and sampler_config.temperature == 0 and max_output_tokens == 256
         return Conversation()
@@ -111,6 +115,8 @@ class Conversation:
         if fault == "off-task":
             yield OFF_TASK
             return
+        yield ""  # a chunk without text is not the first text
+        time.sleep(.05)
         yield REPLY[:20]
         yield REPLY[20:]
 
@@ -127,11 +133,12 @@ class Benchmark(Engine):
         return self
 
     def run(self):
-        assert self.ready
+        assert self.ready and created == 1  # every pass on the one engine
         return SimpleNamespace(last_prefill_token_count=1023 if fault == "prompt" else 1024,
                                last_decode_token_count=255 if fault == "count" else 256,
                                last_prefill_tokens_per_second=13., last_decode_tokens_per_second=5.,
-                               init_time_in_second=9., time_to_first_token_in_second=.25)
+                               init_time_in_second=9., time_to_first_token_in_second=.25,
+                               init_to_first_token_time_in_second=9. + time.perf_counter() - opened + 1024 / 13. + .04)
 '''
 # Replies long enough for parsers.text_integrity (10 distinct words, 32 letters).
 REPLY = "A phone can work offline, keep private data local, and answer without a network."
@@ -148,7 +155,7 @@ class NpuTests(unittest.TestCase):
         scripts = self.root / "scripts"
         (scripts / "lib").mkdir(parents=True)
         for name in ("bench_matrix_mac.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                     "asr_rtf_mac.py", "gen_task_prompts.py", "measured_files.py"):
+                     "asr_rtf_mac.py", "gen_task_prompts.py", "measured_files.py", "import_native_benchmark.py"):
             shutil.copy(ROOT / "scripts" / name, scripts / name)
         (self.root / "android/bench").mkdir(parents=True)
         shutil.copy(ROOT / "android/bench/parsers.py", self.root / "android/bench/parsers.py")
@@ -216,36 +223,44 @@ class NpuTests(unittest.TestCase):
                 self.assertEqual((r["status"], r["runtime"], c["backend"]), ("ok", "litert-lm-npu", "npu"))
                 self.assertEqual((r["model"]["hfRevision"], r["model"]["sha256"]), (npu.REVISION, self.digest))
                 self.assertEqual(r["engineVersion"], "0.21.0")
-                for fact in ("compiled", "unreadable", "INT2", "INT4", "fp16"):
+                for fact in ("int4 in the large decoder matrices and the output head", "int8 in the per-layer projections",
+                             "16-bit scales", "fp16", "embedding INT2", "per-layer embedding INT4"):
                     self.assertIn(fact, r["model"]["quantization"])
+                for wrong in ("compiled", "unreadable"):
+                    self.assertNotIn(wrong, r["model"]["quantization"])
                 self.assertEqual(c["warm"], k > 0)
                 self.assertEqual(c["cacheDir"], self.env["LITERTLM_NPU_CACHE_DIR"])
                 self.assertTrue((self.root / p["rawLog"]).is_file())
                 self.assertEqual(len(c["backendRegistered"]), 5)
                 self.assertEqual(m["firstEver"], task == npu.TEXT and k == 0)
-                self.assertEqual("engineCreateSeconds" in m, task == npu.NATIVE or k == 0)
+                self.assertEqual("engineCreateSeconds" in m, k == 0)
+                self.assertEqual(c["engineReused"], k > 0)
+                self.assertEqual(c["passState"], "after a full pass" if k else "after a start-up run")
+                self.assertEqual("cacheHit" in c, k == 0)  # no load on a reused engine
+                self.assertEqual(m["harnessStamp"], npu.STAMP + (npu.ONE_ENGINE if task == npu.NATIVE else ""))
                 if task == npu.TEXT:
                     self.assertEqual(c["promptVersion"], npu.VERSIONS[task])
-                    self.assertEqual(c["engineReused"], k > 0)
                     self.assertEqual(p["promptSha256"], hashlib.sha256(npu.PROMPT.encode()).hexdigest())
                     if k == 0:
                         self.assertFalse(c["cachePopulatedBefore"])
                         self.assertFalse(c["cacheHit"])
-                    else:
-                        self.assertNotIn("cacheHit", c)  # no load on a reused engine
                     self.assertEqual(m["promptTokenCount"], 1123)
                     self.assertEqual(m["generatedTokenCount"], 7)
                     self.assertEqual(r["outputSample"], REPLY)
                     self.assertEqual(c["textCheck"]["status"], "PASS")
                     self.assertEqual(m["decodeTokensPerSecond"], 3.)
+                    self.assertEqual(c["firstTokenClock"], "call to first text")
+                    self.assertGreaterEqual(m["conversationMS"], 10)
+                    self.assertGreaterEqual(m["firstTokenLatencyMS"], m["conversationMS"] + 50)
                 else:
-                    self.assertFalse(c["engineReused"])
-                    self.assertTrue(c["cachePopulatedBefore"])
-                    self.assertTrue(c["cacheHit"])
+                    self.assertIs(c.get("cachePopulatedBefore"), True if k == 0 else None)
                     self.assertEqual((m["promptTokenCount"], m["generatedTokenCount"]), (1024, 256))
-                    self.assertEqual((m["engineInitSeconds"], m["firstTokenLatencyMS"]), (9., 250.))
+                    self.assertEqual((m.get("engineInitSeconds"), m["firstTokenLatencyMS"]), (None if k else 9., 250.))
                     self.assertEqual((m["promptTokensPerSecond"], m["decodeTokensPerSecond"]), (13., 5.))
+                    self.assertGreaterEqual(m["firstStepAtMostMS"], 40 - 1e-6)  # the stand-in's step, 40 ms, on every pass
+                    self.assertLess(m["firstStepAtMostMS"], 5000)               # and never the 79 s of its prompt
                     self.assertNotIn("outputSample", r)
+                    self.assertNotIn("firstTokenClock", c)  # the engine's own arithmetic, not a clock
         path, n = build_summary.build_device([str(self.out.parent)], self.root / "summary")
         self.assertEqual(n, 8)
         with open(path) as f:
@@ -259,6 +274,17 @@ class NpuTests(unittest.TestCase):
         self.assertEqual(sc.Check.cell_records(f"FAIL litert-lm {npu.MODEL} {npu.TEXT}", records), 0)
         self.assertEqual(sc.Check.cell_records(f"FAIL {npu.RUNTIME} {npu.MODEL} {npu.TEXT}", records), 4)
 
+    def test_the_first_step_at_most(self):
+        def info(span=3.42, opening=2.0, prompt=1024, speed=1024 / .3):
+            return SimpleNamespace(init_time_in_second=opening, init_to_first_token_time_in_second=span,
+                                   last_prefill_token_count=prompt, last_prefill_tokens_per_second=speed)
+        # The engine opened from 100 to 102 on our clock; the pass was sent at 103 and its first token came at 103.42.
+        self.assertAlmostEqual(npu.first_step_at_most(102., 103., info()), 120.)
+        # A later pass on the same engine is not charged for the ones before it.
+        self.assertAlmostEqual(npu.first_step_at_most(102., 110., info(span=10.42)), 120.)
+        self.assertIsNone(npu.first_step_at_most(102., 103., info(span=0)))   # an engine without that counter
+        self.assertIsNone(npu.first_step_at_most(102., 103., info(speed=0)))
+
     def test_incomplete_dispatch(self):
         for fault in ("gpu", "no-decode", "no-signature", "no-prefill", "wrong-prefill"):
             with self.subTest(fault=fault):
@@ -268,12 +294,6 @@ class NpuTests(unittest.TestCase):
                 self.assertIn("backend-not-registered", rec["conditions"]["protocolFlags"])
                 self.assertEqual(build_summary.backend_registered_of(rec), "false")
                 self.assertNotIn("decodeTokensPerSecond", rec["metrics"])
-
-    def test_second_engine_must_log_its_own_delegate(self):
-        self.driver_run(1, FAULT="lost")
-        runs = [r for _, r in self.records()]
-        self.assertEqual([r["status"] for r in runs], ["ok", "failed"])
-        self.assertEqual(build_summary.backend_registered_of(runs[-1]), "false")
 
     def test_prefill_matches_detected_size(self):
         self.driver_run(0, FAULT="other-size")
@@ -286,7 +306,7 @@ class NpuTests(unittest.TestCase):
         self.driver_run(0, "--first-ever")
         runs = [r for _, r in self.records()]
         self.assertEqual([r["metrics"]["firstEver"] for r in runs], [True, False, False, False, True, False])
-        self.assertEqual([r["conditions"]["cacheHit"] for r in runs], [False] + [True] * 5)
+        self.assertEqual([r["conditions"].get("cacheHit") for r in runs], [False, None, True, None, True, None])
         self.assertEqual(self.pool()["cold_n"], 1)
 
     def pool(self):

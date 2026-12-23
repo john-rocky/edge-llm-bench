@@ -24,6 +24,17 @@ public actor MLXRuntime: LLMRuntime {
     /// `enable_thinking` handed to the chat template of the loaded model; `nil` = nothing passed.
     private var templateThinking: Bool?
 
+    /// `MLX_TEXT_CLASS=1` in the launch environment: load with the package's factory for text (`LLMModelFactory`) alone.
+    /// Without it `loadModelContainer` asks every factory that is linked, the one for pictures first (mlx-swift-lm 3.33.0
+    /// `ModelFactory.swift`, `ModelFactoryRegistry`). The iPhone app links it for the camera, so there Gemma 4 and Qwen3.5
+    /// answer text through `MLXVLM`; the Mac's program links `MLXLLM` alone. A trial only; the harness stamp names it.
+    static let textClassOnly = ProcessInfo.processInfo.environment["MLX_TEXT_CLASS"] == "1"
+    private static var textClassSuffix: String { textClassOnly ? "+mlx-text-class" : "" }
+    public var harnessSuffix: String { Self.textClassSuffix }
+
+    /// `loadModel` reads and evaluates the weights (mlx-swift-lm 3.33.0 `Load.swift`); it runs no pass.
+    public var firstPassState: PassState? { .firstPass }
+
     public init() {}
 
     public var recordConditions: RunConditions? {
@@ -71,17 +82,20 @@ public actor MLXRuntime: LLMRuntime {
         print("[MLX] load starting: \(model.id)")
         let t0 = CFAbsoluteTimeGetCurrent()
         do {
-            let container = try await loadModelContainer(
-                from: HubDownloaderBridge(client: HubClient.default),
-                using: HFTokenizerLoaderBridge(),
-                configuration: configuration,
-                progressHandler: { p in
-                    let pct = Int(p.fractionCompleted * 100)
-                    print(String(format: "[MLX] download progress: %d%% (%lld/%lld bytes)",
-                                  pct, p.completedUnitCount, p.totalUnitCount))
-                    progress(p.fractionCompleted)
-                }
-            )
+            let downloader = HubDownloaderBridge(client: HubClient.default)
+            let report: @Sendable (Foundation.Progress) -> Void = { p in
+                let pct = Int(p.fractionCompleted * 100)
+                print(String(format: "[MLX] download progress: %d%% (%lld/%lld bytes)",
+                              pct, p.completedUnitCount, p.totalUnitCount))
+                progress(p.fractionCompleted)
+            }
+            let container = if Self.textClassOnly {
+                try await LLMModelFactory.shared.loadContainer(
+                    from: downloader, using: HFTokenizerLoaderBridge(), configuration: configuration, progressHandler: report)
+            } else {
+                try await loadModelContainer(
+                    from: downloader, using: HFTokenizerLoaderBridge(), configuration: configuration, progressHandler: report)
+            }
             // mlx-swift-lm 3.33.0 sends the text a model frames as reasoning (Qwen3's <think>
             // block; Gemma 4's thought channel) as `.reasoning` events, delimiters removed, and
             // leaves it out of `.chunk`; 60bd0d78 sent every decoded token as `.chunk`. A row
@@ -95,6 +109,8 @@ public actor MLXRuntime: LLMRuntime {
             self.templateThinking = model.chatTemplateThinking ?? RunConditions.familyThinking(model.id)
             let dt = CFAbsoluteTimeGetCurrent() - t0
             print(String(format: "[MLX] load complete in %.2fs", dt))
+            let modelClass = await container.perform { context in String(reflecting: type(of: context.model)) }
+            print("[MLX] model class \(modelClass)")
         } catch {
             print("[MLX] load FAILED: \(error.localizedDescription)")
             throw LLMRuntimeError.loadFailed(error.localizedDescription)
@@ -190,7 +206,7 @@ public actor MLXRuntime: LLMRuntime {
         public let prefillSeconds: Double
         /// first token -> last token: mlx-swift-lm's generateTime
         public let decodeSeconds: Double
-        /// the prefill window passed to prepare (prompt chunks above it)
+        /// the prefill step passed (`nativeStep`), or the longest chunk where none was
         public let prefillStepSize: Int
         /// Positions in each prefill segment.
         public let prefillChunks: [Int]
@@ -207,6 +223,10 @@ public actor MLXRuntime: LLMRuntime {
         public var prefillTokensPerSecond: Double { Double(prefillTokenCount) / prefillSeconds }
         public var decodeTokensPerSecond: Double { Double(decodeTokenCount) / decodeSeconds }
     }
+
+    /// `--mlx-native-step package|<n>`: the prompt step `nativeBenchmark` hands the package.
+    public nonisolated(unsafe) static var nativeStep = MLXNativeStep.standard
+    public nonisolated static var nativeHarnessSuffix: String { nativeStep.harnessSuffix + textClassSuffix }
 
     /// `native-benchmark-<P>x<D>` on the MLX Swift engine, after mlx-lm's own benchmark
     /// (mlx_lm/benchmark.py: random token ids below the config's vocab_size, EOS cleared,
@@ -234,8 +254,7 @@ public actor MLXRuntime: LLMRuntime {
             z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
             return Int32((z ^ (z >> 31)) % UInt64(vocab))
         }
-        let prefill = MLXNativePrefill(promptCount: prefillTokens)
-        let step = prefill.stepSize
+        let prefill = MLXNativePrefill(promptCount: prefillTokens, step: Self.nativeStep)
         struct Clocks: Sendable {
             let modelClass: String
             let count: Int
@@ -281,7 +300,7 @@ public actor MLXRuntime: LLMRuntime {
         return NativeBenchmarkResult(
             prefillTokenCount: ids.count, decodeTokenCount: clocks.count,
             prefillSeconds: clocks.prefillSeconds, decodeSeconds: clocks.decodeSeconds,
-            prefillStepSize: step, prefillChunks: chunks, modelClass: clocks.modelClass,
+            prefillStepSize: prefill.stepSize, prefillChunks: chunks, modelClass: clocks.modelClass,
             firstTokenIds: ids.prefix(8).map { Int($0) }, seed: seed, vocabSize: vocab,
             wiredLimitBytes: wiredLimitBytes)
     }

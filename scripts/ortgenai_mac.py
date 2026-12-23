@@ -124,7 +124,10 @@ REGIME_COLD = "cold (first generation in the process)"
 REGIME_WARM = "warm (generation {k} of {n} in one process)"
 METRIC_DEFINITIONS = (
     "prefill tok/s = promptTokenCount / wall clock of Generator.append_tokens(prompt); "
-    "TTFT = append_tokens + the first generate_next_token (greedy pick from the prefill logits, no forward pass); "
+    "TTFT (firstTokenLatencyMS) = this run's chat template and tokenizer + its generator's creation + append_tokens to the "
+    "first text of the reply, as the app's own clock from the call to the first streamed text (the wait for the parent between "
+    "creation and append_tokens is in none of them); firstTokenEngineMS = append_tokens + the first generate_next_token (greedy "
+    "pick from the prefill logits, no forward pass), what TTFT was until 2026-12-23; "
     "decode tok/s = (generatedTokenCount - 1) / summed wall clock of generate_next_token calls 2..N "
     "(each = one forward pass + greedy pick); generatedTokenCount counts every picked token, a final EOS included; "
     "stopReason stop = EOS (is_done), length = the output budget, max_length = the KV allocation filled, "
@@ -466,11 +469,6 @@ def worker(args):
         if model.device_type != DEVICE_TYPES[args.backend]:
             raise RuntimeError(f"expected device_type {DEVICE_TYPES[args.backend]}, got {model.device_type}")
         prompt, budget = task_input(args.task)
-        templated = tokenizer.apply_chat_template(json.dumps([{"role": "user", "content": prompt}]),
-                                                  add_generation_prompt=True)
-        ids = tokenizer.encode(templated)
-        payload.update(templatedPromptSha256=hashlib.sha256(templated.encode()).hexdigest(),
-                       templatedPromptTail=templated[-80:], promptTokenCount=int(len(ids)))
         eos = json.loads((args.model_dir / "genai_config.json").read_text())["model"]["eos_token_id"]
         eos = set(eos if isinstance(eos, list) else [eos])
         for k in range(1, args.runs + 1):
@@ -478,6 +476,15 @@ def worker(args):
                 signal.alarm(0)  # the parent's pause is not this run's time
                 answer("NEXT")
                 signal.alarm(args.timeout)
+            t = time.perf_counter()
+            templated = tokenizer.apply_chat_template(json.dumps([{"role": "user", "content": prompt}]),
+                                                      add_generation_prompt=True)
+            ids = tokenizer.encode(templated)
+            prompt_seconds = time.perf_counter() - t
+            if k == 1:
+                payload.update(templatedPromptSha256=hashlib.sha256(templated.encode()).hexdigest(),
+                               templatedPromptTail=templated[-80:], promptTokenCount=int(len(ids)))
+            stream = tokenizer.create_stream()
             # a new generator per run: its KV cache (max_length) is allocated and zero-filled here
             t = time.perf_counter()
             params = og.GeneratorParams(model)
@@ -492,19 +499,22 @@ def worker(args):
             t0 = time.perf_counter()
             generator.append_tokens(ids)
             t1 = time.perf_counter()
-            steps, tokens = [], []
+            steps, tokens, first_text = [], [], None
             while not generator.is_done() and len(tokens) < budget:
                 a = time.perf_counter()
                 generator.generate_next_token()
                 steps.append(time.perf_counter() - a)
                 tokens.append(int(generator.get_next_tokens()[0]))
+                if first_text is None and stream.decode(tokens[-1]):
+                    first_text = time.perf_counter() - t0
             t_end = time.perf_counter()
             r1 = resource.getrusage(resource.RUSAGE_SELF)
             print(f"DONE {k}", flush=True)
             hit_eos = bool(tokens) and tokens[-1] in eos
             # the repo's stopReason words (stop / length) plus max_length: the KV allocation filled
             payload["runs"].append(dict(
-                run=k, generatorSeconds=generator_seconds, prefillSeconds=t1 - t0,
+                run=k, promptSeconds=prompt_seconds, generatorSeconds=generator_seconds, prefillSeconds=t1 - t0,
+                firstTextSeconds=first_text,
                 firstStepSeconds=steps[0] if steps else None, decodeSeconds=sum(steps[1:]),
                 generationWallSeconds=t_end - t0, stepSeconds=steps, tokens=tokens,
                 generatedTokenCount=len(tokens), hitEos=hit_eos, sequenceLength=int(generator.token_count()),
@@ -525,6 +535,14 @@ def worker(args):
 
 
 # ---------------------------------------------------------------- parent side of one cell
+def first_text_ms(run):
+    """One run of the worker's result: milliseconds from its prompt's text to the first text of its reply, the parts the app
+    has between its call and the first streamed text; None for a reply without text."""
+    if run["firstTextSeconds"] is None:
+        return None
+    return (run["promptSeconds"] + run["generatorSeconds"] + run["firstTextSeconds"]) * 1000
+
+
 class Sampler(threading.Thread):
     """Every 100 ms from spawn to exit: socket fds of the engine process (whole life) and its
     phys_footprint (kept only inside a run's READY..DONE window, one list per run)."""
@@ -723,10 +741,12 @@ def run_cell(args, prompt, budget, quant, libs):
             prefill, first, decode = d["prefillSeconds"], d["firstStepSeconds"], d["decodeSeconds"]
             metrics.update(promptTokenCount=data["promptTokenCount"], generatedTokenCount=n,
                            promptTokensPerSecond=data["promptTokenCount"] / prefill,
-                           firstTokenLatencyMS=(prefill + first) * 1000, prefillMS=prefill * 1000,
+                           firstTokenEngineMS=(prefill + first) * 1000, prefillMS=prefill * 1000,
                            decodeSeconds=decode, totalGenerationTimeSeconds=d["generationWallSeconds"],
                            generatorSeconds=d["generatorSeconds"], stopReason=d["stopReason"],
                            cpuSecondsDuringGeneration=d["cpuSecondsDuringGeneration"])
+            if (first_text := first_text_ms(d)) is not None:
+                metrics["firstTokenLatencyMS"] = first_text
             if k == 1:  # the model loads once, before run 1 (a warm run has no load, as in the yardstick)
                 metrics["loadTimeSeconds"] = data["loadTimeSeconds"]
             if n > 1 and decode > 0:
@@ -765,7 +785,8 @@ def run_cell(args, prompt, budget, quant, libs):
             "chatMode": "single-turn, model chat_template.jinja default (Qwen3 thinking on)", "thinking": True,
             "telemetry": ("off: ORT_DISABLE_TELEMETRY=1 before init + disable_telemetry_events()" if args.telemetry == "off"
                           else "ON (comparison run: neither ORT_DISABLE_TELEMETRY nor disable_telemetry_events)"),
-            "metricDefinitions": METRIC_DEFINITIONS, "threads": threads_condition(genai_config),
+            "metricDefinitions": METRIC_DEFINITIONS, "firstTokenClock": "call to first text",
+            "threads": threads_condition(genai_config),
             "executionProvider": EPS[args.backend], "gpuAccelerator": gpu_accel,
             "providerOptions": genai_config["model"]["decoder"]["session_options"]["provider_options"],
             "ortLogging": "ORTGENAI_ORT_VERBOSE_LOGGING=1 (identity evidence; timing perturbed)" if args.ort_verbose else "engine default (ERROR)",

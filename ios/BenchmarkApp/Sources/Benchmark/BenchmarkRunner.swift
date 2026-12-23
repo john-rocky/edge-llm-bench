@@ -71,6 +71,18 @@ public actor BenchmarkRunner {
     // across the module boundary defeats the purpose.
     public static let harnessStamp = "2026-07-30-protocol-r4"
 
+    /// The context of a short chat that names none: the 2,048 tokens of the 1K text and of the forced 1,024 / 256 task, on
+    /// every engine that takes a size. Until 2026-12-23 it was sized to the prompt, 672 tokens (llama.cpp made 768 of
+    /// them), beside engines at 2,048 (ExecuTorch, ONNX Runtime). LiteRT-LM and llama.cpp allocate it, so their stamp
+    /// says so; for the others the number is a label.
+    static let shortChatContextTokens = 2048
+    static func shortChatContextSuffix(for kind: RuntimeKind) -> String {
+        switch kind {
+        case .mediaPipe, .llamaCpp: "+chat-ctx-\(shortChatContextTokens)"
+        default: ""
+        }
+    }
+
     public enum Phase: Sendable {
         case idle
         case loadingModel(progress: Double)
@@ -96,18 +108,29 @@ public actor BenchmarkRunner {
         /// with the budget. `nil` keeps the derived sizing.
         public var contextTokens: Int?
 
+        /// Runs of this same task that this process already finished on the loaded model. The record then says
+        /// what ran before the pass (`conditions.passState`); `nil` = the caller does not know, and it says
+        /// nothing.
+        public var passesBefore: Int?
+        /// Seconds the caller waited before this run, for the record (`conditions.restBeforeSeconds`); `nil` = none.
+        public var restBeforeSeconds: Int?
+
         public init(
             runtime: any LLMRuntime,
             model: ModelInfo,
             task: any BenchmarkTask,
             coldRun: Bool,
-            contextTokens: Int? = nil
+            contextTokens: Int? = nil,
+            passesBefore: Int? = nil,
+            restBeforeSeconds: Int? = nil
         ) {
+            self.restBeforeSeconds = restBeforeSeconds
             self.runtime = runtime
             self.model = model
             self.task = task
             self.coldRun = coldRun
             self.contextTokens = contextTokens
+            self.passesBefore = passesBefore
         }
     }
 
@@ -147,7 +170,8 @@ public actor BenchmarkRunner {
         let promptTokenEstimate = configuration.task.prompt.count / 3 + 16
         let derivedContextTokens =
             promptTokenEstimate + configuration.task.parameters.maxTokens + 512
-        let contextTokens = configuration.contextTokens ?? derivedContextTokens
+        let isShortChat = configuration.task.id == "short-chat"
+        let contextTokens = configuration.contextTokens ?? (isShortChat ? Self.shortChatContextTokens : derivedContextTokens)
         if let forced = configuration.contextTokens, forced < derivedContextTokens {
             // Not fatal — a runtime may still fit, and forcing the budget is the point —
             // but it has to be visible in the log, because the failure mode is an engine
@@ -180,6 +204,13 @@ public actor BenchmarkRunner {
             fflush(stdout)
         }
 
+        let passState: PassState?
+        switch configuration.passesBefore {
+        case .none: passState = nil
+        case .some(0): passState = await configuration.runtime.firstPassState
+        case .some: passState = .afterFullPass
+        }
+
         let memoryAfterLoad = MemoryMonitor.footprintMB()
         await memorySampler.start()
         await energyMonitor.start()
@@ -189,6 +220,8 @@ public actor BenchmarkRunner {
         //    window completes (two 5%-step transitions) or `sustainSeconds`
         //    elapses. Run-once tasks (sustainSeconds == nil) execute once.
         let generationStart = CFAbsoluteTimeGetCurrent()
+        let generationStartSteady = SteadyClock.seconds()
+        var firstTokenDecoded: (at: Double, slack: Double)?   // of the first call, from the engine's clock
         var firstTokenAt: CFAbsoluteTime?
         var tokenWindow: [(t: CFAbsoluteTime, n: Int)] = []
         var collectedOutput = ""
@@ -250,6 +283,7 @@ public actor BenchmarkRunner {
                         tokenWindow.append((t: now, n: tokenCount))
                         emit(.generating(tokens: tokenCount, partialOutput: String(collectedOutput.prefix(80))))
                     case .info(let i):
+                        if !sawInfo { firstTokenDecoded = i.firstTokenDecoded }
                         sawInfo = true
                         reportedTokens += i.generationTokenCount
                         promptTokens += i.promptTokenCount
@@ -355,6 +389,8 @@ public actor BenchmarkRunner {
             loadTimeSeconds: loadTime,
             downloadTimeSeconds: nil,
             firstTokenLatencyMS: Int(firstTokenLatency.rounded()),
+            firstTokenDecodedMS: firstTokenDecoded.map { ($0.at - generationStartSteady) * 1000 },
+            firstTokenDecodedSlackMS: firstTokenDecoded.map { $0.slack * 1000 },
             promptTokensPerSecond: promptTokS,
             decodeTokensPerSecond: decodeTokS,
             promptTokensPerSecondWallClock: promptTokSWall,
@@ -374,7 +410,8 @@ public actor BenchmarkRunner {
             memoryMedianResidentMB: memoryMedianResident > 0 ? memoryMedianResident : nil,
             memoryFinalResidentMB: memoryFinalResident > 0 ? memoryFinalResident : nil,
             contextTokensConfigured: runtimeContextTokens ?? contextTokens,
-            harnessStamp: Self.harnessStamp + (await configuration.runtime.harnessSuffix),
+            harnessStamp: Self.harnessStamp + (await configuration.runtime.harnessSuffix)
+                + (isShortChat && configuration.contextTokens == nil ? Self.shortChatContextSuffix(for: configuration.runtime.kind) : ""),
             initialThermalState: ThermalMonitor.describe(await thermalSampler.initialState),
             peakThermalState: ThermalMonitor.describe(await thermalSampler.peakState),
             finalThermalState: ThermalMonitor.describe(await thermalSampler.finalState),
@@ -408,15 +445,15 @@ public actor BenchmarkRunner {
             task: configuration.task.id,
             parameters: configuration.task.parameters,
             metrics: metrics,
-            // Keep the full output for the quality task (it's scored for correctness +
-            // degeneracy); other tasks keep a short sample to stay lean. With
-            // BENCH_FULL_OUTPUT_SAMPLE=1 every task keeps the whole retained reply, for a text
-            // check that reads each reply in full; the run itself is the same.
-            outputSample: configuration.task.id == "quality"
-                || ProcessInfo.processInfo.environment["BENCH_FULL_OUTPUT_SAMPLE"] == "1"
-                ? collectedOutput : String(collectedOutput.prefix(200)),
+            // The whole retained reply (up to 4,000 characters), so a check can read it: a reply that repeats itself
+            // from its middle on opens like a healthy one. BENCH_FULL_OUTPUT_SAMPLE=0 keeps the first 200 characters,
+            // which every task but `quality` kept until 2026-12-23 unless a runner asked for more.
+            outputSample: ProcessInfo.processInfo.environment["BENCH_FULL_OUTPUT_SAMPLE"] == "0" && configuration.task.id != "quality"
+                ? String(collectedOutput.prefix(200)) : collectedOutput,
             conditions: RunConditions.record(await configuration.runtime.recordConditions,
-                                             promptVersion: configuration.task.promptVersion)
+                                             promptVersion: configuration.task.promptVersion,
+                                             passState: passState,
+                                             restBeforeSeconds: configuration.restBeforeSeconds)
         )
     }
 

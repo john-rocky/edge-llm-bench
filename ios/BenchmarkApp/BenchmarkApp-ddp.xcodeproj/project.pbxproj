@@ -17,6 +17,7 @@
 		4F3CCC602336CB2C408EE3D6 /* EnduranceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A649EE63D25A8030B0C1D24 /* EnduranceSession.swift */; };
 		5FD34A4C5622F174971398B7 /* CoreAIRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48B2CFB66F9CA534C222645 /* CoreAIRuntime.swift */; };
 		60F3209235286AA678E2E7D2 /* EnergyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65AF5B4E8AB6CCB88E22D505 /* EnergyMonitor.swift */; };
+		86E0234C0210D3C6FC073E02 /* EngineClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3846B3BD1AEEA3F9E246B2F0 /* EngineClock.swift */; };
 		6161DA518F38B7A349F6FEFD /* EnduranceChatTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E067116EACD2169452C311 /* EnduranceChatTask.swift */; };
 		68DA355A0249474227182767 /* DDPHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16756CD87554294C32BFF3A4 /* DDPHarness.swift */; };
 		8D988208D27ECF1CCB23E915 /* ResultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1CBB9660C940AF5DD9886B8 /* ResultStore.swift */; };
@@ -68,6 +69,7 @@
 		64F7148BDBC8D37DAD50314B /* VLMRunResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VLMRunResult.swift; sourceTree = "<group>"; };
 		65A04B8C4BA7BB6384CE637E /* SustainedGenerationTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SustainedGenerationTask.swift; sourceTree = "<group>"; };
 		65AF5B4E8AB6CCB88E22D505 /* EnergyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyMonitor.swift; sourceTree = "<group>"; };
+		3846B3BD1AEEA3F9E246B2F0 /* EngineClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineClock.swift; sourceTree = "<group>"; };
 		6D85B4CBF9F05A630D19D343 /* LiteRT-LM */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "LiteRT-LM"; path = "Vendored/LiteRT-LM"; sourceTree = SOURCE_ROOT; };
 		74581A214BE4E02D61072102 /* BenchmarkTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkTask.swift; sourceTree = "<group>"; };
 		7E474F1EAD162E60D220F27E /* CactusParityTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CactusParityTask.swift; sourceTree = "<group>"; };
@@ -224,6 +226,7 @@
 				A0719EA196196BBBD1D99637 /* CameraVLMTask.swift */,
 				2A649EE63D25A8030B0C1D24 /* EnduranceSession.swift */,
 				65AF5B4E8AB6CCB88E22D505 /* EnergyMonitor.swift */,
+				3846B3BD1AEEA3F9E246B2F0 /* EngineClock.swift */,
 				FE5E8CA580F16210B14D8E82 /* MemoryMonitor.swift */,
 				E1CBB9660C940AF5DD9886B8 /* ResultStore.swift */,
 				81E8908967D365D8861C2C8A /* ThermalMonitor.swift */,
@@ -380,6 +383,7 @@
 				6161DA518F38B7A349F6FEFD /* EnduranceChatTask.swift in Sources */,
 				4F3CCC602336CB2C408EE3D6 /* EnduranceSession.swift in Sources */,
 				60F3209235286AA678E2E7D2 /* EnergyMonitor.swift in Sources */,
+				86E0234C0210D3C6FC073E02 /* EngineClock.swift in Sources */,
 				FB6E819977CC864BDFC109D3 /* EnginePins.swift in Sources */,
 				BD3DF39652431E91BBBFBA43 /* HFDownloader.swift in Sources */,
 				2986C6B8E8A7EC82233BE746 /* LLMRuntime.swift in Sources */,

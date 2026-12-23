@@ -28,7 +28,10 @@ cannot express together:
 The engine reserves the key-value (KV) cache at `maxNumTokens`, which accounts for most of the
 measured memory use. The smaller cache explains why the measurements were well below the model card's 1,450 MB.
 `Engine.initializeForBenchmark` is module-internal, so the override cannot be written from
-outside the package — hence a patch rather than a wrapper in our own sources.
+outside the package — hence a patch rather than a wrapper in our own sources. (Since 2026-12-23
+`../patches/litert-lm-swift-engine-benchmark-public.patch` makes that one method public, for several
+forced passes on one engine. A public way in the package would make it needless: `initializeForBenchmark`
+public, or a benchmark object that keeps its engine, as `litert_lm.Benchmark` does in Python.)
 
 The patch adds an optional `maxNumTokens:` parameter and defaults it to the stock expression,
 so unpatched call sites keep upstream behaviour exactly.

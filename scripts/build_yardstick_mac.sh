@@ -34,6 +34,9 @@ for d in "${REQUIRED_VENDORED[@]}"; do
   [ -e "$REPO/ios/BenchmarkApp/Vendored/$d" ] || {
     echo "Vendored/$d missing — run ios/BenchmarkApp/scripts/bootstrap.sh first" >&2; exit 1; }
 done
+# A Vendored/LiteRT-LM from before 2026-12-23 lacks this patch, and the compiler only says that a method is internal.
+grep -Fqs "public func initializeForBenchmark" "$REPO/ios/BenchmarkApp/Vendored/LiteRT-LM/swift/Engine.swift" || {
+  echo "Vendored/LiteRT-LM is without patches/litert-lm-swift-engine-benchmark-public.patch — run ios/BenchmarkApp/scripts/bootstrap.sh first" >&2; exit 1; }
 ( cd "$REPO/ios/BenchmarkApp" && xcodegen generate >/dev/null )
 # ARCHS=arm64: Release otherwise also builds the x86_64 slice of every package,
 # and CoreML-LLM uses Float16, which does not exist on x86_64 macOS.

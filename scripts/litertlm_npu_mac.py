@@ -23,6 +23,7 @@ import measured_files
 from asr_rtf_mac import device_info, host_snapshot, sha256
 from cell_gate import degenerate
 from gen_task_prompts import PROMPTS, VERSIONS
+from import_native_benchmark import ONE_ENGINE
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "android" / "bench"))
@@ -37,8 +38,9 @@ NATIVE = "native-benchmark-1024x256"
 PROMPT, BUDGET = PROMPTS[TEXT]
 RUNTIME = "litert-lm-npu"
 PACKAGES = {"litert-lm": "0.21.0", "ai-edge-litert-sdk-apple-coreai": "2.5.0"}
-QUANT = ("compiled Neural Engine decoder (weight types unreadable), prefer_activation_type fp16, "
-         "embedding INT2, per-layer embedding INT4")
+# The decoder section is an uncompiled Core AI program (main.mlirb) whose table names every weight block with its size.
+QUANT = ("INT4 (int4 in the large decoder matrices and the output head, int8 in the per-layer projections, 16-bit scales; "
+         "prefer_activation_type fp16, embedding INT2, per-layer embedding INT4)")
 STAMP = "litert-lm-npu-mac-v1"
 DISPATCH = "Initializing Apple CoreAI Dispatch backend"
 DELEGATE = "DispatchDelegate::Initialize "
@@ -120,29 +122,43 @@ def backend_registered(dispatch, engine_lines):
     return bool(dispatch and prefills) and {"decode", *prefills} <= initialized and not fallback
 
 
-def benchmark(lm, path, options, metrics):
-    start = time.perf_counter()
-    with lm.Benchmark(str(path), **options, prefill_tokens=1024, decode_tokens=256,
-                      enable_speculative_decoding=False) as bench:
-        bench._get_or_create_engine()
-        metrics["engineCreateSeconds"] = time.perf_counter() - start
-        info = bench.run()
+def first_step_at_most(opened, sent, info):
+    """Milliseconds from the end of a pass's prompt to its first token, at most; None without the counters. `opened`: our
+    clock right after the engine's opening, from whose start the engine counts to the first token; `sent`: right before
+    the pass. The same arithmetic as the app's (EngineOpening.firstStepAtMost); the conversation opens after `sent`."""
+    span, opening = getattr(info, "init_to_first_token_time_in_second", 0), info.init_time_in_second
+    if not (span > opening > 0 and info.last_prefill_tokens_per_second > 0):
+        return None
+    step = opened - opening + span - sent - info.last_prefill_token_count / info.last_prefill_tokens_per_second
+    return step * 1000 if step > 0 else None
+
+
+def benchmark(bench, metrics, opened):
+    # one pass in a session of its own, on the engine `bench` keeps while its context is open
+    sent = time.perf_counter()
+    info = bench.run()
+    if (step := first_step_at_most(opened, sent, info)) is not None:
+        metrics["firstStepAtMostMS"] = step
+    if "engineCreateSeconds" in metrics:  # the engine repeats its load time in every pass
         if not math.isfinite(info.init_time_in_second) or info.init_time_in_second < 0:
             raise ValueError("invalid native init time")
         metrics["engineInitSeconds"] = info.init_time_in_second
-        metrics["firstTokenLatencyMS"] = info.time_to_first_token_in_second * 1000
-        return info
+    metrics["firstTokenLatencyMS"] = info.time_to_first_token_in_second * 1000
+    return info
 
 
 def generate(lm, engine, metrics):
+    # the app's clock: from its call, which opens the conversation, to the first text (a chunk can come without any)
     start = time.perf_counter()
     with engine.create_conversation(sampler_config=lm.SamplerConfig(top_k=1, temperature=0.0),
                                     max_output_tokens=BUDGET, enable_speculative_decoding=False) as conv:
+        metrics["conversationMS"] = (time.perf_counter() - start) * 1000
         parts = []
         for chunk in conv.send_message_stream(PROMPT):
-            if not parts:
+            text = str(chunk)
+            if text and "firstTokenLatencyMS" not in metrics:
                 metrics["firstTokenLatencyMS"] = (time.perf_counter() - start) * 1000
-            parts.append(str(chunk))
+            parts.append(text)
         return conv.get_benchmark_info(), "".join(parts)
 
 
@@ -166,14 +182,21 @@ def read_metrics(info, metrics, native):
 def start_record(args, k, model, device, log_path):
     native = args.task == NATIVE
     before = host_snapshot()
+    # until 2026-12-23 every native-benchmark pass built a new engine
+    stamp = STAMP + ONE_ENGINE if native else STAMP
     metrics = {"coldRun": k == 1, "firstEver": k == 1 and args.first_ever,
-               "contextTokensConfigured": CONTEXT, "harnessStamp": STAMP,
+               "contextTokensConfigured": CONTEXT, "harnessStamp": stamp,
                "initialThermalState": before["thermal"]}
     conditions = {"backend": "npu", "contextTokens": CONTEXT, "contextBudget": CONTEXT,
                   "maxOutputTokens": BUDGET, "outputTokenBudget": BUDGET, "speculativeDecoding": False,
                   "runIndex": k, "runsInProcess": args.runs, "warm": k > 1,
                   "regime": "cold" if k == 1 else "warm", "pauseBetweenRunsSeconds": args.pause,
-                  "cacheDir": hide_home(str(args.cache_dir)), "engineReused": not native and k > 1}
+                  # LiteRT-LM's NPU executor runs each signature once at load (v0.21.0
+                  # llm_litert_npu_compiled_model_executor.cc, WarmupInference)
+                  "passState": "after a start-up run" if k == 1 else "after a full pass",
+                  "cacheDir": hide_home(str(args.cache_dir)), "engineReused": k > 1}
+    if not native:
+        conditions["firstTokenClock"] = "call to first text"
     provenance = {"harness": "scripts/litertlm_npu_mac.py", "campaign": rel(args.output.parent),
                   "rawLog": rel(log_path), "enginePid": os.getpid(), "packages": PACKAGES,
                   "USE_OS_COREAI": os.environ["USE_OS_COREAI"], "hostBefore": before}
@@ -182,7 +205,7 @@ def start_record(args, k, model, device, log_path):
               "runtime": RUNTIME, "engineVersion": PACKAGES["litert-lm"],
               "engineArtifact": "ai-edge-litert-sdk-apple-coreai " + PACKAGES["ai-edge-litert-sdk-apple-coreai"],
               "model": model, "task": args.task, "device": device, "metrics": metrics,
-              "harnessStamp": STAMP, "conditions": conditions, "provenance": provenance}
+              "harnessStamp": stamp, "conditions": conditions, "provenance": provenance}
     if native:
         conditions["nativeBenchmark"] = {"prefillTokens": 1024, "decodeTokens": 256}
     else:
@@ -215,7 +238,7 @@ def run_cell(args, path):
             errors = []
             repetition = False
             try:
-                if native or engine is None:
+                if engine is None:
                     engine_lines = []
                     # The SDK reports caching enabled but no per-load hit counter.
                     args.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -223,13 +246,18 @@ def run_cell(args, path):
                     conditions.update(cachePopulatedBefore=hit, cacheHit=hit)
                     metrics["firstEver"] = metrics["firstEver"] or not hit
                     options = dict(backend=lm.Backend.NPU(), max_num_tokens=CONTEXT, cache_dir=str(args.cache_dir))
-                if native:
-                    info = benchmark(lm, path, options, metrics)
-                else:
-                    if engine is None:
-                        start = time.perf_counter()
+                    start = time.perf_counter()
+                    if native:
+                        engine = stack.enter_context(lm.Benchmark(str(path), **options, prefill_tokens=1024,
+                                                                  decode_tokens=256, enable_speculative_decoding=False))
+                        engine._get_or_create_engine()  # entering a Benchmark does not load it
+                    else:
                         engine = stack.enter_context(lm.Engine(str(path), **options, enable_benchmark=True))
-                        metrics["engineCreateSeconds"] = time.perf_counter() - start
+                    opened = time.perf_counter()
+                    metrics["engineCreateSeconds"] = opened - start
+                if native:
+                    info = benchmark(engine, metrics, opened)
+                else:
                     info, text = generate(lm, engine, metrics)
                     decoded = logs / f"{log_path.stem}_run{k}.decoded.txt"
                     decoded.write_text(text)

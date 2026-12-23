@@ -60,6 +60,10 @@ public protocol LLMRuntime: AnyObject, Sendable {
     /// task run stops at its output budget, and channel content kept in the KV cache), so the
     /// rows before and after the change never read as one series. "" (the default): none.
     var harnessSuffix: String { get async }
+
+    /// What this engine has done when its first pass after a load starts (`conditions.passState` of a cold
+    /// run). `nil` (the default): not read from its code, and the record says nothing.
+    var firstPassState: PassState? { get async }
 }
 
 public extension LLMRuntime {
@@ -68,6 +72,7 @@ public extension LLMRuntime {
     var recordedContextTokens: Int? { get async { nil } }
     var recordConditions: RunConditions? { get async { nil } }
     var harnessSuffix: String { get async { "" } }
+    var firstPassState: PassState? { get async { nil } }
 }
 
 public enum GenerationEvent: Sendable {
@@ -81,6 +86,9 @@ public struct GenerationInfo: Sendable {
     public let promptTime: TimeInterval
     public let generateTime: TimeInterval
     public let stopReason: StopReason
+    /// When this call's first token was there, on `SteadyClock`, from the engine's own clock, and how much earlier it
+    /// can have been. nil for every runtime but LiteRT-LM, which hands a text over only once it can be read.
+    public var firstTokenDecoded: (at: Double, slack: Double)? = nil
 
     public enum StopReason: String, Sendable {
         case stop
