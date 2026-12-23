@@ -155,12 +155,16 @@ for tag in $pending; do printf '%s\n' "$weekly" | grep -qx "$tag" && week_owes=1
 # A list that cannot be queued as the schedule holds it is left out with a line and a notice; the others go into the queue.
 left_out=0
 leave(){ log "LEFT OUT: $1"; notify "$1. It is not queued; the other lists are."; left_out=1; }
-# live entries = the queue's add records whose last state is queued or running (none yet = queued), read from its file
+# live entries = the queue's add records whose last state is queued or running (none yet = queued), read from its file.
+# A part that the dashboard job's shared firing entered (dashboard_job.py queue_sittings: "dashboard-job m4max ... --part TAG")
+# counts as weekly-mac-part-TAG, so neither it nor one of its rungs is queued beside it.
 [ -r "$BQSTATE" ] || fail "cannot read $BQSTATE"
 live=$(jq -rs '
-  (map(select(.rec == "add") | {key: .id, value: .label}) | from_entries) as $label
+  (map(select(.rec == "add") | (.cmd // []) as $c | {key: .id, value: [.label,
+      (($c | index("dashboard-job")) as $j | ($c | index("--part")) as $p
+       | select($j != null and $p != null and $c[$j + 1] == "m4max") | "weekly-mac-part-" + $c[$p + 1])]}) | from_entries) as $labels
   | (reduce (.[] | select(.rec == "state")) as $s ({}; .[$s.id] = $s.state)) as $state
-  | $label | to_entries[] | select(($state[.key] // "queued") | test("^(queued|running)$")) | .value' "$BQSTATE") \
+  | $labels | to_entries[] | select(($state[.key] // "queued") | test("^(queued|running)$")) | .value[]' "$BQSTATE") \
   || fail "cannot read the live entries of $BQSTATE"
 # the stacker runs several times a day so a sitting that failed is queued again the same day; a label whose
 # entries failed twice today is not: the same cause would fail it again, and a person reads it first

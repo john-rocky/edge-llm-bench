@@ -24,12 +24,15 @@ if args[0] == '-rs':
         day = None
         query, path = args[1:]
         assert 'WEEKLY_MAC_HOURS=' in query or 'from_entries' in query and 'queued|running' in query, query
-    adds, states, hours = {}, {}, {}
+    adds, states, hours, parts = {}, {}, {}, {}
     for line in Path(path).read_text().splitlines():
         rec = json.loads(line)
         if rec['rec'] == 'add':
             adds[rec['id']] = rec['label']
             hours[rec['id']] = [w[17:] for w in rec.get('cmd', []) if w.startswith('WEEKLY_MAC_HOURS=')]
+            cmd = rec.get('cmd') or []
+            if 'dashboard-job' in cmd and '--part' in cmd and cmd[cmd.index('dashboard-job') + 1] == 'm4max':
+                parts[rec['id']] = 'weekly-mac-part-' + cmd[cmd.index('--part') + 1]
         elif rec['rec'] == 'state':
             states[rec['id']] = rec['state']
     if 'WEEKLY_MAC_HOURS=' in query:
@@ -40,6 +43,8 @@ if args[0] == '-rs':
         for key, label in adds.items():
             if states.get(key, 'queued') in ('queued', 'running'):
                 print(label)
+                if key in parts:
+                    print(parts[key])
     else:
         failures = {}
         for key, label in adds.items():
@@ -107,6 +112,81 @@ def run(env, script, *args, expected=0, **overrides):
     assert result.returncode == expected, (script, result.returncode, result.stdout)
     assert not list((cwd / actual_env["TMPDIR"]).glob("weekly-mac-*")), "temporary wrapper copy leaked"
     return result.stdout
+
+
+def firing_entry(n, *args, label="dashboard-m4max-week", device="m4max"):
+    """A queue record as dashboard_job.py queue_sittings leaves it."""
+    return {"rec": "add", "id": f"dashboard-m4max-20261221-02000{n}-1", "label": label,
+            "cmd": [sys.executable, "/checkout/bench", "dashboard-job", device, "--once", *args]}
+
+
+def two_queues(root, env, dry_env):
+    """The weekly stacker and the job's shared firing put the same parts (a in rungs, b, c) into one queue."""
+    queue = Path(env["WEEKLY_MAC_QUEUE_FILE"])
+    before = queue.read_text()
+
+    def stacker(*records):
+        queue.write_text("".join(json.dumps(r) + "\n" for r in records))
+        return [ln.split()[2] for ln in run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1").splitlines()]
+    everything = ["weekly-mac-rung-a-r1", "weekly-mac-rung-a-r2", "weekly-mac-part-b", "weekly-mac-part-c"]
+    part_a = firing_entry(1, "--part", "a", "--no-retake")
+    state = {"rec": "state", "id": part_a["id"]}
+    cases = {
+        "an empty queue": (stacker(), everything),
+        "the firing's part a waits": (stacker(part_a), everything[2:]),
+        "it runs": (stacker(part_a, dict(state, state="running")), everything[2:]),
+        "it ended and a is still open: held by the check, or cut": (stacker(part_a, dict(state, state="done")), everything),
+        "it failed": (stacker(part_a, dict(state, state="failed")), everything),
+        "a retake sitting names no part": (stacker(firing_entry(2, "--retake-only")), everything),
+        "another device's part": (stacker(firing_entry(3, "--part", "b", device="desk")), everything),
+        "another program's --part": (stacker({"rec": "add", "id": "9", "label": "x", "cmd": ["bash", "x.sh", "--part", "b"]}), everything)}
+    for name, (got, want) in cases.items():
+        assert got == want, (name, got, want)
+    print("PASS stack beside the shared firing: its part, whole or in rungs, is left out while it waits or runs, and only then")
+
+    # Both programs, one queue file, in both orders: every open part is there once, none twice, none missing.
+    sys.path.insert(0, str(SCRIPTS.parent))
+    import dashboard_job as dj
+    tools = root / "queue tools"
+    tools.mkdir()
+    write(tools / "band_queue.py", f'''import json, sys
+path = {str(queue)!r}
+recs = [json.loads(ln) for ln in open(path)]
+if sys.argv[1] == "status": print("running: none")
+elif sys.argv[1] == "list": print(json.dumps([r for r in recs if r["rec"] == "add"]))
+else:
+    a = sys.argv[1:]
+    with open(path, "a") as fh:
+        print(json.dumps({{"rec": "add", "id": a[a.index("--lane") + 1] + "-20261221-020000-1", "label": a[a.index("--label") + 1],
+                          "cmd": a[a.index("--") + 1:]}}), file=fh)
+''')
+    schedule = json.loads((root / "origin/ops/dashboard-v1/schedule.json").read_text())
+    schedule["devices"]["m4max"].update(platform="mac", display="Mac", queue={"lane": "dashboard-m4max", "mem_gb": 1})
+
+    def firing():
+        had = len(queue.read_text().splitlines())
+        said = dj.queue_sittings(schedule, [{"key": "m4max", "state": "queue", "todo": ["a", "b", "c"], "retakes": 0}])["m4max"]
+        new = [json.loads(ln)["cmd"] for ln in queue.read_text().splitlines()[had:]]
+        return [c[c.index("--part") + 1] for c in new], said
+    tools_before, dj.log = os.environ.get("BENCH_QUIET_TOOLS"), lambda *a: None
+    os.environ["BENCH_QUIET_TOOLS"] = str(tools)
+    try:
+        queue.write_text("")
+        first, _ = firing()
+        rest = stacker(*map(json.loads, queue.read_text().splitlines()))
+        assert (first, rest) == (["a"], everything[2:]), (first, rest)
+        stacked = [{"rec": "add", "id": str(n), "label": x} for n, x in enumerate(everything)]
+        for there, want in ((stacked, []), (stacked[:3], ["c"]), (stacked[1:2] + stacked[3:], ["b"]), (stacked[2:], ["a"])):
+            queue.write_text("".join(json.dumps(r) + "\n" for r in there))
+            got, said = firing()
+            assert got == want, (there, got, said)
+            assert stacker(*map(json.loads, queue.read_text().splitlines())) == (["weekly-mac-rung-a-r1"] if there == stacked[1:2] + stacked[3:] else []), there
+    finally:
+        os.environ.pop("BENCH_QUIET_TOOLS")
+        if tools_before is not None:
+            os.environ["BENCH_QUIET_TOOLS"] = tools_before
+    queue.write_text(before)
+    print("PASS both programs on one queue, in both orders: every open part once")
 
 
 def main(root):
@@ -308,6 +388,7 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert "weekly-mac-rung-a-r3 admitted this week" in log, log
     assert not (root / "adds.jsonl").exists()
     print("PASS stack dry: rung/whole-part holds, queued/running and admitted skips, no wait tool or adds")
+    two_queues(root, env, dry_env)
 
     # the monthly lists: queued when the week's own are measured, at night, one at a time
     m1, m2 = "would queue weekly-mac-part-m1 hold_max 2700", "would queue weekly-mac-part-m2 hold_max 3150"

@@ -124,7 +124,7 @@ globbing.
 | `WEEKLY_MAC_PYTHON` | stack, part | Python interpreter for the dashboard job, post and model prefetch. Install `huggingface_hub` in this environment. |
 | `WEEKLY_MAC_QUEUE_CMD` | stack | Command accepting `add --lane ... --label ... --hold-max ... -- <command> ...` and the existing queue arguments. |
 | `WEEKLY_MAC_QUEUE_LANE` | stack | Value passed to the queue tool's `--lane` argument. |
-| `WEEKLY_MAC_QUEUE_FILE` | stack | Readable queue JSONL: `add` records with `id` and `label`, `state` records with `id` and `state`. The last state wins, defaulting to `queued`. |
+| `WEEKLY_MAC_QUEUE_FILE` | stack | Readable queue JSONL: `add` records with `id`, `label` and `cmd` (the command's arguments), `state` records with `id` and `state`. The last state wins, defaulting to `queued`. A queued or running `dashboard-job m4max ... --part TAG` of the nightly job counts as this part: neither it nor its rungs are queued beside it. |
 | `WEEKLY_MAC_WAIT_CMD` | stack, except dry mode | Command accepting `--max-wait 7200 --poll 30 -- <command> ...`. Wait for benchmark timing to be idle, polling every 30 seconds for up to 7200 seconds, then run the supplied argument vector and return its status. Return a nonzero status on timeout. |
 | `WEEKLY_MAC_NOTIFY_CMD` | optional, stack and part | Executable accepting a single English message argument. If unset, empty or unsuccessful, append the message to `notify-fallback.txt` beside the log. |
 | `BENCH_PREFETCH_MAX_FETCH` | optional, stack and part | The most a sitting may download, in bytes ("Rows left out"). `stack.sh` hands on 5000000000 when unset; `part.sh` by itself has no limit. |

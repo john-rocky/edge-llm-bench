@@ -7010,11 +7010,41 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
     return chosen, devices[chosen], report
 
 
+def window_label(dev):
+    """The label of the sitting that has this machine's measurement window now (what the line in schedule.json "quiet_lock"
+    says before "timing pid"), or "": the queue lists the entries that wait, and says of the running one only its id."""
+    try:
+        with open(expand(dev.get("quiet_lock")) or os.devnull, encoding="utf-8", errors="replace") as fh:
+            m = re.match(r"(.+?) (?:timing )?pid (\d+) since ", fh.readline())
+        if m:
+            os.kill(int(m[2]), 0)       # a line whose process has ended says nothing
+            return m[1]
+    except (OSError, ValueError, OverflowError):
+        pass
+    return ""
+
+
+def queued_by_stacker(key, dev, labels):
+    """{part: the label it has there} of the parts that scripts/weekly_mac/stack.sh has in the timing queue: a whole part
+    (weekly-mac-part-<tag>) or one of its rungs (weekly-mac-rung-<the rung's file, without the device's name>)."""
+    out = {}
+    for p in device_parts(dev) if dev.get("platform") == "mac" else ():
+        rungs = [os.path.basename(r).removesuffix(".cells").removeprefix(f"{key}-") for r in p.get("rungs", [])]
+        there = [x for x in (f"weekly-mac-part-{p['tag']}", *(f"weekly-mac-rung-{r}" for r in rungs)) if x in labels]
+        if there:
+            out[p["tag"]] = there[0]
+    return out
+
+
 def queue_sittings(schedule, report, dry=False, flags=()):
     """The devices in state "queue" (schedule.json "queue": their weekly set is not done): one entry each in this
     machine's timing queue (band_queue.py in quiet_tools_dir), unless one waits or runs there already. The
     entry runs `bench dashboard-job <key> --once` when its turn comes, inside the window the queue opens
     (quiet_lock_take: held_by_ancestor); this firing goes on to the phones. -> {key: what was done}.
+    It enters the first open part that scripts/weekly_mac/stack.sh does not have in the queue (queued_by_stacker), and
+    none when that has them all; that script leaves out the part entered here. An entry that runs and does not have the
+    window yet could be any part: nothing is entered then, and the next to come asks again. An entry that ended without a
+    result on main counts for neither, so the next of the two enters the part again.
     "queue": {"lane" (this device's own: a running entry is told by its id, which starts with the lane),
     "mem_gb", and "number" with "add_args" when the queue admits one} (a part may name its own mem_gb); the
     window's limit is 1.4 x the next part's expected_hours plus 15 min, 45 min more with retakes pending (an
@@ -7040,14 +7070,22 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                 running.stdout += later.stdout
                 if waiting.returncode or running.returncode or later.returncode:
                     raise ValueError(one_line(waiting.stderr or running.stderr, 160))
-                there = bool(re.search(rf"^running: {re.escape(q['lane'])}-\d{{8}}-", running.stdout, re.M)
-                             or any(x.get("label") == label for x in json.loads(waiting.stdout)))
+                labels = {x.get("label") for x in json.loads(waiting.stdout)}
+                there = bool(re.search(rf"^running: {re.escape(q['lane'])}-\d{{8}}-", running.stdout, re.M) or label in labels)
+                window = window_label(dev)
+                theirs = queued_by_stacker(key, dev, labels | {window})
+                unnamed = not window and re.search(r"^running: (?!none\b)(\S+)", later.stdout, re.M)
             except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as err:
                 there, out[key] = None, f"the timing queue could not be read: {one_line(str(err), 160)}"
+            todo = e.get("todo", [])
             if there:
                 out[key] = f"{label} is in the timing queue already"
+            elif there is False and todo and unnamed:
+                out[key] = f"{unnamed[1]} runs and does not have the window yet, so its part is not known: asked again next time"
+            elif there is False and todo and all(t in theirs for t in todo):
+                out[key] = f"every open part is in the timing queue already ({', '.join(theirs[t] for t in todo)})"
             elif there is False:
-                part = next((p for p in device_parts(dev) if p["tag"] in e.get("todo", [])), dev)   # the one it will run
+                part = next((p for p in device_parts(dev) if p["tag"] in todo and p["tag"] not in theirs), dev)   # the one it will run
                 retakes = e.get("retakes") and "--no-retake" not in flags
                 only = bool(e.get("weekly_done"))
                 hours = 0.75 if only else (part_budget(dev, part) or 3600) / 3600

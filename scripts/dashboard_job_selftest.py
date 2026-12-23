@@ -1187,6 +1187,40 @@ def choice_cases(tmp, dj, state):
         dj.queue_sittings(schedule, [only], flags=["--no-post"])
         es_only = json.load(open(entries))
         q_other = dj.queue_sittings(schedule, [e for e in rep.values() if e["key"] != "desk"])
+
+        # beside the entries of scripts/weekly_mac/stack.sh
+        desk = schedule["devices"]["desk"]
+        desk["parts"][1]["rungs"] = ["rungs/desk-b-r1.cells", "rungs/desk-b-r2.cells"]
+        desk["quiet_lock"] = os.path.join(tmp, "_STACKER_LOCK")
+
+        def beside(*labels, window="", todo=("t", "b"), running=None):
+            """What the firing enters while the other program has these labels in the queue -> (part or None, what it says)."""
+            with open(desk["quiet_lock"], "w") as fh:
+                fh.write(window)
+            with open(entries, "w") as fh:
+                json.dump([{"id": f"other-20990101-000000-{n}", "label": x, "hold": 1, "cmd": [], "running": n == running}
+                           for n, x in enumerate(labels)], fh)
+            said = dj.queue_sittings(schedule, [dict(next(e for e in rep.values() if e["key"] == "desk"), todo=list(todo))])["desk"]
+            new = json.load(open(entries))[len(labels):]
+            return (new[0]["cmd"][new[0]["cmd"].index("--part") + 1] if new else None), said
+        here, gone = os.getpid(), 99999999
+        since = "since 2099-01-01T00:00:00+0900"
+        mixed = {
+            "the first part waits there": (beside("weekly-mac-part-t")[0], "b"),
+            "the second, as one of its rungs": (beside("weekly-mac-rung-b-r2")[0], "t"),
+            "a rung there runs": (beside("weekly-mac-part-t", "weekly-mac-rung-b-r1", running=1,
+                                         window=f"weekly-mac-rung-b-r1 timing pid {here} {since}")[0], None),
+            "something else runs": (beside("weekly-mac-part-t", "other set", running=1,
+                                           window=f"other set timing pid {here} {since}")[0], "b"),
+            "one runs and does not have the window yet": (beside("weekly-mac-part-t", running=0)[0], None),
+            "the line of one that has ended": (beside("weekly-mac-part-t", window=f"weekly-mac-rung-b-r1 timing pid {gone} {since}")[0], "b"),
+            "another set of runs has the window": (beside(window=f"weekly-mac-rung-b-r1x timing pid {here} {since}")[0], "t"),
+            "a label that only begins like it": (beside("weekly-mac-part-tt", "weekly-mac-part")[0], "t"),
+            "t is public, b waits there": (beside("weekly-mac-part-b", todo=["b"])[0], None),
+            "t is public and waits there still": (beside("weekly-mac-part-t", todo=["b"])[0], "b"),
+            "held by the check, so open and in no queue": (beside(todo=["t"])[0], "t")}
+        q_all = beside("weekly-mac-part-t", "weekly-mac-rung-b-r1")
+        q_unnamed = beside("weekly-mac-part-t", running=0)[1]
     finally:
         if saved_tools is None:
             os.environ.pop("BENCH_QUIET_TOOLS", None)
@@ -1202,6 +1236,12 @@ def choice_cases(tmp, dj, state):
        f"queue: a done week with retakes enters as --retake-only, the firing's own flags pass on ({es_only})")
     ok("already" in q_again and "already" in q_running and len(after) == 1 and q_other == {},
        f"queue: a waiting or a running entry is not doubled, other devices ask nothing ({q_again}; {q_running})")
+    ok(all(got == want for got, want in mixed.values()),
+       f"queue: the firing enters the first open part that the weekly stacker has not queued ({mixed})")
+    ok(q_all == (None, "every open part is in the timing queue already (weekly-mac-part-t, weekly-mac-rung-b-r1)"),
+       f"queue: nothing is entered while the weekly stacker has every open part there ({q_all})")
+    ok(q_unnamed.startswith("other-20990101-000000-0 runs and does not have the window yet"),
+       f"queue: nor while an entry runs whose part cannot be known yet ({q_unnamed})")
     del schedule["devices"]["desk"]
 
     print("--- a window an ancestor of this process holds is this sitting's own")

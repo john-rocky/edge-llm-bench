@@ -1299,7 +1299,9 @@ and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
   therefore absorbs only its own phone's 05:30; the other phones' firings start
   on time.
 - The shared firing alone asks the timing queue for the Mac's week. The queue
-  still holds one Mac sitting at a time (`queue_sittings`). The shared firing
+  still holds one Mac sitting at a time (`queue_sittings`). It enters the first
+  open part that `scripts/weekly_mac/stack.sh` does not have there, whole or in
+  rungs, and none when that has them all. The shared firing
   also runs the lab units (§3). A phone's own firing does neither. Only phones
   may have an own firing, and a schedule with own firings keeps at least one
   shared slot (`check_slots`).
