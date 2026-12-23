@@ -14,6 +14,7 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -385,7 +386,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(shown, printed)
         versions, bisect, profile = shown
         self.assertEqual(versions, "./bench versions v0.20.0 v0.21.0 --model litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --backend gpu")
-        self.assertEqual(bisect, f"./bench bisect '<results>/raw/{last}/list.cells':2 --good v0.20.0 --bad v0.21.0 --metric decode --route adb:s26 --dry-run")
+        self.assertEqual(bisect, f"./bench bisect '<results>/raw/{last}/list.cells':2 --good v0.20.0 --bad v0.21.0 --metric decode --route ddp:m1q-36 --dry-run")
         record = re.fullmatch(rf"\./bench profile '<results>/(raw/{last}/app-path-android/\S+\.json)' --beside v0\.20\.0 --controls 3", profile)
         self.assertTrue(os.path.isfile(os.path.join(self.results.path, record[1])), profile)
         self.assertNotIn(self.results.path, " ".join(shown))       # the page may lie where others read it
@@ -431,7 +432,7 @@ class HistoryPage(unittest.TestCase):
     def test_the_phone_of_a_command(self):
         import steps
         self.assertEqual([steps.route(d) for d in ("SM-S942Q", "SM-S942U1 (DDP m1q-36)", "Pixel 9 Pro (DDP caiman-35)", "SM-A000")],
-                         ["adb:s26", "adb:s26", "ddp:caiman-35", None])
+                         ["adb:s26", "ddp:m1q-36", "ddp:caiman-35", None])
 
     def test_a_slowdown_of_8_percent_is_reported(self):
         self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1000.0)})
@@ -1742,6 +1743,7 @@ class HistoryPage(unittest.TestCase):
     def test_slower_names_the_command_that_finds_the_change(self):
         """What to type next stands on a line of its own under "Slower", with the file, the number of that fall in it, and the phone."""
         import engine_bisect
+        from engine_bisect_lib import digest_falls
         self.pair_of_a_list("2026-12-23", "0001")
         text = self.digest("--changes", "gs://a-bucket/page/0001.json")[0]
         first, second, *_ = text.splitlines()
@@ -1750,7 +1752,7 @@ class HistoryPage(unittest.TestCase):
         file = os.path.join(self.results.path, "page", "changes.json")
         with unittest.mock.patch.dict("os.environ", CI=""):
             code, printed = self.run_command("digest", *self.subject)       # the file as it was written, where nothing else is said
-        self.assertEqual((code, printed.splitlines()[-1]), (10, self.NEXT.format(f"{file}:1")), "the last line of the command")
+        self.assertEqual((code, printed.splitlines()[-1]), (10, self.NEXT.format(f"{digest_falls.typed(file)}:1")), "the last line of the command")
         row, _, alert = engine_bisect.listed_fall(file, 1)
         self.assertEqual((alert["good"], alert["bad"], alert["metric"], alert["decided"], "beside=v0.21.0" in row), ("v0.20.0", "v0.21.0", "decode_tps", True, True))
         with unittest.mock.patch.dict("os.environ", CI=""):
@@ -1759,6 +1761,24 @@ class HistoryPage(unittest.TestCase):
         with unittest.mock.patch.dict("os.environ", CI="true"):     # a log that may be public names no version, no phone and no bucket
             for show in ((), ("--print",)):
                 self.assertNotRegex(self.run_command("digest", *self.subject, "--changes", "gs://a-bucket/page/0001.json", *show)[1], r"bisect|v0\.21|bucket|m1q")
+
+    def test_one_fall_has_one_search(self):
+        """The text, the terminal and the page can each name ./bench bisect for a fall: once on a screen, and everywhere the same row, versions,
+        speed and phone."""
+        import engine_bisect
+        self.pair_of_a_list("2026-12-23", "0001")
+        with unittest.mock.patch.dict("os.environ", CI=""):
+            screen = self.run_command("digest", *self.subject, "--print")[1]
+        self.assertIn("To look into one of them (", screen, "the other commands stay")
+        (of_text,) = re.findall(r"\./bench bisect .*", screen)
+        of_page = [c for c in map(html.unescape, re.findall("<pre>(.*?)</pre>", self.page())) if c.startswith("./bench bisect ")]
+
+        def search(command):
+            args = engine_bisect.parse_args(shlex.split(command.replace("<results>", self.results.path))[2:])
+            row, _, alert = engine_bisect.alert_of(args)
+            good, bad, metric = (alert["good"], alert["bad"], engine_bisect.METRICS[alert["metric"]]) if alert else (args.good, args.bad, args.metric)
+            return re.sub(r" (beside|engine-build)=\S+", "", row), good, bad, metric, args.route, args.dry_run
+        self.assertEqual([search(c) for c in of_page], [search(of_text)])
 
     def test_the_command_counts_the_falls_as_the_tool_does(self):
         """The largest fall is the third of the file; the ones of other runtimes and the rises have no number."""
