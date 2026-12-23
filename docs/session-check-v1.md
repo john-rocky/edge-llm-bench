@@ -131,6 +131,30 @@ those words beside it and keeps its order. `reply-not-kept-whole`: the record ke
 check it; what a person
 does about it is make that runner keep the whole reply.
 
+### Can the record be true?
+
+`scripts/record_truth.py` compares what a record says with a second source for the same fact, on every platform and for
+every engine alike. Runs that are in no number (`firstEver`, a run that ended badly) are not asked. All of these are HOLD:
+
+| id | the record says | the second source | what to do |
+|---|---|---|---|
+| `file-unknown` | the model file's sha256 | `models/file-bits.json`, `models/tracked-models.json`, `models/ortgenai-recipes.json`, and earlier sittings: the same file name had other bytes | the Hub replaced the file: read it with `scripts/model_files.py`; else push the right file and retake the row |
+| `file-name` | the file's name | the file the sha256 belongs to; the path the engine printed when it opened the file | retake the row with the file it names |
+| `file-label` | the bits in the label (INT4, INT8, Q4, Q8) | the width most of the file's body has, `models/file-bits.json` | correct the label in the cells file |
+| `engine-file` | the release it is stamped with | the sha256 of that release's tools in `android/engine-pins.json`; on Apple the version in the archive's name | put the pinned build back and retake the row |
+| `engine-log` | the same | the build llama.cpp prints; the folder a side build was started from | as above |
+| `engine-place` | GPU or CPU, by the row's name | the backend the engine printed, how many graph nodes or layers the GPU took | retake the row |
+| `speed-log` | prompt and reply speed | the speeds the engine printed | the runner read the log wrongly: repair the parser |
+| `speed-time` | the same | the tokens, the first token's time, the clock of the whole run, and what the device's memory can deliver | look for another unit (seconds, milliseconds a token) |
+| `prompt-cut` | the prompt speed, from an engine that prints no token count | the launch's clock: too short to have read the whole prompt | check the prompt file on the device |
+| `reply-cut` | how many tokens were made | the letters of the stored reply; a reply below its budget that ends in the middle of a sentence | read the log's end |
+| `changed-midway` | one engine and one file a row | the launches in their order | the launches are no repeats of one number: retake the row |
+
+How far a true record strays was read on every stored record from 2026-11-23 to 2026-12-23 (277 sittings; Android, Mac and
+iPhone); the limits stand at the top of the module. A question whose second source is missing (the Mac and iPhone records name
+no sha256 for LiteRT-LM, llama.cpp and MLX) is a note, "not known, because the record or its log does not say it": never "fine".
+A name no list knows and no sitting ran before is such a note too: the first run of a new file.
+
 ## The allow-list
 
 `ops/session-check/allow-list.tsv`: one excused finding per line, five tab-separated fields —

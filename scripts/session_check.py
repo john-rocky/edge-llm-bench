@@ -62,9 +62,11 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
+from bench_common import logical_model  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, shallow_cap  # noqa: E402
+import record_truth  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
@@ -1194,6 +1196,7 @@ class Check:
                     self.add("model-sha-source", f"{cell}: {len(late)} of {len(items)} records without "
                                                  f"provenance.modelShaSource device (the bytes on the "
                                                  f"phone were not hashed)")
+        self.check_truth(by_cell, hist, when)
         if debug:
             self.add("debug-build", f"{len(debug)} records from a Debug build (first: {debug[0]})")
         if raw_missing:
@@ -1251,6 +1254,42 @@ class Check:
                       "(android/ddp/devices.json): its CPU runs on a short input pool into no number, its CPU "
                       "runs on a long input and its GPU runs count marked; the renderer's cpu-cap-rule "
                       "decides, never a verdict here")
+
+    def check_truth(self, by_cell, hist, when):
+        """file-*, engine-*, speed-*, prompt-cut, reply-cut, changed-midway: can the record be true? Its fields against the
+        engine's own log, the lists of the engines' builds and of the model files, and the launch's clock
+        (scripts/record_truth.py). A run that is in no number is not asked. A question that could not be asked of a runtime
+        is a note: not known, never fine."""
+        fewest = {}
+        for (*_, model, task, _, version), rows in hist.items():
+            key = logical_model(model or ""), task, version
+            fewest[key] = min([n for n, _ in rows] + [fewest.get(key, float("inf"))])
+        ran = collections.defaultdict(set)
+        for r in self.repo.history(self.ctx["history"]):
+            t = parse_time(r.get("timestamp"))
+            if r.get("model_sha256") and t and when and t < when \
+                    and self.ctx["sitting_of"](self.raw, os.path.basename(r.get("campaign") or "")) != self.ctx["sitting_of"](self.raw, self.name):
+                ran[r.get("model_id"), r.get("model_file") or ""].add(r["model_sha256"])
+        cells = {}
+        for cell, items in by_cell.items():
+            cells[cell] = runs = []
+            for p, r in items:
+                if (r.get("metrics") or {}).get("firstEver") or not all(run_flags.counts(f) for f in run_flags.flags_of(r)):
+                    continue
+                _, found = resolve_raw_log(p, r, self.path, self.repo.top)
+                task = r.get("task") or ""
+                runs.append(record_truth.Run(p, r, cache_text(found, self.texts) if found else None,
+                                             reply_text(p, r, self.texts)[1] if task.startswith(TEXT_TASKS) else None,
+                                             fewest.get((logical_model((r.get("model") or {}).get("id") or ""), task, prompt_version_of(r) or "")),
+                                             ran[(r.get("model") or {}).get("id"), model_file_of(r) or ""]))
+        found, unasked = record_truth.doubts(cells)
+        for rule, words in found:
+            self.add(rule, words)
+        blind = collections.defaultdict(list)
+        for (rule, plat, rt), n in sorted(unasked.items()):
+            blind[plat, rt].append(f"{rule} x{n}")
+        for (plat, rt), rules in blind.items():
+            self.note(f"not known, because the record or its log does not say it: {plat} {rt}: {', '.join(rules)}")
 
     def check_cell_text(self, cell, items, task, plat):
         """text-fail, the reply proxies, gen-budget, invalid-decode: one finding per cell. The reply

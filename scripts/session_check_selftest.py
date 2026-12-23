@@ -255,7 +255,7 @@ def mac_record(runtime, model, engine, task="short-chat", sample=ON_TASK, prompt
            "model": {"id": model, "quantization": "4bit"}, "task": task, "timestamp": now(minutes),
            "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS", "buildConfiguration": "Release"},
            "parameters": {"maxTokens": 128},
-           "metrics": {"decodeTokensPerSecond": 500.0, "promptTokenCount": prompt,
+           "metrics": {"decodeTokensPerSecond": 50.0, "promptTokenCount": prompt,
                        "generatedTokenCount": 128, "coldRun": cold, "initialThermalState": "nominal"},
            "outputSample": sample}
     rec.update(extra)
@@ -271,7 +271,7 @@ def ddp_record(i, runtime, engine, model="litert-community/Qwen3-1.7B", task="sh
            "device": {"modelIdentifier": "SM-S942U1", "systemName": "Android",
                       "ddp": {"deviceId": "m1q-36", "serialSha256": hashlib.sha256(b"FAKEUNIT1").hexdigest()}},
            "parameters": {"maxTokens": 128},
-           "metrics": {"decodeTokensPerSecond": 20.0, "promptTokenCount": prompt, "generatedTokenCount": 128,
+           "metrics": {"decodeTokensPerSecond": 20.0, "promptTokenCount": prompt, "generatedTokenCount": 24,
                        "coldRun": True, "firstEver": i == 0},
            "conditions": {"protocolFlags": ["cpu-capped", "cpu-capped-at-start"],
                           "ddp": {"sessionId": "session-fake0001", "deviceId": "m1q-36"}},
@@ -319,7 +319,7 @@ def session(d, phase, anchor_phase=None, **over):
          "verdict": "ADMITTED" if phase == "anchor" else "COMPLETED",
          "reason": "anchor nominal, first session on this device", "runner_exit": 0,
          "anchor": {"regime": "warm", "anchors": [{"cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
-                                                   "primary": True, "median": 500.0, "n": 3,
+                                                   "primary": True, "median": 50.0, "n": 3,
                                                    "reference": None}]}}
     if phase == "payload":
         s.update(anchor_phase=f"results/raw/{anchor_phase}", cells_expected=2, cells_with_records=2)

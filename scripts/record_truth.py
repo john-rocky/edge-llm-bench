@@ -1,0 +1,346 @@
+"""record_truth: can this record be true?
+
+A record says which file ran on which engine, where, and how fast. Most of that is said a second time somewhere else: in
+the engine's own log, in the list of the engines' builds, in the list of the model files, in the clock of the whole launch.
+This module compares the two. scripts/session_check.py asks it for every sitting before the sitting is stored, on every
+platform alike, and holds the sitting for a person where the two differ.
+
+Each question (QUESTIONS) gets one run and answers
+
+  None   it cannot be asked: this record or its log does not hold the second source. That is "not known", never "fine":
+         unasked() counts these per runtime, so that a question only one engine can be asked is seen
+  ""     both sources agree
+  words  a doubt: what the record says and what the other source says
+
+changed_midway() reads a whole sitting: one engine file and one model file per row, from the first launch to the last.
+What a reply says (loops, word salad) is not asked here.
+"""
+import collections
+import functools
+import json
+import os
+import re
+
+import build_summary
+import parsers
+from bench_common import bandwidth_utilization
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHA = re.compile(r"[0-9a-f]{64}")
+# a version inside an artifact's name: CLiteRTLM.xcframework.zip@v0.21.0, llama-b13368-xcframework.zip
+VERSION_IN_NAME = re.compile(r"@(v?\d+\.\d+\.\d+)|(?<![0-9a-z])(b\d{4,6})(?![0-9a-z])")
+# llama.cpp names its build in every log: "build : b13368-7b923e60a" (llama-cli), "build_number": 13368 (llama-bench)
+LLAMA_BUILD = re.compile(r'(?m)^build\s*:\s*b?(\d+)|"build_number":\s*(\d+)')
+MODEL_IN_LOG = re.compile(r'(?m)^(?:model_assets: model_path|model\s*):\s*(\S+)|"model_filename":\s*"([^"]+)"')
+BACKEND_WORD = re.compile(r"(?i)choose backend: (\w+)|--backend[= ](\w+)")
+DELEGATED = re.compile(r"Replacing (\d+) out of (\d+) node")
+LAYERS_ON_GPU = re.compile(r"offloaded (\d+)/(\d+) layers to GPU")
+# how far a true record strays, read on every stored record since 2026-11-23 (docs/session-check-v1.md, "Can the record be true?")
+SAME_SPEED = 0.01           # a record's speed against the one its log prints
+FIRST_TOKEN = (0.5, 2.0)    # the first token's time over the prompt's tokens / its speed, from LONG_PROMPT tokens on (a cold pass: up to 1.82)
+LONG_PROMPT = 128
+CLOCK_SLACK = (1.02, 1.0)   # the launch's own clock: 2 % and one second
+GPU_SHARE = 0.9             # of a GPU row's graph nodes, how many the GPU has to hold
+LETTERS_A_TOKEN = 2.0       # a reply of N tokens in Latin letters has at least twice as many letters; in other scripts 0.5
+MEMORY_CEILING = 100.0      # % of the memory's bandwidth that reading the weights once a token may take
+SENTENCE_END = tuple(".!?。！？:：…*`)\"'”’』」）|>]}-")
+
+FILE_TODO = ("if the Hub replaced the file, read its bits (scripts/model_files.py <base model>), so that models/file-bits.json knows it; "
+             "else push the right file and retake the row")
+
+
+class Run:
+    """One record with what its log and its reply say; `floor` = the fewest tokens any engine ever counted for its prompt
+    with the same model, `ran` = the sha256 of every file that ran under this name in an earlier set of runs."""
+    def __init__(self, path, record, log=None, reply=None, floor=None, ran=()):
+        self.path, self.record, self.log, self.reply, self.floor, self.ran = path, record, log or "", reply, floor, set(ran)
+        if reply and record.get("runtime", "").startswith("llama"): self.reply = reply.rsplit("(truncated)", 1)[-1]     # llama-cli's echo of the prompt
+        self.metrics, self.conditions = record.get("metrics") or {}, record.get("conditions") or {}
+        self.model = record.get("model") or {}
+        self.runtime, self.stamp = record.get("runtime") or "", str(record.get("engineVersion") or "")
+        self.platform = build_summary.platform_of(record)
+        self.engine = next((e for e in ("litert-lm", "llama.cpp") if self.runtime.startswith(e)), None)
+
+    def number(self, *names):
+        """The first of the metrics or conditions that holds a number."""
+        for name in names:
+            for source in (self.metrics, self.conditions):
+                if isinstance(source.get(name), (int, float)) and not isinstance(source.get(name), bool): return source[name]
+        return None
+
+    @property
+    def file(self):
+        """(repo, file name) in small letters, as the model lists write them. On a phone the file name starts with the model id."""
+        own = str(self.model.get("id") or "")
+        repo = "/".join(str(self.model.get("hfRepoId") or own).split("/")[:2])
+        name = os.path.basename(str(self.model.get("file") or self.model.get("primaryFile") or ""))
+        for prefix in (own, repo): name = name.removeprefix(prefix.replace("/", "_") + "_")
+        return repo.lower(), name.lower()
+
+    @property
+    def speeds(self):
+        return self.number("promptTokensPerSecond"), self.number("decodeTokensPerSecond")
+
+
+def _json(rel):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh: return json.load(fh)
+
+
+@functools.cache
+def known_files():
+    """sha256 -> {"names": {(repo, file)}, "bits": what models/file-bits.json read, None = not known}."""
+    out = collections.defaultdict(lambda: {"names": set(), "bits": None})
+    for sha, entry in _json("models/file-bits.json").items():
+        repo = "/".join(entry["read_from"].split("/")[:2])
+        out[sha]["bits"] = entry
+        out[sha]["names"].add((repo.lower(), os.path.basename(entry["read_from"]).lower()))
+    for model in _json("models/tracked-models.json")["models"]:
+        for f in model["files"]:
+            if f.get("sha256"): out[f["sha256"]]["names"].add((f["repo"].lower(), os.path.basename(f["file"]).lower()))
+    for sha in SHA.findall(json.dumps(_json("models/ortgenai-recipes.json"))): out[sha]     # a folder, named by its recipe
+    return dict(out)
+
+
+@functools.cache
+def files_by_name():
+    """(repo, file) -> the sha256 of every file the model lists know under that name."""
+    out = collections.defaultdict(set)
+    for sha, entry in known_files().items():
+        for name in entry["names"]: out[name].add(sha)
+    return dict(out)
+
+
+@functools.cache
+def engine_files():
+    """(engine, tag) -> the sha256 of every tool of that build, side builds ("v0.21.0-pregpu") under their own tag."""
+    pins = _json("android/engine-pins.json")
+    return {(engine, tag): {v for k, v in entry.items() if isinstance(v, str) and k.endswith("_sha256") and SHA.fullmatch(v)}
+            for engine in ("litert-lm", "llama.cpp") for tag, entry in pins[engine].items() if isinstance(entry, dict)}
+
+
+# ---------------------------------------------------------------- the model file
+
+def file_known(run):
+    """The bytes that ran are a file we know, or ran under this name before. A name nobody knows yet is a file's first run."""
+    sha = run.model.get("sha256")
+    if not sha: return None
+    if sha in known_files() or sha in run.ran: return ""
+    others = files_by_name().get(run.file, set()) | run.ran
+    if not others: return None
+    return (f"{run.file[1]} has other bytes than before (sha256 {sha[:12]}, known: "
+            f"{', '.join(sorted(s[:12] for s in others)[:3])}): {FILE_TODO}")
+
+
+def file_name(run):
+    """The bytes that ran belong to the name the row shows, and the engine opened that name."""
+    opened = {os.path.basename(a or b) for a, b in MODEL_IN_LOG.findall(run.log)}
+    own = os.path.basename(str(run.model.get("file") or ""))
+    if opened and own and opened != {own}:
+        return f"the engine's log opened {', '.join(sorted(opened))}, the row names {own}"
+    known = known_files().get(run.model.get("sha256") or "")
+    if not (known and known["names"]): return "" if opened and own else None
+    if run.file in known["names"]: return ""
+    names = ", ".join(sorted("/".join(n) for n in known["names"]))
+    return f"sha256 {run.model['sha256'][:12]} is {names}, the row names {'/'.join(run.file)}"
+
+
+def file_label(run):
+    """The bits in the row's label are the bits most of the file's body has (Q4_K_M: 4, with some layers wider)."""
+    known = known_files().get(run.model.get("sha256") or "")
+    label = re.match(r"(?:INT|Q|IQ)(\d)(?!\d)", str(run.model.get("quantization") or ""))
+    widths = ((known or {}).get("bits") or {}).get("groups", {}).get("body", {}).get("widths")
+    if not (label and widths): return None
+    width = max(widths, key=widths.get)
+    return "" if label.group(1) == width else (f"the label says {run.model['quantization'][:40]!r}, "
+                                               f"most weights of the file have {width} bits")
+
+
+# ---------------------------------------------------------------- the engine
+
+def engine_file(run):
+    """The engine's file is one of the build the row is stamped with."""
+    art = str(run.record.get("engineArtifact") or "")
+    if SHA.fullmatch(art):
+        built = str(run.conditions.get("engineBuild") or run.stamp)
+        known = [v for (e, tag), v in engine_files().items() if e == run.engine and (tag in (run.stamp, built) or tag.startswith(run.stamp + "-"))]
+        if not known: return None
+        if art in set().union(*known): return ""
+        whose = sorted(tag for (e, tag), v in engine_files().items() if e == run.engine and art in v)
+        return f"stamped {run.stamp}, but the engine's file {art[:12]} is {' / '.join(whose) if whose else 'of no build we know'}"
+    named = {a or b for a, b in VERSION_IN_NAME.findall(art)}
+    if not named: return None
+    return "" if run.stamp in named else f"stamped {run.stamp}, but the engine's file is {art[:80]}"
+
+
+def engine_log(run):
+    """The build the engine names itself, and the folder it was started from, are the stamp's."""
+    asked = False
+    if run.engine == "llama.cpp" and (own := re.match(r"b(\d+)", run.stamp)):
+        said = {a or b for a, b in LLAMA_BUILD.findall(run.log)}
+        asked = bool(said)
+        if said and said != {own.group(1)}: return f"stamped {run.stamp}, but the log says build {', '.join('b' + s for s in sorted(said))}"
+    folders = set(re.findall(r"/engines/([^/\s:]+)/", str(run.conditions.get("engineCommand") or "")))
+    built = str(run.conditions.get("engineBuild") or "")
+    if folders and built:
+        asked = True
+        if folders != {built}: return f"recorded as {built}, but started from the folder {', '.join(sorted(folders))}"
+    if built and run.stamp and built != run.stamp and not built.startswith(run.stamp + "-"):
+        return f"stamped {run.stamp}, but recorded as {built}"
+    return "" if asked else None
+
+
+def engine_place(run):
+    """The engine worked on the processor the row names."""
+    gpu, cpu = run.runtime.endswith("-gpu"), "-cpu" in run.runtime or run.runtime == "llama.cpp" and run.platform == "android"
+    if not (gpu or cpu): return None
+    lines = run.conditions.get("backendRegistered")
+    lines = "\n".join(map(str, lines)) if isinstance(lines, list) else ""
+    own = lines + "\n" + str(run.conditions.get("engineCommand") or "") + "\n" + run.log
+    want = "gpu" if gpu else "cpu"
+    said = {(a or b).lower() for a, b in BACKEND_WORD.findall(own)}
+    if said and said != {want}: return f"a {want.upper()} row, but the engine says backend {', '.join(sorted(said - {want}))}"
+    parts = [tuple(map(int, p)) for p in DELEGATED.findall(lines) or DELEGATED.findall(run.log)]
+    if gpu and parts and (share := sum(a for a, _ in parts) / max(1, sum(b for _, b in parts))) < GPU_SHARE:
+        return f"a GPU row, but the GPU took {share:.0%} of the graph's nodes and the CPU ran the rest"
+    layers = [tuple(map(int, p)) for p in LAYERS_ON_GPU.findall(own)]
+    counts = {int(n) for n in re.findall(r'"n_gpu_layers": (-?\d+)', own)}
+    if gpu and any(a < b for a, b in layers): return f"a GPU row, but only {layers[0][0]} of {layers[0][1]} layers ran on the GPU"
+    if gpu and 0 in counts: return "a GPU row, but no layer ran on the GPU"
+    return "" if said or parts or layers or counts else None
+
+
+# ---------------------------------------------------------------- the numbers
+
+def _log_speeds(run):
+    """[(prompt speed, reply speed)] the engine printed itself, one per pass."""
+    log = run.log.split("===ENGINE_OUTPUT===", 1)[-1]
+    if run.runtime.startswith("litert-lm"):
+        found = parsers.parse_litert_iterations(log) or [parsers.parse_litert(log)]
+        return [(m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond")) for m in found]
+    if parsers.is_llama_bench_record(run.record):
+        out = {"prefill": set(), "decode": set()}
+        for chunk in re.split(r"(?m)^===LAUNCH \d+/\d+ \w+===$", run.log):
+            try: tests = parsers.parse_llama_bench_json(chunk)
+            except (ValueError, AttributeError, TypeError): continue
+            for t in tests: out[t["kind"]] |= {v for v in (t["avg_ts"], *(t.get("samples_ts") or [])) if v}
+        return [(p, None) for p in out["prefill"]] + [(None, d) for d in out["decode"]]
+    if run.engine == "llama.cpp":
+        m = parsers.parse_llama_cli(log)
+        return [(m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond"))]
+    return []
+
+
+def speed_log(run):
+    """The record's speeds are the ones the engine printed."""
+    if not run.log or run.platform != "android" or not run.engine: return None
+    printed = _log_speeds(run)
+    words, asked = [], False
+    for name, own, seen in zip(("prompt", "reply"), run.speeds, zip(*printed) if printed else ((), ())):
+        seen = [v for v in seen if v]
+        if own is None or not seen: continue
+        asked = True
+        if not any(abs(own - v) <= SAME_SPEED * v + 0.01 for v in seen):
+            words.append(f"{name} speed {own:g} in the record, {' / '.join(f'{v:g}' for v in seen[:3])} in the engine's log")
+    return "; ".join(words) if words else "" if asked else None
+
+
+def speed_time(run):
+    """Tokens, speeds and clocks of one run fit each other."""
+    prompt, reply = run.speeds
+    tokens, made = run.number("promptTokenCount"), run.number("generatedTokenCount")
+    for name in ("promptTokensPerSecond", "decodeTokensPerSecond", "firstTokenLatencyMS"):
+        if isinstance(run.metrics.get(name), str): return f"{name} is the text {run.metrics[name]!r}, no number: no reader counts this run"
+    if any(v is not None and v <= 0 for v in (prompt, reply)): return f"a speed of {min(v for v in (prompt, reply) if v is not None):g} tokens a second"
+    asked = False
+    first = run.number("firstTokenLatencyMS")
+    if first is not None and prompt and tokens and tokens >= LONG_PROMPT:
+        asked, need = True, tokens / prompt * 1000
+        if not FIRST_TOKEN[0] <= first / need <= FIRST_TOKEN[1]:
+            return f"the first token after {first:g} ms, but {tokens:g} prompt tokens at {prompt:g} a second take {need:.0f} ms"
+    wall = run.number("elapsedSeconds", "launchWallSeconds", "wallSeconds", "totalGenerationTimeSeconds")
+    if wall and reply and made:
+        asked, need = True, made / reply + (tokens / prompt if tokens and prompt else 0)
+        if need > wall * CLOCK_SLACK[0] + CLOCK_SLACK[1]:
+            return f"{made:g} tokens at {reply:g} a second and the prompt take {need:.1f} s, but the whole run took {wall:.1f} s"
+    used = bandwidth_utilization(reply, run.runtime, run.model.get("id") or "", (run.record.get("device") or {}).get("modelIdentifier") or "",
+                                 run.platform, str(run.model.get("file") or ""), str(run.record.get("timestamp") or "")[:10]) if reply else None
+    if used:
+        asked = True
+        if used["pct"] > MEMORY_CEILING:
+            return f"{reply:g} tokens a second would read {used['pct'] / 100:.1f} times what this device's memory can deliver"
+    return "" if asked else None
+
+
+def prompt_whole(run):
+    """An engine that prints no count of its prompt's tokens was busy long enough to have read the whole prompt."""
+    prompt, reply = run.speeds
+    wall = run.number("elapsedSeconds")
+    if run.number("promptTokenCount") is not None or not (run.floor and run.floor >= LONG_PROMPT and prompt and reply and wall): return None
+    need = run.floor / prompt + len(run.reply or "") / 6.5 / reply       # no engine made more than 6.03 letters a token
+    return "" if need <= wall * CLOCK_SLACK[0] + CLOCK_SLACK[1] else (
+        f"the prompt has at least {run.floor} tokens; at {prompt:g} a second they and the reply take {need:.1f} s, "
+        f"but the whole run took {wall:.1f} s: the prompt was cut")
+
+
+def reply_whole(run):
+    """The reply is as long as its count says, and it stopped at the budget or at an end of its own."""
+    text, made = (run.reply or "").strip(), run.number("generatedTokenCount")
+    budget = run.number("outputTokenBudget") or (run.record.get("parameters") or {}).get("maxTokens")
+    if not text or run.record.get("outputSample") is not None: return None  # an outputSample is cut at 200 letters
+    # a launch that ignored its budget (litert_lm_main) counted its hidden thinking too, which is not in the reply: gen-budget reads that
+    if not budget or made and made > budget: return None
+    latin = sum(c < "\u0250" for c in text) > 0.9 * len(text)
+    if made and len(text) < made * (LETTERS_A_TOKEN if latin else 0.5): return f"{made:g} tokens counted, but the reply has {len(text)} letters"
+    short = made < budget if made else len(text) < budget * 2
+    if short and not text.endswith(SENTENCE_END):
+        return f"the reply stops in the middle ({text[-30:]!r}) after {f'{made:g} tokens' if made else f'{len(text)} letters'} of {budget:g} tokens allowed"
+    return ""
+
+
+def _tool(run):
+    """The program a launch started: one release's builds have several (litert_lm_main, litert_lm_advanced_main)."""
+    started = re.search(r"(?:^|/| )(litert_lm_\w+|llama-[a-z]+)(?= |$)", str(run.conditions.get("engineCommand") or ""))
+    if started: return started.group(1).replace("-", "_")
+    names = {k.removesuffix("_sha256") for e in ("litert-lm", "llama.cpp") for entry in _json("android/engine-pins.json")[e].values()
+             if isinstance(entry, dict) for k, v in entry.items() if v == run.record.get("engineArtifact")}
+    return min(names, default=run.record.get("task") or "")
+
+
+QUESTIONS = (("file-unknown", file_known), ("file-name", file_name), ("file-label", file_label),
+             ("engine-file", engine_file), ("engine-log", engine_log), ("engine-place", engine_place),
+             ("speed-log", speed_log), ("speed-time", speed_time), ("prompt-cut", prompt_whole), ("reply-cut", reply_whole))
+RULES = tuple(name for name, _ in QUESTIONS) + ("changed-midway",)
+
+
+def changed_midway(runs):
+    """One row of a sitting runs one engine file and one model file -> [words]. The launches are read in their order."""
+    out = []
+    for what, value, row in (
+            ("engine", lambda r: str(r.record.get("engineArtifact") or ""), lambda r: (r.runtime, r.stamp, str(r.conditions.get("engineBuild") or ""), _tool(r))),
+            ("model file", lambda r: str(r.model.get("sha256") or r.record.get("modelRevision") or ""), lambda r: (r.runtime, r.model.get("id"), r.file[1], r.model.get("quantization")))):
+        rows = collections.defaultdict(list)
+        for r in runs:
+            if value(r): rows[row(r)].append(r)
+        for key, rs in rows.items():
+            rs.sort(key=lambda r: str(r.record.get("timestamp") or ""))
+            turns = [r for i, r in enumerate(rs) if not i or value(r) != value(rs[i - 1])]
+            if len(turns) > 1:
+                steps = ", then ".join(f"{value(r)[-64:][:12]} from {str(r.record.get('timestamp'))[:19]}" for r in turns[:3])
+                out.append(f"{' '.join(str(k) for k in key[:2] if k)}: the {what} changed in the middle of the sitting ({steps}): "
+                           f"these launches are no repeats of one number; retake the row")
+    return out
+
+
+def doubts(cells):
+    """{cell: [Run]} of one sitting -> ([(rule, words)], {(rule, runtime): runs it could not be asked of})."""
+    found, unasked = [], collections.Counter()
+    for cell, runs in cells.items():
+        for rule, ask in QUESTIONS:
+            words = collections.Counter()
+            for run in runs:
+                said = ask(run)
+                if said is None: unasked[rule, run.platform, run.runtime] += 1
+                elif said: words[said] += 1
+            for text, n in list(words.items())[:1]:
+                found.append((rule, f"{cell}: {sum(words.values())} of {len(runs)} runs: {text}"))
+    return found + [("changed-midway", text) for text in changed_midway([r for runs in cells.values() for r in runs])], unasked

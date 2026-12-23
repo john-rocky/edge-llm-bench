@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Device-free checks of scripts/record_truth.py: true records raise no doubt, each planted fault raises its own, and a
+fault that one engine is asked about is asked of the other engine too.
+
+  python3 scripts/test_record_truth.py
+"""
+import copy
+import json
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "android" / "bench"))
+import record_truth as truth  # noqa: E402
+
+PINS = json.loads((ROOT / "android/engine-pins.json").read_text())
+REPLY = "1. **Voice commands**: The phone hears you without a network. It answers at once, and nothing leaves the device.\n" * 9
+OTHER = "0" * 64     # the sha256 of no file
+INT8 = next(k for k in truth.known_files() if k.startswith("c5f39b419192"))     # Qwen3-0.6B.litertlm, 8 bits
+DIR = "/data/local/tmp/llmbench"
+
+
+def litert(place="gpu"):
+    """A Galaxy S26 run of LiteRT-LM v0.21.0 on the 1K task, with the lines of its log that are read."""
+    build = "v0.21.0-pregpu" if place == "gpu" else "v0.21.0"
+    folder, file = f"{DIR}/engines/{build}", "litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    log = (f"I0000 00:00:1797967239.281645   13419 litert_lm_lib.cc:917] Choose backend: {place}\n"
+           f"model_assets: model_path: {folder}/models/{file}\n"
+           + "VERBOSE: Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).\n" * (place == "gpu")
+           + "BenchmarkInfo:\n  Time to first token: 0.52 s\n    Prefill Turn 1: Processed 1355 tokens in 509.67ms duration.\n"
+             "      Prefill Speed: 2658.60 tokens/sec.\n    Decode Turn 1: Processed 256 tokens in 2.614s duration.\n"
+             "      Decode Speed: 97.90 tokens/sec.\n")
+    return {"runtime": f"litert-lm-{place}", "engineVersion": "v0.21.0", "task": "long-context-1024-gen256",
+            "engineArtifact": PINS["litert-lm"][build]["litert_lm_advanced_main_sha256"], "timestamp": "2026-12-22T19:20:48Z",
+            "model": {"id": "litert-community/Qwen3-0.6B", "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+                      "file": file, "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0", "bytes": 343490560},
+            "device": {"modelIdentifier": "SM-S942Q", "systemName": "Android"},
+            "conditions": {"engineBuild": build, "elapsedSeconds": 8.9, "outputTokenBudget": 256, "contextTokens": 2048,
+                           "backendRegistered": [f"Choose backend: {place}", "max_tokens: 2048"],
+                           "engineCommand": f"LD_LIBRARY_PATH={folder} {folder}/litert_lm_advanced_main --backend={place} --model_path={folder}/models/{file}"},
+            "metrics": {"firstTokenLatencyMS": 520.0, "promptTokensPerSecond": 2658.6, "decodeTokensPerSecond": 97.9,
+                        "promptTokenCount": 1355, "generatedTokenCount": 256}}, log
+
+
+def llama():
+    """The same phone's llama-cli on its CPU: it prints two speeds, its build and its file, and no token count."""
+    file = "unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf"
+    log = (f"build      : b13368-7b923e60a\nmodel      : {DIR}/models/{file}\nftype      : Q4_K - Medium\n"
+           "\n[ Prompt: 78.0 t/s | Generation: 39.3 t/s ]\n")
+    return {"runtime": "llama.cpp", "engineVersion": "b13368", "task": "long-context-1024-gen256", "timestamp": "2026-12-22T19:16:19Z",
+            "engineArtifact": PINS["llama.cpp"]["b13368"]["llama_cli_sha256"],
+            "model": {"id": "unsloth/Qwen3-0.6B-GGUF", "quantization": "Q4_K_M", "file": file, "bytes": 396705472,
+                      "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"},
+            "device": {"modelIdentifier": "SM-S942Q", "systemName": "Android"},
+            "conditions": {"elapsedSeconds": 25.0, "outputTokenBudget": 256, "contextTokens": 2048,
+                           "engineCommand": f"./llama-cli -m {DIR}/models/{file} -t 4 -c 2048 -n 256 --temp 0 --top-p 1 -st"},
+            "metrics": {"promptTokensPerSecond": 78.0, "decodeTokensPerSecond": 39.3}}, log
+
+
+def iphone():
+    """An iPhone's LiteRT-LM record: no sha256, no log; the engine's archive and the run's own clock."""
+    return {"runtime": "litert-lm", "engineVersion": "v0.21.0", "task": "long-context-1024-gen256", "timestamp": "2026-12-18T03:00:00Z",
+            "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:" + "ab" * 32,
+            "model": {"id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+                      "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"},
+            "device": {"modelIdentifier": "iPhone19,2", "systemName": "iOS"}, "parameters": {"maxTokens": 256}, "outputSample": "On-device AI means",
+            "metrics": {"firstTokenLatencyMS": 300, "promptTokensPerSecond": 4600.0, "decodeTokensPerSecond": 110.0, "promptTokenCount": 1355,
+                        "generatedTokenCount": 256, "totalGenerationTimeSeconds": 2.7}}, None
+
+
+def asked(record, log, reply=REPLY, floor=1355):
+    """{rule: what it says} of one run; a question that cannot be asked is left out."""
+    run = truth.Run("r.json", record, log, reply, floor)
+    said = {rule: ask(run) for rule, ask in truth.QUESTIONS}
+    return {rule: words for rule, words in said.items() if words is not None}
+
+
+def doubts(*args, **kw):
+    return {rule for rule, words in asked(*args, **kw).items() if words}
+
+
+class RecordTruth(unittest.TestCase):
+    def planted(self, made, rule, change, **kw):
+        """`change` planted in one true record raises `rule` and nothing else."""
+        record, log = made
+        self.assertEqual(doubts(record, log), set())
+        record = copy.deepcopy(record)
+        log = change(record) or log
+        self.assertEqual(doubts(record, log, **kw), {rule} if isinstance(rule, str) else rule)
+
+    def test_true_records_raise_no_doubt(self):
+        for record, log in (litert(), litert("cpu"), llama(), iphone()):
+            self.assertEqual(doubts(record, log), set(), record["runtime"])
+
+    def test_a_file_nobody_has_read(self):
+        for made in (litert(), llama()):
+            self.planted(made, "file-unknown", lambda r: r["model"].update(sha256=OTHER))
+        record, log = llama()
+        record["model"].update(sha256=OTHER, bytes=record["model"]["bytes"] // 2)      # half pushed
+        self.assertIn("scripts/model_files.py", asked(record, log)["file-unknown"])     # the words say what to do
+
+    def test_another_file_under_the_name(self):
+        self.planted(litert(), {"file-name", "file-label"}, lambda r: r["model"].update(sha256=INT8))
+        self.planted(llama(), {"file-name", "file-label"}, lambda r: r["model"].update(sha256=INT8))
+        # the engine's log opened another file than the row names
+        for made in (litert(), llama()):
+            self.planted(made, "file-name", lambda r, log=made[1]: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
+
+    def test_the_label_names_other_bits(self):
+        self.planted(litert(), "file-label", lambda r: r["model"].update(quantization="INT8 (dynamic_wi8_afp32)"))
+
+    def test_another_engine_under_the_stamp(self):
+        old = PINS["litert-lm"]["v0.19.0-pregpu"]["litert_lm_advanced_main_sha256"]
+        self.planted(litert(), "engine-file", lambda r: r.update(engineArtifact=old))
+        self.planted(llama(), "engine-file", lambda r: r.update(engineArtifact=PINS["llama.cpp"]["b8999"]["llama_cli_sha256"]))
+        self.planted(iphone(), "engine-file", lambda r: r.update(engineArtifact="CLiteRTLM.xcframework.zip@v0.19.0 sha256:" + "cd" * 32))
+        # llama.cpp's launcher is the same file in every build: only its log tells the builds apart
+        self.planted(llama(), "engine-log", lambda r: llama()[1].replace("b13368", "b11721"))
+        self.planted(litert(), "engine-log", lambda r: r["conditions"].update(
+            engineCommand=r["conditions"]["engineCommand"].replace("v0.21.0-pregpu", "v0.19.0-pregpu")))
+
+    def test_another_processor_than_the_rows(self):
+        self.planted(litert(), "engine-place", lambda r: r["conditions"].update(backendRegistered=["Choose backend: cpu"]))
+        self.planted(litert("cpu"), "engine-place", lambda r: r["conditions"].update(backendRegistered=["Choose backend: gpu"]))
+        self.planted(litert(), "engine-place", lambda r: litert()[1].replace("436 out of", "300 out of"))
+        gpu, log = llama()
+        gpu.update(runtime="llama.cpp-gpu", engineVersion="b13368-snapdragon", engineArtifact="")
+        gpu["conditions"]["backendRegistered"] = ['llama-bench json: {"devices": "GPUOpenCL", "backends": "OpenCL,HTP", "n_gpu_layers": 99}']
+        self.planted((gpu, log), "engine-place", lambda r: r["conditions"].update(
+            backendRegistered=['llama-bench json: {"devices": "CPU", "backends": "CPU", "n_gpu_layers": 0}']))
+        self.planted((gpu, log), "engine-place", lambda r: r["conditions"].update(backendRegistered=["load_tensors: offloaded 12/29 layers to GPU"]))
+
+    def test_speeds_in_another_unit(self):
+        # milliseconds a token for tokens a second
+        self.planted(litert(), {"speed-log", "speed-time"}, lambda r: r["metrics"].update(decodeTokensPerSecond=10.21))
+        self.planted(llama(), "speed-log", lambda r: r["metrics"].update(decodeTokensPerSecond=25.4))
+        self.planted(iphone(), "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond=9.09))
+        # a thousand times too fast, printed so by the engine itself
+        self.planted(litert(), "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond=97900.0) or litert()[1].replace("97.90", "97900.0"))
+        self.planted(llama(), "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond=39300.0) or llama()[1].replace("39.3", "39300.0"))
+        # the first token in seconds
+        for made in (litert(), iphone()):
+            self.planted(made, "speed-time", lambda r: r["metrics"].update(firstTokenLatencyMS=r["metrics"]["firstTokenLatencyMS"] / 1000))
+        for made in (litert(), llama(), iphone()):
+            self.assertIn("speed-time", doubts({**made[0], "metrics": {**made[0]["metrics"], "decodeTokensPerSecond": -1}}, made[1]))
+
+    def test_a_speed_written_as_text(self):
+        for made in (litert(), llama(), iphone()):
+            self.planted(made, "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond="97,90"))
+
+    def test_a_cut_prompt(self):
+        """A third of the prompt at 1.6 times the speed: the launch is over 14 seconds sooner."""
+        def cut(r):
+            r["metrics"]["promptTokensPerSecond"] = 124.8
+            r["conditions"]["elapsedSeconds"] = 11.0
+            return llama()[1].replace("78.0", "124.8")
+        self.planted(llama(), "prompt-cut", cut)
+
+    def test_a_cut_reply(self):
+        for made in (litert(), llama()):
+            self.planted(made, "reply-cut", lambda r: r["metrics"].update(generatedTokenCount=40) if "generatedTokenCount" in r["metrics"] else None,
+                         reply=REPLY[:190])
+        self.planted(litert(), "reply-cut", lambda r: None, reply=REPLY[:190])      # 256 counted, 190 letters there
+        # llama-cli prints the start of the prompt before the reply: that is no part of the reply's length
+        self.planted(llama(), "reply-cut", lambda r: None, reply="[1] Lorem ipsum dolor sit amet. " * 30 + " ... (truncated)\n" + REPLY[:190])
+        # a launch past its budget counted its hidden thinking: gen-budget reads that, the reply's length says nothing
+        past, log = litert()
+        past["metrics"].update(generatedTokenCount=849)
+        self.assertNotIn("reply-cut", asked(past, log, reply=REPLY[:595]))
+        # a model that ends its answer early has not been cut
+        early, log = litert()
+        early["metrics"]["generatedTokenCount"] = 40
+        self.assertEqual(doubts(early, log, reply=REPLY[:112]), set())
+
+    def test_a_change_in_the_middle(self):
+        for made, engine in ((litert(), PINS["litert-lm"]["v0.19.0-pregpu"]["litert_lm_advanced_main_sha256"]), (llama(), OTHER)):
+            launches = [copy.deepcopy(made[0]) for _ in range(3)]
+            for i, r in enumerate(launches): r["timestamp"] = f"2026-12-22T19:{20 + i}:00Z"
+            runs = [truth.Run("r.json", r) for r in launches]
+            self.assertEqual(truth.changed_midway(runs), [])
+            launches[2]["engineArtifact"] = engine
+            self.assertIn("the engine changed in the middle", truth.changed_midway(runs)[0])
+            launches[2].update(engineArtifact=launches[0]["engineArtifact"])
+            launches[1]["model"]["sha256"] = OTHER
+            self.assertIn("the model file changed in the middle", truth.changed_midway(runs)[0])
+
+    def test_no_question_is_asked_of_one_engine_only(self):
+        """What a LiteRT-LM record can be held for, a llama.cpp record can be held for, and the other way round."""
+        sides = [set(asked(*litert())), set(asked(*llama()))]
+        self.assertEqual(sides[0] ^ sides[1], {"prompt-cut", "engine-place"})
+        # why these two differ: LiteRT-LM prints its count of the prompt, which prompt-tokens reads;
+        # llama.cpp's CPU build has no other processor to run on
+
+    def test_what_is_not_there_is_not_known(self):
+        record, log = iphone()
+        found, unasked = truth.doubts({"cell": [truth.Run("r.json", record, log)]})
+        self.assertEqual(found, [])
+        self.assertEqual(unasked["file-unknown", "ios", "litert-lm"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

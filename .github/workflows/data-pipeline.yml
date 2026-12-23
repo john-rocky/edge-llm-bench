@@ -136,6 +136,9 @@ jobs:
       - name: what an engine had done before the counted pass, from the summary to the mark in the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_state.py
+      - name: "whether a record can be true: its file, engine, clock, token counts and memory against each other (made-up records)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_record_truth.py
       - name: "two sides on lab phones: which is faster, pair by pair of launches"
         if: ${{ !cancelled() }}
         run: python scripts/test_lab_pairs.py
