@@ -1879,7 +1879,7 @@ def main():
     # Launch 2 is capped on policy4: flagged cpu-capped, its record and rate kept, the
     # campaign not failed; launch 3 is capped on policy0 only, cores the engine was not
     # allowed on: no flag. Then build_summary and arm_row: the capped run is a row
-    # (cpu_capped true) outside the pool. H2: a launch that starts capped waits
+    # (cpu_capped true) and counts, for it started under a free ceiling. H2: a launch that starts capped waits
     # CPUCAP_WAIT s, runs anyway and carries cpu-capped-at-start beside cpu-capped.
     sum_root = os.path.join(tmp, "sumroot")
     cells_h = os.path.join(tmp, "h.cells")
@@ -1889,7 +1889,7 @@ def main():
     json.dump([{}, {"ticks": [{}, {"policy4": 1418000}, {"policy4": 1572000}]},
                {"ticks": [{}, {"policy0": 1425000}, {}]}], open(os.path.join(state, "cpu_runs.json"), "w"))
     env_h = dict(env, CAMPAIGN="selftest-h", BENCH_RAW_ROOT=os.path.join(sum_root, "results", "raw"))
-    print("--- campaign H (policy4 capped in run 2, policy0 in run 3 -> one cpu-capped run, out of arm_row's pool)")
+    print("--- campaign H (policy4 capped in run 2, policy0 in run 3 -> one cpu-capped run, counted in arm_row's pool)")
     rc = run_campaign(env_h, cells_h)
     ok(rc == 0, f"campaign H exits 0: a capped run is not a failed run (got {rc})")
     out_h = os.path.join(sum_root, "results", "raw", "selftest-h", "app-path-android")
@@ -2157,8 +2157,8 @@ def main():
        f"summary: cpu_capped false / true / false, cpu_max_freq min/hw per policy (got {got_h})")
     a = arm_row(rows_h)
     got_a = (a["cold_n"], a["cold_median"], a.get("cpu_capped_n"), a.get("cpu_read_n"))
-    ok(got_a == (2, 19.75, 1, 3),
-       f"arm_row: the capped run is out of the pool, counted (cold_n, cold_median, cpu_capped_n, "
+    ok(got_a == (3, 19.5, 0, 3) and a["cpu_capped_counted_n"] == 1,
+       f"arm_row: the capped run started under a free ceiling and counts (cold_n, cold_median, cpu_capped_n, "
        f"cpu_read_n = {got_a})")
     # the line: cpu_cap_drop_pct = the largest fall over the engine's policies (cpus 4-7 for
     # the masked llama.cpp runs, 4-8 for H3's LiteRT-LM run); run 3 of H fell on policy0 only,
@@ -2172,8 +2172,8 @@ def main():
     rows_h4 = [r for r in rows_all if r["campaign"] == "results/raw/selftest-h4"]
     a4 = arm_row(rows_h4)
     got_a4 = (a4["cold_n"], a4["cold_median"], a4["cpu_capped_n"], a4["cpu_capped_counted_n"], a4["cpu_read_n"])
-    ok([r["cpu_capped"] for r in rows_h4] == ["false", "true", "true"] and got_a4 == (2, 19.5, 1, 1, 3),
-       f"arm_row: the 10 % run pools, counted, the 30 % run stays out; both stay true in the summary "
+    ok([r["cpu_capped"] for r in rows_h4] == ["false", "true", "true"] and got_a4 == (3, 19.0, 0, 2, 3),
+       f"arm_row: the 10 % run and the 30 % run started under a free ceiling and count; both stay true in the summary "
        f"(cold_n, cold_median, cpu_capped_n, cpu_capped_counted_n, cpu_read_n = {got_a4})")
     # an accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, 2026-10-08):
     # H3's LiteRT-LM GPU run, its ceiling 31.4 % down (past the line), pools, counted, its fall kept
