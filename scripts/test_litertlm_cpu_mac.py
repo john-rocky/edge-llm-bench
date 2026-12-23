@@ -2,6 +2,7 @@
 """Contract checks for CPU delegate evidence from a Yardstick stderr log."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,22 +21,37 @@ class LiteRTLMCPUConditionsTests(unittest.TestCase):
         log += "INFO: tensorflow/lite/delegates/ynnpack/ynnpack_delegate.cc:123: delegated op\n"
         self.assertEqual(cpu_conditions(log), {
             "ynnpackMode": "auto", "ynnpackLines": {"ops": 1, "partitions": 2},
-            "cpuKernels": "ynnpack",
+            "cpuKernels": "ynnpack", "cpuLibrary": "both 42/42",
         })
 
     def test_xnnpack_only(self):
         self.assertEqual(cpu_conditions("enable_ynnpack: auto\n" + XNNPACK), {
             "ynnpackMode": "auto", "ynnpackLines": {"ops": 0, "partitions": 0},
-            "cpuKernels": "xnnpack",
+            "cpuKernels": "xnnpack", "cpuLibrary": "xnnpack",
         })
 
     def test_no_delegate_line(self):
         log = "enable_ynnpack: auto\nINFO: XNNPACK CPU accelerator registered.\n"
         self.assertEqual(cpu_conditions(log), {
             "ynnpackMode": "auto", "ynnpackLines": {"ops": 0, "partitions": 0},
-            "cpuKernels": None,
+            "cpuKernels": None, "cpuLibrary": "xnnpack",     # YNNPACK is not in this build
         })
+        self.assertIsNone(cpu_conditions(log + "INFO: YNNPACK CPU accelerator registered.\n")["cpuLibrary"])
         self.assertIsNone(cpu_conditions("")["ynnpackMode"])
+
+    def test_path_of_the_weight_cache_leaves_the_log(self):
+        # The whole script, as the runner starts it: the log it leaves is the one that is kept with the records.
+        cache = "VERBOSE: XNNPack weight cache: written to '/var/folders/ab/cd/T/m.litertlm.xnnpack_cache'.\n"
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "cell.jsonl"
+            console = output.with_suffix(".log")
+            for records in (b"", b'{"task": "short-chat"}\n'):      # b"": the launch failed before it wrote one
+                output.write_bytes(records)
+                console.write_text("first\n" + cache * 3 + YNNPACK + cache + "last\n" + cache.rstrip("\n"), encoding="utf-8")
+                subprocess.run([sys.executable, str(Path(__file__).with_name("litertlm_cpu_mac.py")),
+                                str(output), str(console), "0"], check=True)
+                self.assertEqual(console.read_text(encoding="utf-8"), "first\n" + YNNPACK + "last\n")
+            self.assertEqual(json.loads(output.read_text())["conditions"]["cpuLibrary"], "ynnpack 42/42")
 
     def test_only_new_records_annotated(self):
         with tempfile.TemporaryDirectory() as directory:

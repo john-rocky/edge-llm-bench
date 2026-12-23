@@ -2,12 +2,27 @@
 """Add LiteRT-LM CPU delegate evidence to records from one Yardstick launch."""
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.bench.parsers import litert_backend_conditions
+from cpu_library import of_log
+
+
+# While it opens a model the engine writes the path of its weight cache about a hundred times: a folder of this Mac, and nothing
+# about the run.
+CACHE_LINE = re.compile(rb"^VERBOSE: XNNPack weight cache.*\n?", re.M)
+
+
+def drop_cache_lines(console):
+    raw = console.read_bytes()
+    kept = CACHE_LINE.sub(b"", raw)
+    if kept != raw:
+        console.write_bytes(kept)
 
 
 def cpu_conditions(text):
@@ -15,7 +30,9 @@ def cpu_conditions(text):
     # With no positive CPU delegation line, cpuKernels is null even if the
     # engine registered an accelerator or echoed its enable_ynnpack setting.
     return {"ynnpackMode": parsed["ynnpackMode"], "ynnpackLines": parsed["ynnpackLines"],
-            "cpuKernels": None if parsed["cpuKernels"] == "unknown" else parsed["cpuKernels"]}
+            "cpuKernels": None if parsed["cpuKernels"] == "unknown" else parsed["cpuKernels"],
+            # with the operations each library took, where the log has them; None = the log does not say it
+            "cpuLibrary": of_log(text)}
 
 
 def annotate_records(output, console, offset):
@@ -54,4 +71,5 @@ def annotate_records(output, console, offset):
 
 
 if __name__ == "__main__":
+    drop_cache_lines(Path(sys.argv[2]))
     annotate_records(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]))
