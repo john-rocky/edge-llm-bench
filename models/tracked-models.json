@@ -5072,7 +5072,14 @@
      "shards": 1,
      "bytes": 2043740160,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7564,7 +7571,14 @@
      "shards": 1,
      "bytes": 2343600128,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
