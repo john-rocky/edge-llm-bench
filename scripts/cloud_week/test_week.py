@@ -1539,6 +1539,25 @@ class WeekTest(unittest.TestCase):
         self.assertEqual([(w["file"], w.get("engine-build"), "beside" in w) for w in map(release.options, got)],
                          [("tiny.litertlm", "v99.0.0", False), ("older.litertlm", "v99.0.0", False)])
 
+    def test_a_new_llama_cpp_runs_alone_with_the_file_of_the_phone(self):
+        """Once both have their numbers, the new release has the row for itself. It stays with the kind of file that it ran before: else
+        the next week would show a fall that is the file's."""
+        row, gpu = LLAMA.format("", "tiny") + " turns=cpu", LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=gpu"
+        self.fake.llama("b20000", 171.25, 71.25)
+        self.fake.llama("b20000-snapdragon", 801.25, 61.25)
+        pins = self.fake.pins
+        done = {(release.same_row(row)[0], "b20000"), (release.same_row(gpu)[0], "b20000-snapdragon")}
+        with mock.patch.dict(release.run_cell.phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None},
+                                                                         "two": {"file": "", "ubatch": 60}}, clear=True):
+            for phone, build, ubatch in (("one", "b20000-snapdragon", None), ("two", "b20000", "60"), (None, "b20000", None)):
+                (cpu, other), *_ = release.with_twins([row, gpu], {"llama.cpp": "b20000"}, [], pins, self.fail, done, phone=phone)
+                opts = release.options(cpu)
+                self.assertEqual((opts.get("engine-build"), opts.get("ubatch"), opts.get("beside")), (build, ubatch, None), phone)
+                self.assertEqual(release.options(other)["engine-build"], "b20000-snapdragon")
+                self.assertEqual(release.build_of(cpu, pins, phone), ("llama.cpp", build), "the build that is fetched for it")
+                self.assertEqual(release.same_row(cpu), release.same_row(row), "the same row to the week")
+            self.assertEqual([release.build_of(row, pins, phone)[1] for phone in ("one", "two", None)], ["b13368-snapdragon", "b13368", "b13368"])
+
     def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
         """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
         short text and changes.json say it with the day of the next weekly run."""
@@ -1563,17 +1582,18 @@ class WeekTest(unittest.TestCase):
 
     def test_a_new_llama_cpp_runs_on_its_own_cpu_part(self):
         """The pinned build has a better one for this phone, as when a release drops a kind of processor. Neither the new build nor the
-        ones for Snapdragon, all in one job, may take it. The first phone runs the general build only where a row names it."""
+        ones for Snapdragon, all in one job, may take it. The first phone runs the general build only where a row
+        names a step (ubatch=), which that file alone has here, and so does the new release beside it."""
         for build, cpu in (("b13368", 7), ("b20000", 6), ("b20000-snapdragon", None)):
             self.fake.llama(build, 171.25, 71.25, pinned=build == "b13368", cpu=cpu)
         self.index(llama="b20000")
         self.settings(devices=["m1q-36", "tokay-35"])
         self.write_list([LLAMA.format("", "tiny") + " turns=cpu", LITERT.format(CPU, "tiny") + " turns=cpu",
-                         LLAMA.format("engine-build=b13368", "other") + " turns=cpu",
+                         LLAMA.format("ubatch=512", "other") + " turns=other",
                          LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=cpu"])
         self.week()
-        for device, want in (("m1q-36", {"b13368": {"b13368"}, "b20000": {"b20000"}, "b13368-snapdragon": set(), "b20000-snapdragon": set()}),
-                             ("tokay-35", {"b13368": {"", "b13368"}, "b20000": {"b20000"}})):
+        for device, want in (("m1q-36", {"b13368": {""}, "b20000": {"b20000"}, "b13368-snapdragon": set(), "b20000-snapdragon": set()}),
+                             ("tokay-35", {"b13368": {""}, "b20000": {"b20000"}})):
             seen = {}
             for path in self.folder.glob(f"cloud-week-results/raw/*-{device}-*/app-path-android/llama.cpp*.json"):
                 engine = json.loads(path.read_text())["engineVersion"]

@@ -59,6 +59,9 @@ jobs:
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
+      - name: no list of a phone holds a model file above the largest one that phone loads
+        if: ${{ !cancelled() }}
+        run: python scripts/test_phone_limits.py
       - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
         if: ${{ !cancelled() }}
         run: python scripts/model_bits_selftest.py

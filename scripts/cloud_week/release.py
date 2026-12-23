@@ -282,9 +282,9 @@ def options(line):
 
 
 def same_row(row):
-    """(a row without its builds and the number of its starts, the build that stands beside the pinned one or "")"""
+    """(a row without its builds, their step (ubatch=) and the number of its starts, the build that stands beside the pinned one or "")"""
     words = row.split()
-    return (" ".join(w for w in words if not w.startswith(("engine-build=", "beside=", "runs="))),
+    return (" ".join(w for w in words if not w.startswith(("engine-build=", "ubatch=", "beside=", "runs="))),
             next((w[len("beside="):] for w in words if w.startswith("beside=")), ""))
 
 
@@ -294,9 +294,11 @@ def model_of(rows):
     return re.sub(r"-(it|litert|lm|gguf|mlx|[0-9]bit)(?=-|$)", "", rows[0].split()[2].split("/")[1].lower())
 
 
-def build_of(line, pins):
-    """(runtime, label) of the build a row runs; None for a runtime whose builds have no public archive."""
+def build_of(line, pins, phone=None):
+    """(runtime, label) of the build a row runs on this phone (android/phone-settings.json); None for a runtime whose builds have no
+    public archive."""
     _, runtime, _, _, opts = parse_line(line)
+    opts = {**opts, **run_cell.phone_settings.row_options(runtime, opts, phone, pins["android_pins"].get("llama.cpp"))}
     if runtime not in ("litert-lm", "llama.cpp") and (runtime, opts.get("backend")) != ("executorch", "xnnpack"):
         return None
     return runtime, opts.get("engine-build") or pins["android_pins"][runtime]
@@ -413,13 +415,14 @@ def alone(lines):
     return out
 
 
-def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False):
+def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None):
     """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
     their job has no place, [(row, why)] of those that the newer release cannot stand beside, unless the same row has it elsewhere). On the
     CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts side by side count only when both began at
     the same clock, and three such pairs have to remain. measured = {(same_row, release)} of the rows that have numbers from both, from two
-    nights: the newer release runs alone there, and is not paid twice any more. In the bench's own list a second file of a row is the
-    older one, about to be replaced: it runs on the build of the newer one's row, alone."""
+    nights: the newer release runs alone there, and is not paid twice any more, with the same kind of file that it ran
+    beside the pinned one on this phone. In the bench's own list a second file of a row is the older one, about to be replaced: it runs on
+    the build of the newer one's row, alone."""
     groups, left, has, dropped, first = [], [], set(), [], {}
     for line in lines:
         _, runtime, model, task, opts = parse_line(line)
@@ -440,7 +443,7 @@ def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False):
             pinned = {**pins, "android_pins": {name: tag + kind for name, tag in pins["android_pins"].items()}}
             more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {})
             if more and (same_row(line)[0], more["beside"]) in measured:
-                group[0] = twin_of(line, {"engine-build": more["engine-build"]})
+                group[0] = twin_of(line, run_cell.phone_settings.row_options(runtime, {**opts, **more}, phone))
             elif more:
                 group.append(twin_of(line, more))
             else:
@@ -478,6 +481,7 @@ def prepare(lines, ctx, bin_dir):
     """The rows this run measures, with every build they need on this computer -> (rows, extra pins, versions beside,
     what could not be had, the rows that are left out with the reason)."""
     pins, extra, labels, lost, named = run_cell.load_pins(), {}, [], [], lines
+    phone = run_ddp.device_entry(ctx.device)["identifier"]
     if ctx.own_list:
         lines = as_pinned(lines, pins, ctx.log)
     named = {(line.split()[1], options(line)["engine-build"]) for line, now in zip(named, lines) if line != now}
@@ -523,13 +527,13 @@ def prepare(lines, ctx, bin_dir):
                                     f"counts it like LiteRT-LM {tag}, and its archive is not checked."])
         add("litert-lm", label, entry)
         labels.append(label)
-    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list)
+    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone)
     ctx.less += not_beside(left, versions, ctx.own_list)
     beside = {(row.split()[1], options(row)["beside"]) for row in rows if "beside" in options(row)}
     versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}
     for runtime, tag in versions.items():
         ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until both have numbers from two runs, then alone")
-    for runtime, label in sorted({b for b in (build_of(row, pins) for row in rows) if b}):
+    for runtime, label in sorted({b for b in (build_of(row, pins, phone) for row in rows) if b}):
         if "dir" in pins.get(runtime, {}).get(label, {}):      # priced without its own files (unread_build)
             continue
         try:

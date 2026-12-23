@@ -44,7 +44,10 @@ case "${0##*/}" in llama-*)     # it takes the best CPU part beside the tool and
   done
   [ -z "$PART" ] || echo "load_backend: loaded CPU backend from $PART" ;;
 esac
-cat "$FAKE_OUTPUT/%(build)s.$KIND"
+case "$*" in    # llama.cpp's file for the GPU, kept on the CPU, says that too
+  *"--device none"*) sed 's/"devices": "GPUOpenCL"/"devices": "none"/; s/"n_gpu_layers": 99/"n_gpu_layers": 0/' "$FAKE_OUTPUT/%(build)s.$KIND" ;;
+  *) cat "$FAKE_OUTPUT/%(build)s.$KIND" ;;
+esac
 sleep 1.1
 '''
 EXECUTORCH = """PyTorchObserver {"prefill_token_per_sec":%(prompt)s,"decode_token_per_sec":%(reply)s,"prompt_tokens":1024,\

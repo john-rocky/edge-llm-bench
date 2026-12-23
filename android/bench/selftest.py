@@ -1789,7 +1789,8 @@ def main():
     registry = json.load(open(ids_x))
     cells_x = os.path.join(tmp, "x.cells")
     with open(cells_x, "w") as fh:
-        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
+        # ubatch=512, llama.cpp's own value: the plain file on every phone, whatever android/phone-settings.json says of it
+        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 ubatch=512 file={gguf_model}\n"
                  f"android litert-lm fake/model short-chat runs=1 backend=gpu file={litert_model} "
                  "exclude-on=pixel8a:selftest-does-not-fit\n"
                  f"android litert-lm fake/model short-chat runs=1 backend=cpu file={litert_model} "
