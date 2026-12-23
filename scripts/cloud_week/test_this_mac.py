@@ -1020,6 +1020,19 @@ class CommandTest(WeekTest):
         self.assertEqual(code, 1)
         self.assertIn("run 0001 was cut off here; the next call takes it up", line)
 
+    def test_a_start_under_nohup_goes_on_when_its_connection_closes(self):
+        """nohup starts a program with SIGHUP ignored."""
+        real = this_mac.run
+
+        def run(ctx, planned):
+            signal.raise_signal(signal.SIGHUP)
+            return real(ctx, planned)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        with patch.object(this_mac, "run", run):
+            code, line = self.command()
+        self.assertEqual(code, 0, line)
+        self.assertIn("run 0001: complete", line)
+
     def test_a_week_of_two_nights(self):
         hook = self.top / "hook.sh"
         hook.write_text(f'echo "$1" >> "{self.top}/hooked"\n')

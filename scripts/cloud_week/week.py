@@ -1106,8 +1106,9 @@ def main(argv=None):
         """Python drops what a handler raises while a finalizer runs, for example one that closes a connection."""
         if ends:
             raise Cut()
-    for name in ("SIGTERM", "SIGHUP"):
-        signal.signal(getattr(signal, name), cut)
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(number) != signal.SIG_IGN:      # nohup
+            signal.signal(number, cut)
     done, seen = None, set()
     while True:
         lease = None

@@ -39,8 +39,8 @@ Documents or Downloads: macOS keeps programs that start by themselves out of the
 
 **Over ssh.** The schedule needs somebody logged in at the Mac's own screen. Where nobody is, `--install-schedule` ends
 with "macOS did not take the launch agent" and puts nothing in. Start each week by hand there, inside `screen`, which
-comes with macOS: `screen -S week ./bench cloud-week`. A run ends when its connection closes, also with `nohup`. Inside
-`screen` it goes on: press Control-A, then D, before you leave, and come back with `screen -r week`.
+comes with macOS: `screen -S week ./bench cloud-week`. Without `screen` (or `nohup`) a run ends when its connection
+closes. Press Control-A, then D, before you leave, and come back with `screen -r week`.
 
 `--remove-schedule` takes out the nightly start and nothing else. It prints what is left, each with its command: the
 wake-up (`sudo pmset repeat cancel`, which also cancels one of your own), up to 200 GB of model files, the benchmark
