@@ -227,7 +227,7 @@ def file_bytes(mid, name, sizes):
 def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
     """A row of a list the weekly job runs on a phone, whose model file is larger than that phone's limit: the phone can go down
     with it. Such a row stays off that phone by exclude-on=. A file no list of the schedule names has no phone to check."""
-    if not os.path.exists(schedule_path):
+    if not (os.path.exists(schedule_path) and os.path.exists(MODELS_PATH)):     # a copy of this script beside a few lists only
         return []
     with open(schedule_path, encoding="utf-8") as fh:
         schedule = json.load(fh)
