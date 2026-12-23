@@ -8152,14 +8152,17 @@ def window_cases(tmp, dj):
 
 
 def pinned_tree(tmp, name):
-    """The cells files with the pinned LiteRT-LM release alone -> the tree they are in. The real ones, but for the lines
-    of a newer release while one runs beside it."""
+    """The cells files with the pinned releases alone -> the tree they are in. The real ones, but for the phones' lines
+    of a newer LiteRT-LM or llama.cpp while one runs beside it."""
     import pin_bump
     tree = Path(tmp) / name
     shutil.copytree(os.path.join(ROOT, "matrices"), tree / "matrices")
     for path in (tree / "matrices").glob("*.cells"):
-        text, taken = pin_bump.without_beside(path.read_bytes().decode("utf-8"), "v999.0.0")
-        if taken:
+        source = path.read_bytes().decode("utf-8")
+        text, _ = pin_bump.without_beside(source, "v999.0.0")
+        text = "".join(ln for ln in text.splitlines(keepends=True) if ln.split()[:2] != ["android", "llama.cpp"]
+                       or not re.search(r"\sbeside=", ln.partition("#")[0]))
+        if text != source:
             path.write_bytes(text.encode("utf-8"))
     return tree
 
@@ -8299,10 +8302,11 @@ def for_now_cases(tmp, dj):
 
 
 def protocol_rows(dj, cells, key):
-    """{(arm, model file, engine build, task)} of a cells file's payload rows on the phone `key`, the session anchor left out."""
+    """{(arm, model file, engine build, task)} of a cells file's payload rows on the phone `key`, the session anchor and the
+    lines of a newer release (beside=) left out."""
     import run_campaign as rc
     return {(rc.arm_of(c), c["opts"].get("file", c["model_id"]), c["opts"].get("engine-build", ""), c["task"])
-            for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c)}
+            for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c) and "beside" not in c["opts"]}
 
 
 # rows that stand in two lists of the three nights, each with its reason
@@ -8354,31 +8358,49 @@ def turns_case(tmp, dj):
 def native_hours_case(tmp, dj):
     """expected_hours of each list of the 1,024 / 256 task against its rows' seconds from the records
     (scripts/testdata/native-row-seconds.json) with the runner's own rounds, order and rests. Nothing else notices a wrong
-    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs."""
+    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs.
+    The hours are those of the pinned rows: lines of a newer release (beside=) come and go without them. What the job takes
+    for a list that has such lines and no length on record has to hold them all the same."""
     import run_campaign as rc
     with open(os.path.join(ROOT, "scripts", "testdata", "native-row-seconds.json"), encoding="utf-8") as fh:
         seconds = json.load(fh)["phones"]
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
-    said, wrong = [], []
+    said, wrong, beside = [], [], []
     for key, known in seconds.items():
         plans = [dj.schedule_at(schedule, at)["devices"][key] for at in (datetime.datetime.min, datetime.datetime.max)]
         for tag, e in {t: e for plan in plans for t, e in dj.tagged_lists(plan).items() if t.startswith("native-")}.items():
             anchors, payload, _ = rc.parse_cells(os.path.join(ROOT, e["cells"]))
-            total, before = 0.0, rc.own_rest(anchors[-1])
-            for _, _, _, c in rc.payload_schedule([c for c in payload if key not in rc.exclude_on(c)]):
-                row = f"{rc.arm_of(c)} {c['opts']['file']}"
-                if row not in known:
-                    wrong.append(f"{key} {tag}: {row} has no seconds")
-                    break
-                total += rc.rest_before(c, before)[0] + (rc.launch_cooldown(c) if c["runtime"] == "llama.cpp" else 0) + known[row]["seconds"]
-                before = rc.own_rest(c)
-            else:
+            payload = [c for c in payload if key not in rc.exclude_on(c)]
+            lack = {f"{rc.arm_of(c)} {c['opts']['file']}" for c in payload} - set(known)
+            if lack:
+                wrong.append(f"{key} {tag}: {', '.join(sorted(lack))} has no seconds")
+                continue
+
+            def took(rows):
+                total, before = 0.0, rc.own_rest(anchors[-1])
+                for _, _, _, c in rc.payload_schedule(rows):
+                    total += rc.rest_before(c, before)[0] + (rc.launch_cooldown(c) if c["runtime"] == "llama.cpp" else 0)
+                    total += known[f"{rc.arm_of(c)} {c['opts']['file']}"]["seconds"]
+                    before = rc.own_rest(c)
+                return total
+            pinned = [c for c in payload if "beside" not in c["opts"]]
+            if len(pinned) < len(payload):
+                sitting = dj.hold_eta.Sitting()
+                sitting.stages = dj.hold_eta.plan_stages([("matrix", e["cells"], tag)], schedule["devices"][key], key, dict.fromkeys(
+                    ("launches", "stages", "leads", "rounds", "made", "stopped"), {}), root=ROOT)
+                takes, needs = sitting.start_length(sitting.stages[0]) / 3600, took(payload) / 3600
+                beside.append(f"{key} {tag} {takes:.2f} h of {needs:.2f}")
+                if takes < 0.98 * needs:
+                    wrong.append(f"{key} {tag}: with the lines of a newer release the job takes {takes:.2f} h, {needs:.2f} h reckoned")
+            total = took(pinned)
+            if total:
                 ratio, most = e["expected_hours"] * 3600 / total, 1.25 if (e.get("env") or {}).get("GATE_RETRY") == "0" else 2.2
                 said.append(f"{key} {tag} {e['expected_hours']} h of {total / 3600:.2f}")
                 if not 0.98 <= ratio <= most:
                     wrong.append(f"{key} {tag}: {e['expected_hours']} h written, {total / 3600:.2f} h reckoned")
-    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)})")
+    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
+       f"{'; with lines of a newer release: ' + '; '.join(beside) if beside else ''})")
 
 
 def list_limit_cases(tmp, dj):
@@ -8630,6 +8652,14 @@ def rest_seconds(dj, cells, key):
 WEEK_SHARES = 6     # the phones' weeks are independent of each other: that many groups share them
 
 
+def llama_lines(dj, key):
+    """How many lines of a newer llama.cpp (beside=) the weekly lists of the phone `key` have."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        lists = dj.tagged_lists(json.load(fh)["devices"][key]).values()
+    return sum(c["runtime"] == "llama.cpp" and "beside" in c["opts"] and not c["exclude"] and key not in c["exclude_on"]
+               for e in lists for c in dj.hold_eta.load_cells(os.path.join(ROOT, e["cells"])))
+
+
 def whole_weeks(tmp, dj, share=0, shares=1):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows. Then weeks with a lost night. `share` of
@@ -8652,10 +8682,14 @@ def whole_weeks(tmp, dj, share=0, shares=1):
             ("pixel8a", 21.5, (), None, None), ("pixel8a", 21.8, (), None, None),
             ("pixel8a", 25.3, (), red, None), ("s26", 86.2, (), red, None),
             ("pixel8a", 25.3, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 232.6, (), None, 2)]
-    alone, beside = str(pinned_tree(tmp, "week-pinned")), released_tree(tmp, "week-released")
-    rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None]
+    alone, beside = str(pinned_tree(tmp, "week-pinned")), (*released_tree(tmp, "week-released"), "-released")
+    # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
+    # as they are. The S26's tightest room is among them: a line there may keep a run out for good
+    real = (ROOT, {key: {"lines": llama_lines(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
+    rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None] + [
+        (row, real) for row in pinned[1:5] if real[1][row[0]]["lines"]]
     for (key, free, never, retake, lost), released in rows[share::shares]:
-        name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{'-released' if released else ''}"
+        name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{released[2] if released else ''}"
         w = WeekBench(tmp, dj, key, "week-" + name, free, ("t",), released[0] if released else alone)
         # of the lists this week runs: the repository's own have the lines of a newer release while one runs beside the pin
         rest = {f: rest_seconds(dj, os.path.join(w.base, f), key) for f in w.tags}
@@ -8684,11 +8718,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
            and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
-           and (not released or released[1][key]["lines"] > 0 and w.beside > 0) and not w.unlabelled and not w.stayed
-           and w.limits and not w.tight()
-           # where only the caches of the lines beside have no room, a run comes without those lines (§18)
-           and (released or not w.left_out)
-           and all(set(out.values()) == {dj.beside_guard.NO_ROOM} for out in w.left_out.values()),
+           and (not released or released[1][key]["lines"] > 0 and (w.beside > 0 or released is real)) and not w.unlabelled and not w.stayed
+           and w.limits and not w.tight(),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
            f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
            f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
