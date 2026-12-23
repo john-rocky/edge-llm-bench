@@ -4573,6 +4573,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     part, part_why = sitting_part(schedule, key, dev, args)
     # the weekly plan's runs that earlier sittings this week left (a sitting stopped at release_by, §11)
     left = sitting_left(schedule, key, dev, args)
+    cuts = "" if args.dry_run or args.cells else cuts_untold(key, dev, week_start(datetime.datetime.now()))
     # the rows the week's runs left open (week_rerun), grouped by catalog after the anchor phase
     rerun_files = week_reruns(schedule, key, dev, left, date)
     # the runs made or given up, not tried again: this firing's (own_firing's set, one for all its sittings) or, for a
@@ -5019,6 +5020,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if out[NO_SPACE] and not one_part:
             worst = max(worst, EXIT_DEVICE)     # an own firing goes on with its other parts: its reason says it
         reason = "ok" if worst == EXIT_OK else VERDICT_NAME[worst].lower()
+        reason += cuts
         # a flag no reader knows costs its own runs, not the sitting: the ledger names it for the person who adds it
         reason += "".join(f"; {text}" for text in unknown)
         for word, said in ((NO_BUILD, "skipped, side build not on the phone"),
@@ -5590,6 +5592,32 @@ def week_start(now):
     return monday.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+def cut_sitting(rel_path, key, dev):
+    """Whether a campaign dir is of a sitting of this job that ended before its SESSION.json (a crash, a restart, a kill), and
+    not a run by hand, which writes none either: a sitting's anchor folder lies beside its own, and a lab unit's sitting
+    has the name the job gives it."""
+    folder, name = os.path.join(ROOT, rel_path), os.path.basename(rel_path)
+    if not os.path.isdir(folder) or read_session_json(rel_path):
+        return False
+    if dev.get("platform") == "ddp":
+        return bool(re.match(rf"\d{{4}}-\d\d-\d\d{re.escape(DASHBOARD_CAMPAIGN)}{re.escape(key)}-{re.escape(str(dev.get('ddp_id')))}-", name))
+    words = name.split("-")
+    return any(os.path.isdir(os.path.join(os.path.dirname(folder), "-".join(words[:n] + ["anchor", words[-1]])))
+               for n in range(6, len(words)))
+
+
+def cuts_untold(key, dev, monday):
+    """The words for a sitting's ledger line about the sittings of this device that were cut since `monday`: each date once,
+    in the first line written after it."""
+    told = [ln for ln in read_lines(os.path.join(LOG_DIR, "ledger.tsv")) if f"\t{key}\t" in ln]
+    days = sorted({name[:10] for name in (os.path.basename(d) for d in glob.glob(
+        os.path.join(ROOT, "results", "raw", f"*{DASHBOARD_CAMPAIGN}{key}-*")))
+        if name[:10] >= f"{monday:%F}" and not re.search(ANCHOR_CAMPAIGN_RE, name)
+        and cut_sitting(f"results/raw/{name}", key, dev)})
+    said = [f"the sitting of {day} was cut: its lists run again" for day in days]
+    return "".join(f"; {s}" for s in said if not any(s in ln for ln in told))
+
+
 def device_sessions(schedule, rows, admitted, skip=()):
     """key -> [(ended, campaign)] of the device's admitted dashboard sessions,
     newest first. A session is a `-dashboard-v1-` campaign that is not the
@@ -5597,7 +5625,8 @@ def device_sessions(schedule, rows, admitted, skip=()):
     SESSION.json does not say admitted:false (absent = admitted, as in
     render_dashboard); its time is its last record's. Hand-run first passes
     count the same way as the job's own sittings; the autopilot's retake
-    sittings (`skip`: their SESSION.json names the retakes) do not."""
+    sittings (`skip`: their SESSION.json names the retakes) do not, and neither
+    does a sitting that ended before its SESSION.json (cut_sitting)."""
     out = {}
     for key, dev in schedule.get("devices", {}).items():
         plat = CSV_PLATFORM[PLATFORM_TOKEN[dev["platform"]]]
@@ -5611,7 +5640,7 @@ def device_sessions(schedule, rows, admitted, skip=()):
             t = parse_ts(r["timestamp"])
             if t and (camp not in ended or t > ended[camp]):
                 ended[camp] = t
-        out[key] = sorted(((t, c) for c, t in ended.items()), reverse=True)
+        out[key] = sorted(((t, c) for c, t in ended.items() if not cut_sitting(c, key, dev)), reverse=True)
     return out
 
 

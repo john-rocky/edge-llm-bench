@@ -8482,6 +8482,59 @@ def short_list_cases(tmp, dj):
        f"deferred one are not ({[ln.split()[2] for ln in lacks]}; {counted})")
 
 
+def cut_cases(tmp, dj):
+    """A sitting that ended before its SESSION.json (a crash, a restart) counts for nothing; a run by hand, which has none
+    either, counts for the whole plan as before."""
+    print("--- a sitting that was cut counts for nothing")
+    base = os.path.join(tmp, "cut-cases")
+    raw = os.path.join(base, "results", "raw")
+    now = datetime.datetime(2099, 1, 7, 2).astimezone()
+    phone = {"platform": "android", "identifier": "P", "split": [], "extra_cells": [{"cells": "a.cells"}, {"cells": "b.cells"}]}
+    unit = {"platform": "ddp", "identifier": "U", "ddp_id": "u-1", "interval_days": 7}
+    schedule = {"cells": "whole.cells", "devices": {"p": phone, "p-lab": unit}}
+
+    def folder(name, session=None, **files):
+        os.makedirs(os.path.join(raw, name))
+        for f, text in {**files, **({"SESSION.json": session} if session is not None else {})}.items():
+            os.makedirs(os.path.dirname(os.path.join(raw, name, f)), exist_ok=True)
+            Path(raw, name, f).write_text(text if isinstance(text, str) else json.dumps(text))
+        ident = "U" if "p-lab" in name else "P"
+        return {"campaign": f"results/raw/{name}", "platform": "android", "device": ident, "timestamp": f"{name[:10]}T03:00:00Z"}
+
+    def week(*rows):
+        """What is left of the phone's week, and whether the lab unit is due."""
+        sessions = dj.device_sessions(schedule, rows, {})
+        left = dj.plan_left(schedule, phone, sessions["p"], dj.load_session_cells(), dj.week_start(now))
+        return left["extras"], dj.ddp_due("p-lab", unit, now, sessions["p-lab"], True, dj.ddp_tried("p-lab", dj.ddp_window(unit, now)[1]))
+    with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "LOG_DIR", base):
+        os.makedirs(raw)
+        folder("2099-01-06-dashboard-v1-p-anchor-android", {"phase": "anchor"})
+        made = folder("2099-01-06-dashboard-v1-p-a-android", {"phase": "payload", "cells": "a.cells"})
+        cut = folder("2099-01-06-dashboard-v1-p-b-android")
+        after_cut = week(made, cut)[0]
+        Path(raw, "2099-01-06-dashboard-v1-p-b-android", "SESSION.json").write_text('{"phase": "payl')
+        half_written = week(made, cut)[0]
+        words = dj.cuts_untold("p", phone, dj.week_start(now))
+        Path(base, "ledger.tsv").write_text(f"x\tx\tp\tc\tOK\tok{words}\t0\t1\t1\n")
+        told = dj.cuts_untold("p", phone, dj.week_start(now))
+        by_hand = week(made, folder("2099-01-05-dashboard-v1-p-first-pass-android"))[0]
+        ok(after_cut == half_written == ["b.cells"] and by_hand == [],
+           f"cut sitting: its list is still due, also with a SESSION.json that breaks off; a run by hand covers the plan "
+           f"({after_cut}; {half_written}; {by_hand})")
+        ok(words == "; the sitting of 2099-01-06 was cut: its lists run again" and told == "",
+           f"cut sitting: the next ledger line of the phone says it, once ({words!r}, then {told!r})")
+        lab = folder("2099-01-06-dashboard-v1-p-lab-u-1-android")
+        unpaid = week(lab)[1]
+        Path(raw, "2099-01-06-dashboard-v1-p-lab-u-1-android", "ddp").mkdir()
+        for f in ("operation-create-1.json", "session-1.json"):
+            request = Path(raw, "2099-01-06-dashboard-v1-p-lab-u-1-android", "ddp", f)
+            request.write_text(json.dumps({"name": "x/s-1", "sessionReport": {}}))
+            os.utime(request, (datetime.datetime(2099, 1, 6, 5).timestamp(),) * 2)     # the made-up day: the job reads when it was asked for
+        paid = week(lab)[1]
+        ok(unpaid[0] is True and paid[0] is False and "a person looks before" in paid[1],
+           f"cut sitting: a lab unit's is not done with it; one that ran cloud sessions waits for a person ({unpaid}; {paid})")
+
+
 def night_cases(tmp, dj):
     """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window
     (the job's checks and the runner's guard), the rotation keeping what tonight needs, the night list, the send limit
@@ -8793,7 +8846,7 @@ GROUPS = {
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),
     "long": (long_list_cases,),
-    "short": (short_list_cases,),
+    "short": (short_list_cases, cut_cases),
 }
 
 if __name__ == "__main__":

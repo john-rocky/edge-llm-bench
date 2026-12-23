@@ -1824,6 +1824,14 @@ session of the whole list, the list is over whatever came of it. `week_rerun` in
 `scripts/dashboard_job.py` is the one place that says which rows are due. The Mac's
 lists and the lab units' keep their own rules.
 
+**A sitting that was cut.** A sitting that ended before its `SESSION.json` (a crash,
+a restart, a kill) counts for nothing: its lists are still due, and the phone's next
+ledger line says `the sitting of <date> was cut: its lists run again`. The job tells
+it from a run by hand, which writes no `SESSION.json` either and covers the week's
+whole plan, by the anchor folder beside it, and at a lab unit by the campaign's name.
+A lab unit's sitting that was cut after it had started cloud sessions waits for a
+person, as one that was not admitted does.
+
 **A sitting that owes its post.** Before the ledger says that a phone's sitting is
 done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
 come. The note goes when a commit holds the sitting's dirs, or a post gave them to a
