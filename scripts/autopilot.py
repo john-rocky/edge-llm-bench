@@ -10,15 +10,15 @@ and no adb (a Linux or macOS workstation): what the bench host's nightly job doe
 job's own functions, then what follows a sitting there, in this order:
 
   1 sitting   scripts/dashboard_job.py ddp_slot: the doctor's DDP checks, the plan of `bench matrix
-              --ddp --dry-run` within ops/autopilot/switch.json ddp_max_sessions (nothing is billed past
+              --ddp --dry-run` within the switch ddp_max_sessions (scripts/switches.py: 0 until this checkout's own
+              ops/autopilot/switch.local.json sets it, and nothing starts then; nothing is billed past
               it), `bench matrix <cells> --ddp <id>` billed to --project with its inputs in --bucket,
               SESSION.json, the job's ledger line and log (logs/dashboard-job/<date>-<key>.log)
   2 post      scripts/dashboard_post.py over the sitting's dir: the account name scrubbed,
               scripts/session_check.py, one local commit of the dir and results/summary rebuilt from the
               git index when it passes (REVIEW.md in the dir when it does not); the private page only
               where the switch's page_repo holds a build.py, else one line; the red segment's retakes and
-              bisect requests; push and publish only as the switch says (committed: push_bench
-              and push_page on, publish off)
+              bisect requests; push and publish only as this checkout's switch.local.json says (committed: all off)
   3 table     scripts/render_dashboard.py -> DASHBOARD.md and .dashboard/ (local, gitignored)
   4 red       scripts/regression_watch.py --json --markdown: the dashboard page's red points over the summary
   5 requests  logs/dashboard-job/retakes.json and bisect-requests.json: the pending ones, and each bisect
@@ -404,8 +404,9 @@ def post_lines(args, camp, post):
     L = [f"check     {verdicts or '(not reached)'}" + (f" (rules: {', '.join(rules)})" if rules else "")]
     nxt = [f"{r}: {dp.ACTION.get(r, 'a person reviews it')}" for r in rules]
     if row.get("bench_commit"):
+        away = dp.load_switch(os.path.join(ROOT, dp.SWITCH_REL))["not_sent"]
         L += [f"commit    {row['bench_commit'][:12]} on {dp.branch_of(ROOT) or '?'} (local), push: "
-              f"{row.get('push_bench') or '?'}",
+              f"{row.get('push_bench') or '?'}" + (f"; {away}" if away else ""),
               f"summary   results/summary/device-runs.csv {row.get('summary_lines')} lines (the commit)",
               f"page      {row.get('page') or '?'}"]
         nxt.append(f"the commit is local: git show --stat {row['bench_commit'][:12]}")
@@ -546,7 +547,8 @@ def run(args, key, unit, notes, on, cap):
     say(f"steps: {STEPS}")
     for n in notes:
         say(n)
-    say(f"switch: ddp_max_sessions {cap} caps the plan (ops/autopilot/switch.json); its ddp_weekly ({str(on).lower()}) "
+    say(f"switch: ddp_max_sessions {cap} caps the plan (ops/autopilot/switch.json, this checkout's switch.local.json "
+        f"on top); its ddp_weekly ({str(on).lower()}) "
         "is the bench host's nightly slot, not read by a run by hand")
     try:
         note = gtimeout_note(dry)

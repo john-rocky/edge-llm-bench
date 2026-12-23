@@ -1,1 +1,1 @@
-{"push_bench": true, "push_page": true, "publish": true, "page_repo": "~/code/litert-bench-dashboard", "ddp_weekly": true, "ddp_max_sessions": 16}
+{"push_bench": false, "push_page": false, "publish": false, "ddp_weekly": false, "ddp_max_sessions": 0}

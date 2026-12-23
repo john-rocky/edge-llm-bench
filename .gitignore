@@ -110,6 +110,8 @@ ios/AsrBench/Frameworks/
 
 # this machine's paths to tools kept outside the repo (scripts/dashboard_job.py LOCAL_PATHS); never commit
 /ops/local-paths.json
+# what this one checkout may push, publish or spend (scripts/switches.py, docs/dashboard-autopilot-v1.md section 3); never commit
+/ops/autopilot/switch.local.json
 
 # Local cross-runtime comparisons
 /results/pairs/

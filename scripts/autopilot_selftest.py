@@ -255,9 +255,21 @@ def main():
         stand_in.__version__ = "stand-in (not installed here)"
     before = listing(os.path.join(ROOT, "logs"), os.path.join(ROOT, "results", "raw"))
     os.environ["PATH"] = traps + os.pathsep + path0
+    real_switch, dj.SWITCH = dj.SWITCH, os.path.join(tmp, "sessions", "switch.json")    # its owner allows sessions
+    write(dj.SWITCH, json.dumps({"ddp_max_sessions": 2}))
     with started_commands() as seen:
         code, lines = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project",
                                     "--bucket", "gs://selftest-bucket")
+    # as committed, with no switch.local.json: the plan is printed, and that the run would start nothing
+    dj.SWITCH = os.path.join(tmp, "committed", "switch.json")
+    with open(real_switch) as fh:
+        write(dj.SWITCH, fh.read())
+    code0, lines0 = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project")
+    ok(code0 == 2 and has(lines0, "ddp plan: 1 jobs in 1 Device Run sessions on akita-35")
+       and has(lines0, "sitting   CONFIG (the plan needs 1 Device Run sessions, ops/autopilot/switch.json ddp_max_sessions is 0: "
+                       "nothing started (this checkout has no switch.local.json; ") and not os.path.exists(calls),
+       f"the committed switch: the plan, then exit 2 and why nothing would start ({code0})")
+    dj.SWITCH = real_switch
     os.environ["PATH"] = path0
     if stand_in is not None:
         del sys.modules["huggingface_hub"]

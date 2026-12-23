@@ -10,6 +10,7 @@
                   [--engine-build <label>]   # a litert-lm pins entry instead of android_pins' tag
   ./bench autopilot --ddp <DDP device id> [--project <p>] [--bucket gs://<b>] [--cells FILE] [--runs N]
                   [--dry-run] [--no-commit]   # one lab-unit sitting by hand, end to end (scripts/autopilot.py)
+  ./bench autopilot --switches              # what this checkout may push, publish or spend, and which file says so
   ./bench regress <cells-file> --engine <arm> [--version vX] --baseline <selector>
                   [--platform ...] [--campaign NAME]
   ./bench profile <cells-file> [--campaign NAME] [--max-num-tokens A,B,C] [--allow-large-context]
@@ -270,6 +271,9 @@ def main():
     sub.add_parser("version-trigger", help="prepare and apply approved version requests")
     if forwarded[:1] == ["version-trigger"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "version_trigger.py"), *forwarded[1:]])
+    if forwarded[:1] == ["autopilot"] and "--switches" in forwarded:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "switches.py"),
+                                *(a for a in forwarded[1:] if a != "--switches")])
 
     d = sub.add_parser("doctor", help="preflight: what is missing, with the fix command")
     d.add_argument("--platform", action="append", choices=list(RUNNERS) + ["ddp"])
@@ -312,6 +316,8 @@ def main():
     au.add_argument("--suffix", help="campaign-name suffix for a second sitting the same day")
     au.add_argument("--dry-run", action="store_true", help="print every step's plan; no network, nothing billed")
     au.add_argument("--no-commit", action="store_true", help="the sitting and the check; nothing committed")
+    au.add_argument("--switches", action="store_true",      # taken above, before --ddp is asked for
+                    help="print what this checkout may push, publish or spend, and which file says so; run nothing")
 
     args = ap.parse_args()
     if args.cmd == "matrix":

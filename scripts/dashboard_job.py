@@ -91,7 +91,8 @@ After the ledger line, outside the hold, a sitting that exits 0 is handed to
 scripts/dashboard_post.py (docs/dashboard-autopilot-v1.md): it commits the sitting's
 campaign dirs locally when every one passes scripts/session_check.py, rebuilds
 results/summary from the git index into the same commit and the private page from
-that commit, and pushes or publishes only what ops/autopilot/switch.json turns on;
+that commit, and pushes or publishes only what this checkout's switches turn on
+(ops/autopilot/switch.json, all off, and its own switch.local.json: scripts/switches.py);
 its exit code never changes the sitting's. A dry run prints that command only, and so does
 --no-post (a sitting by hand whose commit and push wait for a person's review: the person runs
 the printed command after it).
@@ -109,7 +110,7 @@ sitting's SESSION.json names its retakes). --cells (a run by hand) and --no-reta
 A Developer Device Platform lab unit (schedule.json platform "ddp", docs/dashboard-autopilot-v1.md
 §9) has no device on this host, so `auto` never takes it as the firing's one device: after the
 attached device's sitting (or at a firing with none) each lab unit whose weekly sitting is due runs
-one (`ddp: …` lines in the auto log): ops/autopilot/switch.json ddp_weekly on, the checks `bench
+one (`ddp: …` lines in the auto log): the switch ddp_weekly on in this checkout, the checks `bench
 doctor --platform ddp` requires (scripts/doctor.py check_ddp alone: no phone of this host is listed or
 touched), the plan of `bench matrix --ddp --dry-run` within the switch's ddp_max_sessions (nothing is
 billed past it), then `bench matrix <cells> --ddp <id>`. No hold, no reboot, no anchor
@@ -168,6 +169,7 @@ import phone_line  # noqa: E402
 from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
+import switches  # noqa: E402
 
 PY = sys.executable
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -3733,6 +3735,10 @@ def ledger(row):
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
     new = not os.path.exists(path)
+    # a sitting that goes to the post and stays on this machine says so here too
+    stays = switches.not_sent(SWITCH) if row.get("exit") == EXIT_OK and row.get("campaign") and not NO_POST else ""
+    if stays:
+        row = dict(row, reason=f"{row.get('reason')}; {stays}")
     with open(path, "a") as fh:
         if new:
             fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
@@ -4429,22 +4435,14 @@ DDP_INTERVAL_DAYS = 6
 
 
 def load_switch(path=None):
-    """(ddp_weekly, ddp_max_sessions) of the switch (default SWITCH): only true turns the slot on; the
-    cap is a whole number >= 0 (absent or anything else: 0, no session); no file = off. ConfigError
-    when it does not parse."""
-    path = path or SWITCH
+    """(ddp_weekly, ddp_max_sessions) of the switch (default SWITCH) with the checkout's own switch.local.json on
+    top (scripts/switches.py): only true turns the slot on; the cap is a whole number >= 0 (absent or anything
+    else: 0, no session); no file = off. ConfigError when the committed file does not parse."""
     try:
-        with open(path) as fh:
-            raw = json.load(fh)
-    except FileNotFoundError:
-        raw = {}
-    except (OSError, ValueError) as e:
-        raise ConfigError(f"switch unreadable: {path}: {e}")
-    if not isinstance(raw, dict):
-        raise ConfigError(f"switch is not a JSON object: {path}")
-    cap = raw.get("ddp_max_sessions")
-    cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and cap >= 0 else 0
-    return raw.get("ddp_weekly") is True, cap
+        sw = switches.read(path or SWITCH).values
+    except ValueError as e:
+        raise ConfigError(str(e))
+    return sw["ddp_weekly"], sw["ddp_max_sessions"]
 
 
 def one_line(text, n=400):
@@ -4592,8 +4590,7 @@ def ddp_due(key, dev, now, sessions, switch_on, tried):
     if dev.get("auto") is False:
         return False, "auto: false, by hand only"
     if not switch_on:
-        return False, ("off: ops/autopilot/switch.json ddp_weekly is not true (another host runs the DDP set"
-                       f"); by hand: dashboard_job.py {key}")
+        return False, f"off: ops/autopilot/switch.json ddp_weekly is not true ({switches.why_off(SWITCH, 'ddp_weekly')})"
     if last and last[0] >= start:
         return False, f"done: admitted {last[0]:%F %H:%M} {last[1]}, within {days:g} days"
     if tried:
@@ -4627,7 +4624,10 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     on, cap = load_switch()
     if not on:
         raise ConfigError("ops/autopilot/switch.json ddp_weekly is not true: the lab-unit slot is off "
-                          "(docs/dashboard-autopilot-v1.md §9)")
+                          f"({switches.why_off(SWITCH, 'ddp_weekly')}; docs/dashboard-autopilot-v1.md §3)")
+    if cap < 1 and not dry:     # before the doctor, whose sign-in check already talks to the cloud service
+        raise ConfigError("ddp_max_sessions is 0: no Device Run session starts from this checkout "
+                          f"({switches.why_off(SWITCH, 'ddp_max_sessions')}; docs/dashboard-autopilot-v1.md §3)")
     if os.path.exists(os.path.join(ROOT, rel, "SESSION.json")) or glob.glob(
             os.path.join(ROOT, rel, "app-path-android", "*.json")):
         raise ConfigError(f"{rel} holds a sitting already: a second one today takes --suffix")
@@ -4653,7 +4653,9 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
         raise ConfigError(f"no row of {cells} runs on DDP")
     if plan["sessions"] > cap:
         raise ConfigError(f"the plan needs {plan['sessions']} Device Run sessions, ops/autopilot/switch.json "
-                          f"ddp_max_sessions is {cap}: nothing started")
+                          f"ddp_max_sessions is {cap}: nothing started"
+                          + ("" if cap else f" ({switches.why_off(SWITCH, 'ddp_max_sessions')}; "
+                                            "docs/dashboard-autopilot-v1.md §3)"))
     if dry:
         log("plan:")
     rc = run_matrix(cells, "ddp", camp, env, float(dev.get("timeout_hours", 6)) * 3600, dry, ddp=ddp_id)

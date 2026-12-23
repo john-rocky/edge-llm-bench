@@ -601,6 +601,19 @@ def main_test(tmp):
     rc, out, calls = w.run("--again")
     ok(rc == 0 and calls == [] and w.is_out(new), "then published without a build")
 
+    print("--- the switch as committed, and the checkout's own file on top of it (scripts/switches.py)")
+    w = World(tmp, "own-switch")
+    new = w.sitting("o1")
+    before, committed = remote_main(w.page_remote), os.path.join(w.bench, "ops", "autopilot", "switch.json")
+    write(committed, read(os.path.join(ROOT, "ops", "autopilot", "switch.json")))
+    rc, out, calls = w.run()
+    ok(rc == 1 and calls == [] and remote_main(w.page_remote) == before and w.published() == []
+       and "the switch names no page repo (this checkout has no switch.local.json)" in w.rows()[-1]["note"],
+       f"as committed: nothing is built or leaves, and the ledger says why (exit {rc}, {w.rows()[-1]['note']})")
+    write(committed.replace("switch.json", "switch.local.json"), json.dumps(dict(push_page=True, publish=True, page_repo=w.page)))
+    rc, out, calls = w.run()
+    ok(rc == 0 and w.is_out(new), f"with the checkout's own file the page goes out (exit {rc})")
+
     print("--- a person pushes and publishes a newer page while the publication waits for a timing run")
     real_step, real_fetch = pj.Job.step, pj.Job.fetch_page
 

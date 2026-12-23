@@ -90,7 +90,7 @@ globbing.
 
 | Variable | Required by | Meaning |
 | --- | --- | --- |
-| `WEEKLY_MAC_WORKTREE` | stack, part | Dedicated job checkout/worktree with `origin/main`. |
+| `WEEKLY_MAC_WORKTREE` | stack, part | Dedicated job checkout/worktree with `origin/main`. It needs `push_bench` true in its own `ops/autopilot/switch.local.json` (`docs/dashboard-autopilot-v1.md` §3): without it the results stay there and the next part stops at the unpushed commit. |
 | `WEEKLY_MAC_LOG` | stack, part | Log file. Its parent directory must exist and be writable; it also holds `notify-fallback.txt` and `held/` retake archives. |
 | `WEEKLY_MAC_PYTHON` | stack, part | Python interpreter for the dashboard job, post and model prefetch. Install `huggingface_hub` in this environment. |
 | `WEEKLY_MAC_QUEUE_CMD` | stack | Command accepting `add --lane ... --label ... --hold-max ... -- <command> ...` and the existing queue arguments. |

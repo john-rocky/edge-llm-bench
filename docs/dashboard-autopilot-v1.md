@@ -4,12 +4,12 @@ Status: written 2026-10-18 (stage 2 of the bench-autopilot lane; stage 3a, the r
 response, the same day: §8; stage 4, the Developer Device Platform weekly slot, the same day: §9;
 the protocol rules in the checker and the message guard, 2026-10-19: §11; the text screen for
 the Mac and iPhone, the same day: §12; the fast-forward of `main` before the commit, 2026-11-07: §2);
-`push_bench` is on since 2026-10-19, `push_page` since 2026-11-06 and `publish` since 2026-12-20 (§3); since
+the pushes, the publication and the weekly slot are off until a checkout's own `switch.local.json` turns them on (§3); since
 2026-12-22 every check of the page repo runs before a page commit, so before a publish (§2); since
 2026-12-23 a page job can take the page out of the posts (§2, "The page job"). Code:
 `scripts/dashboard_post.py`, `scripts/page_job.py`, `scripts/regression_watch.py`; selftests
 `scripts/dashboard_post_selftest.py`, `scripts/page_job_selftest.py`, `scripts/regression_watch_selftest.py` (CI, data
-pipeline); switch `ops/autopilot/switch.json`; the page's regression rule as copied
+pipeline); switch `ops/autopilot/switch.json` and `scripts/switches.py`; the page's regression rule as copied
 `ops/autopilot/regression-watch.json`; ledger `logs/dashboard-job/autopilot-ledger.tsv`.
 The checker it runs: `docs/session-check-v1.md`. The job it
 follows: `docs/dashboard-recurring-job-v1.md`.
@@ -207,7 +207,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   The order: first the page repo's `main` holds a version on which every one of its own checks passes, with
   `tools/host_build.sh` and `tools/nightly-skip.json` in it (a check that fails there holds every page, and without either
   file the job holds the page too); then this repo's `main` holds the job; then the keys go into every checkout that
-  posts, and last the LaunchAgent is loaded from one of them.
+  posts, and last the LaunchAgent is loaded from one of them. That checkout needs `push_page`, `publish` and `page_repo`
+  in its own `switch.local.json` (§3); without that file the job builds nothing and the ledger says why.
 - **A push carries only this step's commits.** With a push switch on, `origin/main` is fetched
   and the commit is pushed as `<sha>:main` only when `origin/main` is its ancestor and every
   commit between is one this step made, one the ledger records, or a member of a recognized linear
@@ -270,28 +271,50 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 
 ## 3. The switch
 
-`ops/autopilot/switch.json` (as committed since 2026-11-06):
+Two files say what a checkout may send out, publish or spend. `scripts/switches.py` reads them for the post, the
+job, the page job and `./bench autopilot`.
+
+`ops/autopilot/switch.json` is committed, with everything off that leaves the machine or costs money:
 
 ```json
-{"push_bench": true, "push_page": true, "publish": false, "page_repo": "~/code/litert-bench-dashboard",
+{"push_bench": false, "push_page": false, "publish": false, "ddp_weekly": false, "ddp_max_sessions": 0}
+```
+
+So a fresh clone measures, checks and commits, and its results stay in that clone.
+
+`ops/autopilot/switch.local.json` is the checkout's own, read on top of the committed file, key by key. Git
+ignores it: a clone does not have it, and neither does another worktree of the same repository. (A copy of the
+folder does. Delete it there.) To let a checkout push to its `origin`, build and publish a page and run the weekly
+lab-unit sitting, its owner writes this, or only the keys wanted:
+
+```json
+{"push_bench": true, "push_page": true, "publish": true, "page_repo": "~/my-page-repo",
  "ddp_weekly": true, "ddp_max_sessions": 16}
 ```
 
-| key | on (`true`) | off (anything else, or no file) |
+| key | on (`true`) | off |
 |---|---|---|
 | `push_bench` | `main` fast-forwarded to `origin/main` before the commit when it is only behind (§2), then `git push origin <bench commit>:main` under the rule above | ledger: `would push bench <origin/main>..<commit> (<n> commits[, <k> not made by this step])`; no fast-forward |
 | `push_page` | `git -C <page repo> push origin <page commit>:main`, subject to bench ancestry and page history checks (§2) | ledger: `would push page <origin/main>..<commit> (…)` |
 | `publish` | `<page repo>/tools/publish_gcs.sh` after a checked page commit whose named bench SHA is on origin/main | ledger: `would publish dist/index.html sha256 <…>` |
 | `page_repo` | the page repo to build and commit | none: the page step is skipped |
-| `ddp_weekly` | the job's weekly Developer Device Platform sitting runs (§9) | no lab-unit sitting, by `auto` or by hand |
-| `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start (its plan's count, before any is billed) | absent or not a whole number: 0, no sitting |
+| `ddp_weekly` | the job's weekly Developer Device Platform sitting runs (§9) | no lab-unit sitting, by `auto` or by the unit's key |
+| `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start, by the job or by `./bench autopilot` (its plan's count, before any is billed) | 0: no session starts, and nothing asks the cloud service for a sign-in |
 
-Off is the default. Turning a key on is a person's decision (the owner's), one key at a time;
-the ledger's `would …` lines are what each key would have done on the nights before. `push_bench`
-is on since 2026-10-19 (b70e4f6f), `push_page` since 2026-11-06
-(b94541d3) and `publish` since 2026-12-20 (78265aee2). `ddp_weekly`
-is on since 2026-10-18; it goes
-off when another host runs the weekly DDP set (§9).
+**What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
+nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns
+each of these on; `--checkout <dir>` reads another checkout.
+
+**A file at fault.** Broken JSON, an unknown key or a value of the wrong kind in `switch.local.json` turns
+everything off, and the job's log, the ledgers and the printout say `switch.local.json is not valid (<why>):
+everything is off`.
+
+**A result that stays here says so.** With `push_bench` off, the post's ledger line (`note`, §4) and the job's (`reason`)
+carry `not sent out: this checkout has no switch.local.json`, or `not sent out: switch.local.json leaves push_bench off`.
+
+Turning a key on is a person's decision (the owner's), one key at a time; the ledger's `would …` lines are what
+each key would have done on the nights before. `ddp_weekly` goes off when another host runs the weekly DDP set (§9).
+Until 2026-12-23 the committed file itself had the pushes, the publication and the weekly slot on.
 
 ## 4. The ledger
 
@@ -307,7 +330,7 @@ off when another host runs the weekly DDP set (§9).
 | `page` | `build <exit> <s>; <check> <exit> <s>; …` (`— FAIL <check>`), or why it was skipped |
 | `page_commit` | the page repo's commit (empty: not committed, the note says why) |
 | `push_bench` / `push_page` / `publish` | what was done, refused, or would have been done |
-| `note` | the scrub count, held reasons, `--allow-subset`, errors; `fast-forwarded main <old>..<new> (<n> commits) before the commit`, or `no fast-forward of main <old>..<new> (<n> commits): <why>` when `origin/main` was ahead and nothing moved (§2); `page cells: cells with a number before and none now: <n> (<status> <k>, …), the reverse: <m>` (the page repo's committed `dist/cells.csv` against this build's; the same phrase in the page commit's message; it changes no verdict); `red: …` (§8: whether the page build's red points are the bench's, each red point of the sitting and what it became, each retake verdict and request) |
+| `note` | the scrub count, held reasons, `--allow-subset`, errors; `not sent out: <why>` when the bench commit stays here (§3); `fast-forwarded main <old>..<new> (<n> commits) before the commit`, or `no fast-forward of main <old>..<new> (<n> commits): <why>` when `origin/main` was ahead and nothing moved (§2); `page cells: cells with a number before and none now: <n> (<status> <k>, …), the reverse: <m>` (the page repo's committed `dist/cells.csv` against this build's; the same phrase in the page commit's message; it changes no verdict); `red: …` (§8: whether the page build's red points are the bench's, each red point of the sitting and what it became, each retake verdict and request) |
 
 ## 5. REVIEW.md
 
@@ -515,9 +538,9 @@ firing's attached sitting, so the slot recurs every six to seven days. `--no-ddp
 `dashboard_job.py s26-ddp` runs it by hand (no week check, as for any explicit key; a second sitting
 the same day takes `--suffix`).
 
-**The switch.** `ddp_weekly` true turns the slot on.
+**The switch.** `ddp_weekly` true in the checkout's `switch.local.json` turns the slot on (§3).
 When another host runs the weekly DDP set (stage 5's one command), set
-it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (16) caps the sitting: the plan
+it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (0 as committed) caps the sitting: the plan
 of `bench matrix --ddp --dry-run` (no gcloud, no network) counts the Device Run sessions before
 anything is billed, and a plan over the cap starts nothing (exit 2).
 
@@ -620,7 +643,8 @@ functions (`job_overrides`); `scripts/dashboard_job.py` is unchanged.
 
 - The switch's `ddp_weekly` is not read: it turns the bench host's nightly lab-unit slot on and off
   and goes false once another host runs the DDP set, the day this command is the route; a
-  run by hand is its own go. `ddp_max_sessions` still caps the plan before anything is billed.
+  run by hand is its own go. `ddp_max_sessions` still caps the plan before anything is billed. It is 0 as
+  committed, so the first run on a host needs it in that checkout's `switch.local.json` (§3).
 - `--project` / `--bucket` reach `bench matrix --ddp` as `BENCH_DDP_PROJECT` / `BENCH_DDP_BUCKET`:
   the job's plan and run pass neither flag, and `bench matrix --ddp` reads the variables when its
   flags are absent (the plan's summary line names the project and bucket it uses).
@@ -636,17 +660,17 @@ functions (`job_overrides`); `scripts/dashboard_job.py` is unchanged.
 
 **What the host needs.** README "Run the Android cells on a Developer Device Platform phone", steps
 1 and 2 (gcloud signed in, a project with the Device Run API enabled and a bucket in it, python3 >=
-3.10 with `huggingface_hub`, the pinned engine files), and git's `user.name` and `user.email`, which
-the post's commit is made with.
+3.10 with `huggingface_hub`, the pinned engine files), git's `user.name` and `user.email`, which
+the post's commit is made with, and `ops/autopilot/switch.local.json` with the sessions one sitting may start,
+for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and nothing is billed.
 
 **Left out on a host of its own.**
 
 - The private dashboard page: the post builds it only where the switch's `page_repo` holds a `build.py`;
   elsewhere its line reads `skipped: no build.py in <dir>`.
-- Publish: off in the switch as committed. Its `push_bench` and `push_page` are on (§3): the
-  post pushes the bench commit to that clone's `origin` under §2's rules (the fast-forward first)
-  and the ledger's `push_bench` column says what happened; with no page repo there is no page
-  commit to push. A host that keeps its commits local sets `push_bench` false in its copy.
+- The pushes and the publication: off as committed (§3), so the commit stays in the clone and the ledger's
+  `push_bench` column says what would have been pushed. A host that sends its results to its own `origin` sets
+  `push_bench` true in its `switch.local.json`; with no page repo there is no page commit to push.
 - Retakes: a red point's retake is a sitting of the bench host's attached phone, run by its job.
 - The bisect: a request's command runs `scripts/engine_bisect.py` (stage 3b, branch
   `bench-autopilot-bisect`, on top of PR #4's LiteRT-LM Android builds from a git ref); without the

@@ -55,8 +55,9 @@ The job never edits a cells file and never deletes a raw record. Since
 of its campaign dirs passes the session checker: one local commit of those dirs
 and `results/summary` rebuilt from the git index, by path (other lanes' staged
 and untracked files stay as they are). Pushing the bench, pushing the private
-page and publishing it follow `ops/autopilot/switch.json` (the two pushes and
-publish on, publish since 2026-12-20 and only after every page check passed; with the bench push on, `main` is first fast-forwarded to
+page and publishing it are off until the checkout's own
+`ops/autopilot/switch.local.json` turns them on (`docs/dashboard-autopilot-v1.md`
+§3; the page is published only after every page check passed; with the bench push on, `main` is first fast-forwarded to
 `origin/main` when it is only behind, `docs/dashboard-autopilot-v1.md` §2). A
 person is needed for a HOLD or a FAIL (the reasons are in each dir's
 `REVIEW.md`) and for the switch. The only destructive step is the storage rotation on a phone
@@ -238,8 +239,8 @@ A lab unit on Google's Developer Device Platform (`schedule.json` platform `ddp`
 the entry `s26-ddp` since 2026-10-18, `docs/dashboard-autopilot-v1.md` §9) is no
 candidate of these steps (its report line reads `ddp`): it uses no device of
 this host, so after the firing's attached sitting (or at a firing with nothing
-chosen) the job runs its sitting when it is due: `ops/autopilot/switch.json`
-`ddp_weekly` true and no admitted session of the unit in the last
+chosen) the job runs its sitting when it is due: `ddp_weekly` true in the
+checkout's switches (off as committed) and no admitted session of the unit in the last
 `interval_days` (6) — a rolling window, not the Monday week above.
 
 The chosen device then runs the full preflight (§1). Busy there (a driver,
@@ -277,7 +278,7 @@ bench host's):
 | Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), `taskset 7c` on every launch (chosen on llama.cpp's anchor row, `devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`), the sibling lanes' hold for this phone too (since 2026-10-31) |
 | iPhone 17 Pro | never by `auto` (`auto: false` since 2026-10-18: a daily-use phone, not a bench device); by hand, `./bench dashboard-job iphone17pro`, in a window the owner offers — plugged, unlocked (Auto-Lock Never), one hold at a time | 1 h 53 min for 12 cells with every cell HOT-retried; about 25 min more for the E4B cells | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running | hold `community_accel_work/.iphone_hold` (+ `.device_hold.iphone`) |
 | iPhone 18 Pro (entry since 2026-10-06; the bench iPhone, kept on USB) | the 05:30 firing only (`auto_window` 05:00–08:00), after ≥4 h without a record; unlocked (Auto-Lock Never); since 2026-11-04 one part of its set per firing, given back by 08:00 (`release_by`, §11) | the whole set 4.1 h (2026-11-04) and 4.7 h (2026-10-29), its runs in the job logs; since 2026-11-04 two parts of about 2.2 and 2.0 h ("The iPhone 18 Pro set in two parts", below) | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running; `udid` is the UDID `devicectl list devices` prints | hold `~/code/coreai/ondevice/.device_hold` (the iPhone lanes' lockfile) + the iPhone 17 Pro's two names |
-| Galaxy S26 lab unit on the Developer Device Platform (`s26-ddp`, pool m1q-36 of SM-S942U1, since 2026-10-18) | never the firing's device: after its attached sitting (or a firing with none), while `ddp_weekly` is true in `ops/autopilot/switch.json`, at most once in `interval_days` (6) | 2026-10-16 by hand: 12 of its 16 jobs in 151 device-min, 92 min wall in three streams; first job sitting 2026-10-18: 42.9 min, 2 sessions (15.3 + 25.2 min), 193.0 device-min (ROUND5) | doctor.py `check_ddp` (gcloud signed in, huggingface_hub, the pinned engine files); the plan's Device Run sessions within `ddp_max_sessions`; no phone of this host listed or touched | none on the host; billed per device minute (about 200 a week) |
+| Galaxy S26 lab unit on the Developer Device Platform (`s26-ddp`, pool m1q-36 of SM-S942U1, since 2026-10-18) | never the firing's device: after its attached sitting (or a firing with none), while `ddp_weekly` is true in the checkout's `ops/autopilot/switch.local.json`, at most once in `interval_days` (6) | 2026-10-16 by hand: 12 of its 16 jobs in 151 device-min, 92 min wall in three streams; first job sitting 2026-10-18: 42.9 min, 2 sessions (15.3 + 25.2 min), 193.0 device-min (ROUND5) | doctor.py `check_ddp` (gcloud signed in, huggingface_hub, the pinned engine files); the plan's Device Run sessions within `ddp_max_sessions`; no phone of this host listed or touched | none on the host; billed per device minute (about 200 a week) |
 
 The Mac sitting holds the machine's measurement window for its whole length (2026-10-19): it flocks the lock
 `schedule.json` names in `quiet_lock` (`~/code/coreai/_GPU_LOCK`) and writes the `timing` label every other lane's

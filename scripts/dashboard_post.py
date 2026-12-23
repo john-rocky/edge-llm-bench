@@ -63,7 +63,8 @@ repo it commits to. In this order:
            sitting's verdict a bisect request (logs/dashboard-job/retakes.json,
            bisect-requests.json); compare the page's regression rule and red points. The page commit,
            push and publication require an equal comparison, and the ledger records the result
-  switch   push the page, publish — each only when ops/autopilot/switch.json says true and the page's
+  switch   push the page, publish — each only when the checkout's switches say true (ops/autopilot/switch.json, everything
+           off as committed, with the checkout's own switch.local.json on top: scripts/switches.py) and the page's
            named bench commit is an ancestor of freshly fetched bench origin/main, even with
            push_bench off. On stale or divergent page history, back up the linear chain and reset
            to origin/main if every local-only commit matches the page-build subject and touches only
@@ -102,6 +103,7 @@ from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT  # noqa: E402
 from session_check import load_records, parse_time, read_session, short  # noqa: E402
+import switches  # noqa: E402
 
 CHECKER = os.path.join(ROOT, "scripts", "session_check.py")
 SWITCH_REL = "ops/autopilot/switch.json"
@@ -329,21 +331,16 @@ def resolve(paths):
 
 
 def load_switch(path):
-    """ops/autopilot/switch.json: push_bench / push_page / publish (only true is on; no file =
-    all off) and page_repo (none = no page step)."""
+    """ops/autopilot/switch.json with the checkout's own switch.local.json on top (scripts/switches.py): push_bench /
+    push_page / publish, page_repo (none = no page step), and not_sent, the ledger's words when the bench push is off."""
     try:
-        with open(path) as fh:
-            raw = json.load(fh)
-    except FileNotFoundError:
-        raw = {}
-    except (OSError, ValueError) as e:
-        raise Usage(f"switch unreadable: {path}: {e}")
-    if not isinstance(raw, dict):
-        raise Usage(f"switch is not a JSON object: {path}")
-    sw = {k: raw.get(k) is True for k in SWITCH_KEYS}
-    repo = raw.get("page_repo")
-    sw["page_repo"] = (os.path.realpath(os.path.expanduser(repo))
-                       if isinstance(repo, str) and repo.strip() else None)
+        read = switches.read(path)
+    except ValueError as e:
+        raise Usage(str(e))
+    sw = {k: read.values[k] for k in SWITCH_KEYS}
+    repo = read.values["page_repo"]
+    sw["page_repo"] = os.path.realpath(os.path.expanduser(repo)) if repo else None
+    sw["not_sent"] = switches.not_sent(path)
     return sw
 
 
@@ -2075,7 +2072,7 @@ def post(top, dirs, sw, args, row, tmp):
                     retrying = True
                     facts = dict(sitting_facts(top, dirs, results), page_again=True)
                     break
-                row["note"] = "; ".join(notes)
+                row["note"] = "; ".join(notes + [w for w in [sw.get("not_sent")] if w])
                 return 0
             facts = sitting_facts(top, dirs, results)
             msg = commit_message(facts, lines_a, lines_b, waived)
@@ -2125,6 +2122,8 @@ def post(top, dirs, sw, args, row, tmp):
         copy_summary(tree, top)
         log(f"committed {sha[:8]} on {branch}: {len(dirs)} dirs + {SUMMARY_REL} ({lines_a} -> {lines_b} lines)")
     sha, tree = push_bench(top, branch, sha, tree, sw, row, notes, tmp)
+    if sw.get("not_sent"):
+        notes.append(sw["not_sent"])
 
     code = 0
     page_lock = None
@@ -2198,7 +2197,8 @@ def main(argv=None):
     row = {"started": started, "dirs": " ".join(os.path.basename(d) for d in dirs)}
     log(f"{len(dirs)} dirs in {top}: {row['dirs']}"
         + "; switch " + ", ".join(f"{k} {'on' if sw[k] else 'off'}" for k in SWITCH_KEYS)
-        + f", page repo {sw['page_repo'] or 'none'}" + (" [dry-run]" if args.dry_run else ""))
+        + f", page repo {sw['page_repo'] or 'none'}" + (f" ({sw['not_sent']})" if sw["not_sent"] else "")
+        + (" [dry-run]" if args.dry_run else ""))
     lock = None
     if not args.dry_run:
         lock, holder = take_lock(top, args.lock_timeout)

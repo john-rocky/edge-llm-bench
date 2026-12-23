@@ -172,6 +172,9 @@ One command does the run and what follows it: `./bench autopilot --ddp <id> --pr
 (`--dry-run` first: no network) runs the nightly job's lab-unit sitting, checks it, commits it locally when
 every rule passes (`REVIEW.md` otherwise; `--no-commit` stops at the check), renders `DASHBOARD.md`, prints
 the red points and pending requests, and ends on one screen of next steps (`docs/dashboard-autopilot-v1.md` §10).
+It starts no session until this checkout allows it: write `{"ddp_max_sessions": 4}` (the sessions one run may start) to
+`ops/autopilot/switch.local.json`. Results stay in the clone unless that file also turns `push_bench` on
+(`./bench autopilot --switches` prints what is on; §3 there).
 
 - **One job is one lab unit and a sitting of its own.** A session's jobs start
   together on different units (`conditions.ddp.serial`); DDP has no anchor, and
@@ -193,11 +196,13 @@ the red points and pending requests, and ends on one screen of next steps (`docs
 - **The dashboard job has a weekly DDP slot.** `ops/dashboard-v1/schedule.json`
   device `s26-ddp` runs the weekly set's LiteRT-LM rows on `m1q-36` after the
   night's attached sitting, at most once in 6 days, with no person in the loop
-  (`python3 scripts/dashboard_job.py s26-ddp --dry-run` prints the plan;
+  (`python3 scripts/dashboard_job.py s26-ddp --dry-run` prints the plan where the
+  switch below is on;
   `docs/dashboard-autopilot-v1.md` §9).
-- **The switch.** `ops/autopilot/switch.json` `ddp_weekly` turns that slot on and
-  `ddp_max_sessions` caps one sitting's sessions; set `ddp_weekly` false when you
-  run the weekly DDP set on your side, so the two do not both bill it.
+- **The switch.** `ddp_weekly` in the checkout's own `ops/autopilot/switch.local.json`
+  turns that slot on (off as committed) and `ddp_max_sessions` caps one sitting's
+  sessions; leave `ddp_weekly` off on one side when two hosts could run the weekly
+  DDP set, so the two do not both bill it.
 
 ## A Windows PC over SSH
 

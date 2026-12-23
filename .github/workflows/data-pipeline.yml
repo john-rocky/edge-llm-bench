@@ -105,6 +105,8 @@ jobs:
         run: python scripts/test_compare_screen.py
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
+      - name: switches (a fresh clone with a made-up origin, page repo and cloud sends nothing out; stand-ins, no device, no network)
+        run: python scripts/switches_selftest.py
 
   release-day-selftest:
     name: LiteRT-LM Android release selftest

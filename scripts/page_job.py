@@ -19,7 +19,7 @@ sitting. Without them it does nothing.
   compare  the build comes back with its sha256 list, and every file must be as listed
   commit   the listed files over the page repo's commit, on its origin/main. The files are read back out of the new commit and
            compared with the list again
-  push     when the switch push_page is on, as a fast-forward only
+  push     when the switch push_page is on (this checkout's own switch.local.json, scripts/switches.py), as a fast-forward only
   publish  when the switch publish is on, from the files read back out of the commit, compared once more right before, and only
            while this commit is still the newest page on the page repo's origin/main
 
@@ -54,6 +54,7 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import dashboard_post as dp  # noqa: E402
+import switches  # noqa: E402
 from session_check import short  # noqa: E402
 
 STATE_NAME = "page-job.json"
@@ -512,7 +513,7 @@ def main(argv=None):
         dp.log(f"page job: no page host in {dp.LOCAL_PATHS_REL}, a post builds the page itself")
         return 0
     if why or not sw["page_repo"]:
-        why = why or "the switch names no page repo"
+        why = why or f"the switch names no page repo ({switches.why_off(args.switch or os.path.join(top, dp.SWITCH_REL), 'page_repo')})"
         dp.log(f"page held: {why}")
         Job(top, host, sw).say(why)
         return 1
