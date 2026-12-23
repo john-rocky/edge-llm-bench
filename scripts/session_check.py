@@ -14,10 +14,11 @@ docs/session-check-v1.md. Verdicts:
   HOLD  a person decides: a timeout, a partial sitting, a FAILURES / LEVEL / DEGENERATE line,
         a text-check FAIL, an engine stamp off the registry, a prompt that did not reach the
         engine whole, a cell's prefill more than PREFILL_DROP_PCT below its previous admitted
-        sitting on the same file (prefill-drop), a Mac or iPhone sitting whose records are of another device, another
-        time or another context than it was asked for, or hold one pass twice (scripts/sitting_facts.py), an Android reply that is empty or broken, or whose prompt never arrived (one
-        that repeats itself or is off the question is a note; a Mac / iPhone reply is screened into text_screen.json
-        instead, a note), a dir that is not
+        sitting on the same file (prefill-drop; a note where the older release, in turns beside a newer
+        one, shows that the newer one is slower), a Mac or iPhone sitting whose records are of another device, another
+        time or another context than it was asked for, or hold one pass twice (scripts/sitting_facts.py), an Android reply
+        that is empty or broken, or whose prompt never arrived (one that repeats itself or is off the question is a note;
+        a Mac / iPhone reply is screened into text_screen.json instead, a note), a dir that is not
         a job campaign
         (a DDP dir is a job campaign when the job's SESSION.json names it: a lab unit's sitting,
         kind "job payload (ddp)", read by the job-session rules without the anchor-pair ones)
@@ -65,10 +66,14 @@ from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
 from bench_common import logical_model  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
-from parsers import GPU_ACCELERATOR_PREBUILT, litert_gpu_accelerator, text_integrity  # noqa: E402
-from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, is_full_and_counted, shallow_cap  # noqa: E402
+from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
+from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART, arm_row,  # noqa: E402
+                                is_full_and_counted, on_lab_phone, place, shallow_cap)
+import changed  # noqa: E402
+import lab_pairs  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
+import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
@@ -152,6 +157,29 @@ GPU_ACCELERATOR_ARMS = ("litert-lm-gpu",)
 # in its previous admitted sitting (same device, arm, model id, model sha256, task, context and prompt
 # version) before the sitting is held for a person; the one place the line is set
 PREFILL_DROP_PCT = 25.0
+# a newer release that is slower (2026-12-23): a prefill-drop against an older release's number is that release's own speed, a
+# note and no finding, where the older release ran in turns beside it on the same phone and shows that the phone was well
+# (check_release_prefill, slower_in_turns). Every number of the rule:
+# the older release may stand this far below its own earlier number. Up to 2026-12-23 a cell read that far below its last
+# sitting on one and the same release in 11 of 392 sittings (GPU) and 26 of 146 (CPU)
+SLOWER_OLD_DROP_PCT = 10.0
+# from here on the note says that the phone was slower too, and its entry asks for another night (repeat). In 5 of 100 sittings
+# that pass on a phone as fast as always the older release reads that far down, in 82 of 100 on a phone made 10 % slower
+SLOWER_OLD_LOW_PCT = 5.0
+# in every round the newer one reads at least this far below the older one's launch right beside it: half of PREFILL_DROP_PCT,
+# so that one round in which both read alike keeps the finding
+SLOWER_ROUND_PCT = PREFILL_DROP_PCT / 2
+# the rounds it takes, and the counted ones among them: a round in which a launch built the engine's cache is in no number and no
+# count, so in a release's first sitting a runs=3 cell has two counted rounds; the first one only has to agree
+SLOWER_MIN_ROUNDS, SLOWER_MIN_COUNTED = lab_pairs.MIN_PAIRS, 2
+# two launches stand beside each other when the phone ran no other launch between them and they start at most this far apart
+# (a pair whose clocks at the start are unlike is left out: unlike_start)
+SLOWER_GAP_MINUTES = 30
+# a release that reads less than half of the older one beside it, in one cell of the night, stays a finding whatever its rounds
+# say, and with it every fall of that release and arm in the night. All nine such falls between two releases up to 2026-12-23
+# were the build (v0.19.0 with the GPU accelerator linked in: 34 to 82 % low in every launch, on a phone that was well) or the
+# prompt (v0.18.0: 9 tokens for 20), never the release
+SLOWER_MAX_PCT = 50.0
 # the arms prefill-drop reads: LiteRT-LM's (litert-lm, -cpu, -cpu-ynnpack, -cpu-xnnpack, -gpu, -npu: the page's subject,
 # ops/autopilot/regression-watch.json subject_arms). llama.cpp's short-chat prefill fell 25-61 % between admitted
 # sittings, mostly the anchor's Qwen3 0.6B row on the Pixel 8a (the dry run of 2026-11-03 over every Android
@@ -775,6 +803,80 @@ def allowed(finding, name, entries):
 
 # ---------------------------------------------------------------- the check
 
+def launch_prefill(rows):
+    """One launch's prefill as arm_row reads it, also of the launch that built the engine cache (firstEver); None for a launch
+    that is in no number for another reason, or without rows."""
+    return arm_row([dict(row, first_ever="False") for row in rows])["prefill"] if rows else None
+
+
+def unlike_start(row, older, newer):
+    """Why the clocks that two launches side by side began under make them no pair, "" when they are one (older, newer: the raw
+    records). Read on a phone's CPU only: on a lab phone, which holds its clocks down, by lab_pairs; an attached phone starts
+    with free ones, every group of cores within START_DROP of its maximum. An iPhone names no clock: it starts "nominal"."""
+    if row["platform"] not in ("android", "ios") or place(row["platform"], row["runtime"]) != "CPU":
+        return ""
+    if on_lab_phone(row):
+        # Two things are read otherwise here than lab_pairs reads them. The launch that built the engine's file cache counts
+        # (built=False): every row of a release's first sitting has one, and two of its three launches are left without it. And a
+        # launch with no neighbour is not left out, it keeps the finding (slower_in_turns): a row runs again because of what it
+        # read, so the launches of a re-run do not stand for the release.
+        pair = lab_pairs.verdict([dict(lab_pairs.launch(r, side, 1.0), round=0, built=False)
+                                  for side, r in enumerate((older, newer))])
+        return "" if pair.counted else pair.left_out.get(0) or pair.why
+    if row["platform"] == "ios":
+        heat = [(r.get("metrics") or {}).get("initialThermalState") for r in (older, newer)]
+        return "" if heat == ["nominal"] * 2 else "a launch did not start at the heat state nominal"
+    a, b = lab_pairs.starts(older), lab_pairs.starts(newer)
+    if not a or a.keys() != b.keys():
+        return "the clocks at the start were not recorded"
+    low = 100 - min(*a.values(), *b.values())
+    return f"a clock at the start was {low:.1f} % below its maximum" if low > START_DROP else ""
+
+
+def began(session):
+    """When a session began, by its SESSION.json; None where that names no time (a bare day, a word, a number)."""
+    try:
+        return changed.moment(session.get("started"))
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def older_ones(lines, tag):
+    """The releases among `lines` (tags of LiteRT-LM) that are older than `tag`; a build of a branch is neither older nor newer."""
+    return [t for t in lines if release_of(t) and release_of(tag) and release_of(t) < release_of(tag)]
+
+
+def slower_in_turns(rounds, old_drop):
+    """Why a newer release's fall is not shown to be its own speed, in words; None when it is. `rounds`: a dict per launch of
+    the newer release: new, old (the prefill of the launch and of the older release's launch right beside it, None when
+    there is none), first (it ran before that one), counted (it is in the cell's number, and neither of the two built the engine's
+    cache), out (unlike_start of the two; such a pair is left out). `old_drop`: how far (%) the older release's cell stands
+    below its own earlier number on the same file."""
+    alone = sum(1 for r in rounds if not r["old"])
+    if old_drop > SLOWER_OLD_DROP_PCT:
+        return f"the older release beside it is down too, {old_drop:.1f} % below its own earlier number: the phone"
+    if alone:
+        return (f"{alone} of its {len(rounds)} launches had no counted launch of the older release right beside them (a re-run "
+                f"in one block, a lost launch): nothing says how the phone was then")
+    read = [r for r in rounds if not r["out"]]
+    counted = sum(1 for r in read if r["counted"])
+    if len(read) < SLOWER_MIN_ROUNDS or counted < SLOWER_MIN_COUNTED:
+        return (f"{len(read)} rounds beside the older release, {counted} of them counted: too few to tell (it takes "
+                f"{SLOWER_MIN_ROUNDS} and {SLOWER_MIN_COUNTED})" + left_out(rounds))
+    down = sum(1 for r in read if (1 - r["new"] / r["old"]) * 100 >= SLOWER_ROUND_PCT)
+    if down < len(read):
+        return f"below the older release beside it in {down} of {len(read)} rounds only: single runs, not the release"
+    if not any(r["first"] for r in read):
+        return "it ran after the older release in every round, on the warmer phone"
+    return None
+
+
+def left_out(rounds):
+    """The words for the pairs whose clocks at the start say that they are none, "" without one."""
+    out = [r["out"] for r in rounds if r["out"]]
+    return f"; {len(out)} left out: {', '.join(dict.fromkeys(out))}" if out else ""
+
+
 class Check:
     def __init__(self, path, ctx):
         self.path = os.path.abspath(path.rstrip("/"))
@@ -788,6 +890,9 @@ class Check:
         self.texts = {}
         self.screen = {}            # cell -> its screened runs (check_cell_text), for text_screen.json
         self.screen_result = None   # what screen_out did with the file
+        self.falls = []             # what check_cell_prefill found past the line, for check_release_prefill
+        self.release_slower = []    # the falls that are a newer release's own speed
+        self._launches = None
 
     def add(self, rule, detail):
         self.findings.append({"rule": rule, "severity": "FAIL" if rule in FAIL_RULES else "HOLD",
@@ -1204,6 +1309,7 @@ class Check:
                                                  f"provenance.modelShaSource device (the bytes on the "
                                                  f"phone were not hashed)")
         self.check_truth(by_cell, hist, when)
+        self.check_release_prefill()
         if debug:
             self.add("debug-build", f"{len(debug)} records from a Debug build (first: {debug[0]})")
         if raw_missing:
@@ -1560,14 +1666,38 @@ class Check:
             self.ctx["hist_cache"][key] = idx
         return self.ctx["hist_cache"][key]
 
+    def earlier_prefill(self, k, sha, release, when, only=False):
+        """(campaign, prefill, release) of the newest earlier admitted sitting that measured this cell on this file: on the
+        same release where one did, else (not with `only`) on another. One sitting can hold two releases of a row (beside=):
+        a number is held against its own release's, and a release without one against the pinned row, never against the line
+        of a third release. None: no such sitting."""
+        sitting = self.ctx["sitting_of"](self.raw, self.name)
+        other = None
+        for camp, t, hrows in self.prefill_index().get(k, []):
+            if t is None or (when and t >= when) or self.ctx["sitting_of"](self.raw, camp) == sitting:
+                continue
+            same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha]  # noqa: E731
+            own = same(h for h in hrows if (h.get("engine_version") or "") == release)
+            value = arm_row(own)["prefill"] if own else None
+            if value:
+                return camp, value, release
+            if only or other:
+                continue
+            rows = same(hrows)
+            rows = [h for h in rows if not is_beside_capture(k[0], k[2], k[3], k[4], h.get("source"))] or rows
+            line = arm_row(rows) if rows else None
+            if line and line["prefill"]:
+                other = (camp, line["prefill"], line["engine"])
+        return other
+
     def check_cell_prefill(self, cell, items, when):
         """prefill-drop: a cell whose prefill (render_leaderboard.arm_row of this sitting's runs, read as
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
-        cell's in the newest earlier admitted sitting of the committed summary: same device, arm, model
+        cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
         id, model sha256 (read from that sitting's records), task, context and prompt version, another
         sitting. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
         iPhone runners record none) and a cell without such a sitting (a new file, a first sitting, a new
-        prompt version) are not compared. One finding per cell."""
+        prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
         for p, r in items:
             if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX):
@@ -1575,37 +1705,190 @@ class Check:
             row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
                 row = as_csv_row(row)
-                groups[(prefill_key(row), measured_files.model_sha256((r.get("model") or {}).get("sha256")))].append(row)
-        mark_first_ever_launches([row for rows in groups.values() for row in rows])
-        sitting = self.ctx["sitting_of"](self.raw, self.name)
-        idx = self.prefill_index()
-        for (k, sha), rows in groups.items():
-            mine = arm_row(rows)["prefill"]
+                groups[(prefill_key(row), measured_files.model_sha256((r.get("model") or {}).get("sha256")))].append((p, row))
+        mark_first_ever_launches([row for runs in groups.values() for _, row in runs])
+        for (k, sha), runs in groups.items():
+            mine = arm_row([row for _, row in runs])["prefill"]
             if mine is None or not sha:
                 continue
-            prev = None
-            for camp, t, hrows in idx.get(k, []):
-                if t is None or (when and t >= when) or self.ctx["sitting_of"](self.raw, camp) == sitting:
-                    continue
-                same = [h for h in hrows if self.repo.record_sha(h.get("source") or "", self.raw) == sha]
-                value = arm_row(same)["prefill"] if same else None
-                if value:
-                    prev = (camp, value)
-                    break
+            release = runs[0][1]["engine_version"]
+            prev = self.earlier_prefill(k, sha, release, when)
             self.ctx["prefill_seen"].append({"dir": self.name, "cell": cell, "device": k[1], "context": k[5],
                                              "sha": sha, "prefill": mine, "previous": prev})
             if prev is None:
                 self.note(f"prefill: {cell} on {k[1]}, file {sha[:12]}: no earlier admitted sitting on this "
                           f"file, not compared")
                 continue
-            camp, value = prev
+            camp, value, before = prev
             drop = (value - mine) / value * 100
             self.note(f"prefill: {cell} on {k[1]}, file {sha[:12]}: {mine:.1f} against {value:.1f} in {camp} "
                       f"({-drop:+.1f} %)")
             if drop > PREFILL_DROP_PCT:
-                self.add("prefill-drop", f"{cell} on {k[1]}, context {k[5] or 'none'}, file {sha[:12]}: "
-                                         f"prefill {mine:.1f} tok/s, {drop:.1f} % below {value:.1f} in {camp} "
-                                         f"(the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %)")
+                self.falls.append({
+                    "cell": cell, "key": k, "sha": sha, "release": release, "before": before, "drop": drop, "when": when,
+                    "newer": bool(release_of(release) and release_of(before) and release_of(release) > release_of(before)),
+                    "records": sorted({os.path.relpath(p, self.path) for p, _ in runs}),
+                    "what": f"{cell} on {k[1]}, context {k[5] or 'none'}, file {sha[:12]}: prefill {mine:.1f} tok/s, "
+                            f"{drop:.1f} % below {value:.1f} in {camp}"})
+
+    def check_release_prefill(self):
+        """prefill-drop's findings: the sitting's falls less those that are a newer release's own (beside_older). Those are a
+        note and stand in the result's release_slower, with what fell (measure: the prompt speed, or the time to the first
+        token of a prompt too short for a speed), how far the older release stood below its own earlier number (older_drop) and
+        whether that asks for another night (repeat). A release that reads less than half of the older one beside it
+        (SLOWER_MAX_PCT) keeps every fall of that release and arm in the night a finding."""
+        half = None
+        for f in self.falls:
+            why, seen = self.beside_older(f) if f["newer"] else ("", None)
+            if seen:
+                half = self.halved_in_the_night() if half is None else half
+                where = half.get((f["key"][2], f["release"]))
+                if where:
+                    why = (f"a cell of this release and arm reads less than half of the older one ({where}): the build or the "
+                           f"prompt comes before the release")
+            if why is None:
+                detail = f"{seen['head']}, seen in one run: {f['what']}; {seen['text']}"
+                self.note(detail)
+                self.release_slower.append({"cell": f["cell"], "records": f["records"], "detail": detail, "measure": seen["measure"],
+                                            "older_drop": round(seen["low"], 1), "repeat": seen["low"] >= SLOWER_OLD_LOW_PCT})
+                continue
+            self.add("prefill-drop", f"{f['what']} (the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %)"
+                                     + (f"; {f['release']} against {f['before']}: {why}" if why else ""))
+
+    def halved_in_the_night(self):
+        """{(arm, release): the campaign} of the newer releases that read less than half of an older one beside them, in this dir
+        or in another one of the same device that began less than changed.NEW_NIGHT hours before or after it, by day or by night;
+        or that fell by more than half where no older one ran beside them."""
+        out = {}
+        sessions = self.ctx["sessions"](self.raw)
+        mine = sessions.get(self.name) or {}
+        at, near = began(mine), datetime.timedelta(hours=changed.NEW_NIGHT)
+        others = [n for n, s in sorted(sessions.items()) if at and n != self.name and s.get("device_key") == mine.get("device_key")
+                  and began(s) and abs(began(s) - at) < near]
+        for name in [self.name, *others]:
+            check = self
+            if name != self.name:
+                check = Check(os.path.join(self.raw, name), self.ctx)
+                check.records = load_records(check.path)
+            for at, lines in check.releases().items():
+                for tag, older in ((t, older_ones(lines, t)) for t in lines):
+                    new = arm_row(lines[tag])["prefill"]
+                    old = [v for v in (arm_row(lines[t])["prefill"] for t in older) if v]
+                    if new and old and (1 - new / max(old)) * 100 > SLOWER_MAX_PCT:
+                        out.setdefault((at[0][2], tag), name)
+        for f in self.falls:
+            if f["newer"] and f["drop"] > SLOWER_MAX_PCT and not older_ones(self.releases()[f["key"], f["sha"]], f["release"]):
+                out.setdefault((f["key"][2], f["release"]), self.name)
+        return out
+
+    def beside_older(self, f):
+        """(why, None) for a newer release's fall that nothing in the sitting shows to be its own; (None, what was seen: head, text,
+        measure, low) for one that is (slower_in_turns). low: how far (%) the older release is below its own earlier number."""
+        at, mine, runs = (f["key"], f["sha"]), f["release"], self.launches()
+        lines = self.releases()[at]
+        older = older_ones(lines, mine)
+        if not older:
+            return f"{f['before']} did not run beside it: nothing says whether the phone was well", None
+        old = f["before"] if f["before"] in older else max(older, key=release_of)
+        its, back = arm_row(lines[old])["prefill"], self.earlier_prefill(*at, old, f["when"], only=True)
+        if not its or not back:
+            return f"{old} beside it has no {'earlier number' if its else 'counted run'} that says how the phone was", None
+        tokens = {tag: sorted({int(float(row["prompt_tokens"] or 0)) for row in lines[tag]}) for tag in (old, mine)}
+        few, many = min(tokens[old] + tokens[mine]), max(tokens[old] + tokens[mine])
+        if not few:
+            return "a launch does not say how long its prompt was: nothing shows that the two read the same one", None
+        if many - few > few * TOKENS_APART / 100:
+            return (f"the prompt has {', '.join(map(str, tokens[mine]))} tokens in {mine} and {', '.join(map(str, tokens[old]))} in "
+                    f"{old}: the prompt comes before the release"), None
+        of = lambda run, tag: [row for row in run["rows"].get(at, ()) if row["engine_version"] == tag]  # noqa: E731
+        if f["key"][2] in GPU_ACCELERATOR_ARMS:     # a build with another accelerator is no other release of the same thing
+            ran = {tag: sorted({(run["record"].get("conditions") or {}).get("gpuAccelerator") or "not recorded"
+                                for run in runs if of(run, tag)}) for tag in (old, mine)}
+            if ran[old] != ran[mine] or len(ran[old]) > 1 or "not recorded" in ran[old]:
+                return (f"the GPU accelerator is {', '.join(ran[mine])} in {mine} and {', '.join(ran[old])} in {old}: the build "
+                        f"comes before the release"), None
+        rounds, taken = [], set()
+        for i, run in enumerate(runs):
+            value = launch_prefill(of(run, mine))
+            if not value:
+                continue        # not this cell, or a launch that is in no number for another reason than firstEver
+            j = next((j for j in (i - 1, i + 1) if 0 <= j < len(runs) and j not in taken and of(runs[j], old)
+                      and runs[j]["phone"] == run["phone"]
+                      and abs(runs[j]["at"] - run["at"]) <= datetime.timedelta(minutes=SLOWER_GAP_MINUTES)), None)
+            taken.add(j)
+            pair = [run] if j is None else [run, runs[j]]
+            first = [row["ttft_ms"] for r, tag in zip(pair, (mine, old)) for row in of(r, tag)[:1]]
+            rounds.append({"new": value, "old": None if j is None else launch_prefill(of(runs[j], old)), "first": j == i + 1,
+                           "counted": arm_row(of(run, mine))["prefill"] is not None and not any(map(self.built_cache, pair)),
+                           "out": "" if j is None else unlike_start(of(run, mine)[0], runs[j]["record"], run["record"]),
+                           "later": float(first[0]) - float(first[1]) if len(first) == 2 and all(first) else None})
+        change = (its / back[1] - 1) * 100
+        low = -change
+        why = slower_in_turns(rounds, low)
+        if why:
+            return why, None
+        read = [r for r in rounds if not r["out"]]
+        counted = [r for r in read if r["counted"]]
+        span = lambda values: " to ".join(dict.fromkeys(f"{v:.0f}" for v in (min(values), max(values))))  # noqa: E731
+        cache = len(read) - len(counted)
+        each = (f"in each of {len(counted)} counted rounds" + left_out(rounds) if not cache else
+                f"in each of {len(counted)} counted rounds, and in the {'one' if cache == 1 else cache} that built the engine's cache"
+                + left_out(rounds))
+        if many < prompt_clock.FEWEST_TOKENS:
+            later = [r["later"] for r in counted]
+            if None in later or min(later) <= FIRST_TOKEN_APART:
+                return (f"{prompt_clock.TOO_FEW} ({many}), and its first token does not come more than {FIRST_TOKEN_APART} ms "
+                        f"later in each round"), None
+            seen = {"head": "new release, first token later", "measure": "first token",
+                    "text": f"{prompt_clock.TOO_FEW} ({many}); its first token comes later in {mine} than in {old} beside it {each}, "
+                            f"by {span(later)} ms"}
+        else:
+            below = span([(1 - r["new"] / r["old"]) * 100 for r in read])
+            seen = {"head": "new release slower", "measure": "prompt speed",
+                    "text": f"{mine} is slower than {old} beside it {each}, by {below} %"}
+        seen["text"] += (f"; {old} itself reads {its:.1f}, {change:+.1f} % against its own {back[1]:.1f} in {back[0]}"
+                         + (f". Against it: the phone was slower too, by that {low:.1f} %, so both numbers are low"
+                            if low >= SLOWER_OLD_LOW_PCT else "") + ". One night so far, to be measured again")
+        return None, dict(seen, low=low)
+
+    def built_cache(self, run):
+        """Did a launch build the engine's cache? By its record (firstEver, engineCache) or, where the record does not say it, by the
+        engine's own log."""
+        path, r = run["path"], run["record"]
+        if lab_pairs.built_cache(r):
+            return True
+        _, log = resolve_raw_log(path, r, self.path, self.repo.top)
+        return bool(log) and builds_weight_cache(r.get("runtime") or "", cache_text(log, self.texts) or "")
+
+    def releases(self):
+        """{(prefill_key, model sha256): {release: the cell's rows}} of the dir's launches."""
+        out = collections.defaultdict(lambda: collections.defaultdict(list))
+        for run in self.launches():
+            for at, rows in run["rows"].items():
+                for row in rows:
+                    out[at][row["engine_version"]].append(row)
+        return out
+
+    def launches(self):
+        """The dir's launches as each phone ran them: phone, at (its start), path and record (the raw one), rows
+        ((prefill_key, model sha256) -> its rows as the summary reads them). A launch = the records of one start time and one
+        cell; a phone = a DDP unit's execution (one unit's stay in the session), else the serial's hash."""
+        if self._launches is None:
+            runs = {}
+            for p, r in self.records:
+                at = parse_time(r.get("timestamp")) if r is not None else None
+                if at is None:
+                    continue
+                phone = (((r.get("conditions") or {}).get("ddp") or {}).get("executionId")
+                         or (r.get("device") or {}).get("serialSha256") or "")
+                run = runs.setdefault((phone, at, cell_of(r)), {
+                    "phone": phone, "at": at, "path": p, "record": r, "rows": collections.defaultdict(list)})
+                row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
+                if row is not None:
+                    row = as_csv_row(row)
+                    run["rows"][(prefill_key(row), (r.get("model") or {}).get("sha256"))].append(row)
+            self._launches = [runs[key] for key in sorted(runs)]
+        return self._launches
 
     def bundles_of(self, name):
         """{Core AI model id: hashes} of a dir's session_provenance.txt; {} without the file or without such a line."""
@@ -1829,6 +2112,8 @@ class Check:
             # write / would rewrite / removed / would remove / not written (why)), its cells, its
             # text-fail cells; None for a dir with no cell to screen and no file
             "text_screen": self.screen_result,
+            # a newer release that is slower than the one beside it (check_release_prefill): notes, never a finding
+            "release_slower": self.release_slower,
         }
 
 
@@ -1915,6 +2200,10 @@ def render_markdown(results):
         for f in r["findings"]:
             tail = f" — allowed by {f['allowed_by']['commit']} ({f['allowed_by']['reason']})" if f["allowed_by"] else ""
             L.append(f"  - {f['severity']} `{f['rule']}`: {f['detail']}{tail}")
+    slower = [(r["name"], x["detail"]) for r in results for x in r.get("release_slower") or ()]
+    if slower:
+        L += ["", "## A new release that is slower", "", "No verdict reads these; seen in one run so far.", ""]
+        L += [f"- `{name}` — {detail}" for name, detail in slower]
     screened = [r for r in results if r.get("text_screen")]
     if screened:
         L += ["", "## Text screen", "",
@@ -1970,6 +2259,8 @@ def main(argv=None):
             for f in r["findings"]:
                 tail = f"  [allowed: {f['allowed_by']['commit']}]" if f["allowed_by"] else ""
                 print(f"        {f['severity']} {f['rule']}: {f['detail']}{tail}")
+        for x in r["release_slower"]:
+            print("        " + x["detail"])
         if r["text_screen"]:
             print("        " + screen_text(r["text_screen"]))
     total = collections.Counter(r["verdict"] for r in results)

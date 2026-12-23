@@ -753,6 +753,313 @@ def check_gpu_gate(tmp):
        "an allow-list line excuses prefill-drop")
 
 
+# two releases of one cell side by side (check_release): both newer than every pin, so neither pin rule reads them
+OLDER, NEWER, THIRD = "v98.1.0", "v98.2.0", "v98.3.0"
+
+
+def turns_unit(raw, name, launches, model="fake/m", pinned=OLDER, minutes=0, arm="litert-lm-gpu", own=False, prompt=1024, device=None,
+               started=None):
+    """A sitting of one cell on one phone, a DDP unit or (`own`) an attached one, that began `minutes` from now. `launches`, in the
+    order they ran: (release, prefill) and a dict of what is not as usual: wait (minutes since the launch before, 6), ever
+    (firstEver), phone, model, clock (how far below its maximum, %, each cluster's ceiling stood at the start; without it no clock
+    is recorded), accel (conditions.gpuAccelerator, None = not recorded), tokens (of its prompt), ttft (ms), text (its text
+    check), log (its engine log). A release other than `pinned` goes into a beside capture, under run_cell.py's file name
+    (capture_stem). `device`: SESSION.json's device_key, one of its own without it; `started`: what stands there instead of the time."""
+    # a prompt with fewer tokens than a long one has words did not arrive (stored_reply.no_prompt)
+    unit, task = ddp_unit(raw, name, cells=[]), "long-context-1024-gen256" if prompt > 512 else "short-chat"
+    with open(os.path.join(unit, "SESSION.json"), "r+") as fh:
+        session = dict(json.load(fh), device_key=device or f"s26-{name}",
+                       started=str(datetime.datetime(2099, 7, 1, 2) + datetime.timedelta(minutes=minutes)) if started is None else started)
+        fh.seek(0)
+        json.dump(session, fh)
+        fh.truncate()
+    at = minutes
+    for i, (tag, prefill, *rest) in enumerate(launches):
+        opts = rest[0] if rest else {}
+        at += opts.get("wait", 6)
+        mid, tokens = opts.get("model", model), opts.get("tokens", prompt)
+        r = ddp_record(i, arm, tag, model=mid, task=task, prompt=tokens)
+        r["timestamp"] = now(at)
+        r["model"].update(sha256="a" * 64, file=mid.split("/")[-1] + ".litertlm")
+        r["metrics"].update(promptTokensPerSecond=prefill, firstEver=bool(opts.get("ever")),
+                            firstTokenLatencyMS=opts.get("ttft", 1000 * (tokens or 0) / prefill))
+        r["conditions"]["ddp"].update(executionId=opts.get("phone", "unit-1"), jobId="job-1", runIndex=i)
+        r["conditions"].update(protocolFlags=[], textCheck={"status": opts.get("text", "PASS"), "flags": []})
+        if opts.get("clock"):
+            r["conditions"]["cpuMaxFreqMHz"] = {f"policy{p}": {"min": 4000, "start": 4000 * (1 - d / 100), "hw": 4000}
+                                                for p, d in zip((0, 6), opts["clock"])}
+        if "accel" in opts:
+            r["conditions"]["gpuAccelerator"] = opts["accel"]
+        if own:
+            del r["device"]["ddp"], r["conditions"]["ddp"]
+        stem = (f"{arm}_{mid.replace('/', '_')}_{task}" + ("" if tag == pinned else f"__beside{tag}")
+                + f"_2099-07-01T00-00-{i:02d}_run1")
+        if opts.get("log"):
+            r["provenance"]["rawLog"] = stem + ".log"
+            with open(os.path.join(unit, "app-path-android", stem + ".log"), "w") as fh:
+                fh.write(opts["log"] + "\n")
+        with open(os.path.join(unit, "app-path-android", stem + ".json"), "w") as fh:
+            json.dump(r, fh)
+    return unit
+
+
+def check_release(tmp):
+    """2026-12-23: a newer release that is slower than the older one in turns beside it is a note (release_slower); every
+    other fall stays a prefill-drop. The earlier sittings read 1000 on OLDER. Each limit has a case just inside and one just outside."""
+    import session_check
+    print("--- a newer release beside the older one: its own speed, or the phone's")
+    raw = os.path.join(tmp, "release", "results", "raw")
+    os.makedirs(raw)
+    o, n, t = (lambda v, tag=tag, **kw: (tag, v, kw) for tag in (OLDER, NEWER, THIRD))
+    x = lambda **kw: (OLDER, 500, dict(kw, model="fake/other"))
+    first = lambda v, **kw: n(v, ever=True, **kw)
+    week = lambda k, launches, **kw: turns_unit(raw, f"2099-09-0{k}-dashboard-v1-s26-{'' if kw.get('own') else 'ddp-m1q-36-'}"
+                                                f"{len(os.listdir(raw))}-android", launches, **kw)
+    # the earlier sittings, days before (minutes back): one cell a model id, so that every case has its own history
+    day = 24 * 60
+    hist_units, cases = [], {}
+
+    def case(key, launches, before=(o(1000), o(1000), o(1000)), back=-7 * day, **kw):
+        if before:
+            hist_units.append(week(1, before, model=f"fake/{key}", minutes=back,
+                                   **{k: v for k, v in kw.items() if k in ("arm", "own", "prompt")}))
+        cases[key] = week(2, launches, model=f"fake/{key}", **kw)
+
+    turned = lambda a, b, **kw: [o(a[0], **kw), first(b[0], **kw), n(b[1], **kw), o(a[1], **kw), o(a[2], **kw), n(b[2], **kw)]
+    flat = lambda a, b, **kw: turned((a,) * 3, (b,) * 3, **kw)
+    only = lambda launches, tag, **more: [(g, v, dict(kw, **more) if g == tag else kw) for g, v, kw in launches]
+    well, low = (1010, 990, 1000), (690, 680, 700)
+    case("slower", turned(well, low))
+    case("phone", turned((700, 690, 710), (480, 470, 490)))
+    case("one-round-alike", [o(1000), n(600), n(610), o(1000), o(1000), n(985)])
+    case("block", [o(1010), x(), o(990), x(), o(1000), n(690), n(680), n(700)])
+    case("another-cell-between", [o(1010), x(), first(690), n(680), x(), o(990), o(1000), x(), n(700)])
+    case("two-phones", [o(1010), first(690), n(680, phone="unit-2"), o(990), o(1000), n(700, phone="unit-2")])
+    case("two-rounds", [o(1010), n(690), n(680), o(990)])
+    case("one-counted", [o(1010), first(690), first(680), o(990), o(1000), n(700)])
+    case("always-second", [o(1010), first(690), o(990), n(680), o(1000), n(700)])
+    case("shared-partner", [first(690), o(1010), n(680), x(), o(1000), n(700), o(990)])
+    case("in-no-number", [*turned(well, low), x(), n(100, text="FAIL")])
+    case("no-older", [n(690), n(680), n(700)], pinned=NEWER)
+    case("older-new-too", turned(well, low), before=[o(1000, tag="v98.0.0")] * 3)
+    case("own-number-fell", turned(well, low), before=[o(1000), n(1000), n(1000), o(1000), o(1000), n(1000)])
+    case("pinned-fell", turned((690, 680, 700), (1000, 990, 1010)))
+    case("accelerator", only(turned(well, low), NEWER, accel="static-source"))
+    case("accelerator-unknown", turned(well, low, accel=None))
+    # just inside and just outside: a fall at all, each round, the older one's own number (held, and named in the note), the gap
+    for key, launches in {
+            "fall-in": flat(1000, 745), "fall-out": flat(1000, 755),
+            "round-in": [o(1000), first(874), n(690), o(1000), o(1000), n(680)],
+            "round-out": [o(1000), first(876), n(690), o(1000), o(1000), n(680)],
+            "older-in": flat(901, 630), "older-out": flat(899, 630), "low-in": flat(949, 660), "low-out": flat(951, 660),
+            "gap-in": [o(1010), first(690, wait=30), n(680), o(990, wait=30), o(1000), n(700, wait=30)],
+            "gap-out": [o(1010), first(690, wait=31), n(680), o(990, wait=31), o(1000), n(700, wait=31)],
+            "half-in": flat(1000, 505), "half-out": flat(1000, 495),
+            "tokens-in": only(flat(1000, 690), NEWER, tokens=1126), "tokens-out": only(flat(1000, 690), NEWER, tokens=1127)}.items():
+        case(key, launches)
+    # half is asked of the line beside, not of last week's number
+    case("half-beside", turned((1010, 990, 1000), (480, 470, 490)), before=[o(800)] * 3)
+    case("half-last-week", flat(910, 480))
+    # one cell of the newer release at less than half keeps its other cells' falls: in one dir, in another one of the same phone and
+    # night, not on another phone and not in another night
+    for key, where, late in (("night", "phone-1", 120), ("other-phone", "phone-2", 120), ("other-night", "phone-3", 12 * 60),
+                             ("near-before", "phone-4", -719), ("near-after", "phone-5", 719), ("after-a-day", "phone-6", 160)):
+        case(key, turned(well, low), device=where)
+        case(f"{key}-half", flat(1000, 450), device="phone-9" if key == "other-phone" else where, minutes=late)
+    # a session by day, ten hours before: the night after it is one night still
+    case("day", flat(1000, 990), device="phone-6", minutes=-600)
+    # a neighbour whose SESSION.json names no time is passed over
+    for i, no_time in enumerate(("2099-07-01", "unknown", 20990701)):
+        case(f"no-time-{i}", turned(well, low), device=f"phone-7{i}")
+        case(f"no-time-{i}-half", flat(1000, 450), device=f"phone-7{i}", started=no_time)
+        case(f"no-time-{i}-own", turned(well, low), device=f"phone-8{i}", started=no_time)
+    # half of the fastest of two older ones; half of last week's number where no older one ran beside it
+    case("half-of-two", [*flat(1000, 480), x(), *(o(880, tag="v98.0.0") for _ in range(3))])
+    alone = [dict(model="fake/half-c"), dict(model="fake/half-d")]
+    hist_units.append(week(1, [(OLDER, 1000, m) for m in alone for _ in range(3)], minutes=-7 * day))
+    cases["half-alone"] = week(2, [(g, v, dict(kw, **alone[0])) for g, v, kw in turned(well, low)] + [(NEWER, 450, alone[1])] * 3)
+    # a prompt too short for a speed: its first token, more than 10 ms later in each round
+    case("short", turned(well, low), prompt=19)
+    case("tokens-127", turned(well, low), prompt=127)
+    case("tokens-128", turned(well, low), prompt=128)
+    for key, ms in (("first-token-in", 211), ("first-token-out", 210)):
+        case(key, only(only(turned(well, low), NEWER, ttft=ms), OLDER, ttft=200), prompt=19)
+    one_late = only(only(turned(well, low), NEWER, ttft=250), OLDER, ttft=200)
+    case("first-token-once", [(g, v, dict(kw, ttft=205) if i == 5 else kw) for i, (g, v, kw) in enumerate(one_late)], prompt=19)
+    case("first-token-unknown", [(g, v, dict(kw, ttft=None) if i == 5 else kw) for i, (g, v, kw) in enumerate(one_late)], prompt=19)
+    case("no-length", [(g, v, dict(kw, tokens=None) if i == 5 else kw) for i, (g, v, kw) in enumerate(turned(well, low))])
+    case("accelerator-mixed", [(g, v, dict(kw, accel="static-source") if i in (3, 5) else kw) for i, (g, v, kw) in enumerate(turned(well, low))])
+    # a phone's CPU: the pair's clocks at the start, both clusters (cl: the older launch's, the newer one's, a round each; the
+    # newer one's first launch built the engine's cache)
+    def clocks(key, cl, new=(690, 680, 700, 685), **kw):
+        case(key, [launch for i, (c, v) in enumerate(zip(cl, new)) for launch in (
+            (o(1000, clock=c[0]), n(v, clock=c[1], ever=i == 0)) if i % 2 == 0 else (n(v, clock=c[1]), o(1000, clock=c[0])))],
+             arm="litert-lm-cpu", **kw)
+
+    free, held_down = ((0, 0), (0, 0)), ((4, 10), (4, 10))
+    clocks("lab-in", [held_down, held_down, ((4, 10), (4, 12))])
+    clocks("lab-out", [held_down, held_down, ((4, 10), (4, 12.2))])
+    clocks("lab-other-cluster", [held_down, held_down, ((4, 10), (8, 10))])
+    clocks("lab-four", [held_down, ((4, 10), (4, 14)), held_down, held_down], new=(690, 990, 680, 700))
+    clocks("own-in", [free, free, ((0, 0), (5, 0))], own=True)
+    clocks("own-out", [free, free, ((5.2, 0), (5.2, 0))], own=True)
+    clocks("own-unrecorded", [free, free, (None, None)], own=True)
+    # the engine's own log says that a launch built the cache, its record does not: on either side
+    built, loaded = "XNNPack weight cache build for '/data/x'", "XNNPack weight cache loaded from '/data/x'"
+    for key, side, log in (("log-newer", NEWER, built), ("log-older", OLDER, built), ("log-loaded", NEWER, loaded)):
+        turns = turned(well, low, clock=(0, 0))
+        case(key, [(g, v, dict(kw, log=log) if g == side and i in (2, 3) else kw) for i, (g, v, kw) in enumerate(turns)],
+             arm="litert-lm-cpu", own=True)
+    # a log with a NUL byte cannot be read and says nothing
+    turns = turned(well, low, clock=(0, 0))
+    case("log-unreadable", [(g, v, dict(kw, log="start\0 rest") if i == 2 else kw) for i, (g, v, kw) in enumerate(turns)],
+         arm="litert-lm-cpu", own=True)
+    # a night with both releases, then the older one on a slow phone, and the newer one as the pinned line
+    both = turned(well, low)
+    case("week-after", turned((690, 680, 700), (470, 480, 460)), before=both)
+    case("pin-moved", [n(685), n(690), n(700)], before=both, pinned=NEWER)
+    hist_units.append(week(1, [o(1000), o(1000), o(1000)], model="fake/pin-moved", minutes=-day))
+    case("third", [t(695), t(690), t(700)], before=both, pinned=THIRD)
+    # which one is the older one beside it: never a newer one, last week's where it ran, else the newest of the older ones
+    first_tag, between = "v98.0.0", "v98.0.5"
+    beside = lambda tag, other: [o(1000, tag=tag), first(690), n(680), o(1000, tag=tag), o(1000, tag=tag), n(700), x(),
+                                 *(o(1000, tag=other) for _ in range(3 if other else 0))]
+    case("newer-beside", beside(THIRD, None), before=[o(1000)] * 3 + [t(1000)] * 3, pinned=THIRD)
+    hist_units.append(week(1, [o(1000, tag=first_tag)] * 3 + [o(1000)] * 3, model="fake/last-weeks", minutes=-7 * day, pinned=first_tag))
+    case("last-weeks", beside(first_tag, OLDER), before=None, pinned=first_tag)
+    hist_units.append(week(1, [o(1000)] * 3 + [o(1000, tag=between)] * 3, model="fake/newest-older", minutes=-14 * day))
+    case("newest-older", beside(OLDER, between), before=[o(1000, tag=first_tag)] * 3)
+    hist = os.path.join(tmp, "release-history.csv")
+    rows = []
+    for u in hist_units:
+        name = os.path.basename(u)
+        for f in sorted(f for f in os.listdir(os.path.join(u, "app-path-android")) if f.endswith(".json")):
+            path = os.path.join(u, "app-path-android", f)
+            row = build_summary.device_row(path, json.load(open(path)), {}, campaign=f"results/raw/{name}")
+            rows.append(dict(row, source=f"results/raw/{name}/app-path-android/{f}"))
+    with open(hist, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    md = os.path.join(tmp, "release.md")
+    rc, res, out = run(list(cases.values()), "--markdown", md, history=hist)
+    drops = {k: [f["detail"] for f in res[os.path.basename(d)]["findings"] if f["rule"] == "prefill-drop"] for k, d in cases.items()}
+    slower = {k: res[os.path.basename(d)].get("release_slower", []) for k, d in cases.items()}
+
+    def held(key, words, what, of=NEWER, times=1):
+        got = drops[key]
+        ok(len(got) == times and not slower[key] and f"({of})" in got[-1] and words in got[-1], f"{what}: held ({slower[key] or got})")
+
+    def note(key, words, what, **entry):
+        got = slower[key]
+        ok(not drops[key] and len(got) == 1 and all(w in got[0]["detail"] for w in ([words] if isinstance(words, str) else words))
+           and all(got[0].get(k) == v for k, v in entry.items()), f"{what}: a note ({got or drops[key]})")
+
+    in_two = f"{NEWER} is slower than {OLDER} beside it in each of 2 counted rounds, and in the one that built the engine's cache"
+    note("slower", ("new release slower, seen in one run: ", "31.0 % below 1000.0", in_two + ", by 30 to 32 %; ", f"{OLDER} itself reads 1000.0, "
+                    "+0.0 % against its own 1000.0", ". One night so far, to be measured again"),
+         "31 % slower in three turned rounds, the older one as always", measure="prompt speed", older_drop=0.0, repeat=False)
+    s = slower["slower"][0] if slower["slower"] else {"detail": "", "records": []}
+    ok(len(s["records"]) == 3 and all(os.path.exists(os.path.join(cases["slower"], p)) and f"__beside{NEWER}_" in p for p in s["records"])
+       and s["detail"] in res[os.path.basename(cases["slower"])]["notes"] and s["detail"] in out and s["detail"] in open(md).read(),
+       "the note names its records, and stands in the notes, on the screen and in the markdown")
+    held("phone", "is down too, 30.0 % below its own earlier number: the phone", "both 30 % down and more, the newer one's says the phone", times=2)
+    held("one-round-alike", "in 2 of 3 rounds only", "alike in one round of three")
+    held("block", "2 of its 3 launches had no counted launch of the older release right beside them",
+         "the older one in its rounds, the newer one in one block after them")
+    held("another-cell-between", "3 of its 3 launches had no counted", "another cell between the two in every round")
+    held("two-phones", "2 of its 3 launches had no counted", "two of the rounds on two phones")
+    held("two-rounds", "2 rounds beside the older release, 2 of them counted: too few", "two rounds")
+    held("one-counted", "3 rounds beside the older release, 1 of them counted: too few", "three rounds, one counted")
+    held("always-second", "it ran after the older release in every round", "never first")
+    held("shared-partner", "1 of its 3 launches had no counted", "two launches of the newer one beside one of the older")
+    note("in-no-number", in_two, "a launch more whose reply failed the text check, in no number and in no round")
+    held("no-older", f"{NEWER} against {OLDER}: {OLDER} did not run beside it: nothing says",
+         "the pinned version moved, no older line, no earlier number of its own")
+    held("older-new-too", "has no earlier number that says how the phone was", "the older one of the two is new on this phone as well")
+    held("own-number-fell", "31.0 % below 1000.0", "the newer release read 1000 last week itself, as any row's fall")
+    ok(" against " not in "".join(drops["own-number-fell"]), "its own fall says nothing of another release")
+    held("pinned-fell", "31.0 % below 1000.0", "the older one fell, the newer one did not", of=OLDER)
+    held("accelerator", f"the GPU accelerator is static-source in {NEWER} and prebuilt-dynamic in {OLDER}: the build comes before",
+         "the newer one on another GPU accelerator")
+    held("accelerator-unknown", f"the GPU accelerator is not recorded in {NEWER} and not recorded in {OLDER}", "no accelerator on record")
+    print("    just inside and just outside of each limit")
+    note("fall-in", "25.5 % below 1000.0", "25.5 % below last week")
+    ok(not drops["fall-out"] and not slower["fall-out"], f"24.5 % below last week: nothing ({drops['fall-out'] or slower['fall-out']})")
+    note("round-in", "by 13 to 32 %", "one round 12.6 % below its neighbour")
+    held("round-out", "in 2 of 3 rounds only", "one round 12.4 % below its neighbour")
+    note("older-in", "-9.9 % against its own 1000.0", "the older one 9.9 % down", repeat=True)
+    held("older-out", "is down too, 10.1 % below its own", "the older one 10.1 % down")
+    note("low-in", "Against it: the phone was slower too, by that 5.1 %", "the older one 5.1 % down, named", repeat=True, older_drop=5.1)
+    note("low-out", "-4.9 % against", "the older one 4.9 % down", repeat=False, older_drop=4.9)
+    ok("Against it" not in "".join(e["detail"] for e in slower["low-out"]), "4.9 % is not held against it")
+    note("gap-in", in_two, "30 minutes between the two")
+    held("gap-out", "3 of its 3 launches had no counted", "31 minutes between the two")
+    note("half-in", "by 50 %", "49.5 % below the one beside it")
+    held("half-out", "reads less than half of the older one", "50.5 % below the one beside it")
+    note("tokens-in", in_two, "a prompt 10.0 % longer (1126 tokens for 1024)")
+    held("tokens-out", f"the prompt has 1127 tokens in {NEWER} and 1024 in {OLDER}", "a prompt 10.1 % longer")
+    held("half-beside", "40.0 % below 800.0", "40 % below last week's number, 52 % below the older one beside it")
+    note("half-last-week", "52.0 % below 1000.0", "52 % below last week's number, 47 % below the older one beside it", repeat=True)
+    held("night", "reads less than half of the older one (" + os.path.basename(cases["night-half"]) + ")",
+         "another cell of the release at less than half in another dir of the phone's night")
+    for key, what in (("near-before", "11 h 59 min before"), ("near-after", "11 h 59 min after"),
+                      ("after-a-day", "160 minutes after, with a session ten hours before")):
+        held(key, "reads less than half of the older one (" + os.path.basename(cases[key + "-half"]) + ")",
+             f"another cell of the release at less than half {what}")
+    for i in range(3):
+        note(f"no-time-{i}", in_two, "a neighbour whose session names no time")
+        note(f"no-time-{i}-own", in_two, "its own session names no time")
+    held("half-of-two", "reads less than half of the older one", "less than half of the faster of two older ones")
+    ok(len(drops["half-alone"]) == 2 and not slower["half-alone"] and all(any(w in d for d in drops["half-alone"]) for w in (
+        "reads less than half of the older one", "did not run beside it")),
+       f"another cell fell by more than half with no older one beside it: both held ({drops['half-alone']})")
+    for key, what in (("other-phone", "on another phone"), ("other-night", "12 hours later")):
+        note(key, in_two, f"another cell of the release at less than half {what}")
+    held("short", "too few prompt tokens for a speed (19), and its first token does not come more than 10 ms later",
+         "19 tokens, the first one 9 ms later")
+    note("tokens-127", ("new release, first token later, seen in one run: ", f"too few prompt tokens for a speed (127); its first token comes "
+                        f"later in {NEWER} than in {OLDER} beside it in each of 2 counted rounds", "by 54 to 58 ms"),
+         "127 tokens have no speed", measure="first token")
+    ok("slower" not in "".join(e["detail"] for e in slower["tokens-127"]), "and nothing calls it slower")
+    note("tokens-128", in_two, "128 tokens have one", measure="prompt speed")
+    note("first-token-in", "by 11 ms", "the first token 11 ms later in each round", measure="first token")
+    held("first-token-out", "does not come more than 10 ms later", "the first token 10 ms later")
+    held("first-token-once", "does not come more than 10 ms later in each round", "the first token 50 ms later in one round, 5 ms in the other")
+    held("first-token-unknown", "does not come more than 10 ms later in each round", "one first token not on record")
+    held("no-length", "a launch does not say how long its prompt was", "a launch without its prompt's length")
+    held("accelerator-mixed", f"prebuilt-dynamic, static-source in {NEWER} and prebuilt-dynamic, static-source in {OLDER}",
+         "each release on both GPU accelerators")
+    note("log-unreadable", in_two, "a log that cannot be read")
+    note("lab-in", in_two, "a lab phone's CPU, one pair 2 points apart at the start")
+    note("own-in", in_two, "an own phone's CPU, one start 5 % down")
+    for key, why, what in (
+            ("lab-out", "the clocks at the start were 2.2 points apart", "a lab phone, one pair 2.2 points apart at the start"),
+            ("lab-other-cluster", "the clocks at the start were 4.0 points apart", "a lab phone, one pair 4 points apart on its other cluster"),
+            ("own-out", "a clock at the start was 5.2 % below its maximum", "an own phone, both launches of one pair 5.2 % down"),
+            ("own-unrecorded", "the clocks at the start were not recorded", "an own phone, one pair without its clocks")):
+        held(key, f"2 rounds beside the older release, 1 of them counted: too few to tell (it takes 3 and 2); 1 left out: {why}", what)
+    note("lab-four", in_two + "; 1 left out: the clocks at the start were 4.0 points apart", "four pairs, the one with unlike clocks read alike")
+    for heat, why in ((("nominal", "nominal"), ""), (("nominal", "fair"), "a launch did not start at the heat state nominal")):
+        got = session_check.unlike_start({"platform": "ios", "runtime": "litert-lm-cpu"}, *({"metrics": {"initialThermalState": h}} for h in heat))
+        ok(got == why, f"an iPhone's CPU, started at {' and '.join(heat)}: {why or 'a pair'} ({got})")
+    held("log-newer", "3 rounds beside the older release, 1 of them counted", "the newer one's log says that a second launch built the cache")
+    held("log-older", "3 rounds beside the older release, 1 of them counted", "the older one's log says that a launch built the cache")
+    note("log-loaded", in_two, "the log says that the cache was loaded")
+    ok(len(drops["week-after"]) == 2 and any(f"({OLDER})" in d and "31.0 % below 1000.0" in d for d in drops["week-after"]),
+       "the week after a night with both, on a slow phone: the older line is held against its own 1000, not against the newer "
+       f"one's 690 ({drops['week-after']})")
+    ok(not drops["pin-moved"] and not slower["pin-moved"] and any("690.0 against 690.0" in t for t in res[
+        os.path.basename(cases["pin-moved"])]["notes"]),
+       "the pin moved after a night beside the older one: held against its own number of that night, not against a later one of "
+       f"the older release ({drops['pin-moved']})")
+    held("third", f"{THIRD} against {OLDER}", "a third release, against the pinned line of the earlier night, not against the other one's", of=THIRD)
+    ok("below 1000.0" in "".join(drops["third"]), "and against its number")
+    held("newer-beside", f"{OLDER} did not run beside it", "only a still newer release ran beside it")
+    note("last-weeks", f"slower than {first_tag} beside it", "two older ones, last week's in turns beside it")
+    note("newest-older", f"slower than {OLDER} beside it", "two older ones, neither of them last week's: the newer of the two")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -1767,6 +2074,7 @@ def main():
        "an iPhone payload's text cells are screened alike (its FAIL on pin-drift aside): PASS:screen")
 
     check_gpu_gate(tmp)
+    check_release(tmp)
 
     print("--- usage")
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)
