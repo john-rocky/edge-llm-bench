@@ -6082,12 +6082,12 @@ def own_firing(schedule, args):
 
 def morning_check_missed():
     """The morning check (scripts/night_report.py, docs/morning-check-v1.md) when the last whole report is more than a day
-    old: its own agent is not loaded, or it broke. It only reads; whatever it does, the firing's end stays what it was."""
+    old: its own agent is not loaded, or it broke. It only reads. Started and not waited for: this process is a sitting to
+    every post (running_drivers), and launchd starts no firing while it lives."""
     try:
-        p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "night_report.py"), "--if-missed"], cwd=ROOT,
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120)
-        for said in filter(None, (p.stdout.strip(), p.stderr.strip())):
-            log(f"morning check: exit {p.returncode}: {one_line(said, 1500)}")
+        with open(os.path.join(LOG_DIR, "morning-check.out"), "a") as out:
+            subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "night_report.py"), "--if-missed"], cwd=ROOT,
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     except (OSError, subprocess.SubprocessError) as e:
         log(f"morning check: not run ({type(e).__name__})")
 

@@ -793,15 +793,31 @@ def job_cases(nr):
     ok(fire("auto", "--schedule", other) == (0, 0), "nor one with another schedule (a test, a trial)")
     asked = []
 
-    def run(cmd, **kw):
-        asked.append(cmd[1:])
-        raise subprocess.TimeoutExpired(cmd, 1)
-    with mock.patch.object(job.subprocess, "run", run), contextlib.redirect_stdout(io.StringIO()):
+    def popen(cmd, **kw):       # no wait, no pipe of this process: while it lives every post takes it for a sitting
+        asked.append(cmd[1:] if kw.get("start_new_session") and kw["stdout"] is not subprocess.PIPE else kw)
+        raise OSError("no such file")
+    with mock.patch.object(job.subprocess, "Popen", popen), contextlib.redirect_stdout(io.StringIO()):
         try:
             job.morning_check_missed()
-        except subprocess.TimeoutExpired:
+        except OSError:
             asked.append("the firing broke with it")
-    ok(asked == [[os.path.join(job.ROOT, "scripts", "night_report.py"), "--if-missed"]], "it asks for the missed report only, and a check that hangs does not break the firing")
+    ok(asked == [[os.path.join(job.ROOT, "scripts", "night_report.py"), "--if-missed"]], "it asks for the missed report only, waits for nothing, and a check that does not start does not break the firing")
+
+
+def second_firing_cases(nr):
+    """The phone's own 02:00 firing breaks, and its 05:30 firing leaves a line."""
+    for verdict, words in (("OK", "ok"), ("BUSY", "no part left to run now: r2")):
+        w = Week(nr, files=5, own=True, slots=("02:00", "05:30"))
+        w.given = {"installed": {LABEL + ".p1": at(-9).timestamp()}}
+        w.night(0, "r1", only="p1")
+        w.choice(at(1, "02:00"), "p1", only="p1")
+        w.log("p1", at(1, "02:20"), "round 1")
+        err = w.write("logs/dashboard-job/launchd.p1.err", "Traceback (most recent call last):\n  File x\nOSError: [Errno 5] Input/output error\n")
+        os.utime(err, (at(1, "02:21").timestamp(),) * 2)
+        w.night(1, "r2", verdict, words, only="p1", clock="05:30", hours=2)
+        f = w.facts(at(1))
+        ok(any(x.id == "crash:p1" and x.person for x in f["findings"]) and any("the firing p1 of 02:00: it chose p1 and left no result line" in x for x in f["stopped"]),
+           f"a firing that broke is named and a person called, whatever line the next one left ({verdict})")
 
 
 def join_cases(nr):
@@ -1216,7 +1232,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, firing_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
+        cases = (week_cases, firing_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

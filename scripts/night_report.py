@@ -507,9 +507,11 @@ def firings(schedule, only, since, now, seen, rows, posts, probes):
             out.append((due, "missing", "nothing started"))
             continue
         first = next((c for c in run if c.chosen), None)
+        after = next((c.at for c in mine if c.at >= nxt - datetime.timedelta(minutes=1)), None)      # the next firing: its lines are not this one's
+        until = after - datetime.timedelta(minutes=1) if after else nxt + datetime.timedelta(hours=1)
         took = {k for c in run if first and c.at - first.at < datetime.timedelta(hours=2) for k in c.chosen}    # one passed over, then the next
         if first is not None and not any(probes.running(k) for k in took) and not any(
-                r["device"] in {*took, only or "auto"} and r["ended"] >= first.at and r["started"] < nxt + datetime.timedelta(hours=1) for r in rows):
+                r["device"] in {*took, only or "auto"} and r["ended"] >= first.at and r["started"] < until for r in rows):
             crash, late_for = crashed(only, due, now), next(filter(None, (too_late(k, first.at) for k in sorted(took))), None)
             if late_for and not crash:
                 out.append((due, "came", f"{first.at:%H:%M}, too late for every run left"))
@@ -1753,7 +1755,7 @@ def call_out(text):
     cmd = job.local_path("morning_call")
     if not cmd:
         print(text, end="")
-        return True, "printed (no morning_call in ops/local-paths.json)"
+        return sys.stdout.isatty(), "printed (no morning_call in ops/local-paths.json)"      # into a log: nobody was told
     try:
         p = subprocess.run(["/bin/sh", "-c", cmd], input=text, text=True, capture_output=True, timeout=20)
     except (OSError, subprocess.SubprocessError) as e:

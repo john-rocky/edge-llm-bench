@@ -86,8 +86,9 @@ computer starts leaves its state in the bucket alone, and nothing is said about 
 
 In `ops/local-paths.json` (untracked):
 
-- `morning_call`: a shell command that gets the text on its standard input. Without it the text is printed. When it ends with
-  an error the call counts as not made, and the next morning makes it again.
+- `morning_call`: a shell command that gets the text on its standard input. Without it the text is printed, and
+  counts as told only on a terminal: a line in a log has told nobody. When the command ends with an error the call counts as
+  not made, and the next morning makes it again.
 - `switch_place`: the command that puts `ops/autopilot/switch.local.json` in place on this computer. Without it a plain one
   is named that turns the pushes and the publishing on.
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The
@@ -121,7 +122,8 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 
 It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared firing ends with
 `night_report.py --if-missed`, which makes the report when the last whole one is more than 26 hours old, so a check whose
-agent is not loaded, or that broke, is made up for the next night. A check that broke calls a person about itself the same
+agent is not loaded, or that broke, is made up for the next night. The firing starts it and does not wait for it (its lines are
+in `logs/dashboard-job/morning-check.out`): as long as a firing lives, every post takes it for a sitting. A check that broke calls a person about itself the same
 morning, once. All its questions to the machine together get 25 seconds of its 55, and what did not answer is one line of
 the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
 firing that never came: each watches the other. What neither sees is a computer that is off.
