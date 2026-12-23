@@ -1244,7 +1244,7 @@ launch. The text tasks keep their platform's regime (warm on the Apple lanes, co
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
 than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the
-middle of passes 2 to 4, `still_rising`, says `↗` and stands in no order), followed by the dashboard page.
+middle of passes 2 to 4, `still_rising`, says `↗` and is never called the slower one in it), followed by the dashboard page.
 Before this, the bench table read protocol cells by the platform's regime (an Apple cell with
 cold runs only showed no number, an Android llama-bench cell likewise) and the dashboard page by
 "cold where the cold pool has runs".

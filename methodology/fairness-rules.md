@@ -130,7 +130,7 @@ A launch that builds the engine's caches is out with all its passes (`conditions
 three passes is missing, failed its text check or ended badly. A cell without a launch that counts shows no number and says so, or,
 where all its launches built the caches, their middle with a note and in no order (§13); it never goes back to the first pass. The fifth pass counts for nothing. It shows whether the launch was still getting faster: where
 it is more than 5 % faster than the middle of passes 2 to 4, in the middle one of the cell's launches, on any of the three, the
-cell says "still rising" (`still_rising`) and stands in no order. All passes stay in the records and in the summary, and
+cell says "still rising" (`still_rising`) and is never called the slower one in it. All passes stay in the records and in the summary, and
 `conditions.countedPass` names the last one made.
 
 A row whose launches made fewer than four passes was measured the older way, and its number stays what it was: the first pass, for
@@ -609,8 +609,8 @@ between them.
      GPU takes two launches a side or medians more than 10 % apart, for the same reason. A model file of 12 GB or more, or of a size nobody knows, heats
      the machine: its launches take turns that change direction, on every device;
   6. the slowest launch of the faster one above the fastest launch of the slower one (of a side with one launch: its counted
-     passes), and medians more than 5 % apart, two times to the first token also more than 10 ms. No side was still rising
-     (below);
+     passes), and medians more than 5 % apart, two times to the first token also more than 10 ms. The slower one was
+     not held back (below);
   7. between two sittings, medians further apart than 10 % and than the largest difference this repository has between two
      sittings of one row on that device, place and task, for a first pass or for a later one as each side has it
      (`devices/sittings-differ.json`, with how it was counted). What is not in that table has no order between sittings. Both
@@ -620,7 +620,7 @@ between them.
   it), and the number of a row the middle one of its launches' numbers, for the reply, the prompt and the first token alike.
   ExecuTorch's program on the Mac is started for every run, so each of its runs is a launch. A fifth pass, where it is
   recorded, counts for nothing: it shows whether the launch was still rising. Where it is more than 5 % faster than the
-  middle of passes 2 to 4, the middle one over the row's launches, the row has no order.
+  middle of passes 2 to 4, the middle one over the row's launches, the row was held back.
 - On a phone's CPU, whose clock falls as it warms, an order takes one sitting in turns that change direction (A B, B A), so
   that neither runtime always runs right after the other, two launches a side or more, and the same start of every launch.
   On Android that is a free clock: both ceilings at 95 % or more of the hardware's maximum, or, on a lab phone that holds
@@ -629,9 +629,13 @@ between them.
   and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
   always open there: Q4_0 may be faster.
 - An iPhone's launch that starts in another heat state than `nominal` has no order on its GPU and Neural Engine either.
-- No order where other programs ran beside a launch that counts: from half a core on beside a CPU row, from one core on beside a GPU
-  or NPU row (`beside_cores` in `results/summary/device-runs.csv`; Windows: the second before and the second after the launch, Mac and
-  Linux: just before it). A record that does not say it takes nothing away.
+- A row was held back where its launches were still getting faster (above), or where other programs ran beside a launch that counts: from
+  half a core on beside a CPU row, from one core on beside a GPU or NPU row (`beside_cores` in `results/summary/device-runs.csv`; Windows:
+  the second before and the second after the launch, Mac and Linux: just before it). Each number stands by
+  itself: a prompt that was still getting faster holds back the prompt speed and the time to the first token, a reply the reply speed; other
+  programs hold back all three. Such a row is never called the slower one, because it could have been the faster one. It may be called the faster one, for it was faster all the same, and the line says so. Where other programs ran
+  beside it, that takes a lead of more than 10 %: they can also keep a chip's clocks up. Where both rows were held back there is no
+  order. A record that does not say it takes nothing away.
 - A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. The row says it
   (`thinking_note`). In the test app (Mac, iPhone) the time to the first token is that of the first text. Where one engine keeps the tag
   of the thought back and the other does not, its first token may have come up to four steps earlier, and an order has to hold after that.

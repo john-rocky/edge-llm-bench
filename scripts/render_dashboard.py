@@ -425,7 +425,7 @@ def cache_mark(c):
 
 def rising_mark(c):
     """The mark of a cell whose launches were still getting faster after the counted passes, "" on every other."""
-    return f"↗ {c['still_rising']}; no order" if c.get("still_rising") else ""
+    return f"↗ {c['still_rising']}; never called the slower one in it" if c.get("still_rising") else ""
 
 
 def grid_text(c):
@@ -688,7 +688,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              f"{SPREAD_FLAG:.0f}% bar (spread-rule; Android cold trials legitimately "
              f"spread wider, the mark is information, not a verdict). `stale` = older "
              f"than {stale_days} days. `↗` = the launches' fifth pass was still more than 5 % faster than the middle of "
-             "passes 2 to 4, which the number is: the cell stands in no order (cold-warm-split; the detail table says how "
+             "passes 2 to 4, which the number is: the cell is never called the slower one in what still rose (cold-warm-split; the detail table says how "
              "much). `— (not counted: …)` = every run of the "
              "session that could have given the cell's number failed the decoded-text "
              "check (an empty or broken reply, a prompt that never reached the model, or a kept beginning that never mentions "

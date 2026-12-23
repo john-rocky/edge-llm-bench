@@ -449,9 +449,14 @@ class SameState(unittest.TestCase):
                     self.assertAlmostEqual(a[1]["warm" if metric == "decode_tps" else "ttft"], 104)
                     self.assertEqual((a[1]["ranges"][metric][2], list(a[1]["rising"])), (9, [metric] if words else []), (last, metric))
                     beside = app(plat, arms[0], steady(60 if metric == "decode_tps" else 200), metric, first_step_ms="", harness_stamp="r-protocol-r4")
+                    self.assertEqual(board.not_ranked(plat, LONG, a, beside, metric), [])        # it is ahead, and faster still
+                    self.assertEqual(board.order(plat, LONG, a, beside, metric), (0, board.SAME_BITS), (plat, metric, last))
+                    said = board.order_words(plat, LONG, a, beside, metric, names=("A", "B"))
+                    self.assertEqual(said, "A is faster (same bits)" + "; A was still getting faster; it was faster all the same" * words)
+                    # behind, it could have been the faster one
+                    beside = app(plat, arms[0], steady(200 if metric == "decode_tps" else 60), metric, first_step_ms="", harness_stamp="r-protocol-r4")
                     self.assertEqual(any("still rising" in w for w in board.not_ranked(plat, LONG, a, beside, metric)), words)
                     self.assertEqual(board.order(plat, LONG, a, beside, metric) is None, words, (plat, metric, last))
-        self.assertIsNone(board.order("mac", LONG, app("mac", "llama.cpp", [(103, 104, 107, 109)]), app("mac", "mlx-swift", steady(100))))
         # it is the middle one of the launches that says so, not one of them
         self.assertEqual(app("windows", "llama.cpp-gpu", [(100, 100, 100, v) for v in (120, 101, 102)])[1]["rising"], {})
         for plat in ("windows", "mac"):
@@ -655,14 +660,32 @@ class SameState(unittest.TestCase):
             for reader, rows in read.items():
                 self.assertEqual(sorted((r["timestamp"][14:16], r["first_ever"]) for r in rows), [("10", "True")] * 2 + [("20", "False")] * 2, reader)
 
-    def test_other_programs_beside_a_launch_leave_no_order(self):
-        for plat, arms, task, line in (("mac", ("mlx-swift", "llama.cpp"), NATIVE, 1.0), ("windows", ("litert-lm-gpu", "llama.cpp-vulkan"), NATIVE, 1.0),
-                                       ("windows", ("litert-lm-cpu", "llama.cpp"), NATIVE, 0.5)):
+    def test_a_side_with_other_programs_beside_it_is_never_the_slower_one(self):
+        for plat, arms, line in (("mac", ("mlx-swift", "llama.cpp"), 1.0), ("windows", ("litert-lm-gpu", "llama.cpp-vulkan"), 1.0), ("windows", ("litert-lm-cpu", "llama.cpp"), 0.5)):
             for cores, free in (("", True), (f"{line - 0.004:.3f}", True), (f"{line:.3f}", False), ("1.952", False)):
-                for busy in (0, 1):
-                    pair = [cell(plat, arm, v, task, beside_cores=cores if i == busy else "") for i, (arm, v) in enumerate(zip(arms, ((20, 21, 22), (40, 41, 42))))]
-                    why = [w for w in board.not_ranked(plat, task, *pair) if "other programs" in w]
-                    self.assertEqual((board.order(plat, task, *pair) is not None, why), (free, [] if free else [f"other programs ran beside a launch ({float(cores):.1f} cores)"]), (plat, arms, cores, busy))
+                why = f"other programs ran beside a launch ({float(cores or 0):.1f} cores)"
+                # who had them beside it: the slower side, the faster one with a lead of 95 %, of 10.5 % and of 9.5 %, both
+                for busy, fast, stands, said in (((0,), 41, free, [why]), ((1,), 41, True, []), ((1,), 23.205, True, []), ((1,), 22.995, free, [why + ", and a lead of 10 % or less beside them proves nothing"]),
+                                                 ((0, 1), 41, free, [why])):
+                    pair = [cell(plat, arm, (v - .1, v, v + .1), NATIVE, beside_cores=cores if i in busy else "") for i, (arm, v) in enumerate(zip(arms, (21, fast)))]
+                    got = [board.order(plat, NATIVE, *x) for x in (pair, pair[::-1])]
+                    self.assertEqual(got, [(1, board.SAME_BITS), (0, board.SAME_BITS)] if stands else [None, None], (plat, arms, cores, busy, fast))
+                    self.assertEqual([w for w in board.not_ranked(plat, NATIVE, *pair) if "other programs" in w], [] if stands else said, (plat, arms, cores, busy, fast))
+                    self.assertEqual(board.order_words(plat, NATIVE, *pair, names=("A", "B")).endswith("; other programs ran beside B; it was faster all the same"), stands and not free)
+        # each number stands by itself. Qwen3 4B on a PC's GPU: LiteRT-LM's reply is 6.6 % faster, and only llama.cpp's prompt was still rising
+        lite = cell("windows", "litert-lm-gpu", (144.9, 145.1, 145.3), NATIVE, prefill_tps="900", ttft_ms="1100")
+        for prompt, first in (("700", "1400"), ("1200", "800")):
+            rival = cell("windows", "llama.cpp-cuda", (136, 136.2, 136.4), NATIVE, prefill_tps=prompt, ttft_ms=first)
+            for what, stops in ((None, ()), ("prefill_tps", ("prefill_tps", "ttft_ms")), ("ttft_ms", ("prefill_tps", "ttft_ms")), ("decode_tps", ("decode_tps",))):
+                late = rival[0], {**rival[1], "rising": {what: 7} if what else {}, "first_token_clock": lite[1]["first_token_clock"]}
+                for metric in board.SPEEDS:
+                    calm = board.order("windows", NATIVE, lite, (late[0], {**late[1], "rising": {}}), metric)
+                    self.assertIsNotNone(calm, metric)
+                    self.assertEqual(board.order("windows", NATIVE, lite, late, metric), None if metric in stops and calm[0] == 0 else calm, (prompt, what, metric))
+        # still getting faster and other programs beside it: the line says both
+        a = ("llama.cpp", {**cell("mac", "llama.cpp", (40, 41, 42), NATIVE, beside_cores="1.5")[1], "rising": {"decode_tps": 7}})
+        self.assertEqual(board.order_words("mac", NATIVE, a, cell("mac", "mlx-swift", (20, 21, 22), NATIVE), names=("A", "B")),
+                         "A is faster (same bits); A was still getting faster; it was faster all the same; other programs ran beside A; it was faster all the same")
         # only the launches that count are asked
         rows = [row("mac", "mlx-swift", NATIVE, False, 20, n, beside_cores=cores, first_ever=first) for n, (cores, first) in enumerate((("1.9", "True"), ("0.21", ""), ("0.3", "")))]
         self.assertEqual(board.arm_row(rows)["beside_cores"], 0.3)

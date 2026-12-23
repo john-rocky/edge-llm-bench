@@ -776,8 +776,21 @@ def _other_replies(task, a, b):
 CLOCKS_APART = 1.1  # times: the reply speed by the engine's clock and by the wall clock of the same run
 
 
-# from this many cores of other programs beside a launch on, its number has no order (build_summary.beside_cores_of)
-BESIDE_CPU, BESIDE_OTHER = 0.5, 1.0
+# from this many cores of other programs beside a launch on, its number was held back (build_summary.beside_cores_of), and the lead in %
+# that such a number needs: other programs can keep a chip's clocks up too, so a small lead beside them proves nothing
+BESIDE_CPU, BESIDE_OTHER, BESIDE_APART = 0.5, 1.0, 10
+
+
+def held_back(plat, one, metric):
+    """What held a number back when it was timed: [(why, what a line says of its runtime, the lead in % it needs)], [] = nothing. The better
+    of two numbers may have been held back, for it is ahead all the same; the worse one never, because it could have been the better
+    one (order). Each number stands by itself: a prompt that was still getting faster says nothing of the reply. Other programs are beside
+    the whole launch. A launch with a login is in no number at all (run_flags.LOGIN)."""
+    arm, a = one
+    out = [(rising_reason(a, metric), "{} was still getting faster", 0)] if rising_reason(a, metric) else []
+    if a["beside_cores"] is not None and a["beside_cores"] >= (BESIDE_CPU if place(plat, arm) == "CPU" else BESIDE_OTHER):
+        out.append((f"other programs ran beside a launch ({a['beside_cores']:.1f} cores)", "other programs ran beside {}", BESIDE_APART))
+    return out      # a load that is not on record says nothing
 
 
 def _blocked(plat, task, one, other, metric):
@@ -797,12 +810,8 @@ def _blocked(plat, task, one, other, metric):
             out.append(f"a launch did not start at the heat state nominal ({', '.join(warm)})")
         if plat in ("android", "windows") and min(len(a["launches"]), len(b["launches"])) < 3 <= min((x["ranges"][metric] or [0, 0, 0])[2] for x in (a, b)):
             out.append("one side has fewer than 3 launches")
-    out += dict.fromkeys(filter(None, map(rising_reason, (a, b))))      # one of the three is enough: the launch was not steady yet
     if metric == "decode_tps" and any(not 1 / CLOCKS_APART <= x["reply_clocks"] <= CLOCKS_APART for x in (a, b) if x["reply_clocks"]):
         out.append("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
-    beside = [x["beside_cores"] for x, at in zip((a, b), where) if x["beside_cores"] is not None and x["beside_cores"] >= (BESIDE_CPU if at == "CPU" else BESIDE_OTHER)]
-    if beside:      # what is not on record says nothing
-        out.append(f"other programs ran beside a launch ({max(beside):.1f} cores)")
     if a.get("ceiling_fell") or b.get("ceiling_fell"):
         out.append(CEILING_NOTE.replace("these launches", "the launches of one side"))
     if a.get("cache_launches") or b.get("cache_launches"):
@@ -830,13 +839,14 @@ def order(plat, task, one, other, metric="decode_tps", digits=2):
     """Which of two numbers is better whatever the open questions turn out to be, and what that says: (0 or 1, SAME_BITS) =
     the runtime is faster; (0 or 1, AS_PUBLISHED) = it is with the file each of them has: the bits of the two files differ or
     are not known, one is made for one context length, or one is an older export, and it stands in no sentence and no count about runtimes. None = no order; two
-    numbers of different places (CPU, GPU, NPU) never have one."""
+    numbers of different places (CPU, GPU, NPU) never have one, and a number that was held back is never the worse one (held_back)."""
     ends = [_ends(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
     if None in ends or _blocked(plat, task, one, other, metric):
         return None
-    needs = _needs(plat, task, one, other, metric)
+    (passes, apart), held = _needs(plat, task, one, other, metric), [held_back(plat, x, metric) for x in (one, other)]
     for who in (0, 1):
-        if _ahead(ends[who][1], ends[1 - who][2], metric, digits, needs):
+        needs = passes, max([apart, *(lead for *_, lead in held[who])])
+        if not held[1 - who] and _ahead(ends[who][1], ends[1 - who][2], metric, digits, needs):
             return who, AS_PUBLISHED if _own_files(plat, task, one, other) else SAME_BITS
     return None
 
@@ -872,6 +882,11 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2):
         elif needs[1] > APART and abs(v - w) <= min(v, w) * needs[1] / 100:
             how = "with a single launch on one side" if one[1]["campaign"] == other[1]["campaign"] else "in different sittings"
             reasons.append(f"measured {how} and no more than {needs[1]:g} % apart")
+    held = [held_back(plat, x, metric) for x in (one, other)]
+    if any(held) and not order(plat, task, one, other, metric, digits):
+        few = f", and a lead of {BESIDE_APART} % or less beside them proves nothing" if not all(held) and a and b and any(
+            h and h[-1][2] and _ahead(x[1], y[2], metric, digits, needs) for h, x, y in zip(held, (a, b), (b, a))) else ""
+        reasons += [why + (few if lead else "") for why, _, lead in dict.fromkeys(sum(held, []))]
     if files := _own_files(plat, task, one, other):
         reasons.append(files)
     if shut or not (a and b) or any(_ahead(x[1], y[2], metric, digits, needs) for x, y in ((a, b), (b, a))):
@@ -894,13 +909,14 @@ def order_words(plat, task, one, other, metric="decode_tps", digits=2, names=())
     "no order: " and why."""
     names = names or (one[0], other[0])
     got = order(plat, task, one, other, metric, digits)
+    all_the_same = got and "".join(f"; {says.format(names[got[0]])}; it was faster all the same" for _, says, _ in held_back(plat, (one, other)[got[0]], metric))
     if got and got[1] == SAME_BITS:
-        return f"{names[got[0]]} is faster ({SAME_BITS})"
+        return f"{names[got[0]]} is faster ({SAME_BITS}){all_the_same}"
     if got:
         files = "; ".join(f"{name}: {bits_words(a)}" + (", an older export of this model" if a.get("older_export") else "")
                           for name, (_, a) in zip(names, (one, other)))
         better = "lower" if metric == "ttft_ms" else "higher"
-        return f"the {better} number is {names[got[0]]}'s, {AS_PUBLISHED} ({files})"
+        return f"the {better} number is {names[got[0]]}'s, {AS_PUBLISHED} ({files}){all_the_same}"
     return "no order: " + ("; ".join(not_ranked(plat, task, one, other, metric, digits)) or "too near each other")
 
 
@@ -1344,10 +1360,12 @@ def run_ended_reason(a):
 RISING_NAMES = (("prefill_tps", "prompt"), ("decode_tps", "reply"), ("ttft_ms", "first token"))
 
 
-def rising_reason(a):
-    """What of arm_row result `a` was still getting faster after the counted passes, "" when nothing was. Such a cell keeps
-    its number and stands in no order (cold-warm-split)."""
-    parts = [f"{name} {a['rising'][m]:.0f} %" for m, name in RISING_NAMES if m in a["rising"]]
+def rising_reason(a, metric=None):
+    """What of arm_row result `a` was still getting faster after the counted passes, "" when nothing was; with a metric, only what says
+    something of that number: the prompt and the first token, which is mostly the prompt, or the reply. The number stays, and is never
+    called the slower one (cold-warm-split, held_back)."""
+    parts = [f"{name} {a['rising'][m]:.0f} %" for m, name in RISING_NAMES
+             if m in a["rising"] and (not metric or (m == "decode_tps") == (metric == "decode_tps"))]
     return f"still rising: pass 5 over the middle of passes 2 to 4, {', '.join(parts)}" if parts else ""
 
 
