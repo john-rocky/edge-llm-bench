@@ -19,6 +19,7 @@ import re
 import statistics
 
 import changed
+import cpu_library
 import render_leaderboard as judge
 import run_flags
 from bench_common import launch_rows
@@ -58,7 +59,7 @@ def make_point(sitting, engine, rows, later=False):
         "units": sorted({r["_unit"] for r in rows} - {""}), "os": sorted({r["os_version"] for r in rows} - {""}),
         "decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"], "mem_peak_mb": a["mem_peak"],
         "bits": bits_of(rows[-1]), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],
-        "arm": first["runtime"], "platform": first["platform"], "device": first["device"], "task": first["task"],
+        "cpu_library": cpu_library.of_rows(rows), "arm": first["runtime"], "platform": first["platform"], "device": first["device"], "task": first["task"],
         "tokens": sorted({(r["prompt_tokens"], r["gen_tokens"]) for r in rows}),
         "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
         "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}

@@ -3,6 +3,7 @@
 Only changed.py says "slower" or "faster" of two versions. Every other number is "lower" or "higher", with what is missing."""
 import collections
 
+import cpu_library
 import standings as S
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, version_key, version_name
@@ -313,6 +314,16 @@ def _row_where(data, row, label=None):
     return f"with {(row['model'] + ' ' + (row['label'] if label is None else label)).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
 
 
+def library_changed(c):
+    """'the library on the CPU changed too: ...' where the two versions of LiteRT-LM did not run on the same one, else ''."""
+    return cpu_library.changed(*(p.get("cpu_library", "") for p in (c["prev"], c["point"])))
+
+
+def _library(c):
+    said = library_changed(c)
+    return f" {sentence(said)}" if said else ""
+
+
 def change_sentence(data, c):
     """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other."""
     metric, row, own = c["metric"], c["row"], c["line"]["own"]     # a build of one's own has its label in the runtime's name
@@ -331,13 +342,13 @@ def change_sentence(data, c):
         then, today = ("" if c["beside"] and not c["past"] else f" ({day(p['captured'], short=True)}{few_runs(n)})"
                        for p, n in zip((c["prev"], c["point"]), c["runs"]))
         rest = "; " + "; ".join(c["why"]) if c["why"] else ", not confirmed side by side yet" if not c["beside"] else ", no clear difference" if round(c["pct"]) else ""
-        return f"{who(c)} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}."
+        return f"{who(c)} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}.{_library(c)}"
     needs, is_ = ("needed", "was") if c["past"] else ("needs", "is")
     verb = f"{needs} {what} than" if metric == "mem_peak_mb" else f"{is_} {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
     if c.get("file"):       # "with file 0f9e8d7c is 37 % slower in decode than with file a1b2c3d4 for Qwen 3 0.6B on ..."
         old, new, where = f"with {old}", f"with {new}", where.replace("with ", "for ", 1)
     how = f"on {c['times']} nights" if c["past"] and c["times"] > 1 else "on one night" if c["past"] else how_measured(c)
-    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}."
+    return f"{who(c)}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}.{_library(c)}"
 
 
 def _largest(data, items):
@@ -371,7 +382,7 @@ def first_line(data, short=False):
     c = _largest(data, items)
     more, falls, all_ = numbers(others(items, [c])), [f"{fall:.0f}" for fall in c["falls"]], "both" if c["sessions"] == 2 else f"all {c['sessions']}"
     return (f"The first answer after the start is {' to '.join(dict.fromkeys(falls))} % slower than before, in {all_} sessions; the later ones are not. "
-            f"{number_words(data, dict(c, answer=''))}." + (f" {plural(more, 'more number')} like this." if more else ""))
+            f"{number_words(data, dict(c, answer=''))}.{_library(c)}" + (f" {plural(more, 'more number')} like this." if more else ""))
 
 
 def told_line(data, items):
@@ -379,7 +390,7 @@ def told_line(data, items):
     c = _largest(data, side)
     more, turned = numbers(side) - 1, others(items, side)
     rest = numbers(others([x for x in data["changes"]["open"] if x["beside"]], items))
-    return (f"{sentence(not_decided_yet(c, data['next_session']))} {number_words(data, c)}.{fell_again(c)}"
+    return (f"{sentence(not_decided_yet(c, data['next_session']))} {number_words(data, c)}.{_library(c)}{fell_again(c)}"
             + (f" {plural(more, 'more number')} like this." if more else "")
             + (f" {plural(numbers(turned), 'number')} moved the other way ({by_runtime(data, turned)})." if turned else "")
             + (f" Not decided for another reason: {plural(rest, 'number')}; the page says why." if rest else ""))

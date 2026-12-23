@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
+import cpu_library  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
@@ -461,7 +462,7 @@ DEVICE_FIELDS = [
     "model_sha256", "model_disk_mb",
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
-    "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "source_record",
+    "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "source_record",
 ]
 
 
@@ -822,6 +823,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "gpu_mem_counter": gpu_counter,
         "gpu_mem_peak_mb": m.get("memoryPeakGpuMB") if gpu_counter else None,
         "gpu_mem_not_resident_mb": m.get("memoryGpuNotInResidentMB") if gpu_counter else None,
+        # which library did the arithmetic of a LiteRT-LM run on the CPU, by its log or by the source of its version (2026-12-23); empty on
+        # every other row. A run that kept no log can get its answer from another run of the same file (cpu_library.fill)
+        "cpu_library": cpu_library.of_record(f, d, corrected_engine(campaign, platform_of(d), d.get("runtime") or "", d.get("engineVersion"))[0]),
     }
 
 
@@ -882,6 +886,7 @@ def build_device(raw_dirs=None, out_dir=None):
             row["source_record"] = key
             rows.append(row)
     mark_first_ever_launches(rows)
+    cpu_library.fill(rows)
     rows.sort(key=lambda r: (r["campaign"], r["timestamp"] or ""))
     path = os.path.join(target_out, "device-runs.csv")
     fields = list(rows[0].keys()) if rows else DEVICE_FIELDS
@@ -1078,6 +1083,13 @@ def main(argv=None):
             "`, picked 4-8`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
             "Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number\n"
             "of threads (`render_leaderboard.THREADS`).\n\n"
+            "`cpu_library` (before `source_record`, 2026-12-23), LiteRT-LM on the CPU only: which library did the arithmetic, XNNPACK or\n"
+            "its successor YNNPACK. `xnnpack` or `ynnpack`: that one alone. `both`: YNNPACK first, XNNPACK what is left. Behind it the\n"
+            "operations they took of the graph that writes the answer, where the log has them: `both 1921/2091 113/312` = YNNPACK 1,921\n"
+            "of 2,091, then XNNPACK 113 of the 312 nodes left. `ynnpack-on`: YNNPACK was on, and the log does not say how much it took.\n"
+            "The value comes from the run's log, else from the source of its version: up to v0.20.2 XNNPACK unless a run asks for\n"
+            "YNNPACK, and since v0.21.0 the engine chooses by the model file (`scripts/cpu_library.py` names the lines). `not recorded`:\n"
+            "neither says it.\n\n"
             "Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,\n"
             "MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =\n"
             "`memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +\n"

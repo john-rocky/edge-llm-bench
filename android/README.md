@@ -294,6 +294,9 @@ and delegation lines reporting positive YNNPACK partitions. A single line
 reporting 284 partitions counts once. `cpuKernels` is `ynnpack` for a
 positive `YNNPackDelegate` delegation, `xnnpack` for positive
 `TfLiteXNNPackDelegate` delegations alone and `unknown` with neither.
+The summary's column `cpu_library` says for every LiteRT-LM CPU row which
+library did the arithmetic, `xnnpack`, `ynnpack` or `both`, with the operations
+each took where the log has them (`scripts/cpu_library.py`).
 The side build's `enableYnnpack` stays true only for an explicit request to
 enable YNNPACK. A side build that logs no YNNPACK lines when asked for it,
 or any when disabled, gets `backend-not-registered` and `backendOffReason`.

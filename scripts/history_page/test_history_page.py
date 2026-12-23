@@ -771,6 +771,61 @@ class HistoryPage(unittest.TestCase):
     # made up: four runs of each version in turns, (decode, prompt speed). The prompt speed falls by 20 %, decode rises by 6 %
     FELL = {"v1.4.0": [(49.0, 480.0), (49.5, 490.0), (50.5, 510.0), (51.0, 520.0)], "v1.5.0": [(52.0, 380.0), (52.8, 390.0), (53.2, 410.0), (54.0, 420.0)]}
 
+    def test_another_library_on_the_cpu_is_told_beside_the_two_versions(self):
+        """LiteRT-LM v0.21.0 chooses XNNPACK or YNNPACK by the model: a fall or a rise can come from that, and the page says the fact."""
+        took = ["enable_ynnpack: auto", "Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).",
+                "Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode)."]
+        said = "The library on the CPU changed too: XNNPACK before, both (1,921 of 2,091 operations on YNNPACK) now."
+        rows = [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 10.0, 50.0, {"backendRegistered": took}), ("llama.cpp", "b13500", 15.0, 120.0)]
+        self.results.session("2026-12-23", rows, run="0001")
+        text, page = self.digest()[0], self.page()
+        self.assertIn(said, text)
+        self.assertIn(f"<small>{said}</small>", page)
+        self.assertIn("v0.19.0 → v0.21.0, another library on the CPU", page)
+        for table in ("small", "wide"):     # the first tables, and those of the device
+            found = re.findall(rf'<table class="{table}">.*?</table>', page, re.S)
+            self.assertTrue(found and all("<small>both (1,921 of 2,091 operations on YNNPACK)</small>" in t for t in found), table)
+        self.assertIn("The library on the CPU: both (1,921 of 2,091 operations on YNNPACK).", page)
+        self.assertRegex(page, r'<td class="left">v0\.19\.0<small>XNNPACK</small></td>')
+        self.assertEqual(page.count("Below each number of LiteRT-LM: which library did the arithmetic on the CPU: XNNPACK or its successor YNNPACK; "
+                                    "LiteRT-LM chooses by model since v0.21.0."), 2)      # above the first tables and above the device's own
+
+    def test_another_library_is_told_before_a_verdict_too(self):
+        said = "The library on the CPU changed too: XNNPACK before, YNNPACK now."
+        took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
+        self.results.session("2026-12-16", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0)], run="0001")
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 10.0, 100.0, took)], run="0002")
+        self.assertIn(f"50 % lower; too few repeats of one version to know how much this row varies. {said}", self.digest()[0])
+
+    def test_another_library_is_told_while_a_second_night_is_missing(self):
+        self.place(57.9, False)
+        took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 20.0, 75.0, took)], run="0001")
+        self.assertRegex(self.digest()[0], r"Not decided yet: 25 % lower in one session; .* with v0\.21\.0\. The library on the CPU changed too: XNNPACK before, YNNPACK now\.")
+
+    def test_a_library_that_stayed_or_is_not_known_is_no_change(self):
+        rows = [("litert-lm-cpu", "v0.18.0", 20.0, 100.0), ("litert-lm-cpu", "v0.19.0", 10.0, 50.0)]
+        self.results.session("2026-12-23", rows, run="0001", tag="known")
+        self.assertNotIn("changed too", self.digest()[0] + self.page())
+        self.results.session("2026-12-30", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 10.0, 50.0)], run="0002")
+        self.assertNotIn("changed too", self.digest()[0] + self.page())
+        self.assertIn("<small>library not recorded</small>", self.page())
+        # a later run of the same version and file kept its log: the engine chooses by the file, so the earlier run had YNNPACK on too
+        took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
+        self.results.session("2027-01-06", [("litert-lm-cpu", "v0.21.0", 10.0, 50.0, took)], run="0003")
+        page = self.page()
+        self.assertNotIn("library not recorded", page)
+        self.assertIn("<small>YNNPACK on, share not recorded</small>", page)
+
+    def test_the_gpu_has_no_word_about_the_library(self):
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 90, 900)], run="0001")
+        self.assertNotRegex(self.page(), "XNNPACK|YNNPACK|library")
+
+    def test_a_column_named_after_its_library_does_not_repeat_it(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu-xnnpack", "v0.21.0", 20, 100, {"backendRegistered": ["enable_ynnpack: 0"]}), ("llama.cpp", "b13500", 15, 120)],
+                             run="0001")
+        self.assertNotIn("<small>XNNPACK</small>", self.page().split("commands, runs and earlier numbers")[0])
+
     def pair(self, old=(100.0, 1000.0), new=(100.0, 750.0), arm="litert-lm-cpu", names=("v1.4.0", "v1.5.0"), more=({}, {}), day="2026-12-23", run="0001", **rest):
         self.results.session(day, [(arm, name, *speeds, options) for name, speeds, options in zip(names, (old, new), more)], run=run, **rest)
 

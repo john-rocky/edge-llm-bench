@@ -11,6 +11,7 @@ import json
 import os
 import re
 
+import cpu_library
 import digest
 import records
 import render_leaderboard as judge
@@ -393,6 +394,7 @@ def board_row(data, c):
     was, now = version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
     where += f", {ANSWERS[c['answer']]}" if c["answer"] else ""
     versions = f"{was}, same version" if c["same"] and not own else f"{was} → {now}"
+    versions += ", another library on the CPU" if digest.library_changed(c) else ""
     bars = "".join(f'<span class="d">{esc(day(point["captured"], short=True))}</span>'
                    f'<span class="track"><span class="bar {when}" style="width:{100 * value / max(old, new):.1f}%"></span></span>'
                    f'<span class="n">{number(metric, value)}</span>'
@@ -497,6 +499,7 @@ def stand_tables(data, task, rows, alone, before, head_rows=()):
     ordered = [r for r in rows if any(S.against_fastest(r, m) for m in S.SPEEDS)]
     if len(ordered) > 1:
         out += f"<p>{esc(count_sentence(ordered, subject))}</p>"
+    out += library_line([*rows, *before])
     groups = [("", ordered), ("Not ranked, for the reason in the note" if ordered else "",
                               [r for r in rows if r not in ordered])]
     runtimes, notes = runtimes_of(rows, first_table=True), Notes()
@@ -569,7 +572,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
@@ -582,6 +585,18 @@ def own_bits(row, line):
     """The bits of one file, where the files of a row do not agree."""
     texts = {x["current"]["bits"]["text"] for x in row["cells"].values()}
     return [line["current"]["bits"]["text"]] if len(texts) > 1 else []
+
+
+def library(line):
+    """The library behind a number of LiteRT-LM on the CPU, where the name of its column does not say it already."""
+    said = cpu_library.words(line["current"]["cpu_library"])
+    return "" if said in line["variant"].split(", ") else f"library {said}" if said == cpu_library.UNKNOWN else said
+
+
+def library_line(rows):
+    """What the words of `library` mean, once above the tables that have them."""
+    return (f'<p class="soft">Below each number of LiteRT-LM: {esc(cpu_library.HEAD)}.</p>'
+            if any(library(line) for row in rows for line in row["cells"].values()) else "")
 
 
 def rank_word(rank):
@@ -698,7 +713,8 @@ def change_table(data, items):
             f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'
             f'<td>{number(metric, c["prev_value"])} → <b>{number(metric, c["value"])}</b> {esc(unit)}'
             f'<small>{esc(version_name(c["prev_engine"]))}, {day(c["prev"]["captured"], short=True)}{esc(few_runs(c["runs"][0]))} → '
-            f'{esc(version_name(c["point"]["engine"]))}, {day(c["point"]["captured"], short=True)}{esc(few_runs(c["runs"][1]))}</small></td></tr>')
+            f'{esc(version_name(c["point"]["engine"]))}, {day(c["point"]["captured"], short=True)}{esc(few_runs(c["runs"][1]))}</small>'
+            + (f"<small>{esc(sentence(said))}</small>" if (said := digest.library_changed(c)) else "") + "</td></tr>")
     return ('<div class="scroll"><table class="changes"><thead><tr><th>Change</th><th>Model and device</th><th>Before and now</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
 
@@ -842,6 +858,8 @@ def number_tables(data, rows, dated=False):
     others = [rt for rt in runtimes if rt != data["subject"]]
     size = RIVALS_PER_TABLE + (not lead)
     groups = [lead + others[i:i + size] for i in range(0, len(others), size)] or [lead]
+    if said := library_line(rows):
+        out.append(said)
     for group in groups:
         # with three runtimes and more the four measures are wider than the page: speeds in one table, the others below it
         split = (S.METRICS[:2], S.METRICS[2:]) if len(group) > 2 else (S.METRICS,)
@@ -922,7 +940,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
         if cap_mark(point):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(point["reply_note"])])
-        small += [esc(text) for text in own_bits(row, line)]
+        small += [esc(text) for text in (*own_bits(row, line), library(line)) if text]
         small += filter(None, [share_of_bandwidth(point, notes)])
     return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
 
@@ -1256,6 +1274,8 @@ def run_block(data, rt, line, older=False):
              esc(f"Measured {day(p['captured'])}, {plural(len(p['runs']), 'run')} counted of {len(p['rows'])}.")]
     if p["build"] and p["build"] != p["engine"]:
         facts.append(f"Program: build <code>{esc(p['build'])}</code>.")
+    if p["cpu_library"]:
+        facts.append(esc(f"The library on the CPU: {cpu_library.words(p['cpu_library'])}."))
     facts += [esc(pass_words(text)) for text in dict.fromkeys(r.get("bench_pass") for r in p["rows"]) if text]
     if S.cap_text(p):
         facts.append(esc(S.cap_text(p)))
@@ -1316,7 +1336,8 @@ def history_table(line):
     for p in reversed(line["points"]):
         cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS) + gpu_cell(gpu, p["gpu_mem"] and p["gpu_mem"][0])
         note = "; ".join(mark_lines(p) if p["status"] == "measured" else ["no number: " + S.why_empty(p, "decode_tps")])
-        rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}</td>{cells}'
+        rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}'
+                    + (f'<small>{esc(cpu_library.words(p["cpu_library"]))}</small>' if p["cpu_library"] else "") + f'</td>{cells}'
                     f'<td class="left"><code>{esc(p["sitting"])}</code>{f"<small>{esc(note)}</small>" if note else ""}</td></tr>')
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if gpu else "")
     return ('<p>All measurements of this file:</p><div class="scroll"><table class="log"><thead><tr><th class="left">Date</th><th class="left">Version</th>'

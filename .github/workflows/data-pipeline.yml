@@ -166,6 +166,9 @@ jobs:
       - name: LiteRT-LM's first output token after the prompt, from the engine's clock to the summary
         if: ${{ !cancelled() }}
         run: python scripts/test_first_step.py
+      - name: which library did the arithmetic of a LiteRT-LM run on the CPU, from its log or the source of its version
+        if: ${{ !cancelled() }}
+        run: python scripts/test_cpu_library.py
       - name: the accuracy script writes no score for a run that could not answer (a shell stand-in for the model)
         if: ${{ !cancelled() }}
         run: python scripts/test_parity_gsm8k.py

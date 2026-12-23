@@ -89,6 +89,7 @@ def read(results):
                 row["text_check"] = "FAIL:" + run_flags.NO_QUESTION     # the text check rule then leaves the run out
             folder.rows.append(row)
     build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
+    build_summary.cpu_library.fill(folder.rows)
     folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
     for name in sorted(set(os.listdir(folder.raw))):
         if os.path.isdir(os.path.join(folder.raw, name)):
