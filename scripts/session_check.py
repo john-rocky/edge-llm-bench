@@ -14,8 +14,9 @@ docs/session-check-v1.md. Verdicts:
   HOLD  a person decides: a timeout, a partial sitting, a FAILURES / LEVEL / DEGENERATE line,
         a text-check FAIL, an engine stamp off the registry, a prompt that did not reach the
         engine whole, a cell's prefill more than PREFILL_DROP_PCT below its previous admitted
-        sitting on the same file (prefill-drop), an Android reply that fails the machine proxies (a Mac / iPhone reply
-        that fails them is screened into text_screen.json instead, a note), a dir that is not
+        sitting on the same file (prefill-drop), an Android reply that is empty or broken, or whose prompt never arrived (one
+        that repeats itself or is off the question is a note; a Mac / iPhone reply is screened into text_screen.json
+        instead, a note), a dir that is not
         a job campaign
         (a DDP dir is a job campaign when the job's SESSION.json names it: a lab unit's sitting,
         kind "job payload (ddp)", read by the job-session rules without the anchor-pair ones)
@@ -60,15 +61,16 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
-                           cpu_cap_drop_of, device_row, platform_of, prompt_version_of)
-from cell_gate import degenerate  # noqa: E402
+                           cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
-from parsers import (GPU_ACCELERATOR_PREBUILT, RE_LLAMA_BRACKET, RE_LLAMA_LOG,  # noqa: E402
-                     RE_ORTGENAI_OUTPUT, litert_gpu_accelerator, litert_reply, llama_cli_reply,
-                     text_integrity)
-from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row  # noqa: E402
+from parsers import GPU_ACCELERATOR_PREBUILT, litert_gpu_accelerator, text_integrity  # noqa: E402
+from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, shallow_cap  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
+from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
+from render_dashboard import ctx_key, same_file  # noqa: E402
+import stored_reply  # noqa: E402
+from stored_reply import read_text  # noqa: E402
 
 ALLOW_LIST = os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")
 SESSION_SCHEMA = "dashboard-job-session.v1"
@@ -91,7 +93,6 @@ WEIGHT_TRACE_EXT = (".litertlm", ".gguf", ".pte", ".onnx", ".onnx.data", ".safet
                     ".perfetto-trace", ".trace", ".perf.data", ".xnnpack_cache",
                     ".so", ".dylib", ".a", ".apk", ".aar", ".ipa")
 BINARY_MAGIC = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
-SCAN_MAX_BYTES = 20_000_000     # content scans skip larger files (they fail big-file anyway)
 # credentials (memory: xctrace bundles, ps eww and crash dumps carry ANTHROPIC_API_KEY; c32f470)
 SECRET_RES = [
     ("anthropic key", re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")),
@@ -106,12 +107,12 @@ SECRET_RES = [
 ]
 # the reply proxies' text screen is the Android runner's own (fairness-rules §12): the task
 # prompts' subject is on-device AI, so a reply without its terms is off the prompt
-TEXT_TASKS = ("short-chat", "long-context-")
+TEXT_TASKS = stored_reply.TASKS
 REPLY_RULES = ("reply-empty", "reply-loop", "reply-off-task")
 # the text screen (2026-10-19): the Mac and iPhone runners check no decoded text, so their text cells'
 # proxy verdicts go per run into <dir>/text_screen.json, which build_summary reads into text_check
 # and the page shows as text-fail (a broken run marked, not its number dropped from the page); an
-# Android cell the runner did not check keeps its reply-* findings (the runner's check is the rule)
+# Android cell the runner did not check keeps its reply-empty finding (the runner's check is the rule)
 SCREEN_PLATFORMS = ("mac", "ios")
 # what a changed screen is: every key but written_at / written_by
 SCREEN_CONTENT = ("schema", "about", "rules", "cells")
@@ -176,21 +177,6 @@ def run(cmd, cwd=None):
         return 1, ""
 
 
-def read_text(path, limit=SCAN_MAX_BYTES):
-    """A text file's content, or None when it is binary (NUL in the first 8 KB), too big or
-    unreadable."""
-    try:
-        if os.path.getsize(path) > limit:
-            return None
-        with open(path, "rb") as fh:
-            data = fh.read()
-    except OSError:
-        return None
-    if b"\0" in data[:8192]:
-        return None
-    return data.decode("utf-8", "replace")
-
-
 def parse_time(text):
     """A record or SESSION.json time -> aware datetime (naive = the host's local time), or None."""
     if not text:
@@ -216,19 +202,39 @@ def prefill_key(row):
             str(row.get("context_tokens") or ""), row.get("prompt_version") or "", row.get("model_file") or "")
 
 
+def page_slot(row):
+    """The page's row of a summary row, but for its file and context: platform, device, arm, model id, task, and the
+    release of a beside capture, which is a row of its own."""
+    cell = tuple(row.get(k) or "" for k in ("platform", "device", "runtime", "model_id", "task"))
+    beside = is_beside_capture(cell[0], *cell[2:], row.get("source"))
+    return (*cell, (row.get("engine_version") or "") if beside else "")
+
+
+def unknown_of(row):
+    """The flags of a summary row scripts/run_flags.py does not know."""
+    return [flag for flag in run_flags.row_flags(row) if run_flags.lookup(flag)[0] == run_flags.UNKNOWN]
+
+
+def page_number(rows):
+    """The number the page shows for these rows of one cell, None for none."""
+    return headline(rows[0]["platform"], rows[0]["task"], arm_row(rows))[1] if rows else None
+
+
 def cell_of(r):
     """A cell as findings name it: arm, model, task and the engine build its records stamp; the key
     of text_screen.json's cells too (build_summary.cell_key_of, which reads them back)."""
     return cell_key_of(r)
 
 
-def reply_rules(text):
-    """The reply proxies one run's reply fails, in REPLY_RULES order (fairness-rules §12:
-    parsers.text_integrity's empty and off-subject screens, its loop screen or cell_gate.degenerate)."""
+def reply_rules(text, whole=True):
+    """The reply proxies one run's reply fails, in REPLY_RULES order (fairness-rules §12: scripts/stored_reply.py and
+    parsers.text_integrity's screens of few words and of repeated lines). `whole`: False when the record keeps only the
+    beginning, which can still name the subject later."""
     fl = text_integrity(text)["flags"]
-    return [rule for rule, hit in (("reply-empty", "text-empty-or-degenerate" in fl),
-                                   ("reply-loop", degenerate(text, 0.5) or "text-repetition-loop" in fl),
-                                   ("reply-off-task", bool(text.strip()) and "text-off-task-screen" in fl))
+    loop = "text-repetition-loop" in fl or stored_reply.repeats(text)
+    return [rule for rule, hit in (("reply-empty", not text.strip() or ("text-empty-or-degenerate" in fl and not loop)),
+                                   ("reply-loop", loop and not stored_reply.broken(text)),
+                                   ("reply-off-task", bool(text.strip()) and stored_reply.off_task(text, whole)))
             if hit]
 
 
@@ -512,77 +518,9 @@ def kind_of(name, d, session, records, job_campaigns):
 
 
 def reply_text(path, rec, cache):
-    """(source, text) of the reply a record's run printed, or (None, None): the record's
-    outputSample (Apple), its stored decoded text (Android prompt tasks), else read out
-    of its engine log by the runner's own parsers (including older short-chat records)."""
-    if rec.get("outputSample") is not None:
-        return "outputSample", rec.get("outputSample") or ""
-    prov = rec.get("provenance") or {}
-    base = os.path.dirname(path)
-    if prov.get("decodedText"):
-        p = os.path.join(base, prov["decodedText"])
-        text = cache_text(p, cache)
-        if text is not None:
-            return os.path.basename(p), text
-    log = prov.get("rawLog")
-    if not log:
-        return None, None
-    p = os.path.join(base, os.path.basename(log))
-    text = cache_text(p, cache)
-    if text is None:
-        return None, None
-    rt = rec.get("runtime") or ""
-    if rt.startswith("llama.cpp"):
-        return os.path.basename(p), llama_reply(text)
-    if rt.startswith("onnxruntime-genai"):
-        m = RE_ORTGENAI_OUTPUT.findall(text)
-        return (os.path.basename(p), m[-1].strip()) if m else (None, None)
-    if rt.startswith("litert-lm"):
-        out = text.split("===ENGINE_OUTPUT===", 1)[-1]
-        if re.search(r"^.* Running single-turn conversation\s*$", out, re.M):
-            return os.path.basename(p), litert_reply(text)
-        return os.path.basename(p), litert_main_reply(out)
-    return None, None
-
-
-# llama-cli b8999 between its prompt echo and the reply: a spinner drawn with backspaces
-RE_SPINNER = re.compile(r"(?:[|/\\ -]\x08)+")
-RE_LLAMA_PRINT = re.compile(r"^\w+_print: ")
-
-
-def llama_reply(text):
-    """The reply llama-cli printed: after its prompt echo ("> …", the first 500 bytes and
-    " ... (truncated)" for a long prompt) and the backspace spinner that follows it, up to the
-    "[ Prompt: … ]" line, its *_print: lines (common_memory_breakdown_print) and -lv 4 log lines
-    taken out. Without that layout, android/bench/parsers.llama_cli_reply."""
-    out = text.split("===ENGINE_OUTPUT===", 1)[-1]
-    stop = RE_LLAMA_BRACKET.search(out)
-    out = out[:stop.start()] if stop else out
-    echo = re.search(r"(?m)^> ", out)
-    spin = RE_SPINNER.search(out, echo.start()) if echo else None
-    if not spin:
-        return llama_cli_reply(text)
-    kept = [RE_LLAMA_LOG.sub("", ln) for ln in out[spin.end():].splitlines()
-            if not RE_LLAMA_PRINT.match(ln)]
-    return "\n".join(kept).strip()
-
-
-# the on-device sampler's lines run_cell.py interleaves with the engine's console
-RE_SAMPLER_LINE = re.compile(r"^(?:[A-Za-z_]+:\t.*|CPU[A-Z]+ .*|[A-Z_]+ policy\d.*)$")
-RE_ENGINE_LOG_LINE = re.compile(r"^(?:INFO|WARNING|ERROR|VERBOSE|DEBUG): .*$|^[IWEF]\d{4} \d\d:\d\d:")
-
-
-def litert_main_reply(out):
-    """The reply litert_lm_main's short-chat launch streamed: between its input_prompt line and
-    the column-zero BenchmarkInfo marker (android/bench/parsers.py module doc), the engine's and
-    the sampler's log lines taken out."""
-    start = re.search(r"^input_prompt: .*$", out, re.M)
-    body = out[start.end():] if start else out
-    stop = re.search(r"(?m)^BenchmarkInfo:\s*$", body)
-    body = body[:stop.start()] if stop else body
-    kept = [ln for ln in body.splitlines()
-            if not RE_SAMPLER_LINE.match(ln) and not RE_ENGINE_LOG_LINE.match(ln)]
-    return "\n".join(kept).strip()
+    """(source, text, whether that is the whole reply) of a record's run, (None, None, False) without one:
+    scripts/stored_reply.py."""
+    return stored_reply.stored(path, rec, lambda p: cache_text(p, cache))
 
 
 def cache_text(path, cache):
@@ -879,10 +817,12 @@ class Check:
             left = sorted(rel for rel, _, m in files if m == "untracked")
             self.note(f"committed dir ({self.counts['tracked']} tracked files); untracked beside them: "
                       + ", ".join(left[:3]) + (f" and {len(left) - 3} more" if len(left) > 3 else ""))
-        # a flag no reader knows keeps its own run out of every number (run_flags.lookup) and holds nothing
+        # a flag no reader knows keeps its own run out of every number (run_flags.lookup); it holds the sitting only
+        # where it empties a published row (check_lost_numbers)
         self.unknown_flags = run_flags.unknown((os.path.join(self.name, os.path.relpath(p, self.path)),
                                                 run_flags.flags_of(r)) for p, r in recs)
         self.notes += self.unknown_flags
+        self.check_lost_numbers()
         self.check_files(files)
         self.check_stopped()
         for p, r in self.records:
@@ -959,6 +899,60 @@ class Check:
             self.add("user-name", f"the account name in a path in {len(named)} files (replace it by "
                                   f"USER): " + ", ".join(named[:3]) + (" …" if len(named) > 3 else ""))
 
+    def check_lost_numbers(self):
+        """unknown-flag: a published row that has a number, would have none once the dirs of this check are committed,
+        and would keep one if the flags scripts/run_flags.py does not know only told something. The number is the page's
+        reading (page_number) of the page's rows (page_rows) of the cell, on the same file: the committed summary's, and
+        those of every dir of the check, since a sitting is posted whole and another of its dirs may carry the number.
+        The context splits a row only where the committed rows have several (a ladder): elsewhere it is what the runs
+        recorded, which moves with the sitting (dashboard_post.cell_numbers)."""
+        if not self.unknown_flags:
+            return
+        cells = collections.defaultdict(list)
+        for name in sorted(self.ctx["names"] | {self.name}):
+            for row in self.page_rows(self.dir_rows(name)):
+                cells[page_slot(row), row["model_file"], ctx_key(row["context_tokens"])].append(row)
+        cells = {k: rows for k, rows in cells.items()
+                 if any(os.path.basename(row["campaign"]) == self.name and unknown_of(row) for row in rows)}
+        slots, shown = {slot for slot, _, _ in cells}, collections.defaultdict(list)
+        for h in self.page_rows(self.repo.history(self.ctx["history"])):
+            if page_slot(h) in slots and os.path.basename(h["campaign"]) not in self.ctx["names"] | {self.name}:
+                shown[page_slot(h)].append(h)
+        for (slot, file, context), new in cells.items():
+            platform, device, arm, model, task, _ = slot
+            name = file.removeprefix(model.replace("/", "_") + "_")
+            before = [h for h in shown[slot] if same_file(platform, model, name, h.get("model_file"))]
+            if len({ctx_key(h.get("context_tokens")) for h in before} - {""}) > 1:
+                before = [h for h in before if ctx_key(h.get("context_tokens")) in ("", context)]
+            number = page_number(before)
+            if (number and not page_number(before + new)
+                    and page_number(before + [run_flags.if_harmless(row) for row in new])):
+                flags = sorted({flag for row in new for flag in unknown_of(row)})
+                self.add("unknown-flag", f"{arm} {model} {task} on {device}{', ' + name if name else ''}: the row has "
+                                         f"{number:.2f} tok/s and would have no number, only because "
+                                         f"scripts/run_flags.py does not know {', '.join(map(repr, flags))}")
+
+    def dir_rows(self, name):
+        """The summary rows of a dir's records, read once a check."""
+        key = self.raw, name
+        if key not in self.ctx["dir_rows"]:
+            rows = (device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{name}")
+                    for p, r in load_records(os.path.join(self.raw, name)) if r)
+            self.ctx["dir_rows"][key] = [as_csv_row(row) for row in rows if row is not None]
+            mark_first_ever_launches(self.ctx["dir_rows"][key])
+        return self.ctx["dir_rows"][key]
+
+    def page_rows(self, rows):
+        """The summary rows the page reads, as it reads them (ops/autopilot/regression-watch.json): admitted ones, of the
+        weekly sittings and the Windows laptop. A lab unit that stands in for a phone gives the phone's rows its
+        accelerator runs, and its other runs to none."""
+        page, admitted = load_definitions(DEFINITIONS), self.ctx["admission"](self.raw)
+        for row in rows:
+            name, phone = os.path.basename(row.get("campaign") or ""), page["stand_in"].get(row.get("device"))
+            if (admitted.get(name, True) and (page["page_campaigns_contain"] in name or row.get("platform") == "windows")
+                    and (not phone or row["runtime"] in CPU_CAP_EXEMPT_ARMS)):
+                yield dict(row, device=phone) if phone else row
+
     def check_stopped(self):
         if STOPPED_RE.search(self.name):
             self.add("stopped-sitting", "the quarantine of a stopped sitting (-stopped- in the name): "
@@ -1005,6 +999,8 @@ class Check:
         rc = s.get("runner_exit")
         if rc not in (0, None, 124):
             self.add("runner-exit", f"runner_exit {rc}")
+        # a weekly run on lab phones (cloud_week_import.py) is posted with a job that failed: a row has its runs or its reason
+        explained = [r for r in (s.get("cloud_week") or {}).get("rows_without_number") or [] if isinstance(r, dict)] if s.get("cloud_week") else None
         if phase == "payload":
             exp, have = s.get("cells_expected"), s.get("cells_with_records")
             # a cell whose gate re-run release_by deferred has its capture quarantined and no record here; the
@@ -1012,13 +1008,19 @@ class Check:
             # §11)
             deferred = [d for d in s.get("gate_deferred") or [] if isinstance(d, dict)]
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
-                if deferred and have + len(deferred) >= exp:
+                if explained is not None and have + len(explained) >= exp:
+                    self.note(f"{have} of {exp} configurations with a number; SESSION.json gives a reason for each other: "
+                              + "; ".join(sorted({short(r.get("reason"), 90) for r in explained})))
+                elif deferred and have + len(deferred) >= exp:
                     self.note(f"{have} of {exp} cells with records: the gate deferred {len(deferred)} re-run"
                               f"{'s' if len(deferred) > 1 else ''} at release_by (quarantined, left for a later "
                               f"sitting this week): " + "; ".join(short(d.get("cell"), 90) for d in deferred))
                 else:
                     self.add("partial", f"{have} of {exp} cells with records (SESSION.json)")
         for line in self.lines("FAILURES.txt"):
+            if explained is not None:
+                self.note(f"FAILURES: {short(line, 160)}")
+                continue
             self.add("failures", f"{line} (cell records in the dir: {self.cell_records(line, recs)})")
         for line in self.lines("FLAGGED.txt"):
             verdicts = set(re.findall(r"\b(SHORT|DEAD|DEGENERATE|HOT|SPREAD|COLLAPSE|LEVEL|GATE_ERROR)\b", line))
@@ -1084,9 +1086,9 @@ class Check:
         rows = [{"first_ever": str(bool((r.get("metrics") or {}).get("firstEver"))),
                  "cold_run": str(bool((r.get("metrics") or {}).get("coldRun"))),
                  "decode_tps": str((r.get("metrics") or {}).get("decodeTokensPerSecond") or 0),
-                 "run_flags": ",".join(run_flags.flags_of(r)),
+                 "run_flags": ",".join(stored_reply.run_flags_of(p, r)),
                  "thermal_initial": (r.get("metrics") or {}).get("initialThermalState") or ""}
-                for _, r in recs
+                for p, r in recs
                 if r.get("runtime") == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
                 and r.get("task") == c["task"]]
         regime = "cold" if plat == "android" else "warm"
@@ -1243,10 +1245,12 @@ class Check:
                 self.add("engine-stamp", f"{plat} {rt}: stamps {have}; registry {pin} ({src} at {where}){missing}")
         self.check_pin_drift(drift_stamps, pins, lock, where, day)
         self.note_caps(recs)
+        self.note_replies(recs)
         if self.kind == JOB_DDP:
             self.note("cpu-cap: a lab unit holds its CPU clock ceilings below the line from the start "
-                      "(android/ddp/devices.json): its CPU runs pool into no number, its GPU runs count "
-                      "marked; the renderer's cpu-cap-rule decides, never a verdict here")
+                      "(android/ddp/devices.json): its CPU runs on a short input pool into no number, its CPU "
+                      "runs on a long input and its GPU runs count marked; the renderer's cpu-cap-rule "
+                      "decides, never a verdict here")
 
     def check_cell_text(self, cell, items, task, plat):
         """text-fail, the reply proxies, gen-budget, invalid-decode: one finding per cell. The reply
@@ -1273,9 +1277,9 @@ class Check:
                 invalid += len(re.findall(r"Invalid decode", cache_text(found, self.texts) or "", re.I))
             if task.startswith(PROTOCOL_TASK_PREFIX) or not task.startswith(TEXT_TASKS):
                 continue
-            src, text = reply_text(p, r, self.texts)
+            src, text, whole = reply_text(p, r, self.texts)
             if src is not None:
-                replies.append((src, text, r))
+                replies.append((src, text, whole, r))
         if over:
             # Only the historical plain-main command qualifies for the DDP exception.
             legacy = all(re.match(r"^(?:LD_LIBRARY_PATH=\S+ )?(?:\S*/)?litert_lm_main ",
@@ -1289,11 +1293,22 @@ class Check:
             if not task.startswith(PROTOCOL_TASK_PREFIX):
                 self.samples.append({"cell": cell, "source": "-", "text": "(no reply text stored)"})
             return
-        src, text, _ = next(((s, t, r) for s, t, r in replies if t and t.strip()), replies[0])
+        src, text = next(((s, t) for s, t, *_ in replies if t and t.strip()), replies[0][:2])
         self.samples.append({"cell": cell, "source": src, "text": short(text, 160)})
         if checked:
-            return      # the runner's own text check judged these runs (text-fail above)
-        runs = [(r, reply_rules(t or "")) for _, t, r in replies]
+            # the runner's own text check judged these runs (text-fail above). It compares whole lines and counts no
+            # prompt tokens, so a run it passed is asked the tables' rule too, whatever the engine. Only a reply that takes the
+            # number away holds the sitting; one that keeps it, with the reason beside it, is a note (note_replies)
+            failed = set(map(id, fails))
+            missed = collections.Counter(
+                flag for p, r in items if id(r) not in failed
+                for flag in stored_reply.why(stored_reply.flags(p, r, lambda q: cache_text(q, self.texts)))
+                if not run_flags.counts(flag))
+            if missed and plat not in SCREEN_PLATFORMS:
+                self.add("text-fail", f"{cell}: the runner's check says PASS, the stored replies do not: "
+                                      + ", ".join(f"{flag} in {n} of {len(items)} runs" for flag, n in sorted(missed.items())))
+            return
+        runs = [(r, reply_rules(t or "", whole)) for _, t, whole, r in replies]
         n = len(runs)
         hits = collections.Counter(rule for _, hit in runs for rule in hit)
         words = {"reply-empty": "empty or near-empty", "reply-loop": "a repetition loop",
@@ -1305,13 +1320,17 @@ class Check:
                                  "arm": r0.get("runtime"), "model": (r0.get("model") or {}).get("id"), "task": task}
             return
         for rule, detail in found:
-            self.add(rule, f"{cell}: {detail}")
+            if run_flags.counts(rule):
+                self.note(f"{cell}: {detail}; the number stands with the reason beside it, in no order")
+            else:
+                self.add(rule, f"{cell}: {detail}")
 
     def screen_out(self):
         """The text screen: <dir>/text_screen.json holds the reply proxies' verdict of every run of the
         dir's Mac / iPhone text cells the runner did not check (check_cell_text), per cell (cell_of)
-        and record id (run_rules; [] = passed); build_summary reads it into text_check, so a failed
-        run pools into no number and a cell whose runs all failed shows text-fail on the page. The
+        and record id (run_rules; [] = passed); build_summary reads it into text_check, so a run with an
+        empty reply pools into no number, a cell whose runs all had one shows text-fail on the page, and
+        a reply that repeats itself or is off the question stands beside the number as words. The
         file is written only when its content (SCREEN_CONTENT) changed, never under --no-text-screen,
         and removed when no cell is left to screen. A failing cell is then a note, not a HOLD; it
         keeps its reply-* findings when the file does not carry it (not written, or a failed run
@@ -1365,10 +1384,13 @@ class Check:
                     self.add(rule, f"{cell}: {detail}")
                 continue
             # the runs arm_row would pool: cache-build (firstEver) runs never do
-            pooled = [hit for r, hit in e["runs"] if not (r.get("metrics") or {}).get("firstEver")]
-            effect = ("the page shows the cell as text-fail" if pooled and all(pooled) else
-                      f"{c['runs_off']} of {c['runs']} runs, which the page leaves out of the cell's number"
-                      if pooled else "its runs are cache-build runs, which pool into no number either way")
+            pooled = [hit for r, hit in e["runs"] if not (r.get("metrics") or {}).get("firstEver")
+                      and not (r.get("conditions") or {}).get("launchFirstEver")]
+            ends = [any(not run_flags.counts(rule) for rule in hit) for hit in pooled]
+            effect = ("its runs are cache-build runs, which pool into no number either way" if not pooled else
+                      "the page shows the cell as text-fail" if all(ends) else
+                      f"{sum(ends)} of {len(ends)} runs, which the page leaves out of the cell's number" if any(ends) else
+                      f"{sum(map(bool, pooled))} of {len(pooled)} runs; the number stands with the reason beside it, in no order")
             self.note(f"screened text-fail: {cell} ({', '.join(c['rules'])}): {effect}"
                       + (" (text_screen.json not written: --no-text-screen)" if as_if else ""))
         if state is not None:
@@ -1431,6 +1453,14 @@ class Check:
             self.note(f"prompt history: none on this build for {cell}; prompt {mine} tokens matches "
                       + ", ".join(f"{e} {m}" for e, m in sorted(modes.items())))
 
+    @staticmethod
+    def without_crashed(items):
+        """A cell's runs less those whose engine crashed or was stopped at its time limit before it counted a token. Such a run
+        is in no number, and what it lacks says nothing about how the others ran. A run with counts is always read."""
+        return [(p, r) for p, r in items if not (
+            all((r.get("metrics") or {}).get(k) is None for k in ("promptTokenCount", "generatedTokenCount"))
+            and any(re.fullmatch(r"engine-exit-(?!0$).+|engine-timeout", flag) for flag in run_flags.flags_of(r)))]
+
     def check_cell_gpu_accelerator(self, cell, items, plat, rt):
         """gpu-accelerator-static: an Android LiteRT-LM GPU cell whose runs did not all use Google's
         prebuilt GPU accelerator, loaded at run time (conditions.gpuAccelerator prebuilt-dynamic). A
@@ -1439,6 +1469,7 @@ class Check:
         off, their values and the first line read for the first value off (none: no line in the log)."""
         if plat != "android" or rt not in GPU_ACCELERATOR_ARMS:
             return
+        items = self.without_crashed(items)
         values, lines, from_log = collections.Counter(), {}, 0
         for p, r in items:
             c = r.get("conditions") or {}
@@ -1499,6 +1530,7 @@ class Check:
             if row is not None:
                 row = as_csv_row(row)
                 groups[(prefill_key(row), (r.get("model") or {}).get("sha256"))].append(row)
+        mark_first_ever_launches([row for rows in groups.values() for row in rows])
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         idx = self.prefill_index()
         for (k, sha), rows in groups.items():
@@ -1568,6 +1600,7 @@ class Check:
         axes as any protocol cell's."""
         if rt not in LITERT_RUNTIMES or task not in (PROTOCOL_CELL, HEADLINE_TEXT_TASK):
             return
+        items = self.without_crashed(items)
         want = {"context": PROTOCOL_CONTEXT}
         ladder = DECLARED_LADDER_RE.search(((items[0][1] if items else {}).get("model") or {}).get("id") or "")
         if ladder:
@@ -1623,6 +1656,19 @@ class Check:
             self.ctx["hist_cache"][key] = idx
         return self.ctx["hist_cache"][key]
 
+    def note_replies(self, recs):
+        """What the stored replies say of the runs (stored_reply.flags), one note a flag. The tables follow it by themselves
+        (no speed, or the words beside it), so it is listed, never a verdict."""
+        cells, runs = collections.defaultdict(collections.Counter), collections.Counter()
+        for p, r in recs:
+            runs[cell_of(r)] += 1
+            for flag in stored_reply.flags(p, r, lambda q: cache_text(q, self.texts)):
+                cells[flag][cell_of(r)] += 1
+        for flag, found in sorted(cells.items()):
+            left = ("kept out of every number" if not run_flags.counts(flag) else
+                    "counted" if flag == stored_reply.NOT_WHOLE or flag in run_flags.LANGUAGE else "counted, in no order")
+            self.note(f"replies: {flag}, {left}: " + "; ".join(f"{cell} {n} of {runs[cell]} runs" for cell, n in sorted(found.items())))
+
     def note_caps(self, recs):
         """cpu-cap-rule and run-ended-rule are the renderer's (arm_row pools or drops each run); listed, never a
         verdict."""
@@ -1637,8 +1683,9 @@ class Check:
             flags = (r.get("conditions") or {}).get("protocolFlags") or []
             if "cpu-capped" not in flags:
                 continue
-            drop = cpu_cap_drop_of(r)
-            if r.get("runtime") in CPU_CAP_EXEMPT_ARMS or (drop and float(drop) <= CPU_CAP_MAX_DROP_PCT):
+            if shallow_cap({"runtime": r.get("runtime"), "platform": platform_of(r), "task": r.get("task"),
+                            "engine_version": r.get("engineVersion"),
+                            "cpu_capped": "true", "cpu_cap_drop_pct": cpu_cap_drop_of(r)}):
                 within += 1
             else:
                 past += 1
@@ -1735,7 +1782,7 @@ def make_context(args, names):
     return {"repos": {}, "allow": load_allow_list(args.allow_list), "history": args.history,
             "ledger": args.ledger, "job_logs": args.job_logs, "names": names,
             "sessions": sessions, "admission": admission, "sitting_of": sitting_of,
-            "hist_cache": {}, "screens": {}, "prefill_seen": [], "sha_fix": sha_fix, "user": user if user not in ("", "USER") else None,
+            "hist_cache": {}, "dir_rows": {}, "screens": {}, "prefill_seen": [], "sha_fix": sha_fix, "user": user if user not in ("", "USER") else None,
             "write_screen": args.text_screen, "version": checker_version()}
 
 

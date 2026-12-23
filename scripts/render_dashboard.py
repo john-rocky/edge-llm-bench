@@ -28,7 +28,7 @@ What this adds over LEADERBOARD.md:
     weekly slot shows in the table and not only in the job ledger.
   - text check (text-check-rule): arm_row keeps runs whose decoded text
     failed the check out of the pool; a cell left with no headline number
-    for that reason renders "— (text check failed: <flags> (k of N runs))"
+    for that reason renders "— (not counted: <flags> (k of N runs))"
     (status text-fail), and the detail table's "text fail" column says how
     many runs of a measured cell left the pool (— = the text was not checked).
   - runs that ended badly (run-ended-rule): arm_row keeps a run out whose flags
@@ -48,8 +48,9 @@ What this adds over LEADERBOARD.md:
     says how many of the pool's runs ran under one. On an Android NPU or GPU
     arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS) every capped run pools: the
     number carries "◇ cpu-capped, counted (accelerator arm), max drop D %
-    (k of N runs)", D the largest fall among them. On an Android long-context
-    CPU task every capped run also pools, marked with the largest fall.
+    (k of N runs)", D the largest fall among them. On an Android long-input
+    CPU task (a fixed input of 1,024 tokens or more) every capped run also
+    pools, marked with the largest fall.
   - no ranking: one grid per (device, task), rows in cells-file order
     (light -> heavy; a context-tokens= cell gets its own row per allocation),
     arm columns in a fixed alphabetical order. The recipe (artifact, quantization, engine pin)
@@ -71,15 +72,18 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, left_out_records, logical_model)
+                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
-                                PROTOCOL_TASK_PREFIX, REGIME, SPREAD_FLAG, arm_row,
-                                headline_regime, is_android_long_context, run_ended_reason, would_pool)
+                                PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
+                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
+                                would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
+                                text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CELLS = os.path.join("matrices", "dashboard-text-v1.cells")
@@ -318,9 +322,15 @@ MEM_NOTE = ("mem MB / mem peak MB = the median over the session's runs of each r
             "(load included, decimal MB) — methodology/memory.md \"Peak memory\".")
 
 
+def _long_input_exception(c):
+    """Does a cell's number stand on the long-input exception of cpu-cap-rule (render_leaderboard.counts_at_any_fall)?"""
+    return counts_at_any_fall({"platform": c.get("platform"), "task": c.get("task"), "runtime": (c.get("arm") or "").split(" ")[0],
+                               "engine_version": c.get("engine")})
+
+
 def _is_deep_cpu_cap_counted(c):
     """True when a CPU arm pooled runs capped >CPU_CAP_MAX_DROP_PCT via --include-cpu-capped."""
-    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS or is_android_long_context(c):
+    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS or _long_input_exception(c):
         return False
     drop = c.get("cpu_capped_counted_max_drop")
     return (drop is not None and drop > CPU_CAP_MAX_DROP_PCT) or (
@@ -332,21 +342,24 @@ def cap_mark(c):
     (cpu-cap-rule): "◇ cpu-capped ≤15 % (k of N runs)" for the runs within the line, on an
     accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, whose capped runs all pool)
     "◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)", on an Android
-    long-context CPU task "◇ cpu-capped, counted (long-context), max drop D % (k of N runs)", and on a CPU arm
+    long-input CPU task "◇ cpu-capped, counted (long input), max drop D % (k of N runs)", and on a CPU arm
     when --include-cpu-capped pooled runs above the line
     "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop D % (k of N runs)", D = the
-    largest fall among them; N = the session's runs that would have pooled; "" when none did."""
+    largest fall among them; where the line would have left the cell empty (render_leaderboard.cell_row) CEILING_NOTE; N = the session's runs that would have pooled; "" when none did."""
     k, _, n = (c.get("cpu_capped_counted") or "").partition("/")
     if k in ("", "0"):
         return ""
+    if c.get("ceiling_fell"):
+        drop = c.get("cpu_capped_counted_max_drop")
+        return f"⚠ {CEILING_NOTE}{'' if drop is None else f', max drop {drop:.1f} %'}, no order ({k} of {n} runs)"
     if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS:
         drop = c.get("cpu_capped_counted_max_drop")
         drop = "not recorded" if drop is None else f"{drop:.1f} %"
         return f"◇ cpu-capped, counted (accelerator arm), max drop {drop} ({k} of {n} runs)"
-    if is_android_long_context(c):
+    if _long_input_exception(c):
         drop = c.get("cpu_capped_counted_max_drop")
         drop = "not recorded" if drop is None else f"{drop:.1f} %"
-        return f"◇ cpu-capped, counted (long-context), max drop {drop} ({k} of {n} runs)"
+        return f"◇ cpu-capped, counted (long input), max drop {drop} ({k} of {n} runs)"
     if _is_deep_cpu_cap_counted(c):
         drop = c.get("cpu_capped_counted_max_drop")
         start_drop = c.get("cpu_capped_counted_start_drop")
@@ -362,8 +375,20 @@ def cap_mark(c):
 
 
 def left_out_mark(c):
-    """The mark a measured cell carries when runs of its session ended badly and were left out (run-ended-rule)."""
-    return f"✕ left out: {c['run_ended']}" if c.get("run_ended") else ""
+    """The mark a measured cell carries when runs of its session were left out: they ended badly (run-ended-rule), or their
+    reply failed the text check."""
+    why = "; ".join(filter(None, (c.get("run_ended"), c.get("text_left_out"))))
+    return f"✕ left out: {why}" if why else ""
+
+
+def pass_mark(c):
+    """The mark of a llama-bench row and same-pass-rule: "(mean of repetitions)" or "(first repetition only)" on
+    a number none of whose runs has the repetition that counts, "(k runs of another repetition left out)" where
+    others had it; "" on every other row."""
+    marks = [f"({c['bench_other']})"] if c.get("bench_other") else []
+    if c.get("bench_left_out_n"):
+        marks.append(f"({c['bench_left_out_n']} runs of another repetition left out)")
+    return " ".join(marks)
 
 
 def cap_marked_text(cells):
@@ -371,23 +396,36 @@ def cap_marked_text(cells):
     accelerator arms apart."""
     marked = [c for c in cells if c["status"] == "measured" and cap_mark(c)]
     accel = sum(1 for c in marked if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS)
-    long_context = sum(1 for c in marked if is_android_long_context(c)
-                       and (c.get("arm") or "").split(" ")[0] not in CPU_CAP_EXEMPT_ARMS)
-    deep_cpu = sum(1 for c in marked if _is_deep_cpu_cap_counted(c))
-    shallow_cpu = len(marked) - accel - long_context - deep_cpu
+    long_input = sum(1 for c in marked if _long_input_exception(c)
+                     and (c.get("arm") or "").split(" ")[0] not in CPU_CAP_EXEMPT_ARMS)
+    fell = sum(1 for c in marked if c.get("ceiling_fell"))
+    deep_cpu = sum(1 for c in marked if _is_deep_cpu_cap_counted(c) and not c.get("ceiling_fell"))
+    shallow_cpu = len(marked) - accel - long_input - deep_cpu - fell
     parts = []
     if shallow_cpu:
         parts.append(f"{shallow_cpu} with runs cpu-capped ≤{CAP_LINE}")
     if accel:
         parts.append(f"{accel} with runs cpu-capped on an accelerator arm, counted")
-    if long_context:
-        parts.append(f"{long_context} with runs cpu-capped on an Android long-context CPU task, counted")
+    if long_input:
+        parts.append(f"{long_input} with runs cpu-capped on an Android long-input CPU task, counted")
     if deep_cpu:
         parts.append(f"{deep_cpu} with runs cpu-capped >{CAP_LINE} on a CPU arm, counted (--include-cpu-capped, ⚠)")
+    if fell:
+        parts.append(f"{fell} only with launches whose clock ceiling fell by more than {CAP_LINE}, in no order (⚠)")
     if not parts:
         return ""
-    suffix = "" if deep_cpu == len(marked) else ", ◇"
+    suffix = "" if deep_cpu + fell == len(marked) else ", ◇"
     return f" ({'; '.join(parts)}{suffix})"
+
+
+def cache_mark(c):
+    """The mark of a cell whose launches all built the engine's file cache (render_leaderboard.cell_row)."""
+    return f"⚠ {CACHE_NOTE}, no order" if c.get("cache_launches") else ""
+
+
+def rising_mark(c):
+    """The mark of a cell whose launches were still getting faster after the counted passes, "" on every other."""
+    return f"↗ {c['still_rising']}; no order" if c.get("still_rising") else ""
 
 
 def grid_text(c):
@@ -398,18 +436,29 @@ def grid_text(c):
         return f"— (no valid run: {c['reason']})"
     if c["status"] == "missing":
         return "not yet measured"
+    if c["status"] == "no-decode" and c.get("reason"):
+        return f"— ({c['reason']})"
     if c["status"] == "no-decode":
         return "— (records without a decode figure)"
     t = fmt(c["decode_tps"])
     if c["regime"] != REGIME[c["platform"]]:
         # a protocol cell reads its session's regime (headline_regime), not the device header's
         t += f" ({c['regime']})"
+    t += note_beside(c.get("reply_note") or "", c["state_mark"])
+    if c["state_mark"]:
+        t += " " + c["state_mark"]
     if c["spread_pct"] is not None and c["spread_pct"] > SPREAD_FLAG:
         t += f" ⚠ {c['spread_pct']:.0f}%"
+    if c.get("still_rising"):
+        t += " ↗"
     if cap_mark(c):
         t += " " + cap_mark(c)
+    if cache_mark(c):
+        t += " " + cache_mark(c)
     if left_out_mark(c):
         t += " " + left_out_mark(c)
+    if pass_mark(c):
+        t += " " + pass_mark(c)
     if c["bw_util_pct"] is not None:
         t += f" · bw {fmt_bw(bw_of(c))}"
     if c["stale"]:
@@ -449,7 +498,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
 
     def claimed(c, keys):
         return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
-    out_cells = []
+    out_cells, read = [], {}
     for plat in ("mac", "ios", "android", "windows"):
         plat_cells = [c for c in cells if c["platform"] == plat]
         if not plat_cells:
@@ -475,6 +524,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "file": c["opts"].get("file") or "",
                     "status": "missing", "reason": "", "decode_tps": None,
                     "spread_pct": None, "n": 0, "prefill_tps": None, "ttft_ms": None,
+                    "ttft_left_out": "",  # why a measured cell has no time to first token
                     "mem_mb": None, "quant": "", "engine": "", "captured": "",
                     "campaign": "", "thermal_initial": "", "stale": False,
                     # the cell's context-tokens= ("" = none: every allocation's rows)
@@ -502,14 +552,25 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "cpu_capped_counted_max_drop": None,
                     # the largest initial fall (%) at launch start among those runs; None = not recorded
                     "cpu_capped_counted_start_drop": None,
-                    # a protocol cell that headlines warm: the cold (first-call) median of the
-                    # same session beside it, first use reported separately (headline_regime)
-                    "cold_tps": None,
+                    # a protocol cell that headlines warm, or a text cell of SECOND_PASS_PLATFORMS that does: the
+                    # cold (first-call) medians of the same session beside it, first use reported separately
+                    # (headline_regime)
+                    "cold_tps": None, "cold_prefill_tps": None, "cold_ttft_ms": None,
+                    # what the engine had done before the counted pass, and the mark it makes beside the
+                    # row's other numbers (render_leaderboard.unlike_marks); "" = no number, no mark
+                    "pass_state": "", "state_mark": "",
+                    # what was still getting faster after the counted passes ("" = nothing, or no later pass was made):
+                    # the number stands, in no order (cold-warm-split)
+                    "still_rising": "",
+                    # what the replies behind the number say of it: "the reply repeats itself", "the reply ended after 58 tokens (limit 256)"
+                    "reply_note": "",
+                    # the flags of the runs a measured cell leaves out because their reply failed the text check
+                    "text_left_out": "",
                 }
                 if why:
                     rec.update(status="excluded", reason=why)
                 elif sel:
-                    a = arm_row(sel, include_cpu_capped=include_cpu_capped)
+                    a = cell_row(sel, include_cpu_capped=include_cpu_capped)
                     if include_cpu_capped:
                         rec["include_cpu_capped"] = True
                     regime = headline_regime(plat, c["task"], a)
@@ -517,8 +578,12 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         dec, spread, n = a["warm"], a["spread"], a["warm_n"]
                     else:
                         dec, spread, n = a["cold_median"], a["cold_spread"], a["cold_n"]
-                    if c["task"].startswith(PROTOCOL_TASK_PREFIX) and regime == "warm":
-                        rec["cold_tps"] = a["cold_median"]
+                    if regime == "warm" and (c["task"].startswith(PROTOCOL_TASK_PREFIX) or plat in SECOND_PASS_PLATFORMS):
+                        rec.update(cold_tps=a["cold_median"], cold_prefill_tps=a["cold_prefill"], cold_ttft_ms=a["cold_ttft"])
+                    if dec:
+                        rec["pass_state"] = headline_state(plat, c["task"], a)
+                        rec["reply_note"], rec["text_left_out"] = headline_reply(plat, c["task"], a), text_fail_reason(a)
+                        read[len(out_cells)] = c.get("base_arm", c["arm"]), a
                     captured = a["date"]
                     stale = False
                     if captured:
@@ -527,17 +592,25 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     rec.update(status="measured" if dec else "no-decode", regime=regime,
                                decode_tps=dec, spread_pct=spread, n=n,
                                prefill_tps=a["prefill"], ttft_ms=a["ttft"],
+                               ttft_left_out=a["ttft_left_out"],
                                mem_mb=a["mem"], mem_peak_mb=a["mem_peak"],
                                quant=a["quant"], engine=a["engine"],
                                captured=captured, campaign=a["campaign"],
                                thermal_initial=",".join(a["thermal_initial"]),
                                stale=stale)
+                    # same-pass-rule, only where it has something to say (pass_mark)
+                    rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n") if a[k]})
                     # the session's runs that would have pooled (cache-build runs aside)
                     would = would_pool(a)
                     rec["run_ended"] = run_ended_reason(a)
+                    rec["still_rising"] = rising_reason(a) if dec else ""
+                    if a.get("cache_launches"):
+                        rec["cache_launches"] = True
                     if a["text_checked_n"]:
                         rec["text_fail"] = f"{a['text_fail_n']}/{would}"
                     if a["cpu_read_n"]:
+                        if a.get("ceiling_fell"):
+                            rec["ceiling_fell"] = True
                         rec["cpu_capped"] = f"{a['cpu_capped_n']}/{would}"
                         rec["cpu_capped_counted"] = f"{a['cpu_capped_counted_n']}/{would}"
                         rec["cpu_capped_counted_max_drop"] = a["cpu_capped_counted_max_drop"]
@@ -547,8 +620,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # text-check-rule: no headline because the text check emptied
                         # the pool — the reason is the datum, never the rate
                         rec.update(status="text-fail", spread_pct=None,
-                                   reason=f"text check failed: {a['text_fail_flags']} "
-                                          f"({a['text_fail_n']} of {would} runs)")
+                                   reason=f"not counted: {text_fail_reason(a)}")
                     elif not dec and a["cpu_capped_n"]:
                         # cpu-cap-rule: no headline because every run that could give it
                         # ran under a CPU frequency cap past the line — no valid run, never
@@ -558,6 +630,12 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     elif not dec and rec["run_ended"]:
                         # run-ended-rule: every run that could give the number ended badly
                         rec.update(status="run-ended", spread_pct=None, reason=rec["run_ended"])
+                    elif not dec and a["cache_built_n"] and not would:
+                        rec.update(spread_pct=None, reason="measured, but no launch can be counted: each one was the first after an install or built the engine's file cache")
+                    elif not dec and a["second_pass_due"]:
+                        # cold-warm-split: the launches make a second pass and none is valid. The first pass is another
+                        # state and never stands in for it (it stays beside the cell as the cold number)
+                        rec.update(spread_pct=None, reason=f"no valid later pass: {a['cold_n']} launches have a valid first one")
                     # Mac LiteRT-LM matrices can name just the catalog model. Use the
                     # session file for a dated entry when the matrix has no file=.
                     session_file = a["model_file"] if plat == "mac" and c.get("base_arm", c["arm"]) == "litert-lm" else ""
@@ -568,6 +646,14 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                    bw_ceiling_gbps=u["gbps"], bw_basis=u["basis"],
                                    bw_util_pct=u["pct"])
                 out_cells.append(rec)
+    # same-state-rule: one device, model and task is one comparison, whatever the arms' allocations
+    beside = {}
+    for i, rec in enumerate(out_cells):
+        if rec["status"] == "measured":
+            beside.setdefault((rec["platform"], rec["device"], rec["model"], rec["task"]), {})[i] = read[i]
+    for (plat, _, _, task), line in beside.items():
+        for i, mark in unlike_marks(plat, task, line).items():
+            out_cells[i]["state_mark"] = mark
     return out_cells, cells
 
 
@@ -601,25 +687,31 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "is ranked. `⚠ N%` = trial spread above the "
              f"{SPREAD_FLAG:.0f}% bar (spread-rule; Android cold trials legitimately "
              f"spread wider, the mark is information, not a verdict). `stale` = older "
-             f"than {stale_days} days. `— (text check failed: …)` = every run of the "
+             f"than {stale_days} days. `↗` = the launches' fifth pass was still more than 5 % faster than the middle of "
+             "passes 2 to 4, which the number is: the cell stands in no order (cold-warm-split; the detail table says how "
+             "much). `— (not counted: …)` = every run of the "
              "session that could have given the cell's number failed the decoded-text "
-             "check (empty, off-task or looping text), so none is shown "
-             "(text-check-rule; the runs stay in raw). `— (no valid run: cpu-capped "
-             f">{CAP_LINE} …)` = where the {CPU_CAP_MAX_DROP_PCT:g}% line applies, every such run "
+             "check (an empty or broken reply, a prompt that never reached the model, or a kept beginning that never mentions "
+             "what was asked), so none is shown "
+             f"(text-check-rule; the runs stay in raw). `⚠ {CEILING_NOTE} …` = every launch of the cell "
              "ran while the phone held the clock ceiling of a "
              f"CPU the engine ran on more than {CAP_LINE} below its hardware maximum (seen with "
-             "the thermal status still 0), so none is shown (cpu-cap-rule; the runs stay in "
-             f"raw). `◇ cpu-capped ≤{CAP_LINE} (k of N runs)` = k of the runs behind the number "
+             "the thermal status still 0): the number is the middle of those launches and stands in no order (cpu-cap-rule). "
+             f"`⚠ {CACHE_NOTE}` = the same for a cell with no other launches: they loaded the engine in another state than "
+             "a later one does. "
+             f"`◇ cpu-capped ≤{CAP_LINE} (k of N runs)` = k of the runs behind the number "
              f"ran under a shallower cap, at most {CAP_LINE} below the maximum: they count, "
              "and the number says so. `◇ cpu-capped, counted (accelerator arm), max drop D % "
              "(k of N runs)` = the same on an Android NPU or GPU arm, whose capped runs count "
              "whatever the fall (the CPUs carry the engine's host side there; since "
              "2026-10-08); D = the largest fall among them. "
-             "`◇ cpu-capped, counted (long-context), max drop D % (k of N runs)` = Android "
-             "long-context CPU runs count at any fall (since 2026-12-20), with the largest fall shown. "
-             "`✕ left out: <flags> (k of N runs)` = k of the session's N runs ended badly or were not the "
-             "run the cell asks for (a crash, a timeout, other token counts, another device: "
-             "`scripts/run_flags.py`), so the number is over the others; `— (no valid run: <flags> …)` = "
+             "`◇ cpu-capped, counted (long input), max drop D % (k of N runs)` = Android "
+             "CPU runs of a long-input task (a fixed input of 1,024 tokens or more; a native-benchmark run only "
+             "from the engine release on that methodology/fairness-rules.md names) count at any fall, "
+             "with the largest fall shown. "
+             "`✕ left out: <flags> (k of N runs)` = k of the session's N runs ended badly, were not the "
+             "run the cell asks for (a crash, a timeout, other token counts, another device) or gave an empty or broken reply, or "
+             "one to a prompt that never arrived (`scripts/run_flags.py`), so the number is over the others; `— (no valid run: <flags> …)` = "
              "that left none (run-ended-rule; the runs stay in raw). "
              "Protocol cells (`native-benchmark-*`, each engine's own benchmark entry: a "
              "launch's first call cold, the rest warm) read the protocol's regime, the "
@@ -627,6 +719,14 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "median only where it has none (one call per launch); a cell that reads another "
              "regime than its device's header says `(cold)` / `(warm)`, and the detail table "
              "gives a warm protocol cell's cold first-call median beside it. "
+             "`the reply ended after 58 tokens (limit 256)` = it stopped before its token limit: the speed is counted over "
+             "that short reply and is in no order. "
+             "`the reply repeats itself`, `the reply never mentions what was asked` = why the number beside it is in no order; "
+             "where every runtime of a line has the same words, the model does it and the order stands. "
+             f"{MARK_LEGEND} "
+             "On Windows a text-task launch of four or five passes reads the middle one of its passes 2 to 4, marked "
+             "`(warm)`, with the first beside it as the cold number. A launch of fewer passes reads its first one; a "
+             "llama.cpp record before 2026-12-23 holds one pass, after its own two-token run at load. "
              "Short-chat prefill is "
              "overhead-dominated and does "
              "not compare across arms (docs/OPERATIONS.md); it is listed, not headlined. "
@@ -642,6 +742,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "derivation or an estimate, not a vendor figure; n/a where no ceiling is "
              "citable or the artifact is unregistered. An estimate, not a bus counter.")
     L.append("")
+    L += [KNOWN_WRONG_HEAD, "", *(f"- {line}" for line in KNOWN_WRONG), ""]
     with open(ANDROID_PINS) as fh:
         pin = json.load(fh)["android_pins"]["litert-lm"]
     L.append(f"Engine builds: every Android LiteRT-LM GPU cell is measured on the side build `{pin}-pregpu` "
@@ -722,12 +823,19 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         dec += f" ({c['regime']})"
                     if c.get("cold_tps") is not None:
                         dec += f" (cold first call {fmt(c['cold_tps'])})"
+                    if pass_mark(c):
+                        dec += " " + pass_mark(c)
+                    if rising_mark(c):
+                        dec += " " + rising_mark(c)
+                    if cache_mark(c):
+                        dec += " " + cache_mark(c)
+                    dec += note_beside(c["reply_note"])
                     row = head + [
                         c["quant"], c["engine"], dec, fmt(c["spread_pct"]),
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
-                        fmt(c["prefill_tps"]), fmt(c["ttft_ms"], 0), fmt(c["mem_mb"], 0),
+                        fmt(c["prefill_tps"]), fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]), fmt(c["mem_mb"], 0),
                         fmt(c["mem_peak_mb"], 0), c["thermal_initial"] or "—",
                         f"{c['captured']}{' (stale)' if c['stale'] else ''}",
                         f"`{os.path.basename(c['campaign'])}`"]
@@ -746,7 +854,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                      "fell more than " + CAP_LINE + " below its hardware maximum and were kept out "
                      "of every number (cpu-cap-rule) / the same runs that would have pooled; cpu capped, "
                      "counted = the pool's runs under a cap, including those on Android NPU or GPU arms "
-                     "and long-context CPU tasks at any fall / the same N; — = the "
+                     "and long-input CPU tasks at any fall / the same N; — = the "
                      "caps were not read (records before 2026-10-07).")
             L.append("")
             L.append("</details>")
@@ -760,7 +868,8 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "captured", "campaign", "stale",
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
-              "cold_tps", "run_ended"]
+              "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
+              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
@@ -775,7 +884,7 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
         for c in out_cells:
             row = {k: c.get(k) for k in csv_fields}
             for k in ("decode_tps", "spread_pct", "prefill_tps", "ttft_ms", "mem_mb", "bw_util_pct",
-                      "mem_peak_mb", "cold_tps", "cpu_capped_counted_max_drop"):
+                      "mem_peak_mb", "cold_tps", "cold_prefill_tps", "cold_ttft_ms", "cpu_capped_counted_max_drop"):
                 if k in row and isinstance(row[k], float):
                     row[k] = round(row[k], 2)
             w.writerow(row)

@@ -2,8 +2,11 @@
 """Compare upstream engine releases against this repo's pins and print the drift
 table plus the exact next command (`./bench release-watch`).
 
-Uses `gh` for the GitHub API (already a repo prerequisite). Read-only: bumping a
+Uses `gh` for the GitHub API, signed in (`gh auth login`). Read-only: bumping a
 pin stays a human decision — the flow is documented in docs/OPERATIONS.md.
+
+Exit codes: 0 every engine was looked up (a drift is marked in the table); 2 at least one could not be asked, so
+nothing says that the pins are current.
 """
 import json
 import os
@@ -13,12 +16,23 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+FAILED = []    # one sentence for each call of gh that gave no answer
+
+
 def gh_json(args):
     try:
-        out = subprocess.check_output(["gh", *args], text=True, stderr=subprocess.DEVNULL)
-        return json.loads(out)
-    except (subprocess.CalledProcessError, FileNotFoundError, json.JSONDecodeError):
+        done = subprocess.run(["gh", *args], text=True, capture_output=True)
+    except FileNotFoundError:
+        FAILED.append("gh is not installed or not on PATH; install it (https://cli.github.com), then run gh auth login")
         return None
+    if done.returncode == 0:
+        try:
+            return json.loads(done.stdout)
+        except json.JSONDecodeError:
+            pass
+    words = (done.stderr.strip() or done.stdout.strip() or "no answer").splitlines()
+    FAILED.append(f"gh says: {words[0][:200]}")
+    return None
 
 
 def latest_release(repo):
@@ -81,6 +95,7 @@ def main():
                  "newest release in its range; the lock's mac block (tag, revision, since) — "
                  "bump deliberately, never track main"))
 
+    unknown = [arm for arm, _, latest, _, _ in rows if latest is None]
     print(f"{'arm':14} {'pinned':12} {'latest':12}  action")
     print("-" * 100)
     drift = False
@@ -94,6 +109,10 @@ def main():
         print(f"{arm:14} {str(pinned):12} {str(latest):12}{mark}")
         if mark:
             print(f"{'':14} next: {action}")
+    if unknown:
+        why = FAILED[0] if FAILED else "GitHub named no release"
+        print(f"\nCould not look up {', '.join(unknown)}: {why}. Nothing says these pins are current.")
+        return 2
     if not drift:
         print("\nall pins current.")
     return 0

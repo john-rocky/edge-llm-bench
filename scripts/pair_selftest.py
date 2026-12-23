@@ -20,7 +20,7 @@ PAIR = ROOT / "scripts/pair.py"
 ARMS = ("litert-lm-gpu", "llama.cpp-gpu")
 NATIVE_ARMS = ("llama.cpp-npu", "llama.cpp-gpu")
 sys.path.insert(0, str(ROOT / "android/bench"))
-from parsers import LLAMA_BENCH_CONTEXT_BASIS  # noqa: E402  (run_cell.py's llama-bench context basis)
+from parsers import LLAMA_BENCH_CONTEXT_BASIS, LLAMA_BENCH_SAMPLER  # noqa: E402  (what run_cell.py writes on a llama-bench record)
 
 # What android/bench/run_cell.py writes for the fixture's two arms of a 1024 x 256 synthetic row:
 # llama-bench sizes its cache per test, P + D = 1280 with its basis; a LiteRT-LM row on --regime warm
@@ -276,12 +276,20 @@ def run_tests(tmp):
             "regime-mixed": "regime per run", "bits-unmatched": "model.bits or manifest groups.text_decoder_blocks",
             "failed-run": "conditions.exitCode"}.get(slug))
 
+    ended = "flags that end the run (run_flags.py), and what speaks against its reply"
     # a flag that ends the run, or that no reader knows, blocks the pair; one that tells something does not (run_flags.py)
     for flag, blocked in (("engine-timeout", ["MISMATCH:failed-run"]), ("engine-melted", ["MISMATCH:failed-run"]),
                           ("end-state-unavailable", [])):
         recs = copy.deepcopy(original)
         recs[0]["conditions"]["protocolFlags"] = [flag]
-        check(blocked, records=recs, field="flags that end the run (run_flags.py)" if blocked else None)
+        check(blocked, records=recs, field=ended if blocked else None)
+    # what the stored reply says: one side repeats itself, and both do, which is no pair either
+    for stuck in (original[:1], original):
+        recs = copy.deepcopy(original)
+        for r in recs[:len(stuck)]:
+            r.update(task="long-context-1024-gen256", decodedText="The phone runs the model by itself and stays offline. " * 40)
+        found = check(["MISMATCH:failed-run"], records=recs)["checks"]["failed-run"]
+        assert sum(e["field"] == ended and e["value"] == ["reply-repeats-itself"] for e in found) == len(stuck), found
 
     recs = copy.deepcopy(original)
     p = copy.deepcopy(base)
@@ -317,7 +325,8 @@ def run_tests(tmp):
         r["accuracy"]["score"] = 1
     pin_score(tmp, p["accuracy"]["arms"][ARMS[1]], p["arms"][1]["file"]["sha256"])
     check(["MISMATCH:accuracy-apart"], pair=p, records=recs, field="reference score minus arm score")
-    # Same fall on a registered accelerator arm and on a non-exempt runtime.
+    # Same fall on a registered accelerator arm and on a CPU runtime: a long input (1,024 tokens, this
+    # fixture's task) counts on both, as on the leaderboard; a short one on the CPU does not.
     recs = copy.deepcopy(original)
     recs[1]["conditions"].update(cpuMaxFreqMHz={"policy0": {"min": 100, "hw": 200}},
                                  protocolFlags=["cpu-capped"])
@@ -328,6 +337,9 @@ def run_tests(tmp):
         mapping["llama.cpp"] = mapping.pop(ARMS[1])
     for r in recs[1::2]:
         r["runtime"] = "llama.cpp"
+    check([], pair=p, records=recs)
+    for r in recs:
+        r["task"] = "native-benchmark-512x256"
     check(["MISMATCH:capped"], pair=p, records=recs)
 
     prompt = copy.deepcopy(base)
@@ -436,7 +448,7 @@ def run_tests(tmp):
     two = [path, campaign, second, "--pins", tmp / "pins.json"]
     public, captures, public_logs = native_pair(tmp, base, original, raw)
     p = copy.deepcopy(public)
-    for audience in ("team", "public"):
+    for audience in ("shared", "public"):
         p["audience"] = audience
         check(["UNWITNESSED:one-sitting-only", "UNWITNESSED:plan-missing"], pair=p, records=captures, logs=public_logs)
     add_manifests(tmp, p)
@@ -631,7 +643,7 @@ def run_tests(tmp):
     assert not result["marks"] and any("SHA-256" in message for message in result["ignored"])
     recs = copy.deepcopy(captures)
     del recs[1]["conditions"]["contextTokens"]
-    for audience in ("team", "public"):
+    for audience in ("shared", "public"):
         p = dict(public, audience=audience, accepted=[dict(mark, audience=audience)])
         add_manifests(tmp, p)
         files(p, recs, public_logs)
@@ -701,6 +713,10 @@ def run_tests(tmp):
         if recs[i]["conditions"].get("contextTokensBasis", "") is None:
             del recs[i]["conditions"]["contextTokensBasis"]
         check(["MISMATCH:context-off"], records=recs, field=field)
+    # a record whose log does not hold the repetitions keeps its mean, and check says so (same-pass-rule)
+    recs = copy.deepcopy(original)
+    recs[1]["conditions"]["sampler"] = LLAMA_BENCH_SAMPLER
+    check(["UNWITNESSED:regime-mixed"], records=recs, field="the repetition its rates are")
     p = copy.deepcopy(base)
     p["basis"]["context_tokens"] = 1024  # P + D = 1280 no longer fits
     recs = copy.deepcopy(original)
@@ -734,7 +750,7 @@ def run_tests(tmp):
     p["basis"]["noise"]["other"] = 1
     write(path, p)
     assert "invalid-input" in execute(PAIR, "check", *args, rc=1)
-    for audience in ("team", "public"):
+    for audience in ("shared", "public"):
         p = copy.deepcopy(public)
         p["audience"] = audience
         del p["basis"]["noise"]
@@ -1065,7 +1081,7 @@ def locked_write(f, name):
 
 @cases("plan-verdict plan-blocked plan-checks plan-definition plan-arms plan-resolved plan-snapshot plan-age plan-edited")
 def invalid_approval(f, name):
-    f.pair["audience"] = "team"
+    f.pair["audience"] = "shared"
     if name == "plan-verdict":
         (f.pairs / f.pair["arms"][0]["file"]["name"]).unlink()
         plan = f.plan("UNWITNESSED:file-sha")
@@ -1628,7 +1644,7 @@ def preflight(f, name):
         f.pair["basis"]["context_tokens"] = 1024
         slug = "MISMATCH:context-off"
     elif name == "plan-noise-missing":
-        f.pair["audience"] = "team"
+        f.pair["audience"] = "shared"
         del f.pair["basis"]["noise"]
         slug = "UNWITNESSED:noise-missing"
     elif name == "plan-noise-sha":
@@ -1648,7 +1664,7 @@ def preflight(f, name):
         assert "Reviewed " + f.old in (f.report / "TABLE.md").read_text()
 
 
-@cases("fill-digits fill-typed fill-unknown fill-claim fill-fresh fill-expired fill-blocked stale-internal stale-team stale-public")
+@cases("fill-digits fill-typed fill-unknown fill-claim fill-fresh fill-expired fill-blocked stale-internal stale-shared stale-public")
 def draft_gate(f, name):
     audience = name.removeprefix("stale-") if name.startswith("stale-") else "internal"
     if name == "fill-expired":
@@ -2342,7 +2358,7 @@ def watch_lock_failure(f):
 
 @cases("campaign-added campaign-removed campaign-changed")
 def campaign_membership(f, name):
-    f.pair["audience"] = "team"
+    f.pair["audience"] = "shared"
     ignored = "other-engine"
     f.pair["ignore_runtimes"] = {ignored: "Outside this comparison."}
     folder = f.later / "nested"
@@ -2351,7 +2367,7 @@ def campaign_membership(f, name):
     foreign = dict(f.records[0], runtime=ignored)
     if name != "campaign-added":
         path.write_text(json.dumps(foreign) + "\n")
-    f.approve("team")
+    f.approve("shared")
     before = f.output.read_bytes()
     membership = json.loads(f.prov.read_text())["campaigns"]
     assert len(membership) == 2

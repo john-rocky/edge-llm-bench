@@ -16,7 +16,8 @@ Arms and their external prerequisites (env-overridable):
                      `swift build --package-path tools/litert-mac-verify -c release`,
                      or point LITERT_MAC_VERIFY at another build)
   --which cactus   : a cactus checkout; FFI dylib
-Reports land in results/quality/ (GSM8K_REPORTS to override).
+Reports land in results/quality/ (GSM8K_REPORTS to override). A run that cannot answer writes no report and ends
+with exit code 2: a program or model that is not there, or a first question to which the program gives no answer.
 
 Origin: developed across the 2026-07 Gemma-4-E2B campaign in hf-to-litertlm; this copy is
 canonical for this repo as of 2026-07-20. See methodology/fairness-rules.md.
@@ -98,6 +99,31 @@ def norm(x):
         f = float(x); return str(int(f)) if f == int(f) else str(f)
     except: return x
 
+def stop(why):
+    """Nothing was scored: exit 2 and no report. A score of 0 % would otherwise stand for "the program did not run"."""
+    print(f"parity_gsm8k: {why}. No report was written.", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def check_inputs(args):
+    """Before the first question: the program and the model this arm needs are there."""
+    def need(ok, what):
+        if not ok:
+            stop(what)
+    if args.which == "int4":
+        need(os.path.isfile(VERIFY) and os.access(VERIFY, os.X_OK),
+             f"no program {VERIFY} (build it: swift build --package-path tools/litert-mac-verify -c release, "
+             "or set LITERT_MAC_VERIFY)")
+        need(os.path.isfile(args.litertlm), f"no model file {args.litertlm} (--litertlm <file>)")
+    elif args.which == "coreai":
+        need(os.path.isfile(RUNNER) and os.access(RUNNER, os.X_OK), f"no program {RUNNER} (set COREAI_RUNNER)")
+        need(args.bundle and os.path.isdir(args.bundle), f"no model bundle {args.bundle} (--bundle <folder>)")
+    elif args.which == "mlx":
+        need(args.mlx_path, "no model (--mlx-path <folder or repo id>)")
+    elif args.which == "cactus":
+        need(args.bundle and os.path.exists(args.bundle), f"no model bundle {args.bundle} (--bundle <path>)")
+
+
 def run_bf16(qs, path, max_tokens, bf16_template="chat"):
     import torch, transformers
     _DEV = os.environ.get("PARITY_DEVICE", "mps")  # set PARITY_DEVICE=cpu for 7B (MPS hits a hard Metal abort on this machine)
@@ -129,6 +155,8 @@ def run_bf16(qs, path, max_tokens, bf16_template="chat"):
             gen = [t for t in out[0][ids.input_ids.shape[1]:].tolist() if 0 <= t < len(tok)]  # guard out-of-range ids → tokenizer C++ OverflowError
             txt = tok.decode(gen, skip_special_tokens=True)
         except Exception as e:  # don't let one bad question kill a 100-q run
+            if i == 0:
+                stop(f"the first question got no answer ({type(e).__name__}: {str(e)[:200]})")
             print(f"  bf16 {i+1}/{len(qs)} ERR {type(e).__name__}: {str(e)[:60]}", flush=True)
             txt = ""
         ok = norm(extract(txt)) == norm(gold); c += ok
@@ -155,6 +183,8 @@ def run_mlx(qs, mlx_path, max_tokens, thinking=False):
         try:
             txt = generate(model, tok, prompt=prompt, max_tokens=max_tokens, verbose=False)
         except Exception as e:
+            if i == 0:
+                stop(f"the first question got no answer ({type(e).__name__}: {str(e)[:200]})")
             print(f"  mlx {i+1}/{len(qs)} ERR {type(e).__name__}: {str(e)[:60]}", flush=True); txt = ""
         try:
             mx.clear_cache()  # free Metal buffers between questions so they don't accumulate → OOM
@@ -219,7 +249,11 @@ def run_coreai(qs, bundle, max_tokens, raw_dir=None, thinking=False):
             # numbers (tokens/sec, ms) as the answer.
             m = re.search(r"Generating\.\.\.\n(.*?)(?:\n\s*⏱|\n\s*=====|\Z)", p_.stdout, re.S)
             txt = m.group(1) if m else ""
+            if i == 0 and not m:
+                stop(f"the first call printed no answer (exit {p_.returncode}: {(p_.stderr or p_.stdout).strip()[-200:]})")
         except Exception as e:
+            if i == 0:
+                stop(f"the first question got no answer ({type(e).__name__}: {str(e)[:200]})")
             print(f"  coreai {i+1}/{len(qs)} ERR {type(e).__name__}: {str(e)[:60]}", flush=True)
             txt = ""
         n_gen = 0
@@ -268,6 +302,8 @@ def run_cactus(qs, bundle, max_tokens, cactus_repo=None, backend="metal", thinki
                 if thinking and isinstance(resp, dict):
                     think_tokens.append(len(resp.get("thinking", "")) // 4)
             except Exception as e:
+                if i == 0:
+                    stop(f"the first question got no answer ({type(e).__name__}: {str(e)[:200]})")
                 print(f"  cactus {i+1}/{len(qs)} ERR {type(e).__name__}: {str(e)[:60]}", flush=True)
                 txt = ""
             no_marker += ("####" not in txt)
@@ -287,8 +323,9 @@ def run_litertlm(qs, litertlm, max_tokens, greedy=False, thinking=False):
     NOTE: for this arm --max-tokens is the TOTAL context (EngineConfig maxNumTokens), not
     a generation budget — undersizing corrupts output. The 2026-08-04 thinking pair used
     4096 (2048 starves the ~800-token thinking trace; see the raw README)."""
-    c = 0
+    c = no_output = 0
     for i, (q, gold) in enumerate(qs):
+        said = ""
         try:
             cmd = [VERIFY, litertlm, q + COT, "--max-tokens", str(max_tokens)]
             if greedy:
@@ -298,10 +335,17 @@ def run_litertlm(qs, litertlm, max_tokens, greedy=False, thinking=False):
             p = subprocess.run(cmd, capture_output=True, text=True, timeout=400)
             m = re.search(r"^OUTPUT: \[(.*)\]$", p.stdout + "\n" + p.stderr, re.M)
             txt = m.group(1).replace("⏎", "\n") if m else ""
-        except Exception:
-            txt = ""
+            said = f"exit {p.returncode}: {(p.stderr or p.stdout).strip()[-200:]}"
+        except Exception as e:
+            m, txt, said = None, "", f"{type(e).__name__}: {str(e)[:200]}"
+        if not m:
+            if i == 0:
+                stop(f"the first call printed no OUTPUT line ({said})")
+            no_output += 1
         ok = norm(extract(txt)) == norm(gold); c += ok
         print(f"  q {i+1}/{len(qs)} {'OK' if ok else '..'} pred={norm(extract(txt))} gold={norm(gold)}", flush=True)
+    if no_output:
+        print(f"  {no_output}/{len(qs)} calls printed no OUTPUT line and count as wrong", flush=True)
     return c
 
 def observed_litert_instrument_pin():
@@ -364,7 +408,10 @@ def main():
                          "coreai: --raw-tokens bypass). Use the SAME mode on every arm you compare.")
     ap.add_argument("--tag", default=None, help="label for the result json")
     args = ap.parse_args()
+    check_inputs(args)
     qs = load_q(args.n)
+    if not qs:
+        stop(f"no questions in {DATA}")
     t = time.time()
     if args.which == "bf16":
         c = run_bf16(qs, args.hf, args.max_tokens, args.bf16_template); tag = args.tag or "bf16"

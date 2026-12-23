@@ -18,7 +18,7 @@ always carries its reason — that is part of the method, not an apology.
   only (`methodology/android.md`).
 - Android llama.cpp is the official CPU release binary at the same tag as
   the Apple arm; GPU would need a custom NDK build and is a disclosed gap.
-- Android v1 has no warm regime and no TTFT on llama-cli; every disclosed
+- On Android the short chat and every llama-cli run are cold, and llama-cli gives no TTFT; every disclosed
   deviation is in `methodology/android.md`.
 - Mac Core AI runs through the yardstick's `CoreAIRuntime` since 2026-09-08
   (the pinned `coreai-models` checkout, macOS 27 SDK): the dashboard's Qwen3

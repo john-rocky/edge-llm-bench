@@ -11,6 +11,9 @@ import os
 import sys
 import time
 
+NO_ADB = ("adb is not on PATH: install Android's platform-tools "
+          "(https://developer.android.com/tools/releases/platform-tools). Nothing was measured.")
+
 THERMAL_NAMES = {0: "nominal", 1: "light", 2: "moderate", 3: "severe",
                  4: "critical", 5: "emergency", 6: "shutdown"}
 

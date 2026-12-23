@@ -211,6 +211,8 @@ def llama_bench(cmd, side):
     n = int(re.search(r" -n (\\d+)", cmd).group(1))
     m = re.search(r" -d (\\d+)", cmd)
     depth = int(m.group(1)) if m else 0
+    m = re.search(r" -r (\\d+)", cmd)
+    reps = int(m.group(1)) if m else 5
     out = []
     if p:
         pp = dict(next(t for t in tests if t["n_gen"] == 0), n_prompt=p, n_depth=depth)
@@ -222,6 +224,13 @@ def llama_bench(cmd, side):
         if not side:
             tg["avg_ts"] = BENCH_CPU_TG[depth]
         out.append(tg)
+    for t in out:  # -r: the first repetitions of the smoke's five, their mean where it asks for fewer
+        if reps < len(t["samples_ts"]):
+            t["samples_ts"], t["samples_ns"] = t["samples_ts"][:reps], t["samples_ns"][:reps]
+            if side:
+                t["avg_ts"] = sum(t["samples_ts"]) / reps
+        if not side:
+            t["samples_ts"] = [t["avg_ts"]] * reps
     sys.stdout.write(head + json.dumps(out, indent=2) + "\\n")
 
 
@@ -1248,7 +1257,7 @@ def main():
     c6 = records(os.path.join(raw_root, "selftest-c6", "app-path-android"), "litert-lm-gpu_")
     cand_dev = "litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_r0805meta018_" + os.path.basename(cand)
     got_c6 = [(r["model"]["id"], r["model"]["quantization"], r["model"]["file"], r["model"]["sha256"]) for _, r in c6]
-    ok(got_c6 == [(cand_id, "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, local candidate)",
+    ok(got_c6 == [(cand_id, "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
                    cand_dev, hashlib.sha256(open(cand, "rb").read()).hexdigest())]
        and os.path.exists(os.path.join(dev, "models", cand_dev)),
        f"candidate: one record with its id, its label, the pushed copy's name and sha256 (got {got_c6})")
@@ -2205,9 +2214,11 @@ def main():
            == ("llama.cpp-npu", "b11469-snapdragon", pin["llama_bench_sha256"]),
            f"npu llama-bench: engineArtifact = the pinned llama-bench (got {r['engineVersion']})")
         ok((m.get("promptTokensPerSecond"), m.get("promptTokenCount"), m.get("decodeTokensPerSecond"),
-            m.get("generatedTokenCount"), m.get("coldRun")) == (4190.935295, 1024, 77.197416, 256, False),
+            m.get("generatedTokenCount"), m.get("coldRun")) == (4404.63, 1024, 77.4307, 256, False),
            f"npu llama-bench: the S26 smoke's console parses (pp1024 and tg256 past the "
-           f"FASTRPC_GET_DOMAINS[0] line) (got {m})")
+           f"FASTRPC_GET_DOMAINS[0] line), the prompt's first repetition and the generation's second (got {m})")
+        ok([[len(t["samples_ts"]) for t in x["llamaBenchTests"]] for x in c["launches"]] == [[1], [2]],
+           f"npu llama-bench: each launch stops at the repetition that counts, all in samples_ts (got {c['launches']})")
         ok(c.get("backendRegistered") == ['llama-bench json: {"devices": "HTP0", "backends": "OpenCL,HTP", '
                                           '"gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon", "n_gpu_layers": 99, '
                                           '"flash_attn": -1, "n_ubatch": 512}']
@@ -2219,8 +2230,8 @@ def main():
            f"npu llama-bench: contextTokens = the decode launch's 256 tokens at depth 1024, with its basis "
            f"(got {c.get('contextTokens')!r})")
         # a llama-bench run = two launches (run_cell.LLAMA_BENCH_PHASES), the wrapper's flags on both
-        want_ends = (" -t 6 -p 1024 -n 0 -o json -ngl 99 -ub 1024 --device HTP0",
-                     " -t 6 -p 0 -n 256 -d 1024 -o json -ngl 99 -ub 1024 --device HTP0")
+        want_ends = (" -t 6 -p 1024 -n 0 -r 1 -o json -ngl 99 -ub 1024 --device HTP0",
+                     " -t 6 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 -ub 1024 --device HTP0")
         got = [(x.get("phase"), x.get("engineCommand", "")) for x in c.get("launches", [])]
         ok([p for p, _ in got] == ["prefill", "decode"]
            and all(cmd_l.startswith(env_npu + f" {eng_dev}/bin/llama-bench -m ") and cmd_l.endswith(end)
@@ -2240,12 +2251,43 @@ def main():
     shells = open(cmds).read().splitlines() if os.path.exists(cmds) else []
     cpu_n = records(out_n, "llama.cpp_")
     ok(len(shells) == 4 and shells[0].startswith("cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. taskset f0 ./llama-cli -m ")
-       and " -t 4 " in shells[0] and all(s.startswith(f"cd /data/local/tmp/llmbench && {env_npu} taskset f0 {eng_dev}/bin/")
+       and " -t 4 " in shells[0] and all(s.startswith(f"cd {eng_dev}/bin && {env_npu} taskset f0 {eng_dev}/bin/")
                                        for s in shells[1:])
-       and shells[2].endswith(" -p 1024 -n 0 -o json -ngl 99 -ub 1024 --device HTP0")
-       and shells[3].endswith(" -p 0 -n 256 -d 1024 -o json -ngl 99 -ub 1024 --device HTP0"),
+       and shells[2].endswith(" -p 1024 -n 0 -r 1 -o json -ngl 99 -ub 1024 --device HTP0")
+       and shells[3].endswith(" -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 -ub 1024 --device HTP0"),
        f"the CPU anchor still runs the flat pinned build (-t 4), the side build its own dir, its llama-bench "
        f"run in two launches: {shells}")
+
+    # check 1a: where an engine is started. llama.cpp opens every libggml-cpu-*.so of its tool's folder and of the current
+    # one and takes the best; with another release's part in the flat folder a side build must still find its own.
+    side = "/data/local/tmp/llmbench/engines/b99999"
+    fake = os.path.join(tmp, "start-dir")
+    for folder, text in (("engines/b99999/bin", None), ("engines/b99999/lib", "b99999"), (".", "flat"),
+                         ("engines/b99999-snapdragon/bin", None), ("engines/b99999-snapdragon/lib", "linked in")):
+        os.makedirs(os.path.join(fake, folder), exist_ok=True)
+        if text:
+            name = "libggml-cpu.so" if "snapdragon" in folder else "libggml-cpu-android_armv9.2_2.so"
+            with open(os.path.join(fake, folder, name), "w") as fh:
+                fh.write(text + "\n")
+        else:
+            with open(os.path.join(fake, folder, "llama-cli"), "w") as fh:
+                fh.write('#!/bin/sh\ncat "$(dirname "$0")"/libggml-cpu-*.so ./libggml-cpu-*.so 2>/dev/null; true\n')
+            os.chmod(os.path.join(fake, folder, "llama-cli"), 0o755)
+
+    sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+    import run_cell
+
+    def parts_found(engine_dir):
+        shell = run_cell.sampler_shell(f"{engine_dir}/bin/llama-cli", "llama-cli", "/dev/null", run_cell.launch_env(engine_dir))
+        head = shell[:shell.index(" >/dev/null")].replace("/data/local/tmp/llmbench", fake)
+        return subprocess.run(["sh", "-c", head], capture_output=True, text=True).stdout.split()
+
+    ok(parts_found(side) == ["b99999"] and parts_found(side + "-snapdragon") == [],
+       f"a llama.cpp side build finds its own CPU part and never the flat folder's: {parts_found(side)}, "
+       f"{parts_found(side + '-snapdragon')} for the Snapdragon file, whose backends are linked in")
+    ok([run_cell.start_dir(run_cell.launch_env(*a)) for a in ((), (f"{side}", "npu", "litert-lm"), (f"{side}", "gpu", "litert-lm"),
+                                                             (None, None, "onnxruntime-genai"))] == ["/data/local/tmp/llmbench"] * 4,
+       "the flat build, LiteRT-LM's side builds and ONNX Runtime GenAI start from the flat folder as before")
 
     # check 1b: the flat pinned build's llama-bench row (the CPU arm, cooldown=1): one run = the
     # prefill launch, the row's cooldown, the decode launch at depth 1024 (run_cell.LLAMA_BENCH_PHASES).
@@ -2267,8 +2309,8 @@ def main():
     lb = [r for _, r in records(out_lb, "llama.cpp_")]
     shells_lb = open(cmds).read().splitlines() if os.path.exists(cmds) else []
     bench_dev = f"/data/local/tmp/llmbench/models/fake_gguf_{os.path.basename(gguf_model)}"
-    want_lb = [f"./llama-bench -m {bench_dev} -t 4 -p 1024 -n 0 -o json",
-               f"./llama-bench -m {bench_dev} -t 4 -p 0 -n 256 -d 1024 -o json"]
+    want_lb = [f"./llama-bench -m {bench_dev} -t 4 -p 1024 -n 0 -r 1 -o json",
+               f"./llama-bench -m {bench_dev} -t 4 -p 0 -n 256 -d 1024 -r 2 -o json"]
     ok(shells_lb == [f"cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. taskset f0 {w}" for w in want_lb],
        f"flat llama-bench: the prefill launch, then the decode launch at depth 1024, -t 4 under the mask: {shells_lb}")
     if len(lb) == 1:
@@ -2766,13 +2808,14 @@ def main():
         "promptTokenCount": 9, "generatedTokenCount": 297},
        "v0.18.0 short-chat (litert_lm_main, column-zero marker): the values of its stored record "
        "(results/raw/2026-10-15-dashboard-v1-pixel8a-0180-p1-android)")
-    for backend, ttft, prefill, decode in (("gpu", 290, 72.60, 41.86), ("cpu", 720, 27.20, 41.35)):
+    # firstStepMS: the engine's own clock to the first token, past the printed (computed) time to first token
+    for backend, ttft, prefill, decode, first in (("gpu", 290, 72.60, 41.86, 423.756), ("cpu", 720, 27.20, 41.35, 37.487)):
         log = lrd(f"pixel8a-v0.21.0-{backend}-qwen3-0.6b-short-chat.console.txt")
         its, checks = parsers.context_prompt_results(log, None, 128)
         reply = parsers.litert_reply(log)
         ok([rounded(m) for m in its] == [{
             "firstTokenLatencyMS": ttft, "promptTokensPerSecond": prefill, "decodeTokensPerSecond": decode,
-            "promptTokenCount": 19, "generatedTokenCount": 128}] and not checks["protocolFlags"]
+            "promptTokenCount": 19, "generatedTokenCount": 128, "firstStepMS": first}] and not checks["protocolFlags"]
            and reply == log[log.index("[thought]"):log.index("[/thought]") + len("[/thought]")]
            and parsers.text_integrity(reply)["status"] == "PASS",
            f"v0.21.0 {backend} short-chat: Turn 1, 19/128 tokens, thought once, no log or echo ({its})")
@@ -3084,7 +3127,7 @@ def main():
         "llama.cpp-npu fake/gguf short-chat context-tokens=default",
         "llama.cpp-npu fake/gguf native-benchmark-1024x256 context-tokens=default"]
        and plan[0]["command"].startswith("cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. taskset f0 ./llama-cli ")
-       and plan[1]["command"].startswith(f"cd /data/local/tmp/llmbench && {env_npu} taskset f0 {eng_dev}/bin/llama-cli -lv 4 "),
+       and plan[1]["command"].startswith(f"cd {eng_dev}/bin && {env_npu} taskset f0 {eng_dev}/bin/llama-cli -lv 4 "),
        f"--dry-run plans the side build's env and tool, the CPU arm's flat build: "
        f"{[d.get('command', '')[:90] for d in plan]}")
 
@@ -3810,27 +3853,6 @@ def main():
     # the Pixel 8a, 2026-12-19), so the launch ran as asked; under any other echo it is still another arm's launch.
     part = ("VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 "
             "partitions for subgraph 2 (decode).\n")
-    import run_profile
-    control = os.path.join(tmp, "control.json")
-    for flags in (["backend-not-registered"], []):
-        with open(control, "w") as fh:
-            json.dump({"conditions": {"exitCode": 0, "protocolFlags": flags},
-                       "metrics": {"decodeTokensPerSecond": 31}, "model": {"sha256": "fake"}}, fh)
-        ok(run_profile.usable_control(control) == (not flags), f"profile control with flags {flags}")
-    profile_cell = dict(runtime="litert-lm", model_id="fake/side", task="native-benchmark-1024x256",
-                        opts={"backend": "cpu", "engine-build": "v0.21.0"})
-    with patch.multiple(run_profile.run_cell, ensure_model=lambda *a: (sb_model, litert_model), adb=lambda *a: "",
-                        observed_engine=lambda *a: ("v0.21.0", "sha"), run_once=lambda *a, **kw: (part, 0, None)), \
-         patch.multiple(run_profile, thermal_status=lambda s: (0, "nominal"), screen_conditions=lambda s: {},
-                        device_info=lambda s: {}, battery=lambda s: dict(batteryLevel=1, batteryState="full")):
-        reason = None
-        try:
-            run_profile.profiled_run(profile_cell, 2048, None, 60, tmp, control, "side", "cpu")
-        except run_profile.PairError as exc:
-            reason = str(exc)
-        ok(reason == "1 YNNPACK lines without --enable_ynnpack",
-           f"profile checks a default CPU side build even when its tag equals its version ({reason})")
-
     op = "ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.\n"
     for echo, asked, want in (("enable_ynnpack: auto\n", False, None),
                               ("enable_ynnpack: auto\n", True, None),

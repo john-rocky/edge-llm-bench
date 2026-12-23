@@ -80,7 +80,7 @@ def cell(rows, plat, rt, msub, dev=None):
     return arm_row(sel) if sel else None
 
 
-def cell_num(rows, plat, rt, msub, field="cold"):
+def cell_num(rows, plat, rt, msub, field="cold_median"):
     c = cell(rows, plat, rt, msub)
     v = c and c[field]
     return f"{v:.1f}" if v else "—"
@@ -158,7 +158,7 @@ def chart_pixel_demo():
 
     def med(rt, msub):
         c = cell(rows, "android", rt, msub)
-        return c and c["cold"]
+        return c and c["cold_median"]
 
     heights = [len(arms) for _, arms in models]
     fig, axes = plt.subplots(len(models), 1, figsize=(8.6, 0.62 * sum(heights) + 2.4),
@@ -201,7 +201,7 @@ ZEBRA = "#f4f3f1"
 HEAD_INK = "#55544f"
 
 
-def _cell_line(rows, color, label, plat, rt, msub, field="cold", note=""):
+def _cell_line(rows, color, label, plat, rt, msub, field="cold_median", note=""):
     """One arm line for a value table: (dot color, value, muted recipe label).
     A warm value whose trial spread exceeds SPREAD_FLAG carries the same ⚠ as
     its LEADERBOARD row — the chart must not look cleaner than the table."""
@@ -353,8 +353,8 @@ def chart_crossarm_table():
         [1.55, 2.55, 2.85, 1.95, 2.75],
         table_rows,
         "Values are the leaderboard render's (shipped raw -> build_summary -> render_leaderboard): latest capture session per cell, never pooled "
-        "across sessions — warm = median of same-session warm runs, cold = the "
-        "session's last cold run.\nLFM2.5 LiteRT cells run at context 1024 (the "
+        "across sessions — warm = median of same-session warm runs, cold = median "
+        "of the session's cold runs.\nLFM2.5 LiteRT cells run at context 1024 (the "
         "file's exported prefill plan — LiteRT-LM#3129); Android v1 has no warm "
         "regime (methodology/android.md).")
 
@@ -406,8 +406,8 @@ def chart_demo_models_table():
         [1.85, 2.55, 2.85, 1.95, 2.75],
         table_rows,
         "Values are the leaderboard render's (shipped raw -> build_summary -> render_leaderboard): latest capture session per cell, never pooled "
-        "across sessions — warm = median of same-session warm runs, cold = the "
-        "session's last cold run.\nLFM2.5 LiteRT cells run at context 1024 (the "
+        "across sessions — warm = median of same-session warm runs, cold = median "
+        "of the session's cold runs.\nLFM2.5 LiteRT cells run at context 1024 (the "
         "file's exported prefill plan — LiteRT-LM#3129).")
 
 

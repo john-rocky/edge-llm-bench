@@ -81,7 +81,7 @@
   the phone, is left out as `firstEver`) and 30.91 (n=3) in the payload.
 - Heat: in the first sitting (2026-10-27 13:46-23:33, USB, screen on) 48 of
   the payload's 120 runs are flagged cpu-capped, 30 of them with a fall past
-  15 %, all on the CPU arms (litert-lm-cpu 21, llama.cpp 9; cpu-cap-rule: no
+  15 %, all on the CPU arms (litert-lm-cpu 21, llama.cpp 9; cpu-cap-rule as it stood then: no
   number). llama.cpp's long-context cells of Qwen3-4B, gemma-4-E4B and
   gemma-4-E2B read 0.4-2.0 tok/s decode in 13 of their 15 runs (the gate's
   first runs counted), each with policy6's ceiling lowered: 1843 of 4109 MHz

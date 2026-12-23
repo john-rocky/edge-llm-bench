@@ -12,7 +12,7 @@ cpu_capped) is kept out the same way when the ceiling fell by more than the line
 cpu_cap_drop_pct above render_leaderboard.CPU_CAP_MAX_DROP_PCT), and a cell left without a
 headline for that reason renders as "cpu-capped": no valid run, with the count; a run whose
 ceiling fell less pools, and the number carries the count. On an Android NPU or GPU arm
-(render_leaderboard.CPU_CAP_EXEMPT_ARMS) or an Android long-context CPU task a capped run pools
+(render_leaderboard.CPU_CAP_EXEMPT_ARMS) or an Android long-input CPU task a capped run pools
 whatever the fall, and the number carries the count and the largest fall. A llama.cpp side build's run whose own
 device lines did not show the cell's NPU / GPU device (protocolFlags backend-not-registered;
 column backend_registered), and its cell reads only its own arm's rows.
@@ -34,17 +34,19 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bench_common  # noqa: E402
 import build_summary  # noqa: E402
+import litertlm_npu_mac  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import render_leaderboard  # noqa: E402
@@ -52,7 +54,7 @@ import run_windows_matrix  # noqa: E402
 import validate_cells  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
-OFF = "FAIL:text-off-task-screen"
+OFF = "FAIL:text-empty-or-degenerate"
 TODAY = datetime.date(2026, 10, 6)
 FIELDS = ["source", "campaign", "platform", "timestamp", "runtime", "schema_version",
           "engine_version", "engine_stamped", "engine_artifact", "model_id", "model_file", "quantization", "task",
@@ -70,6 +72,14 @@ DROP_FIELDS = ["cpu_cap_drop_pct"]
 MEMORY_FIELDS = ["mem_total_median_mb", "mem_total_peak_mb", "mem_external_median_mb", "mem_external_peak_mb",
                  "mem_overlap_at_total_peak_mb"]
 CAP_START_FIELDS = ["cpu_cap_start_drop_pct"]
+# appended on 2026-12-23 (same-pass-rule; scripts/test_same_pass.py)
+BENCH_FIELDS = ["bench_pass", "prefill_tps_mean", "decode_tps_mean"]
+# appended on 2026-12-23 (LiteRT-LM's first output token after the prompt)
+FIRST_STEP_FIELDS = ["first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out"]
+# appended on 2026-12-23: the passes of a text launch (cold-warm-split)
+PASS_FIELDS = ["counted_pass", "launch_pass", "launch_index"]
+# appended on 2026-12-23 (scripts/test_one_engine.py)
+STATE_FIELDS = ["pass_state", "ttft_clock"]
 
 
 def setUpModule():
@@ -118,7 +128,7 @@ class ArmRow(unittest.TestCase):
         self.assertEqual((a["n"], a["warm_n"], a["cold_n"]), (0, 0, 0))
         self.assertEqual(a["text_fail_n"], 5)        # the firstEver run was never in the pool
         self.assertEqual(a["text_checked_n"], 5)
-        self.assertEqual(a["text_fail_flags"], "text-off-task-screen")
+        self.assertEqual(a["text_fail_flags"], "the reply is empty or meaningless")
         self.assertIsNone(a["prefill"])              # no metric of a failed run survives
         self.assertIsNone(a["mem"])
         self.assertEqual(a["campaign"], "results/raw/2026-10-06-fixture-android")
@@ -133,11 +143,10 @@ class ArmRow(unittest.TestCase):
         # two warm iterations fail with different flags: the flags are the union, the
         # pools are the runs left (warm 20.0; cold 21.0 / 22.0)
         mixed = session([20.0, 21.0, 22.0], [20.0, 21.0, 22.0], ["PASS"] * 3)
-        mixed[-1]["text_check"] = "FAIL:text-empty-or-degenerate,text-off-task-screen"
-        mixed[-3]["text_check"] = "FAIL:text-repetition-loop"
+        mixed[-1]["text_check"] = "FAIL:text-empty-or-degenerate"
+        mixed[-3]["text_check"] = "FAIL:reply-without-its-prompt"
         a = arm_row(mixed)
-        self.assertEqual(a["text_fail_flags"],
-                         "text-empty-or-degenerate, text-off-task-screen, text-repetition-loop")
+        self.assertEqual(a["text_fail_flags"], "the prompt did not reach the model, the reply is empty or meaningless")
         self.assertEqual((a["warm"], a["warm_n"], a["cold_median"], a["cold_n"]), (20.0, 1, 21.5, 2))
 
     def test_a_summary_without_the_column_and_an_unchecked_cell(self):
@@ -147,6 +156,64 @@ class ArmRow(unittest.TestCase):
         self.assertEqual(a, b)                       # pre-2026-10-06 summaries read the same
         self.assertEqual((a["text_fail_n"], a["text_checked_n"], a["text_fail_flags"]), (0, 0, ""))
         self.assertEqual(a["cold_median"], 30.5)
+
+
+class LeaderboardColumns(unittest.TestCase):
+    """Every speed, time and memory column of LEADERBOARD.md is the median of its session's runs, never one launch."""
+    def rows(self, platform, runtime, model_id):
+        """Three launches, a cold and a warm pass each. The median is the middle launch: neither the first, the last nor the mean."""
+        out = []
+        for i, (cold, warm, prompt, first, memory) in enumerate(
+                ((30, 52, 300, 90, 800), (21, 51, 210, 50, 700), (10, 50, 100, 20, 500))):
+            for n, speed in enumerate((cold, warm)):
+                out.append(dict(row(speed, n == 0, "", False, runtime, model_id, 2 * i + n), platform=platform,
+                                task=render_leaderboard.HEADLINE_TASK, device=f"FIXTURE-{platform}", prefill_tps=str(prompt),
+                                ttft_ms=str(first), mem_resident_median_mb=str(memory)))
+        return out
+
+    def test_the_cold_column_is_the_median_of_three_launches(self):
+        rows = [r for platform, runtime, model_id in (
+            ("android", "litert-lm-gpu", "org/two"), ("android", "litert-lm-cpu", "org/two"), ("android", "litert-lm-gpu", "org/one"),
+            ("mac", "mlx-swift", "org/two"), ("mac", "llama.cpp", "org/two"), ("mac", "mlx-swift", "org/one"))
+            for r in self.rows(platform, runtime, model_id)]
+        with patch.object(render_leaderboard, "load", lambda name: rows if name == "device-runs.csv" else []):
+            text = render_leaderboard.generate()
+        self.assertIn("cold = median of the session's cold runs", text)
+        tables = [[c.strip() for c in line.split("|")[1:-1]] for line in text.splitlines() if line.startswith("|") and "`org/" in line]
+        both, single = [t for t in tables if len(t) == 12], [t for t in tables if len(t) == 8]
+        self.assertEqual((len(both), len(single)), (4, 2))
+        for t in both:      # warm, cold, prompt, first token, memory
+            self.assertEqual([t[i].split()[0] for i in (4, 5, 7, 8, 9)], ["51.0", "21.0", "210.0", "50.0", "700.0"], t)
+        for t in single:
+            self.assertEqual([t[i].split()[0] for i in (5, 6)], ["51.0", "21.0"], t)
+
+    def test_a_row_without_a_counted_launch_says_why(self):
+        """LEADERBOARD.md shows the middle of the launches that did not count with the note, and never a dash without a word."""
+        rows = {arm: [dict(r, first_ever="", cpu_capped="false") for r in self.rows("android", arm, "org/two")] for arm in ("litert-lm-cpu", "litert-lm-gpu", "llama.cpp", "executorch-xnnpack")}
+        for r in rows["litert-lm-cpu"]:
+            r.update(cpu_capped="true", cpu_cap_drop_pct="40.1")
+        for r in rows["litert-lm-gpu"]:
+            r["first_ever"] = "True"
+        for r in rows["llama.cpp"]:
+            r["text_check"] = OFF
+        with patch.object(render_leaderboard, "load", lambda name: sum(rows.values(), []) if name == "device-runs.csv" else []):
+            text = render_leaderboard.generate()
+        line = {arm: next(row for row in text.splitlines() if row.startswith(f"| {arm} |")) for arm in rows}
+        for arm, cold, words in (("litert-lm-cpu", "21.0", "⚠ the clock's ceiling fell by more than 15 % during these launches, no order"),
+                                 ("litert-lm-gpu", "21.0", "⚠ each of these launches also built the engine's file cache, no order"),
+                                 ("llama.cpp", "—", "✕ left out: the reply is empty or meaningless (6 of 6 runs)"), ("executorch-xnnpack", "21.0", "")):
+            self.assertEqual(line[arm].split("|")[6].split()[0], cold, arm)
+            self.assertIn(words, line[arm])
+        self.assertNotIn("no order", line["executorch-xnnpack"])
+
+    def test_the_charts_print_the_same_number(self):
+        with patch.dict(sys.modules, {"matplotlib": MagicMock(), "matplotlib.pyplot": MagicMock()}), patch("os.makedirs"):
+            sys.modules.pop("generate_charts", None)
+            import generate_charts
+            sys.modules.pop("generate_charts", None)
+            rows = [dict(r, device="Pixel 8a") for r in self.rows("android", "litert-lm-gpu", "org/one")]
+            self.assertEqual(generate_charts._cell_line(rows, "blue", "LiteRT", "android", "litert-lm-gpu", "org/one")[1], "21.0")
+            self.assertEqual(generate_charts.cell_num(rows, "android", "litert-lm-gpu", "org/one"), "21.0")
 
 
 class SummaryColumn(unittest.TestCase):
@@ -182,12 +249,14 @@ class SummaryColumn(unittest.TestCase):
                 header = next(csv.reader(fh))
         self.assertEqual(n, 4)
         # appended: every earlier column keeps its place (text_check, then the CPU cap pair,
-        # then backend_registered, then the cap's drop, then memory, then initial cap drop, then the run's flags)
+        # then backend_registered, then the cap's drop, then memory, then initial cap drop, then the run's flags,
+        # then the llama-bench repetition, the times of single steps and the place of the launch)
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
-                         + ["run_flags", "source_record"])
+                         + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
+                         + PASS_FIELDS + STATE_FIELDS + ["source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
-                                   "fail.json": "FAIL:text-empty-or-degenerate,text-off-task-screen",
+                                   "fail.json": "FAIL:text-empty-or-degenerate",
                                    "unchecked.json": "", "odd.json": ""})
 
     def test_cpu_cap_drop_reads_the_engines_cpus(self):
@@ -249,7 +318,7 @@ class Dashboard(unittest.TestCase):
         out, md, history, page = self.render()
         gpu = out[("litert-lm-gpu", "org/model")]
         self.assertEqual(gpu["status"], "text-fail")
-        self.assertEqual(gpu["reason"], "text check failed: text-off-task-screen (5 of 5 runs)")
+        self.assertEqual(gpu["reason"], "not counted: the reply is empty or meaningless (5 of 5 runs)")
         self.assertIsNone(gpu["decode_tps"])
         self.assertEqual((gpu["n"], gpu["text_fail"]), (0, "5/5"))
         self.assertEqual(gpu["campaign"], "results/raw/2026-10-06-fixture-android")
@@ -261,9 +330,9 @@ class Dashboard(unittest.TestCase):
         # an exclude= cell keeps its structural reason; the text rule never re-labels it
         self.assertEqual(out[("litert-lm-gpu", "org/other")]["status"], "excluded")
 
-        self.assertIn("— (text check failed: text-off-task-screen (5 of 5 runs))", md)
+        self.assertIn("— (not counted: the reply is empty or meaningless (5 of 5 runs))", md)
         self.assertIn("2 of 4 cells measured, 1 excluded with a reason, 1 failed the text check", md)
-        self.assertIn("text check failed: text-off-task-screen (5 of 5 runs)", page)
+        self.assertIn("not counted: the reply is empty or meaningless (5 of 5 runs)", page)
         self.assertNotIn("25.7", md.split("### ")[1].split("<details>")[0])   # the rate never shows
         # history: no row for the session the text check emptied, "k/N" on the kept one
         self.assertEqual({(h["arm"], h["model_id"]): h["text_fail"] for h in history},
@@ -291,11 +360,11 @@ class Dashboard(unittest.TestCase):
                 text = render_leaderboard.generate()
             self.assertEqual(("90.0" in text, "20.0" in text), (seen, True))
 
-    def test_every_run_cpu_capped_is_no_valid_run(self):
+    def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
         # 2026-10-07 Pixel 8a: llama.cpp on the A715 cores (taskset f0), policy4 capped from
-        # 2367 to 1418 MHz (a 40.1 % fall, past the line) in every run of the session -> no
-        # valid run, never the rate
+        # 2367 to 1418 MHz (a 40.1 % fall, past the line) in every run of the session -> none
+        # counts, and the cell shows the middle of them with the reason (cell_row)
         record = {"conditions": {"cpuMaxFreqMHz": {"policy0": {"min": 1704, "hw": 1704, "cpus": "0-3"},
                                                     "policy4": {"min": 1418, "hw": 2367, "cpus": "4-7"}},
                                  "cpusAllowedList": "4-7", "protocolFlags": ["cpu-capped"]}}
@@ -319,22 +388,77 @@ class Dashboard(unittest.TestCase):
         out, md, history, page = self.render(
             "android llama.cpp org/capped short-chat context-tokens=2048\n", capped)
         c = out[("llama.cpp", "org/capped")]
-        self.assertEqual((c["status"], c["reason"], c["decode_tps"], c["n"], c["cpu_capped"],
-                          c["cpu_capped_counted"]),
-                         ("cpu-capped", "cpu-capped >15 % (3 of 3 runs)", None, 0, "3/3", "0/3"))
+        mark = "⚠ the clock's ceiling fell by more than 15 % during these launches, max drop 40.1 %, no order (3 of 3 runs)"
+        self.assertEqual((c["status"], c["reason"], c["decode_tps"], c["n"], c["cpu_capped"], c["cpu_capped_counted"], render_dashboard.cap_mark(c)),
+                         ("measured", "", 3.3, 3, "0/3", "3/3", mark))
         self.assertEqual(c["campaign"], "results/raw/2026-10-06-fixture-android")   # the session stays the evidence
         grid = [ln for ln in md.split("### `short-chat`")[1].split("<details>")[0].splitlines()
-                if ln.startswith("| **") and "no valid run" in ln]
+                if ln.startswith("| **") and "ceiling fell" in ln]
         self.assertEqual(len(grid), 1)
-        self.assertIn("— (no valid run: cpu-capped >15 % (3 of 3 runs))", grid[0])
-        self.assertFalse(any(v in grid[0] for v in ("3.3", "3.6", "2.9")))   # the rate never shows
-        self.assertIn("2 of 5 cells measured, 1 excluded with a reason, 1 failed the text check, "
-                      "1 had no valid run (cpu-capped >15 %)", md)
-        self.assertIn("no valid run: cpu-capped &gt;15 % (3 of 3 runs)", page)
+        self.assertIn(f"3.3 ⚠ 21% {mark}", grid[0])
+        text = "3 of 5 cells measured (1 only with launches whose clock ceiling fell by more than 15 %, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
+        self.assertIn(text, md)
+        self.assertIn(text, page)
+        self.assertIn('flag warn">the clock&#x27;s ceiling fell by more than 15 % during these launches, max drop 40.1 %, no order (3 of 3 runs)', page)
         self.assertNotIn(("llama.cpp", "org/capped"), {(h["arm"], h["model_id"]) for h in history})
+        # one launch within the line, and the others stay out; none left by another rule, and the cell stays empty
+        for change, want in (({"cpu_cap_drop_pct": "14.9"}, (3.3, 1, False)), ({"cpu_capped": "false"}, (3.3, 1, False)), ({}, (3.3, 3, True))):
+            a = render_leaderboard.cell_row([dict(capped[0], **change)] + capped[1:])
+            self.assertEqual((a["cold_median"], a["cold_n"], a.get("ceiling_fell", False)), want)
+        self.assertIsNone(render_leaderboard.cell_row([dict(r, text_check=OFF) for r in capped])["cold_median"])
+        # no order with it, on either side
+        rival = arm_row([dict(r, runtime="litert-lm-cpu", decode_tps="33", cpu_capped="false", cpu_cap_drop_pct="0") for r in capped])
+        for pair in ((("llama.cpp", a), ("litert-lm-cpu", rival)), (("litert-lm-cpu", rival), ("llama.cpp", a))):
+            self.assertIsNone(render_leaderboard.order("android", "short-chat", *pair))
+            self.assertIn("the clock's ceiling fell by more than 15 % during the launches of one side", render_leaderboard.not_ranked("android", "short-chat", *pair))
         # the cells without a capped run read as before
         self.assertEqual(out[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(out[("litert-lm-cpu", "org/model")]["cpu_capped"], "")
+
+    def test_a_cell_of_cache_building_launches_says_so(self):
+        built = [dict(row(v, True, "", True, "llama.cpp", "org/built", m), task="short-chat", cpu_capped="false") for m, v in ((50, 3.3), (51, 3.6))]
+        line, cell = "android llama.cpp org/built short-chat context-tokens=2048\n", ("llama.cpp", "org/built")
+        out, md, _, page = self.render(line, built)
+        c, why = out[cell], "each of these launches also built the engine's file cache, no order"
+        self.assertEqual((c["status"], c["decode_tps"], c["n"], c["cache_launches"]), ("measured", 3.45, 2, True))
+        self.assertIn(f"⚠ {why}", md)
+        self.assertIn("flag warn\">" + why.replace("'", "&#x27;"), page)
+        # one other launch that counts, or that only the clock's line holds out, and they stay out
+        numbers = lambda rows: ((a := render_leaderboard.cell_row(rows))["cold_median"], a["cold_n"], a.get("ceiling_fell", False), a.get("cache_launches", False))  # noqa: E731
+        fell = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}
+        other = dict(row(9.0, True, "", False, "llama.cpp", "org/built", 52), task="short-chat")
+        self.assertEqual([numbers(built + [other]), numbers(built + [dict(other, **fell)]), numbers([dict(r, **fell) for r in built])],
+                         [(9.0, 1, False, False), (9.0, 1, True, False), (3.45, 2, True, True)])
+        rival = arm_row([dict(r, runtime="litert-lm-cpu", decode_tps="33", first_ever="") for r in built])
+        pair = ("llama.cpp", render_leaderboard.cell_row(built)), ("litert-lm-cpu", rival)
+        for one, two in (pair, pair[::-1]):
+            self.assertIsNone(render_leaderboard.order("android", "short-chat", one, two))
+            self.assertIn("each of the launches of one side also built the engine's file cache", render_leaderboard.not_ranked("android", "short-chat", one, two))
+        # another launch that failed is not hidden by them
+        c = self.render(line, built + [dict(other, text_check=OFF)])[0][cell]
+        self.assertEqual((c["status"], c["decode_tps"]), ("text-fail", None))
+        # not even that: their text failed
+        c = self.render(line, [dict(r, text_check=OFF) for r in built])[0][cell]
+        self.assertEqual((c["status"], c["decode_tps"], c["reason"]), ("no-decode", None, "measured, but no launch can be counted: each one was the first after an install or built the engine's file cache"))
+
+    def test_a_launch_with_another_fault_never_fills_an_empty_cell(self):
+        """cell_row takes a launch whose one fault is the clock's line or the file cache: not one that also ended badly, lost a pass,
+        never got the question, failed the text check or ran on another device."""
+        def cell(*launches):
+            a = render_leaderboard.cell_row([dict(row(v, True, "", False, "llama.cpp", "org/m", m), **{"task": "short-chat", "cpu_capped": "false", **more}) for m, (v, more) in enumerate(launches, 50)])
+            return a["cold_median"], a["cold_n"]
+        capped, cache = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}, {"first_ever": "True"}
+        other_faults = [{"run_flags": f} for f in ("engine-exit-1", "timeout", "benchmark-iteration-count-2-expected-3", "two-pass-launch-failed", "reply-without-its-prompt")]
+        other_faults += [{"text_check": OFF}, {"runtime": "litert-lm-gpu", "backend_registered": "false"}]
+        for one in (capped, cache, {**capped, **cache}):
+            self.assertEqual(cell((20, one), (30, one)), (25.0, 2), one)        # alone, they are the number
+            for fault in other_faults:
+                with self.subTest(one=one, fault=fault):
+                    self.assertEqual(cell((20, {**one, **fault}), (30, {**one, **fault})), (None, 0))
+        # beside whole launches that only the clock's line holds out, a failed one stays out and those are the number;
+        # beside launches that built the cache it is what the cell says
+        self.assertEqual(cell((20, capped), (99, {**capped, "run_flags": "engine-exit-1"})), (20.0, 1))
+        self.assertEqual(cell((20, cache), (99, {"run_flags": "engine-exit-1"})), (None, 0))
 
     def test_a_cap_within_the_line_pools_marked(self):
         # the line (render_leaderboard.CPU_CAP_MAX_DROP_PCT, 15): the Galaxy S26 Qwen3 1.7B
@@ -395,7 +519,9 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(a["cpu_capped_counted_max_drop"], 58.3)
         # Short-chat has no long-context exemption, so these runs depend on the accelerator exemption.
         short_chat = [dict(r, task="short-chat") for r in npu]
-        self.assertEqual(arm_row(short_chat), a)
+        # Its prompt is too short for a speed (prompt_clock), so what an order of the prompt is read from differs, and nothing else.
+        prompt = ("prefill_ordered", "prompt_ends", "prompt_words", "ranges")
+        self.assertEqual(*({k: v for k, v in arm.items() if k not in prompt} for arm in (arm_row(short_chat), a)))
         self.assertTrue(render_leaderboard.shallow_cap(npu[1]))
         self.assertFalse(render_leaderboard.shallow_cap(dict(npu[1], task="short-chat"), arm="llama.cpp"))
         self.assertTrue(render_leaderboard.shallow_cap({k: v for k, v in npu[1].items() if k != "runtime"},
@@ -423,6 +549,22 @@ class Dashboard(unittest.TestCase):
         self.assertIn("3 of 5 cells measured (1 with runs cpu-capped on an accelerator arm, counted, ◇)", page)
         self.assertEqual({h["model_id"]: h["cpu_capped_counted"] for h in history if h["arm"] == "llama.cpp-npu"},
                          {"org/gguf": "3/3"})
+
+    def test_a_lab_phone_counts_its_capped_cpu_runs_beside_the_mark(self):
+        # a shared lab phone holds its CPU clock down from the start of every run (Galaxy S26 unit m1q-36, 2026-12-23:
+        # 28.3 % in every run), so past the line it would never have a CPU number: a surface that shows the mark counts them
+        held = [dict(row(v, False, "", False, "llama.cpp", "org/gguf", m), device="SM-S942U1 (DDP m1q-36)",
+                     task="native-benchmark-20x128", cpu_capped="true", cpu_cap_drop_pct="28.3", cpu_cap_start_drop_pct="28.3")
+                for m, v in ((1, 20.0), (2, 21.0), (3, 22.0))]
+        self.assertTrue(render_leaderboard.on_lab_phone(held[0]))
+        own = [dict(r, device="SM-S942Q") for r in held]
+        self.assertFalse(render_leaderboard.on_lab_phone(own[0]))
+        for rows, want in ((held, (21.0, 3, 0, 3, 28.3, True)), (own, (None, 0, 3, 0, None, False))):
+            a = arm_row(rows, include_cpu_capped=render_leaderboard.on_lab_phone(rows[0]))
+            self.assertEqual((a["warm"], a["n"], a["cpu_capped_n"], a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"],
+                              a["cpu_capped_counted_static"]), want)
+        # without the option the line stands on a lab phone too
+        self.assertEqual(arm_row(held)["cpu_capped_n"], 3)
 
     def test_an_apple_cpu_row_is_the_cpu_arm(self):
         # Mac and iPhone LiteRT-LM rows with backend=cpu are the litert-lm-cpu arm (the records'
@@ -484,7 +626,7 @@ class Dashboard(unittest.TestCase):
             self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
                               a["cpu_capped_counted_max_drop"]), (None, 0, 3, 0, None), arm)
 
-    def test_android_long_context_cpu_counts_a_deep_cap(self):
+    def test_android_long_input_cpu_counts_a_deep_cap(self):
         capped = [dict(row(v, runtime="llama.cpp", model_id="org/long", minute=m),
                        cpu_capped="true", cpu_cap_drop_pct=drop)
                   for m, v, drop in ((50, 20.5, "50.0"), (51, 21.5, "21.0"))]
@@ -499,28 +641,143 @@ class Dashboard(unittest.TestCase):
         c = out[("llama.cpp", "org/long")]
         self.assertEqual((c["status"], c["decode_tps"], c["cpu_capped"], c["cpu_capped_counted"],
                           c["cpu_capped_counted_max_drop"]), ("measured", 21.0, "0/2", "2/2", 50.0))
-        mark = "◇ cpu-capped, counted (long-context), max drop 50.0 % (2 of 2 runs)"
+        mark = "◇ cpu-capped, counted (long input), max drop 50.0 % (2 of 2 runs)"
         self.assertEqual(render_dashboard.cap_mark(c), mark)
         self.assertEqual(render_dashboard.cap_mark(dict(c, include_cpu_capped=True)), mark)
         self.assertIn(f"| 21.0 {mark} |", md)
         self.assertIn(mark, page)
-        self.assertIn("1 with runs cpu-capped on an Android long-context CPU task, counted, ◇", md)
+        self.assertIn("1 with runs cpu-capped on an Android long-input CPU task, counted, ◇", md)
         self.assertEqual({h["model_id"]: h["cpu_capped_counted"] for h in history if h["model_id"] == "org/long"},
                          {"org/long": "2/2"})
 
-    def test_android_long_context_exception_covers_cpu_arms_and_tasks(self):
-        for arm in ("llama.cpp", "litert-lm-cpu", "executorch-xnnpack", "onnxruntime-genai-cpu",
-                    "litert-cpu"):
-            for task in ("long-context-1024-gen256", "long-context-2048-gen256"):
+    def test_long_input_task_is_a_fixed_input_of_1024_tokens_or_more(self):
+        self.assertEqual(render_leaderboard.LONG_INPUT_TOKENS, 1024)
+        for task in ("long-context-1024-gen256", "long-context-2048-gen256-noref", "long-context-31744-gen256",
+                     "native-benchmark-1024x256", "native-benchmark-1025x256", "native-benchmark-31744x256"):
+            with self.subTest(task=task):
+                self.assertTrue(render_leaderboard.is_long_input_task(task))
+        for task in ("short-chat", "native-benchmark-128x256", "native-benchmark-1023x256",
+                     "long-context-512-gen256", "long-contextual-1024-gen256", "not-long-context-1024-gen256",
+                     "long-context-", "", None):
+            with self.subTest(task=task):
+                self.assertFalse(render_leaderboard.is_long_input_task(task))
+        # both names are the same rule
+        self.assertIs(render_leaderboard.is_android_long_context, render_leaderboard.is_android_long_input)
+
+    def test_android_long_input_exception_covers_cpu_arms_and_tasks(self):
+        for arm, version in (("llama.cpp", "b13368"), ("litert-lm-cpu", "v0.21.0"), ("executorch-xnnpack", "v1.5.1"),
+                             ("onnxruntime-genai-cpu", "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android 1.27.0"), ("litert-cpu", "v0.21.0")):
+            for task in ("long-context-1024-gen256", "long-context-2048-gen256", "native-benchmark-1024x256"):
+                if arm == "litert-cpu" and task.startswith("native-benchmark-"):
+                    continue    # not an engine of the protocol task
                 with self.subTest(arm=arm, task=task):
-                    r = dict(row(20.0, runtime=arm), task=task, cpu_capped="true", cpu_cap_drop_pct="50.0")
+                    r = dict(row(20.0, runtime=arm), engine_version=version, task=task, cpu_capped="true", cpu_cap_drop_pct="50.0")
                     self.assertTrue(render_leaderboard.shallow_cap(r))
                     a = arm_row([r])
                     self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"],
                                       a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"]),
                                      (20.0, 1, 0, 1, 50.0))
 
-    def test_long_context_exception_is_android_only(self):
+    def test_a_capped_protocol_run_counts_from_the_floor_of_its_engine_on(self):
+        """An older release's capped run keeps the 15 % line: it would stand as the engine's number of today."""
+        def fell(arm, version, task="native-benchmark-1024x256", drop="50.0"):
+            return dict(row(20.0, runtime=arm), engine_version=version, task=task, cpu_capped="true", cpu_cap_drop_pct=drop)
+        ort = "onnxruntime-genai %s (release aar) + onnxruntime-android 1.27.0"
+        for arm, below, at_or_above in (
+                ("litert-lm-cpu", ("v0.18.0", "v0.20.9", "v0.9.0", "head-lm2ef6baeb-rtd469ea48", "main@b7c40ea81", ""), ("v0.21.0", "v0.21.1", "v0.100.0", "v1.0.0")),
+                ("litert-lm-cpu-ynnpack", ("v0.20.0",), ("v0.21.0",)), ("llama.cpp", ("b8999", "b12986", "b13367"), ("b13368", "b13369", "b100000")),
+                ("executorch-xnnpack", ("v1.5.0",), ("v1.5.1", "v1.6.0")), ("onnxruntime-genai-cpu", (ort % "0.16.2",), (ort % "0.17.0", ort % "0.18.0")),
+                ("another-engine-cpu", ("v9.0.0",), ())):
+            for version in below + at_or_above:
+                with self.subTest(arm=arm, version=version):
+                    a = arm_row([fell(arm, version)])
+                    self.assertEqual((a["n"], a["cpu_capped_n"]), (1, 0) if version in at_or_above else (0, 1))
+                    # within the line, and in the long-context prompts, every version counts
+                    self.assertEqual(arm_row([fell(arm, version, drop="15.0")])["n"], 1)
+                    self.assertEqual(arm_row([fell(arm, version, "long-context-1024-gen256")])["n"], 1)
+        # on the dashboard: one old run and one of the floor
+        line, cell = "android litert-lm org/model native-benchmark-1024x256 backend=cpu\n", ("litert-lm-cpu", "org/model")
+        c = self.render(line, [fell("litert-lm-cpu", "v0.18.0")])[0][cell]
+        self.assertEqual((c["status"], c["decode_tps"], c["engine"], c["cpu_capped"], c["ceiling_fell"]), ("measured", 20.0, "v0.18.0", "0/1", True))
+        c = self.render(line, [fell("litert-lm-cpu", "v0.18.0"), fell("litert-lm-cpu", "v0.21.0")])[0][cell]
+        self.assertEqual((c["status"], c["decode_tps"], c["engine"]), ("measured", 20.0, "v0.21.0"))
+        self.assertIn("counted (long input), max drop 50.0 % (1 of 1 runs)", render_dashboard.cap_mark(c))
+
+    def long_speed(self, runtime="llama.cpp", context="7424", file="m.gguf", **more):
+        return [dict(row(v, runtime=runtime, minute=m), task="native-benchmark-7168x256", cold_run="False", context_tokens=context,
+                     engine_version="v1.0.0", model_file=file, **more) for m, v in enumerate((20.0, 21.0, 22.0), 10)]
+
+    def long_answer(self, runtime="llama.cpp", text="PASS", engine="v1.0.0", context="8192", file="m.gguf", **more):
+        return [dict(row(20.0, runtime=runtime, minute=1), task="long-context-8192-gen256", text_check=text, engine_version=engine,
+                     context_tokens=context, model_file=file, **more)]
+
+    def test_long_input_speeds_of_4k_and_more_count_a_deep_fall(self):
+        for task in ("native-benchmark-3072x256", "native-benchmark-31744x256", "long-context-32768-gen256"):
+            self.assertTrue(render_leaderboard.is_long_input_task(task), task)
+
+    def test_long_context_answer_speaks_for_its_own_file_context_and_version(self):
+        def open_(answers, speed=None):
+            got = render_leaderboard.long_context_answer(speed or self.long_speed(), answers)
+            words = {w for q in got["open"].values() for w in q["words"]}
+            self.assertEqual(words, {got["answer"]} if got["open"] else set())
+            self.assertTrue(all(q["times"] is None for q in got["open"].values()))
+            return got["shown"], got["answer"], bool(got["open"])
+        self.assertEqual(open_(self.long_answer()), (True, "answer passed", False))
+        self.assertEqual(open_(self.long_answer(text=OFF)), (False, "answer failed: the reply is empty or meaningless (1 of 1 runs)", True))
+        # the Mac runs each answer four times: one failed, unchecked or crashed run is enough
+        self.assertEqual(open_(self.long_answer() + self.long_answer(text=OFF)),
+                         (False, "answer failed: the reply is empty or meaningless (1 of 2 runs)", True))
+        self.assertEqual(open_(self.long_answer() + self.long_answer(text="")), (True, "its answer was not checked", True))
+        self.assertEqual(open_(self.long_answer() + self.long_answer(run_flags="engine-exit-139")),
+                         (True, "its answer run ended badly: engine-exit-139", True))
+        self.assertEqual(open_(self.long_answer(run_flags="cpu-capped")), (True, "answer passed", False))
+        for answers, words in (([], "no answer at this length"),
+                               (self.long_answer(file="other.gguf"), "the only answer is from another model file"),
+                               (self.long_answer(context="16384"), "the only answer is from a context of 16384 tokens"),
+                               (self.long_answer(engine="v0.9.0"), "the only answer is from another version (v0.9.0)"),
+                               (self.long_answer(text=""), "its answer was not checked"),
+                               (self.long_answer(run_flags="prompt-token-count-mismatch"),
+                                "its answer run ended badly: prompt-token-count-mismatch"),
+                               (self.long_answer(runtime="litert-lm-cpu"), "no answer at this length"),
+                               (self.long_answer(device="ANOTHER-PHONE"), "no answer at this length")):
+            with self.subTest(words=words):
+                self.assertEqual(open_(answers), (True, words, True))
+        # the right answer beside wrong ones, and a wrong file's failure beside a right answer
+        self.assertEqual(open_(self.long_answer(context="16384") + self.long_answer())[1:], ("answer passed", False))
+        self.assertEqual(open_(self.long_answer(file="other.gguf", text=OFF) + self.long_answer())[1:], ("answer passed", False))
+        # a run that built the engine's cache has no speed that counts, but its text does
+        self.assertEqual(open_([dict(a, first_ever="True") for a in self.long_answer(text=OFF)])[0], False)
+
+    def test_long_context_answer_takes_the_context_of_the_speed(self):
+        # LiteRT-LM and MLX record the context of the speed; only llama-bench sizes its own (P + D)
+        speed = self.long_speed("litert-lm-cpu", context="16384")
+        answer = render_leaderboard.long_context_answer
+        self.assertFalse(answer(speed, self.long_answer("litert-lm-cpu", context="16384"))["open"])
+        self.assertEqual(answer(speed, self.long_answer("litert-lm-cpu"))["answer"], "the only answer is from a context of 8192 tokens")
+        self.assertTrue(answer(self.long_speed("litert-lm-cpu", context="7424"), self.long_answer("litert-lm-cpu"))["open"])
+        self.assertEqual(answer([], self.long_answer()), {"shown": False, "answer": "not measured", "open": {}})
+
+    def test_long_context_answer_reaches_the_one_order(self):
+        def numbers(answers):
+            out = []
+            for runtime, by in (("litert-lm-gpu", 2), ("llama.cpp-gpu", 1)):
+                rows = [dict(r, decode_tps=str(float(r["decode_tps"]) * by), gen_tokens="256", prompt_tokens="7168",
+                             harness_stamp=f"cli+llama-bench-d{7168}", model_disk_mb="600")      # the reply starts after the prompt
+                        for r in self.long_speed(runtime, context="8192")]
+                a = arm_row(rows)
+                a["open"] = render_leaderboard.long_context_answer(rows, answers(runtime))["open"]
+                out.append((runtime, a))
+            return ("android", "native-benchmark-7168x256", *out)
+        self.assertEqual(render_leaderboard.order(*numbers(self.long_answer))[0], 0)
+        failed = "answer failed: the reply is empty or meaningless (1 of 1 runs)"
+        for answers, words in ((lambda runtime: [], "no answer at this length"),
+                               (lambda runtime: self.long_answer(runtime, text=OFF), failed),
+                               (lambda runtime: self.long_answer(runtime, text=OFF if runtime == "llama.cpp-gpu" else "PASS"), failed)):
+            with self.subTest(words=words):
+                self.assertIsNone(render_leaderboard.order(*numbers(answers)))
+                self.assertIn(words, render_leaderboard.not_ranked(*numbers(answers)))
+
+    def test_long_input_exception_is_android_only(self):
         capped = dict(row(20.0, runtime="llama.cpp"), cpu_capped="true", cpu_cap_drop_pct="50.0")
         for platform in ("mac", "ios", "windows"):
             with self.subTest(platform=platform):
@@ -536,7 +793,7 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"],
                                   a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"]),
                                  (20.0, 1, 0, 1, 15.0))
-        for task in ("short-chat", "native-benchmark-1024x256", "long-contextual-1024-gen256",
+        for task in ("short-chat", "native-benchmark-128x256", "long-contextual-1024-gen256",
                      "not-long-context-1024-gen256", "", None):
             with self.subTest(task=task):
                 self.assertFalse(render_leaderboard.shallow_cap(dict(capped, task=task)))
@@ -547,10 +804,13 @@ class Dashboard(unittest.TestCase):
             render_dashboard.write_outputs(list(out.values()), md, os.path.join(tmp, "D.md"), tmp)
             with open(os.path.join(tmp, "dashboard-v1.csv"), newline="") as fh:
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
-        # appended last: the text-check and CPU-cap counts, then (2026-10-08) a protocol cell's cold_tps, then
-        # (2026-12-23) the runs that ended badly
-        self.assertEqual(render_dashboard.CSV_FIELDS[-5:],
-                         ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps", "run_ended"])
+        # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
+        # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
+        # and what the replies say of the number
+        self.assertEqual(render_dashboard.CSV_FIELDS[-13:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+                                                             "run_ended", "pass_state", "state_mark", "ttft_left_out",
+                                                             "cold_prefill_tps", "cold_ttft_ms", "still_rising",
+                                                             "reply_note", "text_left_out"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")
@@ -719,6 +979,41 @@ class IPhoneBackend(unittest.TestCase):
                         self.assertTrue(any(error in message for message in errors), errors)
 
 
+class IPhoneRest(unittest.TestCase):
+    """cool-wait= on the iPhone's CPU text rows: every engine rests between its passes, for the same time."""
+    TEXT = "long-context-1024-gen256"
+
+    def errors(self, *rows):
+        with tempfile.TemporaryDirectory(prefix="validate-ios-rest-") as tmp:
+            cells = pathlib.Path(tmp, "iphone.cells")
+            cells.write_text("\n".join(rows) + "\n")
+            return validate_cells.validate_file(cells)[0]
+
+    def test_the_cpu_rows_of_a_file_rest_alike(self):
+        litert = f"ios litert-lm litert-community/Qwen3-4B/int8 {self.TEXT} backend=cpu"
+        ort = f"ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX {self.TEXT} backend=cpu context-tokens=2048 file=a revision=" + "0" * 40
+        small = f"ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX {self.TEXT} backend=cpu context-tokens=2048 file=a revision=" + "0" * 40
+        self.assertEqual(self.errors(litert, ort, small), [])
+        self.assertEqual(self.errors(litert + " cool-wait=240", ort + " cool-wait=240", small + " cool-wait=120"), [])
+        self.assertTrue(any("on some of the ios CPU text rows only" in e for e in self.errors(litert + " cool-wait=240", ort)))
+        self.assertTrue(any("for the same model" in e for e in
+                            self.errors(litert + " cool-wait=240", ort + " cool-wait=120", small + " cool-wait=120")))
+
+    def test_a_gpu_text_row_takes_no_rest(self):
+        self.assertTrue(any("cool-wait= is for" in e for e in self.errors(
+            f"ios litert-lm litert-community/Qwen3-4B {self.TEXT} cool-wait=60")))
+        self.assertEqual(self.errors("ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 cool-wait=60"), [])
+
+    def test_the_runner_hands_it_to_the_app_and_the_record_keeps_it(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        self.assertIn('extra+=(--cool-wait "$rest_s")', (root / "scripts/bench_matrix_iphone.sh").read_text())
+        app = (root / "ios/BenchmarkApp/Sources/BenchmarkApp.swift").read_text()
+        self.assertEqual(app.count("rested = w.waited"), 2)       # the text loop and the native loop
+        self.assertIn("restBeforeSeconds: rested", app)
+        schema = json.loads((root / "schema/result.v1.json").read_text())
+        self.assertIn("restBeforeSeconds", json.dumps(schema["properties"]["conditions"]["properties"]))
+
+
 class ProtocolRegime(unittest.TestCase):
     """A protocol cell (native-benchmark-*: one launch of an engine's own benchmark entry, its first
     call cold, the rest warm) headlines the protocol's regime on every platform and for
@@ -869,7 +1164,7 @@ class CliAndUpstreamAdditions(unittest.TestCase):
 
     def test_include_cpu_capped_pools_deep_cpu_cap_with_warning_badge(self):
         # Shared DDP Galaxy S26 (m1q-36) CPU arm capped 40.1% (>15%):
-        # default excludes all 3 runs; --include-cpu-capped pools them with an explicit ⚠ badge.
+        # by default the cell has only runs past the line and says so; --include-cpu-capped pools them with another ⚠ badge.
         capped = [dict(row(v, True, "PASS", False, "litert-lm-cpu-ynnpack", "org/model", m),
                        cpu_capped="true", cpu_max_freq="p0 1704/1704 p4 1418/2367",
                        cpu_cap_drop_pct="40.1", task="short-chat", context_tokens="2048")
@@ -894,8 +1189,7 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 "--out-dir", def_dir,
             ]), 0)
             out_def = json.load(open(os.path.join(def_dir, "dashboard-v1.json")))["cells"]
-            self.assertEqual(out_def[0]["status"], "cpu-capped")
-            self.assertIsNone(out_def[0]["decode_tps"])
+            self.assertEqual((out_def[0]["status"], out_def[0]["decode_tps"], out_def[0]["ceiling_fell"]), ("measured", 31.2, True))
             with open(os.path.join(def_dir, "dashboard-v1.csv"), newline="") as fh:
                 self.assertEqual(next(csv.reader(fh)), render_dashboard.CSV_FIELDS)
             self.assertEqual(render_dashboard_html.main([
@@ -1044,10 +1338,9 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 logs = campaign_dir / "host-logs" / inv
                 logs.mkdir(parents=True, exist_ok=True)
                 binaries = {run_windows_matrix.LITERT_EXE: litert_sha}
-                for k, v in (vk_pin.get("dll_files") or {}).items():
+                for k, v in run_windows_matrix.llama_server_files(vk_pin).items():
                     binaries[f"llama-gpu/{k}"] = v
-                binaries["llama-gpu/llama-cli.exe"] = vk_pin["llama_cli_sha256"]
-                for k, v in run_windows_matrix.llama_files(cuda_pin).items():
+                for k, v in run_windows_matrix.llama_server_files(cuda_pin).items():
                     binaries[f"llama-cuda/{k}"] = v
                 (logs / "host.json").write_text(json.dumps({
                     "model": "Precision 7960 Tower", "os": "Windows 11 Pro",
@@ -1075,23 +1368,31 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                     "  Decode Turn 1: Processed 32 tokens in 380.0ms duration.\n"
                     "  Decode Speed: 84.2 tokens/sec\n"
                 )
-                prompt_txt = run_windows_matrix.prompt_file("short-chat").read_text(encoding="utf-8")
-                llama_console = (
+
+                def server_console(log, first, second):
+                    """A llama-server launch's log (run_job.ps1 Write-ServerLog): two answers, then the server's own log."""
+                    out = "===TWO_PASS launch 1.0===\n===TWO_PASS ready 2.0===\n"
+                    for n, (prompt, reply_tps) in enumerate((first, second), 1):
+                        events = [{"choices": [{"delta": {"content": reply}}]}, {
+                            "choices": [{"delta": {}, "finish_reason": "length"}],
+                            "timings": {"cache_n": 0, "prompt_n": 24, "prompt_ms": 24000 / prompt, "prompt_per_second": prompt,
+                                        "predicted_n": 32, "predicted_ms": 31000 / reply_tps, "predicted_per_second": reply_tps}}]
+                        out += (f"===TWO_PASS pass {n} start {n + 1}.0 ceilings===\n===TWO_PASS pass {n} end {n + 1}.9===\n"
+                                f"===TWO_PASS answer {n}===\n" + "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n")
+                    return f"{out}===TWO_PASS server log===\n{log}===TWO_PASS stopped 1 ok===\n"
+
+                llama_console = server_console(
                     "load_backend: using device Vulkan0 (NVIDIA RTX 4090)\n"
                     "load_tensors: Vulkan0 model buffer size = 512.00 MiB\n"
-                    "load_tensors: offloaded 29/29 layers to GPU\n"
-                    f"> {prompt_txt}\n{reply}\n"
-                    "[ Prompt: 2500.0 t/s | Generation: 195.5 t/s ]\n"
-                )
-                cuda_console = (
+                    "load_tensors: offloaded 29/29 layers to GPU\n",
+                    (250.0, 190.5), (2500.0, 195.5))
+                cuda_console = server_console(
                     "ggml_cuda_init: found 1 CUDA devices (Total VRAM: 24564 MiB):\n"
                     "  Device 0: NVIDIA RTX 4090, compute capability 8.9, VMM: yes, VRAM: 24564 MiB\n"
                     "llama_prepare_model_devices: using device CUDA0 (NVIDIA RTX 4090) (0000:01:00.0) - 23000 MiB free\n"
                     "load_tensors: CUDA0 model buffer size = 512.00 MiB\n"
-                    "load_tensors: offloaded 29/29 layers to GPU\n"
-                    f"> {prompt_txt}\n{reply}\n"
-                    "[ Prompt: 3100.0 t/s | Generation: 210.5 t/s ]\n"
-                )
+                    "load_tensors: offloaded 29/29 layers to GPU\n",
+                    (3000.0, 200.5), (3100.0, 210.5))
                 # the integrated GPU's run as the host's log carries it, run 1 the one that wrote the GPU caches
                 igpu_console = litert_console.replace(
                     "Choose backend: cpu\nmax_tokens: 2048\nenable_ynnpack: 1\n"
@@ -1189,7 +1490,7 @@ class CliAndUpstreamAdditions(unittest.TestCase):
             self.assertEqual(cuda_recs[0]["conditions"]["ggmlDevice"], "CUDA0")
             self.assertIn("Device 0: NVIDIA RTX 4090, compute capability 8.9",
                           cuda_recs[0]["conditions"]["backendRegistered"])
-            self.assertEqual([r["metrics"].get("firstEver", False) for r in cuda_recs], [True, False])
+            self.assertEqual([r["metrics"].get("firstEver", False) for r in cuda_recs], [True, False, False, False])
             self.assertEqual(litert_recs[0]["engineVersion"], "21f113ea6eba")
             self.assertEqual(litert_recs[0]["timestamp"], "2026-10-29T12:00:01Z")
             self.assertEqual(
@@ -1209,15 +1510,19 @@ class CliAndUpstreamAdditions(unittest.TestCase):
             ]), 0)
             j = json.load(open(os.path.join(dash_dir, "dashboard-v1.json")))
             by_arm = {c["arm"]: (c["status"], c["decode_tps"], c["n"]) for c in j["cells"]}
-            # run 1 of litert-lm is firstEver (dropped); run 2 iter 1 is cold (80.0)
-            # run 1 of llama.cpp-gpu is firstEver (dropped); run 2 is cold (195.5); llama.cpp-cuda the same (210.5)
+            # two passes a run: the cell reads the first one, of the runs after the one that built the caches (firstEver)
             self.assertEqual(by_arm, {
                 "litert-lm-cpu-ynnpack": ("measured", 80.0, 1),
-                "llama.cpp-gpu": ("measured", 195.5, 1),
-                "llama.cpp-cuda": ("measured", 210.5, 1),
+                "llama.cpp-gpu": ("measured", 190.5, 1),
+                "llama.cpp-cuda": ("measured", 200.5, 1),
                 # the dashboard keys the igpu row by the arm its records carry: a cell of its own
                 "litert-lm-gpu-igpu": ("measured", 80.0, 1),
             })
+            self.assertEqual({c["arm"]: (c["regime"], c["cold_tps"]) for c in j["cells"]}, {
+                arm: ("cold", None) for arm in ("litert-lm-cpu-ynnpack", "litert-lm-gpu-igpu", "llama.cpp-gpu", "llama.cpp-cuda")})
+            with open(os.path.join(sum_dir, "device-runs.csv"), newline="") as fh:
+                marks = [(r["cold_run"], r["first_ever"]) for r in csv.DictReader(fh) if r["runtime"] == "litert-lm-gpu-igpu"]
+            self.assertEqual(marks, [("True", "True"), ("False", "True"), ("True", ""), ("False", "")])
 
 
 class WindowsRunnerRows(unittest.TestCase):
@@ -1236,10 +1541,14 @@ class WindowsRunnerRows(unittest.TestCase):
             specs = run_windows_matrix.parse_model_specs(
                 ["llama.cpp:unsloth/gemma-4-E2B-it-GGUF=gemma-4-E2B-it-Q4_K_M.gguf:3106738272"])
             plan = run_windows_matrix.plan_job([cells], "c", run_windows_matrix.load_pins(), specs)
-        args = plan.job["launches"][0]["args"]
+            args = run_windows_matrix.lab_args(plan.rows[0], "gemma-4-E2B-it-Q4_K_M.gguf", 128)
         at = args.index("--chat-template-kwargs")
         self.assertEqual(args[at + 1], r'"{\"enable_thinking\":false}"')
         self.assertNotIn("--device", args)
+        # the row's llama-server gets the switch in its request, not on its command line
+        self.assertNotIn("--chat-template-kwargs", plan.job["launches"][0]["args"])
+        self.assertEqual(run_windows_matrix.server_request(plan.rows[0], "gemma-4-E2B-it-Q4_K_M.gguf")["chat_template_kwargs"],
+                         {"enable_thinking": False})
 
     def test_other_metacharacters_still_refused(self):
         row = run_windows_matrix.WinRow(0, "litert-lm", "cpu", "org/m", "short-chat", 1, 2048, False, "litert-lm-cpu")
@@ -1403,7 +1712,7 @@ class WindowsRunnerRows(unittest.TestCase):
         mid = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
         fname = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
         old = "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
-        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"
+        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"
         row = {"platform": "ios", "device": "iPhone19,2", "timestamp": "2026-12-01T15:55:44Z", "model_file": fname}
         for arm in ("litert-lm", "litert-lm-cpu"):
             with self.subTest(arm=arm):
@@ -1423,13 +1732,42 @@ class WindowsRunnerRows(unittest.TestCase):
         mid = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
         fname = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
         old = "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
-        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"
+        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"
         row = {"platform": "mac", "device": "Mac16,9", "timestamp": "2026-12-05T04:00:00Z", "model_file": fname}
         self.assertEqual(bench_common.corrected_quant("litert-lm", mid, old, row), (new, True))
         self.assertEqual(bench_common.corrected_quant("litert-lm-cpu", mid, old, row), (old, False))
         for outside in (dict(row, timestamp="2026-10-27T04:00:00Z"), dict(row, device="Mac15,7"),
                         dict(row, model_file="Qwen3-0.6B.litertlm")):
             self.assertEqual(bench_common.corrected_quant("litert-lm", mid, old, outside), (old, False))
+
+    def test_an_older_record_reads_with_the_label_in_its_current_words(self):
+        # a record keeps the label it was written with; the summary's row and the number's label say today's words,
+        # and no label a runner writes now is one of the old ones
+        pairs = [bench_common.REWORDED_LABELS[0],
+                 ("INT4 (dynamic; GPU-composite export, external weights; Hub file of 2026-10-31)",
+                  "INT4 (dynamic; GPU-composite export; Hub file of 2026-10-31)"),
+                 ("INT4 (dynamic; 2026-08-05 graph, local candidate)", "INT4 (dynamic; 2026-08-05 graph, not on the Hub)"),
+                 ("int8 dynamic; with llm_model_type qwen3, local candidate", "int8 dynamic; with llm_model_type qwen3, not on the Hub")]
+        for old, new in pairs:
+            with self.subTest(old=old):
+                record = {"runtime": "litert-lm-npu", "engineVersion": "0.21.0", "task": "short-chat", "timestamp": "2026-12-20T00:00:00Z",
+                          "model": {"id": "org/m", "file": "m.litertlm", "quantization": old}, "device": {"systemName": "macOS"},
+                          "metrics": {"decodeTokensPerSecond": 50.0, "coldRun": False}}
+                row = build_summary.device_row("results/raw/c/app-path-native/x.json", record, {}, campaign="results/raw/c")
+                self.assertEqual(row["quantization"], new)
+                self.assertEqual(record["model"]["quantization"], old)
+                self.assertEqual(bench_common.corrected_quant("litert-lm-npu", "org/m", old), (new, False))
+                self.assertEqual(bench_common.current_label(new), new)
+        with open(os.path.join(render_leaderboard.ROOT, "ios", "BenchmarkApp", "Sources", "Models", "ModelCatalog.swift"), encoding="utf-8") as fh:
+            apple = re.findall(r'(?:quantization|displayName): "([^"]+)"', fh.read())
+        written = [litertlm_npu_mac.QUANT, *(label for *_, label in bench_common.REPLACED_FILE_LABELS),
+                   *run_windows_matrix.run_cell.ANDROID_QUANT_LABELS.values(), *apple]
+        self.assertGreater(len(apple), 100)
+        for label in written:
+            self.assertEqual(bench_common.current_label(label), label)
+        self.assertEqual(litertlm_npu_mac.QUANT, pairs[0][1])
+        for none in (None, ""):
+            self.assertEqual(bench_common.current_label(none), none)
 
     def test_a_runs_host_reads_pass_into_each_of_its_records(self):
         # run_job.ps1 (2026-11-07) writes the SSH connections sshd accepted during the engine process and the logical
@@ -1822,7 +2160,7 @@ class WindowsSshExecutor(unittest.TestCase):
         self.assertIn("SetProcessInformation(h, 4, ref s, size)", text)
         self.assertIn("if ($EngineQos -eq \"off\" -or ('BenchEngineQos' -as [type])) { return }", text)
         main = text[text.index("$job = Get-Content"):]
-        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Run $launch $row $r "))
+        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Run $launch $step.row $step.run "))
         body = text[text.index("function Invoke-Run"):]
         self.assertIn('$qosWanted = ($EngineQos -eq "on") -or (($EngineQos -eq "alt") -and '
                       '((($RowIndex + $RunIndex) % 2) -eq 1))', body)
@@ -2196,19 +2534,20 @@ class WindowsCudaRow(unittest.TestCase):
     """The llama.cpp CUDA row (backend=cuda): its own arm, tool dir and release asset, the CUDA runtime zip beside it."""
 
     MAIN, CUDART = b"main zip", b"cudart zip"
-    CLI, CUDA_DLL, RT_DLL = "c" * 64, "d" * 64, "e" * 64
+    CLI, CUDA_DLL, RT_DLL, SERVER = "c" * 64, "d" * 64, "e" * 64, {"llama-server.exe": "b" * 64}
 
     def pins(self):
         def sha(data):
             return hashlib.sha256(data).hexdigest()
         return {
             "vk": {"flavor": "vulkan", "artifact": "v.zip", "url": "https://example.invalid/v.zip", "size": 1,
-                   "sha256": "f" * 64, "llama_cli_sha256": self.CLI, "dll_files": {"ggml-vulkan.dll": "a" * 64}},
+                   "sha256": "f" * 64, "llama_cli_sha256": self.CLI, "llama_server_files": self.SERVER,
+                   "dll_files": {"ggml-vulkan.dll": "a" * 64}},
             "cu": {"flavor": "cuda", "artifact": "llama-cuda.zip", "url": "https://example.invalid/llama-cuda.zip",
                    "size": len(self.MAIN), "sha256": sha(self.MAIN),
                    "cudart": {"artifact": "cudart.zip", "url": "https://example.invalid/cudart.zip",
                               "size": len(self.CUDART), "sha256": sha(self.CUDART)},
-                   "llama_cli_sha256": self.CLI,
+                   "llama_cli_sha256": self.CLI, "llama_server_files": self.SERVER,
                    "dll_files": {"ggml-cuda.dll": self.CUDA_DLL, "cudart64_13.dll": self.RT_DLL}},
         }
 
@@ -2239,27 +2578,32 @@ class WindowsCudaRow(unittest.TestCase):
         (logs / "host.json").write_text(json.dumps({"model": "PC", "binaries": binaries}))
         (logs / "r00_run1.json").write_text(json.dumps({
             "exitCode": 0, "timedOut": False, "start": "2026-11-06T23:00:00.0000000+09:00", "elapsedSeconds": 5,
-            "peakWorkingSetBytes": 1 << 30, "command": "llama-cli.exe"}))
+            "peakWorkingSetBytes": 1 << 30, "command": "llama-server.exe"}))
         (logs / "r00_run1.log").write_text(console)
         clean, _ = run_windows_matrix.write_records(plan, camp, "inv", pins=self.pins(), harness="test")
         with open(camp / f"{plan.rows[0].stem}.jsonl") as fh:
             return clean, json.loads(fh.readline())
 
     def console(self, device="CUDA0"):
-        prompt = run_windows_matrix.prompt_file("short-chat").read_text(encoding="utf-8")
-        return ("ggml_cuda_init: found 1 CUDA devices (Total VRAM: 16303 MiB):\n"
+        reply = "On-device AI keeps your words on your own laptop and answers with no network at all."
+        event = {"choices": [{"delta": {"content": reply}, "finish_reason": "stop"}], "timings": {
+            "cache_n": 0, "prompt_n": 19, "prompt_ms": 12.7, "prompt_per_second": 1500.0,
+            "predicted_n": 21, "predicted_ms": 100.0, "predicted_per_second": 200.0}}
+        answers = "".join(f"===TWO_PASS answer {n}===\ndata: {json.dumps(event)}\n\ndata: [DONE]\n" for n in (1, 2))
+        return ("===TWO_PASS launch 1.0===\n===TWO_PASS ready 2.0===\n"
+                "===TWO_PASS pass 1 start 2.1 ceilings===\n===TWO_PASS pass 1 end 2.3===\n"
+                f"===TWO_PASS pass 2 start 2.3 ceilings===\n===TWO_PASS pass 2 end 2.5===\n{answers}===TWO_PASS server log===\n"
+                "ggml_cuda_init: found 1 CUDA devices (Total VRAM: 16303 MiB):\n"
                 "  Device 0: NVIDIA GeForce RTX 5080 Laptop GPU, compute capability 12.0, VMM: yes, VRAM: 16303 MiB\n"
                 "0.00.178.886 I cmn  common_param: system_info: n_threads = 16 (n_threads_batch = 16) / 16 | "
                 "CUDA : ARCHS = 860,890,1200 | USE_GRAPHS = 1 | CPU : SSE3 = 1 |\n"
                 f"llama_prepare_model_devices: using device {device} (NVIDIA GeForce RTX 5080 Laptop GPU) "
                 "(0000:01:00.0) - 15232 MiB free\n"
                 f"load_tensors:      {device} model buffer size =  1407.73 MiB\n"
-                "load_tensors: offloaded 36/36 layers to GPU\n"
-                f"> {prompt}\nOn-device AI keeps your words on your own laptop and answers with no network at all.\n"
-                "[ Prompt: 1500.0 t/s | Generation: 200.0 t/s ]\n")
+                "load_tensors: offloaded 36/36 layers to GPU\n===TWO_PASS stopped 1 ok===\n")
 
     def host_files(self, **drop):
-        files = {f"llama-cuda/{k}": v for k, v in run_windows_matrix.llama_files(self.pins()["cu"]).items()}
+        files = {f"llama-cuda/{k}": v for k, v in run_windows_matrix.llama_server_files(self.pins()["cu"]).items()}
         return {k: v for k, v in files.items() if k.split("/", 1)[1] not in drop.get("names", ())}
 
     def test_a_cuda_record_names_its_device_and_the_witness_reads_the_runtime_dlls(self):

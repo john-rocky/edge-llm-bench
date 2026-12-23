@@ -5,7 +5,7 @@ llama_main takes the prompt as raw text (README: "you have to apply the chat
 template manually for the C++ runner"), so the host renders it once:
 apply_chat_template([{"role": "user", "content": <prompts/text/<task>.txt>}],
 tokenize=False, add_generation_prompt=True), with the template's defaults
-(Qwen3: thinking on; enable_thinking is not passed). The file content goes in
+(Qwen3: thinking on; enable_thinking is passed only with --thinking). The file content goes in
 unmodified, as android/bench/run_cell.py hands it to llama-cli -st.
 
 Writes <out-dir>/<task>.<suffix>.txt and <out-dir>/prompts.json (sha256 of the
@@ -29,8 +29,10 @@ def main():
     ap.add_argument("--suffix", required=True, help="file tag, e.g. qwen3")
     ap.add_argument("--out-dir", type=Path, required=True)
     ap.add_argument("--tasks", nargs="+", default=list(TASKS))
+    ap.add_argument("--thinking", choices=("on", "off"), help="pass enable_thinking to the template (default: do not)")
     args = ap.parse_args()
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    switch = {"enable_thinking": args.thinking == "on"} if args.thinking else {}
     from transformers import AutoTokenizer
     import transformers
 
@@ -40,12 +42,13 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     report = {"snapshot": str(args.snapshot), "transformers": transformers.__version__,
               "call": "apply_chat_template([{'role': 'user', 'content': <file>}], tokenize=False, "
-                      "add_generation_prompt=True)", "tasks": {}}
+                      "add_generation_prompt=True" + "".join(f", {k}={v}" for k, v in switch.items()) + ")",
+              "tasks": {}}
     for task in args.tasks:
         src = REPO / f"prompts/text/{task}.txt"
         content = src.read_text(encoding="utf-8")
         rendered = tok.apply_chat_template([{"role": "user", "content": content}],
-                                           tokenize=False, add_generation_prompt=True)
+                                           tokenize=False, add_generation_prompt=True, **switch)
         ids = tok(rendered, add_special_tokens=False)["input_ids"]
         out = args.out_dir / f"{task}.{args.suffix}.txt"
         out.write_text(rendered, encoding="utf-8")

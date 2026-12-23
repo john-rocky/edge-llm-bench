@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import collections
 import concurrent.futures
+import contextlib
 import hashlib
 import http.client
 import json
@@ -63,6 +64,19 @@ class LocalFile:
 
     def prefetch(self, positions) -> None:
         pass
+
+
+@contextlib.contextmanager
+def local_files(paths):
+    """The files, closed when the block ends."""
+    files = []
+    try:
+        for path in paths:
+            files.append(LocalFile(path))
+        yield files
+    finally:
+        for file in files:
+            file.fh.close()
 
 
 def open_hub(url: str, headers: dict | None = None):
@@ -632,7 +646,7 @@ def artisan_tensors(src, begin: int, end: int) -> dict[str, tuple[int, int]]:
     return {fb.string(t, 3): (fb.scalar(t, 1, "b"), buffers[fb.scalar(t, 2)]) for t in fb.tables(graphs[0], 0)}
 
 
-WEIGHTS_SECTION = 7  # the section kind that holds the external weights of the TFLite section of the same model_type
+WEIGHTS_SECTION = 7  # the section kind that holds the weights of the TFLite section of the same model_type
 
 
 def stored_at(w: dict, s: dict, sections: list[dict]) -> tuple:
@@ -1205,26 +1219,30 @@ def mlx_shards(names) -> list[str]:
     return out
 
 
-def read_model(ref: str, revision: str = "main") -> dict:
-    """`ref`: a local file, MLX folder or Core AI bundle, or ORG/REPO[/FILE] on the Hub."""
+def read_model(ref: str, revision: str = "main", config: dict | None = None) -> dict:
+    """`ref`: a local file, MLX folder or Core AI bundle, or ORG/REPO[/FILE] on the Hub. `config`: the config.json of the base
+    model of a local .pte or Core AI bundle, where the caller has it; else it comes from the Hub."""
     path = Path(ref).expanduser()
     if path.exists():
         if path.is_dir():
             if path.suffix in (".aimodel", ".aimodelc") or (not (path / "config.json").exists() and
                     ((path / "metadata.json").is_file() or any(path.glob("*/metadata.json")))):
-                return {"ref": ref, **read_coreai(path)}
-            shards, index = [LocalFile(path / n) for n in mlx_shards([p.name for p in path.iterdir()])], path / MLX_INDEX
-            return {"ref": ref, **read_mlx(json.loads((path / "config.json").read_text()), shards,
-                                           json.loads(index.read_text()) if index.exists() else None)}
+                return {"ref": ref, **read_coreai(path, config)}
+            index = path / MLX_INDEX
+            with local_files(path / n for n in mlx_shards([p.name for p in path.iterdir()])) as shards:
+                return {"ref": ref, **read_mlx(json.loads((path / "config.json").read_text()), shards,
+                                               json.loads(index.read_text()) if index.exists() else None)}
         if path.suffix == ".pte":
             recipe, src = path.with_name(pte_recipe(path.name)), LocalFile(path)
             with src.fh:
                 _require(recipe.is_file(), NO_RECIPE)
-                return {"ref": ref, **read_pte(src, json.loads(recipe.read_text()))}
+                return {"ref": ref, **read_pte(src, json.loads(recipe.read_text()), config)}
         if path.suffix == ".gguf":
             names = shard_names(path.name, [p.name for p in path.parent.iterdir()])
-            return {"ref": ref, **read_gguf([LocalFile(path.parent / n) for n in names])}
-        return {"ref": ref, **read_litertlm(LocalFile(path))}
+            with local_files(path.parent / n for n in names) as shards:
+                return {"ref": ref, **read_gguf(shards)}
+        with local_files([path]) as (file,):
+            return {"ref": ref, **read_litertlm(file)}
     parts = ref.split("/")
     if len(parts) < 2:
         raise ValueError(f"{ref}: no such file, and not ORG/REPO[/FILE]")

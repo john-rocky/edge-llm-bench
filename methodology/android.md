@@ -20,7 +20,8 @@ regression join key has no backend column — same convention as Core AI's
 The Maven `litertlm-android` AAR is the *official* Android artifact but exposes
 only the Kotlin API (no CLI): using it means an instrumented APK harness. That
 is the official-sdk-rule tension for this arm, recorded as a phase-2 option;
-v1 measures the same engine through `litert_lm_main`.
+v1 measures the same engine through its command-line programs: `litert_lm_advanced_main`, and `litert_lm_main` for the
+short chats before v0.21.0.
 
 ## Regimes
 
@@ -45,12 +46,10 @@ v1 measures the same engine through `litert_lm_main`.
   the marker scheme labels its next run 1 firstEver anyway — conservative
   (one clean run leaves the pool once per (model, backend)), never the
   reverse (a cache build never pools as speed).
-- **No warm regime in v1**: the CLIs have no in-process repeat for prompt tasks
-  (`--multi_turns` is interactive). Android cells therefore compare against
-  Apple **cold** rows only. llama-bench (`native-benchmark-*` task) repeats
-  in-process and is recorded `coldRun=false`; litert `--benchmark` is a fresh
-  process (`coldRun=true`) — the two native rows are different regimes and the
-  join key already separates them. A llama-bench run of
+- **Which runs are warm**: LiteRT-LM runs a long text task twice in one process, and the second run is recorded
+  `coldRun=false`. Its short chat and every llama-cli run are cold. On `native-benchmark-*`, llama-bench repeats in one
+  process (`coldRun=false`); a LiteRT-LM row is cold unless it has `regime=warm`, which counts the second of two
+  iterations. Only runs in the same state are compared (`methodology/fairness-rules.md` same-state-rule). A llama-bench run of
   `native-benchmark-1024x256` is two launches: the prefill launch
   (`-p 1024 -n 0`) and, after a cooldown, the decode launch
   (`-p 0 -n 256 -d 1024`). The cooldown is the one the runner keeps before
@@ -65,14 +64,19 @@ v1 measures the same engine through `litert_lm_main`.
   `conditions.launches`, and `harnessStamp`
   `2026-08-android-cli-v1+llama-bench-d1024`. A llama-bench record without
   that suffix timed both tests in one launch (`-p 1024 -n 256`): the prefill
-  test, then the decode test on an empty context.
+  test, then the decode test on an empty context. Since 2026-12-23 each launch
+  stops after the repetition that counts, the one with a whole pass before it:
+  the prompt's first (`-r 1`, after llama-bench's own warm-up) and the decode's
+  second (`-r 2`, its warm-up is one token); an older record's come from its log
+  (`methodology/fairness-rules.md` same-pass-rule).
 
 ## Metrics — measured vs absent (absent stays absent)
 
-| metric | litert_lm_main | llama-cli | llama-bench |
+| metric | LiteRT-LM | llama-cli | llama-bench |
 |---|---|---|---|
-| decode / prefill tok/s | engine-reported | engine-reported | engine-reported (avg_ts) |
-| TTFT | engine-reported (excludes init, like iOS loadTime split) | **absent** | **absent** |
+| decode / prefill tok/s | engine-reported | engine-reported | engine-reported (`samples_ts`: decode the second repetition, prefill the first; same-pass-rule) |
+| TTFT | engine-reported (excludes init, like iOS loadTime split), **computed, not measured**: the prompt's time + one mean decode step | **absent** | **absent** |
+| first output token after the prompt | from v0.21.0 on measured, `firstStepMS` ([measurement.md](measurement.md) "TTFT") | **absent** | **absent** |
 | memory | driver RSS sampler (`/proc/<pid>/status` VmRSS, 0.5 s, median) → `memoryMedianResidentMB`; `memoryMedianMB` (phys_footprint) has **no Android equivalent — never fabricated**. Whether a GPU arm's device memory is in VmRSS depends on the GPU, and an NPU arm's buffers are not in it ("GPU memory and VmRSS" below); a side build's records (llama.cpp, LiteRT-LM on the NPU) note their device buffers in `provenance.rssBasis` | same | same |
 | energy | manual only (batterystats delta, unplugged) — phase 2 protocol, owner-triggered | same | same |
 
@@ -104,7 +108,8 @@ phone, and the part it leaves out differs by GPU.
 
 ## Conditions pinned per run
 
-- `taskset f0` (big cores; upstream's own recommendation) — in `conditions.cpuAffinity`.
+- The CPU mask of the phone, in `conditions.cpuAffinity`: `taskset f0` on the Pixel 8a, `taskset 7c` on the Pixel 11 Pro,
+  none on the Galaxy S26 (`devices/`).
   That is the launch mask; an engine may set its own affinity (LiteRT-LM: cpu4-8 on the
   Pixel 8a, `devices/pixel-8a.md`), so the sampler also reads the engine's
   `Cpus_allowed_list` during the run and the record keeps the last read in
@@ -125,7 +130,10 @@ phone, and the part it leaves out differs by GPU.
   reads in `conditions.launches`), and a run during which a policy of the engine's CPUs sat
   below its hardware maximum is flagged `cpu-capped`. It pools into no number when that
   ceiling fell more than 15 % (summary `cpu_cap_drop_pct` above
-  `render_leaderboard.CPU_CAP_MAX_DROP_PCT`), and pools, marked, when it fell less.
+  `render_leaderboard.CPU_CAP_MAX_DROP_PCT`), and pools, marked, when it fell less. On a long-input
+  task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the engine
+  release on that `methodology/fairness-rules.md` §13 names) and on the NPU and GPU arms it pools at any fall, marked with
+  the largest. A cell that has only runs past the line shows their middle with a note, in no order.
 - Battery level/state from `dumpsys battery` (disclose-hw-state).
 - Screen: benches run with USB attached. The screen state is read from the
   phone before every launch (`dumpsys power`, `mWakefulness`) and stamped in
@@ -135,25 +143,21 @@ phone, and the part it leaves out differs by GPU.
   the "Stay awake" setting beside it (`conditions.stayOnWhilePluggedIn`). On
   and off are both admissible for the speed cells (the display is not used);
   the anchor decides the session. Until 2026-09-26 `run_cell.py`,
-  `endurance_cell.py` and `run_profile.py` wrote a fixed `on-usb` outside
+  `endurance_cell.py` and the former `run_profile.py` wrote a fixed `on-usb` outside
   sitting mode — not a reading. Energy cells will run unplugged by hand;
   speed cells accept the USB-attached state exactly like the iPhone
   plugged-speed protocol.
 - Sampler: litert_lm_main exposes **no temperature/top-p flags** →
   `conditions.sampler: "engine-default"`. This is a disclosed same-budget-rule
   deviation; llama-cli runs `--temp 0 --top-p 1` (greedy) like the Apple arms.
-- Decode span: **litert_lm_main v0.16.0 ignores `--max_output_tokens`** — the
-  driver passes the 128-token task budget and the engine still runs to the
-  model's own stop (probe 2026-08-27, Pixel 8a: `--max_output_tokens=128` →
-  441 generated tokens; raw in
-  `results/raw/2026-08-27-audit-probes-android/probe-litert-cap/`). llama-cli
-  honors `-n 128`, so Android llama↔litert rows compare a 128-token decode
-  against a 441–1037-token one (per-run counts in every litert record). The
-  asymmetry is disclosed rather than corrected because (a) no working cap
-  exists on that binary and (b) the litert decode rates it produces reproduce
-  within ~1% across sessions — the longer span is not visibly moving them.
-  The engine-default generations are deterministic per (model, backend), so
-  the span is stable run to run.
+- Decode span: **up to v0.19.0, `litert_lm_main` ignored `--max_output_tokens`** — the driver passed the 128-token task
+  budget and the engine still ran to the model's own stop (probe 2026-08-27, Pixel 8a: `--max_output_tokens=128` →
+  441 generated tokens; raw in `results/raw/2026-08-27-audit-probes-android/probe-litert-cap/`). llama-cli honors `-n 128`,
+  so Android llama↔litert rows of those versions compare a 128-token decode against a 441–1037-token one (per-run counts
+  in every litert record). The asymmetry was disclosed rather than corrected because (a) no working cap existed on that
+  binary and (b) the litert decode rates it produced reproduced within ~1% across sessions. The engine-default
+  generations were deterministic per (model, backend). From v0.21.0 on the cap works: LiteRT-LM's short chats stop at
+  128 tokens too.
 - Prompts: byte-identical to the Swift tasks via committed `prompts/text/*.txt`
   (`scripts/gen_task_prompts.py`).
 
@@ -199,5 +203,6 @@ the turn boundary, stores it beside the record (`*.decoded.txt`, sha256 in
 both records, the text and the log, is listed in `FAILURES.txt`, and never
 triggers the gate's re-run (a re-run reproduces it); `build_summary.py` writes
 the verdict as `text_check` and `render_leaderboard.arm_row` keeps FAIL runs
-out of every number. The plain `litert_lm_main` short-chat launch and
-llama-cli store no decoded text and are not checked.
+out of every number. LiteRT-LM's short chats and llama-cli on the GPU and the NPU are checked in the same way. llama-cli on the CPU stores no
+decoded text and is not checked, nor were LiteRT-LM's short chats before v0.21.0; for those `scripts/session_check.py`
+reads the reply out of the log.

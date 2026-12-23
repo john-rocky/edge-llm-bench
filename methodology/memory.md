@@ -74,6 +74,23 @@ wraps, outside the footprint. Across runtimes on macOS, read the total of the
 next section. The Apple and Android windows differ as well, so no peak compares
 across platforms.
 
+**The memory of LiteRT-LM's GPU runs on the Mac reads high since 2026-12-19, 15:00 UTC.** Since then the Mac runner deletes the
+GPU weight cache after every launch, so every launch builds it again, and with most files that takes more memory. With v0.21.0,
+in MB (footprint, then the total of the next section):
+
+| file, task | cache kept | cache built again |
+|---|---|---|
+| LFM3 1.7B `mixed_int4_gpu_ekv2048`, short chat | 715 to 718; 2,147 to 2,150 | 990; 3,712 |
+| the same, 1K text | 774 to 792; 2,206 to 2,225 | 1,048; 3,770 |
+| Qwen3.5 0.8B `mixed48_h1024`, short chat | 569 to 576; 1,086 to 1,092 | 721; 1,666 |
+| the same, 1K text | 642 to 651; 1,159 to 1,168 | 786; 1,730 |
+| Qwen3 0.6B `dynamic_wi4b32_afp32`, short chat | 582 to 618; 961 to 996 | 676; 1,339 |
+
+The other files have no v0.21.0 run with the cache kept. An older release shows the same: Gemma 4 E2B with v0.19.0 peaked at
+1,063 MB on the 1K text when the cache was built (2026-11-23, load 2.7 s) and at 822 MB with the cache kept (2026-11-25, load
+0.5 s); Gemma 4 E4B stayed the same. So compare the memory of two versions only when both built the cache or both had it.
+Speed is not touched.
+
 ## Three places and a total (Apple, 2026-11-14)
 
 macOS only: on iOS the sampler reads `phys_footprint` and `resident_size` as before, now from

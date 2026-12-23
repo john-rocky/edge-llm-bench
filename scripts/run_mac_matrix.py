@@ -34,6 +34,7 @@ import datetime
 import fcntl
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -58,10 +59,13 @@ def comparison_root(campaign):
     link = next((folder for folder in (root, *root.parents) if folder.is_symlink()), None)
     if link:
         raise ValueError(f"comparisons need a real folder at {root.parent}, and {link} is a link to {link.resolve()}")
-    if (root.resolve() != root or root.is_relative_to(REPO.resolve())
-            or any((p / ".git").is_file() or (p / ".git/HEAD").is_file()
-                   for p in (root, *root.parents))):
-        raise ValueError("comparison cache must be outside Git checkouts")
+    checkout = next((folder for folder in (root, *root.parents)
+                     if (folder / ".git").is_file() or (folder / ".git/HEAD").is_file() or folder == REPO.resolve()), None)
+    if checkout:
+        raise ValueError(f"{checkout} is a Git checkout, and the records of a comparison stay outside of one. Give this command "
+                         "another home folder: put HOME=/another/folder in front of it. Its downloads go there too.")
+    if root.resolve() != root:
+        raise ValueError(f"comparisons need a real folder at {root.parent}")
     return root
 
 
@@ -113,14 +117,51 @@ def remove_staged(models):
             shutil.rmtree(models)
 
 
+COMPILED = "Library/Caches/coreai-cache"  # below the home folder: macOS keeps there what it compiled of Core AI models
+
+
+def new_compiled_copies(models, files, program):
+    """The folders in which macOS will keep what it compiles for `program` from the staged Core AI models, where there is
+    none yet: <macOS build>/<name of the program>/<the model's main.hash>. Each is as large as its model, and macOS leaves
+    it there. One that is there already belongs to somebody else's run."""
+    import bench_setup
+    bundles = [artifact_path(models, file) for file in files if file["runtime"] == "core-ai"]
+    build = bundles and bench_setup.output(["sw_vers", "-buildVersion"])
+    if not build:
+        return []
+    root = Path.home() / COMPILED / build / Path(program).name
+    hashes = [path.read_bytes().hex() for bundle in bundles for path in bundle.glob("*.aimodel/main.hash")]
+    return [root / name for name in hashes if len(name) == 64 and not (root / name).exists()]
+
+
+def remove_compiled(copies):
+    """Remove the copies that new_compiled_copies found missing before the run -> those that are still there."""
+    for copy in copies:
+        shutil.rmtree(copy, ignore_errors=True)
+    return [copy for copy in copies if copy.exists()]
+
+
+def arm_of(runtime, backend=None):
+    """The runtime a cell's records name: ExecuTorch's carry the delegate."""
+    return f"{runtime}-{backend}" if runtime == "executorch" else runtime
+
+
+def identity_of(file):
+    """(runtime, model id) of a file's records."""
+    return arm_of(file["runtime"], file.get("backend")), file["model_id"]
+
+
 def artifact_directory(models, file):
-    # MLX's downloader uses the catalog ID. The other two use hfRepoId.
+    if file["runtime"] == "core-ai":  # the program looks for a bundle under the folder name it knows
+        return models / file["runtime"] / file["folder"]
+    # MLX's downloader uses the catalog ID. The others use hfRepoId.
     repo = file["model_id"] if file["runtime"] == "mlx-swift" else file["repo"]
     return models / file["runtime"] / repo.replace("/", "__")
 
 
 def artifact_path(models, file):
-    return artifact_directory(models, file) / file["file"]
+    directory = artifact_directory(models, file)
+    return directory if file["runtime"] == "core-ai" else directory / file["file"]
 
 
 def matches_artifact(record, file):
@@ -201,7 +242,7 @@ def validate_capture_manifest(manifest, cells):
             or not manifest.get("base")):
         raise ValueError("invalid comparison manifest")
     for file in files:
-        if (file["runtime"] not in model_files.RUNTIMES
+        if (file["runtime"] not in model_files.RUNTIMES + model_files.EXTRA_RUNTIMES
                 or model_files.set_of(file["bits"]) != manifest["set"]):
             raise ValueError("invalid comparison manifest: selected runtime or bits")
     identities = {(file["runtime"], file["model_id"]) for file in capture_files(manifest)}
@@ -222,7 +263,8 @@ def validate_capture_manifest(manifest, cells):
                     raise ValueError(f"comparison cells repeat {runtime} {model_id} {task}")
                 selected_cells.add((runtime, model_id, task))
                 if "anchor=1" not in options:
-                    requested_cells.add((runtime, model_id, task))
+                    backend = next((option[8:] for option in options if option.startswith("backend=")), None)
+                    requested_cells.add((arm_of(runtime, backend), model_id, task))
     if requested != identities:
         raise ValueError("comparison cells do not match the manifest: " +
                          ", ".join(f"{rt} {mid}" for rt, mid in sorted(requested ^ identities)))
@@ -254,7 +296,7 @@ def verify_artifacts(manifest):
             raise ValueError(f"comparison catalog changed: {file['model_id']}")
     for file in capture_files(manifest):
         path = artifact_path(models, file)
-        digest = content_key(path)
+        digest = content_key(path, file["runtime"])
         if digest != file["capture_sha256"] or digest != file["sha256"]:
             raise ValueError(f"comparison artifact changed: {path}")
         if file["runtime"] == "mlx-swift":
@@ -265,16 +307,34 @@ def verify_artifacts(manifest):
                     or snapshot.resolve() != path.resolve()
                     or content_key(snapshot) != digest):
                 raise ValueError(f"comparison MLX cache changed: {snapshot}")
-        verified[file["runtime"], file["model_id"]] = digest
+        verified[identity_of(file)] = digest
     return verified
 
 
-def screen_campaign(directory):
-    """A completed checker writes its verdict JSON even when the verdict is HOLD."""
+def name_core_ai_file(directory, file):
+    """The program describes a Core AI model from its own catalog, whichever bundle lies in the folder. The records of
+    a comparison describe the bundle it staged and checked."""
+    from bench_common import atomic_write
+
+    entries = json.loads(Path(os.environ["BENCH_EXTRA_CATALOG"]).read_text())["core-ai"]
+    entry = next(entry for entry in entries if entry["id"] == file["model_id"])
+    for path in directory.glob("core-ai_*.jsonl"):
+        records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        for record in records:
+            if (record.get("runtime"), record["model"].get("id")) == ("core-ai", file["model_id"]):
+                record["model"].update(entry, sha256=file["sha256"])
+        with atomic_write(path, "w", encoding="utf-8") as stream:
+            stream.writelines(json.dumps(record, ensure_ascii=False) + "\n" for record in records)
+
+
+def screen_campaign(directory, log=None):
+    """A completed checker writes its verdict JSON even when the verdict is HOLD. `log`: where its lines go instead of
+    the terminal."""
     with tempfile.TemporaryDirectory() as temp:
         verdict = Path(temp) / "verdict.json"
         result = subprocess.run([sys.executable, str(REPO / "scripts" / "session_check.py"),
-                                 str(directory), "--quiet", "--json", str(verdict)])
+                                 str(directory), "--quiet", "--json", str(verdict)],
+                                **({"stdout": log} if log else {}))
         if result.returncode not in (0, 1) or not verdict.is_file():
             raise ValueError(f"text checker failed (exit {result.returncode})")
         result_doc = json.loads(verdict.read_text())
@@ -333,7 +393,7 @@ def build_records_summary(directory, summary_dir, root, raw_dirs, *, comparison=
     """Use the standard summary row and text-screen readers with literal record paths.
 
     A comparison capture passes its own campaign directory and comparison=True."""
-    from build_summary import DEVICE_FIELDS, atomic_write, comparison_campaign_of, device_row
+    from build_summary import DEVICE_FIELDS, atomic_write, comparison_campaign_of, device_row, mark_first_ever_launches
 
     screens, rows = {}, []
     captures, comparisons = {}, {}
@@ -347,7 +407,7 @@ def build_records_summary(directory, summary_dir, root, raw_dirs, *, comparison=
                 captures[campaign] = None
                 if path.is_file():
                     manifest = json.loads(path.read_text())
-                    files = {(f["runtime"], f["model_id"]): f for f in capture_files(manifest)}
+                    files = {identity_of(f): f for f in capture_files(manifest)}
                     captures[campaign] = files, captured_hashes(path.parent)
             capture = captures.get(campaign)
             if capture is not None:
@@ -361,6 +421,7 @@ def build_records_summary(directory, summary_dir, root, raw_dirs, *, comparison=
                     continue
             row["source_record"] = key
             rows.append(row)
+    mark_first_ever_launches(rows)
     rows.sort(key=lambda row: (row["campaign"], row["timestamp"] or ""))
     path = write_target(summary_dir / "device-runs.csv", root)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -404,6 +465,7 @@ def main(argv=None):
             return 2
         return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
     cleanup = running = None
+    compiled = []
     try:
         root = private_root(campaign)
         if args.dry_run:
@@ -459,13 +521,18 @@ def main(argv=None):
                 with atomic_write(manifest_path, "w") as stream:
                     json.dump(manifest, stream, indent=2)
                     stream.write("\n")
+            if models is not None:
+                compiled = new_compiled_copies(models, manifest["files"], os.environ.get("YS_BIN") or "yardstick")
         rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         if rc:
             return rc
         if manifest is not None:
             if verify_artifacts(manifest) != verified:
                 raise ValueError("comparison artifacts changed during capture")
-            files = {(f["runtime"], f["model_id"]): f for f in capture_files(manifest)}
+            files = {identity_of(f): f for f in capture_files(manifest)}
+            for file in manifest["files"]:
+                if file["runtime"] == "core-ai":
+                    name_core_ai_file(campaign_dir, file)
             for _, record, _ in campaign_records(campaign_dir):
                 rid = record.get("id")
                 identity = record.get("runtime"), record.get("model", {}).get("id")
@@ -503,6 +570,8 @@ def main(argv=None):
     finally:
         if cleanup is not None:
             remove_staged(cleanup)
+        for copy in remove_compiled(compiled):
+            print(f"run_mac_matrix: the copy that macOS compiled of the Core AI model is still there: {copy}", file=sys.stderr)
         if running is not None:
             running.close()
 

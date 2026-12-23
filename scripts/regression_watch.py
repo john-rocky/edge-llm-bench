@@ -82,10 +82,12 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from bench_common import other_pass  # noqa: E402
 from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts,  # noqa: E402
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               is_beside_capture, load_cells, load_schedule, model_row)
+import run_flags  # noqa: E402
 from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, run_ended_reason,  # noqa: E402
                                 would_pool)
 from validate_cells import parse_line  # noqa: E402
@@ -119,8 +121,9 @@ VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb":
 VERDICT_LABEL = {"regression": "regressions", "within-spread": "within spread",
                  "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
-# the options engine_bisect.py probe_row refuses on a probe row
-PROBE_REFUSED_OPTS = ("anchor", "exclude", "manual", "engine-build", "exclude-on")
+# the options on a row that keep its slower speed from being bisected. engine-build= is not one of them: the walk
+# brings its own builds, and reads from it only which kind of build the alert was about
+PROBE_REFUSED_OPTS = ("anchor", "exclude", "manual", "exclude-on")
 # words that stop a draft: it is about one runtime's builds, and it holds no ranking word and no home path
 DRAFT_REFUSED = re.compile(r"claude|anthropic|generated with|co-authored|llama\.cpp|\bmlx\b|onnx|executorch|"
                            r"core ai|faster|slower|\bleads?\b|/Users/|/home/", re.I)
@@ -252,7 +255,7 @@ def headline_status(a, dec):
     the page's words (regression_value reads `measured` only)."""
     would = would_pool(a)
     if not dec and a["text_fail_n"]:
-        return (f"text-fail:text check failed: {a['text_fail_flags']} "
+        return (f"text-fail:not counted: {a['text_fail_flags']} "
                 f"({a['text_fail_n']} of {would} runs)")
     if not dec and a.get("cpu_capped_n"):
         return f"cpu-capped:cpu-capped >{CPU_CAP_MAX_DROP_PCT:g} % ({a['cpu_capped_n']} of {would} runs)"
@@ -279,8 +282,12 @@ def harness_of(crows):
     when a sitting holds two (then equal to no single stamp: compared with nothing on either side). A stamp
     changes when what a recorded field means changes (BenchmarkRunner.harnessStamp; on the Apple LiteRT-LM
     rows since 2026-11-10 its suffix says where a run stops at its output budget): it cuts a series as the
-    prompt version does."""
-    return "+".join(sorted({r.get("harness_stamp") or "" for r in crows}))
+    prompt version does. A llama-bench row whose rates are not the repetitions that count (other_pass of the
+    summary's bench_pass) is no measurement of what the others show, so it carries that in the stamp and is cut
+    the same way; so is a run whose reply repeats itself or is off the question, which is held against its like only."""
+    return "+".join(sorted({(r.get("harness_stamp") or "")
+                            + "".join(f" ({words})" for words in (other_pass(r.get("bench_pass")), run_flags.told_words([r])) if words)
+                            for r in crows}))
 
 
 def prompt_word(v):
@@ -293,6 +300,72 @@ def diff_pct(subject, other, higher):
     if higher:
         return (subject - other) / other * 100.0
     return (other - subject) / subject * 100.0
+
+
+def link_previous(shown, metrics, better, eligible=None):
+    """Compare each shown point of one series (in time order) with the point before it: per metric, vs_prev against
+    the nearest earlier point with a value of the same prompt version and harness stamp, and for decode of the same
+    regime. eligible(point, its earlier points) -> the earlier points it may be compared with, in time order
+    (version_before, for a series that holds several versions a day)."""
+    for i, p in enumerate(shown):
+        for key in metrics:
+            v = regression_value(p, key)
+            if v is None:
+                continue
+            earlier = [q for q in shown[:i] if regression_value(q, key) is not None]
+            if eligible:
+                earlier = eligible(p, earlier)
+            changed = False
+            # prompt-version cut: a figure compares within its task text only (the nearest
+            # earlier point with a value on another version = the series' break, marked)
+            before = earlier[-1]["prompt"] if earlier else None
+            prompt_changed = before is not None and before != p["prompt"]
+            # harness cut, the same way: a figure compares within its harness stamp only
+            h_before = earlier[-1]["harness"] if earlier else None
+            harness_changed = h_before is not None and h_before != p["harness"]
+            earlier = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
+            if key == "decode_tps":
+                # cold-warm-split: a decode figure compares within its regime only
+                changed = bool(earlier) and earlier[-1]["regime"] != p["regime"]
+                earlier = [q for q in earlier if q["regime"] == p["regime"]]
+            prev = earlier[-1] if earlier else None
+            pct = diff_pct(v, regression_value(prev, key), better[key] == "higher") if prev else None
+            p["vs_prev"][key] = {
+                "pct": pct, "prev_campaign": prev["campaign"] if prev else None,
+                "regression": False, "regime_changed": changed,
+                "engine_changed": prev["engine"] != p["engine"] if prev else None,
+                "prompt_changed": prompt_changed, "prev_prompt": before if prompt_changed else None,
+                "harness_changed": harness_changed, "prev_harness": h_before if harness_changed else None,
+                "value": v, "prev_value": regression_value(prev, key) if prev else None,
+                "prev_engine": prev["engine"] if prev else None}
+
+
+def version_before(p, earlier, older, other_version=False):
+    """link_previous's `eligible` for a series in which versions are measured side by side, and an old one again after a
+    newer one. A point is compared with the last point of its own version (a repeat); without one, or with
+    other_version, with an older version: older(q, p) says which are, and one of the same sitting comes before all
+    others. A model file with other content under the same name is another measurement."""
+    earlier = [q for q in earlier if not (p["sha256"] and q["sha256"] and p["sha256"] != q["sha256"])]
+    own = [q for q in earlier if q["engine"] == p["engine"]]
+    if own and not other_version:
+        return own
+    before = [q for q in earlier if older(q, p)]
+    return [q for q in before if q["sitting"] == p["sitting"]] or before or own
+
+
+def measured_beside(points, old, new):
+    """The sittings that measured the versions `old` and `new` of one series side by side: [(old point, new point)] in
+    time order, what changed.verdict counts. Both ran on one unit of the device where the records name it, with one model
+    file, prompt text and harness, and in one regime."""
+    sittings = {}
+    for p in points:
+        if p["engine"] in (old, new) and p["status"] == "measured":
+            sittings.setdefault(p["sitting"], {})[p["engine"]] = p
+    pairs = [(s[old], s[new]) for s in sittings.values() if len(s) == 2]
+    return [(a, b) for a, b in pairs
+            if all(a[k] == b[k] for k in ("prompt", "harness", "regime"))
+            and not (a["sha256"] and b["sha256"] and a["sha256"] != b["sha256"])
+            and not (a["units"] and b["units"] and set(a["units"]) != set(b["units"]))]
 
 
 def build_series(defs, devices, rows, cfg):
@@ -355,35 +428,7 @@ def build_series(defs, devices, rows, cfg):
                     for p in same:
                         p["shown"], p["sittings_that_day"] = p["campaign"] == newest, len(same)
             shown = [p for p in points if p["shown"]]
-            for i, p in enumerate(shown):
-                for key in metrics:
-                    v = regression_value(p, key)
-                    if v is None:
-                        continue
-                    earlier = [q for q in shown[:i] if regression_value(q, key) is not None]
-                    changed = False
-                    # prompt-version cut: a figure compares within its task text only (the nearest
-                    # earlier point with a value on another version = the series' break, marked)
-                    before = earlier[-1]["prompt"] if earlier else None
-                    prompt_changed = before is not None and before != p["prompt"]
-                    # harness cut, the same way: a figure compares within its harness stamp only
-                    h_before = earlier[-1]["harness"] if earlier else None
-                    harness_changed = h_before is not None and h_before != p["harness"]
-                    earlier = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
-                    if key == "decode_tps":
-                        # cold-warm-split: a decode figure compares within its regime only
-                        changed = bool(earlier) and earlier[-1]["regime"] != p["regime"]
-                        earlier = [q for q in earlier if q["regime"] == p["regime"]]
-                    prev = earlier[-1] if earlier else None
-                    pct = diff_pct(v, regression_value(prev, key), cfg["better"][key] == "higher") if prev else None
-                    p["vs_prev"][key] = {
-                        "pct": pct, "prev_campaign": prev["campaign"] if prev else None,
-                        "regression": False, "regime_changed": changed,
-                        "engine_changed": prev["engine"] != p["engine"] if prev else None,
-                        "prompt_changed": prompt_changed, "prev_prompt": before if prompt_changed else None,
-                        "harness_changed": harness_changed, "prev_harness": h_before if harness_changed else None,
-                        "value": v, "prev_value": regression_value(prev, key) if prev else None,
-                        "prev_engine": prev["engine"] if prev else None}
+            link_previous(shown, metrics, cfg["better"])
             # the sitting the page's cell shows now (cells.json: arm_row over every row of the cell)
             current = os.path.basename(latest_session(sel)[0][0]["campaign"]) if sel else None
             series.append({"device": ident, "platform": plat, "model": model, "model_id": d["model_id"],
@@ -879,7 +924,7 @@ def profile_plan(platform, entries):
     rows = [e["id"] for e in entries if e["task"].startswith("native-benchmark-")
             and e["arm"] in ("litert-lm-cpu", "litert-lm-gpu")]
     if rows:
-        return True, (f"./bench profile over the same file: a control + --enable_profiling pair for "
+        return True, (f"./bench profile over the same file: a control run and a profile of "
                       f"{', '.join(rows)} into the payload campaign's profiles/")
     if any(e["task"].startswith("native-benchmark-") for e in entries):
         return False, "none for the NPU side build's row (no profiling route covers it)"
@@ -961,8 +1006,8 @@ def bisect_command(root, entry, metric, good, bad, route):
                       f"{', '.join(PROBE_REFUSED_OPTS)} and not backend=npu)"), notes
     if route == "ddp:m1q-36" and opts.get("backend") == "cpu":
         notes.append("the m1q-36 lab units started every 2026-10-15 run with policy6 at 3398 of 4742 MHz "
-                     "(android/ddp/devices.json): a CPU row's speed verdict there may give no number under the "
-                     "cpu-cap rule; a person picks the route")
+                     "(android/ddp/devices.json): the bisect measures all its builds under that ceiling, which "
+                     "the alert's phone may not have had; a person picks the route")
     verdict = f"speed:{VERDICT_WORD[metric]}<=-{SPREAD_FLAG:g}%"
     cmd = (f"python3 {BISECT_TOOL} --good {g} --bad {b} --cells {entry['cells_file']} --row {entry['line']} "
            f"--verdict '{verdict}' --route {route}")

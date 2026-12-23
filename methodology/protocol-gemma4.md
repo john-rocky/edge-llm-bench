@@ -115,7 +115,10 @@ arm; the seam only opens on EOS-terminated runs.
 ```bash
 # prefill + decode, the protocol way (LiteRT's entry point; since 2026-10-08 the Core AI stock arm
 # has its own, Apple's llm-benchmark measurement: --coreai-native-benchmark, docs/coreai-arm-v1.md).
-# --context-tokens is required here too: without it benchmark() runs at 1056, not 2048.
+# --context-tokens is required here too: without it the engine runs at 1056, not 2048.
+# The passes share one engine; --litert-native-engine new calls benchmark(), a new engine for every pass
+# (the rows before 2026-12-23). LiteRT-LM keeps the sampler its model file names; --litert-sampler top1 takes
+# the most likely token instead.
 --yardstick-autorun --runtime litert-lm --model-id <id> \
     --litert-native-benchmark 1024x256 --context-tokens 2048
 
@@ -131,14 +134,16 @@ gained them in `-r3` (2026-07-28); a result whose
 protocol was implementable and is not comparable with the card.
 
 The dashboards read a `native-benchmark-1024x256` cell by the regime row above (since
-2026-10-08): the warm median wherever the session has warm runs (`benchmark()` calls 2..N of a
+2026-10-08): the warm median wherever the session has warm runs (LiteRT-LM's passes 2..N of a
 `--runs N` launch; the Core AI stock arm's trials 1..N; llama-bench's in-process repeats), the
 session's cold first call reported beside it as first use, and the cold median only for a
 sitting whose launches made one call each (`scripts/render_dashboard.py` `headline_regime`;
 `docs/dashboard-cells-v1.md` "Protocol cells: the headline regime").
 On Android a llama-bench run is two launches, each with its own in-process repeats: the prefill
 test in the first, the decode test in the second, timed on a 1024-token context (`-d 1024`;
-`methodology/android.md` "Regimes").
+`methodology/android.md` "Regimes"). Since 2026-12-23 the first prompt repetition and the second
+decode repetition count, each with one whole pass before it, not the means of five
+(`methodology/fairness-rules.md` same-pass-rule).
 
 The drivers that run all of this are the matrix runners, `scripts/bench_matrix_iphone.sh` and
 `scripts/bench_matrix_mac.sh` (`./bench matrix`): a `native-benchmark-1024x256` row launches the
@@ -153,8 +158,11 @@ benchmark on the Swift engine: P token ids from a fixed seed below the model's v
 on that path can end; one load, `--runs` calls, run 1 cold; `--context-tokens` is refused because
 the MLX KV cache grows with the sequence). Since 2026-12-03 a prompt of up to
 1,024 tokens on the Mac is one chunk and its last token (`1023+1`). A longer one is cut into equal chunks: of at most 1,024 tokens from
-2026-12-17 to 2026-12-22, of at most 1,023 since 2026-12-23 (3,072 tokens: `1024+1024+1023+1`, then
-`768+768+768+767+1`); before that it was not cut. `conditions.mlxPrefillSplit` names the chunks of a
-run; compare prefill speeds above 1,024 tokens only where it is the same. Its lines say `runtime=mlx-swift` and import as mlx-swift
+2026-12-17 to 2026-12-22, of at most 1,023 since 2026-12-23 (2,048 tokens: `1024+1023+1`, then `683+683+681+1`; 3,072
+tokens: `1024+1024+1023+1`, then `768+768+768+767+1`); before that it was not cut. The iPhone's program cuts a longer
+prompt the same way. `conditions.mlxPrefillSplit` names the chunks of a run; compare prefill speeds above 1,024 tokens
+only where it is the same. The summary writes the largest chunk of such a run into `harness_stamp` (`+mlx-chunk-1024`), so
+no median holds two ways and no series is compared across them. `--mlx-native-step` asks for another step (rule 15 of
+`fairness-rules.md`). Its lines say `runtime=mlx-swift` and import as mlx-swift
 records (`scripts/import_native_benchmark.py`). Rows of the engines beyond LiteRT-LM, llama.cpp
 and Core AI: `matrices/native-benchmark-1024x256-v1.cells`.

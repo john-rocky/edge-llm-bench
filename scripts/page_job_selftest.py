@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Selftest for page_job.py: temp git repos with local bare remotes, a stub ssh whose host is a folder here, a stub of the page
-repo's tools/host_build.sh. No device, no network, nothing published.
+repo's tools/host_build.sh. No device, no network, nothing published. Every world of repos is independent of the others: they
+are tested in four processes at a time.
 
   python3 scripts/page_job_selftest.py     # exit 0 = pass
 """
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +25,7 @@ import dashboard_post as dp  # noqa: E402
 import page_job as pj  # noqa: E402
 from dashboard_post_selftest import (STUB_CHECK, STUB_INDEPENDENT, STUB_PAGE_BUILD, _fails, commit_paths, new_repo, ok,  # noqa: E402
                                      remote_main, sh, write)
+from warm_python import beside  # noqa: E402
 
 SUMMARY = "results/summary/device-runs.csv"
 # The page host: a folder of this machine (FAKE_HOST, its HOME); FAKE_SSH breaks one thing.
@@ -127,6 +130,8 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 KILLED = '''import os, signal, sys
 sys.path.insert(0, sys.argv[1])
 import dashboard_post as dp, page_job as pj
+from page_job_selftest import clock
+pj.time = clock(int(os.environ["FAKE_AHEAD"]))
 at = sys.argv[2]
 def then_kill(real):
     def call(*a, **k):
@@ -146,6 +151,12 @@ else:
     pj.Job.save = save
 sys.exit(pj.main(sys.argv[3:]))
 '''
+
+
+def clock(ahead):
+    """The module `time` for the job, `ahead` seconds later than this computer's clock."""
+    return SimpleNamespace(time=lambda: time.time() + ahead, gmtime=lambda: time.gmtime(time.time() + ahead),
+                           strftime=time.strftime, monotonic=time.monotonic, sleep=time.sleep)
 
 
 class World:
@@ -208,25 +219,31 @@ class World:
     def run(self, *args, **env):
         """One start of the job -> (exit, output, the ssh calls)."""
         self.new_second()
-        with patch.dict(os.environ, dict(self.env, **env)), contextlib.redirect_stdout(io.StringIO()) as out:
+        with patch.dict(os.environ, dict(self.env, **env)), contextlib.redirect_stdout(io.StringIO()) as out, \
+                patch.object(pj, "time", clock(self.ahead)):
             rc = pj.main(["--checkout", self.bench, *args])
-        self.last = int(time.time())
+        self.last = int(self.now())
         return rc, out.getvalue(), self.calls()
+
+    ahead, last = 0, 0
+
+    def now(self):
+        return time.time() + self.ahead
 
     def new_second(self):
         """The ssh calls from here on, in a second of their own: a run is named by the second its build begins in, which on a slow
-        computer is a later one than its start, and two in one second would have one folder. (In use, starts are ten minutes apart.)"""
+        computer is a later one than its start, and two in one second would have one folder. (In use, starts are ten minutes apart.)
+        Nobody waits for that second: the job's clock goes on to it."""
         write(os.path.join(self.env["FAKE_HOST"], "ssh.log"), "")
-        last = getattr(self, "last", 0)
-        last = int(time.time()) if last is None else last       # a job in a process of its own came before: it has ended by now
-        while int(time.time()) <= last:
-            time.sleep(0.02)
+        last = int(self.now()) if self.last is None else self.last      # a job in a process of its own came before: it has ended by now
+        self.ahead += max(0, last + 1 - int(self.now()))
         self.last = None
 
     def spawn(self, at, **env):
         self.new_second()
         return subprocess.Popen([sys.executable, "-c", KILLED, os.path.join(ROOT, "scripts"), at, "--checkout", self.bench],
-                                env=dict(os.environ, **dict(self.env, **env)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                env=dict(os.environ, FAKE_AHEAD=str(self.ahead), **dict(self.env, **env)),
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def change_state(self, **changes):
         path = os.path.join(self.bench, dp.LOG_REL, pj.STATE_NAME)
@@ -236,7 +253,7 @@ class World:
     def later(self, minutes):
         """The newest build lies that many minutes back from now, the ones before it as far from it as they were."""
         builds = self.state()["builds"]
-        back = builds[-1]["at"] - int(time.time()) + minutes * 60
+        back = builds[-1]["at"] - int(self.now()) + minutes * 60
         self.change_state(builds=[dict(b, at=b["at"] - back) for b in builds])
 
     def person_page(self, bench, text):
@@ -292,10 +309,7 @@ def until(true, seconds=60):
     return true()
 
 
-def main_test(tmp):
-    pj.POLL_S = 0.05
-    ok(all(os.path.exists(os.path.join(ROOT, p)) for p in pj.READS), "every path the page reads is in this repository")
-
+def new_record_cases(tmp):
     print("--- a new record: built, compared, committed, pushed, published once")
     w = World(tmp, "good")
     head = sh(w.bench, "git", "rev-parse", "HEAD")
@@ -374,6 +388,8 @@ def main_test(tmp):
     ok(rc == 0 and w.is_out(c) and sh(w.page_remote, "git", "show", "main:README.md") == "more words", "the next start builds on the new one")
     os.remove(os.path.join(w.env["FAKE_HOST"], "go"))
 
+
+def held_cases(tmp):
     print("--- anything short of a whole, compared build holds the page: said once, tried again when it can help")
     w = World(tmp, "held")
     for i, (case, env, why, calls_want, again) in enumerate((
@@ -422,8 +438,8 @@ def main_test(tmp):
     last = w.sitting("h-last")
     lines = len(w.rows())
     state = w.state()
-    ok("failed on the page host: regression_watch" in state["trouble"]["why"] and 0 <= time.time() - state["trouble"]["since"] < 600
-       and time.time() - state["at"] < 600, f"for a watcher: what holds the page and since when ({state['trouble']})")
+    ok("failed on the page host: regression_watch" in state["trouble"]["why"] and 0 <= w.now() - state["trouble"]["since"] < 600
+       and w.now() - state["at"] < 600, f"for a watcher: what holds the page and since when ({state['trouble']})")
     w.change_state(trouble=dict(state["trouble"], since=1000))
     w.run(FAKE_PAGE_FAIL="check_aa")
     ok(w.state()["trouble"] == {"why": "failed on the page host: check_aa", "since": 1000}, "another reason: since when stays")
@@ -461,6 +477,8 @@ def main_test(tmp):
     rc, out, calls = w.run()
     ok(rc == 0 and calls == ["send", "run", "fetch"] and w.is_out(last) and len(w.rows()) == lines + 2, "the host is back: one build for all of it")
 
+
+def independent_cases(tmp):
     print("--- the second, independent count of the page")
     w = World(tmp, "independent")
     new = w.sitting("i1")
@@ -489,6 +507,8 @@ def main_test(tmp):
     ok(rc == 1 and not calls and remote_main(w.page_remote) == before and w.published() == published
        and "names a required check: check_independent.py" in w.rows()[-1]["note"], "no skip list leaves it out")
 
+
+def gap_cases(tmp):
     print("--- the gap between two builds: no day has more than 8")
     w = World(tmp, "gap")
     w.set_keys({k: v for k, v in w.keys.items() if k != "page_host_min_gap_minutes"})
@@ -522,12 +542,14 @@ def main_test(tmp):
     w.later(171)
     p = w.spawn("commit")
     ok(p.wait() == -signal.SIGKILL and w.run()[0] == 0 and w.is_out(new), "a job killed after its build: the next start does not wait")
-    new, now = w.sitting("g9"), int(time.time())
+    new, now = w.sitting("g9"), int(w.now())
     w.change_state(builds=[{"at": now - 23 * 3600 + i * 60, "failed": False} for i in range(7)] + [{"at": now - 60, "failed": True}])
     ok(w.run()[2] == [], "8 builds in the last 24 hours: not even the first one after a failed one")
     w.later(62)
     ok(w.run()[0] == 0 and w.is_out(new), "the oldest of them is a day back: it goes")
 
+
+def killed_cases(tmp):
     print("--- a job killed at every step, then the next one")
     w = World(tmp, "killed")
     for i, at in enumerate(("fetch", "after fetch", "send", "build on the page host", "copy back", "commit", "after commit", "push", "after push",
@@ -575,6 +597,8 @@ def main_test(tmp):
     ok(pj.timing_run(w.lock), "a line that names no process counts")
     os.remove(w.lock)
 
+
+def switch_cases(tmp):
     print("--- the switches")
     w = World(tmp, "switches")
     new = w.sitting("w1")
@@ -601,6 +625,8 @@ def main_test(tmp):
     rc, out, calls = w.run("--again")
     ok(rc == 0 and calls == [] and w.is_out(new), "then published without a build")
 
+
+def own_switch_cases(tmp):
     print("--- the switch as committed, and the checkout's own file on top of it (scripts/switches.py)")
     w = World(tmp, "own-switch")
     new = w.sitting("o1")
@@ -726,10 +752,18 @@ def main_test(tmp):
     ok(rc == 0 and not calls and len(w.rows()) == rows and "a post builds the page itself" in out, "without the keys the job does nothing")
 
 
+# four processes; what is in one of them runs one after the other
+SIDES = ((new_record_cases, switch_cases, independent_cases), (held_cases,), (gap_cases, own_switch_cases), (killed_cases,))
+
+
 def main():
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="page-job-selftest-"))
+    pj.POLL_S = 0.05
+    ok(all(os.path.exists(os.path.join(ROOT, p)) for p in pj.READS), "every path the page reads is in this repository")
     try:
-        main_test(tmp)
+        ends = [beside(lambda tmp, side=side: [cases(tmp) for cases in side], tmp, _fails, side[0].__name__) for side in SIDES]
+        for end in ends:
+            end()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"\n{len(_fails)} FAILED" if _fails else "\nselftest OK")

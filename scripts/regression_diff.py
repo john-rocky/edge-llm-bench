@@ -14,7 +14,9 @@ fairness rules applied as code, not discipline:
            Only same-session pairs
            (e.g. the resident A/B design) earn a REGRESSION/OK verdict.
   text-check-rule    a run whose decoded text failed the text check counts in no cell; a
-           cell whose runs all failed on one side is printed TEXT-FAIL, never scored.
+           cell whose runs all failed on one side is printed TEXT-FAIL, never scored. A reply that
+           repeats itself or is off the question fails here too, unless every run of the cell has
+           one, on both sides: then the model does it, and the two sides are compared.
   run-ended-rule     nor does a run whose flags end it (a crash, a timeout, other token counts, another
            device: scripts/run_flags.py); a cell whose runs all ended so is printed RUN-ENDED.
 
@@ -45,6 +47,7 @@ to skip). ./reproduce <platform> <table> --regress drives the capture+diff loop.
 import argparse
 import csv
 import glob
+import itertools
 import json
 import math
 import os
@@ -54,7 +57,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from bench_common import launch_rows  # noqa: E402
 from render_leaderboard import run_ended_flags, text_fail_flags  # noqa: E402
+import run_flags  # noqa: E402
 
 
 def rebuild_summary():
@@ -230,6 +235,16 @@ ANCHOR_IDENTITY = ("engine_version", "harness_stamp", "engine_artifact")
 NOMINAL_STATES = ("nominal", "")
 
 
+def with_told_replies(*sides):
+    """The rows of both sides, those whose reply repeats itself or is off the question (run_flags.told_words) as failed ones:
+    their number stands in the tables, in no order, and this verdict is one."""
+    told = {}
+    for r in itertools.chain(*sides):
+        told.setdefault(tuple(r.get(k) or "" for k in GROUP), set()).add(run_flags.reason_words(run_flags.told_words([r])))
+    return [[dict(r, text_check=f"FAIL:{run_flags.told_words([r])}")
+             if run_flags.told_words([r]) and len(told[tuple(r.get(k) or "" for k in GROUP)]) > 1 else r for r in rows] for rows in sides]
+
+
 def counted(r, metric):
     """The row's metric as a float when the row counts in its cell, else None."""
     v = r.get(metric)
@@ -248,7 +263,7 @@ def counted(r, metric):
 
 def cells(rows, metric):
     out = {}
-    for r in rows:
+    for r in launch_rows(rows):  # one row for the counted passes of a launch (cold-warm-split)
         v = counted(r, metric)
         if v is None:
             continue
@@ -260,7 +275,7 @@ def cells(rows, metric):
 def identities(rows, metric):
     """GROUP key -> the set of ANCHOR_IDENTITY tuples of the rows cells() counts in that cell."""
     out = {}
-    for r in rows:
+    for r in launch_rows(rows):
         if counted(r, metric) is None:
             continue
         out.setdefault(tuple(r[k] for k in GROUP), set()).add(
@@ -365,6 +380,7 @@ def run_device(args):
         print(f"selector matched no rows: "
               f"{args.baseline if not base_rows else args.candidate}", file=sys.stderr)
         return 2
+    base_rows, cand_rows = with_told_replies(base_rows, cand_rows)
     worst = 0
     b_quants, c_quants = quants(base_rows), quants(cand_rows)
     anchors = load_anchor_cells(args.anchors) if args.anchors else []

@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -214,6 +215,42 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertIsNone(entries["android-litert-lm-v0.17.0"]["build_source"]["commit"])
         self.assertEqual(mac["build_source"]["commit"], github["target_commitish"])
         self.check_index()
+
+    def test_an_executorch_release_has_its_files_and_licences(self):
+        """From the stored records of its archive; without them, or with another program in them, no index is written."""
+        tag = "android-executorch-v1.5.1"
+        stem = "executorch-v1.5.1-android-arm64-xnnpack"
+        asset = dict(name=stem + ".tar.gz", size=1, digest="sha256:" + "1" * 64)
+        snapshot = self.save(self.work / "github.json", [
+            dict(tag_name=tag, published_at="2026-12-20T01:00:00Z", assets=[asset]), *self.load(RELEASES)])
+        self.build_index(snapshot, "--records", RECORDS)
+        data = self.load(self.index)
+        entry = next(entry for entry in data["releases"] if entry["tag"] == tag)
+        pin = self.load(ROOT.parent / "android" / "engine-pins.json")["executorch"]["v1.5.1"]
+        self.assertEqual(entry["engines"], {"executorch": {"version": "v1.5.1", "commit": pin["commit"]}})
+        row, = entry["archives"]
+        self.assertEqual((row["name"], row["sha256"], row["variant"], row["default"]), (asset["name"], "1" * 64, "xnnpack", True))
+        for name in ("llama_main", "gemma4_e2e_runner", "et_native_bench"):
+            self.assertEqual(row["files"][name], pin[name + "_sha256"])
+        self.assertEqual({name for name in row["files"] if name.endswith(".txt")}, {"NOTICE.txt", "THIRD_PARTY_LICENSES.txt"})
+        self.assertNotIn("v1.5.1", json.dumps(data["latest"]), "`latest` answers for LiteRT-LM alone")
+        self.check_index(snapshot)
+
+        records = self.work / "records"
+        folder = records / tag / stem
+        shutil.copytree(RECORDS / tag / stem, folder)
+        for other in RECORDS.iterdir():
+            if other.name != tag:
+                (records / other.name).symlink_to(other)
+        self.build_index(snapshot, "--records", records)
+        sums = folder / "SHA256SUMS"
+        kept = sums.read_text()
+        sums.write_text(kept.replace(pin["et_native_bench_sha256"], "0" * 64))
+        self.assertIn("records disagree on et_native_bench", self.build_index(snapshot, "--records", records, code=1).stderr)
+        sums.write_text("".join(line for line in kept.splitlines(True) if "NOTICE" not in line))
+        self.assertIn("NOTICE.txt", self.build_index(snapshot, "--records", records, code=1).stderr)
+        shutil.rmtree(records / tag)
+        self.assertIn("build records", self.build_index(snapshot, "--records", records, code=1).stderr)
 
     def test_index_is_byte_identical(self):
         self.build_index()

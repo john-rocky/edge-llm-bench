@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Self-test of scripts/cloud_week_import.py: folders in the form ./bench cloud-week writes, made from records of results/raw,
+into a small checkout in a temp dir. No device, no network, no gcloud; the checkout this runs from is only read.
+
+  python3 scripts/cloud_week_import_selftest.py                  # every case; the last line says how many
+  python3 scripts/cloud_week_import_selftest.py --make DIR       # only write the test folders under DIR/raw/
+
+The test folders are made up from real runs: the lab phones' LiteRT-LM records of 2026-12-20 (Pixel 8a) and 2026-12-23
+(Galaxy S26), and records of a phone on a desk, renamed as if the lab phone had run them beside the others in one job.
+Their numbers show whether the join is right. They say nothing about any runtime.
+"""
+import argparse
+import collections
+import contextlib
+import csv
+import datetime
+import glob
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import cloud_week_import  # noqa: E402
+from session_check import Check  # noqa: E402
+
+RAW = os.path.join(ROOT, "results", "raw")
+SPACE = uuid.UUID("6f0c51a2-6d0b-4b7e-9d55-0c5c1f0a51ed")
+S26, P8 = "2026-12-23-cloud-week-m1q-36-android", "2026-12-20-cloud-week-akita-35-android"
+P11 = "2026-12-23-cloud-week-grizzly-37-r0002-android"      # a second run of one day; one of its eight jobs failed
+LAB_S26, LAB_P8 = "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android", "2026-12-20-dashboard-v1-pixel8a-updates-ddp-akita-35-android"
+TEXT, FORCED = "long-context-1024-gen256", "native-benchmark-1024x256"
+DESK, DESK_P8 = "2026-12-23-dashboard-v1-s26-{}-android", "2026-12-20-dashboard-v1-s26-t-android"
+ALL = ("litert-lm-cpu", "litert-lm-gpu", "llama.cpp")
+# folder -> (catalog id, the phone's name, the campaign whose phone it is, {job: [(campaign, runtimes, a word of the model id, tasks or None)]})
+MADE = {
+    S26: ("m1q-36", "Galaxy S26", LAB_S26, {
+        "qwen3-0.6b": [(LAB_S26, ALL, "Qwen3-0.6B", None), (DESK.format("a"), ("llama.cpp",), "Qwen3-0.6B", (TEXT,))],
+        "qwen3.5-0.8b": [(LAB_S26, ALL, "Qwen3.5-0.8B", None), (DESK.format("t"), ("llama.cpp",), "Qwen3.5-0.8B", (TEXT,)),
+                         (DESK.format("native-t"), ALL, "Qwen3.5-0.8B", (FORCED,))],
+        "lfm3-1.7b": [(LAB_S26, ALL, "LFM3-1.7B", None), (DESK.format("t"), ("llama.cpp",), "LFM3-1.7B", (TEXT,)),
+                      (DESK.format("native-t"), ALL, "LFM3-1.7B", (FORCED,))]}),
+    P8: ("akita-35", "Pixel 8a", LAB_P8, {
+        "lfm3-vl-2b": [(LAB_P8, ALL, "LFM3-VL-2B", None), (DESK_P8, ("llama.cpp",), "LFM3-1.7B", (TEXT,))],
+        "minitranslator-2b": [(LAB_P8, ALL, "MiniTranslator-2B", None)]}),
+}
+MADE[P11] = ("grizzly-37", "Pixel 11 Pro", LAB_S26, {f"job-{n}": [(LAB_S26, (arm,), word, (task,))] for n, (arm, word, task) in enumerate([
+    (arm, "Qwen3-0.6B", task) for task in (TEXT, "short-chat") for arm in ALL[:2]] + [("litert-lm-cpu", "Qwen3.5-0.8B", TEXT), (
+        "litert-lm-gpu", "Qwen3.5-0.8B", TEXT), ("litert-lm-gpu", "LFM3-1.7B", TEXT)], 1)})
+IDENT = {P11: "Pixel 11 Pro"}
+# a job that failed: the row as the list writes it, and the reason SESSION.json gives
+LOST = {P11: ("android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu "
+              "file=gemma-4-E2B-it.litertlm regime=warm", "no phone of this kind was free for 45 minutes")}
+RENAMED = {"lfm3-vl-2b": ("LiquidAI/LFM3-1.7B-GGUF", "LiquidAI/LFM3-VL-2B-GGUF")}    # job -> a desk record's model id, and its test name
+# a week with a new release: these runs stand in the folder a second time, as if the release had run beside them
+NEW, NEW_JOB = "v0.22.0", (S26, "qwen3-0.6b", "litert-lm-gpu", TEXT)
+ROW = ("android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build={0}-pregpu "
+       "file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048{1}\n")
+passed = failed = 0
+
+
+def ok(cond, what, detail=""):
+    global passed, failed
+    passed, failed = passed + bool(cond), failed + (not cond)
+    if not cond:
+        print(f"FAIL  {what}" + (f"\n      {detail}" if detail else ""))
+
+
+def dump(path, doc):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+
+
+def load(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def made_id(*parts):
+    return str(uuid.uuid5(SPACE, "/".join(map(str, parts))))
+
+
+def make(out, name):
+    """Write the test folder `name` under out/raw/ -> its path."""
+    device, phone, lab_campaign, jobs = MADE[name]
+    folder = os.path.join(out, "raw", name)
+    lab = load(sorted(glob.glob(os.path.join(RAW, lab_campaign, "app-path-*", "*.json")))[0])
+    lab["device"]["modelIdentifier"] = IDENT.get(name, lab["device"]["modelIdentifier"])
+    engines, times, rows, listed = collections.defaultdict(set), [], set(), []
+    for n, (job, sources) in enumerate(jobs.items(), 1):
+        unit, session, latest = f"TESTPHONE{n:04d}", f"session-{made_id(name, job)[:8]}", None
+        for campaign, runtimes, word, tasks in sources:
+            for path in sorted(glob.glob(os.path.join(RAW, campaign, "app-path-*", "*.json"))):
+                rec = load(path)
+                if rec["runtime"] not in runtimes or word not in rec["model"]["id"] or tasks and rec["task"] not in tasks:
+                    continue
+                if campaign == lab_campaign:
+                    latest = max(latest or "", rec["timestamp"][:19])
+                else:                   # a desk run takes its turn after the lab's runs
+                    rec["model"]["id"] = rec["model"]["id"].replace(*RENAMED.get(job, ("", "")))
+                    latest = (datetime.datetime.fromisoformat(latest) + datetime.timedelta(seconds=30)).isoformat()
+                    rec["timestamp"] = latest + "Z"
+                rec["id"] = made_id(name, job, rec["id"])
+                rec["device"] = {**{k: v for k, v in lab["device"].items() if k not in ("ddp", "serialSha256")},
+                                 **{k: v for k, v in rec["device"].items() if k.startswith("battery")},
+                                 "serialSha256": hashlib.sha256(unit.encode()).hexdigest(),
+                                 "ddp": {"deviceId": device, "buildFingerprint": lab["device"]["ddp"]["buildFingerprint"]}}
+                rec["conditions"]["ddp"] = {"sessionId": session, "jobId": made_id(name, job), "executionId": made_id(name, job, "execution"),
+                                            "deviceId": device, "runIndex": (rec["conditions"].get("ddp") or {}).get("runIndex")}
+                rec["provenance"].pop("ddpSessionDir", None)
+                dump(os.path.join(folder, "app-path-android", os.path.basename(path)), rec)
+                if (name, job, rec["runtime"], rec["task"]) == NEW_JOB:
+                    later = datetime.datetime.fromisoformat(rec["timestamp"][:19]) + datetime.timedelta(seconds=7)
+                    twin = dict(rec, id=made_id(rec["id"], NEW), engineVersion=NEW, timestamp=later.isoformat() + "Z",
+                                conditions=dict(rec["conditions"], engineBuild=f"{NEW}-pregpu"))
+                    dump(os.path.join(folder, "app-path-android", re.sub(r"_(20\d\d-)", rf"__beside{NEW}_\1", os.path.basename(path), count=1)), twin)
+                    engines["litert-lm"].add(NEW)
+                    rows.add((job, NEW, rec["model"]["sha256"], rec["task"]))
+                for key in ("rawLog", "decodedText"):
+                    if rec["provenance"].get(key):
+                        shutil.copy(os.path.join(os.path.dirname(path), rec["provenance"][key]), os.path.join(folder, "app-path-android"))
+                engines[re.sub(r"-[cg]pu$", "", rec["runtime"])].add(rec["engineVersion"])
+                times.append(rec["timestamp"][:19])
+                rows.add((job, rec["runtime"], rec["model"]["sha256"], rec["task"]))
+        listed.append({"name": job, "rows": sum(r[0] == job for r in rows), "state": "complete", "reason": "", "session": session,
+                       "minutes_estimated": 20, "minutes_billed": 18.5, "dollars": 1.54})
+        dump(os.path.join(folder, "ddp", f"session-{n}.json"), {"name": f"projects/made-up/locations/global/sessions/{session}"})
+        write(f"ddp/{session}/{job}/ddp-out/turns.txt", "a b\n")(folder)
+    if name == NEW_JOB[0]:
+        write("list.cells", ROW.format("v0.21.0", "") + ROW.format(NEW, f" beside={NEW}"))(folder)
+    without = [{"row": f"{phone} llama.cpp-gpu Qwen3-0.6B", "reason": "over the limit of 30 dollars" if name == S26 else "test data: this row was not run"}]
+    if name in LOST:
+        row, why = LOST[name]
+        without = [{"row": row, "reason": why}]
+        listed.append({"name": "job-8", "rows": [row], "state": "failed", "reason": why, "session": None, "minutes_estimated": 20,
+                       "minutes_billed": 0, "dollars": 0})
+        write("app-path-android/FAILURES.txt", f"{' '.join(row.split()[1:4])} ddp={device} session=session-0 job=job-8 no-job-report\n")(folder)
+    dump(os.path.join(folder, "SESSION.json"), {
+        "schema": "cloud-week-session.v1", "run": "0001", "device": device, "device_name": phone, "platform": "android", "campaign": name,
+        "started": min(times) + "Z", "ended": max(times) + "Z", "state": "partial" if name in LOST else "complete", "engines": {k: sorted(v) for k, v in engines.items()},
+        "list": {"file": "ddp-weekly-v1.cells", "sha256": "0" * 64}, "jobs": listed, "rows_planned": len(rows) + 1,
+        "records": len(records_of(folder)), "rows_with_records": len(rows), "rows_without_number": without,
+        "money": {"price_per_minute": 0.083, "estimated": 5.0, "most": 9.0, "billed": 4.6, "week_so_far": 4.6, "limit": 25}})
+    return folder
+
+
+# ---------------------------------------------------------------- a small checkout
+
+def clean_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(top, *args):
+    p = subprocess.run(["git", "-C", top, *args], capture_output=True, text=True, env=clean_env())
+    if p.returncode:
+        raise SystemExit(f"git {' '.join(args)}: {p.stderr}")
+    return p.stdout
+
+
+def checkout(tmp):
+    """The code, the registries and one campaign of this checkout, committed on main in a repository of its own."""
+    top = os.path.join(tmp, "bench")
+    for d in ("scripts", "android/bench", "android/ddp", "ops", "schema", "matrices", "prompts/text"):
+        shutil.copytree(os.path.join(ROOT, d), os.path.join(top, d), ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
+    for f in ("environment.lock.json", "android/engine-pins.json", ".gitignore"):
+        shutil.copy(os.path.join(ROOT, f), os.path.join(top, f))
+    dump(os.path.join(top, "ops", "autopilot", "switch.json"), {"push_bench": False, "push_page": False, "publish": False, "page_repo": "",
+                                                              "ddp_weekly": False, "ddp_max_sessions": 0})
+    os.makedirs(os.path.join(top, "results", "raw"))
+    shutil.copytree(os.path.join(RAW, LAB_P8), os.path.join(top, "results", "raw", LAB_P8))
+    subprocess.run([sys.executable, "scripts/build_summary.py"], cwd=top, check=True, capture_output=True)
+    git(top, "init", "-q", "-b", "main")
+    git(top, "config", "user.name", "test")
+    git(top, "config", "user.email", "test@example.com")
+    git(top, "add", "-A")
+    git(top, "commit", "-q", "-m", "start")
+    return top
+
+
+def call(top, folder, *flags):
+    """The command as the hook starts it -> (exit code, last line, output)."""
+    p = subprocess.run([sys.executable, os.path.join(top, "scripts", "cloud_week_import.py"), folder, *flags], capture_output=True, text=True,
+                       env=clean_env())
+    lines = [ln for ln in (p.stdout + p.stderr).splitlines() if ln.strip()]
+    return p.returncode, lines[-1] if lines else "", p.stdout + p.stderr
+
+
+def call_here(top, folder):
+    """The same in this process, for the many calls that end before the post."""
+    cloud_week_import.ROOT, said = top, io.StringIO()
+    with contextlib.redirect_stdout(said):
+        rc = cloud_week_import.main([folder])
+    return rc, said.getvalue().strip().splitlines()[-1], said.getvalue()
+
+
+def state(top):
+    """Every file of the checkout outside .git and logs/, by content."""
+    out = {}
+    for base, dirs, names in os.walk(top):
+        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__") and not (base == top and d == "logs")]
+        for n in names:
+            with open(os.path.join(base, n), "rb") as fh:
+                out[os.path.relpath(os.path.join(base, n), top)] = hashlib.sha256(fh.read()).hexdigest()
+    return out
+
+
+def records_of(folder):
+    return sorted(glob.glob(os.path.join(folder, "app-path-*", "*.json")))
+
+
+# ---------------------------------------------------------------- the cases
+
+def record(edit):
+    """Change the folder's first record."""
+    def do(folder):
+        path = records_of(folder)[0]
+        rec = load(path)
+        edit(rec)
+        dump(path, rec)
+    return do
+
+
+def session(**new):
+    def do(folder):
+        path = os.path.join(folder, "SESSION.json")
+        dump(path, dict(load(path), **new))
+    return do
+
+
+def write(name, data):
+    def do(folder):
+        path = os.path.join(folder, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data if isinstance(data, bytes) else data.encode())
+    return do
+
+
+def cut_record(folder):
+    path = records_of(folder)[3]
+    with open(path, "rb+") as fh:
+        fh.truncate(os.path.getsize(path) // 2)
+
+
+def drop_row(folder):
+    """All records of one configuration gone, as after a copy that stopped."""
+    first = load(records_of(folder)[0])
+    for p in records_of(folder):
+        r = load(p)
+        if (r["runtime"], r["model"]["sha256"], r["task"]) == (first["runtime"], first["model"]["sha256"], first["task"]):
+            os.remove(p)
+
+
+def no_speeds(folder):
+    """Every run of one configuration ended without a speed, and SESSION.json counts a number for it."""
+    first = load(records_of(folder)[0])
+    for p in records_of(folder):
+        r = load(p)
+        if (r["runtime"], r["model"]["sha256"], r["task"]) == (first["runtime"], first["model"]["sha256"], first["task"]):
+            dump(p, dict(r, metrics={"coldRun": True}))
+
+
+def drop_records(folder):
+    """Two records of a configuration that keeps others gone."""
+    rows = collections.defaultdict(list)
+    for p in records_of(folder):
+        r = load(p)
+        rows[r["runtime"], r["model"]["sha256"], r["task"]].append(p)
+    for p in max(rows.values(), key=len)[1:3]:
+        os.remove(p)
+
+
+def drop_log(folder):
+    os.remove(os.path.join(folder, "app-path-android", load(records_of(folder)[0])["provenance"]["rawLog"]))
+
+
+def repeat_record(folder):
+    path = records_of(folder)[0]
+    shutil.copy(path, path.replace(".json", "_copy.json"))
+
+
+def crashed(rec):
+    """The record of a launch whose engine ended with an error before it counted a token."""
+    rec["metrics"].update({k: None for k in ("promptTokenCount", "generatedTokenCount", "decodeTokensPerSecond", "promptTokensPerSecond", "firstTokenLatencyMS")
+                           if k in rec["metrics"]})
+    rec["conditions"].update(exitCode=3, protocolFlags=["engine-exit-3", "prompt-token-count-mismatch", "decode-token-count-mismatch"])
+    if "gpuAccelerator" in rec["conditions"]:
+        rec["conditions"].update(gpuAccelerator="unknown", gpuAcceleratorLine=None)
+    return rec
+
+
+def crashes(folder):
+    """One launch of a LiteRT-LM row on the processor crashed, and every launch of one on the GPU, both of the task whose token counts the checker reads
+    -> the row without a number."""
+    kept, lost = (sorted(p for p in records_of(folder) if (r := load(p))["runtime"] == arm and r["task"] == FORCED and "0.8B" in r["model"]["id"])
+                  for arm in ("litert-lm-cpu", "litert-lm-gpu"))
+    assert len(kept) > 1 and lost, (kept, lost)
+    for path in (kept[0], *lost):
+        dump(path, crashed(load(path)))
+    row = {"row": "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu", "reason": f"every run failed, exit code 3 ({len(lost)} of {len(lost)} runs)"}
+    s = load(os.path.join(folder, "SESSION.json"))
+    session(state="partial", rows_with_records=s["rows_with_records"] - 1, rows_without_number=[*s["rows_without_number"], row])(folder)
+    return row
+
+
+def same_pass(folder):
+    path = records_of(folder)[0]
+    dump(path.replace(".json", "_again.json"), dict(load(path), id=made_id("another id")))
+
+
+def an_original(folder):
+    """A record that results/raw has under another campaign."""
+    src = sorted(glob.glob(os.path.join(RAW, LAB_P8, "app-path-android", "*.json")))[0]
+    record(lambda r: r.update(id=load(src)["id"]))(folder)
+
+
+REFUSALS = [
+    ("a run without one number", session(state="failed"), "state 'failed'"),
+    ("a folder that is not closed", session(state=None), "state None"),
+    ("no SESSION.json", lambda f: os.remove(os.path.join(f, "SESSION.json")), "no SESSION.json"),
+    ("SESSION.json cut off", write("SESSION.json", '{"schema": "cloud-week'), "does not parse"),
+    ("another folder's SESSION.json", session(campaign="2026-12-13-cloud-week-akita-35-android"), "not of this folder"),
+    ("SESSION.json of another phone", session(device="m1q-36"), "the folder's name says akita-35"),
+    ("a record cut off", cut_record, "does not parse"),
+    ("a configuration's records missing", drop_row, "the folder holds"),
+    ("two records of a configuration missing", drop_records, "SESSION.json counts 27 records, the folder holds 25"),
+    ("a run that did not count its records", session(records=None), "records None is not a count"),
+    ("ddp/ missing", lambda f: shutil.rmtree(os.path.join(f, "ddp")), "the output of 2 sessions"),
+    ("the documents of the sessions missing", lambda f: [os.remove(p) for p in glob.glob(os.path.join(f, "ddp", "session-*.json"))], "the output of 2 sessions"),
+    ("the output of one session missing", lambda f: shutil.rmtree(sorted(glob.glob(os.path.join(f, "ddp", "session-*", "")))[0]), "the output of 1 sessions"),
+    ("a record's raw log missing", drop_log, "rawLog is not in the folder"),
+    ("a planned configuration without records or reason", session(rows_without_number=[]), "only 0 a reason"),
+    ("a record twice", repeat_record, "repeat a record id"),
+    ("one pass under two ids", same_pass, "repeat a pass of one execution"),
+    ("a record of another campaign", an_original, f"here already: 1 in {LAB_P8}"),
+    ("a record from a session nobody named", record(lambda r: r["conditions"]["ddp"].update(sessionId="session-other")), "does not name"),
+    ("a record of another phone model", record(lambda r: r["device"]["ddp"].update(deviceId="m1q-36")), "not akita-35"),
+    ("a record of another week", record(lambda r: r.update(timestamp="2026-12-13T10:00:00Z")), "outside the hours"),
+    ("a record without its phone", record(lambda r: (r["device"].pop("serialSha256"), r["conditions"]["ddp"].pop("executionId"))),
+     "does not name its phone"),
+    ("a version nobody named", record(lambda r: r.update(engineVersion="v0.99.0")), "is not among SESSION.json's engines"),
+    ("a configuration that lost its speeds", no_speeds, "a cut folder"),
+    ("a speed that is not a number", record(lambda r: r["metrics"].update(decodeTokensPerSecond=float("nan"))), "not finite"),
+    ("a serial number in its field", record(lambda r: r["device"]["ddp"].update(serial="ABCD1234567")), "field for a serial number"),
+    ("a serial number in a log, under no name", write("FAILURES.txt", "unit TESTPHONE0001 went away\n"), "the serial number of a phone"),
+    ("a serial number in small letters", write("FAILURES.txt", "unit testphone0001 went away\n"), "the serial number of a phone"),
+    ("a serial number with a letter joined at its end", write("ddp/wrapper.log", "unit TESTPHONE0001x went away\n"), "the serial number of a phone"),
+    ("a serial number inside a word", write("ddp/wrapper.log", "log_unitTESTPHONE0001log\n"), "the serial number of a phone"),
+    ("a serial number in a file's name", write("ddp/TESTPHONE0001.txt", "x\n"), "in a file's name"),
+    ("an Apple device id in a log, under no name", write("FAILURES.txt", "unit 00008150-000A1B2C3D4E5F60 went away\n"), "the id of an Apple device"),
+    ("an Apple device id in small letters with a letter joined", write("ddp/wrapper.log", "00008150-000a1b2c3d4e5f60x\n"), "the id of an Apple device"),
+    ("a serial number in a property list", write("ddp/provenance.txt", "[ro.serialno]: [48XYZTEST99]\n"), "field for a serial number"),
+    ("another host's home folder", write("ddp/plan-1.json", '{"cells": "/home/somebody/bench/x.cells"}'), "own folder"),
+    ("a temp folder of the host", write("ddp/plan-1.json", '{"out": "/private/tmp/run-1/x"}'), "own folder"),
+    ("a binary file", write("ddp/blob.dat", b"\x00\x01\x02"), "a binary file"),
+    ("a link", lambda f: os.symlink("/etc/hosts", os.path.join(f, "ddp", "hosts")), "is a link"),
+]
+
+
+def read_by_the_checker(runs, rt="litert-lm-gpu"):
+    """What session_check's two rules on LiteRT-LM's runs find in a cell: (counts, accelerator, flags) per run."""
+    check = Check.__new__(Check)
+    check.findings, check.notes, check.path, check.texts, check.repo = [], [], ".", {}, argparse.Namespace(top=".")
+    items = [("", {"task": FORCED, "runtime": rt, "model": {"id": "a/b"}, "provenance": {},
+                   "metrics": {"contextTokensConfigured": 2048, "promptTokenCount": counts and counts[0], "generatedTokenCount": counts and counts[1]},
+                   "conditions": {"gpuAccelerator": accelerator, "protocolFlags": flags}}) for counts, accelerator, flags in runs]
+    check.check_cell_protocol("cell", items, rt, FORCED)
+    check.check_cell_gpu_accelerator("cell", items, "android", rt)
+    return [f["rule"] for f in check.findings]
+
+
+def checker_cases():
+    good, wrong = ((1024, 256), "prebuilt-dynamic", []), ((1024, 128), "prebuilt-dynamic", [])
+    for flag in ("engine-exit-3", "engine-exit--9", "engine-timeout"):
+        crash = (None, "unknown", [flag])
+        for what, runs, rules in (("one launch", [good, crash], []), ("every launch", [crash, crash], []), ("a crash beside wrong counts", [crash, wrong], ["protocol-off"]),
+                                  ("wrong counts and a crash in one run", [good, ((1024, 128), "prebuilt-dynamic", [flag])], ["protocol-off"]),
+                                  ("a crash beside a static accelerator", [crash, ((1024, 256), "static-source", [])], ["gpu-accelerator-static"])):
+            ok(read_by_the_checker(runs) == rules, f"the checker, {flag}: {what}", read_by_the_checker(runs))
+    for flags in ([], ["engine-exit-0"], ["prompt-token-count-mismatch"]):
+        ok(read_by_the_checker([good, (None, "unknown", flags)]) == ["protocol-off", "gpu-accelerator-static"], f"a run without counts that did not crash is read: {flags}")
+
+
+def cases(tmp, part=None):
+    good = make(os.path.join(tmp, "results"), P8)
+    top = checkout(tmp)
+    start = state(top)
+    if part in (None, "refused"):
+        checker_cases()
+        refused(tmp, top, good, start)
+    if part in (None, "brought"):
+        brought(top, good, start)
+    if part in (None, "failed"):
+        failed_job(top, make(os.path.join(tmp, "results"), P11))
+    if part in (None, "crashed"):
+        crashed_launches(top, make(os.path.join(tmp, "results"), S26))
+
+
+def refused(tmp, top, good, start):
+    for what, spoil, reason in REFUSALS:
+        bad = os.path.join(tmp, "bad", P8)
+        shutil.copytree(good, bad)
+        spoil(bad)
+        rc, last, text = call_here(top, bad)
+        ok(rc == 1 and last.startswith(f"cloud-week import: REFUSED {P8}") and reason in text, f"refused: {what}", text)
+        ok(not re.search("(?i)TESTPHONE|ABCD1234567|48XYZTEST99|A1B2C3D4", text), f"no serial number in the output: {what}")
+        shutil.rmtree(os.path.dirname(bad))
+    ok(state(top) == start, "no refusal wrote anything")
+
+    renamed = os.path.join(tmp, "x", "2026-12-20-my-folder")
+    shutil.copytree(good, renamed)
+    ok(call(top, renamed)[0] == 1, "refused: a folder with another name")
+    os.rename(renamed, os.path.join(tmp, "x", "2026-12-20-cloud-dashboard-akita-35-android"))
+    rc, last, _ = call(top, os.path.join(tmp, "x", "2026-12-20-cloud-dashboard-akita-35-android"))
+    ok(rc == 1 and "the folder's name is not" in last, "refused: a name the page reads as our own phones'", last)
+    ok(call(top, os.path.join(tmp, "nowhere"))[0] == 2, "no such folder is a usage error")
+    for other in ("2026-12-20-cloud-week-this-mac-mac", "2026-12-20-cloud-first-akita-35-android"):
+        os.makedirs(os.path.join(tmp, other))
+        rc, last, _ = call(top, os.path.join(tmp, other))
+        ok(rc == 0 and "nothing to do here" in last, f"no lab phone's weekly run: no error, nothing done: {other}", last)
+
+    # the run a new release starts, a setting `name` of one's own, a second run of one day whatever the run is called
+    for name in ("2026-12-20-cloud-release-akita-35-android", "2026-12-20-cloud-mine-akita-35-android", "2026-12-20-cloud-release-akita-35-rv0.22.0-android"):
+        other = os.path.join(tmp, "x", name)
+        shutil.copytree(good, other)
+        session(campaign=name)(other)
+        rc, last, text = call(top, other, "--check")
+        ok(rc == 0 and last.startswith(f"cloud-week import: OK {name}: 27 runs"), f"taken: {name}", text)
+        session(device="akita-3")(other)
+        rc, last, text = call(top, other, "--check")
+        ok(rc == 1 and "the folder's name says" in text, f"refused: {name} of another phone", text)
+
+    rc, last, text = call(top, good, "--check")
+    ok(rc == 0 and "OK" in last and "nothing written" in last and state(top) == start, "--check says OK and writes nothing", text)
+
+    git(top, "checkout", "-q", "-b", "side")
+    rc, last, _ = call(top, good)
+    ok(rc == 2 and "main" in last and state(top) == start, "a checkout on another branch posts nothing", last)
+    git(top, "checkout", "-q", "main")
+
+
+def brought(top, good, start):
+    there = os.path.join(top, "results", "raw", P8)
+
+    # what stays behind, what is replaced
+    user, run = "somebody", os.path.join("ddp", "session-1", "j01", "execution-000")
+    for name, data in (("ddp/plan-1.json", '{"cells": "/Users/somebody/code/x.cells"}'), ("ddp-raw/run1_logcat.txt", "TESTPHONE0001"), ("ddp/._plan-1.json", b"\x00\x05"),
+                       (f"{run}/logcat.txt", "TESTPHONE0001 and the lab's network"), (f"{run}/system.log", "TESTPHONE0001"),
+                       (f"{run}/BenchmarkApp-2026-12-20.ips", '{"crashReporterKey": "TESTPHONE0001"}'), ("notes.md", "not ours")):
+        write(name, data)(good)
+    rc, last, text = call(top, good, "--no-post", "--user", user)
+    now = state(top)
+    names = set(now) - set(start)
+    ok(rc == 0 and names and all(p.startswith(f"results/raw/{P8}/") for p in names) and all(now[p] == h for p, h in start.items()),
+       "the folder is in results/raw and nothing else changed", text)
+    ok(not any(re.search(r"ddp-raw|execution-000|\.ips|\._|notes\.md", p) for p in names) and "left behind: ddp-raw, notes.md" in text,
+       "originals of scrubbed logs, whole logs and unknown files stay behind, and the output says so", text)
+    ok(load(os.path.join(there, "ddp", "plan-1.json"))["cells"] == "/Users/USER/code/x.cells", "the account name is replaced")
+    ok(len(records_of(there)) == len(records_of(good)) and all(
+        load(p) == load(os.path.join(there, "app-path-android", os.path.basename(p))) for p in records_of(good)), "every record arrives with the same values")
+    s = load(os.path.join(there, "SESSION.json"))
+    ok(s["schema"] == "dashboard-job-session.v1" and s["admitted"] is True and s["ddp"]["id"] == "akita-35" and s["device_key"] == "cloud-week-akita-35",
+       "SESSION.json is in the form of the job's lab sessions, under a key of its own", s)
+    ok(s["device_identifier"] == "Pixel 8a (DDP akita-35)" and s["device_display"] == "Pixel 8a (DDP akita-35)",
+       "SESSION.json names the phone as a lab phone", (s["device_identifier"], s["device_display"]))
+    ok(s["cloud_week"]["rows_without_number"] and not re.search(r"dollar|money|price", json.dumps(s)), "it keeps the reasons and no amount of money", s)
+
+    # the same call goes on where the first one stopped, and a third one changes nothing
+    rc, last, text = call(top, good, "--user", user)
+    ok(rc == 0 and last.startswith("cloud-week import: done"), "the same folder again: posted", text)
+    ok("ddp_weekly" not in text, "no note where no weekly session of the schedule measures this phone")
+    head = git(top, "rev-parse", "HEAD")
+    ok(git(top, "log", "--format=%s", "-1").startswith("results 2026-12-20 Pixel 8a lab units") and not git(top, "status", "--porcelain").strip(),
+       "one commit holds the folder and the summary", git(top, "log", "--format=%s", "-1") + git(top, "status", "--porcelain"))
+    before = state(top)
+    rc, last, text = call(top, good, "--user", user)
+    ok(rc == 0 and "nothing changed" in last and state(top) == before and git(top, "rev-parse", "HEAD") == head,
+       "a call with a folder that is posted changes nothing", text)
+
+    with open(os.path.join(top, "results", "summary", "device-runs.csv"), newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["campaign"] == f"results/raw/{P8}"]
+    ok(len(rows) == len(records_of(good)) and {r["device"] for r in rows} == {"Pixel 8a (DDP akita-35)"},
+       "the summary has one line per record, under the lab phone's own name", len(rows))
+
+    record(lambda r: r["metrics"].update(decodeTokensPerSecond=99.0))(good)
+    rc, last, text = call(top, good, "--user", user)
+    ok(rc == 1 and "other contents" in last and state(top) == before, "other numbers under the same name are refused", text)
+
+
+def failed_job(top, p11):
+    """One job of eight failed: the seven others are brought and posted, and the eighth's row has its reason."""
+    rc, last, text = call(top, p11)
+    s = load(os.path.join(top, "results", "raw", P11, "SESSION.json"))
+    ok(rc == 0 and "7 configurations on 7 lab phones, 1 without a number and with a reason" in last, "one failed job of eight keeps no other row away", text)
+    ok((s["cells_with_records"], s["cells_expected"]) == (7, 8) and s["cloud_week"]["rows_without_number"] == [dict(zip(("row", "reason"), LOST[P11]))],
+       "seven rows and one reason", s["cloud_week"]["rows_without_number"])
+    ok("7/8 configurations" in git(top, "log", "--format=%s", "-1"), "the commit says seven of eight", git(top, "log", "--format=%s", "-1"))
+
+
+def crashed_launches(top, s26):
+    """Launches of LiteRT-LM that crashed keep no other row away. The note that the schedule's own weekly session of this phone is still on, and
+    the switch that ends that session: what turns it on is the checkout's own file."""
+    own = os.path.join(top, "ops", "autopilot", "switch.local.json")
+    dump(own, {"ddp_weekly": True, "ddp_max_sessions": 16})
+    lost = crashes(s26)
+    rc, last, text = call(top, s26)
+    ok(rc == 0 and last.startswith("cloud-week import: done"), "crashed launches of LiteRT-LM keep no other row away", text)
+    ok("both are paid for" in text and "s26-ddp" in text and "switch.local.json" in text, "the note on the weekly session that measures the same phone", text)
+    s = load(os.path.join(top, "results", "raw", S26, "SESSION.json"))
+    ok([r["reason"] for r in s["cloud_week"]["rows_without_number"]] [:1] == ["over the spending limit"] and "dollar" not in json.dumps(s),
+       "a job the limit stopped is said without the amount", s["cloud_week"]["rows_without_number"])
+    ok(s["cloud_week"]["rows_without_number"][1:] == [lost], "the row whose every launch crashed has its reason", s["cloud_week"]["rows_without_number"])
+    ok(s["cells"] == f"results/raw/{S26}/list.cells", "the list that ran, with the new release's rows, is read from the folder", s["cells"])
+    probe = ("import sys, datetime; sys.path.insert(0, 'scripts'); import dashboard_job as j; on = j.load_switch()[0]; "
+             "print(*j.ddp_due('s26-ddp', {'interval_days': 6}, datetime.datetime(2027, 1, 20), [], on, None))")
+    said = []
+    for on in (True, False):
+        dump(own, dict(load(own), ddp_weekly=on))
+        p = subprocess.run([sys.executable, "-B", "-c", probe], cwd=top, capture_output=True, text=True, env=clean_env())
+        said.append(p.stdout + p.stderr)
+    ok(said[0].startswith("True due:") and said[1].startswith("False off:"), "ddp_weekly false: the schedule's own lab session is never due", said)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--make", metavar="DIR", help="write the test folders under DIR/raw/ and stop")
+    ap.add_argument("--part", choices=("refused", "brought", "failed", "crashed"),
+                    help="a part of the cases, for a host with a time limit: what is refused, what is brought and posted, a week with a failed job, one with crashed launches")
+    args = ap.parse_args(argv)
+    if args.make:
+        for name in MADE:
+            print(make(args.make, name))
+        return 0
+    with tempfile.TemporaryDirectory(prefix="cloud-week-import-") as tmp:
+        cases(os.path.realpath(tmp), args.part)
+    print(f"cloud-week import selftest: {passed} checks passed, {failed} FAILED" if failed else f"cloud-week import selftest OK ({passed} checks)")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

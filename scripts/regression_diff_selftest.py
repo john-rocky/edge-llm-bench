@@ -26,6 +26,7 @@ only when its rows carry the same engine version, harness stamp and engine artif
   (l) every candidate run failed the text check -> TEXT-FAIL, exit 1
   (m) one failed candidate outlier beside three passing runs -> OK from the three, the left-out
       count printed
+  (m2) a candidate whose replies repeat themselves -> TEXT-FAIL, but not where the baseline's do too
   (n) the summary is rebuilt without this command's own arguments, which build_summary.py does not know
 
   python3 scripts/regression_diff_selftest.py     # exit 0 = pass
@@ -228,6 +229,16 @@ def main():
     ok(rc == 0 and rec and rec["verdict"] == "OK" and rec["cand_n"] == 3
        and "text check FAIL left out: baseline 0/3, candidate 1/4" in line,
        "OK from the three passing candidate runs, with the exclusion printed")
+
+    print("--- (m2) a candidate whose replies repeat themselves")
+    loop = [dict(r, text_check="MARKED:reply-repeats-itself") for r in cand]
+    rc, _, line = run(base + loop, None)
+    ok(rc == 1 and line.startswith("TEXT-FAIL") and "the reply repeats itself" in line, "TEXT-FAIL against a baseline that does not, exit 1")
+    rc, rec, line = run([dict(r, text_check="MARKED:reply-repeats-itself") for r in base] + loop, None)
+    ok(rc == 0 and rec and rec["verdict"] == "OK", "OK where the baseline's do too: the model does it")
+    chinese = [dict(r, text_check="MARKED:reply-repeats-itself", run_flags="reply-repeats-itself,reply-in-chinese") for r in base]
+    rc, rec, line = run(chinese + loop, None)
+    ok(rc == 0 and rec and rec["verdict"] == "OK", "OK also where one side repeats itself in Chinese and the other in English: one reason")
 
     print("--- (n) the rebuild before the comparison")
     import build_summary

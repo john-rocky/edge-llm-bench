@@ -96,7 +96,11 @@ provenance.json lists the numbers under context_disclosure.
 
 ## Warm and cold LiteRT-LM rows
 
-llama-bench is warm: it runs its own warmup before the timed tests. A native
+llama-bench is warm: it runs its own warmup before the timed tests, and the
+first prompt repetition and the second generation one count (same-pass-rule).
+For a record of five repetitions check and table read them from the raw log; a
+record without them keeps its mean, or its only repetition, and check reports
+`regime-mixed`. A native
 LiteRT-LM row is cold by default: one measured iteration in a fresh process.
 With a warm basis, plan adds regime=warm to the LiteRT-LM cpu or gpu row. The
 runner then passes --num_iterations=2. Iteration 1 is the warmup. The record

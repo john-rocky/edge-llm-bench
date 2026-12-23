@@ -168,8 +168,7 @@ def litertlm_sections(path):
             so = meta.SectionMetadata().Objects(i)
             dtype = litertlm_core.any_section_data_type_to_string(so.DataType())
             size = so.EndOffset() - so.BeginOffset()
-            # a TFLiteWeights section (a model exported with external weights, the
-            # litert-community Qwen3 files since 2026-10-31) is the raw bytes the
+            # a TFLiteWeights section is the raw bytes the
             # TFLiteModel section's tensors name by external buffer id, not a
             # flatbuffer: its bytes are counted through that model (below)
             if "TFLite" not in dtype or dtype == "TFLiteWeights":
@@ -178,7 +177,7 @@ def litertlm_sections(path):
             fh.seek(so.BeginOffset())
             m = tfl.Model.GetRootAs(bytearray(fh.read(size)), 0)
             sigs = [m.SignatureDefs(k).SignatureKey().decode() for k in range(m.SignatureDefsLength())]
-            # external weights: a tensor names its bytes by an external buffer id
+            # with such a section a tensor names its bytes by an external buffer id
             # (Tensor.external_buffer -> Model.external_buffers: id, group, offset,
             # length), the bytes sitting in the TFLiteWeights section
             ext = {}

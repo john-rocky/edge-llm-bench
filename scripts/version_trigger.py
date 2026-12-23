@@ -513,6 +513,8 @@ def save_patch(root, folder, name, before, after):
 # workflow that uses one stops the checks instead of being run differently from CI.
 UNSUPPORTED_KEYS = ("working-directory", "shell", "env", "if", "continue-on-error", "timeout-minutes",
                     "defaults", "container", "services", "strategy", "needs")
+# Except these two: run_checks starts every step, after a failed one too, and has a time limit of its own.
+APPLIED_ANYWAY = r"\s*(if: \$\{\{ !cancelled\(\) \}\}|timeout-minutes: \d+)\s*"
 
 
 def single_line_scalar(text, path):
@@ -553,6 +555,8 @@ def workflow_steps(path):
         name = re.fullmatch(r"  ([\"']?)([A-Za-z0-9_.-]+)\1:\s*(#.*)?", line) if in_jobs else None
         if name:
             job = name[2]
+            continue
+        if re.fullmatch(APPLIED_ANYWAY, line):
             continue
         require(not re.match(rf"""\s*(-\s+)?["']?({keys})["']?\s*:""", line),
                 f"{path}: this reader does not apply {line.strip()!r}")
@@ -606,6 +610,8 @@ def run_checks(root, workflow, timeout, log=None, temp_parent=None, fresh_from=N
             if job != current:
                 current = job
                 if fresh_from:
+                    if cwd != root:
+                        shutil.rmtree(cwd)  # one checkout at a time: each holds every raw record
                     cwd = temp / f"job-{number}"
                     git(temp, "clone", "-q", "--shared", "--no-checkout", str(fresh_from), str(cwd))
                     git(cwd, "checkout", "-q", "--detach", start)

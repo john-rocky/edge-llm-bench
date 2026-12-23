@@ -65,10 +65,10 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from device_probe import thermal_status, adb  # noqa: E402
+from device_probe import NO_ADB, thermal_status, adb  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, engine_command, launch_env, side_model_path,  # noqa: E402
-                      ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, DEV_DIR, CPU_MASK,
+                      start_dir, ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, DEV_DIR, CPU_MASK,
                       ENGINES_DIR, LLAMA_BENCH_PHASES, beside_builds)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -504,7 +504,7 @@ def planned_command(cell, own_link=True, bench_phase=None):
         engine_build=opts.get("engine-build"), bench_phase=bench_phase, regime=opts.get("regime", "cold"))
     affinity = f"taskset {CPU_MASK} " if CPU_MASK else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"])
-    return f"cd {DEV_DIR} && {env} {affinity}{command}", binary, sampler
+    return f"cd {start_dir(env)} && {env} {affinity}{command}", binary, sampler
 
 
 def main():
@@ -729,4 +729,10 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except FileNotFoundError as e:
+        if e.filename != "adb":
+            raise
+        print(NO_ADB, file=sys.stderr)
+        sys.exit(2)

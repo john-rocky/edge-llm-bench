@@ -40,7 +40,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 CAMPAIGN = "results/raw/2026-12-23-fixture-android"
 # the files whose code writes a record's flags
 RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "android/bench/run_cell.py",
-           "android/bench/run_profile.py", "android/ddp/record.py", "scripts/executorch_mac.py",
+           "android/ddp/record.py", "scripts/executorch_mac.py",
            "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlxlm_mac.py",
            "scripts/run_windows_matrix.py"]
 # the files that name protocolFlags and only read it
@@ -55,13 +55,18 @@ ENDING = ["engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
           "counter-prompt_tps-not-positive-finite", "echo-mismatch", "prompt-token-count-mismatch",
           "decode-token-count-mismatch", "native-count-line-missing", "native-count-line-count-2",
-          "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch",
+          "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch", "warmup-mismatch",
           "generated-3-of-256", "real-long-prompt-not-prefilled", "output-budget-exceeded",
           "iteration-2-output-budget-exceeded", "context-budget-exceeded", "iteration-1-context-budget-exceeded",
-          "allocation-witness-missing", "allocation-witness-mismatch"]
+          "allocation-witness-missing", "allocation-witness-mismatch",
+          "two-pass-launch-failed", "iteration-1-server-error", "iteration-2-server-answer-missing",
+          "iteration-2-server-answer-incomplete", "iteration-2-prompt-cache-used", "iteration-1-prompt-truncated",
+          "prompt-tokens-differ-between-passes"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
-OFF_TEXT = ["text-empty-or-degenerate", "text-off-task-screen", "text-repetition-loop"]
-TELLING = ["cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable"]
+OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
+TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer"]
+TELLING = ["cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
+           "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 
 
 def setUpModule():
@@ -217,8 +222,10 @@ class Table(unittest.TestCase):
                         self.assertNotEqual(run_flags.lookup(name)[0], run_flags.UNKNOWN)
         # nothing in the table that no runner writes, but the names flags_of gives to a record's other fields
         every = {flag for flags in by_file.values() for flag in flags} | {"run raised"}
+        # and those scripts/stored_reply.py reads off the stored reply
+        every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-")):
+            if not pattern.startswith(("stop-", "status-", "endurance-", run_flags.PROMPT_CLOCK_EARLY)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):
@@ -311,7 +318,7 @@ class Pool(unittest.TestCase):
             with self.subTest(flag):
                 a = arm_row(rows_of([record(0, 20.0), record(1, 90.0, [flag]), record(2, 22.0)]))
                 self.assertEqual((a["cold_median"], a["cold_n"], a["text_fail_n"], a["text_fail_flags"]),
-                                 (21.0, 2, 1, flag))
+                                 (21.0, 2, 1, run_flags.said(flag)))
 
     def test_a_run_whose_flag_tells_something_counts(self):
         for flag in TELLING:
@@ -324,6 +331,30 @@ class Pool(unittest.TestCase):
         capped["conditions"]["cpuMaxFreqMHz"] = {"policy0": {"min": 1000, "hw": 2000, "cpus": "0-7"}}
         a = arm_row(rows_of([record(0, 20.0, runtime="llama.cpp"), capped]))
         self.assertEqual((a["cold_median"], a["cpu_capped_n"], a["run_ended_n"]), (20.0, 1, 0))
+
+    def test_the_prompt_clock_of_the_app_before_and_after_its_fix(self):
+        def app_run(at="2026-12-05T22:27:05Z", system="iOS", runtime="llama.cpp", **over):
+            return record(0, 20.0, runtime=runtime, timestamp=at, device={"systemName": system, "modelIdentifier": "FIXTURE"},
+                          metrics={"decodeTokensPerSecond": 20.0, "promptTokensPerSecond": 5000.0, "firstTokenLatencyMS": 40,
+                                   "coldRun": False, "harnessStamp": "r4"}, **over)
+        before, after = rows_of([app_run(), app_run("2026-12-05T22:27:06Z")])
+        self.assertEqual((before["run_flags"], after["run_flags"]),       # the fixture keeps no reply
+                         ("prompt-clock-early,reply-not-kept-whole", "reply-not-kept-whole"))
+        # the run counts and its prompt rate does not; both rates stay in the summary as they were recorded
+        self.assertEqual((before["prefill_tps"], before["decode_tps"]), ("5000.0", "20.0"))
+        a, b = arm_row([before]), arm_row([after])
+        self.assertEqual((a["prefill"], a["warm"], a["ttft"], a["n"], a["prompt_clock_early_n"]), (None, 20.0, 40.0, 1, 1))
+        self.assertEqual((b["prefill"], b["warm"], b["ttft"], b["n"], b["prompt_clock_early_n"]), (5000.0, 20.0, 40.0, 1, 0))
+        # a series is compared within one harness stamp, so never across the fix
+        self.assertEqual(regression_watch.harness_of([before]), "r4+prompt-clock-early")
+        self.assertEqual(regression_watch.harness_of([after]), "r4")
+        # only this engine on Metal, and only where the app generates an answer
+        for run, early in ((app_run(system="macOS", task="long-context-1024-gen256"), True), (app_run(system="Android"), False),
+                           (app_run(system="Windows"), False), (app_run(runtime="llama.cpp-cpu"), False),
+                           (app_run(runtime="mlx-swift"), False), (app_run(task="native-benchmark-1024x256"), False),
+                           (app_run(at=None), False)):
+            with self.subTest(run):
+                self.assertEqual(run_flags.PROMPT_CLOCK_EARLY in run_flags.flags_of(run), early)
 
     def test_a_crash_gives_its_own_reason_before_the_empty_reply_it_leaves(self):
         crashed = record(1, None, ["engine-exit-1"])
@@ -350,7 +381,8 @@ class Pool(unittest.TestCase):
                 path, n = build_summary.build_device()
             with open(path, newline="") as fh:
                 rows = list(csv.DictReader(fh))
-        self.assertEqual((n, [r["run_flags"] for r in rows]), (3, ["cpu-capped,timeout", "engine-melted", ""]))
+        self.assertEqual((n, [r["run_flags"] for r in rows]), (3, [
+            "cpu-capped,timeout,reply-not-kept-whole", "engine-melted,reply-not-kept-whole", "reply-not-kept-whole"]))
         self.assertRegex(said.getvalue(), r"^WARN run flag 'engine-melted' is not in TABLE .*/melted\.json\)\n$")
         a = arm_row(rows)
         self.assertEqual((a["cold_median"], a["cold_n"], a["run_ended_flags"]), (20.0, 1, "engine-melted, timeout"))
@@ -402,11 +434,11 @@ class Surfaces(unittest.TestCase):
                          [("org/model", 2, "engine-timeout (1 of 3 runs)")])
 
     def test_the_leaderboard_says_so(self):
-        self.assertEqual(render_leaderboard.run_ended_note(arm_row(self.rows[:3])),
+        self.assertEqual(render_leaderboard.left_out_note(arm_row(self.rows[:3])),
                          " ✕ left out: engine-timeout (1 of 3 runs)")
-        self.assertEqual(render_leaderboard.run_ended_note(arm_row(self.rows[:1])), "")
+        self.assertEqual(render_leaderboard.left_out_note(arm_row(self.rows[:1])), "")
         source = (ROOT / "scripts/render_leaderboard.py").read_text(encoding="utf-8")
-        self.assertEqual(source.count("{a['date']}{run_ended_note(a)} |"), 2)  # both tables' last column
+        self.assertEqual(source.count("{a['date']}{left_out_note(a)} |"), 2)  # both tables' last column
 
     def test_the_regression_watch_reads_no_value_and_the_reason(self):
         a = arm_row(self.rows[3:5])
@@ -474,12 +506,12 @@ class Surfaces(unittest.TestCase):
             folder = pathlib.Path(tmp, "app-path-android")
             folder.mkdir()
             for m, flags in enumerate((["engine-exit-1"], ["end-state-unavailable"], ["cpu-capped"], [])):
-                (folder / f"{m}.json").write_text(json.dumps(record(m, 20.0, flags)))
+                (folder / f"{m}.json").write_text(json.dumps(record(m, 20.0, flags, decodedText="AI on the phone itself.")))
             rows = longctx_ab_report.load(tmp, "short-chat", {"fixture-3": ["reviewed-out"]})
             self.assertEqual([(r["decode"], r["flags"]) for r in rows],
                              [(None, ["engine-exit-1"]), (20.0, ["end-state-unavailable"]), (20.0, ["◇cpu-capped"]),
                               (None, ["reviewed-out"])])
-            (folder / "4.json").write_text(json.dumps(record(4, 20.0, ["engine-melted"])))
+            (folder / "4.json").write_text(json.dumps(record(4, 20.0, ["engine-melted"], decodedText="AI on the phone itself.")))
             unknown = longctx_ab_report.load(tmp, "short-chat")[-1]
             self.assertEqual((unknown["decode"], unknown["flags"]), (None, ["engine-melted"]))
 

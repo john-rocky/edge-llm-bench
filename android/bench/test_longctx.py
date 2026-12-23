@@ -94,7 +94,7 @@ class LongContextTests(unittest.TestCase):
               "--benchmark_prefill_tokens=128 --benchmark_decode_tokens=256 --async=false "
               "--max_num_tokens=4096", "litert_lm_advanced_main", "engine-default", 4096)),
             (("llama.cpp", None, "native-benchmark-128x256", 4096),
-             ("./llama-bench -m MODEL -t 4 -p 128 -n 256 -o json", "llama-bench",
+             ("./llama-bench -m MODEL -t 4 -p 128 -n 256 -r 2 -o json", "llama-bench",
               "n/a (llama-bench)", 256)),  # the largest test's n_ctx: max(-p 128, -n 256)
         ]
         for (runtime, backend, task, ctx), expected in frozen:
@@ -351,15 +351,15 @@ class LongContextTests(unittest.TestCase):
         # prefill's depth; a side build's flags on both; without a phase the one-process form
         task, side = "native-benchmark-1024x256", f"{cell.ENGINES_DIR}/b1"
         want = {
-            (None, None): ("./llama-bench -m MODEL -t 4 -p 1024 -n 0 -o json",
-                           "./llama-bench -m MODEL -t 4 -p 0 -n 256 -d 1024 -o json"),
-            (None, side): (f"{side}/bin/llama-bench -m MODEL -t 4 -p 1024 -n 0 -o json",
-                           f"{side}/bin/llama-bench -m MODEL -t 4 -p 0 -n 256 -d 1024 -o json"),
-            ("gpu", side): (f"{side}/bin/llama-bench -m MODEL -t 6 -p 1024 -n 0 -o json -ngl 99 --device GPUOpenCL",
-                            f"{side}/bin/llama-bench -m MODEL -t 6 -p 0 -n 256 -d 1024 -o json -ngl 99 "
+            (None, None): ("./llama-bench -m MODEL -t 4 -p 1024 -n 0 -r 1 -o json",
+                           "./llama-bench -m MODEL -t 4 -p 0 -n 256 -d 1024 -r 2 -o json"),
+            (None, side): (f"{side}/bin/llama-bench -m MODEL -t 4 -p 1024 -n 0 -r 1 -o json",
+                           f"{side}/bin/llama-bench -m MODEL -t 4 -p 0 -n 256 -d 1024 -r 2 -o json"),
+            ("gpu", side): (f"{side}/bin/llama-bench -m MODEL -t 6 -p 1024 -n 0 -r 1 -o json -ngl 99 --device GPUOpenCL",
+                            f"{side}/bin/llama-bench -m MODEL -t 6 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 "
                             "--device GPUOpenCL"),
-            ("npu", side): (f"{side}/bin/llama-bench -m MODEL -t 6 -p 1024 -n 0 -o json -ngl 99 -ub 1024 --device HTP0",
-                            f"{side}/bin/llama-bench -m MODEL -t 6 -p 0 -n 256 -d 1024 -o json -ngl 99 -ub 1024 "
+            ("npu", side): (f"{side}/bin/llama-bench -m MODEL -t 6 -p 1024 -n 0 -r 1 -o json -ngl 99 -ub 1024 --device HTP0",
+                            f"{side}/bin/llama-bench -m MODEL -t 6 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 -ub 1024 "
                             "--device HTP0"),
         }
         self.assertEqual(cell.LLAMA_BENCH_PHASES, ("prefill", "decode"))
@@ -371,7 +371,7 @@ class LongContextTests(unittest.TestCase):
             self.assertEqual([g[1:] for g in got], [("llama-bench", "n/a (llama-bench)", 1024),
                                                     ("llama-bench", "n/a (llama-bench)", 1280)])
             one = cell.engine_command("llama.cpp", backend, "MODEL", task, None, None, None, None, engine_dir=engine_dir)
-            self.assertEqual(one[0], launches[0].replace(" -p 1024 -n 0 ", " -p 1024 -n 256 "))
+            self.assertEqual(one[0], launches[0].replace(" -p 1024 -n 0 -r 1 ", " -p 1024 -n 256 -r 2 "))
         with self.assertRaises(ValueError):
             cell.llama_bench_counts(task, "both")
 
@@ -436,6 +436,34 @@ class LongContextTests(unittest.TestCase):
         self.assertEqual([c.args for c in sleep.call_args_list], [(120,)])   # the cooldown between them
         return rc, rows[0], [c.args[0] for c in run.call_args_list], (folder / rows[0]["provenance"]["rawLog"]).read_text()
 
+    def test_a_pinned_cpu_run_names_its_command(self):
+        # one record a launch, outside the round mode: the command says which threads were asked for (none)
+        tmp = tempfile.TemporaryDirectory(prefix="pinned-cpu-unit-")
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name)
+        model = folder / "model.litertlm"
+        model.write_bytes(b"offline fixture")
+        argv = ["run_cell.py", "--runtime", "litert-lm", "--backend", "cpu", "--model-id", "fixture/model", "--task",
+                "native-benchmark-1024x256", "--context-tokens", "2048", "--runs", "1", "--file", str(model), "--out", str(folder),
+                "--serial", "NEVER-CONNECT"]
+        with patch.object(sys, "argv", argv), \
+             patch.object(cell, "ensure_model", return_value=("/fixture/model", str(model))), \
+             patch.object(cell, "observed_engine", return_value=("v0.21.0", "fixture-sha")), \
+             patch.object(cell, "adb", return_value="present"), \
+             patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": "OFFLINE-FIXTURE"}), \
+             patch.object(cell, "thermal_status", return_value=(0, "nominal")), \
+             patch.object(cell, "screen_conditions", return_value={"screen": "on-usb", "screenSource": "measured"}), \
+             patch.object(cell, "battery", return_value={"batteryLevel": 0.9, "batteryState": "charging", "temperatureC": 31.0}), \
+             patch.object(cell, "wait_cpu_uncapped", return_value=False), \
+             patch.object(cell, "run_once", return_value=(iteration(1024, 256, 38.0), 0, 512.0)) as run:
+            cell.main()
+        c = json.loads(next(folder.glob("*.json")).read_text())["conditions"]
+        self.assertNotIn("roundIndex", c)
+        self.assertNotIn("engineBuild", c)
+        self.assertTrue(c["engineCommand"].startswith("./litert_lm_advanced_main --backend=cpu "), c["engineCommand"])
+        self.assertIn(c["engineCommand"], run.call_args.args[0])
+        self.assertNotIn("thread", c["engineCommand"])
+
     def bench_test(self, p, g, d, rate, **fields):
         return {"n_prompt": p, "n_gen": g, "n_depth": d, "avg_ts": rate, "stddev_ts": 0.5, **fields}
 
@@ -448,8 +476,8 @@ class LongContextTests(unittest.TestCase):
                     "decode": self.bench_console([self.bench_test(0, 256, 1024, 151.25)], policy6_khz=4000000)}
         rc, row, cmds, log = self.run_mocked_bench(consoles, thermal=[(0, "nominal"), (1, "light"), (1, "light")])
         self.assertEqual(rc, 0)   # a cap and a start state are conditions, not engine failures (cpu-cap-rule)
-        self.assertEqual(cmds, ["./llama-bench -m /fixture/model.gguf -t 4 -p 1024 -n 0 -o json",
-                                "./llama-bench -m /fixture/model.gguf -t 4 -p 0 -n 256 -d 1024 -o json"])
+        self.assertEqual(cmds, ["./llama-bench -m /fixture/model.gguf -t 4 -p 1024 -n 0 -r 1 -o json",
+                                "./llama-bench -m /fixture/model.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o json"])
         m, c = row["metrics"], row["conditions"]
         self.assertEqual((m["promptTokensPerSecond"], m["promptTokenCount"], m["decodeTokensPerSecond"],
                           m["generatedTokenCount"], m["coldRun"]), (495.5, 1024, 151.25, 256, False))
@@ -478,9 +506,9 @@ class LongContextTests(unittest.TestCase):
         rc, row, cmds, _ = self.run_mocked_bench(consoles, backend="gpu")
         self.assertEqual(rc, 0)
         side = f"{cell.ENGINES_DIR}/b1"
-        self.assertEqual(cmds, [f"{side}/bin/llama-bench -m /fixture/model.gguf -t 6 -p 1024 -n 0 -o json -ngl 99 "
+        self.assertEqual(cmds, [f"{side}/bin/llama-bench -m /fixture/model.gguf -t 6 -p 1024 -n 0 -r 1 -o json -ngl 99 "
                                 "--device GPUOpenCL",
-                                f"{side}/bin/llama-bench -m /fixture/model.gguf -t 6 -p 0 -n 256 -d 1024 -o json -ngl 99 "
+                                f"{side}/bin/llama-bench -m /fixture/model.gguf -t 6 -p 0 -n 256 -d 1024 -r 2 -o json -ngl 99 "
                                 "--device GPUOpenCL"])
         c, env = row["conditions"], cell.launch_env(side, "gpu", "llama.cpp")
         self.assertEqual(row["runtime"], "llama.cpp-gpu")

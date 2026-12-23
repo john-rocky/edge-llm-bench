@@ -52,6 +52,17 @@ RE_AGGREGATED_BENCHMARK_INFO = re.compile(r"(?m)^" + GLOG_PREFIX + r"Aggregated 
 # CheckExpectedOutput: "I0000 … litert_lm_lib.cc:179] Captured model output: <reply>")
 RE_CAPTURED_OUTPUT = re.compile(r"(?m)^[IWEF]\d{4} [^\n]*\] Captured model output: ")
 
+# v0.21.0: one clock from the start of the engine's opening to the end of the first decode step
+# (io_types.cc:456-463, printed to 0.01 s), and what places it in the run: the engine's opening,
+# the prompt's turn, and two log lines with a time of their own
+RE_INIT_TO_FIRST = re.compile(r"Init to first token: ([\d.]+) s")
+RE_INIT_TOTAL = re.compile(r"Init Total: ([\d.]+) ms")
+RE_PREFILL_TIME = re.compile(r"Prefill Turn 1: Processed \d+ tokens in (\S+) duration")
+RE_DURATION_PART = re.compile(r"([\d.]+)(ms|us|ns|h|m|s)")
+RE_GLOG_TIME = re.compile(r"[IWEF]\d{4} \d\d:\d\d:(\d{6,}\.\d+)")
+LINE_OPENING = "] Creating engine"
+LINE_RUNNING = "] Running single-turn conversation"
+
 # llama-cli perf lines. b8999's -st mode prints the bracket summary
 # "[ Prompt: 217.7 t/s | Generation: 20.6 t/s ]" (no token counts — those stay
 # absent); the llama_perf_context_print form is kept as a fallback for other
@@ -76,9 +87,68 @@ def cut_aggregated(text):
     return text[:agg.start()] if agg else text
 
 
+def _absl_ms(text):
+    """An absl::Duration as the engine prints it ("764.48ms", "1.92s", "1m2.5s") -> milliseconds."""
+    unit = {"h": 3.6e6, "m": 6e4, "s": 1e3, "ms": 1.0, "us": 1e-3, "ns": 1e-6}
+    return sum(float(n) * unit[u] for n, u in RE_DURATION_PART.findall(text))
+
+
+def _logged_at(text, at):
+    """The time in seconds of the glog line that holds position `at`; None without such a line."""
+    if at < 0:
+        return None
+    times = RE_GLOG_TIME.findall(text, text.rfind("\n", 0, at) + 1, at)
+    return float(times[-1]) if times else None
+
+
+def litert_first_steps(text):
+    """How long the first output token took after the prompt, per BenchmarkInfo of a LiteRT-LM console: a list of
+    {} | {"firstStepMS"}, in the order of parse_litert_iterations.
+
+    "Time to first token" is no measurement: the engine adds one MEAN decode step to the prompt's time
+    (runtime/engine/io_types.cc:370-380 at v0.21.0; the same in v0.19.0 and v0.20.2). In a new process on a phone's GPU
+    the first step holds the sampler's one-time set-up and takes many times the mean one; in a later iteration of the
+    same process it does not.
+
+    Measured, from v0.21.0 on: "Init to first token" counts from the engine's opening to the end of the
+    first decode step, on one clock. Less the time from the opening to the start of the conversation (the two log lines'
+    own times) and the prompt's turn. The value also holds what the engine does between the two (splitting the text into
+    tokens, copying a recurrent state). Printed to 0.01 s, so one run is right to 5 ms. Without the two lines' times:
+    less "Init Total" and the prompt's turn, on the first iteration only, which then also holds the opening of the
+    conversation. An older console has no such clock and gives {}.
+
+    So the value is right for the time from the start of the conversation to the first token. Added to the prompt's own
+    clock it is an upper bound: a part of it lies outside the decode's clock too, before the prompt or after it, and the log
+    does not say which. That part (first token less the decode's start, which is the time of the "BenchmarkInfo:" line less
+    the decode turn) is 1 to 30 ms in the middle of each phone, processor and task (578 logs of 2026-12, v0.21.0). The
+    exceptions are on the GPU, in the text tasks: Qwen3.5-0.8B, 0.8 of 0.9 to 1.0 s on the Pixel 11 Pro and 0.1 of 0.1 to
+    0.4 s on the Galaxy S26; MiniCPM-OCR-1.0, MiniCPM-V-4.7-1B and Xiaomi-OCR-0, 0.13 of 0.25 s in the second pass on the
+    Pixel 11 Pro."""
+    text = cut_aggregated(text)
+    marks = list(RE_BENCHMARK_INFO.finditer(text))
+    opened = _logged_at(text, text.find(LINE_OPENING))
+    out, start = [], 0
+    for i, mark in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        block = text[mark.end():end]
+        running = _logged_at(text, text.rfind(LINE_RUNNING, start, mark.start()))
+        prompt, clock, total = RE_PREFILL_TIME.search(block), RE_INIT_TO_FIRST.search(block), RE_INIT_TOTAL.search(block)
+        step = 0
+        if prompt and clock and None not in (opened, running):
+            step = (opened + float(clock.group(1)) - running) * 1e3 - _absl_ms(prompt.group(1))
+        elif prompt and clock and total and i == 0:
+            step = float(clock.group(1)) * 1e3 - float(total.group(1)) - _absl_ms(prompt.group(1))
+        out.append({"firstStepMS": round(step, 3)} if step > 0 else {})
+        start = mark.end()
+    return out
+
+
 def parse_litert(text):
     """LiteRT-LM console -> metrics dict (BenchmarkResult field names), from the
     per-call BenchmarkInfo only (never the Aggregated block).
+
+    firstTokenLatencyMS is the engine's printed "Time to first token", which it computes (the prompt's
+    time plus one mean decode step); the measured first step is litert_first_steps'.
 
     The prompt is Prefill Turn 1. A build that prints more prefill turns in one BenchmarkInfo
     (LiteRT-LM main@b7c40ea81 on the 1K task: "Prefill Turn 1: Processed 1355 tokens … 1919.14
@@ -87,6 +157,7 @@ def parse_litert(text):
     count and speed; before 2026-10-20 the parser summed the counts and kept the last speed, which
     on those builds was the short turn's. A one-turn console reads the same either way."""
     text = cut_aggregated(text)
+    first_steps = litert_first_steps(text)
     blocks = RE_BENCHMARK_INFO.split(text)
     if len(blocks) > 1:
         text = blocks[-1]
@@ -116,7 +187,7 @@ def parse_litert(text):
         val, unit = float(peak.group(1)), peak.group(2)
         mb = val * 1024 if unit == "GB" else val / (1024 * 1024) if unit == "bytes" else val
         m["memoryPeakEngineReportedMB"] = mb
-    return m
+    return {**m, **(first_steps[-1] if first_steps else {})}
 
 
 RE_PREFILL_TURN_ANY = re.compile(r"Prefill Turn (\d+): Processed (\d+) tokens")
@@ -157,13 +228,28 @@ def parse_litert_iterations(text):
     Never feed the whole multi-iteration log to parse_litert: it sums counts.
     A missing marker is missing evidence, not a fabricated generation.
     """
-    return [parse_litert(block) for block in
-            RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:]]
+    return [{**parse_litert(block), **first} for block, first in
+            zip(RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:], litert_first_steps(text))]
 
 
-def context_prompt_results(text, context_tokens, budget):
-    """Check an advanced_main prompt launch: one iteration on the bundle default,
-    two with an explicit context allocation.
+def pass_flags(n, metrics, context_tokens, budget):
+    """What is missing or out of bounds in pass n of a prompt launch."""
+    flags = []
+    required = ("promptTokenCount", "generatedTokenCount",
+                "promptTokensPerSecond", "decodeTokensPerSecond")
+    if any(k not in metrics or not math.isfinite(metrics[k]) or metrics[k] <= 0 for k in required):
+        flags.append(f"iteration-{n}-incomplete-metrics")
+    if metrics.get("generatedTokenCount", 0) > budget:
+        flags.append(f"iteration-{n}-output-budget-exceeded")
+    if context_tokens is not None and (
+            metrics.get("promptTokenCount", 0) + metrics.get("generatedTokenCount", 0) > context_tokens):
+        flags.append(f"iteration-{n}-context-budget-exceeded")
+    return flags
+
+
+def context_prompt_results(text, context_tokens, budget, passes=None):
+    """Check an advanced_main prompt launch: `passes` iterations; without it one on
+    the bundle default, two with an explicit context allocation.
 
     Raw output (including decoded text and the settings dump) remains stored
     verbatim by run_cell. Flags are retained on every record of the launch.
@@ -172,7 +258,7 @@ def context_prompt_results(text, context_tokens, budget):
     witnesses = [int(v) for v in re.findall(r"\bmax_tokens:\s*(\d+)", text)]
     invalid = len(re.findall(r"Invalid decode", text, re.IGNORECASE))
     flags = []
-    expected = 2 if context_tokens is not None else 1
+    expected = passes or (2 if context_tokens is not None else 1)
     if len(iterations) != expected:
         flags.append(f"benchmark-iteration-count-{len(iterations)}-expected-{expected}")
     if context_tokens is not None:
@@ -183,15 +269,7 @@ def context_prompt_results(text, context_tokens, budget):
     if invalid:
         flags.append("invalid-decode")
     for i, m in enumerate(iterations, 1):
-        required = ("promptTokenCount", "generatedTokenCount",
-                    "promptTokensPerSecond", "decodeTokensPerSecond")
-        if any(k not in m or not math.isfinite(m[k]) or m[k] <= 0 for k in required):
-            flags.append(f"iteration-{i}-incomplete-metrics")
-        if m.get("generatedTokenCount", 0) > budget:
-            flags.append(f"iteration-{i}-output-budget-exceeded")
-        if context_tokens is not None and (
-                m.get("promptTokenCount", 0) + m.get("generatedTokenCount", 0) > context_tokens):
-            flags.append(f"iteration-{i}-context-budget-exceeded")
+        flags += pass_flags(i, m, context_tokens, budget)
     return iterations, {"allocationWitnessTokens": witnesses,
                         "invalidDecodeCount": invalid, "protocolFlags": flags}
 
@@ -264,6 +342,165 @@ def parse_llama_cli(text):
     return m
 
 
+
+
+# ---------------------------------------------------------------- llama-server, several passes in one process
+# same-state-rule (methodology/fairness-rules.md): the first full pass of a text task never counts. llama-cli cannot make a
+# second one (its next turn reads the text from the prompt cache), so the text tasks send the same request twice to one
+# llama-server with its prompt cache off. llama-cli starts the same server code in its own process and sends it this request.
+
+# llama.cpp's sampler. The two flags the text tasks have always had: temperature 0. What no flag names comes from the GGUF file
+# or is llama.cpp's own (LFM3 1.7B's file names a repeat penalty of 1.1; without --top-k 1 a list of 40 or more is sorted first).
+LLAMA_SAMPLER_FLAGS = "--temp 0 --top-p 1"
+# The single most likely token and no other work for it, in place of them (run_cell.SAMPLER_TOP_1, off): the request repeats
+# what the flags say (llama_server_request).
+LLAMA_GREEDY_FLAGS = "--temp 0 --top-k 1 --repeat-penalty 1.0"
+# llama-server's flags beside the arm's own (threads, context, device, the sampler): one slot, as llama-cli runs it; no
+# prompt cache, so a second pass computes every token again; no context shift; and none of the copies of the state llama.cpp
+# saves inside the prompt for later turns of Gemma 4, Qwen3.5 and LFM models (--ctx-checkpoints), which no turn here reads.
+LLAMA_SERVER_FLAGS = "-np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift"
+
+
+def llama_server_request(prompt, thinking=None, stream=True, top_1=False):
+    """The body of POST /v1/chat/completions for one text task: what llama-cli -st -f <file> sends (b13368
+    tools/cli/cli-context.cpp generate_completion), plus "cache_prompt": false, so that no pass reuses another's tokens.
+    `prompt` = the prompt file's text; llama-cli drops one newline at its end when it reads the file and one more before it
+    sends the turn. thinking = True / False hands the chat template enable_thinking (llama-cli's --chat-template-kwargs does
+    the same to every request); None leaves the template's default. The sampler and the token budget are the server's flags, as
+    they are llama-cli's: neither tool names them in the request, and both take what no flag names from the model file. top_1 puts
+    LLAMA_GREEDY_FLAGS' three values into the request besides. stream=False asks for one JSON answer instead of the events
+    llama-cli reads."""
+    for _ in range(2):
+        prompt = prompt[:-1] if prompt.endswith("\n") else prompt
+    body = {"messages": [{"role": "user", "content": prompt}], "stream": stream, "timings_per_token": stream,
+            "cache_prompt": False, **({"temperature": 0, "top_k": 1, "repeat_penalty": 1.0} if top_1 else {})}
+    if thinking is not None:
+        body["chat_template_kwargs"] = {"enable_thinking": thinking}
+    return body
+
+
+def llama_server_http(body):
+    """The whole HTTP request of a body, as bytes, for a client that only copies a file into a socket (a phone has no curl).
+    The server closes the connection after its answer, which is how that client knows the answer is complete."""
+    data = json.dumps(body, ensure_ascii=False).encode()
+    return (b"POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+            b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(data)) + data
+
+
+def parse_llama_server(answer):
+    """One answer of llama-server, events (stream) or one JSON object, with or without its HTTP headers -> (metrics, reply,
+    flags).
+
+    The clocks are the engine's own `timings`, the ones llama-cli's "[ Prompt: … | Generation: … ]" line prints: prompt
+    tok/s = prompt_n / prompt_ms, from the start of the prompt to the first token (the first token is sampled from the
+    prompt's last batch), so firstTokenLatencyMS = prompt_ms; decode tok/s = (predicted_n - 1) / predicted_ms. In a stream
+    the last event holds the final counts. The reply is the reasoning and the answer, both, as the text check reads them.
+    flags: server-answer-missing (no timings), server-error, prompt-cache-used (cache_n: tokens this pass did not compute),
+    prompt-truncated, server-answer-incomplete (a stream without its last event)."""
+    metrics, flags, reasoning, content, timings, finish = {}, [], [], [], None, None
+    # only \n ends a line of the stream: a reply may hold characters str.splitlines takes for line ends
+    events = [line[len("data: "):] for line in answer.split("\n") if line.startswith("data: ")]
+    done = not events or events[-1].strip() == "[DONE]"
+    objects = [e for e in events if e.strip() != "[DONE]"]
+    if not events:
+        start = answer.find("{")
+        objects = [answer[start:answer.rfind("}") + 1]] if start >= 0 else []
+    for text in objects:
+        try:
+            item = json.loads(text)
+        except ValueError:
+            done = False
+            continue
+        if "error" in item:
+            flags.append("server-error")
+        timings = item.get("timings") or timings
+        if item.get("truncated"):
+            flags.append("prompt-truncated")
+        for choice in item.get("choices") or []:
+            part = choice.get("delta") or choice.get("message") or {}
+            reasoning.append(part.get("reasoning_content") or "")
+            content.append(part.get("content") or "")
+            finish = choice.get("finish_reason") or finish
+    if timings:
+        metrics = {"promptTokenCount": timings["prompt_n"], "generatedTokenCount": timings["predicted_n"],
+                   "promptTokensPerSecond": timings["prompt_per_second"],
+                   "decodeTokensPerSecond": timings["predicted_per_second"],
+                   "firstTokenLatencyMS": timings["prompt_ms"]}
+        if finish:
+            metrics["stopReason"] = finish
+        if timings.get("cache_n"):
+            flags.append("prompt-cache-used")
+    elif "server-error" not in flags:
+        flags.append("server-answer-missing")
+    if timings and not (done and finish):
+        flags.append("server-answer-incomplete")
+    thought, said = "".join(reasoning), "".join(content)
+    return metrics, "\n".join(part for part in (thought, said) if part).strip(), flags
+
+
+RE_TWO_PASS = re.compile(r"^===TWO_PASS (launch|ready|pass|answer|server log|stopped) ?(.*?)(?:===)?$")
+
+
+def parse_llama_two_pass(console):
+    """The console of android/bench/llama_two_pass.sh -> (passes, launch).
+
+    passes = one {"metrics", "reply", "flags", "startedAt", "endedAt"} per pass the script began, in order. launch =
+    {"startedAt", "readyAt", "firstWordAt": when the first visible text of pass 1 reached the client, "stopped": the server's
+    exit code or None, "why": "ok" or what went wrong, "log": the server's log}; the times are epoch seconds of the phone. A pass without a complete answer keeps its place with its flags: a missing pass is missing evidence, never filled from the other one."""
+    launch = {"startedAt": None, "readyAt": None, "firstWordAt": None, "stopped": None, "why": "the launch was cut", "log": ""}
+    passes, texts, log, into = [], {}, [], None
+    for line in console.split("\n"):
+        line = line.rstrip("\r")
+        mark = RE_TWO_PASS.match(line)
+        if not mark:
+            if into is not None:
+                into.append(line)
+            continue
+        kind, rest = mark.groups()
+        words = rest.split()
+        into = None
+        if kind == "launch":
+            launch["startedAt"] = float(words[0])
+        elif kind == "ready":
+            launch["readyAt"] = float(words[0])
+        elif kind == "pass" and words[1] == "start":
+            passes.append({"metrics": {}, "reply": "", "flags": [], "startedAt": float(words[2]), "endedAt": None})
+        elif kind == "pass" and words[1] == "word":
+            launch["firstWordAt"] = float(words[2])
+        elif kind == "pass" and words[1] == "end":
+            passes[int(words[0]) - 1]["endedAt"] = float(words[2])
+        elif kind == "answer":
+            into = texts.setdefault(int(words[0]), [])
+        elif kind == "server log":
+            into = log
+        elif kind == "stopped":
+            launch["stopped"] = int(words[0]) if words[0].lstrip("-").isdigit() else None
+            launch["why"] = " ".join(words[1:])
+    for n, one in enumerate(passes, 1):
+        one["metrics"], one["reply"], one["flags"] = parse_llama_server("\n".join(texts.get(n, [])))
+    launch["log"] = "\n".join(log)
+    return passes, launch
+
+
+def llama_two_pass_results(console, context_tokens, budget, expected=2):
+    """A llama_two_pass.sh launch in the form context_prompt_results gives LiteRT-LM's two iterations -> (iterations, checks,
+    passes, launch); passes and launch as parse_llama_two_pass. expected: the passes the launch was asked for. Flags: benchmark-iteration-count-…, iteration-<n>-<what
+    parse_llama_server or pass_flags says>, prompt-tokens-differ-between-passes, two-pass-launch-failed."""
+    passes, launch = parse_llama_two_pass(console)
+    invalid = len(re.findall(r"Invalid decode", console, re.IGNORECASE))
+    flags = [] if launch["why"] == "ok" else ["two-pass-launch-failed"]
+    if len(passes) != expected:
+        flags.append(f"benchmark-iteration-count-{len(passes)}-expected-{expected}")
+    for n, one in enumerate(passes, 1):
+        flags += [f"iteration-{n}-{flag}" for flag in one["flags"]]
+        flags += pass_flags(n, one["metrics"], context_tokens, budget)
+    if len({one["metrics"].get("promptTokenCount") for one in passes}) > 1:
+        flags.append("prompt-tokens-differ-between-passes")
+    if invalid:
+        flags.append("invalid-decode")
+    return [one["metrics"] for one in passes], {"invalidDecodeCount": invalid, "protocolFlags": flags}, passes, launch
+
+
 RE_ORTGENAI = re.compile(r"^ORTGENAI (.*)$", re.M)
 RE_ORTGENAI_LIBS = re.compile(r"^ORTGENAI_LIBS (.*)$", re.M)
 RE_ORTGENAI_OUTPUT = re.compile(r"\[OUTPUT BEGIN\](.*?)\[OUTPUT END\]", re.S)
@@ -326,13 +563,17 @@ RE_MB_BLOCK = re.compile(
     r"\s*stddev \(us\):\s*(\S+)\s*\n\s*n:\s*(\d+) \* (\d+) token\(s\)", re.M)
 RE_MB_LATENCY = re.compile(r"^(Model|Tokenizer|Generator) Creation Latency: ([0-9.eE+-]+) ms", re.M)
 RE_MB_PEAK = re.compile(r"^Peak working set size: (\d+) bytes", re.M)
+RE_MB_WARMUP = re.compile(r"^First Warmup AppendTokenSequences Latency: ([0-9.eE+-]+) ms", re.M)  # "N/A" with -w 0
 MB_BLOCKS = {"Prompt processing (time to first token)": "prefill", "Token generation": "decode",
              "Token sampling": "sampling"}
 
 
-def parse_ortgenai_model_benchmark(text, want_prefill, want_decode):
+def parse_ortgenai_model_benchmark(text, want_prefill, want_decode, warmups=0):
     """ONNX Runtime GenAI's upstream model_benchmark (benchmark/c v0.17.0 main.cpp, unchanged)
-    run as one measured iteration (-r 1 -w 0) -> (metrics, report, flags).
+    run as one measured iteration (-r 1) after `warmups` unmeasured ones of the same P and D
+    (-w; same-state-rule) -> (metrics, report, flags). Its statistics cover the measured iteration
+    alone; the prompt latency of the first warm-up (report first_warmup_prefill_ms) is what shows
+    that one ran.
 
     The tool's own lines are the counts: `prompt tokens: P` (the ids it appended), the
     `Prompt processing` block `n: 1 * P token(s)` (one AppendTokenSequences call of P ids =
@@ -345,6 +586,7 @@ def parse_ortgenai_model_benchmark(text, want_prefill, want_decode):
     GenerateNextToken, decode tok/s = the tool's `Token generation` tokens/s ((D - 1) / their
     summed wall clock), load = Model Creation Latency. flags name every count that is not
     the cell's (prompt-token-count-mismatch, decode-token-count-mismatch, prefill-calls-not-one,
+    warmup-mismatch: a warm-up in the log and none asked for, or the reverse,
     model-benchmark-output-missing)."""
     report, flags = {}, []
     head = RE_MB_HEAD.search(text)
@@ -358,6 +600,9 @@ def parse_ortgenai_model_benchmark(text, want_prefill, want_decode):
     peak = RE_MB_PEAK.search(text)
     if peak:
         report["peak_working_set_bytes"] = int(peak.group(1))
+    warmed = RE_MB_WARMUP.search(text)
+    if warmed:
+        report["first_warmup_prefill_ms"] = _number(warmed.group(1))
     if not head or set(blocks) != set(MB_BLOCKS.values()):
         return {}, report, ["model-benchmark-output-missing"]
     batch, prompt_tokens, to_generate = (int(g) for g in head.groups())
@@ -372,6 +617,8 @@ def parse_ortgenai_model_benchmark(text, want_prefill, want_decode):
                   generated_tokens=generated)
     if prefill_calls != 1:
         flags.append("prefill-calls-not-one")
+    if bool(warmed) != bool(warmups):
+        flags.append("warmup-mismatch")
     if prompt_tokens != want_prefill or appended != want_prefill:
         flags.append("prompt-token-count-mismatch")
     if to_generate != want_decode or generated != want_decode:
@@ -396,9 +643,22 @@ def parse_ortgenai_model_benchmark(text, want_prefill, want_decode):
 LLAMA_BENCH_CONTEXT_BASIS = "llama-bench n_prompt + n_gen + n_depth (largest test)"
 
 
+# same-pass-rule (methodology/fairness-rules.md): the repetition of a llama-bench test whose rate counts,
+# by phase: the first with one whole pass before it. llama-bench warms up with the whole prompt, so the prompt's is
+# repetition 1; for the generation it warms up with one token, so repetition 1 is the pass before and 2 counts.
+# The runners stop llama-bench there (run_cell.llama_bench_counts: -r), and the reader of the stored records takes
+# the same one from the log of a record of five (llama_bench_counted). None = the mean of the repetitions,
+# llama-bench's default five: the form before 2026-12-23.
+LLAMA_BENCH_COUNTED_PASS = {"prefill": 1, "decode": 2}
+# conditions.sampler of every llama-bench record (run_cell.engine_command): what tells one from the Mac and iPhone
+# runner's own llama.cpp benchmark of the same task
+LLAMA_BENCH_SAMPLER = "n/a (llama-bench)"
+
+
 def parse_llama_bench_json(text):
     """llama-bench -o json -> list of per-test dicts {kind, avg_ts, n_prompt, n_gen, n_depth,
-    stddev_ts} plus the fields that say where the tests ran (BENCH_DEVICE_FIELDS). n_depth =
+    stddev_ts, samples_ts} plus the fields that say where the tests ran (BENCH_DEVICE_FIELDS).
+    samples_ts = the rate of each repetition, in order (avg_ts is their mean). n_depth =
     the context llama-bench filled before the test's timer (-d; 0 without it, None from a
     build whose JSON has no such field).
 
@@ -420,8 +680,77 @@ def parse_llama_bench_json(text):
         out.append({"kind": kind, "avg_ts": t.get("avg_ts"),
                     "n_prompt": t.get("n_prompt"), "n_gen": t.get("n_gen"),
                     "n_depth": t.get("n_depth"), "stddev_ts": t.get("stddev_ts"),
+                    "samples_ts": t.get("samples_ts"),
                     **{k: t.get(k) for k in BENCH_DEVICE_FIELDS}})
     return out
+
+
+def llama_bench_rate(test):
+    """One llama-bench test -> (the rate that counts, which repetition it is in words): the repetition
+    LLAMA_BENCH_COUNTED_PASS names for its phase, "2 of 5". Where that repetition is not there: "first of 1"
+    for a test of one repetition, else "mean of 5" (bench_common.other_pass reads these words). A test of one
+    repetition reads avg_ts, the same rate with more digits."""
+    samples = test.get("samples_ts") or []
+    k = LLAMA_BENCH_COUNTED_PASS["prefill" if test.get("n_gen") == 0 else "decode"]
+    if k and k <= len(samples):
+        return (samples[k - 1] if len(samples) > 1 else test.get("avg_ts")), f"{k} of {len(samples)}"
+    if k and len(samples) == 1:
+        return test.get("avg_ts"), "first of 1"
+    return test.get("avg_ts"), f"mean of {len(samples) or 'unknown'}"
+
+
+def is_llama_bench_record(record):
+    """Whether a stored record holds a llama-bench run (Android and Windows, native-benchmark-<P>x<D>)."""
+    return (str(record.get("runtime") or "").startswith("llama.cpp")
+            and str(record.get("task") or "").startswith("native-benchmark-")
+            and (record.get("conditions") or {}).get("sampler") == LLAMA_BENCH_SAMPLER)
+
+
+def llama_bench_counted(record, log):
+    """The rates a stored llama-bench record counts (same-pass-rule), read without touching the record ->
+    {"prefill", "decode", "prefillMean", "decodeMean", "pass"}; None for any other record.
+
+    The record's metrics hold the mean of five repetitions in every record before 2026-12-23, and the counted
+    repetition since, with each launch's samples_ts in conditions.launches[].llamaBenchTests. The repetitions come
+    from there, else from log = the text of provenance.rawLog (None: it cannot be read), whose JSON is one array per
+    launch (two launches under their ===LAUNCH lines, or October's one launch with both tests in one array). The
+    test has to be the record's: its counts, and its mean or any one of its repetitions equal to the record's rate,
+    whatever LLAMA_BENCH_COUNTED_PASS said when the record was made. Without such a test the record's own rate stays,
+    and "pass" says why: "prefill 1 of 5; decode mean, no log". A decode test that shared its launch with the prompt
+    test came after all of that test's repetitions, and "pass" says that too: "decode 2 of 5 after 5 prompt passes"."""
+    if not is_llama_bench_record(record):
+        return None
+    metrics = record.get("metrics") or {}
+    tests = [t for launch in (record.get("conditions") or {}).get("launches") or []
+             for t in launch.get("llamaBenchTests") or []]
+    why = "no such test in the record"
+    if not tests or not all(t.get("samples_ts") for t in tests):
+        tests, why = [], "no log" if log is None else "no such test in the log"
+        for chunk in re.split(r"(?m)^===LAUNCH \d+/\d+ \w+===$", log or ""):
+            try:
+                launch = parse_llama_bench_json(chunk)
+            except (ValueError, AttributeError, TypeError):
+                continue  # a launch that failed, or its log cut short: no test of its own
+            prompts = sum(len(t.get("samples_ts") or []) for t in launch if t.get("n_gen") == 0)
+            tests += [{**t, "after": f" after {prompts} prompt passes" if prompts and t.get("n_gen") else ""}
+                      for t in launch]
+    out, words = {}, []
+    for phase, rate_key, count_key in (("prefill", "promptTokensPerSecond", "promptTokenCount"),
+                                       ("decode", "decodeTokensPerSecond", "generatedTokenCount")):
+        own, count = metrics.get(rate_key), metrics.get(count_key)
+        out[phase] = out[phase + "Mean"] = own
+        if own is None:
+            continue  # a launch without a rate: none is made up from its log
+        want = (count, 0) if phase == "prefill" else (0, count)
+        read = [(t["avg_ts"], *llama_bench_rate(t), t.get("after", "")) for t in tests
+                if (t.get("n_prompt"), t.get("n_gen")) == want and t.get("avg_ts")
+                and any(math.isclose(float(own), v, rel_tol=1e-4) for v in (t["avg_ts"], *(t.get("samples_ts") or [])))]
+        if len(read) == 1:
+            out[phase + "Mean"], out[phase], which, after = read[0]
+            words.append(f"{phase} {which}{after}")
+        else:
+            words.append(f"{phase} mean, {why}")
+    return {**out, "pass": "; ".join(words)}
 
 
 def llama_bench_launch_test(tests, phase, want_prefill, want_decode):
@@ -836,6 +1165,49 @@ def litert_reply(text):
     return value.strip() if value.strip() else value
 
 
+def litert_replies(text):
+    """litert_reply of every pass of a launch, in order."""
+    out = text.split("===ENGINE_OUTPUT===", 1)[-1]
+    starts = [m.start() for m in re.finditer(r"(?m)^.* Running single-turn conversation\s*$", out)]
+    return [litert_reply(out[a:b]) for a, b in zip(starts, starts[1:] + [len(out)])]
+
+
+# the log time of a line, epoch seconds: "I0000 00:00:1797973908.893924   31686 litert_lm_lib.cc:1612] …"
+RE_LITERT_PASS_START = re.compile(r"(?m)^[IWEF]\d{4} \d\d:\d\d:(\d+\.\d+) .*\] Running single-turn conversation\s*$")
+RE_LITERT_PASS_END = re.compile(r"(?m)^[IWEF]\d{4} \d\d:\d\d:(\d+\.\d+) .*\] BenchmarkInfo:\s*$")
+RE_LITERT_INIT = re.compile(r"(?m)^\s*- Init Total: ([\d.]+) ms")
+
+
+def litert_pass_times(text):
+    """[(start, end)] of a launch's passes, epoch seconds from the engine's own log lines; None for a time its log does not
+    carry (before v0.18.0 the end). A pass lies between its conversation's start and its BenchmarkInfo; the rest
+    --sleep_between_iterations asks for comes after that and before the next start."""
+    out = cut_aggregated(text)
+    starts = list(RE_LITERT_PASS_START.finditer(out))
+    times = []
+    for m, after in zip(starts, starts[1:] + [None]):
+        end = RE_LITERT_PASS_END.search(out, m.end(), after.start() if after else len(out))
+        times.append((float(m[1]), float(end[1]) if end else None))
+    return times
+
+
+RE_LITERT_ENGINE_START = re.compile(r"(?m)^[IWEF]\d{4} \d\d:\d\d:(\d+\.\d+) .*\] Creating engine\s*$")
+RE_LITERT_FIRST_TOKEN = re.compile(r"(?m)^\s*Init to first token: ([\d.]+) s")
+
+
+def litert_first_token_at(text):
+    """When a launch's first pass had its first token, epoch seconds: the time the engine began to load, and its own clock from
+    there to that token ("Init to first token", from v0.21.0 on, in steps of 10 ms). None for a log without either."""
+    start, first = RE_LITERT_ENGINE_START.search(text), RE_LITERT_FIRST_TOKEN.search(text)
+    return float(start[1]) + float(first[1]) if start and first else None
+
+
+def litert_load_seconds(text):
+    """Seconds LiteRT-LM took to load the model and build the engine (its "Init Total"), or None."""
+    m = RE_LITERT_INIT.search(text)
+    return float(m[1]) / 1000 if m else None
+
+
 # a llama.cpp log line as -lv 4 prints it: "<m>.<s>.<ms>.<us> <I|W|D|E> " and the message
 RE_LLAMA_LOG = re.compile(r"\d+\.\d+\.\d+\.\d+ [IWDE] .*$")
 
@@ -938,6 +1310,15 @@ EXECUTORCH_RECIPES = {
                   "group 128, HQQ scale-only (every Linear incl. lm_head); embedding int8 per-row "
                   "(embedding_byte); fp32 compute and KV cache; own export, ExecuTorch 1.5.1"),
         "yaml": {"qmode": "8da4w", "embedding_quantize": "8,0", "group_size": None,
+                 "dtype_override": "fp32"},
+    },
+    # the same yaml at the bits of the other runtimes' 4-bit files: group_size 32 and embedding_quantize 4,32
+    "et1.5.1-xnnpack-8da4w-g32-emb4": {
+        "runner": "llama_main", "executorch": "1.5.1",
+        "label": ("8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, "
+                  "group 32, HQQ scale-only (every Linear incl. lm_head); embedding int4, group 32; "
+                  "fp32 compute and KV cache; own export, ExecuTorch 1.5.1"),
+        "yaml": {"qmode": "8da4w", "embedding_quantize": "4,32", "group_size": "32",
                  "dtype_override": "fp32"},
     },
     # examples/models/gemma4/export_gemma4.py --quantize 8da4w+emb8 --no-audio --no-vision:
@@ -1289,6 +1670,30 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def executorch_listed(named, pte_file, task, alias):
+    """executorch_inputs of a public .pte this computer need not hold: named = its entry in a list's .files.json
+    (scripts/model_list.py writes it), which gives the sha256 of the file and of its tokenizer. The recipe is the
+    alias's; how the file was made stands beside it on the Hub (HOW_MADE.md). A row with a prompt needs one rendered
+    here, so only the native-benchmark rows can run this way."""
+    recipe, native = executorch_recipes().get(alias), re.fullmatch(r"native-benchmark-(\d+)x(\d+)", task)
+    if recipe is None:
+        raise ValueError(f"recipe alias {alias!r} has no label (parsers.EXECUTORCH_RECIPES, BENCH_EXTRA_RECIPES)")
+    if not native or recipe["runner"] != "llama_main" or executorch_runner_for(pte_file) != "llama_main":
+        raise ValueError(f"{pte_file}: a file named by the list runs native-benchmark rows of Qwen 3 exports only")
+    context = re.search(r"-ctx(\d+)\.pte$", pte_file)
+    if not context:
+        raise ValueError(f"{pte_file}: its name does not end in -ctx<N>.pte, the allocation of the export")
+    where = f"{named['repo']}@{named['revision']}"
+    return {"pte": pte_file, "pteSha256": named["sha256"], "recipePath": named["how"]["file"],
+            "recipeSha256": named["how"]["sha256"], "recipe": None, "alias": alias, "label": recipe["label"],
+            "runner": EXECUTORCH_NATIVE_RUNNER, "tokenizer": named["tokenizer"]["file"],
+            "tokenizerSha256": named["tokenizer"]["sha256"], "prompt": None, "promptSha256": None, "promptText": None,
+            "promptManifest": None, "contextTokens": int(context[1]), "contextSource": "the file's name",
+            "native": (int(native[1]), int(native[2])), "hfRepo": named["made_from"]["repo"],
+            "hfRevision": named["made_from"]["revision"], "exporter": f"extension/llm/export/export_llm ({named['how']['file']})",
+            "published": f"{where}/{named['file']}"}
+
+
 def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
     """The host-side inputs of one executorch cell, checked: the .pte (cells file=, under
     model_dir unless absolute), its <stem>.recipe.json (the .pte's sha256 and the recipe=
@@ -1412,12 +1817,16 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None):
         host = (inputs.get("promptManifest") or {}).get("hostPromptTokens")
         if host is not None and m.get("promptTokenCount") is not None and host != m["promptTokenCount"]:
             flags.append("prompt-token-count-mismatch")
+        manifest = inputs.get("promptManifest") or {}
+        switch = re.search(r"enable_thinking=(?:True|False)", manifest.get("call") or "")
         chat = ("host chat template: HF apply_chat_template(add_generation_prompt=True), template "
-                f"defaults (transformers {(inputs.get('promptManifest') or {}).get('transformers')}, "
+                f"{switch[0] if switch else 'defaults'} (transformers {manifest.get('transformers')}, "
                 f"{inputs.get('hfRepo')}@{str(inputs.get('hfRevision'))[:12]}); llama_main "
                 "--prompt_file, num_bos 0")
         thinking = ("model default: the chat template rendered without enable_thinking (Qwen 3: "
                     "thinking on); reasoning tokens count against the same budget")
+        if switch:
+            thinking = f"the chat template rendered with {switch[0]}; reasoning tokens count against the same budget"
     else:
         context, context_source = inputs["contextTokens"], (
             inputs["contextSource"] + "; the .pte has no metadata method (no get_max_context_len): "
@@ -1471,7 +1880,9 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None):
     provenance = {"definitions": EXECUTORCH_DEFINITIONS[runner],
                   "recipe": os.path.basename(inputs["recipePath"]), "recipeSha256": inputs["recipeSha256"],
                   "recipeAlias": inputs["alias"], "exporter": inputs["exporter"],
-                  "modelProvenance": ("own export with the ExecuTorch tag's own exporter (recipe.json "
+                  "modelProvenance": (f"made for this bench with the ExecuTorch tag's own exporter: {inputs['published']}"
+                                      if inputs.get("published") else
+                                      "own export with the ExecuTorch tag's own exporter (recipe.json "
                                       "beside the .pte); not a published artifact"),
                   "promptFile": (None if not inputs["prompt"]
                                  else inputs["prompt"] if runner == "gemma4_e2e_runner"

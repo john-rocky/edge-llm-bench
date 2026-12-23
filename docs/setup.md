@@ -16,7 +16,7 @@ You need Apple silicon and macOS 27 or newer. The published program has LiteRT-L
 you need no Xcode, no Homebrew and no build:
 
 ```bash
-./bench setup mac
+./bench setup
 ```
 
 It downloads the program for the LiteRT-LM version this checkout pins, checks its size and SHA-256, unpacks it into

@@ -85,5 +85,7 @@
   37.9 °C through all 27 reads while "Current temperatures from HAL" moved
   between 28.9 and 37.9 °C: read the HAL's current values. Because the cap is
   the phone's, the NPU and GPU arms count a capped run (cpu-cap-rule,
-  `methodology/fairness-rules.md` §13); the CPU arms keep the 15 % line.
+  `methodology/fairness-rules.md` §13); the CPU arms keep the 15 % line on short inputs, and count a capped run of a
+  long-input task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the
+  engine release on that §13 names) at any fall.
 - Build/run: `android/README.md` (engine acquisition, driver, campaign runner).

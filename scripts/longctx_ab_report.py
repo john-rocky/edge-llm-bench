@@ -17,9 +17,11 @@ here pools across campaigns (one sitting per call).
 import argparse, csv, glob, json, os, statistics, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bench_common import current_label  # noqa: E402
 from build_summary import cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS  # noqa: E402
 import run_flags  # noqa: E402
+import stored_reply  # noqa: E402
 
 # A flag that ends the run (run_flags.py) voids its rate, and so does a review's. cpu-cap-rule
 # (methodology/fairness-rules.md §13): on an accelerator arm (CPU_CAP_EXEMPT_ARMS) a record with the CPU
@@ -49,12 +51,12 @@ def load(campaign, task, review=None):
             # Invalid engine evidence never becomes a reported rate. Keep the
             # row and its flags visible for the round admission.
             reviewed = set((review or {}).get(d.get("id"), []))
-            own = set(run_flags.flags_of(d))
+            own = set(stored_reply.run_flags_of(f, d))
             flags = sorted(own | reviewed)
             voided = reviewed or not all(map(run_flags.counts, own))
             rows.append({
                 "arm": d.get("runtime"), "model": d.get("model", {}).get("id"),
-                "quant": d.get("model", {}).get("quantization"),
+                "quant": current_label(d.get("model", {}).get("quantization")),
                 "task": d.get("task"), "ctx": m.get("contextTokensConfigured", c.get("contextTokens")),
                 "cold": bool(m.get("coldRun")), "decode": m.get("decodeTokensPerSecond"),
                 "prefill": m.get("promptTokensPerSecond"), "ttft_ms": m.get("firstTokenLatencyMS"),

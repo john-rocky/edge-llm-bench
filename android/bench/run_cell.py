@@ -69,11 +69,13 @@ Design decisions (methodology/android.md):
     on-device sampler reads each policy's scaling_max_freq with the RSS, and a
     run during which a policy of the engine's CPUs sat below its hardware
     maximum carries protocolFlags cpu-capped (conditions.cpuMaxFreqMHz). The
-    run stays a record and pools into no number (render_leaderboard.arm_row).
+    run stays a record; which numbers pool it is render_leaderboard.arm_row's
+    (cpu-cap-rule).
   - llama.cpp native-benchmark-<P>x<D> (llama-bench): one run = two launches, the
     prefill launch (-p P -n 0) and, --launch-cooldown s later, the decode launch at
     depth P (-p 0 -n D -d P: llama-bench fills a P-token context before its timer
-    and times D tokens on top of it). Each launch waits for the CPU cap and has its
+    and times D tokens on top of it), each stopped after the repetition that counts
+    (-r, parsers.LLAMA_BENCH_COUNTED_PASS: same-pass-rule). Each launch waits for the CPU cap and has its
     caps read, as any launch. One record per run: the prefill rate from the first
     launch's JSON, the decode rate from the second's, both launches' commands and
     reads in conditions.launches, both consoles in its log (LLAMA_BENCH_PHASES).
@@ -110,7 +112,7 @@ import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from device_probe import adb, battery, device_info, screen_conditions, thermal_status  # noqa: E402
+from device_probe import NO_ADB, adb, battery, device_info, screen_conditions, thermal_status  # noqa: E402
 import endurance_cell  # noqa: E402
 import parsers  # noqa: E402
 
@@ -191,8 +193,9 @@ SNAPDRAGON_CHAT_FLAGS = ""
 # A side build's layout under {ENGINES_DIR}/<tag>: (the tool's subdir, the libs' subdir).
 # llama.cpp's release asset keeps bin/ and lib/; the LiteRT-LM NPU build sits flat, its
 # Hexagon skel in dsp/ (the pin's so_files names it dsp/<file>), and so does a LiteRT-LM
-# cpu / gpu build (its two tools beside its seven libraries).
-SIDE_DIRS = {"llama.cpp": ("bin", "lib"), "litert-lm": ("", "")}
+# cpu / gpu build (its two tools beside its seven libraries). ONNX Runtime GenAI's is {DEV_DIR}/ortgenai, one for all
+# its rows: tools and libraries in one folder.
+SIDE_DIRS = {"llama.cpp": ("bin", "lib"), "litert-lm": ("", ""), "onnxruntime-genai": ("", "")}
 # LiteRT-LM on the NPU (cells backend=npu engine-build=<tag>; arm litert-lm-npu): the
 # build's advanced_main, which takes the NPU switches and prints BenchmarkInfo with
 # --benchmark. A prompt task keeps the hardware KV-cache update off: with it on, the
@@ -975,6 +978,9 @@ SideBuild = collections.namedtuple("SideBuild", "engine label path local")
 def side_build(tool):
     """The SideBuild a tool on the phone belongs to, from the tool's path there."""
     folder, rest = tool[len(DEV_DIR) + 1:].split("/", 1)
+    if folder == "ortgenai":    # one folder whatever its version: the pinned one belongs there
+        label = load_pins().get("android_pins", {}).get("onnxruntime-genai", "")
+        return SideBuild("onnxruntime-genai", label, f"{DEV_DIR}/{folder}", os.path.join(ANDROID_BIN_DIR, f"{folder}-{label}"))
     if folder != "engines":     # executorch-<tag>[-<backend>]/<runner> (executorch_binname)
         label = folder.removeprefix("executorch-")
         label = next((label[:-len(b) - 1] for b in EXECUTORCH_BACKENDS if label.endswith("-" + b)), label)
@@ -992,7 +998,7 @@ def side_build_pins(build, pins):
         backend = os.path.basename(build.path)[len(f"executorch-{build.label}"):].replace("-", "_")
         return {r: entry[f"{r}{backend}_sha256"] for r in EXECUTORCH_RSS_NOTE if f"{r}{backend}_sha256" in entry}
     tools, libs = SIDE_DIRS[build.engine]
-    return {**{os.path.join(tools, t): entry[field] for t, (engine, field) in KEY_BY_BIN.items()
+    return {**{os.path.join(tools, os.path.basename(t)): entry[field] for t, (engine, field) in KEY_BY_BIN.items()
                if engine == build.engine and field in entry and t != "litert_lm_endurance_main"},
             **{os.path.join(libs, name): sha for name, sha in (entry.get("so_files") or {}).items()}}
 
@@ -1031,7 +1037,7 @@ def side_build_witness(tool, serial):
     (observed_engine: the tool and the libraries, by sha256), in words; None when it is that build. The tool is on the
     phone."""
     build = side_build(tool)
-    in_engines = build.engine != "executorch"
+    in_engines = build.path.startswith(ENGINES_DIR + "/")
     try:
         tag, _ = observed_engine(os.path.basename(tool) if in_engines else tool[len(DEV_DIR) + 1:], load_pins(serial), serial,
                                  build.path if in_engines else None)
@@ -1328,8 +1334,8 @@ def capture_stem(runtime, backend, model_id, task, file_hint=None,
 # depth-run strings), so the decode it times runs on a P-token context: a decode after the row's
 # prefill. In one process (-p P -n D, engine_command's default) the decode test runs on an empty
 # context (n_depth 0). The default stays for the caller that runs one command
-# per run: run_campaign.planned_command for DDP (android/ddp/run_ddp.py skips these rows,
-# llama-bench-two-launch-not-wired-on-ddp). The Windows runner (scripts/run_windows_matrix.py) runs the two launches.
+# per run: run_campaign.planned_command, what a --dry-run prints. A DDP job (android/ddp/run_ddp.py) and the Windows
+# runner (scripts/run_windows_matrix.py) run the two launches.
 LLAMA_BENCH_PHASES = ("prefill", "decode")
 # seconds between a run's two launches when the caller names none (--launch-cooldown): the
 # campaign runner's COOLDOWN, its env and its default (run_campaign.py passes the row's own)
@@ -1343,14 +1349,18 @@ def llama_bench_two_launch(runtime, task):
 
 def llama_bench_counts(task, phase=None):
     """llama-bench's count flags for a native-benchmark-<P>x<D> task: phase None = both tests in
-    one process (-p P -n D), "prefill" = -p P -n 0, "decode" = -p 0 -n D -d P."""
+    one process (-p P -n D), "prefill" = -p P -n 0, "decode" = -p 0 -n D -d P; then -r, the
+    repetition that counts (parsers.LLAMA_BENCH_COUNTED_PASS), so that nothing runs after it."""
     p, d = task[len("native-benchmark-"):].split("x")
+    counted = parsers.LLAMA_BENCH_COUNTED_PASS
+    last = [counted[one] for one in (LLAMA_BENCH_PHASES if phase is None else (phase,)) if counted.get(one)]
+    reps = f" -r {max(last)}" if last else ""
     if phase is None:
-        return f"-p {p} -n {d}"
+        return f"-p {p} -n {d}{reps}"
     if phase == "prefill":
-        return f"-p {p} -n 0"
+        return f"-p {p} -n 0{reps}"
     if phase == "decode":
-        return f"-p 0 -n {d} -d {p}"
+        return f"-p 0 -n {d} -d {p}{reps}"
     raise ValueError(f"llama-bench launch {phase!r}: one of {LLAMA_BENCH_PHASES}")
 
 
@@ -1409,7 +1419,7 @@ def warm_launch(console, native):
         metrics = dict(iterations[-1])
     warmup = ({k: iterations[0][k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond",
                                              "promptTokenCount", "generatedTokenCount",
-                                             "firstTokenLatencyMS") if k in iterations[0]}
+                                             "firstTokenLatencyMS", "firstStepMS") if k in iterations[0]}
               if iterations else None)
     return metrics, flags, {
         "regime": "warm",
@@ -1430,26 +1440,30 @@ def llama_bench_rates(launches, native):
     sets each launch's "tests". Read by main() and by scripts/run_windows_matrix.py.
 
     The prefill rate comes from the prefill launch's own JSON, the decode rate from the decode
-    launch's; a launch whose JSON is not the one test it was started for (P prompt
-    tokens; D generated at depth P) gives no rate and flags the run
-    (parsers.llama_bench_launch_test)."""
+    launch's, each the repetition that counts (parsers.llama_bench_rate); a launch whose JSON is
+    not the one test it was started for (P prompt tokens; D generated at depth P) gives no rate
+    and flags the run (parsers.llama_bench_launch_test)."""
     metrics, run_flags = {}, []
     for launch in launches:
-        launch["tests"] = parsers.parse_llama_bench_json(launch["console"])
+        try:
+            launch["tests"] = parsers.parse_llama_bench_json(launch["console"])
+        except ValueError:      # it ended before its result: no rate, and the flags below say so
+            launch["tests"] = []
         test, flags = parsers.llama_bench_launch_test(launch["tests"], launch["phase"], *native)
         run_flags += flags
         if test and launch["phase"] == "prefill":
-            metrics["promptTokensPerSecond"] = test["avg_ts"]
+            metrics["promptTokensPerSecond"] = parsers.llama_bench_rate(test)[0]
             metrics["promptTokenCount"] = test["n_prompt"]
         elif test:
-            metrics["decodeTokensPerSecond"] = test["avg_ts"]
+            metrics["decodeTokensPerSecond"] = parsers.llama_bench_rate(test)[0]
             metrics["generatedTokenCount"] = test["n_gen"]
     return metrics, run_flags
 
 
 def llama_bench_tests(launch):
-    """conditions.launches[].llamaBenchTests of one launch llama_bench_rates has read."""
-    return [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts")}
+    """conditions.launches[].llamaBenchTests of one launch llama_bench_rates has read: samples_ts
+    (every repetition's rate) says which of them the record's rate is."""
+    return [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts", "samples_ts")}
             for t in launch["tests"]]
 
 
@@ -1552,7 +1566,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             tool_dir = f"{engine_dir}/bin"
             if task.startswith("native-benchmark-"):
                 return (f"{tool_dir}/llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} "
-                        "-o json"), "llama-bench", "n/a (llama-bench)", llama_bench_context(task, bench_phase)
+                        "-o json"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
             return (f"{tool_dir}/llama-cli -m {model_dev} -t 4 -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
@@ -1570,7 +1584,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 ub = f" -ub {SIDE_UBATCH}" if backend == "npu" else ""
                 return (f"{tool_dir}/llama-bench -m {model_dev} -t {SIDE_THREADS} "
                         f"{llama_bench_counts(task, bench_phase)} -o json -ngl 99{ub} --device {device}"), \
-                    "llama-bench", "n/a (llama-bench)", llama_bench_context(task, bench_phase)
+                    "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             flags =f" {SNAPDRAGON_CHAT_FLAGS}" if SNAPDRAGON_CHAT_FLAGS else ""
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
             return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {SIDE_THREADS} "
@@ -1578,7 +1592,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                     f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, "greedy", ctx
         if task.startswith("native-benchmark-"):
             return (f"./llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} -o json"), \
-                "llama-bench", "n/a (llama-bench)", llama_bench_context(task, bench_phase)
+                "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
         # -st (single-turn): b8999's llama-cli REJECTS --no-conversation ("not
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
@@ -1748,7 +1762,7 @@ def dry_run(args, arm, engine_dir):
     env = launch_env(engine_dir, args.backend, args.runtime)
 
     def shell(command):
-        return f"cd {DEV_DIR} && {env} {affinity}{command} >{DEV_DIR}/run_out.txt 2>&1 </dev/null"
+        return f"cd {start_dir(env)} && {env} {affinity}{command} >{DEV_DIR}/run_out.txt 2>&1 </dev/null"
 
     launches = []
     if llama_bench_two_launch(args.runtime, args.task):
@@ -1816,6 +1830,17 @@ def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
     return env + f" GGML_HEXAGON_OPPOLL=1 GGML_OPENCL_KERNEL_CACHE_DIR={engine_dir}/clcache"
 
 
+def start_dir(env):
+    """The folder an engine is started from: the flat build's, but a llama.cpp side build's own. llama.cpp takes its
+    compute parts (libggml-<backend>-*.so) from the tool's folder and from the current one, never from LD_LIBRARY_PATH:
+    started from {DEV_DIR}, a side build ran the flat build's CPU part under its own name (S26, 2026-12-23). A plain
+    release has them in lib/. The Snapdragon file has its backends linked in; it is started from bin/, which holds none."""
+    own = re.match(rf"LD_LIBRARY_PATH=({re.escape(ENGINES_DIR)}/[^/\s]+)/lib(?=\s|$)", env)
+    if not own:
+        return DEV_DIR
+    return own[1] + ("/bin" if own[1].endswith("-snapdragon") else "/lib")
+
+
 def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_prefix="",
                   timeout_prefix="", sockets=False):
     """The on-device shell of one launch: the engine in the background with its output in
@@ -1852,7 +1877,7 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
                  "if grep -qE \" $i( |\\$)\" /proc/$epid/net/unix 2>/dev/null; then k=unix; "
                  "elif cat /proc/$epid/net/tcp /proc/$epid/net/tcp6 /proc/$epid/net/udp /proc/$epid/net/udp6 "
                  "2>/dev/null | grep -qE \" $i( |\\$)\"; then k=inet; fi; echo \"SOCKET $i $k\";; esac;; esac; done; ")
-    return (f"cd {DEV_DIR} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
+    return (f"cd {start_dir(env)} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
             f">{output_file} 2>&1 </dev/null & pid=$!; " + cpu_head + cpu_tick +
             f"sleep 1; epid=$(pgrep -n -f {binname}); [ -z \"$epid\" ] && epid=$pid; "
             "sk=; while kill -0 $pid 2>/dev/null; do "
@@ -2536,8 +2561,10 @@ def main():
                 backend_flags = ["backend-not-registered"]
         elif litert_side or arm == "litert-lm-cpu":
             side_cond = parsers.litert_backend_conditions(console, args.backend, args.ynnpack, litert_side)
+            # the command of the pinned build too: it says that no thread count was given
+            side_cond["engineCommand"] = f"{env} {cmd}" if litert_side else cmd
             if litert_side:
-                side_cond.update(engineBuild=args.engine_build, engineCommand=f"{env} {cmd}")
+                side_cond["engineBuild"] = args.engine_build
             if "backendOffReason" in side_cond:
                 backend_flags = ["backend-not-registered"]
         elif et and args.engine_build:
@@ -2860,7 +2887,7 @@ def main():
                   f"{shown} — the record stays, no number pools it")
         if cpu_capped:
             line = f"cpu-capped {stem}_{stamp}_run{i}: " + "; ".join(cpu_capped)
-            print(line + " — the record stays, no number pools it (cpu-cap-rule)")
+            print(line + " — the record stays; cpu-cap-rule says which numbers pool it")
             with open(os.path.join(args.out, "THERMAL_GATE.txt"), "a") as fh:
                 fh.write(line + "\n")
         if clean:
@@ -2883,15 +2910,15 @@ ANDROID_QUANT_LABELS = {
     # (ModelCatalog liteRTLM) for the wi4b32 builds; the 1.7B INT8 file's label
     # is the repo manifest's recipe name (dynamic_wi8_afp32)
     "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
-    # 2026-10-19 local candidate, side-loaded by a file= path (not on the Hub): the 2026-08-05 revision of the
+    # 2026-10-19, side-loaded by a file= path (not on the Hub): the 2026-08-05 revision of the
     # file above (Hub 8414150f) with the current file's LlmMetadata (Hub a3c5d805) — the Mac catalog string of
     # litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018
-    "Qwen3-0.6B_dynamic_wi4b32_afp32.r0805meta018.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, local candidate)",
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.r0805meta018.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
     # 2026-10-20 local export, side-loaded by a file= path (not on the Hub): litert-torch 0a81bf6f
     # export_hf --apply_gpu_composites=True (its GPU flag set: fused qkv / gate_up, qkv_norm_rope,
     # sdpa, swiglu, bool mask, dynamic cache), dynamic_wi4b32_afp32, prefill 128 + 1024, the official
     # Qwen3 LlmMetadata (sha256 fbbf0657…5b79, 343,466,928 B; export E2, named for its recipe)
-    "Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export 2026-10-13, prefill 128 + 1024, local candidate)",
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export 2026-10-13, prefill 128 + 1024, not on the Hub)",
     # the Hub file of that export (litert-community/Qwen3-0.6B commit e6bb3e4a, 2026-10-27 22:56 UTC; 343,466,928 B,
     # lfs 691ad7b8…):
     # the same graph with Qwen/Qwen3-0.6B's tokenizer.json as its tokenizer section; its card: the GPU path needs a
@@ -2918,17 +2945,17 @@ ANDROID_QUANT_LABELS = {
     # qwen3, no declaration, so the runtime's fp16 default; b0 LiteRT-LM's own Qwen3.5 metadata, generic, no declaration). b6 / b7 = the
     # same forms of b2 / b1 from 65aafa4 (gated_delta_update with 6 inputs, for the v0.19.0 GPU parser). c1 / c0 = main 54b7962, cache
     # 32768, prefill 128 + 1024, the forms of b1 / b0. a1 = the Hub file with llm_model_type qwen3 in its metadata, its TFLite bytes unchanged.
-    "Qwen3.5-0.8B_int8_composites_b2.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, Hub file's metadata, fp32 declared, local candidate)",
-    "Qwen3.5-0.8B_int8_composites_b1.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, exporter's metadata, no activation declared, local candidate)",
-    "Qwen3.5-0.8B_int8_composites_b0.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, official metadata, no activation declared, local candidate)",
-    "Qwen3.5-0.8B_int8_composites_b6.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, local candidate)",
-    "Qwen3.5-0.8B_int8_composites_b7.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, exporter's metadata, no activation declared, local candidate)",
-    "Qwen3.5-0.8B_int8_composites_b8.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, local candidate)",
-    "Qwen3.5-0.8B_wi4b32_composites_c1.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, local candidate)",
-    "Qwen3.5-0.8B_wi4b32_composites_c0.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, official metadata, no activation declared, local candidate)",
-    "Qwen3.5-0.8B_wi4b32_composites_c6.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, local candidate)",
-    "Qwen3.5-0.8B_int8_nocomposites_d6.litertlm": "INT8 (dynamic_wi8_afp32; export 2026-11-05 65aafa4 with the GPU composites off, cache 4096, Hub metadata and tokenizer, fp32 declared, local candidate)",
-    "Qwen3.5-0.8B_int8_hub_typed_a1.litertlm": "int8 dynamic on linears + embedding (convs, delta rule, GatedDeltaNet decay/gate projections float); the Hub file with llm_model_type qwen3, local candidate",
+    "Qwen3.5-0.8B_int8_composites_b2.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, Hub file's metadata, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b1.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b0.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, official metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b6.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b7.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b8.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_wi4b32_composites_c1.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_wi4b32_composites_c0.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, official metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_wi4b32_composites_c6.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_nocomposites_d6.litertlm": "INT8 (dynamic_wi8_afp32; export 2026-11-05 65aafa4 with the GPU composites off, cache 4096, Hub metadata and tokenizer, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_hub_typed_a1.litertlm": "int8 dynamic on linears + embedding (convs, delta rule, GatedDeltaNet decay/gate projections float); the Hub file with llm_model_type qwen3, not on the Hub",
     "Qwen3_1.7B.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; CPU-recipe file)",
     # 2026-09-14 dtype-only pair: one litert-torch main (6d4c622) GPU-graph export of
     # Qwen3-1.7B per recipe (fused qkv/gate_up, odml.rope + cache composites, bool mask,
@@ -3006,4 +3033,10 @@ def guess_quant(dev_path):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except FileNotFoundError as e:
+        if e.filename != "adb":
+            raise
+        print(NO_ADB, file=sys.stderr)
+        sys.exit(2)

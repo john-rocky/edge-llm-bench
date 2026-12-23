@@ -35,14 +35,17 @@ import datetime
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, grid_sections, left_out_mark, load_admission, rel,
-                              same_file)
-from render_leaderboard import SPREAD_FLAG, arm_row, run_ended_reason, would_pool  # noqa: E402
+from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
+                              cap_marked_text, ctx_key, grid_sections, left_out_mark, load_admission, pass_mark,
+                              rel, rising_mark, same_file)
+from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+                                run_ended_reason, text_fail_reason, ttft_note, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_JSON = os.path.join(ROOT, ".dashboard", "dashboard-v1.json")
@@ -53,7 +56,8 @@ BANDWIDTH_JSON = os.path.join(ROOT, "devices", "memory-bandwidth.json")
 HISTORY_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", "model_id",
                   "task", "campaign", "captured", "decode_tps", "spread_pct", "n",
                   "prefill_tps", "ttft_ms", "mem_mb", "quant", "engine", "thermal_initial",
-                  "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended"]
+                  "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended", "ttft_left_out",
+                  "reply_note", "text_left_out"]
 
 
 def esc(s):
@@ -144,6 +148,10 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                 "cpu_capped_counted": f"{a['cpu_capped_counted_n']}/{would}" if a["cpu_read_n"] else "",
                 # the dashboard's run_ended ("" = no run ended badly)
                 "run_ended": run_ended_reason(a),
+                "ttft_left_out": a["ttft_left_out"],
+                # the dashboard's reply_note and text_left_out
+                "reply_note": beside_words(a, "warm" if c["regime"] == "warm" else "cold"),
+                "text_left_out": text_fail_reason(a),
             }
             if include_cpu_capped:
                 entry["cpu_capped_counted_max_drop"] = (
@@ -252,7 +260,7 @@ table.cov td.n, table.cov th.n { text-align: right; padding-right: 22px; font-va
 
 def grid_entry(c, dmax):
     """(tooltip, inner HTML) of one cell in a grid slot; dmax = the grid's largest decode."""
-    if c["status"] in ("excluded", "text-fail", "cpu-capped", "run-ended"):
+    if c["status"] in ("excluded", "text-fail", "cpu-capped", "run-ended") or c["status"] == "no-decode" and c.get("reason"):
         why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else c["reason"]
         return "", f"<span class=\"gap\">—<span class=\"why\">{esc(why)}</span></span>"
     if c["status"] != "measured":
@@ -263,10 +271,10 @@ def grid_entry(c, dmax):
         approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
         meta_bits.append(f"bw {approx}{c['bw_util_pct']:.0f}%")
     tip = (f"{c['model_id']} · {c['quant']} · engine {c['engine']} · n={c['n']} · "
-           f"prefill {fmt(c['prefill_tps'])} tok/s · TTFT {fmt(c['ttft_ms'], 0)} ms · "
+           f"prefill {fmt(c['prefill_tps'])} tok/s · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c.get('ttft_left_out'))} · "
            f"mem {fmt(c['mem_mb'], 0)} MB · peak {fmt(c['mem_peak_mb'], 0)} MB · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
-           + "".join(f"{mark} · " for mark in (cap_mark(c), left_out_mark(c)) if mark)
+           + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), pass_mark(c)) if mark)
            + os.path.basename(c["campaign"]))
     parts = [f"<div class=\"num\">{fmt(c['decode_tps'])}<span class=\"unit\">tok/s</span></div>",
              f"<div class=\"bar\"><span style=\"width:{pct:.1f}%\"></span></div>",
@@ -280,8 +288,16 @@ def grid_entry(c, dmax):
             flags.append(f"<span class=\"flag warn\">{esc(cm[2:].lstrip())}</span>")
         else:
             flags.append(f"<span class=\"flag\">{esc(cm)}</span>")
+    if cache_mark(c):
+        flags.append(f"<span class=\"flag warn\">{esc(cache_mark(c)[2:])}</span>")
     if left_out_mark(c):
         flags.append(f"<span class=\"flag\">{esc(left_out_mark(c))}</span>")
+    if pass_mark(c):
+        flags.append(f"<span class=\"flag\">{esc(pass_mark(c))}</span>")
+    if note_beside(c.get("reply_note") or "", c["state_mark"]):
+        flags.append(f"<span class=\"flag\">{esc(c['reply_note'])}</span>")
+    if c["state_mark"]:
+        flags.append(f"<span class=\"flag\">{esc(c['state_mark'])}</span>")
     if c["stale"]:
         flags.append("<span class=\"flag stale\">stale</span>")
     if flags:
@@ -298,6 +314,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         c.setdefault("artifact_tag", c["model_id"].split("/", 1)[-1])
         c.setdefault("text_fail", "")  # a JSON from before the text-check-rule lacks this
         c.setdefault("run_ended", "")  # and one from before the run-ended-rule this
+        c.setdefault("state_mark", "")  # and one from before the same-state-rule this
     by_dev = {}
     for c in cells:
         by_dev.setdefault((c["platform"], c["device"], c["device_display"]), []).append(c)
@@ -336,20 +353,24 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     L.append(f"<p><b>Flags</b>: ▲ spread = the session's runs spread more than {SPREAD_FLAG:.0f}% around the median "
              f"(information, not a verdict; Android cold runs legitimately spread wider) · stale = older than {stale_days} days "
              "· bw = decode tok/s × bytes read per token ÷ the device's memory-bandwidth ceiling (an estimate, cited per device) "
-             "· text check failed = every run that could have given the number failed the decoded-text check (empty, off-task "
-             "or looping text), so none is shown; the runs stay in the raw records "
-             f"· no valid run: cpu-capped &gt;{CAP_LINE} = every such run ran while the phone held the clock ceiling of a CPU the "
-             f"engine ran on more than {CAP_LINE} below its hardware maximum, so none is shown; the runs stay in the raw records "
-             "· ✕ left out = that many of the session's runs ended badly or were not the run the cell asks for (a crash, "
-             "a timeout, other token counts, another device), so the number is over the others, and no valid run: "
+             "· not counted = every run that could have given the number failed the text check (an empty "
+             "or broken reply, a prompt that never reached the model, or a kept beginning that never mentions what was asked), so none "
+             "is shown; the runs stay in the raw records "
+             f"· ⚠ {esc(CEILING_NOTE)} = every launch of the cell ran while the phone held the clock ceiling of a CPU the "
+             f"engine ran on more than {CAP_LINE} below its hardware maximum: the number is the middle of those launches and stands in no order "
+             f"· ⚠ {esc(CACHE_NOTE)} = the same for a cell with no other launches "
+             "· ✕ left out = that many of the session's runs ended badly, were not the run the cell asks for (a crash, "
+             "a timeout, other token counts, another device) or printed a reply that failed the text check, so the number is "
+             "over the others, and no valid run: "
              "&lt;flags&gt; = none was left; the runs stay in the raw records "
              f"· ◇ cpu-capped ≤{CAP_LINE} (k of N runs) = k of the runs behind the number ran under a shallower cap, at most "
              f"{CAP_LINE} below the maximum; they count, and the number says so "
              "· ◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs) = the same on an Android NPU or GPU arm, "
              "whose capped runs count whatever the fall (the CPUs carry the engine's host side there); D = the largest fall "
              "among them "
-             "· ◇ cpu-capped, counted (long-context), max drop D % (k of N runs) = Android long-context CPU runs "
-             "count at any fall (since 2026-12-20), with the largest fall shown"
+             "· ◇ cpu-capped, counted (long input), max drop D % (k of N runs) = Android CPU runs of a long-input "
+             "task (a fixed input of 1,024 tokens or more; a native-benchmark run only from the engine "
+             "release on that methodology/fairness-rules.md names) count at any fall, with the largest fall shown"
              + (f" · ▲ cpu-capped &gt;{CAP_LINE}, counted (--include-cpu-capped), max drop D % (k of N runs) = on a CPU arm "
                 "when rendered with --include-cpu-capped (e.g. shared DDP lab phones that start capped), CPU-capped runs past "
                 "the line are pooled with this warning instead of leaving the cell empty"
@@ -357,6 +378,13 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              + ".</p>")
     L.append("<p><b>Recipe</b>: each runtime runs its own published artifact and quantization (shown under the number, in full in the "
              "detail table) — a different recipe is a different deployment profile, not a win.</p>")
+    marked = lambda text: re.sub("`([^`]*)`", r"<code>\1</code>", html.escape(text, quote=False))
+    L.append(f"<p><b>≠</b>{marked(MARK_LEGEND.removeprefix('≠'))}</p>")
+    L.append(f"<p>{marked(KNOWN_WRONG_HEAD)}</p><ul>" + "".join(f"<li>{marked(line)}</li>" for line in KNOWN_WRONG) + "</ul>")
+    L.append("<p><b>The reply ended after 58 tokens (limit 256)</b> = it stopped before its token limit: the speed is counted "
+             "over that short reply and is in no order.</p>")
+    L.append("<p><b>The reply repeats itself</b>, <b>the reply never mentions what was asked</b> = why the number beside it is "
+             "in no order. Where every runtime of a line has the same words, the model does it, and the order stands.</p>")
     L.append("</div>")
 
     shown = [k for k in devs if any(c["status"] in ("measured", "excluded", "text-fail", "cpu-capped", "run-ended")
@@ -459,10 +487,11 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else "n/a"
                     L.append(
                         lead + f"<td>{esc(c['quant'])}</td><td><code>{esc(c['engine'])}</code></td>"
-                        f"<td class=\"n\">{fmt(c['decode_tps'])}</td><td class=\"n\">{fmt(c['spread_pct'])}</td>"
+                        f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or ''))}</td>"
+                        f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
                         f"<td class=\"n\">{fmt(c['prefill_tps'])}</td>"
-                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
+                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
                         f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
                         f"<td>{esc(c['captured'])}{' (stale)' if c['stale'] else ''}</td>"

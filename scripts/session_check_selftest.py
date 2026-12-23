@@ -33,6 +33,10 @@ the newest (neither engine-stamp nor pin-drift); the lab unit runs the GPU arm w
 pin is the newest, else the NPU side build, which no pin rule reads. Every case checks the dir's
 live rules against the set it expects, and only the pin rules' own cases expect either pin rule.
 
+The checker runs about eighty times, each in a process of its own (scripts/warm_python.py: Python and the
+checker's modules are loaded once); one sitting is also checked by a plain `python3 scripts/session_check.py`,
+and says the same.
+
   python3 scripts/session_check_selftest.py     # exit 0 = pass
 """
 import csv
@@ -54,6 +58,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, "scripts", "session_check.py")
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import build_summary  # noqa: E402
+import warm_python  # noqa: E402
 
 
 def committed(rel):
@@ -223,6 +228,8 @@ ON_TASK = ("On-device AI means the model runs on your phone itself instead of a 
            "works offline, answers quickly and keeps your private data local on the device.")
 OFF_TASK = ("Sure! Here is a short story about a dragon who learns to bake bread in a small village "
             "near the mountains, and the baker who teaches him patience and kindness every morning.")
+# what the screen's note says of a cell whose four runs all repeat themselves or are off the question
+STANDS = "4 of 4 runs; the number stands with the reason beside it, in no order"
 # the pin rules: a case expects one only when it is the case's subject (clean's pin=True)
 PIN_RULES = {"engine-stamp", "pin-drift"}
 
@@ -262,7 +269,7 @@ def ddp_record(i, runtime, engine, model="litert-community/Qwen3-1.7B", task="sh
     rec = {"schemaVersion": 1, "id": str(uuid.uuid4()), "runtime": runtime, "engineVersion": engine,
            "model": {"id": model}, "task": task, "timestamp": now(i),
            "device": {"modelIdentifier": "SM-S942U1", "systemName": "Android",
-                      "ddp": {"deviceId": "m1q-36", "serial": "FAKEUNIT1"}},
+                      "ddp": {"deviceId": "m1q-36", "serialSha256": hashlib.sha256(b"FAKEUNIT1").hexdigest()}},
            "parameters": {"maxTokens": 128},
            "metrics": {"decodeTokensPerSecond": 20.0, "promptTokenCount": prompt, "generatedTokenCount": 128,
                        "coldRun": True, "firstEver": i == 0},
@@ -445,16 +452,24 @@ def screen_of(d):
     return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else None
 
 
-def run(dirs, *extra, history=None, allow=None, beside_registry=None):
+_warm = []      # the Python every run of the checker is a fork of, made at the first one
+
+
+def run(dirs, *extra, history=None, allow=None, beside_registry=None, plain=False):
+    """One run of the checker -> (exit code, {dir name: its result}, what it printed); `plain`: by a Python of its own."""
     out = tempfile.mktemp(suffix=".json")
-    cmd = [sys.executable, CHECK] + dirs + ["--json", out, "--user", "testuser", "-q",
-                                            "--allow-list", allow or os.devnull]
+    cmd = dirs + ["--json", out, "--user", "testuser", "-q", "--allow-list", allow or os.devnull]
     if history:
         cmd += ["--history", history]
     env = dict(os.environ)
     if beside_registry is not None:
         env["SESSION_CHECK_BESIDE_PINS"] = beside_registry
-    p = subprocess.run(cmd + list(extra), capture_output=True, text=True, env=env)
+    if plain:
+        p = subprocess.run([sys.executable, CHECK] + cmd + list(extra), capture_output=True, text=True, env=env)
+    else:
+        if not _warm:
+            _warm.append(warm_python.Warm(CHECK, asked_once=ROOT))
+        p = _warm[0].run(cmd + list(extra), env=env)
     res = json.load(open(out)) if os.path.exists(out) else {"dirs": []}
     if os.path.exists(out):
         os.remove(out)
@@ -515,6 +530,31 @@ def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minut
     return unit
 
 
+def marked(unit, flags, beside=False, file=None, phone=False, **conditions):
+    """The unit with a flag on some of its runs ({run index: flag}); conditions go into every record. file: another
+    model file. beside: the captures of a release beside the pin. phone: runs of the page's own Galaxy S26."""
+    folder = os.path.join(unit, "app-path-android")
+    for i, name in enumerate(sorted(f for f in os.listdir(folder) if f.endswith(".json"))):
+        path = os.path.join(folder, name)
+        with open(path) as fh:
+            rec = json.load(fh)
+        rec["conditions"].update(conditions)
+        if i in flags:
+            rec["conditions"]["protocolFlags"].append(flags[i])
+        if file:
+            rec["model"]["file"] = file
+        if phone:
+            del rec["device"]["ddp"]
+            rec["device"]["modelIdentifier"] = "SM-S942Q"
+        if beside:
+            rec["engineVersion"] = "v99.0.0"
+            os.remove(path)
+            path = os.path.join(folder, f"{rec['runtime']}_{rec['model']['id'].replace('/', '_')}_short-chat__beside_{i}.json")
+        with open(path, "w") as fh:
+            json.dump(rec, fh)
+    return unit
+
+
 def check_gpu_gate(tmp):
     """2026-11-03: gpu-accelerator-static and prefill-drop on lab-unit sittings of their own temp
     results/raw, the committed history a csv of build_summary.device_row rows of the earlier sittings."""
@@ -567,6 +607,33 @@ def check_gpu_gate(tmp):
                          accel="log-dynamic", runtime="llama.cpp"),
          "11": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p11-android", "fake/p11", [2000, 500, 900]),
          "12": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p12-android", "fake/p12", [100, 700, 900])}
+    # unknown-flag: rows with a number before (hu*) and what the checked sitting's runs carry; run 1 is firstEver
+    unit = lambda d, k, **kw: gate_unit(raw, f"{day}{d}-dashboard-v1-s26-ddp-m1q-36-{k}-android", f"fake/{k.strip('hab')}",
+                                        [1000, 1000, 1000], **kw)
+    hist_units += [unit(2, f"hu{n}", minutes=-120) for n in (1, 2, 4, 5, 7, 10, 12, 13, 14, 15, 16)]
+    hist_units += [unit(2, "hu11", minutes=-120, admitted=False), unit(4, "hu12b", minutes=120)]
+    hist_units += [marked(unit(2, k, minutes=minutes), {}, **over) for k, minutes, over in (
+        ("hu6a", -180, {}), ("hu8a", -180, {"contextTokens": 2048}), ("hu8b", -120, {"contextTokens": 4096}),
+        ("hu9", -120, {"contextTokens": 4096}))]
+    hist_units.append(marked(unit(2, "hu6b", minutes=-120), {1: "engine-timeout", 2: "engine-timeout"}))
+    melted = {1: "engine-melted", 2: "engine-melted"}
+    lost = {n: marked(unit(3, f"u{n}"), flags, **over) for n, flags, over in (
+        (1, melted, {}), (2, {1: "engine-melted"}, {}), (3, melted, {}), (4, {1: "engine-timeout", 2: "engine-timeout"}, {}),
+        (5, {1: "engine-melted", 2: "engine-timeout"}, {}), (6, melted, {}), (7, melted, {"file": "new.litertlm"}),
+        (8, melted, {"contextTokens": 8192}), (9, melted, {}), (10, melted, {"beside": True}),
+        (11, melted, {}), (12, melted, {}), (13, melted, {}))}
+    hist_units.append(lost[13])     # checked again after its commit: its own rows are in the summary
+    # posted together with another dir of the night, whose runs are good (15) or refused (16)
+    more = [unit(3, "u15b", minutes=60), unit(3, "u16b", minutes=60, admitted=False)]
+    lost.update({n: marked(unit(3, f"u{n}"), melted) for n in (15, 16, 17, 19)})
+    # a lab unit's GPU runs go into the row of the phone it stands in for (17), its CPU runs into none (18)
+    hist_units.append(marked(unit(2, "hu17", minutes=-120), {}, phone=True))
+    hist_units.append(unit(2, "hu18", minutes=-120, runtime="litert-lm-cpu"))
+    lost[18] = marked(unit(3, "u18", runtime="litert-lm-cpu"), melted)
+    # the page reads no campaign run by hand
+    hist_units.append(gate_unit(raw, f"{day}2-by-hand-s26-ddp-m1q-36-hu19-android", "fake/u19", [1000] * 3, minutes=-120))
+    # both flags on both runs: a harmless unknown one would change nothing
+    lost[14] = marked(marked(unit(3, "u14"), melted), {1: "engine-timeout", 2: "engine-timeout"})
     hist = os.path.join(tmp, "gate-history.csv")
     rows = []
     for u in hist_units:
@@ -590,7 +657,7 @@ def check_gpu_gate(tmp):
         rec["conditions"]["protocolFlags"] = [flag]
         with open(os.path.join(folder, f), "w") as fh:
             json.dump(rec, fh)
-    checked = list(g.values()) + [gcpu, flagged] + list(p.values())
+    checked = list(g.values()) + [gcpu, flagged] + list(p.values()) + list(lost.values()) + more
     rc, res, out = run(checked, history=hist)
     got = {n: rules(r) for n, r in res.items()}
     r = res[os.path.basename(flagged)]
@@ -599,6 +666,18 @@ def check_gpu_gate(tmp):
        and set(unknown) <= set(r["notes"]) and any("engine-timeout x1" in n for n in r["notes"])
        and not any("melted" in f["detail"] for f in r["findings"]),
        f"a flag no reader knows is a note that names its record, not a finding, and so is a known one ({unknown})")
+    held = {n: [f for f in res[os.path.basename(d)]["findings"] if f["rule"] == "unknown-flag"] for n, d in lost.items()}
+    ok(len(held[1]) == 1 and held[1][0]["severity"] == "HOLD" and res[os.path.basename(lost[1])]["verdict"] != "PASS"
+       and held[1][0]["detail"] == "litert-lm-gpu fake/u1 short-chat on SM-S942Q, u1.litertlm: the row has "
+                                   "20.00 tok/s and would have no number, only because scripts/run_flags.py does not know "
+                                   "'engine-melted'",
+       f"an unknown flag on every run of a row that had a number: a HOLD ({held[1][0]['detail'] if held[1] else None})")
+    ok(all(len(held[n]) == 1 for n in (5, 9, 13, 16, 17)),
+       "so too when the other run timed out, when only the recorded context moved, when the sitting is checked again after "
+       f"its commit, when the night's other dir was refused, and for a phone's number a lab unit's runs replace ({[n for n in held if held[n]]})")
+    ok(not any(held[n] for n in (2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15, 18, 19)) and len(res[os.path.basename(lost[2])]["unknown_flags"]) == 1,
+       "no HOLD: a good run is left, in this dir or in another of the night; the page had no number (a first sitting, a last one that timed out, a refused one, "
+       f"a newer sitting has the number, another file, another rung of a ladder, a lab unit's CPU arm, a campaign run by hand, a beside release), or a known flag empties it alone ({[n for n in held if held[n]]})")
     find = lambda d, rule: [f for f in res[os.path.basename(d)]["findings"] if f["rule"] == rule]
     acc = lambda d: "gpu-accelerator-static" in got.get(os.path.basename(d), set())
     ok(not acc(g["1"]) and not acc(g["5"]),
@@ -933,7 +1012,7 @@ def main():
     c = s["cells"].get(llama, {})
     ok(rc == 0 and r["verdict"] == "PASS" and clean(r, set())
        and not any(f["rule"].startswith("reply-") for f in r["findings"])
-       and f"screened text-fail: {llama} (reply-off-task): the page shows the cell as text-fail" in r["notes"],
+       and f"screened text-fail: {llama} (reply-off-task): {STANDS}" in r["notes"],
        f"4 of 4 off-task replies on the Mac: no reply-off-task finding, the note, PASS ({sorted(rules(r))}, exit {rc})")
     ok(s.get("schema") == "text-screen.v1" and s.get("rules") == ["reply-empty", "reply-loop", "reply-off-task"]
        and set(s["cells"]) == {llama, mlx} and c.get("verdict") == "FAIL" and c.get("rules") == ["reply-off-task"]
@@ -957,14 +1036,18 @@ def main():
     sh = (screen_of(hand) or {}).get("cells", {}).get(llama, {})
     ok(r["verdict"] == "HOLD" and rules(r) == {"not-job"} and sh.get("verdict") == "FAIL"
        and (sh.get("runs"), sh.get("runs_off")) == (4, 4)
-       and f"screened text-fail: {llama} (reply-off-task): the page shows the cell as text-fail" in r["notes"],
+       and f"screened text-fail: {llama} (reply-off-task): {STANDS}" in r["notes"],
        f"a hand run's Mac text cell is screened too: HOLD not-job only, text_screen.json FAIL 4 of 4, the note ({sorted(rules(r))})")
     path = os.path.join(t1p, "text_screen.json")
+    os.utime(path, (10 ** 9, 10 ** 9))      # a file written again in the same moment still has another time
     before = (os.stat(path).st_mtime_ns, open(path, "rb").read())
     rc, res, out = run([t1a, t1p], history=hist)
     ok(res[os.path.basename(t1p)]["text_screen"]["state"] == "unchanged"
        and (os.stat(path).st_mtime_ns, open(path, "rb").read()) == before,
        "checked again with the same records: unchanged, the file not touched (mtime and bytes)")
+    again, by_hand = run([t1a, t1p], history=hist), run([t1a, t1p], history=hist, plain=True)
+    ok(again == by_hand and by_hand[0] == 0 and len(by_hand[1]) == 2,
+       f"`python3 scripts/session_check.py` started by itself says the same: exit code, results and text (exit {by_hand[0]})")
     with open(os.path.join(tmp, "allow-reply.tsv"), "w") as fh:
         fh.write(f"reply-off-task\t*\t{llama}\t0123abcd\tthe replies answer another question\n")
     rc, res, out = run([t1a, t1p], history=hist, allow=os.path.join(tmp, "allow-reply.tsv"))
@@ -981,7 +1064,7 @@ def main():
     r = res[os.path.basename(t2p)]
     ok(rc == 0 and r["verdict"] == "PASS" and clean(r, set()) and screen_of(t2p) is None and screen_of(t2a) is None
        and r["text_screen"]["state"] == "would write"
-       and f"screened text-fail: {llama} (reply-empty, reply-loop): the page shows the cell as text-fail "
+       and f"screened text-fail: {llama} (reply-loop): {STANDS} "
            f"(text_screen.json not written: --no-text-screen)" in r["notes"] and "would write text_screen.json" in out,
        f"a looping cell under --no-text-screen: no file in either dir, the note says not written, PASS "
        f"({r['text_screen']['state']}, exit {rc})")
@@ -1121,16 +1204,62 @@ def main():
     r = res[os.path.basename(unit)]
     ok(r["kind"] == "job payload (ddp)" and "not-job" not in rules(r) and r["verdict"] == "PASS" and clean(r, set())
        and rc == 0, f"kind job payload (ddp), no not-job, PASS ({r['kind']}, {sorted(rules(r))}, exit {rc})")
+    print("--- a reply the runner's own check passed: the tables' rule is asked too (stored_reply.why)")
+    one_line = "On-device AI keeps your data private on the phone, and it works offline without the cloud. " * 10
+    replied = {}
+    for day, reply, prompt, flag in (("05", ON_TASK, 19, ""), ("06", one_line, 19, "reply-repeats-itself"),
+                                     ("07", "! ! !", 19, "reply-broken"), ("08", ON_TASK, 9, "reply-without-its-prompt"),
+                                     ("09", OFF_TASK, 19, "reply-off-task")):
+        passed = ddp_unit(raw, f"2099-07-{day}-dashboard-v1-s26-ddp-m1q-36-android", reply=reply)
+        for i in range(1, 4):
+            path = os.path.join(passed, "app-path-android", f"run{i}.json")
+            rec = json.load(open(path))
+            rec["conditions"]["textCheck"] = {"status": "PASS", "flags": []}
+            rec["metrics"]["promptTokenCount"] = prompt
+            with open(path, "w") as fh:
+                json.dump(rec, fh)
+        rc, res, out = run([passed], history=hist)
+        r = res[os.path.basename(passed)]
+        found = [f["detail"] for f in r["findings"] if f["rule"] == "text-fail"]
+        effect = "kept out of every number" if flag in ("reply-broken", "reply-without-its-prompt") else "counted, in no order"
+        holds = effect == "kept out of every number"
+        ok(r["verdict"] == ("HOLD" if holds and flag else "PASS") and len(found) == bool(holds and flag)
+           and (not found or f"{flag} in 3 of 3 runs" in found[0])
+           and (not flag or any(n.startswith(f"replies: {flag}, {effect}: ") and n.endswith(" 3 of 3 runs") for n in r["notes"])),
+           f"{flag or 'a good reply'}: {'HOLD text-fail' if found else 'PASS'}{' and a note' if flag else ''} ({r['verdict']}, {found})")
+        replied[flag] = passed
+    # one night with both: the lost prompt holds it, and the finding does not name the loop
+    both = ddp_unit(raw, "2099-07-10-dashboard-v1-s26-ddp-m1q-36-android", reply=one_line)
+    for i, prompt in ((1, 19), (2, 19), (3, 9)):
+        path = os.path.join(both, "app-path-android", f"run{i}.json")
+        rec = json.load(open(path))
+        rec["conditions"]["textCheck"], rec["metrics"]["promptTokenCount"] = {"status": "PASS", "flags": []}, prompt
+        with open(path, "w") as fh:
+            json.dump(rec, fh)
+    r = run([both], history=hist)[1][os.path.basename(both)]
+    found = [f["detail"] for f in r["findings"] if f["rule"] == "text-fail"]
+    ok(r["verdict"] == "HOLD" and len(found) == 1 and "reply-without-its-prompt in 1 of 3 runs" in found[0] and "repeats" not in found[0]
+       and any(n.startswith("replies: reply-repeats-itself") and n.endswith(" 2 of 3 runs") for n in r["notes"]),
+       f"two loops and a lost prompt in one cell: HOLD for the lost prompt alone, the loops a note ({r['verdict']}, {found})")
+
     off_unit = ddp_unit(raw, "2099-07-02-dashboard-v1-s26-ddp-m1q-36-android", reply=OFF_TASK)
     rc, res, out = run([off_unit], history=hist)
     r = res[os.path.basename(off_unit)]
-    ok(r["verdict"] == "HOLD" and rules(r) == {"reply-off-task"} and clean(r, {"reply-off-task"})
+    ok(r["verdict"] == "PASS" and not rules(r) and clean(r, set()) and any("name none of the prompt's subject terms" in n for n in r["notes"])
        and r["text_screen"] is None and not os.path.exists(os.path.join(off_unit, "text_screen.json")),
-       f"an Android cell the runner did not check with an off-task reply: HOLD reply-off-task, no text screen "
+       f"an Android cell the runner did not check with an off-task reply: PASS and a note, no text screen "
        f"(the runner's check is the rule there) ({sorted(rules(r))})")
     ok(any(n.startswith("pair rules n/a") for n in r["notes"]) and any(n.startswith("cpu-cap: a lab unit")
                                                                         for n in r["notes"]),
        "the pair rules are n/a and the lab unit's caps are a note, never a verdict")
+    for task, note in (("native-benchmark-1024x256", "0 past the 15 % line (pool into no number), 3 counted"),
+                       ("short-chat", "3 past the 15 % line (pool into no number), 0 counted")):
+        capped = ddp_unit(raw, f"2099-07-03-dashboard-v1-s26-ddp-m1q-36-{task}-android", cells=[[ddp_record(
+            i, "litert-lm-cpu", PINS["litert-lm"], task=task) for i in range(3)]])
+        notes = run([capped], history=hist)[1][os.path.basename(capped)]["notes"]
+        ok(any(n.startswith("cpu-capped runs: " + note) for n in notes),
+           f"a CPU run of {task} capped from the start is noted as the renderer pools it ({notes})")
+        shutil.rmtree(capped)
     ex = os.path.join(unit, "ddp", "session-fake0001", "j01", "execution-abc")
     os.makedirs(ex)
     with open(os.path.join(ex, "logcat.txt"), "w") as fh:
@@ -1518,14 +1647,17 @@ def main():
         rows = list(csv.DictReader(fh))
     got = lambda d, rt: sorted(r["text_check"] for r in rows if r["campaign"] == f"results/raw/{os.path.basename(d)}"
                                 and r["runtime"] == rt)
-    ok(got(t1p, "llama.cpp") == ["", "FAIL:reply-off-task", "FAIL:reply-off-task", "FAIL:reply-off-task", "FAIL:reply-off-task"]
+    ok(got(t1p, "llama.cpp") == ["MARKED:reply-off-task"] * 5
        and got(t1p, "mlx-swift") == ["PASS:screen"] * 4,
-       f"the off-task cell's runs FAIL:reply-off-task, a run the file does not name '', the MLX runs PASS:screen "
+       f"the off-task cell's runs MARKED:reply-off-task, a run the file does not name by its own reply, the MLX runs PASS:screen "
        f"({got(t1p, 'llama.cpp')})")
     ok(got(t3p, "llama.cpp") == ["FAIL:reply-empty", "PASS:screen", "PASS:screen", "PASS:screen"]
-       and got(t2a, "mlx-swift") == ["PASS:screen"] * 4 and got(t5p, "llama.cpp") == [""] * 4
-       and got(unit, DDP_ARM) == [""] * 3 and got(off_unit, DDP_ARM) == [""] * 3,
-       "one run of four FAIL; a dir whose file names no run, and the Android dirs (no file), read ''")
+       and got(t2a, "mlx-swift") == ["PASS:screen"] * 4 and got(t5p, "llama.cpp") == ["MARKED:reply-off-task"] * 4
+       and got(unit, DDP_ARM) == [""] * 3 and got(off_unit, DDP_ARM) == ["MARKED:reply-off-task"] * 3
+       and got(replied["reply-repeats-itself"], DDP_ARM) == ["MARKED:reply-repeats-itself"] * 3
+       and got(replied["reply-without-its-prompt"], DDP_ARM) == ["FAIL:reply-without-its-prompt"] * 3,
+       "one run of four FAIL; where no file names a run (a dir whose records have no id, the Android dirs) its own reply decides: "
+       "'' or MARKED:reply-off-task")
     ok(got(ip, "litert-lm") == ["PASS:screen"] * 4 and set((screen_of(ip) or {"cells": {}})["cells"]) == {
         f"litert-lm litert-community/Qwen3-1.7B short-chat ({OLD})",
         f"mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat ({ios_mlx(ip)})"},
@@ -1537,6 +1669,8 @@ def main():
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)
     ok(rc == 2, f"a path that is not a directory: exit 2 (got {rc})")
 
+    for w in _warm:
+        w.close()
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
         return 1

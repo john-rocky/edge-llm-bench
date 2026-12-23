@@ -1,27 +1,47 @@
 # edge-llm-bench
 
-A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX, Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
+A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX, Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop. It is for people who build or ship an on-device model, engine or app and want to know how fast it runs, and whether a new release changed that.
 
-## Compare one model on your Mac
+**The stored numbers:** every run is one line of `results/summary/device-runs.csv`. In a full clone (`git clone https://github.com/john-rocky/edge-llm-bench`), `./bench dashboard` writes the newest numbers of the models in `matrices/dashboard-text-v1.cells`, a table per Mac and phone, to `DASHBOARD.md`.
 
-These lines measure Qwen3-0.6B with 4-bit weights in LiteRT-LM, llama.cpp and MLX, and print the comparison. You need a Mac with Apple silicon and macOS 27 or newer. Nothing is built, and you do not need Xcode.
+## Compare one model on your own machine
+
+These lines measure Qwen3-0.6B with 4-bit weights in LiteRT-LM and llama.cpp, on a Mac in MLX too, and print the comparison. Nothing is built, and you do not need Xcode.
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
 cd edge-llm-bench
 git sparse-checkout set --no-cone '/*' '!/results/raw/'
-./bench setup mac
+./bench setup
 ./bench compare Qwen/Qwen3-0.6B --set w4 --fetch
 ./bench compare Qwen/Qwen3-0.6B --set w4
 ```
 
-`setup` downloads the benchmark program and checks it. `--fetch` downloads 1.4 GB of model files to `~/.cache/huggingface`. The last line says how many minutes it can take, then measures and prints the report. Close heavy programs before you start it.
+| Your machine | The command | What it needs |
+|---|---|---|
+| Mac | the six lines above | Apple silicon, macOS 27 or newer |
+| Linux | the six lines above; they measure its CPU | an x86-64 processor, Python 3.11 or newer |
+| Windows | [`windows/README.md`](windows/README.md) has the lines | a build of LiteRT-LM, about an hour |
+| Android phone on a USB cable | `./bench setup android`, which prints the next line | `adb` on the computer |
 
-A line that cannot go on ends with one line that says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
+`setup` downloads the benchmark programs and checks them. `--fetch` downloads the model files to `~/.cache/huggingface`: 1.4 GB on a Mac, 0.8 GB on Linux. The last line says how many minutes it takes, then measures and prints the report. Close heavy programs before you start it. On Linux, each measurement first waits until the computer is quiet.
 
-[docs/compare.md](docs/compare.md) explains the report and compares other models, your own files, and models on Linux or a phone.
+When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
+
+`./bench compare --list` prints the models to choose from. [docs/compare.md](docs/compare.md) explains the report and compares files of your own.
 
 This clone leaves out the raw records, which take about 1 GB of disk space. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
+
+## Compare on cloud phones, every week
+
+`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model:
+
+```bash
+export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
+./bench cloud-week --first
+```
+
+This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 costs at most 35 dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most 55. You can set other limits. [docs/cloud-week.md](docs/cloud-week.md) says what you need, and how it runs every week by itself.
 
 ## Check an engine release
 
@@ -35,16 +55,22 @@ This repo publishes no rankings between runtimes. Every raw record is here, so y
 python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 ```
 
+## Check your own numbers, and find why a row is slow
+
+`./bench check-against their.csv` puts a sheet of your own numbers beside the ones stored here. It says which agree, and for the others the first condition that differs ([docs/check-against.md](docs/check-against.md)).
+
+`./bench profile "<row>"` runs one row again on an Android phone with a profiler, and writes one page that says where the time went. A row is a record file, or its device, engine, model and task. It needs a phone on a USB cable, or `--ddp` for a phone of a device lab, which is billed to your Cloud project. [docs/profiling-subcommand-design.md](docs/profiling-subcommand-design.md) explains it and starts with a stored example, `results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm`.
+
 ## Setup
 
 You can read the records without any setup. To measure, set up the device once. `./bench doctor` says what is missing and how to fix it.
 
 | Device | Setup | First time | Guide |
 |---|---|---|---|
-| Mac | `./bench setup mac` | under a minute | [docs/setup.md](docs/setup.md) |
+| Mac | `./bench setup` | under a minute | [docs/setup.md](docs/setup.md) |
 | Android phone on a USB cable | `./bench setup android` | – | [docs/setup.md](docs/setup.md#android) |
 | iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
-| Linux x86-64, on its CPU | nothing: `./bench compare` downloads the engines | – | [docs/compare.md](docs/compare.md#on-linux-x86-64-cpu) |
+| Linux x86-64, on its CPU | `./bench setup` | under a minute | [docs/compare.md](docs/compare.md#on-linux-x86-64-cpu) |
 | Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
 
 Only people who change the Mac program build it: about 45 minutes the first time ([docs/setup.md](docs/setup.md#build-the-program-yourself)).
@@ -59,6 +85,11 @@ A `.cells` file lists what to measure. Each line, called a cell, names a platfor
 ./bench regress matrices/release-regression-litert.cells \
     --engine litert-lm --version v0.16.0 --baseline engine:v0.15.0
 ```
+
+The `matrix` line measures on an iPhone, the `regress` line on a Mac, an iPhone and an Android phone on a USB cable. Set them up
+first (above). `--platform android` takes only the Android lines; `mac` and `iphone` work the same way. Many lines of the
+iPhone list need model files that are put on the phone by hand. `litert-community/Gemma3-1B-IT` is one of them: accept its
+terms on Hugging Face and download the file yourself, since the app has no token.
 
 Adding a model takes one more line. For example, this one measures LFM2.5-1.2B on an Android phone's GPU:
 

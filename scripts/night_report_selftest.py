@@ -307,6 +307,8 @@ def firing_cases(nr):
     w = Week(nr, files=2)
     w.schedule["devices"]["mac"] = {"platform": "mac", "display": "Mac", "identifier": "M", "queue": {"lane": "x", "mem_gb": 1}, "expected_hours": 1,
                                     "parts": [{"tag": t, "cells": f"matrices/mac-{t}.cells", "expected_hours": 1} for t in "ab"]}
+    for t in "ab":
+        w.write(f"matrices/mac-{t}.cells", "mac litert-lm m/a short-chat\n")
     w.night(5, "r1")
     ok(not [i for i in w.calls(at(4, "09:00")) if i.startswith("behind:mac")], "the computer's parts still have a firing each")
     ok([i for i in w.calls(at(5)) if i.startswith("behind:mac")], "more parts of the computer left than firings to queue them: behind")
@@ -323,6 +325,38 @@ def firing_cases(nr):
     ok(f"behind:box:{MON:%F}" in c and "no line at all" in c[f"behind:box:{MON:%F}"].what, "its day is over without a line: a person the same morning")
     w.row("box", at(5, "03:00"), at(5, "04:00"))
     ok(dict((k, v) for k, v, _ in w.facts(at(5))["verdicts"])["box"] == "done", "its ledger line says ok: done")
+
+
+def gone_list_cases(nr):
+    w = Week(nr, files=3)
+    w.night(0, "r1")
+    gone = "matrices/dashboard-text-v1-android-r3.cells"
+    os.remove(os.path.join(w.root, gone))
+    w.row("p1", at(1, "02:00"), at(1, "02:00"), "NO LIST", nr.job.gone_words([gone]), campaign="")
+    w.night(1, "r2")
+    f = w.facts(at(1))
+    c = {x.id: x for x in f["findings"] if x.person}
+    ok(starts(c, "list") and gone in c[f"list:{gone}"].what and "p1" in c[f"list:{gone}"].what and c[f"list:{gone}"].step.endswith(gone),
+       "a list the schedule names is not in the checkout: a person the same morning, with the file")
+    ok(any(gone in x for x in f["stopped"]) and dict(f["counts"])["nights without a hand, this week"].startswith("Phone 1 2 of 2")
+       and any("firing shared 02:00: came" in x for x in f["should"]), "... its line in the ledger is no sitting and no lost night")
+    w.write(gone, "android litert-lm m/r3 short-chat backend=cpu file=r3.litertlm runs=36\n")
+    f = w.facts(at(1))
+    ok(not [x for x in f["findings"] if x.person] and any(gone in x for x in f["stopped"]), "the file is back: nobody is called, the night's line stands in the sheet")
+    os.remove(os.path.join(w.root, "matrices", "anchors.cells"))
+    w.save()
+    saved, sys.argv = sys.argv, ["dashboard_job.py", "auto", "--only", "p1", "--schedule", os.path.join(w.root, "ops/dashboard-v1/schedule.json")]
+    w.schedule["slots"].append({"at": "02:00", "device": "auto", "only": "p1"})
+    w.save()
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            rc = nr.job.main()
+    finally:
+        sys.argv = saved
+    with open(os.path.join(w.root, "logs/dashboard-job/ledger.tsv")) as fh:
+        last = fh.read().splitlines()[-1].split("\t")
+    ok(rc == nr.job.EXIT_CONFIG and last[2] == "p1" and nr.NO_START in last[5] and "matrices/anchors.cells" in last[5],
+       "the job itself with no anchors file: a line in the words that call a person")
 
 
 def cause_cases(nr):
@@ -1232,7 +1266,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, firing_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
+        cases = (week_cases, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

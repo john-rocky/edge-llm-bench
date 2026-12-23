@@ -51,7 +51,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import regression_watch as rw  # noqa: E402
-from regression_rule import apply_verdicts  # noqa: E402
+from regression_rule import apply_verdicts, build_changed, change_verdict  # noqa: E402
 
 _fails = []
 
@@ -213,8 +213,78 @@ def rule_cases():
        "a changed label establishes a build change with a missing artifact. No spread leaves the drop unjudged")
 
 
+def false_stamp_cases():
+    print("--- a false version stamp is no other build")
+    mac = "CLiteRTLM_mac.xcframework.zip@{} sha256:{}"
+
+    def pt(sitting, engine, stamp, sha, **extra):
+        return {"campaign": sitting, "shown": True, "engine": engine, "engine_artifact": [mac.format(stamp, sha)], "vs_prev": {}, **extra}
+    before = pt("2026-10-08-dashboard-coreai-v1-m4max-mac", "v0.16.0", "v0.16.0", "3ae6")
+    false = pt("2026-10-12-dashboard-v1-m4max-mac", "v0.16.0", "v0.18.0", "5f6e")     # the engine as corrected_engine reads it
+    after = pt("2026-10-19-dashboard-v1-m4max-0180-rebuilt-mac", "v0.18.0", "v0.18.0", "5f6e")
+    ok((build_changed(false, before), build_changed(after, false)) == (False, True),
+       "v0.16.0 stamped as v0.18.0: the same build as v0.16.0, another one than v0.18.0")
+    named = dict(false, campaign="2026-10-12-dashboard-v1-m4max-mac|v0.16.0", sitting="2026-10-12-dashboard-v1-m4max-mac")
+    ok(build_changed(named, before) is False, "the history page's points name the sitting apart")
+    ok(build_changed(dict(false, campaign="2026-10-13-another-mac"), before) is True, "any other sitting: its artifacts decide")
+    ok(build_changed(dict(false, engine_artifact=["mlx-swift-lm@3.33.0"]), dict(before, engine_artifact=["mlx-swift-lm@3.32.0"])) is True,
+       "another runtime of that sitting: its artifacts decide")
+    metric, points = "decode_tps", []
+    for i, pct in enumerate((1, -1, 1, -1)):
+        old, new = (pt(f"sample {i} {side}", "v0.16.0", "v0.16.0", "3ae6") for side in ("before", "after"))
+        new["vs_prev"][metric] = {"pct": pct, "prev_campaign": old["campaign"]}
+        points += [old, new]
+    false["vs_prev"][metric] = {"pct": -9.78, "prev_campaign": before["campaign"]}
+    apply_verdicts([{"device": "Mac16,9", "backend": "GPU", "task": "long-context-1024-gen256", "points": [*points, before, false]}], [metric])
+    ok(false["vs_prev"][metric]["verdict"] == "same-build" and not false["vs_prev"][metric]["regression"],
+       "a drop of 9.78 % on that sitting: the same build, no regression")
+
+
+def two_version_cases():
+    print("--- a series that holds two versions: what a point meets, and gains beside drops")
+    metric, better = "decode_tps", {"decode_tps": "higher"}
+
+    def pt(engine, sitting, value=100.0, **extra):
+        return {"campaign": f"{sitting}|{engine}", "sitting": sitting, "engine": engine, "engine_artifact": [engine], "prompt": "v3",
+                "harness": "cli", "regime": "warm", "sha256": "", "units": [], "status": "measured", "shown": True, metric: value,
+                "vs_prev": {metric: None}, **extra}
+
+    def older(q, p):
+        return q["engine"] < p["engine"]
+
+    def met(points, other_version=False):
+        """The campaign the last point is compared with."""
+        rw.link_previous(points, (metric,), better, lambda p, earlier: rw.version_before(p, earlier, older, other_version))
+        return (points[-1]["vs_prev"][metric] or {}).get("prev_campaign")
+
+    one, two = pt("v1", "a"), pt("v2", "a")
+    ok(met([one, two, pt("v1", "b"), pt("v2", "b")]) == "a|v2", "a version measured again meets its own last point, not the older version")
+    ok(met([one, two, pt("v1", "b"), pt("v2", "b")], other_version=True) == "b|v1", "asked for another version: the older one of the same sitting")
+    ok(met([pt("v1", "a"), pt("v2", "b")]) == "a|v1", "a new version measured alone meets the last point of the older one")
+    ok(met([pt("v2", "a"), pt("v1", "b")]) is None, "an old version after a newer one is not compared with it")
+    ok(met([pt("v1", "a", sha256="x"), pt("v2", "b", sha256="y")]) is None, "a model file with other content is another measurement")
+    ok(met([pt("v1", "a", harness="other"), pt("v2", "b")]) is None, "another harness is no comparison (harness_changed)")
+
+    pairs = rw.measured_beside([one, two, pt("v2", "b"), pt("v1", "c"), pt("v2", "c")], "v1", "v2")
+    ok([(a["campaign"], b["campaign"]) for a, b in pairs] == [("a|v1", "a|v2"), ("c|v1", "c|v2")], "side by side: the sittings that hold both versions")
+    for what, extra in (("another phone of the same kind", {"units": ["u2"]}), ("another model file", {"sha256": "y"}),
+                        ("another prompt text", {"prompt": "v4"}), ("first runs against later ones", {"regime": "cold"}),
+                        ("a sitting without a number", {"status": "cpu-capped"})):
+        ok(rw.measured_beside([pt("v1", "a", units=["u1"], sha256="x"), pt("v2", "a", **{"units": ["u1"], "sha256": "x", **extra})],
+                              "v1", "v2") == [], f"side by side: not with {what}")
+
+    def verdict(pct, spread=4, changed=True, build=True):
+        return change_verdict({"pct": pct, "spread": spread, "engine_changed": changed, "build_changed": build})
+    ok([verdict(-8), verdict(8), verdict(-4.9), verdict(4.9), verdict(8, spread=9), verdict(-8, spread=None), verdict(-30, changed=False)]
+       == ["slower", "faster", "small", "small", "small", "open", "same"], "a gain passes the same limits as a drop; one version alone is no change")
+    ok(change_verdict({"pct": None}) is None and change_verdict({"pct": -9, "engine_changed": True, "spread": 3}) is None,
+       "no verdict without a comparison or before apply_verdicts")
+
+
 def main():
     rule_cases()
+    false_stamp_cases()
+    two_version_cases()
     tmp = tempfile.mkdtemp(prefix="regression-watch-selftest-")
     root = os.path.join(tmp, "bench")
     state = os.path.join(tmp, "state")
@@ -557,6 +627,9 @@ def main():
        and "harness changes 1" in rw.summary_line(doc_h)
        and f"- Mac16,9 Qwen 3 0.6B short-chat GPU {M5}: harness {H_OLD} -> {H_NEW}" in rw.markdown(doc_h),
        f"the break counted and listed ({doc_h['harness_breaks']})")
+    looped = [dict(harness_stamp=H_NEW, run_flags=flags) for flags in ("reply-repeats-itself", "")]
+    ok([rw.harness_of([r]) for r in looped] == [f"{H_NEW} (the reply repeats itself)", H_NEW],
+       "a point whose reply repeats itself carries that in its stamp: it is held against its like only")
     result, judged = rw.judge({"metrics": [{"metric": "decode_tps", "prev_campaign": M2}]}, mac_h, M5, cfg)
     ok(result == "unjudged" and f"the retake's harness is {H_NEW}, the previous point's {H_OLD}" in judged[0].get("why", ""),
        f"a retake on another harness stamp than its previous point is not judged ({result}: {judged[0].get('why')})")
@@ -626,7 +699,7 @@ def main():
     st3 = os.path.join(tmp, "state-busy")
     rw.save_state(st3, rw.RETAKES, [dict(e, id="b1")])
     for _ in range(3):
-        rw.finish_retakes(st3, ["b1"], rw.RETAKE_BUSY_EXIT, "the Mac measurement window is held by another lane", "")
+        rw.finish_retakes(st3, ["b1"], rw.RETAKE_BUSY_EXIT, "the Mac measurement window is held by another process", "")
     busy_mid = rw.load_state(st3, rw.RETAKES)[0]
     rw.finish_retakes(st3, ["b1"], 4, "anchor-collapse", "")
     after_one = rw.load_state(st3, rw.RETAKES)[0]["status"]

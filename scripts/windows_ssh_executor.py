@@ -29,8 +29,8 @@ windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads Ope
   BENCH_WINDOWS_VK_DEVICES    GGML_VK_VISIBLE_DEVICES for the Vulkan llama.cpp rows (a host with two GPUs)
   BENCH_WINDOWS_LITERT_DIR    the dir under <root>\\engines of the LiteRT-LM build to run (default litert)
   BENCH_WINDOWS_INVOCATION    an invocation to resume (its finished runs are kept; the job does not start when one of
-                              them ran another model file, engine folder, prompt or context size than its row
-                              names today)
+                              them ran another model file, engine folder, prompt, pass count or context size than its
+                              row names today)
   BENCH_WINDOWS_GPU_SAMPLE_SECONDS  N: the job reads the NVIDIA GPU every N s while a GPU row's engine runs
                               (run_job.ps1 -GpuSampleSeconds; default 0 = no read while it runs)
   BENCH_WINDOWS_ENGINE_QOS    on | off | alt: High QoS on each run's engine process, none, or every other run of a
@@ -51,6 +51,7 @@ its records would name no engine.
 import base64
 import datetime
 import functools
+import hashlib
 import json
 import os
 import pathlib
@@ -91,10 +92,14 @@ def host() -> str:
     return env("BENCH_WINDOWS_SSH_HOST", "winpc")
 
 
+# A link that dies without a word would hold a call for its whole time limit: ssh's own checks end it after about a minute.
+LINK = ["-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"]
+
+
 def ssh(command: str, timeout: int = 300, check: bool = True, runner=subprocess.run) -> subprocess.CompletedProcess:
     """One PowerShell command on the host; its stdout as text."""
     full = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + command
-    done = runner(["ssh", "-o", "ConnectTimeout=20", host(), full], capture_output=True, text=True,
+    done = runner(["ssh", *LINK, host(), full], capture_output=True, text=True,
                   errors="replace", timeout=timeout, check=False)
     if check and done.returncode != 0:
         raise RuntimeError(f"ssh {host()}: exit {done.returncode}: {done.stderr.strip()[:500]}")
@@ -117,12 +122,12 @@ def model_dir() -> str:
 def scp_up(local: pathlib.Path, remote: str, runner=subprocess.run) -> None:
     # scp reads a remote path with a colon after the host: C:/Users/... (forward slashes) is what it takes
     target = f"{host()}:{remote.replace(chr(92), '/')}"
-    runner(["scp", "-q", "-r", str(local), target], check=True, timeout=1800)
+    runner(["scp", "-q", "-r", *LINK, str(local), target], check=True, timeout=1800)
 
 
 def scp_down(remote: str, local: pathlib.Path, runner=subprocess.run) -> None:
     source = f"{host()}:{remote.replace(chr(92), '/')}"
-    runner(["scp", "-q", "-r", source, str(local)], check=True, timeout=1800)
+    runner(["scp", "-q", "-r", *LINK, source, str(local)], check=True, timeout=1800)
 
 
 def bring_logs(logs_remote: str, logs_local: pathlib.Path) -> None:
@@ -139,9 +144,15 @@ def bring_logs(logs_remote: str, logs_local: pathlib.Path) -> None:
               "folder; read it before the file goes anywhere", file=sys.stderr)
 
 
-def check_kept_runs(plan: rwm.Plan, logs_remote: str) -> None:
+def request_file(row: rwm.WinRow, plan: rwm.Plan) -> bytes:
+    """The body a llama-server row sends, as the job folder holds it (requests\\<row>.json)."""
+    return json.dumps(rwm.server_request(row, plan.models[rwm.model_key(row)][0].name), ensure_ascii=False).encode("utf-8")
+
+
+def check_kept_runs(plan: rwm.Plan, logs_remote: str, job_remote: str) -> None:
     """Before a resumed job starts: the runs the host kept from its earlier starts have to be these rows'
-    (run_windows_matrix.check_runs), or hours of new runs would end in a refused import."""
+    (run_windows_matrix.check_runs), or hours of new runs would end in a refused import. A llama-server run's log does not
+    name its text, so the request of the last start, still in the job folder, has to be the one its row sends today."""
     if ssh(f"Test-Path '{logs_remote}'").stdout.strip() != "True":
         print("== nothing to keep: the host holds no log of an earlier start")
         return
@@ -149,6 +160,13 @@ def check_kept_runs(plan: rwm.Plan, logs_remote: str) -> None:
         logs = pathlib.Path(tmp) / logs_remote.rsplit("\\", 1)[-1]
         bring_logs(logs_remote, logs)
         kept = rwm.check_runs(plan, logs, env("BENCH_WINDOWS_LITERT_DIR", "litert"))
+        sent = {f"{row.row_id}.json": hashlib.sha256(request_file(row, plan)).hexdigest() for row in plan.rows if row.server
+                and any((logs / f"{name}.json").is_file() for k in range(1, row.runs + 1) for _, name in row.run_logs(k))}
+    other = host_mismatch(f"{job_remote}\\requests", sent) if sent else []
+    if other:
+        raise RuntimeError(f"{job_remote}\\requests: {', '.join(other)} is missing or holds another request than its row "
+                           "sends today, so the runs kept from the earlier start are not known to be these rows': resume with "
+                           "the cells file it was started with, or start a new invocation")
     print(f"== {kept} launch(es) kept from earlier starts are these rows'")
 
 
@@ -174,6 +192,8 @@ def stage_llama(plan: rwm.Plan, args) -> None:
         want = rwm.llama_files(pins[label])
         if any(row.two_launch and row.tool == tool for row in plan.rows):
             want = {**want, **rwm.llama_bench_files(pins[label])}
+        if any(row.server and row.tool == tool for row in plan.rows):
+            want = {**want, **rwm.llama_server_files(pins[label])}
         if not host_mismatch(remote_dir, want):
             print(f"  {tool}: {label} already on the host")
             continue
@@ -239,6 +259,9 @@ def write_job(plan: rwm.Plan, job_dir: pathlib.Path) -> None:
         if row.native:
             continue
         (prompts / f"{row.task}.txt").write_bytes(rwm.prompt_file(row.task).read_bytes())
+        if row.server:
+            (job_dir / "requests").mkdir(exist_ok=True)
+            (job_dir / "requests" / f"{row.row_id}.json").write_bytes(request_file(row, plan))
 
 
 def whole_number(name: str) -> str:
@@ -332,6 +355,11 @@ def start_detached(command: str, clear: str = "") -> None:
                f"@{{ CommandLine = '{quoted}'; CurrentDirectory = '{root()}' }}; $r.ReturnValue")
     if done.stdout.strip().splitlines()[-1:] != ["0"]:
         raise RuntimeError(f"could not start the job: {done.stdout.strip()[:300]}")
+
+
+def stop_job(logs_remote: str) -> None:
+    """Asks a running job to end after the run it is in (run_job.ps1 Get-StopReason); its records are written as usual."""
+    ssh(f"New-Item -ItemType File -Force '{logs_remote}\\job.stop' | Out-Null")
 
 
 def ssh_stream(command: str, idle_seconds: float = WAIT_IDLE_SECONDS, popen=subprocess.Popen):
@@ -547,7 +575,7 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
     stage_llama(plan, args)
     scp_up(RUN_JOB, f"{root()}\\run_job.ps1")
     if env("BENCH_WINDOWS_INVOCATION"):
-        check_kept_runs(plan, logs_remote)
+        check_kept_runs(plan, logs_remote, job_remote)
     with tempfile.TemporaryDirectory(prefix="winjob-") as tmp:
         job_dir = pathlib.Path(tmp) / invocation
         job_dir.mkdir()

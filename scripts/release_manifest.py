@@ -15,6 +15,8 @@ PLATFORMS = {name: f"{name}-arm64" for name in ("android", "macos", "ios")}
 COMMIT = re.compile(r"[0-9a-f]{40}", re.IGNORECASE)
 SHA256 = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
 VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+"
+EXECUTORCH_TAG = re.compile(rf"[a-z]+-executorch-({VERSION})")
+LICENCE_FILES = ("NOTICE.txt", "THIRD_PARTY_LICENSES.txt")
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar", ".tgz", ".zip", ".7z", ".apk", ".ipa")
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 
@@ -268,9 +270,12 @@ def derive(release, assets):
     archives = archive_assets(assets)
     names = [tag, *(row["name"] for row in archives)]
     platform = PLATFORMS.get(tag.partition("-")[0])
-    lite = legacy_litert_version(tag, archives, platform)
-    engines = {"litert-lm": {"version": lite, "commit": None}}
-    if platform != PLATFORMS["android"]:
+    executorch = EXECUTORCH_TAG.fullmatch(tag)
+    if executorch:
+        engines = {"executorch": {"version": executorch[1], "commit": None}}
+    else:
+        engines = {"litert-lm": {"version": legacy_litert_version(tag, archives, platform), "commit": None}}
+    if platform != PLATFORMS["android"] and not executorch:
         engines["llama.cpp"] = {"version": explicit_version(r"(?:^|[-_])llama(?:\.cpp)?[-_](b\d+)(?=$|[-_.])", names)}
         engines["mlx-swift"] = {"version": explicit_version(r"(?:^|[-_])mlx-swift[-_]v?(\d+\.\d+\.\d+)(?=$|[-_.])", names),
                                 "commit": None}
@@ -321,6 +326,33 @@ def add_bundle_records(entry, directory, platform):
     entry["built"] = build_dates.pop() if len(build_dates) == 1 else None
     if len(set(libraries)) == 1 and named in (None, libraries[0][0]):
         entry["engines"]["litert-lm"] = dict(zip(("version", "commit"), libraries[0]))
+
+
+def add_executorch_records(entry, directory):
+    """What an ExecuTorch archive holds, from the copies of its BUILD_INFO.json and SHA256SUMS in DIRECTORY/ARCHIVE_STEM/:
+    the engine's commit, the delegate, and the sha256 of each program and licence text."""
+    engine, built = entry["engines"]["executorch"], set()
+    for row in entry["archives"]:
+        folder = directory / row["name"].removesuffix(".tar.gz")
+        require(folder.is_dir(), f"{folder}: no build records for this archive")
+        info = read_json(folder / "BUILD_INFO.json")
+        files = {}
+        for line in (folder / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+            digest, _, name = line.partition("  ")
+            require(SHA256.fullmatch(digest) and name and name not in files, f"{folder}/SHA256SUMS: invalid line {line!r}")
+            files[name] = digest.lower()
+        info_sha256 = hashlib.sha256((folder / "BUILD_INFO.json").read_bytes()).hexdigest()
+        require(files.pop("BUILD_INFO.json", None) == info_sha256, f"{folder}: BUILD_INFO.json is not the archive's own")
+        require(set(files) == {*info["runners"], *LICENCE_FILES},
+                f"{folder}: expected the programs of BUILD_INFO.json and {' and '.join(LICENCE_FILES)}, got {sorted(files)}")
+        for name, runner in info["runners"].items():    # the Mac's record names tag and commit once, for all programs
+            tag = runner.get("observed") or info.get("tag")
+            require((runner.get("sha256") or runner.get(f"{name}_sha256")) == files[name], f"{folder}: records disagree on {name}")
+            require(tag == engine["version"], f"{folder}: {name} was built from {tag}")
+            merge(engine, {"commit": runner.get("commit") or info.get("commit")})
+            built.add(utc_date(runner.get("built_at")))
+        row.update(variant=info["backend"], default=len(entry["archives"]) == 1, files=files)
+    entry["built"] = built.pop() if len(built) == 1 else None
 
 
 def load_manifest(directory, tag, assets):
@@ -401,10 +433,14 @@ def index(args):
         source = "manifest" if has_manifest else "derived"
         records = args.records / tag if args.records else None
         # The names of a macOS or iOS release do not say which library each archive holds.
-        require(has_manifest or records is None or records.is_dir() or entry["platform"] == PLATFORMS["android"]
+        no_records_yet = entry["platform"] == PLATFORMS["android"] and "executorch" not in entry["engines"]
+        require(has_manifest or records is None or records.is_dir() or no_records_yet
                 or not entry["archives"], f"{tag}: add a release.json or build records in {records}")
         if not has_manifest and records is not None and records.is_dir():
-            add_bundle_records(entry, records, entry["platform"].partition("-")[0])
+            if "executorch" in entry["engines"]:
+                add_executorch_records(entry, records)
+            else:
+                add_bundle_records(entry, records, entry["platform"].partition("-")[0])
             source = "bundle-records"
         set_release_core_ai_pin(entry["engines"], entry["archives"])
         entry.update(tag=tag, assets=assets, published_at=release.get("published_at"),

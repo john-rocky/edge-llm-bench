@@ -20,13 +20,18 @@ Outputs (overwritten each run — derived data, raw stays canonical):
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
 this script is the bridge for pre-v1 records.
 """
-import argparse, csv, glob, io, json, os, subprocess, sys
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import GET_ALL_RECORDS, atomic_write, corrected_engine, left_out_records  # noqa: E402
-import run_flags  # noqa: E402
+import argparse, csv, functools, glob, io, json, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
+                          current_label, left_out_records)
+import lab_pairs  # noqa: E402
+import run_flags  # noqa: E402
+import stored_reply  # noqa: E402
+from parsers import is_llama_bench_record, llama_bench_counted  # noqa: E402
+
 OUT = os.path.join(ROOT, "results", "summary")
 
 
@@ -196,6 +201,22 @@ def text_screen_of(f, cache, raw_dirs=None):
     return cache[d]
 
 
+def first_token_clock(d, platform):
+    """What `firstTokenLatencyMS` of a Mac or iPhone text record spans: the clock the record names, else the one its program
+    had. None on every other record. ExecuTorch's runner opens its window at the call (the tokenizer is in it) and closes it
+    where the first token is picked, right before its text; its unit is 1 ms, so it is the same clock."""
+    if platform not in ("mac", "ios") or (d.get("task") or "").startswith("native-benchmark-"):
+        return None
+    if clock := (d.get("conditions") or {}).get("firstTokenClock"):
+        return clock
+    harness = str((d.get("provenance") or {}).get("harness") or "")
+    if harness.endswith("ortgenai_mac.py"):
+        return "prompt pass and first pick"
+    if harness.endswith(("executorch_mac.py", "litertlm_npu_mac.py")) or (d.get("metrics") or {}).get("streamedChunkCount"):
+        return "call to first text"
+    return None
+
+
 def text_check_of(d, screen=None):
     """conditions.textCheck as the summary's text_check (text-check-rule): "PASS",
     "FAIL:<flag>,<flag>" (the flags android/bench/parsers.text_integrity raised), or ""
@@ -203,8 +224,8 @@ def text_check_of(d, screen=None):
     Mac and iPhone runners write none) reads its campaign dir's text_screen.json (`screen`):
     "FAIL:<rule>,<rule>" (the session checker's reply-empty / reply-loop / reply-off-task)
     or "PASS:screen" for a run the screen names by record id under the record's cell, ""
-    for one it does not name. A FAIL run stays a row here; render_leaderboard.arm_row keeps
-    it out of every metric pool."""
+    for one it does not name. device_row sets it right by the stored reply (stored_reply.verdict).
+    A FAIL run stays a row there; render_leaderboard.arm_row keeps it out of every metric pool."""
     c = d.get("conditions")
     tc = c.get("textCheck") if isinstance(c, dict) else None
     if isinstance(tc, dict):
@@ -322,6 +343,19 @@ def backend_registered_of(d):
     return "false" if "backend-not-registered" in flags else "true"
 
 
+def llama_bench_rates_of(f, d):
+    """parsers.llama_bench_counted of the record d stored at f (same-pass-rule), with the log
+    provenance.rawLog names beside the record; {} for a record of any other tool."""
+    if not is_llama_bench_record(d):
+        return {}
+    try:
+        with open(os.path.join(os.path.dirname(f), d["provenance"]["rawLog"]), encoding="utf-8", errors="replace") as fh:
+            log = fh.read()
+    except (OSError, KeyError, TypeError):
+        log = None
+    return llama_bench_counted(d, log)
+
+
 def platform_of(d):
     """ios / mac / android / windows, from the record itself (never from file paths)."""
     dev = d.get("device", {})
@@ -353,7 +387,10 @@ DEVICE_FIELDS = [
     "mem_resident_peak_mb", "text_check", "cpu_capped", "cpu_max_freq",
     "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb",
     "mem_external_median_mb", "mem_external_peak_mb", "mem_overlap_at_total_peak_mb",
-    "cpu_cap_start_drop_pct", "run_flags", "source_record",
+    "cpu_cap_start_drop_pct", "run_flags", "bench_pass", "prefill_tps_mean", "decode_tps_mean",
+    "model_sha256", "model_disk_mb",
+    "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
+    "pass_state", "ttft_clock", "source_record",
 ]
 
 
@@ -397,6 +434,8 @@ def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_compari
             d = json.load(open(f))
         except Exception:
             continue
+        if not isinstance(d, dict):  # a file cut short can still be valid JSON
+            continue
         rid = d.get("id")
         if rid:
             if rid in seen_ids:
@@ -419,7 +458,7 @@ def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_compari
             continue
         try:
             records = keyed_jsonl(f)
-        except json.JSONDecodeError:
+        except (ValueError, AttributeError):  # not JSON, not text, or a line that is no object
             continue
         for key, d in records.items():
             rid = d.get("id")
@@ -479,6 +518,89 @@ def _source_and_campaign(f, raw_dirs):
                  else os.path.basename(camp_dir))
 
 
+@functools.lru_cache(maxsize=8)     # the iterations of one launch share its log
+def _log_first_steps(path):
+    from parsers import litert_first_steps
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return litert_first_steps(fh.read())
+
+
+HELD_TOKENS, LATE_STEPS, STOOD_STILL_MS = 50, 50, 60_000
+
+
+def first_text_late(d):
+    """Why a record's time to first token is none, in words; "" where it may stand. A time of 0 ms is no time: no text was handed
+    over in the run (4 records of gemma-3-270m, v0.18.0, iPhone 17 Pro). The first text of a LiteRT-LM text task on the Mac or
+    iPhone can also come so late that it says nothing about the first token.
+    Three signs, each far from every other record (2,928 records to 2026-12-23):
+    - text held back: tokens picked but not handed over one by one (generatedTokenCount - streamedChunkCount). Qwen3-1.7B in
+      v0.16.0 has 401 and 476 of them (16 records), every other record fewer than 20;
+    - a later pass whose first text comes more than 50 mean steps after the prompt: MiniCPM5-1B in v0.16.0, 71 to 74 steps on
+      both devices. No other later pass is above 30. A first pass can wait that long for its start-up, so it keeps its time;
+    - more than a minute after the prompt: the program stood still (3 records, about 600 s; the next longest wait is 9 s)."""
+    m = d.get("metrics", {})
+    if m.get("firstTokenLatencyMS") == 0:
+        return "no first text was recorded"
+    if (platform_of(d) not in ("mac", "ios") or not (d.get("runtime") or "").startswith("litert-lm")
+            or (d.get("task") or "").startswith(("native-", "endurance"))):
+        return ""
+    first, tokens, prompt, decode = (m.get(k) for k in ("firstTokenLatencyMS", "promptTokenCount", "promptTokensPerSecond", "decodeTokensPerSecond"))
+    if not (first and tokens and prompt and decode):
+        return ""
+    made, pieces, late = m.get("generatedTokenCount"), m.get("streamedChunkCount"), first - tokens / prompt * 1e3
+    if late > STOOD_STILL_MS:
+        return f"first text {late / 1e3:.0f} s after the prompt: the program stood still"
+    if made and pieces and made - pieces >= HELD_TOKENS:
+        return f"first text held back: {made - pieces} of {made} tokens came without a text of their own"
+    if not m.get("coldRun") and late * decode / 1e3 > LATE_STEPS:
+        return f"first text held back: it came {late * decode / 1e3:.0f} average reply steps after the prompt"
+    return ""
+
+
+@functools.lru_cache(maxsize=8)
+def _log_wrote_cache(path):
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return any("XNNPack weight cache: written to" in line or "XNNPack weight cache build for" in line for line in fh)
+
+
+def wrote_cache(f, d):
+    """Did an Android launch of LiteRT-LM on the CPU write its weight cache? By the engine's own lines in the run's stored log: 192 launches
+    to 2026-12-23 have them and a record without the mark (metrics.firstEver missing or false)."""
+    log = (d.get("provenance") or {}).get("rawLog")
+    if not log or platform_of(d) != "android" or not (d.get("runtime") or "").startswith("litert-lm-cpu"):
+        return False
+    path = os.path.join(os.path.dirname(f), log)
+    return os.path.isfile(path) and _log_wrote_cache(path)
+
+
+def first_step_of(f, d):
+    """(this run's, after a warm-up, at most) milliseconds from the end of a LiteRT-LM run's prompt clock to its first
+    output token, each None where the run has no such number. The first two are measured, on Android and Windows, and read
+    from the run's stored log (no record is changed). After a warm-up = the second iteration of the same process, for the
+    record of the first one, and the record's own iteration for any later one. At most, on the Mac and iPhone: the
+    program's own clock to the first streamed text, which the engine hands over after the token, or the engine's clock
+    of this pass alone, where the opening of the conversation may still be in it (firstStepAtMostMS; the programs take the
+    earlier passes of an engine that stayed loaded off before they write it)."""
+    m = d.get("metrics", {})
+    if not (d.get("runtime") or "").startswith("litert-lm"):
+        return None, None, None
+    if platform_of(d) in ("android", "windows"):
+        log = (d.get("provenance") or {}).get("rawLog")
+        path = log and next((p for p in (os.path.join(os.path.dirname(f), log), os.path.join(ROOT, log)) if os.path.isfile(p)), None)
+        steps = [s.get("firstStepMS") for s in _log_first_steps(path)] if path else []
+        # a launch with one record holds the warm-up and the measured iteration, and the record is the last one's
+        at = (d.get("conditions") or {}).get("iterationIndex") or len(steps)
+        if not 0 < at <= len(steps):
+            return m.get("firstStepMS"), None, None
+        return steps[at - 1], steps[max(at, 2) - 1] if len(steps) > 1 else None, None
+    if m.get("firstStepAtMostMS"):
+        return None, None, m["firstStepAtMostMS"]
+    tokens, prompt, text = (m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "promptTokensPerSecondWallClock"))
+    if tokens and prompt and text and prompt > text and not first_text_late(d):
+        return None, None, round((tokens / text - tokens / prompt) * 1e3, 3)
+    return None, None, None
+
+
 def device_row(f, d, screens, campaign=None, raw_dirs=None):
     """One device-runs.csv row of the record d stored at f, or None for a record without metrics;
     screens caches each campaign dir's text_screen.json (text_screen_of). raw_dirs: build_device's
@@ -488,12 +610,25 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     prefill-drop). A DDP lab unit's record (device.ddp, android/ddp/record.py) gets the device
     "<modelIdentifier> (DDP <catalog id>)", never the attached phone's identifier."""
     m, dev, model = d.get("metrics", {}), d.get("device", {}), d.get("model", {})
-    if not m:
+    if not m or (d.get("conditions") or {}).get("profiling"):  # a run with a profiler on is no speed result (./bench profile)
         return None
     cpu_capped, cpu_max_freq = cpu_cap_of(d)
+    counted = llama_bench_rates_of(f, d)
+    late, (first_step, first_step_warm, first_step_max) = first_text_late(d), first_step_of(f, d)
+    text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
+    flags, stamp = stored_reply.run_flags_of(f, d), m.get("harnessStamp")
+    # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
+    text_check = stored_reply.verdict(text_check, flags)
     source, found = _source_and_campaign(f, raw_dirs)
     if campaign is None:
         campaign = found
+    if run_flags.PROMPT_CLOCK_EARLY in flags:
+        # the fix of that clock left the stamp as it was, and a series is compared within one stamp only
+        stamp = f"{stamp or ''}+{run_flags.PROMPT_CLOCK_EARLY}"
+    split = (d.get("conditions") or {}).get("mlxPrefillSplit")
+    if split and (m.get("promptTokenCount") or 0) > 1024:
+        # the same for the chunks in which MLX reads a long prompt: at most 1,024 tokens, and 1,023 since 2026-12-23
+        stamp = f"{stamp or ''}+mlx-chunk-{max(map(int, split.split('+')))}"
     return {
         "source": source,
         "campaign": campaign,
@@ -506,18 +641,19 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "engine_artifact": d.get("engineArtifact"),
         "model_id": model.get("id"),
         "model_file": os.path.basename(str(model.get("file") or model.get("primaryFile") or "")) or None,
-        "quantization": model.get("quantization"),
+        "quantization": current_label(model.get("quantization")),
         "task": d.get("task"),
         # the version of the task's prompt text (2026-10-19, prompts/text/versions.tsv): the 1K
         # task's text changed under its id, and a series across two versions is never compared
         "prompt_version": prompt_version_of(d),
-        "harness_stamp": m.get("harnessStamp"),
-        "decode_tps": m.get("decodeTokensPerSecond"),
+        "harness_stamp": stamp,
+        # a llama-bench record's rates: the repetition that counts, not the mean (same-pass-rule; bench_pass below)
+        "decode_tps": counted.get("decode", m.get("decodeTokensPerSecond")),
         "decode_tps_wall": m.get("decodeTokensPerSecondWallClock"),
-        "prefill_tps": m.get("promptTokensPerSecond"),
+        "prefill_tps": counted.get("prefill", m.get("promptTokensPerSecond")),
         "prompt_tokens": m.get("promptTokenCount"),
         "gen_tokens": m.get("generatedTokenCount"),
-        "ttft_ms": m.get("firstTokenLatencyMS"),
+        "ttft_ms": None if late else m.get("firstTokenLatencyMS"),
         "mem_footprint_median_mb": m.get("memoryMedianMB"),
         "mem_resident_median_mb": m.get("memoryMedianResidentMB"),
         "energy_j_per_tok": m.get("energyJoulesPerToken"),
@@ -525,7 +661,12 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "thermal_final": m.get("finalThermalState"),
         "battery_state": dev.get("batteryState"),
         "cold_run": m.get("coldRun"),
-        "first_ever": m.get("firstEver"),
+        # of a launch that does its task several times, the one that built the engine's caches is out with all of its
+        # passes: it loaded and compiled in another state than the others (conditions.launchFirstEver, cold-warm-split)
+        # an Android launch that built the engine's file cache says so for all its passes in conditions.engineCache, and metrics.firstEver
+        # may be blank there. Not asked on a Mac: its runner removes LiteRT-LM's caches after every launch, so every launch builds them
+        "first_ever": True if (d.get("conditions") or {}).get("launchFirstEver")
+        or platform_of(d) == "android" and (lab_pairs.built_cache(d) or wrote_cache(f, d)) else m.get("firstEver"),
         # KV allocation the run was configured with (2026-09-18): the
         # long-context column measures one cell at several allocations,
         # and a derived row without this axis would pool them.
@@ -543,8 +684,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "mem_resident_peak_mb": m.get("memoryPeakResidentMB"),
         # the decoded-text verdict (2026-10-06), appended last like the peaks:
         # a FAIL run is a row, never a measurement (text-check-rule); a Mac / iPhone
-        # run's from its dir's text_screen.json (2026-10-19)
-        "text_check": text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs)),
+        # run's from its dir's text_screen.json (2026-10-19); set right by what the stored reply shows
+        # (2026-12-23, stored_reply.verdict)
+        "text_check": text_check,
         # the CPU frequency cap during the run (2026-10-07), appended after it:
         # a capped run is a row, never a measurement (cpu-cap-rule)
         "cpu_capped": cpu_capped,
@@ -566,9 +708,37 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "mem_overlap_at_total_peak_mb": (m.get("memoryAtTotalPeak") or {}).get("overlapMB"),
         # initial CPU frequency cap at launch start (empty on pre-start records)
         "cpu_cap_start_drop_pct": cpu_cap_start_drop_of(d),
-        # what the record says went wrong with the run, as flags (2026-12-23): scripts/run_flags.py says which
-        # of them leave it out of every number
-        "run_flags": ",".join(run_flags.flags_of(d)),
+        # what the record says went wrong with the run, as flags (2026-12-23), and what its stored reply says
+        # (2026-12-23): scripts/run_flags.py says which of them leave it out of every number
+        "run_flags": ",".join(flags),
+        # a llama-bench record (2026-12-23), appended last: which repetition its two rates are, in words, and
+        # the means of its repetitions; empty on every other row
+        "bench_pass": counted.get("pass"),
+        "prefill_tps_mean": counted.get("prefillMean"),
+        "decode_tps_mean": counted.get("decodeMean"),
+        # which content of a file that is replaced under the same name (2026-12-23), where the record has it
+        "model_sha256": model.get("sha256"),
+        # how large the model file is, in megabytes, where the record says it (2026-12-23): an order asks whether it heats the machine
+        "model_disk_mb": model.get("onDiskSizeMB"),
+        # LiteRT-LM's first output token after the prompt (2026-12-23), appended last: ttft_ms is the engine's own
+        # number there, which adds a mean decode step and measures nothing
+        "first_step_ms": first_step,
+        "first_step_warm_ms": first_step_warm,
+        "first_step_max_ms": first_step_max,
+        "ttft_left_out": late or None,
+        # a text launch that does its task several times: its last pass and this row's own (2026-12-23, conditions.countedPass
+        # and iterationIndex; bench_common.launch_rows says which passes a number reads); both empty on a record that does
+        # not name the last pass
+        "counted_pass": (d.get("conditions") or {}).get("countedPass"),
+        "launch_pass": (d["conditions"].get("iterationIndex") if (d.get("conditions") or {}).get("countedPass") else None),
+        # the place of the run's launch in its job or campaign, from 1 (2026-12-23), appended last, where the record has it:
+        # two releases that run one after the other are compared in both orders
+        "launch_index": (d.get("conditions") or {}).get("launchIndex"),
+        # what the engine had done in its process before this pass, as the runner wrote it (2026-12-23); empty
+        # where the record does not say
+        "pass_state": (d.get("conditions") or {}).get("passState"),
+        # what ttft_ms spans on a text task of the Mac and the iPhone (2026-12-23); empty on every other row
+        "ttft_clock": first_token_clock(d, platform_of(d)),
     }
 
 
@@ -579,6 +749,24 @@ def as_csv_row(row):
     "True" (2026-11-05: prefill-drop pooled a firstEver run, read 96.7 tok/s where the page read 78.18,
     and passed a 28.7 % fall)."""
     return {k: "" if v is None else str(v) for k, v in row.items()}
+
+
+def mark_first_ever_launches(rows):
+    """Set first_ever on every pass of an Android text launch whose first pass built the engine's caches (2026-12-23).
+
+    The launch loaded and compiled in another state than the others, so none of its passes is a run of the cell. The records of our own
+    phones mark the first pass alone (metrics.firstEver). Each pass is a file of its own there, and the passes of one launch share the
+    cell and the time. A record that names its counted pass says it itself, on every pass (launchFirstEver, device_row), and the
+    engines' own benchmark entry (native-benchmark-*) keeps its marks. rows: device_row dicts or the committed summary's rows, whose
+    values are text; changed in place."""
+    def launch(r):
+        return tuple(r.get(k) or "" for k in ("campaign", "device", "runtime", "engine_version", "model_id", "model_file", "task", "context_tokens", "timestamp"))
+    text = [r for r in rows if r["platform"] == "android" and r["timestamp"] and not r.get("counted_pass")
+            and not (r["task"] or "").startswith("native-benchmark-")]
+    built = {launch(r) for r in text if str(r["first_ever"]) == "True"}
+    for r in text:
+        if launch(r) in built:
+            r["first_ever"] = "True" if isinstance(r["first_ever"], str) else True      # arm_row compares the text of a row that was in a file
 
 
 def committed_rows(left_out):
@@ -610,6 +798,7 @@ def build_device(raw_dirs=None, out_dir=None):
         if row is not None:
             row["source_record"] = key
             rows.append(row)
+    mark_first_ever_launches(rows)
     rows.sort(key=lambda r: (r["campaign"], r["timestamp"] or ""))
     path = os.path.join(target_out, "device-runs.csv")
     fields = list(rows[0].keys()) if rows else DEVICE_FIELDS
@@ -700,6 +889,7 @@ def main(argv=None):
             "`model_file` (after `model_id`, 2026-10-19) is the artifact file the run loaded (the record's `model.file`, or\n"
             "`model.primaryFile` on the Apple native path; empty before): one model id can ship several files, and the\n"
             "session checker keys the prompt-token history by it (quant-label-rule: the recipe is visible in every row).\n"
+            "`quantization` is the record's label in the words used now (`bench_common.current_label`); a record keeps its own.\n"
             "`prompt_version` (after `task`, 2026-10-19) is the version of the task's prompt text (the record's\n"
             "`conditions.promptVersion`, `prompts/text/versions.tsv`), empty where the record names none:\n"
             "`long-context-1024-gen256` reads `noref-2026-10-19` from the filler tail on, empty before (the \"passage above\"\n"
@@ -707,7 +897,7 @@ def main(argv=None):
             "text. The session checker keys the prompt-token history by it, and a regression series across two versions is\n"
             "marked, never compared (`scripts/regression_watch.py` prompt_changed; `docs/dashboard-cells-v1.md` \"1K task tail\").\n"
             "`text_check` (after the peaks, 2026-10-06) is the record's `conditions.textCheck`:\n"
-            "`PASS`, `FAIL:<flags>`, or empty where the run's decoded text was not checked; a\n"
+            "`PASS`, `MARKED:<flags>`, `FAIL:<flags>`, or empty where the run's decoded text was not checked; a\n"
             "`FAIL` run stays a row here and in raw but pools into no number\n"
             "(`render_leaderboard.arm_row`; `methodology/fairness-rules.md` text-check-rule).\n"
             "A Mac or iPhone record carries no `conditions.textCheck`: its `text_check` comes from\n"
@@ -717,7 +907,11 @@ def main(argv=None):
             "Unlike the Android runner's check, written into the record at capture time from the\n"
             "stored decoded text, the screen runs on the sitting's dir before its commit and is kept\n"
             "beside the records (the same lexical tests, `android/bench/parsers.text_integrity`,\n"
-            "and the cell gate's loop test).\n\n"
+            "and the loop test). Since 2026-12-23 the stored reply sets either verdict right (`scripts/stored_reply.py`):\n"
+            "`FAIL:reply-without-its-prompt` and `FAIL:reply-broken` give no number; `MARKED:reply-repeats-itself` and\n"
+            "`MARKED:reply-off-task` give one that stands with the reason beside it and is in no order. The screen cannot call a\n"
+            "reply off the question by its beginning, and where the record keeps no more nobody can: `FAIL:reply-not-checked`,\n"
+            "no number.\n\n"
             "`cpu_capped` / `cpu_max_freq` (after `text_check`, 2026-10-07) are the CPU frequency\n"
             "cap the Android runner read during the run: `cpu_capped` = `true` when a cpufreq\n"
             "policy of the engine's CPUs sat below its hardware maximum (the record's\n"
@@ -726,7 +920,9 @@ def main(argv=None):
             "policy (`conditions.cpuMaxFreqMHz`). A `true` run stays a row here and in raw; it\n"
             "pools into no number when `cpu_cap_drop_pct` is above the line\n"
             "(`render_leaderboard.CPU_CAP_MAX_DROP_PCT`, 15) and pools, counted, when it is at or\n"
-            "below it (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` cpu-cap-rule).\n\n"
+            "below it (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` cpu-cap-rule). On a\n"
+            "long-input task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the\n"
+            "engine release on that §13 names) and on the Android NPU and GPU arms it pools, counted, at any fall.\n\n"
             "`backend_registered` (after `cpu_max_freq`, 2026-10-07) reads the device lines in\n"
             "`conditions.backendRegistered` for Android llama.cpp side builds and Mac LiteRT-LM NPU.\n"
             "It is `true` when they show the cell's device,\n"
@@ -740,12 +936,51 @@ def main(argv=None):
             "else every CPU), one decimal; `0.0` where the caps were read and none of them fell,\n"
             "empty where they were not read. `render_leaderboard.arm_row` keeps a `cpu_capped`\n"
             "`true` run out of every number when it is above `CPU_CAP_MAX_DROP_PCT` (15) and pools\n"
-            "it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule).\n\n"
-            "`run_flags` (before `source_record`, 2026-12-23) is the run's flags, comma-separated: the record's\n"
+            "it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule); the long-input and\n"
+            "accelerator-arm runs above pool whatever this column says.\n\n"
+            "`run_flags` (after `cpu_cap_start_drop_pct`, 2026-12-23) is the run's flags, comma-separated: the record's\n"
             "`conditions.protocolFlags`, and what other fields say about how it ended (`engine-exit-<n>`, `stop-<reason>`,\n"
             "`status-failed`, `endurance-<status>`, a `native-benchmark-<P>x<D>` run's other token counts). The table in\n"
             "`scripts/run_flags.py` says which of them end the run: such a run stays a row here and in raw but pools into no number (`render_leaderboard.arm_row`;\n"
-            "`methodology/fairness-rules.md` run-ended-rule). So does a run with a flag the table does not know.\n\n"
+            "`methodology/fairness-rules.md` run-ended-rule). So does a run with a flag the table does not know. A run with\n"
+            "`prompt-clock-early` counts, but its `prefill_tps` does not: llama.cpp in the Mac and iPhone app before\n"
+            "2026-12-05 22:27 UTC, every task but `native-benchmark-*`. Its `harness_stamp` ends with the same words, so no\n"
+            "series is compared across the fix of that clock.\n\n"
+            "The `harness_stamp` of an MLX `native-benchmark-<P>x<D>` run of more than 1,024 tokens ends with the largest chunk in\n"
+            "which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxPrefillSplit`). The chunks changed on\n"
+            "2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.\n\n"
+            "The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,\n"
+            "`scripts/stored_reply.py`). `reply-without-its-prompt` and `reply-broken`: the run pools into no number.\n"
+            "`reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says\n"
+            "so beside its number, and no order is\n"
+            "read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode\n"
+            "speed. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
+            "keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most\n"
+            "often), so nobody can check it.\n\n"
+            "`bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on\n"
+            "llama-bench rows only (Android and Windows `llama.cpp*`, `native-benchmark-<P>x<D>`): which repetition\n"
+            "`prefill_tps` and `decode_tps` are (`prefill 1 of 5; decode 2 of 5`), and the means of the repetitions,\n"
+            "which the two columns held until then. The repetitions come from the record or, on a record of before\n"
+            "2026-12-23, from its log; where the log has none, the mean stays and `bench_pass` says so\n"
+            "(`decode mean, no log`); a decode launch of one repetition reads `decode first of 1`, and neither pools with\n"
+            "counted runs (`render_leaderboard.arm_row`). `after 5 prompt passes` marks the records whose two tests\n"
+            "shared one launch (`methodology/fairness-rules.md` same-pass-rule).\n\n"
+            "`model_sha256` (after `decode_tps_mean`, 2026-12-23) is the sha256 of the model file where the record has one: the\n"
+            "Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.\n"
+            "`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often\n"
+            "rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.\n\n"
+            "`counted_pass` and `launch_pass` (2026-12-23) are filled on a text launch that does its task several times: the\n"
+            "launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's\n"
+            "number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other\n"
+            "pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,\n"
+            "`methodology/fairness-rules.md` cold-warm-split).\n\n"
+            "`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine\n"
+            "had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,\n"
+            "`new engine in a used process`); empty on every record that does not say.\n\n"
+            "`ttft_clock` (before `source_record`, 2026-12-23): what `ttft_ms` spans on a text task of the Mac and the\n"
+            "iPhone. `call to first text`: the program's clock from its call to the first text of the reply. `prompt pass\n"
+            "and first pick`: ONNX Runtime's Mac records before that day, without the chat template, the tokenizer and the\n"
+            "generator's creation. Empty: not said. One median holds one clock (`render_leaderboard.arm_row`).\n\n"
             "Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,\n"
             "MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =\n"
             "`memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +\n"
@@ -754,6 +989,17 @@ def main(argv=None):
             "`memory{Median,Peak}ExternalMB`, the mapped file pages in the page table;\n"
             "`mem_overlap_at_total_peak_mb` = the overlaps subtracted at the total's peak\n"
             "(`memoryAtTotalPeak.overlapMB`). Definitions: `methodology/memory.md` \"Three places and a total\".\n\n"
+            "`first_step_ms`, `first_step_warm_ms`, `first_step_max_ms` (after `model_sha256`, 2026-12-23), LiteRT-LM\n"
+            "rows only: the time from the end of the prompt's clock to the first output token. `first_step_ms`: this run's,\n"
+            "measured. `first_step_warm_ms`: after a warm-up, from the second pass of the same process. Both from the stored\n"
+            "logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to\n"
+            "the first streamed text. `ttft_ms` of a row whose number the engine wrote is no such time: it adds one mean\n"
+            "decode step to the prompt. No record is changed. `methodology/measurement.md` \"TTFT\".\n"
+            "`ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first\n"
+            "text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).\n\n"
+            "`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,\n"
+            "where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.\n\n"
+            f"{KNOWN_WRONG_HEAD}\n\n" + "".join(f"- {line}\n" for line in KNOWN_WRONG) + "\n"
 
             "Release-regression diffing over this layer: `scripts/regression_diff.py`\n"
             "(quality joins on tag; device cells join on device/runtime/model/task/cold-warm\n"

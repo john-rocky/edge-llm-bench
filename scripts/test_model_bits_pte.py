@@ -287,6 +287,8 @@ class ClosedCount(unittest.TestCase):
             with patch.object(mb, "repo_json", return_value=TINY) as config:
                 self.assertEqual(mb.read_model(str(path))["groups"]["body"]["bpw"], 4.5)
             config.assert_called_once_with("org/base", revision="0" * 40)
+            with patch.object(mb, "repo_json", side_effect=AssertionError("asked the Hub")):
+                self.assertEqual(mb.read_model(str(path), config=TINY)["groups"]["body"]["bpw"], 4.5)
 
     def test_hub_reference(self):
         blobs = {"a/tiny.pte": Decoder().source().data}

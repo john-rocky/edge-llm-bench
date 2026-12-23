@@ -13,7 +13,8 @@ whether a person has to act. It only reads, and it ends within a minute.
 3. **Pages published**: the posts of the night, how many the session check held, how many were pushed and published,
    how old the page is, when the page's own job last ran and what holds it (`logs/dashboard-job/page-job.json`).
 4. **What stopped**: each device's lost night with its cause; a firing that measured nothing and why; an evening step that
-   never came; a run a sitting left out though it ended ok; every captured session that is not on main, since when,
+   never came; a list the schedule names that is not in the checkout (a person, at once); a run a sitting left out though
+   it ended ok; every captured session that is not on main, since when,
    why, and what comes next.
 5. **Who moves next**: a person, with the one command to type next; or the next firing, by itself.
 

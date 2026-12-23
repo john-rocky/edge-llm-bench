@@ -8,7 +8,8 @@ process per run, schema-v1 JSONL (docs/executorch-arm-v1.md).
 
 Run 1 is cold: a fresh runner process, no --warmup. Runs 2..N are warm: llama_main --warmup
 generates the same prompt once, unmeasured, in the same process and the second generation is
-measured. gemma4_e2e_runner has no warmup option, so a Gemma 4 cell takes --runs 1 here (its
+measured. The program ends after it, so every warm run is a launch of its own with one counted
+pass, where the other Mac programs count passes 2 to 4 of one launch. gemma4_e2e_runner has no warmup option, so a Gemma 4 cell takes --runs 1 here (its
 Mac rows are excluded in the cells file: the Mac headline is warm). The runner is the model
 family's (parsers.executorch_runner_for, checked against the recipe.json): llama_main for
 Qwen 3, gemma4_e2e_runner for Gemma 4, from --runner-dir (default
@@ -89,6 +90,13 @@ def device_info():
 
 
 BESIDE_VERIFIED = None  # (sha256, tag) once main() checked a beside= run's binary against its own entry
+
+
+def runner_directory(backend):
+    """The folder of this backend's runners. A beside= line runs the tag's own build dir only (ET_MAC_RUNNER_DIR names
+    the pinned runners)."""
+    named = None if os.environ.get("BENCH_EXECUTORCH_BESIDE") else os.environ.get("ET_MAC_RUNNER_DIR")
+    return Path(named or REPO / ".build" / f"executorch-{TAG}{'' if backend == 'xnnpack' else '-' + backend}")
 
 
 def witness(runner, binary_sha, backend="xnnpack"):
@@ -273,10 +281,7 @@ def main():
         ap.error("runs and timeout must be positive, pause nonnegative")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
-    # a beside= line runs the tag's own build dir only (ET_MAC_RUNNER_DIR names the pinned runners)
-    runner_dir = args.runner_dir or Path((None if os.environ.get("BENCH_EXECUTORCH_BESIDE")
-                                          else os.environ.get("ET_MAC_RUNNER_DIR")) or
-                                         REPO / ".build" / f"executorch-{TAG}{'' if args.backend == 'xnnpack' else '-' + args.backend}")
+    runner_dir = args.runner_dir or runner_directory(args.backend)
     try:
         inputs = parsers.executorch_inputs(str(args.model_dir), args.file, args.task, args.recipe, str(REPO))
     except ValueError as e:

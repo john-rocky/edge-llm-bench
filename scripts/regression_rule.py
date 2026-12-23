@@ -17,8 +17,11 @@ On the December 2026 checkout, 100 drops were red under the 5% rule.
 With spread and build checks, 26 are regressions, 36 are within spread,
 35 are same build, and 3 are unjudged.
 """
+import re
 from collections import defaultdict
 from math import ceil, isfinite
+
+from bench_common import corrected_engine
 
 SPREAD_FLAG = 5.0  # percent
 VERDICTS = ("regression", "within-spread", "same-build", "unjudged")
@@ -26,10 +29,20 @@ RULE_VERSION = "build-and-spread-v2"
 MIN_SPREAD_SAMPLES = 4
 
 
+def false_stamp(point):
+    """Do a point's artifacts name a version that did not run? One pins file stamped the version and the artifact of some Mac
+    sittings; bench_common.corrected_engine knows which, and point["engine"] is its answer already."""
+    sitting = point.get("sitting") or point.get("campaign") or ""
+    named = [re.match(r"CLiteRTLM_mac\S*@(v[\d.]+)", artifact or "") for artifact in point.get("engine_artifact") or ()]
+    return any(corrected_engine(sitting, "mac", "litert-lm", found[1])[1] for found in named if found)
+
+
 def build_changed(point, prev):
-    """Compare engine labels and the sets of known artifacts."""
+    """Compare engine labels and the sets of known artifacts. Beside a false stamp the label, which is corrected, decides alone."""
     if point["engine"] != prev["engine"]:
         return True
+    if false_stamp(point) or false_stamp(prev):
+        return False
     artifacts = set(filter(None, point.get("engine_artifact") or ()))
     prior = set(filter(None, prev.get("engine_artifact") or ()))
     if bool(artifacts) != bool(prior):
@@ -40,6 +53,23 @@ def build_changed(point, prev):
 def beyond_spread(pct, spread):
     """A drop strictly past the reporting threshold and any known spread."""
     return pct < -SPREAD_FLAG and (spread is None or -pct > spread)
+
+
+def change_verdict(vp):
+    """For a reader that also shows gains: the drop's test in both directions, on a vs_prev entry apply_verdicts
+    annotated. "slower" or "faster" = another version, past 5% and past the usual spread; "small" = within them;
+    "same" = the version did not change, also when it was built anew; "open" = past 5%, but too few repeats to know
+    the spread; None = nothing to compare with."""
+    pct = vp["pct"]
+    if pct is None or not isfinite(pct) or "build_changed" not in vp:
+        return None
+    if not vp["engine_changed"]:
+        return "same"
+    if not beyond_spread(-abs(pct), vp["spread"]):
+        return "small"
+    if vp["spread"] is None:
+        return "open"
+    return "slower" if pct < 0 else "faster"
 
 
 def apply_verdicts(series, metrics):

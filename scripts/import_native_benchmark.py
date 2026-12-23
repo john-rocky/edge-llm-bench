@@ -331,6 +331,10 @@ def core_ai_result(rec, source: Path, device_id: str, model_id: str | None, task
 #     launch share its launchIndex and its start time: --launch-times and --first-ever count
 #     launches (a line without `run=`, or with run=1, starts one), and firstEver marks only the
 #     launch's first line.
+#   - `pass_state` (since 2026-12-23) becomes conditions.passState: what the engine had done in the
+#     process before the pass. LiteRT-LM's lines also name their sampler (conditions.sampler), and
+#     from then on its passes share one engine unless the launch asked for benchmark()
+#     (`+litert-one-engine` in the harness stamp).
 # Core AI lines (`runtime=core-ai`, CoreAIRuntime.nativeBenchmarkStock: Apple's llm-benchmark
 # measurement on the stock path) import the same way, plus what that path prints:
 #   - one launch is one load followed by the warmup trial (`trial=0 cold=1`, the first generate on
@@ -359,6 +363,7 @@ V1_METRICS = (  # (record key, NATIVE_OK field, cast)
     ("promptTokensPerSecond", "prefill_tok_s", float),
     ("decodeTokensPerSecond", "decode_tok_s", float),
     ("firstTokenLatencyMS", "ttft_ms", float),
+    ("firstStepAtMostMS", "first_step_at_most_ms", float),  # LiteRT-LM, since 2026-12-23
     ("loadTimeSeconds", "init_s", float),  # LiteRT-LM: ~2x the wall clock (#4057, see to_result)
     ("memoryPeakDuringDecodeMB", "peak_mb", float),
     ("memoryMedianMB", "median_mb", float),
@@ -380,6 +385,19 @@ V1_COREAI_METRICS = (  # Core AI lines only: (record key, NATIVE_OK field, cast)
     ("warmupTrialSeconds", "warmup_trial_s", float),
 )
 LAUNCH_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+# LiteRT-LM on the Mac and the iPhone (MediaPipeRuntime.swift nativeHarnessSuffix, nativePackageNote): in the harness
+# stamp of a launch whose passes shared one engine, and what our copy of its Swift package changes for that.
+ONE_ENGINE = "+litert-one-engine"
+ENGINE_PACKAGE = ("LiteRT-LM's Swift package with one method made public (Engine.initializeForBenchmark) and every "
+                  "turn's counters added to BenchmarkInfo; ")
+
+
+def engine_package(harness, artifact) -> str | None:
+    if ONE_ENGINE not in (harness or ""):
+        return None
+    released = (artifact or "").startswith("CLiteRTLM") and ".xcframework.zip@v" in artifact
+    return ENGINE_PACKAGE + ("the engine is the released binary" if released
+                             else "the engine is the binary engineArtifact names")
 
 
 def load_like(path: Path) -> dict:
@@ -472,6 +490,12 @@ def to_schema_v1(rec, source: Path, like: dict, launch_time: str, index: int, in
             conditions[key] = v
     if core_ai:
         conditions.update({"warmupTrials": 1, "sampler": "greedy"})
+    if f.get("pass_state"):  # PassState.consoleField (BenchmarkResult.swift), since 2026-12-23
+        conditions["passState"] = f["pass_state"].replace("_", " ")
+    if (rest := num("rest_before_s", int)) is not None:
+        conditions["restBeforeSeconds"] = rest
+    if f.get("sampler"):
+        conditions["sampler"] = f["sampler"].replace("_", " ")
     if family_of(rec) in ("llama.cpp", "llama.cpp-cpu"):
         if (allocated := num("context_tokens_allocated", int)) is not None:
             conditions["contextTokensAllocated"] = allocated
@@ -495,6 +519,8 @@ def to_schema_v1(rec, source: Path, like: dict, launch_time: str, index: int, in
         "metrics": metrics,
         "provenance": {"rawLog": str(source), "harness": "scripts/import_native_benchmark.py"},
     }
+    if note := engine_package(f.get("harness"), out["engineArtifact"]):
+        conditions["enginePackage"] = note
     if like.get("modelRevision"):
         out["modelRevision"] = like["modelRevision"]
     return out

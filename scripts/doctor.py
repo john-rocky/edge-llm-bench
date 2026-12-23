@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bench doctor — preflight for the standing matrix.
+"""bench doctor: what is missing on this computer, and the command that fixes it.
 
 Says what is missing BEFORE a run dies on it, with the exact fix command.
 Born from the 2026-08-26 fresh-clone rehearsal, where every finding below was
@@ -8,11 +8,11 @@ runner silently picking up an out-of-repo yardstick, a bootstrap default tag
 three releases behind the published rows, and `bench matrix` "succeeding"
 with zero cells run.
 
-Where the released programs are enough, the fix is `./bench setup mac` or `./bench setup android`
+Where the released programs are enough, the fix is `./bench setup` or `./bench setup android`
 (scripts/bench_setup.py). Xcode and the vendored engines are checked only for a checkout that runs a
 program it built itself: they are for people who change the harness.
 
-  ./bench doctor                       # common + mac; devices best-effort
+  ./bench doctor                       # this computer, a Mac or a Linux one; what a phone needs is a hint only
   ./bench doctor --platform iphone     # device absence is then a failure
   ./bench doctor --platform ddp        # DDP lab phones: gcloud, huggingface_hub, the pinned engine files
 
@@ -68,10 +68,40 @@ def check_common():
         os.path.expanduser("~/.cache/huggingface/token"))
     check(OK if tok else SKIP, "HF auth",
           "" if tok else "public models download anonymously; gated ones (Gemma) need `hf auth login`")
-    st = os.statvfs(ROOT)
-    free_gb = st.f_bavail * st.f_frsize / 1e9
+    free_gb = shutil.disk_usage(ROOT).free / 1e9
     check(OK if free_gb > 20 else WARN, f"disk free {free_gb:.0f} GB",
           "" if free_gb > 20 else "the model files take several GB per model")
+
+
+# ---------- linux ----------
+
+def check_linux():
+    """What `./bench compare` needs to measure this Linux computer's own processor."""
+    import linux_engines
+    import run_linux_cpu
+    try:
+        bench_setup.check_linux()
+    except bench_setup.Stop as exc:
+        check(SKIP, "this computer", str(exc))
+        return False
+    try:
+        device, conditions = run_linux_cpu.machine()
+    except ValueError as exc:
+        check(FAIL, "this computer", str(exc))
+        return False
+    check(OK, "this computer", f"Linux x86-64, {device['modelIdentifier']}: compare uses {conditions['cpuThreads']} threads")
+    try:
+        linux_engines.require_python("./bench compare ...")
+    except ValueError as exc:
+        check(FAIL, "python for LiteRT-LM", str(exc))
+    if linux_engines.missing(linux_engines.releases().values()):
+        check(WARN, "programs", "not here yet — run ./bench setup")
+        return True
+    try:
+        check(OK, "programs", ", ".join(linux_engines.fetch([linux_engines.LITERT, linux_engines.LLAMA], "./bench doctor")))
+    except ValueError as exc:
+        check(FAIL, "programs", str(exc))
+    return True
 
 
 # ---------- mac ----------
@@ -105,7 +135,7 @@ def check_mac(required):
                                                os.path.join("~", ".venvs", "ortgenai-0.17.1", "bin", "python")))
     check(OK if os.access(ort_py, os.X_OK) else SKIP, "onnxruntime-genai venv",
           ort_py if os.access(ort_py, os.X_OK) else
-          f"no python at {ort_py} - the onnxruntime-genai cells log SKIPPED; python3 -m venv that dir and "
+          f"only for the onnxruntime-genai rows, which are left out without it: no python at {ort_py}; python3 -m venv that dir and "
           "pip install onnxruntime-genai==0.17.1 onnxruntime==1.30.0 onnxruntime-ep-webgpu==0.4.0 "
           "huggingface_hub onnx jsonschema (docs/ortgenai-arm-v1.md)")
     if program and program.source == "own build":
@@ -183,8 +213,8 @@ def check_coreai_bundles():
     else:
         check(WARN if have else SKIP, "core-ai bundles",
               f"{len(have)}/{len(want)} staged under {cdir} — missing "
-              f"{', '.join(d for d in want if d not in have)} (those cells log SKIPPED; "
-              "staging recipe in docs/dashboard-cells-v1.md)")
+              f"{', '.join(d for d in want if d not in have)} (their rows are left out; "
+              "docs/dashboard-cells-v1.md says how to get them)")
     # The Core AI stock arm's five folders (Apple's exports, matrices/dashboard-coreai-v1-mac.cells;
     # CoreAIRuntime.bundleSpec / bench_matrix_mac.sh coreai_folder). Advisory the same way: a
     # missing folder is a SKIPPED cell.
@@ -196,14 +226,17 @@ def check_coreai_bundles():
     else:
         check(WARN if have else SKIP, "core-ai stock bundles",
               f"{len(have)}/{len(want)} staged under {cdir} — missing "
-              f"{', '.join(d for d in want if d not in have)} (those cells log SKIPPED; "
-              "staging and the specialization before a sitting in docs/coreai-arm-v1.md)")
+              f"{', '.join(d for d in want if d not in have)} (their rows are left out; "
+              "docs/coreai-arm-v1.md says how to get them)")
 
 
 # ---------- iphone ----------
 
 def check_iphone(required):
     lvl = FAIL if required else WARN
+    if sys.platform != "darwin":
+        check(FAIL if required else SKIP, "iPhone", "it is measured from a Mac")
+        return
     check(OK if which("gtimeout") else lvl, "gtimeout (coreutils)",
           "" if which("gtimeout") else "brew install coreutils — litert teardown hangs need it")
     rc, out = run(["xcrun", "devicectl", "list", "devices"], timeout=30)
@@ -278,7 +311,7 @@ def check_android(required):
 # ---------- ddp ----------
 
 def check_ddp(required):
-    # `bench matrix --ddp` (README "Run the Android cells on a Developer Device Platform phone"): no adb, no
+    # `bench matrix --ddp` (README "Quickstart for Android on the Developer Device Platform"): no adb, no
     # phone; the host needs gcloud signed in, huggingface_hub and the pinned LiteRT-LM Android files.
     lvl = FAIL if required else WARN
     gcloud = which("gcloud")
@@ -309,24 +342,33 @@ def check_ddp(required):
                                       f"{os.path.join(run_ddp.run_cell.ANDROID_BIN_DIR, tag)}")
     except SystemExit as e:
         check(lvl, "ddp engine files", f"{e}; fix: the TAG= and curl lines of README "
-                                       "\"Run the Android cells on a Developer Device Platform phone\", step 2")
+                                       "\"Quickstart for Android on the Developer Device Platform\"")
     except Exception as e:  # noqa: BLE001 — a driver that does not load is reported, not raised
         check(lvl, "ddp engine files", f"android/ddp/run_ddp.py did not load: {e!r}")
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="bench doctor")
+    ap = argparse.ArgumentParser(prog="./bench doctor", description="Say what is missing on this computer, and the command that "
+                                                                    "fixes it.")
     ap.add_argument("--platform", action="append",
                     choices=["mac", "iphone", "android", "ddp"],
-                    help="lane(s) to require; default: check all, require none but common")
+                    help="what you want to measure: whatever it needs and is not here is then a failure (ddp: phones of Google's "
+                         "Developer Device Platform)")
     args = ap.parse_args()
     req = set(args.platform or [])
 
     check_common()
-    check_mac("mac" in req or not req and sys.platform == "darwin")
+    measured = sys.platform == "darwin"  # is this computer one that compare measures?
+    if sys.platform.startswith("linux") and "mac" not in req:
+        measured = check_linux()
+    else:
+        check_mac("mac" in req or not req and sys.platform == "darwin")
     check_iphone("iphone" in req)
     check_android("android" in req)
-    check_ddp("ddp" in req)
+    if "ddp" in req:
+        check_ddp(True)
+    else:
+        check(SKIP, "Developer Device Platform", "only for phones in Google's lab: ./bench doctor --platform ddp")
 
     width = max(len(n) for _, n, _ in _RESULTS)
     icon = {OK: "  ok ", WARN: "warn ", FAIL: "FAIL ", SKIP: "skip "}
@@ -334,6 +376,10 @@ def main():
         print(f"{icon[status]} {name:<{width}}  {detail}".rstrip())
     fails = sum(1 for s, _, _ in _RESULTS if s == FAIL)
     print(f"\n{fails} failure(s)" if fails else "\nready")
+    if measured and not req and not fails:
+        setup = any(status == WARN and name == "programs" for status, name, _ in _RESULTS)
+        command = "./bench setup" if setup else f"./bench compare {bench_setup.FIRST_MODEL} --set w4 --fetch"
+        print(f"Next, a first comparison on this computer: {command}")
     return 1 if fails else 0
 
 

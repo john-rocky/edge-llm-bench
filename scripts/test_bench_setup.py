@@ -32,9 +32,11 @@ import build_summary
 import compare
 import compare_screen
 import doctor
+import linux_engines
 import mac_program
 import pin_bump
 import render_dashboard
+import run_linux_cpu
 
 REPO = Path(__file__).resolve().parents[1]
 MLX = "a" * 40
@@ -452,6 +454,16 @@ sys.exit(bench_setup.main())
         def versions():
             return mac_program.versions(mac_program.find(self.root, {}).pins)
         self.vendored(self.root, "v-old")
+        engine = app / "Vendored/LiteRT-LM/swift/Engine.swift"      # a method that one of our patches makes public
+        for text in (None, "  func initializeForBenchmark(prefillTokens: Int"):
+            if text:
+                engine.parent.mkdir()
+                engine.write_text(text)
+            built = build()
+            self.assertEqual((built.returncode, built.stdout), (1, ""))
+            self.assertEqual(built.stderr, "Vendored/LiteRT-LM is without patches/litert-lm-swift-engine-benchmark-public.patch"
+                                           " — run ios/BenchmarkApp/scripts/bootstrap.sh first\n")
+        engine.write_text("  public func initializeForBenchmark(prefillTokens: Int")
         built = build()
         self.assertEqual(built.returncode, 0, built.stderr)
         self.assertEqual(built.stdout.splitlines()[-1], str(self.root / ".build/dd-mac/Build/Products/Release/yardstick"))
@@ -517,7 +529,7 @@ sys.exit(bench_setup.main())
 
     def test_a_model_download_that_stops(self):
         file = {"ref": "org/model/m.gguf", "repo": "org/model", "file": "m.gguf", "bytes": 5_000_000}
-        args = argparse.Namespace(model="org/model", set="w4", device="m4max", private=False, file=[])
+        args = argparse.Namespace(model="org/model", set="w4", device=compare.this_computer(), private=False, now=False, quick=False, file=[])
         again = r"\./bench compare org/model --set w4 --fetch again"
         for error, words in ((URLError(OSError(8, "nodename nor servname provided")), "nodename.*check the network"),
                              (http.client.IncompleteRead(b""), "IncompleteRead.*check the network"),
@@ -617,6 +629,144 @@ class ThisMacTest(unittest.TestCase):
         self.assertTrue(archive["name"].endswith(".tar.gz") and archive["bytes"] > 0 and archive["sha256"])
         self.assertLessEqual(mac_program.version_key(version), mac_program.version_key(mac_program.pinned_tag(REPO)))
         self.assertEqual(set(mac_program.checkout_versions(REPO)), set(mac_program.NAMES))
+
+
+class FirstScreenTest(unittest.TestCase):
+    def test_every_machine_has_its_command(self):
+        """The README's first section: lines that are the same on a Mac and on Linux, and a table with all four machines."""
+        section = (REPO / "README.md").read_text(encoding="utf-8").split("\n## ")[1]
+        code = section.split("```")[1]
+        self.assertEqual([line for line in code.splitlines() if line.startswith("./bench")], [
+            "./bench setup", f"./bench compare {bench_setup.FIRST_MODEL} --set w4 --fetch",
+            f"./bench compare {bench_setup.FIRST_MODEL} --set w4"])
+        rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("|")]
+        self.assertEqual(rows[0][:2], ["Your machine", "The command"])
+        commands = {row[0].split()[0]: row[1] for row in rows[2:]}
+        self.assertEqual(list(commands), ["Mac", "Linux", "Windows", "Android"])
+        self.assertIn("six lines", commands["Mac"])
+        self.assertIn("six lines", commands["Linux"])
+        self.assertIn("windows/README.md", commands["Windows"])
+        self.assertIn("./bench setup android", commands["Android"])
+        self.assertNotIn("<measured>", (REPO / "README.md").read_text(encoding="utf-8"))
+
+
+class ThisLinuxTest(unittest.TestCase):
+    NEXT = f"./bench compare {bench_setup.FIRST_MODEL} --set w4 --fetch"
+
+    def setUp(self):
+        host = (dict(modelIdentifier="Example CPU", sockets=1, physicalCores=8), dict(cpuThreads=8))
+        for p in (patch.object(sys, "platform", "linux"), patch.object(bench_setup.platform, "machine", return_value="x86_64"),
+                  patch.object(run_linux_cpu, "machine", return_value=host), patch.object(linux_engines, "LITERT_PYTHON", (3, 9)),
+                  patch.object(linux_engines, "missing", return_value=["one"]),
+                  patch.object(linux_engines, "fetch", return_value=["LiteRT-LM v1", "llama.cpp b1"])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_main(self, main, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(*args)
+            except SystemExit as exc:
+                code = exc.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_what_this_computer_is(self):
+        for platform, machine, device in (("linux", "x86_64", "linux-cpu"), ("darwin", "arm64", "m4max"),
+                                          ("linux", "aarch64", None), ("win32", "AMD64", None)):
+            with self.subTest(platform=platform, machine=machine), patch.object(sys, "platform", platform), \
+                    patch.object(compare.this_system, "machine", return_value=machine):
+                self.assertEqual(compare.this_computer(), device)
+                if device is None:
+                    code, _, err = self.run_main(compare.main, ["Qwen/Qwen3-0.6B", "--dry-run"])
+                    self.assertEqual(code, 2)
+                    self.assertIn("is not one that compare can measure", err)
+
+    def test_setup_without_a_word_is_this_computer(self):
+        for words in ([], ["linux"]):
+            code, out, err = self.run_main(bench_setup.main, words)
+            self.assertEqual((code, err), (0, ""))
+            self.assertIn("The programs are here and checked: LiteRT-LM v1, llama.cpp b1.", out)
+            self.assertTrue(out.endswith(f"Next, the model files: {self.NEXT}\n"), out)
+        with patch.object(sys, "platform", "darwin"), patch.object(bench_setup, "setup_mac") as mac:
+            self.assertEqual(self.run_main(bench_setup.main, [])[0], 0)
+        mac.assert_called_once()
+        code, _, err = self.run_main(bench_setup.main, ["mac"])
+        self.assertEqual(code, 2)
+        self.assertIn("This is not a Mac. For this Linux computer run ./bench setup linux.", err)
+        with patch.object(bench_setup.platform, "machine", return_value="aarch64"):
+            code, _, err = self.run_main(bench_setup.main, [])
+        self.assertEqual(code, 2)
+        self.assertIn("a processor of the type aarch64, and the programs are built for x86-64", err)
+
+    def doctor(self):
+        with patch.object(doctor, "_RESULTS", []), patch.object(sys, "argv", ["doctor.py"]), \
+                patch.object(doctor, "check_android"):
+            return self.run_main(doctor.main)
+
+    def test_doctor_ends_with_the_next_command(self):
+        code, out, _ = self.doctor()
+        self.assertEqual(code, 0)
+        self.assertIn("Linux x86-64, Example CPU: compare uses 8 threads", out)
+        self.assertNotIn("not a Mac", out)
+        self.assertTrue(out.endswith("ready\nNext, a first comparison on this computer: ./bench setup\n"), out)
+        with patch.object(linux_engines, "missing", return_value=[]):
+            code, out, _ = self.doctor()
+            self.assertEqual(code, 0)
+            self.assertTrue(out.endswith(f"ready\nNext, a first comparison on this computer: {self.NEXT}\n"), out)
+            with patch.object(linux_engines, "fetch", side_effect=ValueError("llama.cpp b1 does not start on this system: x")):
+                code, out, _ = self.doctor()
+        self.assertEqual(code, 1)
+        self.assertIn("does not start on this system", out)
+        with patch.object(linux_engines, "LITERT_PYTHON", (99, 1)):
+            code, out, _ = self.doctor()
+        self.assertEqual(code, 1)
+        self.assertIn("needs Python 99.1 or newer", out)
+
+    def test_a_program_that_cannot_be_downloaded(self):
+        asset = {"tag": "b1", "artifact": "a.tar.gz", "bytes": 25_000_000}
+        self.doCleanups()  # the real fetch
+        with patch.object(linux_engines, "releases", return_value={"llama.cpp": asset}), \
+                patch.object(linux_engines, "missing", return_value=[asset]):
+            for error, words in ((URLError("no route"), "a.tar.gz"), (OSError(28, "No space left"), "The disk is full: free some space")):
+                said = []
+                with self.subTest(error=error), patch.object(linux_engines, "download", side_effect=error), \
+                        self.assertRaisesRegex(ValueError, words) as stopped:
+                    linux_engines.fetch(["llama.cpp"], "./bench setup", said.append)
+                self.assertIn("./bench setup", str(stopped.exception))
+                self.assertEqual(said, ["Downloading the program llama.cpp b1 (25 MB)"])
+
+
+    def test_a_damaged_program_is_loaded_again(self):
+        self.doCleanups()  # the real fetch
+        good = b"the program"
+        asset = {"tag": "b1", "artifact": "a.tar.gz", "bytes": 25_000_000, "url": "https://example.com/a.tar.gz",
+                 "artifact_sha256": hashlib.sha256(good).hexdigest()}
+        with tempfile.TemporaryDirectory() as temp, patch.object(linux_engines, "cache_folder", return_value=Path(temp)), \
+                patch.object(linux_engines, "releases", return_value={"llama.cpp": asset}), \
+                patch.object(linux_engines, "install"), \
+                patch.object(linux_engines, "urlopen", side_effect=lambda *_, **__: io.BytesIO(good)) as get:
+            path = Path(temp) / "b1/a.tar.gz"
+            path.parent.mkdir()
+            path.write_bytes(good[:5])
+            said = []
+            self.assertEqual(linux_engines.fetch(["llama.cpp"], "./bench setup", said.append), ["llama.cpp b1"])
+            self.assertEqual((said, path.read_bytes()),
+                             (["The program llama.cpp b1 on this computer is damaged.", "Downloading the program llama.cpp b1 (25 MB)"], good))
+            linux_engines.fetch(["llama.cpp"], "./bench setup", said.append)
+            self.assertEqual((get.call_count, len(said)), (1, 2))
+
+    def test_a_full_folder_for_temporary_files(self):
+        asset = {"tag": "b1", "artifact": "a.tar.gz", "bytes": 25_000_000}
+        self.doCleanups()
+        with patch.object(linux_engines, "releases", return_value={"llama.cpp": asset}), \
+                patch.object(linux_engines, "missing", return_value=[]), patch.object(linux_engines, "damaged", return_value=None), \
+                patch.object(linux_engines, "download"), \
+                patch.object(linux_engines, "install", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(ValueError) as stopped:
+                linux_engines.fetch(["llama.cpp"], "./bench setup")
+        self.assertEqual(str(stopped.exception), f"The folder for temporary files, {tempfile.gettempdir()}, is full. Free some space there, or "
+                                                 "put TMPDIR=/another/folder in front of the command, then run ./bench setup again.")
 
 
 class AndroidTest(SetupCase):

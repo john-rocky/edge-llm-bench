@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bench — the operations entrypoint for the standing matrix.
 
-  ./bench setup   mac | android [--serial SERIAL]   # the released programs, nothing to build (docs/setup.md)
+  ./bench setup   [mac | linux | android [--serial SERIAL]]   # the released programs, nothing to build (docs/setup.md)
   ./bench doctor  [--platform mac|iphone|android|ddp]   # what is missing, with the fix
   ./bench matrix  <cells-file> [--platform mac|iphone|android] [--campaign NAME]
   ./bench matrix  <cells-file> --ddp <DDP device id> [--campaign NAME] [--dry-run]   # android/ddp/run_ddp.py
@@ -13,18 +13,26 @@
   ./bench autopilot --switches              # what this checkout may push, publish or spend, and which file says so
   ./bench regress <cells-file> --engine <arm> [--version vX] --baseline <selector>
                   [--platform ...] [--campaign NAME]
-  ./bench profile <cells-file> [--campaign NAME] [--max-num-tokens A,B,C] [--allow-large-context]
-                  # LiteRT-LM per-op profiling: control + --enable_profiling pair per cell
-                  # -> <campaign>/profiles/PROFILE.md (android/bench/run_profile.py)
-  ./bench compare <ORG/NAME> [--set w8|w4|...] [--device linux-cpu|s26|...] [--dry-run | --fetch] [--verbose]
-                  # one model's files of the same bits across runtimes, on this Mac, a Linux machine's CPU
-                  # (linux-cpu) or a phone (docs/compare.md)
+  ./bench profile <row> [--beside <version|runtime|row>] [--ddp <DDP device id>]   # a row name, a record or a cells file
+                  # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
+  ./bench compare --list
+  ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
+                  # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
+                  # a Linux one) or on a phone (docs/compare.md)
+  ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
   ./bench pair check|table|quote-check ...
+  ./bench check-against <their.csv> [--map FILE] [--known FILE] [--csv FILE] [--html FILE]
+                  # do these numbers agree with another set, within a tolerance (docs/check-against.md)
+  ./bench bisect <alert id | cells file:line> [--good vX --bad vY] --route ddp:<id>|adb:<key> [--dry-run]
+                  # which release, library or commit made a row slower: builds in turns on one phone, a draft for a
+                  # person at the end (docs/engine-bisect-v1.md)
   ./bench release-watch
   ./bench pin-watch [--index PATH_OR_URL] [--json]
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
+  ./bench page    [--results DIR]           # one HTML file: the newest numbers, their history, what changed
+  ./bench digest  [--results DIR] [--link URL]   # the same in at most five lines, and changes.json for a program
   ./bench dashboard-job <device-key|auto>   # one slot of the recurring job (docs/dashboard-recurring-job-v1.md)
   ./bench dashboard-job auto --only <phone> # a phone's own firing (the design's section 12)
 
@@ -44,6 +52,7 @@ phone; docs/dashboard-autopilot-v1.md section 10.
 """
 import argparse
 import datetime
+import glob
 import os
 import shutil
 import signal
@@ -60,6 +69,18 @@ if not shutil.which("gtimeout"):  # GNU coreutils' name on a Mac; every command 
     os.environ["PATH"] = os.environ.get("PATH", os.defpath) + os.pathsep + os.path.join(ROOT, "scripts", "lib", "stand-in")
 
 PY = sys.executable
+HELP = """Compare local LLM engines on your own computer or phone. Nothing is built.
+
+  ./bench setup                                       get the programs for this computer (Mac or Linux) and check them
+  ./bench compare --list                              the models to choose from
+  ./bench compare Qwen/Qwen3-0.6B --set w4 --fetch    download the model files
+  ./bench compare Qwen/Qwen3-0.6B --set w4            measure, then print the comparison
+  ./bench doctor                                      what is missing, with the command that fixes it
+  ./bench setup android                               the programs for an Android phone on a USB cable
+  ./bench cloud-week --first                          the comparison on rented cloud phones (docs/cloud-week.md)
+
+docs/compare.md explains the comparison. The other commands below keep this repository's stored runs up to date:
+docs/OPERATIONS.md explains them."""  # the text above is for people who change this file
 
 RUNNERS = {  # platform -> (runner argv builder)
     "mac": lambda cells: [os.path.join(ROOT, "scripts", "bench_matrix_mac.sh"), "run", cells],
@@ -88,6 +109,21 @@ def cells_platforms(cells_file):
     return toks
 
 
+NOTHING = 2     # nothing was measured
+
+
+def records(campaign_dir):
+    """{file: its time and size} of the result files of a campaign directory, as build_summary reads them."""
+    out = {}
+    for pattern in ("*.jsonl", "*/*.jsonl", "**/app-path*/*.json", "**/device-jsonl/*.json"):
+        for path in glob.glob(os.path.join(campaign_dir, pattern), recursive=True):
+            # notes of a session, not results
+            if os.path.basename(path) not in ("round_state.jsonl", "round_completion.jsonl", "UNRUN_CELLS.jsonl"):
+                stat = os.stat(path)
+                out[path] = (stat.st_mtime_ns, stat.st_size)
+    return out
+
+
 def postprocess():
     from phone_host_gate import host_stage
 
@@ -103,7 +139,7 @@ def postprocess():
 
 
 def do_ddp(args):
-    """matrix --ddp: the file's Android LiteRT-LM rows as Developer Device Platform sessions
+    """matrix --ddp: the file's Android rows as Developer Device Platform sessions
     (android/ddp/run_ddp.py); --dry-run prints the plan, calls no network and builds no summary."""
     sys.stdout.reconfigure(line_buffering=True)  # the `$ cmd` lines before the runner's output in a file
     if run([PY, os.path.join(ROOT, "scripts", "validate_cells.py"), args.cells]):
@@ -152,13 +188,18 @@ def do_matrix(args):
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-matrix"
     rc = 0
     ran = []
+    measured = False
+    raw = os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw")
     for runner_name in (args.platform or ["mac", "iphone", "android"]):
         token = PLATFORM_TOKEN[runner_name]
         if token not in present:
             continue
         # serialized on purpose: one queue per session; never overlap device work
+        into = os.path.join(raw, f"{campaign}-{token}")
+        before = records(into)
         rc |= run(RUNNERS[runner_name](args.cells), env={"CAMPAIGN": f"{campaign}-{token}"})
         ran.append(runner_name)
+        measured = measured or records(into) != before
     if not ran:
         # Without this, a platform/cells mismatch still rebuilt the summary and
         # LEADERBOARD from existing raw and exited 0 — looking exactly like a
@@ -168,14 +209,36 @@ def do_matrix(args):
               f"nothing was measured (file has: {', '.join(sorted(present))})",
               file=sys.stderr)
         return 2
+    if rc and not measured:
+        print(f"error: nothing was measured (no new result under {os.path.join(raw, campaign)}-*): "
+              "results/summary and LEADERBOARD.md are not rebuilt", file=sys.stderr)
+        args.nothing = True
+        return NOTHING
     rc |= postprocess()
     return rc
 
 
+def baseline_misses(selector):
+    """Why this --baseline can select no earlier row, "" when it may. Asked before a run that takes hours."""
+    kind, _, value = selector.partition(":")
+    if kind not in ("campaign", "engine") or not value:
+        return f"--baseline {selector}: want campaign:<part of a directory name under results/raw> or engine:<version>"
+    raw = os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw")
+    if kind == "campaign" and not glob.glob(os.path.join(raw, f"*{glob.escape(value)}*")):
+        return f"--baseline {selector}: no directory under {raw} has that in its name"
+    return ""
+
+
 def do_regress(args):
+    why = baseline_misses(args.baseline)
+    if why:
+        print(f"error: {why}; nothing was run", file=sys.stderr)
+        return 2
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-regress-{args.engine}"
     m = argparse.Namespace(cells=args.cells, platform=args.platform, campaign=campaign)
     rc = do_matrix(m)
+    if getattr(m, "nothing", False):
+        return rc
     if rc:
         print(f"capture finished with rc={rc} — diff runs anyway (failed cells "
               "stay visible; failed-runs-stay)", file=sys.stderr)
@@ -188,38 +251,27 @@ def do_regress(args):
     return run(report_cmd)
 
 
-def do_profile(args):
-    if run([PY, os.path.join(ROOT, "scripts", "validate_cells.py"), args.cells]):
+def do_profile(argv):
+    cells = next((a for a in argv if a.endswith(".cells")), None)
+    if cells and run([PY, os.path.join(ROOT, "scripts", "validate_cells.py"), cells]):
         return 2
-    if "android" not in cells_platforms(args.cells):
-        print(f"error: no android cells in {args.cells} — profiling runs on the Android "
-              "CLI today (docs/profiling-subcommand-design.md lists the Mac and iPhone routes)",
-              file=sys.stderr)
-        return 2
-    campaign = args.campaign or f"{datetime.date.today().isoformat()}-profile"
-    cmd = [PY, os.path.join(ROOT, "android", "bench", "run_profile.py"), args.cells]
-    if args.max_num_tokens:
-        cmd += ["--max-num-tokens", args.max_num_tokens]
-    if args.allow_large_context:
-        cmd.append("--allow-large-context")
-    rc = run(cmd, env={"CAMPAIGN": f"{campaign}-android"})
-    if rc in (2, 3):  # bad cells / device held by another driver: nothing was measured
-        return rc
-    rc |= postprocess()  # the control runs are ordinary speed rows
+    rc = run([PY, os.path.join(ROOT, "scripts", "why_slow", "why.py"), *argv])
+    if cells and "--dry-run" not in argv and rc not in (2, 3):
+        rc |= postprocess()  # a cells file's control runs are ordinary speed rows
     return rc
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="bench", description=__doc__,
+    ap = argparse.ArgumentParser(prog="./bench", description=HELP,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
-    m = sub.add_parser("matrix", help="run a cells file end to end")
+    m = sub.add_parser("matrix", help="measure every line of a list in matrices/")
     m.add_argument("cells")
     m.add_argument("--platform", action="append", choices=list(RUNNERS))
     m.add_argument("--campaign")
     m.add_argument("--ddp", metavar="DEVICE_ID",
-                   help="run the android LiteRT-LM rows on a DDP lab phone (android/ddp/devices.json)")
+                   help="run the android rows whose engine build is here on a DDP lab phone (android/ddp/devices.json)")
     m.add_argument("--dry-run", action="store_true",
                    help="with --ddp: print jobs, sessions, pushes, args, timeouts and the estimate; no network")
     m.add_argument("--project", help="with --ddp: the Cloud project the sessions run in "
@@ -230,15 +282,7 @@ def main():
                    help="with --ddp: the LiteRT-LM build android/engine-pins.json names litert-lm.LABEL, from "
                         "$BENCH_ANDROID_BIN_DIR/LABEL/, instead of android_pins' tag (android/scripts/pins_add.py)")
 
-    p = sub.add_parser("profile", help="LiteRT-LM per-op profiling: a control + --enable_profiling "
-                                       "pair per android native-benchmark cell -> profiles/PROFILE.md")
-    p.add_argument("cells")
-    p.add_argument("--campaign")
-    p.add_argument("--max-num-tokens", help="comma-separated context sizes, one pair per size")
-    p.add_argument("--allow-large-context", action="store_true",
-                   help="permit sizes above 8192 on a phone (a 32771-token GPU profile rebooted the S26)")
-
-    r = sub.add_parser("regress", help="re-capture a cells file and diff vs a baseline")
+    r = sub.add_parser("regress", help="measure a list again and compare it with an earlier engine version")
     r.add_argument("cells")
     r.add_argument("--engine", required=True, help="arm under test (report naming + anchor confound check)")
     r.add_argument("--version", help="candidate engine version label")
@@ -252,21 +296,42 @@ def main():
         from pair import main as pair_main
         return pair_main(forwarded[1:])
 
-    sub.add_parser("compare", help="measure one model's files of the same bits across runtimes, on this Mac or a phone")
+    sub.add_parser("profile", help="where an Android row's time goes: it runs again with a profiler")
+    if forwarded[:1] == ["profile"]:
+        return do_profile(forwarded[1:])
+
+    sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
     if forwarded[:1] == ["compare"]:
         # This process becomes compare.py. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
         # it has stopped the engine and removed the links to the model files.
         os.execv(PY, [PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
 
-    sub.add_parser("setup", help="get the released programs for this Mac or an attached Android phone")
+    sub.add_parser("setup", help="get the released programs for this computer or an attached Android phone")
     if forwarded[:1] == ["setup"]:
         # Ctrl-C reaches bench_setup.py as well, which cleans up and says so in one line; here it is only waited for.
         # (A handler, not SIG_IGN: the child would inherit that and never stop.)
         signal.signal(signal.SIGINT, lambda *_: None)
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "bench_setup.py"), *forwarded[1:]])
 
-    sub.add_parser("release-watch", help="compare upstream releases vs environment.lock.json pins")
-    sub.add_parser("pin-watch", help="check published bundles against the weekly LiteRT-LM pins")
+    sub.add_parser("check-against", help="do these numbers agree with another set, within a tolerance")
+    if forwarded[:1] == ["check-against"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "check_against.py"), *forwarded[1:]])
+
+    sub.add_parser("page", help="one HTML file from a results folder: the newest numbers, their history, what changed")
+    sub.add_parser("digest", help="what changed since the last run, in at most five lines and as changes.json")
+    if forwarded[:1] in (["page"], ["digest"]):
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "history_page", "history.py"), *forwarded])
+
+    sub.add_parser("cloud-week", help="LiteRT-LM, llama.cpp and MLX on cloud phones every week, in your own Cloud project")
+    if forwarded[:1] == ["cloud-week"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "cloud_week", "week.py"), *forwarded[1:]])
+
+    sub.add_parser("bisect", help="from an alert to the change behind it: release, library, commit (scripts/engine_bisect.py)")
+    if forwarded[:1] == ["bisect"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "engine_bisect.py"), *forwarded[1:]])
+
+    sub.add_parser("release-watch", help="which engines have a newer release than this checkout uses")
+    sub.add_parser("pin-watch", help="do the published model files match the LiteRT-LM version of the weekly runs")
     if forwarded[:1] == ["pin-watch"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "pin_watch.py"), *forwarded[1:]])
     sub.add_parser("version-trigger", help="prepare and apply approved version requests")
@@ -280,7 +345,7 @@ def main():
     if forwarded[:1] == ["night-report"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "night_report.py"), *forwarded[1:]])
 
-    d = sub.add_parser("doctor", help="preflight: what is missing, with the fix command")
+    d = sub.add_parser("doctor", help="what is missing on this computer, with the command that fixes it")
     d.add_argument("--platform", action="append", choices=list(RUNNERS) + ["ddp"])
 
     db = sub.add_parser("dashboard", help="render DASHBOARD.md + .dashboard/ (local, gitignored)")
@@ -310,8 +375,8 @@ def main():
     dj.add_argument("--as-installed", action="store_true", help="auto --dry-run: read the phones' own firings as loaded (scripts/dashboard_job.py --as-installed)")
     dj.add_argument("--evening-send", action="store_true", help="auto --only KEY: send the copies of the parts expected tonight ahead (scripts/dashboard_job.py --evening-send)")
 
-    au = sub.add_parser("autopilot", help="one DDP lab-unit sitting by hand, end to end: the sitting, the "
-                                          "check and local commit, DASHBOARD.md, the red points, the requests")
+    au = sub.add_parser("autopilot", help="measure on a phone of Google's Developer Device Platform, then check and commit "
+                                          "the records")
     au.add_argument("--ddp", required=True, metavar="DEVICE_ID", help="a DDP catalog id (android/ddp/devices.json)")
     au.add_argument("--project", help="the Cloud project the sessions are billed to (default: run_ddp.py's)")
     au.add_argument("--bucket", help="gs://<bucket> for the inputs and session outputs (default: run_ddp.py's)")
@@ -329,13 +394,11 @@ def main():
         return do_matrix(args)
     if args.cmd == "regress":
         return do_regress(args)
-    if args.cmd == "profile":
-        return do_profile(args)
     if args.cmd == "doctor":
         cmd = [PY, os.path.join(ROOT, "scripts", "doctor.py")]
         for p in args.platform or []:
             cmd += ["--platform", p]
-        return run(cmd)
+        return subprocess.call(cmd)
     if args.cmd == "dashboard":
         cmd = [PY, os.path.join(ROOT, "scripts", "render_dashboard.py")]
         if args.cells:

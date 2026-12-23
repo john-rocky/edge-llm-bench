@@ -62,7 +62,7 @@ except Exception:
     d = {}
 print(d.get("script", ""))' "$HOLD")
   if [ "$who" != "$HOLD_SCRIPT" ]; then
-    echo "the S26 hold is not this lane's (holder: '${who:-none}'): take it with hold_keeper.sh first" >&2
+    echo "the S26 hold is not this run's (holder: '${who:-none}'): take it first" >&2
     exit 4
   fi
 }

@@ -14,6 +14,12 @@ Some runners say it without a flag: an exit code other than 0, a stop reason, a 
 failed, other token counts than a native-benchmark task names. flags_of reads those as flags too (engine-exit-<n>,
 stop-<reason>, status-<status>, endurance-<status>, prompt- and decode-token-count-mismatch).
 
+One flag says what no runner knew: prompt-clock-early, an error of the app's clock that was found later (below). Its run
+counts, its prompt rate is in no number.
+
+The flags named reply-* no runner writes either: they are read off the reply the record keeps, by scripts/stored_reply.py,
+when the summary is built.
+
 build_summary writes a record's flags into device-runs.csv (run_flags); ended() and left_out() read them from a row.
 methodology/fairness-rules.md §14 is the rule in words.
 """
@@ -52,9 +58,17 @@ TABLE = [
     (r"prefill-turns-not-one|prefill-calls-not-one|prefill-not-one-forward", ENDS, RUN_ENDED,
      "the prefill did not run in one piece"),
     (r"decode-depth-mismatch", ENDS, RUN_ENDED, "llama-bench decoded on another context than the prefill's"),
+    (r"warmup-mismatch", ENDS, RUN_ENDED, "the log does not show the warm-up passes the runner asked for"),
     (r"generated-\d+-of-\d+", ENDS, RUN_ENDED, "mlx-lm generated another number of tokens than the task's budget"),
     (r"real-long-prompt-not-prefilled", ENDS, RUN_ENDED, "the long prompt did not reach the engine"),
     (r"(iteration-\d+-)?output-budget-exceeded", ENDS, RUN_ENDED, "more generated tokens than the task's budget"),
+    # a launch that answers the same request several times (cold-warm-split)
+    (r"two-pass-launch-failed", ENDS, RUN_ENDED, "a llama-server launch ended before all its answers were whole; its log says why"),
+    (r"(iteration-\d+-)?server-(error|answer-missing|answer-incomplete)", ENDS, RUN_ENDED,
+     "llama-server answered a pass with an error, not at all, or not to its end"),
+    (r"(iteration-\d+-)?prompt-cache-used", ENDS, RUN_ENDED, "a pass took tokens of the prompt from the pass before it"),
+    (r"(iteration-\d+-)?prompt-truncated", ENDS, RUN_ENDED, "llama-server cut the prompt to its context"),
+    (r"prompt-tokens-differ-between-passes", ENDS, RUN_ENDED, "the passes did not run the same prompt"),
     # the context the cell asks for
     (r"(iteration-\d+-)?context-budget-exceeded", ENDS, RUN_ENDED, "more tokens than the context holds"),
     (r"allocation-witness-(missing|mismatch)", ENDS, RUN_ENDED, "the log shows no context size, or not the cell's"),
@@ -62,18 +76,60 @@ TABLE = [
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
     # the reply
-    (r"text-empty-or-degenerate|text-off-task-screen|text-repetition-loop", ENDS, TEXT, "the reply failed the text check"),
+    (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
+    (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
+    (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     # conditions of a run that counts
     (r"cpu-capped", TELLS, NONE, "the phone lowered a CPU clock ceiling during the run (cpu-cap-rule: how far decides)"),
     (r"cpu-capped-at-start", TELLS, NONE, "the ceiling was still lowered when the wait before the launch ran out"),
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
     (r"start-temperature-unread", TELLS, NONE, "the phone's temperature was not read before the launch"),
     (r"end-state-unavailable", TELLS, NONE, "the phone's temperature and battery were not read after the run"),
+    (r"prompt-clock-early", TELLS, NONE, "the app stopped llama.cpp's prompt clock too early: its prompt rate is in no number"),
+    (r"text-repetition-loop|reply-loop|reply-repeats-itself", TELLS, NONE,
+     "the reply goes round in circles up to its end: the number stands with that reason beside it, in no order (told_words)"),
+    (r"text-off-task-screen|reply-off-task", TELLS, NONE,
+     "the reply never mentions what was asked: the number stands with that reason beside it, in no order (told_words)"),
+    (r"reply-not-an-answer", TELLS, NONE,
+     "a person read the reply: it does not answer. The number stands with that reason beside it, in no order (told_words)"),
+    (r"reply-in-(chinese|portuguese)", TELLS, NONE,
+     "the reply is in that language, to an English question: these words stand beside the number (noted_words), its order stays"),
+    (r"reply-not-kept-whole", TELLS, NONE,
+     "the record keeps only the beginning of the reply, or none of it: nobody can check whether it repeats itself"),
+    (r"reply-stopped-\d+-of-\d+", TELLS, NONE,
+     "the reply ended before its token budget: the speed stands with these words beside it (stopped_words), in no order"),
 ]
 # the token counts the task's name asks for, which the Apple runners record and do not compare
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
 COUNT_FLAGS = ("prompt-token-count-mismatch", "decode-token-count-mismatch")
+STOPPED = re.compile(r"reply-stopped-(\d+)-of-(\d+)")
+# What a reply can say of its run (scripts/stored_reply.py), and the names the runners and the session check have for the same
+NO_PROMPT, BROKEN, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-not-checked"      # no number, only the reason
+# the number with the reason beside it, in no order
+REPEATS, OFF_TASK, NO_ANSWER = TOLD = "reply-repeats-itself", "reply-off-task", "reply-not-an-answer"
+ASKED = "; the question was in English"
+LANGUAGE = {"reply-in-chinese": "Chinese", "reply-in-portuguese": "Portuguese"}      # a word beside the number, no more
+SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-screen": OFF_TASK,
+        "text-empty-or-degenerate": BROKEN, "reply-empty": BROKEN}
+SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is empty or meaningless",
+        UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
+        REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
+        NO_ANSWER: "the reply does not answer the question"}
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
+
+# Until commit fffa0d85e the Mac and iPhone app stopped llama.cpp's prompt clock when llama_decode() returned
+# (LlamaCppRuntime.swift, runGenerate). On Metal that call only submits the work, and the wait for the end of the prompt was
+# billed to the answer: the prompt rate is several times too high, the decode rate a few percent too low. The fix left the
+# harness stamp as it was. native-benchmark-* (nativeBenchmark) and the CPU arm (llama.cpp-cpu) never had the error.
+PROMPT_CLOCK_EARLY, PROMPT_CLOCK_FIXED = "prompt-clock-early", "2026-12-05T22:27:06Z"
+
+
+def prompt_clock_early(record):
+    """Whether a record was timed with that clock."""
+    device = record.get("device") if isinstance(record.get("device"), dict) else {}
+    return (str(device.get("systemName") or "").lower().startswith(("mac", "ios")) and record.get("runtime") == "llama.cpp"
+            and not str(record.get("task") or "").startswith("native-benchmark-")
+            and str(record.get("timestamp") or PROMPT_CLOCK_FIXED) < PROMPT_CLOCK_FIXED)
 
 
 @functools.lru_cache(maxsize=None)
@@ -129,6 +185,8 @@ def flags_of(record):
     explained = (isinstance(check, dict) and check.get("status") == "FAIL") or not all(map(counts, flags))
     if record.get("status") not in (None, "ok") and not explained:
         flags.append(f"status-{record['status']}")
+    if prompt_clock_early(record):
+        flags.append(PROMPT_CLOCK_EARLY)
     return list(dict.fromkeys(flags))
 
 
@@ -137,9 +195,80 @@ def row_flags(row):
     return [flag for flag in (row.get("run_flags") or "").split(",") if flag]
 
 
+# No text prompt of the bench is shorter than this with any model: 19 or 20 tokens in the short chat, more than 1,000 in the long
+# texts. LiteRT-LM v0.18.0 dropped the question where a file's own chat template was older than it (docs/dashboard-cells-v1.md,
+# "Prefill Turn 1: Processed 9 tokens"): the model read 8 or 9 tokens and answered another question, so its speeds are of other work.
+SHORTEST_PROMPT = 10
+TEXT_TASKS = ("short-chat", "long-context")
+NO_QUESTION = "reply-off-task"     # the mark of such a reply where session_check.py has read it
+
+
+def lost_question(row):
+    """Did the question never reach the model? row: one of device-runs.csv. A row without a count of its prompt says nothing."""
+    return row["task"].startswith(TEXT_TASKS) and 0 < float(row.get("prompt_tokens") or 0) < SHORTEST_PROMPT
+
+
 def ended(row, rule=RUN_ENDED):
     """The flags of a summary row that leave the run out by one rule."""
     return [flag for flag in row_flags(row) if lookup(flag)[1] == rule]
+
+
+def if_harmless(row):
+    """A summary row as it reads if the flags TABLE lacks only tell something."""
+    return dict(row, run_flags=",".join(flag for flag in row_flags(row) if lookup(flag)[0] != UNKNOWN))
+
+
+def said(flag):
+    """A flag as a table says it: what a reply says in words, any other by its name."""
+    return SAID.get(SAME.get(flag, flag), flag)
+
+
+def _replies(rows):
+    """What the replies of `rows` say, in two lists of words: why no order is read from their number, and what else is to know of them."""
+    every = [{SAME.get(flag, flag) for flag in row_flags(row) + (row.get("text_check") or "").partition("MARKED:")[2].split(",")}
+             for row in rows]
+    told, spoken = [], {flag: {i for i, flags in enumerate(every) if flag in flags} for flag in LANGUAGE}
+    for reason in TOLD:
+        having = {i for i, flags in enumerate(every) if reason in flags}
+        if having:
+            same = [flag for flag, runs in spoken.items() if having == runs]      # one sentence says both
+            some = f" ({len(having)} of {len(rows)} runs)" if len(having) < len(rows) else ""
+            told.append(SAID[reason] + some if not same else
+                        SAID[reason].replace("the reply ", f"the reply is in {LANGUAGE[same[0]]} and ", 1) + some + ASKED)
+            spoken.update(dict.fromkeys(same, set()))
+    return told, [f"the reply is in {LANGUAGE[flag]}, to an English question" if len(runs) == len(rows) else
+                  f"{len(runs)} of {len(rows)} replies {'is' if len(runs) == 1 else 'are'} in {LANGUAGE[flag]}, to an English question"
+                  for flag, runs in spoken.items() if runs]
+
+
+def told_words(rows):
+    """Why no order is read from a number whose replies repeat themselves or are off the question: what stands beside it, with
+    "(2 of 4 runs)" where the others are not; "" when none is. Where the same replies are in another language than the question,
+    the words say so."""
+    return "; ".join(_replies(rows)[0])
+
+
+def noted_words(rows):
+    """What stands beside a number whose replies answer in another language than the question; "" when none does. It says
+    nothing against the speed, so the number keeps its order."""
+    return "; ".join(_replies(rows)[1])
+
+
+def reason_words(words):
+    """told_words() without the language: two engines whose replies repeat themselves have one reason, whatever language each is in."""
+    return re.sub(r"\bis in \w+ and ", "", words).replace(ASKED, "")
+
+
+def stopped_words(rows):
+    """What stands beside a speed when replies behind it ended before their token budget: "the reply ended after 58 tokens (limit 256)",
+    "(limit 256, 2 of 4 runs)" where the others did not; "" when none did."""
+    ended = [tuple(map(int, m.groups())) for row in rows for flag in row_flags(row) if (m := STOPPED.fullmatch(flag))]
+    if not ended:
+        return ""
+    made, budgets = zip(*ended)
+    some = f", {len(ended)} of {len(rows)} runs" if len(ended) < len(rows) else ""
+    return (f"the reply ended after {' to '.join(map(str, sorted({min(made), max(made)})))} tokens "
+            f"(limit {' or '.join(map(str, sorted(set(budgets))))}{some})")
 
 
 def left_out(row):

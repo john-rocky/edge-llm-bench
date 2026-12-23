@@ -264,7 +264,8 @@ design.
 ### A newer release beside the pinned row (`beside=`, 2026-12-19)
 
 Another runtime's rows stay on the release they are compared at; a newer release is added beside them, not in their
-place. A cells line with `beside=<tag>` (a release tag such as `v1.6.0` or `b13368`) is its own slot, `<arm> <tag>`,
+place. A cells line with `beside=<tag>` (a release tag such as `v1.6.0` or `b13368`, or `b13368-snapdragon` for llama.cpp's
+build for the GPU, as its records name it) is its own slot, `<arm> <tag>`,
 and takes only the records stamped `engineVersion` = `<tag>`; the standing cell of the same platform, arm and model
 leaves those records out. Without such a line nothing changes: a cell that holds several release tags still shows the
 newest one (`render_leaderboard.latest_session`). When the pinned release itself moves, the beside line goes with it.
@@ -813,24 +814,28 @@ the phone's memory state, not one arm, moved. The records stay in raw for
 audit; Qwen3 0.6B / 1.7B and Gemma 4 E2B keep running on the Pixel 8a, and
 every row keeps running on the Galaxy S26. Source: that sitting's records.
 
-## CPU frequency cap line (2026-10-08, updated 2026-12-20)
+## CPU frequency cap line (2026-10-08, updated 2026-12-23)
 
 A cell's runs on Android carry `cpu-capped` when the clock ceiling of a CPU the engine ran on
 fell below its hardware maximum during the run (since 2026-10-07,
 `methodology/fairness-rules.md` §13 cpu-cap-rule). For short-chat and all other tasks
-on CPU arms outside the long-context exception below, the depth decides the pool.
+on CPU arms outside the long-input exception below, the depth decides the pool.
 A run whose ceiling fell at most 15 % (summary `cpu_cap_drop_pct`, the line
 `render_leaderboard.CPU_CAP_MAX_DROP_PCT`) pools, and the cell's number carries
-`◇ cpu-capped ≤15 % (k of N runs)`; a run past it stays out, and a cell left with no other
-run reads `— (no valid run: cpu-capped >15 % (k of N runs))`. The detail table's
+`◇ cpu-capped ≤15 % (k of N runs)`; a run past it stays out. A cell left with no other run shows the
+middle of these runs with a note and in no order (before 2026-12-23 it showed no number). The detail table's
 `cpu capped >15 %` and `cpu capped, counted` columns count both kinds (`—` = caps not read,
 records before 2026-10-07). The Android NPU and GPU arms count a capped run at any fall
-(the next section's "CPU cap"). Since 2026-12-20, Android CPU arms also count capped runs
-at any fall for tasks whose names start with `long-context-`. The cell's number carries
-`◇ cpu-capped, counted (long-context), max drop D % (k of N runs)`, where D is the deepest
-fall among the counted runs. On the Galaxy S26 all 30 Qwen3 0.6B long-context runs on
-2026-12-20 exceeded 15 %, even with a wait for the phone to cool to its starting temperature.
-Short chats in the same orders stayed within the line (see the evidence in fairness rule §13).
+(the next section's "CPU cap"). Android CPU arms also count capped runs at any fall for
+long-input tasks, those whose fixed
+input is 1,024 tokens or more: `long-context-*` (since 2026-12-20) and
+`native-benchmark-<P>x<D>` with P at or above 1024 (since 2026-12-23, from a fixed release of each engine on;
+`render_leaderboard.counts_at_any_fall`). The cell's number carries
+`◇ cpu-capped, counted (long input), max drop D % (k of N runs)`, where D is the deepest
+fall among the counted runs. On the Galaxy S26 all 30 Qwen3 0.6B long-context runs of a
+2026-12-20 experiment (the records are not in this repository) exceeded 15 %, even with a wait for the phone to cool to its starting
+temperature, and the stored `native-benchmark-1024x256` CPU runs of that phone fell past the
+line in most sittings (counts in fairness rule §13).
 
 In the 2026-10-08 comparison before and after the line from the same records (every
 `matrices/dashboard-*.cells` file), four Galaxy S26 cells of the 2026-10-08 sittings moved:
@@ -872,7 +877,11 @@ with the lib named. Records carry `engineVersion: b11469-snapdragon`,
 Pin. `environment.lock.json` stays at b8999 and the CPU arm keeps it.
 `b11469-snapdragon` is a standing side build for the NPU and GPU arms, not a
 one-off comparison build (the b10903 witness entry is one of those); moving
-the lock's pin is a separate decision.
+the lock's pin is a separate decision. Since 2026-12-23 the rows of these arms
+run the Snapdragon build of the pinned release: their lists had stayed at
+b11469 while the pin went to b12986 and b13368. `scripts/validate_cells.py
+--check-builds` (CI) stops a list that runs with another build and gives no
+reason, and `--check-builds --write` moves the rows when the pin moves.
 
 Settings. The side build runs with the official wrapper's defaults (b11469
 `scripts/snapdragon/run.py`: the settings the vendor intends), not the bare
@@ -1163,10 +1172,10 @@ after its cooldown.
 Since 2026-10-09 the Galaxy S26's weekly sitting ends with the short-chat rows of
 `matrices/dashboard-npu-v1-android-s26.cells`: `matrices/dashboard-npu-v1-android-s26-short.cells`
 holds the session anchor and those ten rows (five models × `llama.cpp-npu` / `llama.cpp-gpu`, the
-side build `b11469-snapdragon`), byte-identical to the plan file, which stays the file the rows
+Snapdragon build of the pinned release), byte-identical to the plan file, which stays the file the rows
 come from and the dashboard page reads. It runs through `devices.s26.extra_cells` in
 `ops/dashboard-v1/schedule.json` as its own session (`-npu`) after the ONNX Runtime one, and only
-while the side build is on the phone (`/data/local/tmp/llmbench/engines/b11469-snapdragon`,
+while that build is on the phone (`/data/local/tmp/llmbench/engines/<engine-build>`,
 `android/README.md` "Side builds"); without it the job skips the session and runs the rest of the
 sitting (`docs/dashboard-recurring-job-v1.md` §3, "Per-device extra files").
 
@@ -1222,7 +1231,7 @@ under the same bundle id, so they are by-hand sittings only.
 ## Protocol cells: the headline regime (2026-10-08)
 
 A `native-benchmark-<P>x<D>` cell is one launch of an engine's own benchmark entry: its first
-call cold, the calls after it warm (LiteRT-LM `benchmark()` calls 2..N of a `--runs N` launch;
+call cold, the calls after it warm (LiteRT-LM's passes 2..N of a `--runs N` launch;
 the Core AI stock arm's trials 1..N, the ones `llm-benchmark` averages; llama-bench's in-process
 repeats, all recorded warm). On Android a llama-bench run is two such launches, one for the
 prefill test and one for the decode test ("llama.cpp protocol rows: two launches per run",
@@ -1234,7 +1243,8 @@ where the session has none — the LiteRT-LM protocol sittings before 2026-10-08
 launch. The text tasks keep their platform's regime (warm on the Apple lanes, cold on Android).
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
-than its device's header says `(cold)` / `(warm)`), followed by the dashboard page.
+than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the
+middle of passes 2 to 4, `still_rising`, says `↗` and stands in no order), followed by the dashboard page.
 Before this, the bench table read protocol cells by the platform's regime (an Apple cell with
 cold runs only showed no number, an Android llama-bench cell likewise) and the dashboard page by
 "cold where the cold pool has runs".
@@ -1250,7 +1260,7 @@ the protocol row (`native-benchmark-1024x256`, prefill 1024, decode 256, context
 `benchmark()` calls in one launch, call 1 cold), each preceded by a two-run `short-chat` row of the
 same model: the task record the native importer needs (`--like`) and the reply text of that bundle
 on this engine. One file per repo, named by `ModelCatalog.liteRTLM` (the int4 file where the repo
-has one); the two gated repos (Gemma 3 270M, Llama 3.2 3B) are side-loaded, since the app holds no
+has one); the two gated repos (Gemma 3 270M, Llama 3.2 3B), whose terms have to be accepted on the model page first, are side-loaded, since the app holds no
 Hub token. The set runs as nine slot files (`dashboard-aa-v1-ios-i1` … `-i9`, each estimated under 45 minutes,
 Gemma 4 E2B and E4B first) through `scripts/dashboard_job.py iphone17pro --cells <slot>`, with the
 models fetched beforehand; Gemma 4 12B (a 6.88 GB file) is run, and a load that does not fit the
@@ -1376,7 +1386,7 @@ The GPU anchors keep dynamic INT8 so the anchor series stays comparable, and the
 
 ## Qwen3 0.6B candidate (2026-10-19)
 
-A local candidate for the iPhone Metal failure above, measured beside the current file in one set of runs per device
+A file for the iPhone Metal failure above that is not on the Hub, measured beside the current file in one set of runs per device
 (2026-10-19). Nothing is uploaded and no page row moves: the candidate's rows live in their own cells
 files, under their own model id.
 
@@ -1393,7 +1403,7 @@ files, under their own model id.
   2026-08-05 graph has no `odml.swiglu` composite (the current one has 28 per signature) and its prefill signatures output
   no logits; both carry `odml.rope`, `odml.rms_norm`, `odml.runtime_bmm` and `odml.cache_update`.
 - Apple: catalog id `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018` (label "INT4 (dynamic, block-32
-  weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, local candidate)"), side-loaded into
+  weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)"), side-loaded into
   `Documents/models/litert-lm/litert-local__Qwen3-0.6B-r0805meta018/`. Its hfRepoId is a litert-local one, not the Hub
   repo: `HFDownloader.snapshot` returns `Documents/models/litert-lm/litert-community__Qwen3-0.6B/` for every entry of the
   repo as soon as that directory holds a file, and `MediaPipeRuntime.locateModelFile` falls back to another `.litertlm`
@@ -1887,8 +1897,11 @@ row: the Qwen3 repos and the E4B repo publish no Intel bundle.
 | Qwen3 4B | `litert-community/Qwen3-4B`: `qwen3_4b_mixed_int4.litertlm` | the same file | `unsloth/Qwen3-4B-GGUF`: `Qwen3-4B-Q4_K_M.gguf` |
 | Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm`: `gemma-4-E4B-it.litertlm` | the same file | `unsloth/gemma-4-E4B-it-GGUF`: `gemma-4-E4B-it-Q4_K_M.gguf` |
 
-Reading the rows. The headline regime is cold, as on Android: a fresh process's first conversation. LiteRT-LM's rows also
-carry the same process's second conversation as warm. Each sitting starts with the engines' caches removed, so run 1 of
+Reading the rows. Since 2026-12-23 a row of either runtime reads the last conversation of its process (the second; the third
+where a sitting made three), which the records carry as warm, with the first one beside it as the cold number. A llama.cpp
+record from before that day holds one conversation, and its row reads that until it is measured again
+(`methodology/fairness-rules.md` cold-warm-split). What follows was written before that, when the headline regime was cold for
+both, as on Android: a fresh process's first conversation. Each sitting starts with the engines' caches removed, so run 1 of
 the LiteRT-LM rows and of the Vulkan rows is not admitted (`firstEver`), which is why the rows have `runs=3`; the
 llama.cpp CPU rows admit all three. Run 1 of the CUDA rows is not admitted either (the runner marks run 1 `firstEver` on
 every llama.cpp row that has a `backend=`): in the first two sittings with a CUDA row (`2026-11-06-windows-cuda-s1`,
@@ -1980,8 +1993,11 @@ forms. A llama.cpp `native-benchmark-*` record without the suffix is in the one-
 S26's llama.cpp CPU records of 2026-10-06 (build b8999,
 `results/raw/2026-10-06-dashboard-protocol1024-v1-s26-{a1,a2,a3g,b1g}-android`) and its GPU / NPU side-build records
 of 2026-10-08 (`results/raw/2026-10-08-dashboard-npu-v1-s26-{qwen06,qwen17}-bench-android`). They are not re-labelled;
-those rows keep these numbers until measured again. On DDP a llama.cpp `native-benchmark-*` row is skipped either way
-(`runtime-not-wired-on-ddp`; with `--all-runtimes` or `BENCH_DDP_ALL_RUNTIMES=1`,
-`llama-bench-two-launch-not-wired-on-ddp`: a job there runs one command per run; `docs/ddp-integration.md`). The weekly
-set (`ops/dashboard-v1/schedule.json`) holds no llama.cpp `native-benchmark-*` row, so the recurring job's time does
-not change.
+those rows keep these numbers until measured again. On DDP the same two launches run (`docs/ddp-integration.md`). The weekly set held no such row then; since 2026-12-23 it does (`docs/dashboard-recurring-job-v1.md` §13).
+
+Since 2026-12-23 the prefill launch carries `-r 1` and the decode launch `-r 2`, and the last repetition of each is the
+rate: the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule); before, llama-bench ran its default five and the record held their mean.
+`conditions.launches[].llamaBenchTests[].samples_ts` keeps every repetition a record has. The summary reads the older
+records the same way from their logs (`bench_pass`, `prefill_tps_mean`, `decode_tps_mean`), so `harnessStamp` does not
+change and a series is not cut. In the one-launch records above, the decode test follows six
+prompts of 1,024 tokens, and `bench_pass` reads `decode 2 of 5 after 5 prompt passes`.

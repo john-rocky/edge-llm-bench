@@ -96,7 +96,8 @@ export BENCH_ENGINE_PINS_FILE="${BENCH_ENGINE_PINS_FILE:-$YS_PINS}"
 DEFAULT_RUNS="${RUNS:-4}"
 BASE_COOLDOWN="${BASE_COOLDOWN:-30}"
 CAMPAIGN="${CAMPAIGN:-$(date +%F)-mac-matrix}"
-OUT="${BENCH_RAW_ROOT:-$REPO/results/raw}/$CAMPAIGN"
+# BENCH_OUT_DIR names the campaign folder itself: the weekly run keeps its results outside this checkout's results/.
+OUT="${BENCH_OUT_DIR:-${BENCH_RAW_ROOT:-$REPO/results/raw}/$CAMPAIGN}"
 UZU_PYTHON="${UZU_PYTHON:-python3}"
 UZU_MODEL_DIR="${UZU_MODEL_DIR:-$REPO/models/uzu}"
 ET_PYTHON="${ET_PYTHON:-python3}"
@@ -201,6 +202,28 @@ print(f"core-ai bundle {mid}: {d} main={main} main.hash={h} asset_bytes={total} 
       f"compiled={meta.get('compilation', {}).get('date', '?')}")
 PY
   return 0
+}
+
+coreai_first_load(){
+  # A comparison's Core AI bundle may be new to this Mac: its first load compiles the model, which takes minutes, and
+  # the system keeps the result. This launch does that. Its record is not kept, so the time is in no number, and the
+  # cell rests again before its own runs. (bash dynamic scope: mid/task/ctx/cool are run_cell locals.)
+  local -a to=() launch_env=()
+  local scratch rc=0
+  model_launch_env
+  command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
+  scratch="$(mktemp -d)"
+  log "first load of $mid, which compiles the model for this Mac (not counted, $(date +%H:%M:%S))"
+  ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime core-ai --model-id "$mid" --task short-chat \
+    --runs 1 --output "$scratch/first-load.jsonl" ${ctx:+--context-tokens "$ctx"} 2>&1 || rc=$?
+  rm -rf "${scratch:?}"
+  if [ "$rc" != 0 ]; then
+    echo "FAIL core-ai $mid $task (first load, exit $rc)" >> "$OUT/FAILURES.txt"
+    log "first load of $mid failed (exit $rc)"
+    return 1
+  fi
+  log "cooldown ${cool}s"
+  sleep "$cool"
 }
 
 run_ys_cpu_cell(){
@@ -387,6 +410,7 @@ run_et_cell(){
   # One capture attempt of the current executorch cell (bash dynamic scope: et_args/slug
   # are run_cell locals): one runner process per run, records appended to the cell's JSONL.
   # Exit 75 = the cell's inputs or runner are not staged (nothing ran).
+  comparison_write_target "$OUT/${slug}.jsonl" || exit 2
   et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
     --timeout "${CELL_TIMEOUT:-1800}" --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
 }
@@ -806,6 +830,7 @@ run_cell(){
     # other arm. A bundle that is not staged is SKIPPED with its reason —
     # "not yet measured" in the table, not four failed runs.
     coreai_bundle_ready "$mid" || return
+    if [ -n "${BENCH_MODEL_HOME:-}" ]; then coreai_first_load || return; fi
     coreai_is_stock "$mid" && coreai_stock_provenance "$mid"
   fi
   if [ "$rt" = "cactus" ]; then

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Get the benchmark programs of a published release: no Xcode, no NDK, no build.
 
+  ./bench setup                                         # for the computer it runs on, a Mac or a Linux one
   ./bench setup mac                                     # the Mac program -> .build/downloaded/<archive name>/
+  ./bench setup linux                                   # the engines -> ~/.cache/edge-llm-bench/linux-cpu/
   ./bench setup android [--serial SERIAL] [--replace]   # the engines -> android/bin/, then onto one attached phone
 
 What to fetch, its size and its SHA-256 come from this checkout: releases/index.json for the LiteRT-LM version it
-pins, and environment.lock.json and android/engine-pins.json for the phone's files. A second call finds the files,
-checks them and changes nothing. A build that is there and differs from its pin is never written over; --replace
-allows it on the phone. Whatever stops the command is one line that says what to do, with exit code 2.
+pins, scripts/linux_engines.py for Linux, and environment.lock.json and android/engine-pins.json for the phone's files.
+A second call finds the files, checks them and changes nothing. A build that is there and differs from its pin is never
+written over; --replace allows it on the phone. Whatever stops the command is one line that says what to do, with exit
+code 2. HELP is what --help prints.
 """
 import argparse
 import contextlib
@@ -17,6 +20,7 @@ from http.client import HTTPException
 import json
 import os
 from pathlib import Path, PurePosixPath
+import platform
 import re
 import shutil
 import ssl
@@ -33,6 +37,12 @@ import device_ids
 import mac_program
 import pin_bump
 
+HELP = """Get the benchmark programs for a machine and check them. Nothing is built.
+
+  ./bench setup            this computer, a Mac or a Linux one
+  ./bench setup android    the Android phone on a USB cable
+
+A second call finds the files, checks them and changes nothing. docs/setup.md has the details."""
 ROOT = Path(__file__).resolve().parents[1]
 MIN_MACOS = "27.0"  # the yardstick target's deploymentTarget (ios/BenchmarkApp/project.yml)
 FIRST_MODEL = "Qwen/Qwen3-0.6B"
@@ -151,6 +161,9 @@ def staging(parent):
 
 def check_mac(again):
     """Everything the program needs of this computer, before anything is downloaded."""
+    if sys.platform.startswith("linux"):
+        raise Stop("This is not a Mac. For this Linux computer run ./bench setup linux. For an Android phone attached to it run "
+                   "./bench setup android.")
     if sys.platform != "darwin":
         raise Stop("This is not a Mac. For an Android phone attached to this computer run ./bench setup android.")
     if output(["sysctl", "-n", "hw.optional.arm64"]) != "1":
@@ -243,6 +256,28 @@ def setup_mac(root=ROOT):
     for old in sorted(releases.glob("[!.]*")):
         if old != folder and old.is_dir():
             print(f"An earlier program is still in {shown(old, root)}: delete it if you do not need it.")
+    print(f"Next, the model files: ./bench compare {FIRST_MODEL} --set w4 --fetch")
+
+
+# ---------- linux ----------
+
+def check_linux():
+    """What the engines need of this computer, before anything is downloaded."""
+    if not sys.platform.startswith("linux"):
+        raise Stop("This is not a Linux computer. For this one run ./bench setup.")
+    if platform.machine() != "x86_64":
+        raise Stop(f"This computer has a processor of the type {platform.machine()}, and the programs are built for x86-64 ones "
+                   "(Intel or AMD).")
+
+
+def setup_linux():
+    import linux_engines
+    check_linux()
+    runtimes = [linux_engines.LITERT, linux_engines.LLAMA]
+    if not linux_engines.missing(linux_engines.releases().values()):
+        print("Already here, nothing downloaded.")
+    names = linux_engines.fetch(runtimes, "./bench setup", lambda line: print(line, flush=True))
+    print(f"The programs are here and checked: {', '.join(names)}. Folder: {linux_engines.cache_folder()}")
     print(f"Next, the model files: ./bench compare {FIRST_MODEL} --set w4 --fetch")
 
 
@@ -511,18 +546,24 @@ def setup_android(root=ROOT, serial=None, replace=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="bench setup", description=__doc__,
+    parser = argparse.ArgumentParser(prog="./bench setup", description=HELP,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("device", choices=("mac", "android"))
+    parser.add_argument("device", nargs="?", choices=("mac", "linux", "android"),
+                        help="what to set up (without a word: this computer)")
     parser.add_argument("--serial", help="android: the phone, when several are attached (adb devices lists them)")
     parser.add_argument("--replace", action="store_true",
-                        help="android: write over a build on the phone that is not this checkout's pin")
+                        help="android: write over programs on the phone that are not the versions of this checkout")
     args = parser.parse_args(argv)
-    if args.device == "mac" and (args.serial or args.replace):
+    args.device = args.device or ("mac" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else None)
+    if args.device is None:
+        parser.error("say what to set up: ./bench setup android for a phone. For a Windows computer see windows/README.md")
+    if args.device != "android" and (args.serial or args.replace):
         parser.error("--serial and --replace are for android")
     try:
         if args.device == "mac":
             setup_mac()
+        elif args.device == "linux":
+            setup_linux()
         else:
             setup_android(serial=args.serial, replace=args.replace)
     except Stop as exc:

@@ -42,15 +42,18 @@ from pathlib import Path
 
 import release_watch
 import validate_cells
+from bench_common import other_pass
 from build_summary import cpu_cap_drop_of, cpu_cap_of
 import cell_gate
 from render_leaderboard import shallow_cap
 import run_flags
+import stored_reply
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "android/bench"))
 from parsers import (DEVICE_BACKEND, LLAMA_BENCH_CONTEXT_BASIS, litert_gpu_accelerator, litert_native_counts,
-                     llama_backend_registered, llama_backend_lines, parse_litert_iterations, parse_llama_cli)
+                     llama_backend_registered, llama_backend_lines, llama_bench_counted, parse_litert_iterations,
+                     parse_llama_cli)
 
 METRICS = {"prefill": "promptTokensPerSecond", "decode": "decodeTokensPerSecond"}
 # basis.noise: the A-vs-A spread on the same device (the same build on both arms), one percentage per
@@ -277,7 +280,7 @@ def validate(pair):
     require(all(identifier(name) for name in names), "invalid runtime id")
     require(type(pair.get("accepted", [])) is list, "accepted must be a list")
     require(len(arms) == len({a["runtime"] for a in arms}) == 2, "expected two distinct runtimes")
-    require(pair["audience"] in ("team", "public", "internal"), "unknown audience")
+    require(pair["audience"] in ("shared", "public", "internal"), "unknown audience")
     require(type(pair["held"]) is bool and (not pair["held"] or pair["held_reason"].strip()),
             "held needs a boolean and a reason")
     require(b["regime"] in ("warm", "cold") and b["order"] == "alternate", "invalid regime or order")
@@ -319,6 +322,7 @@ class Run:
     log_sha256: str
     sitting: int
     file_sha256: str = ""
+    reply_flags: tuple = ()     # what its stored reply says (stored_reply.flags)
 
     @property
     def arm(self):
@@ -395,9 +399,14 @@ def load_runs(campaign, arms, sitting, audit, ignored):
             audit.witness(path, file_sha)
             if log.is_file():
                 audit.witness(log, digest(log_data))
-            runs.append(Run(r, rel, digest(raw) if lines else file_sha, log_data.decode(errors="replace"),
+            log_text = log_data.decode(errors="replace")
+            counted = llama_bench_counted(r, log_text or None)
+            if counted:  # the repetition the summary counts, never the mean of five (same-pass-rule)
+                r.setdefault("metrics", {}).update({field: Decimal(str(counted[metric]))
+                                                    for metric, field in METRICS.items() if counted[metric] is not None})
+            runs.append(Run(r, rel, digest(raw) if lines else file_sha, log_text,
                             log.resolve().relative_to(campaign.resolve()).as_posix(), digest(log_data) if log_data else "",
-                            sitting, file_sha))
+                            sitting, file_sha, tuple(stored_reply.flags(str(path), r))))
     return runs
 
 
@@ -554,6 +563,10 @@ def check_protocol(audit, run, arm, basis):
     if llama_bench:
         audit.add("context-off", run, f"P + D within basis.context_tokens ({LLAMA_BENCH_CACHE_RULE})",
                   pre + dec, {"at_most": basis["context_tokens"]}, pre + dec <= basis["context_tokens"])
+        counted = llama_bench_counted(r, run.log or None)
+        if counted:  # load_runs took the rates from there; a mean or a first repetition alone is not it (same-pass-rule)
+            audit.add("regime-mixed", run, "the repetition its rates are", counted["pass"], "the one that counts",
+                      None if other_pass(counted["pass"]) else True, log=True)
     if basis["input"]["kind"] == "synthetic":
         for slug, field in (("sampler-off", "conditions.sampler"), ("template-off", "chat template and thinking"),
                             ("text-off", "conditions.textCheck.status"), ("input-digest", "provenance.promptSha256")):
@@ -714,14 +727,17 @@ def check_run(audit, run, arm, pair, registry):
     require(isinstance(flags, list) and all(isinstance(v, str) for v in flags), "invalid protocol flags")
     flag, clocks = cpu_cap_of(r)
     drop = cpu_cap_drop_of(r)
-    pools = shallow_cap({"runtime": run.arm, "cpu_capped": flag, "cpu_cap_drop_pct": drop})
+    pools = shallow_cap({"runtime": run.arm, "platform": platform_of(pair), "task": r.get("task"), "engine_version": r.get("engineVersion"),
+                         "cpu_capped": flag, "cpu_cap_drop_pct": drop})
     audit.add("capped", run, "CPU clock ceilings", {"flag": flag, "MHz": clocks, "drop_pct": drop},
               "pools under cpu-cap-rule", (flag == "false" or pools) if flag and drop else None)
     # the exit code has its own line below, and token counts the record holds without a flag are tokens-off
     ended = [name for name in run_flags.flags_of(r) if not run_flags.counts(name)
              and (c.get("exitCode") is None or name != f"engine-exit-{c['exitCode']}")
-             and (name in flags or name not in run_flags.COUNT_FLAGS)]
-    audit.add("failed-run", run, "flags that end the run (run_flags.py)", ended, [], not ended)
+             and (name in flags or name not in run_flags.COUNT_FLAGS)] + stored_reply.why(run.reply_flags)
+    # Stricter than the tables, which keep an order where every engine repeats itself: a ratio is quoted alone, without the
+    # words that stand beside a number there
+    audit.add("failed-run", run, "flags that end the run (run_flags.py), and what speaks against its reply", ended, [], not ended)
     for key in METRICS.values():
         v = m.get(key)
         audit.add("spread", run, "metrics." + key, v, "positive finite rate",
@@ -901,9 +917,9 @@ def check_accuracy(audit, groups, accuracy, directory, *, planning=False):
 
 
 def check_noise(audit, pair, directory, subjects):
-    """basis.noise, the user's rule: measure alternately, know the noise, state only differences
+    """basis.noise, the rule: measure alternately, know the noise, state only differences
     larger than it. The A-vs-A spread is the width a ratio must leave before it says anything.
-    A team or public row without it gets no number (a required UNWITNESSED:noise-missing); an
+    A shared or public row without it gets no number (a required UNWITNESSED:noise-missing); an
     internal row may go without. A declared noise needs both spreads above zero and its source
     file pinned by sha256, as score files are (pinned_json's rule), else a required
     UNWITNESSED:noise-unwitnessed. Returns {metric: Fraction percent} for table(), or None."""
@@ -972,7 +988,7 @@ def mark_problem(mark, audience, arm_hashes):
         return "invalid expiry"
     if dt.date.fromisoformat(expiry) < dt.date.today():
         return "expired"
-    if audience not in ("internal", "public", "team") or mark.get("audience") != audience:
+    if audience not in ("internal", "public", "shared") or mark.get("audience") != audience:
         return "different audience"
     sha = mark.get("file_sha256")
     if not isinstance(sha, str) or not SHA.fullmatch(sha) or arm_hashes.get(mark.get("arm")) != {sha}:
@@ -2994,7 +3010,7 @@ def provenance_input(path):
     require_complete(path.parent, "provenance.json")
     prov = read_json(path)
     require("checks" in prov and "evidence_files" in prov, "regenerate with pair table")
-    require(prov.get("audience") in ("internal", "team", "public"), "invalid provenance audience")
+    require(prov.get("audience") in ("internal", "shared", "public"), "invalid provenance audience")
     hashes = defaultdict(set)
     for record in prov["records"]:
         hashes[record["runtime"]].add(record.get("model_sha256"))

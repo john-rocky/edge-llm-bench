@@ -92,6 +92,7 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
 | Cells `recipe=` | Runner | Record label (`model.quantization`) |
 |---|---|---|
 | `et1.5.1-xnnpack-8da4w-g128-emb8` | `llama_main` | 8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, group 128, HQQ scale-only (every Linear incl. lm_head); embedding int8 per-row (embedding_byte); fp32 compute and KV cache; own export, ExecuTorch 1.5.1 |
+| `et1.5.1-xnnpack-8da4w-g32-emb4` | `llama_main` | 8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, group 32, HQQ scale-only (every Linear incl. lm_head); embedding int4, group 32; fp32 compute and KV cache; own export, ExecuTorch 1.5.1 |
 | `et1.5.1-gemma4-xnnpack-8da4w-g128-emb8` | `gemma4_e2e_runner` | 8da4w+emb8 (export_gemma4.py): int8 dynamic activations x int4 weights, group 128, HQQ scale-only on the Linear layers (a Linear whose input width is not a multiple of 128 stays unquantized); embeddings int8 per-row; fp32 compute and KV cache; text decoder only; own export, ExecuTorch 1.5.1 |
 | `et1.5.1-mlx-4w-g128-emb8` | `llama_main` (MLX build) | 4w: int4 symmetric weight-only, group 128, HQQ scale-only (every Linear incl. lm_head), fp32 activations; embedding int8 per-row (embedding_byte, outside the delegate); fp32 compute and KV cache; MLX delegate; own export, ExecuTorch 1.5.1 |
 | `et1.5.1-vulkan-8da4w-g128-emb8` | `llama_main` (Vulkan build) | 8da4w: int8 dynamic per-token asymmetric activations x int4 symmetric weights, group 128, HQQ scale-only (every Linear incl. lm_head); embedding int8 per-row (embedding_byte, outside the delegate); fp32 compute and KV cache; Vulkan delegate; own export, ExecuTorch 1.5.1 |
@@ -229,7 +230,10 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 - Vulkan, QNN and the Mac GPU backends are not measured.
 - Pixel 8a: the launches run under `taskset f0` (cpus 4-7, the phone's device env in
   `devices/pixel-8a.md`, as the llama.cpp arm) and the runner keeps that mask
-  (`conditions.cpusAllowedList` 4-7), so `llama_main`'s 9 threads share four cores. The phone
+  (`conditions.cpusAllowedList` 4-7), so `llama_main`'s 9 threads share four cores. That makes the
+  Qwen3 0.6B numbers of 2026-10-08 read low: with `--cpu_threads=4` the same file replies at 59.3 and 58.9 tok/s against 33.4
+  and 32.9 in the short chat (launches in turn, 2026-12-23; their records are not in this repository). The other ExecuTorch
+  rows of this phone ran with 9 threads too; 4 were not tried with them. The phone
   is rebooted before a sitting when its uptime is over 2 h (`reboot_before` in
   `ops/dashboard-v1/schedule.json`), and the Qwen3-4B and Gemma 4 E4B rows are
   `exclude-on=pixel8a`.
@@ -385,6 +389,25 @@ Build: `ET_RUNNERS=et_native_bench android/scripts/build_executorch_llama_main.s
 against the same stage-1 install); the pin is `et_native_bench_sha256` of `android/engine-pins.json`
 `executorch` `v1.5.1`, pushed by hand beside `llama_main` (`/data/local/tmp/llmbench/executorch-v1.5.1/`).
 Cells: `matrices/native-benchmark-1024x256-v1.cells`.
+
+## On cloud phones
+
+With `"executorch": true` in its settings, the cloud week runs two files of [mlboydaisuke/edge-llm-bench-executorch](https://huggingface.co/mlboydaisuke/edge-llm-bench-executorch):
+Qwen3-0.6B and Qwen3-1.7B with recipe `et1.5.1-xnnpack-8da4w-g32-emb4` (int8 dynamic activations x int4 weights in groups of 32,
+embedding int4 in groups of 32). `./bench cloud-week` runs them with the forced-count program above, in turns with LiteRT-LM and
+llama.cpp, on the CPU. Nothing has to lie on your computer:
+
+- The runner comes from the release `android-executorch-v1.5.1` of this repository, checked against `releases/index.json` and
+  `android/engine-pins.json`; the licence texts of the archive stay beside it.
+- The `.pte` and its tokenizer go from the Hub into the bucket, checked by sha256 (`matrices/ddp-weekly-v1.files.json`). The record's
+  model sha256 is the one read on the phone; `provenance.modelProvenance` names the public file.
+- A row whose file or runner cannot be had is left out with the reason. The other rows go on.
+
+Each launch is a first pass in a new process. The forced rows of LiteRT-LM and llama.cpp count a pass after a warm-up, so the page says
+no order between them (methodology/fairness-rules.md, same-state-rule).
+
+The two files keep a dynamic prompt length. The Qwen 3.5 exports of the same repository do not: they read a prompt token by token, which
+`prefill-not-one-forward` refuses, so the week has no row for them.
 
 ## Run one cell
 

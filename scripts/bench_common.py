@@ -96,6 +96,34 @@ def tilde(path: str) -> str:
     return "~/" + path[len(home):] if path.startswith(home) else path
 
 
+# Stored numbers known to read wrong, with the reason: said beside every table that shows them, until they are measured again.
+KNOWN_WRONG_HEAD = "Stored numbers known to read wrong until they are measured again:"
+KNOWN_WRONG = (
+    "Too low: ExecuTorch v1.5.1 on the Pixel 8a's CPU with Qwen3 0.6B, rows of 2026-10-07 and 10-08. ExecuTorch counts all 9 "
+    "cores of this phone and starts 9 threads, but our launch leaves it 4 cores (`taskset f0`). With `--cpu_threads=4` the same "
+    "file replies at 59.3 and 58.9 tok/s against 33.4 and 32.9 (launches in turn, 2026-12-23; their records are not in this "
+    "repository). Short chat: reply 32.6 tok/s (low by 44 %), prompt 204.3 (by 7 %); 1K text: reply 11.6 (by 30 %), prompt 203.9 "
+    "(by 9 %). The other ExecuTorch rows of this phone ran with 9 threads too; 4 were not tried with them.",
+    "Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes "
+    "the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With "
+    "the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, "
+    "not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B "
+    "(dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the "
+    "short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, "
+    "15:00 UTC, built the cache too. Of the older rows some did and some did not, so compare the memory of two rows only when "
+    "both did or neither (methodology/memory.md).",
+)
+KNOWN_WRONG_AT = (("Pixel 8a", "CPU"), ("Mac16,9", "GPU"))    # the device and the processor of each, for a page that has a table for each
+
+
+def other_pass(bench_pass) -> str:
+    """same-pass-rule: what the rates of a llama-bench row are when they are not the repetitions that count, from
+    the words of its bench_pass (android/bench/parsers.py llama_bench_rate): "mean of repetitions" or "first
+    repetition only"; "" when they are, and on a row of any other tool."""
+    words = bench_pass or ""
+    return "mean of repetitions" if "mean" in words else "first repetition only" if "first of" in words else ""
+
+
 def logical_model(model_id: str) -> str:
     """Canonical display name for a model, collapsing per-runtime HF IDs."""
     needle = model_id.lower()
@@ -195,6 +223,14 @@ def left_out_records(root):
 
 # What a command that needs every record says in such a clone.
 GET_ALL_RECORDS = "run `git sparse-checkout disable` first (it downloads every record; they take about 1 GB of disk space)"
+
+
+def get_records(paths):
+    """What a command that needs only these records says there: their folders by name, or all when they are many."""
+    folders = sorted({"/".join(str(p).split("/")[:3]) for p in paths})
+    if not folders or len(folders) > 3 or any(f.count("/") < 2 for f in folders):
+        return GET_ALL_RECORDS
+    return "run `git sparse-checkout add " + " ".join(f"'/{f}/'" for f in folders) + "` first"
 
 
 def _load_json(path):
@@ -328,9 +364,9 @@ def fmt_bw(u, estimate_mark: str = "~") -> str:
 
 # litert-community/Qwen3-{0.6B,1.7B,4B}: on 2026-10-31 (UTC; Hub commits 2670e142, ebb4eef4, 965e091f,
 # 04:49-05:08) the Hub replaced three files in place, under the same names, with GPU-composite exports
-# that keep their weights in a separate section (the cards since: "a new LiteRT Torch export ... GPU
-# composite ops", "external weights"). android/bench/run_cell.py labels a file by its name, so the Android
-# rows captured since carry the replaced files' labels (first: the Galaxy S26 sitting of 2026-11-01 UTC).
+# (the cards since: "a new LiteRT Torch export ... GPU composite ops"). android/bench/run_cell.py labels a
+# file by its name, so the Android rows captured since carry the replaced files' labels (first: the Galaxy S26
+# sitting of 2026-11-01 UTC).
 # The records' model sha256 (read 2026-11-03): every Android LiteRT-LM row of these files captured before
 # 2026-10-31 holds an earlier content, every row since the new one. The Windows rows of these files (first: the
 # sittings of 2026-11-06 UTC, whose model files' sha256 on the PC were read equal to the Hub's before them) run the
@@ -341,19 +377,39 @@ QWEN3_06B_APPLE_DYNAMIC_INT4 = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32
 REPLACED_FILE_LABELS = (
     ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-10-31",
      ("INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",),
-     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
+     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
     ("litert-community/Qwen3-1.7B", "Qwen3_1.7B.litertlm", "2026-10-31",
      ("INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; CPU-recipe file)",),
-     "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
+     "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
     ("litert-community/Qwen3-4B", "qwen3_4b_mixed_int4.litertlm", "2026-10-31",
      ("INT4 (mixed, blockwise gs32)",),
-     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
+     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
     # The Mac16,9 records since 2026-10-31 carry Hub revisions bd472017, 8768ea43 and 8d42ab5f.
     # All resolve to bf1aba9ce8d96312…, the Hub file iPhone19,2 ran on 2026-12-01 UTC.
     (QWEN3_06B_APPLE_DYNAMIC_INT4, "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-10-31",
      ("INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",),
-     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
+     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"),
 )
+
+
+# (words of a label as older records carry them, the words that replaced them). A record is never changed, so the summary
+# and every page read its label through current_label: old and new rows of one file show one label.
+REWORDED_LABELS = (
+    # gemma-4-E2B-it_coreai_4k.litertlm: its decoder is not compiled and its weight types can be read (2026-12-23)
+    ("compiled Neural Engine decoder (weight types unreadable), prefer_activation_type fp16, embedding INT2, per-layer embedding INT4",
+     "INT4 (int4 in the large decoder matrices and the output head, int8 in the per-layer projections, 16-bit scales; "
+     "prefer_activation_type fp16, embedding INT2, per-layer embedding INT4)"),
+    # the date, the Hub revision and the sha256 say which file it is
+    (", external weights; Hub file of", "; Hub file of"),
+    (", local candidate", ", not on the Hub"),
+)
+
+
+def current_label(quant):
+    """A record's quantization label in the words used now (REWORDED_LABELS); any other label, and none, as it is."""
+    for old, new in REWORDED_LABELS:
+        quant = quant and quant.replace(old, new)
+    return quant
 
 
 def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[str, bool]:
@@ -369,8 +425,9 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
     litert-lm-cpu Gemma 4 long-context rows rendered "INT4 (QAT)" beside the
     GPU arm's wNa8o8. row (a device-runs.csv row: platform, device, model_file,
     timestamp) scopes REPLACED_FILE_LABELS; without it that correction is not
-    applied. Returns (label, corrected?).
+    applied. Returns (label, corrected?); a label in its current words alone (current_label) counts as not corrected.
     """
+    quant = current_label(quant)
     if (runtime.startswith("litert-lm") and quant == "INT4 (QAT)"
             and any(name in model_id.lower() for name in ("gemma-4-e2b", "gemma-4-e4b"))):
         return "wNa8o8 (int2/int4/int8 + int8 activations, QAT)", True
@@ -423,3 +480,105 @@ def corrected_engine(campaign: str, platform: str, runtime: str, stamped: str) -
             and name in FALSE_STAMP_MAC_LITERT_CAMPAIGNS):
         return "v0.16.0", True
     return stamped, False
+
+
+import statistics as _statistics  # noqa: E402
+
+# cold-warm-split, 2026-12-23: a text launch of four passes or more gives the middle one of these, for the prompt speed, the
+# reply speed and the first token each, and a pass after them counts in no number. The fifth says one thing: whether the launch
+# was still getting faster (LATER_GAIN; past RISE_LIMIT the cell says so, render_leaderboard.arm_row).
+MIDDLE_PASSES = ("2", "3", "4")
+PASS_METRICS = ("prefill_tps", "decode_tps", "ttft_ms")
+LATER_GAIN = "later_pass_gain"
+COUNTED_PASSES = "counted_passes"
+RISE_LIMIT = 1.05
+
+
+def launch_rows(rows, counted=None):
+    """The rows a number reads, of summary rows of which each is one pass of a launch: the one place that puts the passes of a
+    launch together. The first pass stays (the cold number), and one more row stands for the launch (_middle_row).
+
+    A launch that names its last pass (counted_pass: Windows text tasks since 2026-12-23) has two or three passes and gives the last
+    one, or four and more and gives the middle of passes 2 to 4; where one of the three is missing, nothing. Its passes share
+    their file and its start time. A launch that starts in the same second as the one before it (a stand-in's; an engine
+    takes longer) begins where a pass number comes again.
+
+    Every other row is its own run and stays as it is, unless `counted` is given: those of the rows that pool into a number.
+    Then only they come back, and the other launches are put together too, each to the middle of those of its passes 2 to 4
+    that count (_places). Rows in, rows out, in their order; the result goes through unchanged a second time."""
+    out, launches = [], {}
+    for r in rows:
+        last, n = str(r.get("counted_pass") or ""), str(r.get("launch_pass") or "")
+        if not last:
+            out.append((None, r))
+            continue
+        key = (r.get("source"), r.get("timestamp"))
+        if key not in launches or n in launches[key]:
+            launches[key] = {}
+            out.append((last, launches[key]))
+        launches[key][n] = r
+    flat = []
+    for last, x in out:
+        if last is None:
+            flat.append(x)
+            continue
+        passes = [x.get(n) for n in MIDDLE_PASSES]
+        row = x.get(last) if int(last) < 4 else None if None in passes else _middle_row(
+            passes, x.get("5"))
+        flat += [r for r in (x.get("1"), row) if r is not None]
+    if counted is None:
+        return flat
+    counted, out = {id(r) for r in counted}, []
+    for began, passes in _places(flat):
+        first, middle, fifth = ([r for n, r in passes if id(r) in counted and lo <= n <= hi] for lo, hi in ((0, 1), (2, 4), (5, 5)))
+        if len(middle) > 1 or middle and fifth:
+            middle = [_middle_row(middle, *fifth or [None], False, began)]
+        out += first + middle
+    return out
+
+
+def _places(rows):
+    """[(when a launch began, [(which pass of it, row)])] for rows that do not name their pass, in the order of time. A PC gives all passes
+    of a launch its start time; on a Mac, an iPhone and Linux the first pass, a cold one, begins a launch. (0, row) = a run that
+    stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, whose
+    program is started for every run."""
+    out, began = [], None
+    for r in sorted(rows, key=lambda r: r.get("timestamp") or ""):
+        plat, when, cold = r.get("platform"), r.get("timestamp") or "", r.get("cold_run") == "True"
+        if (r.get("counted_pass") or COUNTED_PASSES in r or plat not in ("mac", "ios", "linux", "windows")
+                or plat == "mac" and (r.get("runtime") or "").startswith("executorch")):
+            out.append((when, [(0, r)]))
+            began = None
+            continue
+        if began is None or (when != began if plat == "windows" else cold):
+            began = when
+            out.append((when, []))
+        passes = out[-1][1]
+        # a launch whose first pass is not there begins with its second
+        passes.append((passes[-1][0] + 1 if passes else 1 if cold else 2, r))
+    return out
+
+
+def _middle_row(passes, fifth, whole=True, began=None):
+    """One row for the counted passes of a launch.
+
+    Each of PASS_METRICS is the middle one of theirs; empty where a pass lacks it, if the launch has to be `whole`. What is wrong with
+    one of them is wrong with the row, because a middle of two is another number: their run flags together, the first failed
+    text check, the first thermal state that is not nominal. Everything else is the last one's. COUNTED_PASSES: the passes, for
+    their number and how far they lie apart. LATER_GAIN: how much faster the fifth pass was than that middle, {metric: factor},
+    above 1 = faster (for the first token: shorter)."""
+    row = dict(passes[-1], counted_pass="", launch_pass="2-4")
+    row["timestamp"] = began or row.get("timestamp")
+    row["run_flags"] = ",".join(dict.fromkeys(f for r in passes for f in (r.get("run_flags") or "").split(",") if f))
+    row["text_check"] = next((r["text_check"] for r in passes if (r.get("text_check") or "").startswith("FAIL")),
+                             passes[-1].get("text_check") or "")
+    row["thermal_initial"] = next((r["thermal_initial"] for r in passes if r.get("thermal_initial") not in (None, "", "nominal")),
+                                  passes[-1].get("thermal_initial") or "")
+    row[COUNTED_PASSES], row[LATER_GAIN] = passes, {}
+    for metric in PASS_METRICS:
+        values, after = [v for r in passes if (v := float(r.get(metric) or 0))], float((fifth or {}).get(metric) or 0)
+        middle = _statistics.median(values) if values and (len(values) == len(passes) or not whole) else ""
+        row[metric] = str(middle)
+        if middle and after:
+            row[LATER_GAIN][metric] = middle / after if metric == "ttft_ms" else after / middle
+    return row

@@ -8,11 +8,17 @@ Qwen3 0.6B CPU long-context-1024 cell read 168.6 tok/s on 2026-11-05 and 119.3 o
   python3 scripts/test_prefill_regime.py
 
 Synthetic rows only (no device, no summary, no network)."""
+import csv
+import datetime
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_summary  # noqa: E402
+import bench_common  # noqa: E402
+import regression_diff  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
@@ -87,6 +93,154 @@ class PrefillRegime(unittest.TestCase):
                 row(200.0, True, minute=2)]
         a = arm_row(rows)
         self.assertEqual((a["prefill_regime"], a["prefill"]), ("", 200.0))
+
+    def test_a_windows_row_of_two_passes_keeps_its_older_number(self):
+        # Gemma 4 E2B on the RTX 5080 (results/raw/2026-11-10-windows-qos-e2b-litert, (prefill, decode) of the two passes
+        # of each launch; launch 1 built the caches, and the records mark its first pass)
+        launches_ = [((35.07, 132.47), (1285.25, 153.38)), ((21.25, 130.58), (1279.85, 153.58)),
+                     ((20.99, 130.24), (1252.52, 152.59))]
+        rows = [dict(row(prefill, k == 0, first_ever=n == 0 and k == 0, platform="windows", task="short-chat",
+                         minute=2 * n + k, ttft=20.0 if k else 950.0), decode_tps=str(decode), runtime="litert-lm-gpu")
+                for n, passes in enumerate(launches_) for k, (prefill, decode) in enumerate(passes)]
+        a = arm_row(rows)
+        self.assertEqual(render_leaderboard.headline_regime("windows", "short-chat", a), "cold")
+        self.assertEqual((a["prefill_regime"], a["cold_n"], a["ttft"], a["second_pass_due"]), ("cold", 2, 950.0, False))
+        self.assertAlmostEqual(a["prefill"], 21.12)
+        self.assertAlmostEqual(a["cold_median"], 130.41)
+
+    def test_a_windows_cell_without_a_valid_second_pass_has_no_number(self):
+        def launches_(**second):
+            return [{**row(21.0 if k == 1 else 1266.0, k == 1, platform="windows", task="short-chat", minute=n, ttft=950.0),
+                     "source": "one.jsonl", "runtime": "litert-lm-gpu", "counted_pass": "5", "launch_pass": str(k), **(second if k > 1 else {})}
+                    for n in range(3) for k in range(1, 6)]
+        gone = [r for r in launches_() if r["cold_run"] == "True"]
+        for why, rows in (("missing", gone), ("text check failed", launches_(text_check="FAIL:text-repetition-loop")),
+                          ("no reply speed", launches_(decode_tps=""))):
+            with self.subTest(why):
+                a = arm_row(rows)
+                self.assertEqual(render_leaderboard.headline_regime("windows", "short-chat", a), "warm")
+                self.assertEqual((a["warm"], a["warm_n"], a["prefill"], a["ttft"]), (None, 0, None, None))
+                # the first passes are still there, under their own name
+                self.assertEqual((a["cold_median"], a["cold_prefill"], a["cold_n"]), (20.0, 21.0, 3))
+        # one launch without its later passes: the other two still give the number
+        a = arm_row(launches_()[:11])
+        self.assertEqual((a["prefill"], a["warm_n"]), (1266.0, 2))
+        # the table says why the cell is empty, and a cell with its later passes says nothing of the kind
+        for rows, want in ((gone, "— (no valid later pass: 3 launches have a valid first one)"),
+                           (launches_(), "20.0 (warm)")):
+            with tempfile.TemporaryDirectory(prefix="prefill-regime-") as tmp:
+                rows = [{**r, "device": "PC", "context_tokens": "2048"} for r in rows]
+                with open(os.path.join(tmp, "runs.csv"), "w", newline="") as fh:
+                    writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+                with open(os.path.join(tmp, "one.cells"), "w") as fh:
+                    fh.write("windows litert-lm org/model short-chat backend=gpu file=model.litertlm context-tokens=2048 runs=4\n")
+                (cell,), _ = render_dashboard.build(
+                    os.path.join(tmp, "one.cells"), os.path.join(tmp, "none.json"), 9999, datetime.date(2026, 11, 7),
+                    summary_csv=os.path.join(tmp, "runs.csv"), raw_dirs=[tmp])
+                self.assertTrue(render_dashboard.grid_text(cell).startswith(want), render_dashboard.grid_text(cell))
+
+    def many_passes(self, launches_, first_ever=(), **bad):
+        """Windows text rows of launches of n passes, (prompt, reply, first token) each, as the summary holds them;
+        bad = {"n<launch>p<pass>": columns}."""
+        return [{**row(prompt, k == 1, first_ever=n in first_ever, platform="windows", task="short-chat", minute=n, ttft=ttft),
+                 "source": "one.jsonl", "decode_tps": str(reply), "runtime": "llama.cpp-cuda", "counted_pass": str(len(passes)),
+                 "launch_pass": str(k), **bad.get(f"n{n}p{k}", {})}
+                for n, passes in enumerate(launches_) for k, (prompt, reply, ttft) in enumerate(passes, 1)]
+
+    FIVE = [[(90, 100, 300), (900, 480, 31), (700, 470, 30), (1000, 460, 29), (1010, 481, 30)],
+            [(80, 110, 310), (990, 500, 27), (980, 490, 28), (600, 495, 40), (2000, 500, 28)],
+            [(70, 120, 320), (800, 400, 33), (810, 410, 34), (820, 420, 32), (825, 415, 33)]]
+
+    def test_five_passes_give_the_middle_of_two_to_four_and_the_cell_the_middle_of_its_launches(self):
+        rows = self.many_passes(self.FIVE)
+        kept = [dict(r) for r in rows]
+        a = arm_row(rows)
+        # launch by launch: prompt 900, 980, 810; reply 470, 495, 410; first token 30, 28, 33, each its own middle
+        self.assertEqual((a["prefill"], a["warm"], a["ttft"], a["warm_n"], a["prefill_regime"]), (900.0, 470.0, 30.0, 3, "warm"))
+        self.assertAlmostEqual(a["spread"], (495 - 410) / 470 * 100)
+        self.assertEqual((a["cold_prefill"], a["cold_median"], a["cold_ttft"], a["cold_n"]), (80.0, 110.0, 310.0, 3))
+        self.assertEqual(a["n"], 6)
+        # one launch whose fifth pass jumps does not make a rising cell: the middle one of the three is 1.12, 2.04, 1.02
+        self.assertEqual({m: round(v) for m, v in a["rising"].items()}, {"prefill_tps": 12})
+        self.assertEqual(render_leaderboard.rising_reason(a),
+                         "still rising: pass 5 over the middle of passes 2 to 4, prompt 12 %")
+        self.assertEqual(rows, kept)  # the summary keeps every pass as it was
+        once = bench_common.launch_rows(rows)
+        self.assertEqual(([r["launch_pass"] for r in once], bench_common.launch_rows(once)), (["1", "2-4"] * 3, once))
+        # the fifth pass is in no number: without it, or with another one, the same cell
+        four = arm_row(self.many_passes([passes[:4] for passes in self.FIVE]))
+        other = arm_row(self.many_passes([passes[:4] + [(1, 1, 9999)] for passes in self.FIVE]))
+        for b in (four, other):
+            self.assertEqual(b["rising"], {})
+            self.assertEqual({k: v for k, v in b.items() if k != "rising"}, {k: v for k, v in a.items() if k != "rising"})
+        # a shorter first token is the faster one; 5 % is not more than 5 %
+        for fifth, want in (((900, 480, 20), {"ttft_ms": 50}), ((945, 504, 30), {}), ((900, 505, 30), {"decode_tps": 5})):
+            b = arm_row(self.many_passes([[(90, 100, 300)] + [(900, 480, 30)] * 3 + [fifth]] * 3))
+            self.assertEqual({m: round(v) for m, v in b["rising"].items()}, want, fifth)
+
+    def test_the_last_of_five_passes_makes_no_lead(self):
+        # passes 2 to 5 = 103, 104, 107, 109 beside another runtime's steady 100: the last pass would lead by 9 %, the launch's
+        # number by 4 %, less than two numbers of one sitting have to lie apart for an order (5 %)
+        a = arm_row(self.many_passes([[(50, 50, 90), (103, 103, 90), (104, 104, 90), (107, 107, 90), (109, 109, 90)]] * 3))
+        other = arm_row(self.many_passes([[(50, 50, 90)] + [(100, 100, 90)] * 4] * 3))
+        self.assertEqual([(x["prefill"], x["warm"]) for x in (a, other)], [(104.0, 104.0), (100.0, 100.0)])
+        self.assertLess(a["warm"] / other["warm"], 1.05)
+        self.assertGreater(109 / other["warm"], 1.05)
+        self.assertEqual((a["rising"], other["rising"]), ({}, {}))  # 109 is 4.8 % over 104, not more than 5 %
+
+    def test_the_cell_is_the_middle_of_the_launches_not_of_all_their_passes(self):
+        # launch by launch 10, 20 and 30; one middle over the nine passes would be 21
+        rows = self.many_passes([[(5, 5, 9)] + [(v, v, 9) for v in vs] for vs in ((9, 10, 25), (19, 20, 21), (22, 30, 31))])
+        self.assertEqual((arm_row(rows)["prefill"], arm_row(rows)["warm"], arm_row(rows)["warm_n"]), (20.0, 20.0, 3))
+
+    def test_a_launch_that_lacks_one_of_passes_two_to_four_gives_no_number(self):
+        for bad in ({"text_check": "FAIL:text-repetition-loop"}, {"run_flags": "prompt-cache-used"}, {"decode_tps": ""}):
+            for k in (2, 3, 4):
+                a = arm_row(self.many_passes(self.FIVE, **{f"n1p{k}": bad}))
+                self.assertEqual((a["warm_n"], a["warm"], a["prefill"]), (2, 440.0, 855.0), (bad, k))
+            # of the fifth pass nothing is asked
+            a = arm_row(self.many_passes(self.FIVE, n1p5=bad))
+            self.assertEqual((a["warm_n"], a["warm"], a["prefill"]), (3, 470.0, 900.0), bad)
+        a = arm_row([r for r in self.many_passes(self.FIVE) if r["launch_pass"] != "3"])
+        self.assertEqual((a["warm"], a["prefill"], a["ttft"], a["cold_n"], a["second_pass_due"]), (None, None, None, 3, True))
+        # the launch that built the caches is out with all its passes, and with its fifth
+        a = arm_row(self.many_passes(self.FIVE, first_ever=(0,)))
+        self.assertEqual((a["warm_n"], a["warm"], a["prefill"], a["cold_n"]), (2, 452.5, 895.0, 2))
+
+    def test_two_or_three_passes_read_the_first_one(self):
+        for n in (2, 3):
+            a = arm_row(self.many_passes([passes[:n] for passes in self.FIVE]))
+            self.assertEqual(render_leaderboard.headline_regime("windows", "short-chat", a), "cold")
+            self.assertEqual((a["prefill"], a["cold_median"], a["ttft"], a["cold_n"], a["rising"]), (80.0, 110.0, 310.0, 3, {}))
+        # a row that names no last pass is its own run, whatever stands beside it
+        plain = [row(100.0, True), row(200.0, False)]
+        self.assertEqual(bench_common.launch_rows(plain), plain)
+
+    def test_launches_of_one_second_are_told_apart_by_their_passes(self):
+        rows = [dict(r, timestamp="2026-11-06T09:00:00Z") for r in self.many_passes(self.FIVE)]
+        self.assertEqual((arm_row(rows)["warm_n"], arm_row(rows)["warm"]), (3, 470.0))
+
+    def test_the_differ_reads_the_same_middle(self):
+        rows = [{**r, "device": "PC", "prompt_version": "", "context_tokens": "2048"} for r in self.many_passes(self.FIVE)]
+        got = regression_diff.cells(rows, "decode_tps")
+        self.assertEqual({k[-1]: [v for v, _ in vs] for k, vs in got.items()},
+                         {"True": [100.0, 110.0, 120.0], "False": [470.0, 495.0, 410.0]})
+
+    def test_a_windows_launch_of_one_pass_keeps_it(self):
+        rows = [dict(row(p, True, platform="windows", task="short-chat", minute=i), runtime="llama.cpp-cuda")
+                for i, p in enumerate([323.9, 309.7])]
+        a = arm_row(rows)
+        self.assertEqual(render_leaderboard.headline_regime("windows", "short-chat", a), "cold")
+        self.assertEqual((a["prefill_regime"], a["warm"]), ("cold", None))
+        self.assertAlmostEqual(a["prefill"], 316.8)
+
+    def test_a_phones_text_cell_keeps_its_first_pass(self):
+        # there a second pass is often the slower one (the clock ceiling falls): not this rule's to change
+        a = arm_row(launches([(481.8, 270.0), (480.0, 268.0)]))
+        self.assertEqual(render_leaderboard.headline_regime("android", "long-context-1024-gen256", a), "cold")
+        self.assertEqual((a["prefill_regime"], a["prefill"]), ("cold", 480.9))
 
     def test_the_rule_is_render_dashboards(self):
         # one rule: render_dashboard's names are render_leaderboard's objects

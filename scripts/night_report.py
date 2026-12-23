@@ -1184,11 +1184,13 @@ def build(schedule, now, probes, before=None):
     """The facts of the sheet, from the last whole report (`before`; at least a day, at most a week) to now -> {"first": the
     numbers that are watched, "head": the night in one line, "should", "ran", "pages", "stopped", "next": [lines],
     "verdicts": [(key, verdict, words)], "findings": [Finding], "counts": [(name, words)]}."""
+    schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
     last_week = monday - datetime.timedelta(days=7)
     since = now - datetime.timedelta(days=LOOKBACK_DAYS)
     rows, posted, seen, sessions = ledger_rows(since, now), post_rows(since, now), choices(since, now), load_sessions(since)
+    unlisted, rows = [r for r in rows if r["verdict"] == job.NO_LIST], [r for r in rows if r["verdict"] != job.NO_LIST]     # no sittings
     posts = [p for p in posted if p.get("dirs") != "page job"]      # the page's own job writes into the same ledger
     old = [r for r in rows if STAYED in r["words"]]
     refused = [r for r in rows if NO_START in r["words"]]
@@ -1264,6 +1266,11 @@ def build(schedule, now, probes, before=None):
                                     look(f"logs/dashboard-job/launchd{'' if k == 'auto' else '.' + k}.err"), cause_of(how.group(2) if how else r["words"])))
     stopped += [f"{r['device']}: the firing of {r['started']:%m-%d %H:%M} measured nothing: {job.one_line(r['words'], 200)}"
                 for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused]
+    stopped += dict.fromkeys(f"{r['device']}: {job.one_line(r['words'], 300)}" for r in unlisted if r["ended"] >= cut)
+    for path in dict.fromkeys(p for lists in missing.values() for p in lists):
+        findings.append(Finding(f"list:{path}", True, f"{path} is not in this checkout, so {', '.join(k for k in missing if path in missing[k])} "
+                                "cannot measure it; the other lists run", f"git -C {shlex.quote(ROOT)} log --oneline -3 -- {shlex.quote(path)}", "missing",
+                                "the first line is the commit that took it away: bring the file back, or take its entry out of ops/dashboard-v1/schedule.json"))
     for k in devices:       # the lists the phone had no room for, whatever else goes: the evening step asks again every evening
         r = next((r for r in reversed(evening) if r["device"] == k and r["ended"] >= cut and NO_ROOM.search(r["words"])), None)
         short = [(tag, float(free), float(needs), int(n)) for tag, free, needs, n in NO_ROOM.findall(r["words"]) if int(n) > 1] if r else []
