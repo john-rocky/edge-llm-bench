@@ -357,7 +357,7 @@ In: litert_lm_advanced_main, litert_lm_main
 ===== COMPONENT: com_google_absl =====
 Bazel repository: com_google_absl
 Version: 20260526.0
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/abseil/abseil-cpp/archive/20260526.0.tar.gz
+Source: https://github.com/abseil/abseil-cpp/archive/20260526.0.tar.gz
 Licence: Apache-2.0
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -634,7 +634,7 @@ SOFTWARE.
 ===== COMPONENT: com_googlesource_code_re2 =====
 Bazel repository: com_googlesource_code_re2
 Version: 927f5d53caf8111721e734cf24724686bb745f55
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/google/re2/archive/927f5d53caf8111721e734cf24724686bb745f55.tar.gz
+Source: https://github.com/google/re2/archive/927f5d53caf8111721e734cf24724686bb745f55.tar.gz
 Licence: BSD-3-Clause
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -671,7 +671,7 @@ In: litert_lm_advanced_main, litert_lm_main
 ===== COMPONENT: cpuinfo =====
 Bazel repository: cpuinfo
 Version: 783a616b2197d7e48d6507210d1d0009fbf1f590
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/pytorch/cpuinfo/archive/783a616b2197d7e48d6507210d1d0009fbf1f590.zip
+Source: https://github.com/pytorch/cpuinfo/archive/783a616b2197d7e48d6507210d1d0009fbf1f590.zip
 Licence: BSD-2-Clause
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -703,6 +703,10 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright (c) Facebook, Inc. and its affiliates.
+    in src/cpuinfo/common.h
 ----- END FILE -----
 
 ===== COMPONENT: ahash (Rust crate) =====
@@ -5956,11 +5960,161 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ----- SAME TEXT: LICENSES/BSD-3-Clause.txt = eigen_archive / COPYING.BSD -----
 ----- SAME TEXT: LICENSES/LicenseRef-MINPACK.txt = eigen_archive / COPYING.MINPACK -----
 ----- SAME TEXT: LICENSES/MPL-2.0.txt = eigen_archive / COPYING.MPL2 -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright (c) 2025, Advanced Micro Devices, Inc. All rights reserved.
+    in Eigen/src/Core/util/AOCL_Support.h
+
+Copyright (C) 2020 Antonio Sanchez <cantonios@google.com>
+    in Eigen/src/Core/arch/NEON/TypeCasting.h
+
+Copyright (C) 2020, Arm Limited and Contributors
+    in Eigen/src/Core/util/ConfigureVectorization.h
+
+Copyright (C) 2006-2010 Benoit Jacob <jacob.benoit.1@gmail.com>
+    in Eigen/src/Core/../plugins/BlockMethods.inc
+
+Copyright (C) 2014 Benoit Steiner <benoit.steiner.goog@gmail.com>
+    in Eigen/src/Core/util/EmulateArray.h
+
+Copyright (C) 2024 Charles Schlosser <cs.schlosser@gmail.com>
+    in Eigen/src/Core/Fill.h
+
+Copyright (C) 2023 Charlie Schlosser <cs.schlosser@gmail.com>
+    in Eigen/src/Core/DeviceWrapper.h
+
+Copyright (C) 2013 Christian Seiler <christian@iwakd.de>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/Tensor.h
+
+Copyright (C) 2016 Dmitry Vyukov <dvyukov@google.com>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/../../Eigen/src/ThreadPool/EventCount.h
+
+Copyright (C) 2014 Eric Martin <eric@ericmart.in>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorContractionGpu.h
+
+Copyright (C) 2016 Eugene Brevdo <ebrevdo@gmail.com>
+    in Eigen/src/Core/CwiseTernaryOp.h
+
+Copyright (C) 2008-2010 Gael Guennebaud <gael.guennebaud@inria.fr>
+    in Eigen/src/Core/../plugins/BlockMethods.inc
+
+Copyright (C) 2017 Gagan Goel <gagan.nith@gmail.com>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorTrace.h
+
+Copyright (C) 2010-2013 Hauke Heibel <hauke.heibel@gmail.com>
+    in Eigen/src/Core/DenseStorage.h
+
+Copyright (C) 2016 Igor Babuschkin <igor@babuschk.in>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorScan.h
+
+Copyright (C) 2015 Jianwei Cui <thucjw@gmail.com>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorFFT.h
+
+Copyright (C) 2011-2012 Jitse Niesen <jitse@maths.leeds.ac.uk>
+    in Eigen/src/Core/AssignEvaluator.h
+
+Copyright (C) 2007 Julien Pommier
+    in Eigen/src/Core/arch/Default/GenericPacketMathFunctions.h
+
+Copyright (C) 2015 Ke Yang <yangke@gmail.com>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorInflation.h
+
+Copyright (C) 2009 Kenneth Riddile <kfriddile@yahoo.com>
+    in Eigen/src/Core/util/Memory.h
+
+Copyright (C) 2010 Konstantinos Margaritis <markos@freevec.org>
+    in Eigen/src/Core/arch/NEON/Complex.h
+
+Copyright (C) 2018 Mehdi Goli <eigen@codeplay.com> Codeplay Software Ltd.
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorRandom.h
+
+Copyright (C) 2007 Michael Olbrich <michael.olbrich@gmx.net>
+    in Eigen/src/Core/Assign.h
+
+Modifications Copyright (C) 2022 Intel Corporation
+    in Eigen/src/Core/products/TriangularSolverMatrix.h
+
+Copyright (C) 2015 Navdeep Jaitly <ndjaitly@google.com>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorContractionGpu.h
+
+Copyright (c) 2021, NVIDIA CORPORATION. All rights reserved.
+    in Eigen/src/Core/MathFunctions.h
+
+Copyright (C) 2026 Pavel Guzenfeld
+    in Eigen/src/Core/ConcatOp.h
+
+Copyright (C) 2013 Pavel Holoborodko <pavel@holoborodko.com>
+    in Eigen/src/Core/util/Memory.h
+
+Copyright (C) 2014 Pedro Gonnet (pedro.gonnet@gmail.com)
+    in Eigen/src/Core/MathFunctionsImpl.h
+
+Copyright (C) 2026 Rasmus Munk Larsen <rmlarsen@gmail.com>
+    in Eigen/src/Core/TriangularInPlace.h
+
+Copyright (C) 2016 Rasmus Munk Larsen (rmlarsen@gmail.com)
+    in Eigen/src/Core/ConditionEstimator.h
+
+Copyright (C) 2009 Ricard Marxer <email@ricardmarxer.com>
+    in Eigen/src/Core/Reverse.h
+
+Copyright 1984, 1987, 1992, 2000 by Stephen L. Moshier
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/SpecialFunctions/BesselFunctionsImpl.h
+
+SPDX-FileCopyrightText: The Eigen Authors
+    in Eigen/src/Core/../plugins/ArrayCwiseBinaryOps.inc
+
+Copyright (C) 2021 The Eigen Team
+    in Eigen/src/Core/util/Serializer.h
+
+Copyright 2017 The TensorFlow Authors. All Rights Reserved.
+    in Eigen/src/Core/arch/Default/BFloat16.h
+
+Copyright (C) 2010 Thomas Capricelli <orzel@freehackers.org>
+    in Eigen/src/Core/util/Memory.h
+
+Copyright (C) 2024 Tobias Wood tobias@spinicist.org.uk
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/src/Tensor/TensorRoll.h
+
+Copyright (C) 2025 Weiwei Kong <weiweikong@google.com>
+    in unsupported/Eigen/CXX11/../../../contrib/Eigen/../../Eigen/src/ThreadPool/ForkJoin.h
+
+Copyright (C) 2014 yoco <peter.xiau@gmail.com>
+    in Eigen/src/Core/Reshaped.h
+
+From Eigen/src/Core/arch/Default/Half.h:
+
+This file is part of Eigen, a lightweight C++ template library
+for linear algebra.
+
+This Source Code Form is subject to the terms of the Mozilla
+Public License v. 2.0. If a copy of the MPL was not distributed
+with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+The conversion routines are Copyright (c) Fabian Giesen, 2016.
+The original license follows:
+
+Copyright (c) Fabian Giesen, 2016
+All rights reserved.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+SPDX-License-Identifier: MPL-2.0
+----- END FILE -----
 
 ===== COMPONENT: farmhash_archive =====
 Bazel repository: farmhash_archive
 Version: 0d859a811870d10f53a594927d0d0b97573ad06d
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/google/farmhash/archive/0d859a811870d10f53a594927d0d0b97573ad06d.tar.gz
+Source: https://github.com/google/farmhash/archive/0d859a811870d10f53a594927d0d0b97573ad06d.tar.gz
 Licence: MIT
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -5989,7 +6143,7 @@ In: litert_lm_advanced_main, litert_lm_main
 ===== COMPONENT: fft2d =====
 Bazel repository: fft2d
 Version: v1.0
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/petewarden/OouraFFT/archive/v1.0.tar.gz
+Source: https://github.com/petewarden/OouraFFT/archive/v1.0.tar.gz
 Licence: as stated in the text below
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -6075,7 +6229,7 @@ History
 ===== COMPONENT: flatbuffers =====
 Bazel repository: flatbuffers
 Version: v25.9.23
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/google/flatbuffers/archive/v25.9.23.tar.gz
+Source: https://github.com/google/flatbuffers/archive/v25.9.23.tar.gz
 Licence: Apache-2.0
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -6084,7 +6238,7 @@ In: litert_lm_advanced_main, litert_lm_main
 ===== COMPONENT: FP16 =====
 Bazel repository: FP16
 Version: 4dfe081cf6bcd15db339cf2680b9281b8451eeb3
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/Maratyszcza/FP16/archive/4dfe081cf6bcd15db339cf2680b9281b8451eeb3.zip
+Source: https://github.com/Maratyszcza/FP16/archive/4dfe081cf6bcd15db339cf2680b9281b8451eeb3.zip
 Licence: MIT
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -6105,7 +6259,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ===== COMPONENT: FXdiv =====
 Bazel repository: FXdiv
 Version: 63058eff77e11aa15bf531df5dd34395ec3017c8
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/Maratyszcza/FXdiv/archive/63058eff77e11aa15bf531df5dd34395ec3017c8.zip
+Source: https://github.com/Maratyszcza/FXdiv/archive/63058eff77e11aa15bf531df5dd34395ec3017c8.zip
 Licence: MIT
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -6125,7 +6279,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ===== COMPONENT: gemmlowp =====
 Bazel repository: gemmlowp
 Version: 16e8662c34917be0065110bfcd9cc27d30f52fdf
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/google/gemmlowp/archive/16e8662c34917be0065110bfcd9cc27d30f52fdf.zip
+Source: https://github.com/google/gemmlowp/archive/16e8662c34917be0065110bfcd9cc27d30f52fdf.zip
 Licence: Apache-2.0
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -6511,11 +6665,21 @@ express Statement of Purpose.
     party to this document and has no duty or obligation with respect to
     this CC0 or use of the Work.
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright 2023,2024 Arm Limited and/or
+    in hwy/ops/generic_ops-inl.h
+
+Copyright 2024 Arm Limited and/or its affiliates <open-source-office@arm.com>
+    in hwy/abort.cc
+
+Copyright 2019 Google LLC
+    in hwy/abort.cc
+----- END FILE -----
 
 ===== COMPONENT: kissfft =====
 Bazel repository: kissfft
 Version: 131.1.0
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/mborgerding/kissfft/archive/refs/tags/131.1.0.tar.gz
+Source: https://github.com/mborgerding/kissfft/archive/refs/tags/131.1.0.tar.gz
 Licence: BSD-3-Clause / Unlicense
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -6696,6 +6860,19 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+SPDX-FileCopyrightText: Copyright 2024-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+    in kai/kai_common.h
+
+SPDX-FileCopyrightText: Copyright 2026 Fujitsu Limited
+    in kai/ukernels/matmul/kai_matmul.h
+
+SPDX-FileCopyrightText: Copyright 2026 Meta Platforms, Inc. and affiliates.
+    in kai/ukernels/matmul/kai_matmul_pack_lhs.h
+
+SPDX-FileCopyrightText: Copyright 2026 Qualcomm Technologies, Inc.
+    in kai/ukernels/matmul/matmul_clamp_f32_f16p_qsi4c32p/kai_matmul_clamp_f32_f16p4vsx2_qsi4c32p16vsx4s4s0sf16_4vsx16vs_sme_mopa_asm.S
+----- END FILE -----
 
 ===== COMPONENT: litert =====
 Bazel repository: litert
@@ -6845,6 +7022,100 @@ License
 
 ----------------------------------------------------------
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright (C) 1998 - 2010 Gilles Vollant, Even Rouault, Mathias Svensson
+    in minizip/unzip.c
+
+Copyright (C) 1998-2010 Gilles Vollant (minizip) ( http://www.winimage.com/zLibDll/minizip.html )
+    in minizip/ioapi.c
+
+Copyright (c) 1990-2000 Info-ZIP.  All rights reserved.
+    in minizip/unzip.c
+
+Copyright (C) 2009-2010 Mathias Svensson ( http://result42.com )
+    in minizip/ioapi.c
+
+From minizip/unzip.h:
+
+unzip.h -- IO for uncompress .zip files using zlib
+Version 1.1, February 14h, 2010
+part of the MiniZip project - ( http://www.winimage.com/zLibDll/minizip.html )
+
+Copyright (C) 1998-2010 Gilles Vollant (minizip) ( http://www.winimage.com/zLibDll/minizip.html )
+
+Modifications of Unzip for Zip64
+Copyright (C) 2007-2008 Even Rouault
+
+Modifications for Zip64 support on both zip and unzip
+Copyright (C) 2009-2010 Mathias Svensson ( http://result42.com )
+
+For more info read MiniZip_info.txt
+
+---------------------------------------------------------------------------------
+
+Condition of use and distribution are the same than zlib :
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+claim that you wrote the original software. If you use this software
+in a product, an acknowledgment in the product documentation would be
+appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+---------------------------------------------------------------------------------
+
+Changes
+
+See header of unzip64.c
+
+From minizip/zip.h:
+
+zip.h -- IO on .zip files using zlib
+Version 1.1, February 14h, 2010
+part of the MiniZip project - ( http://www.winimage.com/zLibDll/minizip.html )
+
+Copyright (C) 1998-2010 Gilles Vollant (minizip) ( http://www.winimage.com/zLibDll/minizip.html )
+
+Modifications for Zip64 support
+Copyright (C) 2009-2010 Mathias Svensson ( http://result42.com )
+
+For more info read MiniZip_info.txt
+
+---------------------------------------------------------------------------
+
+Condition of use and distribution are the same than zlib :
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+claim that you wrote the original software. If you use this software
+in a product, an acknowledgment in the product documentation would be
+appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+
+---------------------------------------------------------------------------
+
+Changes
+
+See header of zip.h
+----- END FILE -----
 
 ===== COMPONENT: ml_drift =====
 Bazel repository: ml_drift
@@ -6898,11 +7169,24 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+SPDX-FileCopyrightText: 2008 - 2009 Björn Hoehrmann <bjoern@hoehrmann.de>
+    in include/nlohmann/detail/output/serializer.hpp
+
+SPDX-FileCopyrightText: 2016 - 2021 Evan Nemerson <evan@nemerson.com>
+    in include/nlohmann/thirdparty/hedley/hedley.hpp
+
+SPDX-FileCopyrightText: 2018 The Abseil Authors
+    in include/nlohmann/detail/meta/cpp_future.hpp
+
+The code is distributed under the MIT license, Copyright (c) 2009 Florian Loitsch.
+    in include/nlohmann/detail/conversions/to_chars.hpp
+----- END FILE -----
 
 ===== COMPONENT: opencl_headers =====
 Bazel repository: opencl_headers
 Version: dcd5bede6859d26833cd85f0d6bbcee7382dc9b3
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/KhronosGroup/OpenCL-Headers/archive/dcd5bede6859d26833cd85f0d6bbcee7382dc9b3.tar.gz
+Source: https://github.com/KhronosGroup/OpenCL-Headers/archive/dcd5bede6859d26833cd85f0d6bbcee7382dc9b3.tar.gz
 Licence: Apache-2.0
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -7209,11 +7493,15 @@ Copyright(C) 1997,2001 Takuya OOURA (email: ooura@kurims.kyoto-u.ac.jp).
 You may use, copy, modify this code for any purpose and 
 without fee. You may distribute this ORIGINAL package.
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright 2017 The TensorFlow Authors. All Rights Reserved.
+    in third_party/fft2d/fft.h
+----- END FILE -----
 
 ===== COMPONENT: pthreadpool =====
 Bazel repository: pthreadpool
 Version: 15a6644ba1c45f1acc16ac1e883efc3e56c6bed2
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/google/pthreadpool/archive/15a6644ba1c45f1acc16ac1e883efc3e56c6bed2.zip
+Source: https://github.com/google/pthreadpool/archive/15a6644ba1c45f1acc16ac1e883efc3e56c6bed2.zip
 Licence: BSD-2-Clause
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -7257,7 +7545,7 @@ In: litert_lm_advanced_main, litert_lm_main
 ===== COMPONENT: ruy =====
 Bazel repository: ruy
 Version: 2af88863614a8298689cc52b1a47b3fcad7be835
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/google/ruy/archive/2af88863614a8298689cc52b1a47b3fcad7be835.zip
+Source: https://github.com/google/ruy/archive/2af88863614a8298689cc52b1a47b3fcad7be835.zip
 Licence: Apache-2.0
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -7293,6 +7581,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright (c) Microsoft Corporation. All rights reserved.
+    in SafeInt.hpp
+----- END FILE -----
 
 ===== COMPONENT: sentencepiece =====
 Bazel repository: sentencepiece
@@ -7314,11 +7606,15 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright 2016 Google Inc.
+    in bpe_model.cc
+----- END FILE -----
 
 ===== COMPONENT: slinky =====
 Bazel repository: slinky
 Version: 713283a0e7c9968e15b33df80feba7337cb19de1
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/dsharlet/slinky/archive/713283a0e7c9968e15b33df80feba7337cb19de1.zip
+Source: https://github.com/dsharlet/slinky/archive/713283a0e7c9968e15b33df80feba7337cb19de1.zip
 Licence: MIT
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -7405,7 +7701,7 @@ In: litert_lm_advanced_main, litert_lm_main
 ===== COMPONENT: vulkan_headers =====
 Bazel repository: vulkan_headers
 Version: 32c07c0c5334aea069e518206d75e002ccd85389
-Source: https://storage.googleapis.com/mirror.tensorflow.org/github.com/KhronosGroup/Vulkan-Headers/archive/32c07c0c5334aea069e518206d75e002ccd85389.tar.gz
+Source: https://github.com/KhronosGroup/Vulkan-Headers/archive/32c07c0c5334aea069e518206d75e002ccd85389.tar.gz
 Licence: Apache-2.0
 In: litert_lm_advanced_main, litert_lm_main
 
@@ -7459,6 +7755,10 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+----- END FILE -----
+----- BEGIN FILE: Notices in its source files -----
+Copyright 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+    in src/configs/dwconv-config.c
 ----- END FILE -----
 
 ===== COMPONENT: zlib =====
