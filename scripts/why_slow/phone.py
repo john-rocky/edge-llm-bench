@@ -112,7 +112,8 @@ def prepare(sides, args, pins, mask):
         if push.get(side["modelDevice"], {"sha256": sha})["sha256"] != sha:
             side["modelDevice"] = f"{legs_mod.DEVICE_ROOT}/models-{side['key']}/{name}"
         add({"kind": "model", "name": name, "local": local, "bytes": os.path.getsize(local) if local else side["modelBytes"],
-             "sha256": sha, "device": side["modelDevice"], "object": f"{run_ddp.INPUTS}/models/{sha}/{name}"})
+             "sha256": sha, "device": side["modelDevice"],
+             "object": f"{run_ddp.INPUTS}/models/{sha}/{os.path.basename(side['file'])}"})    # as `bench matrix --ddp` names it: one upload for both
         prompt = os.path.join(ROOT, "prompts", "text", f"{side['task']}.txt")
         if not side["task"].startswith("native-benchmark-"):
             add(plain_entry(prompt, f"{run_cell.DEV_DIR}/prompts/{side['task']}.txt", "prompts"))

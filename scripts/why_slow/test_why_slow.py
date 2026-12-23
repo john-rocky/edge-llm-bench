@@ -1189,7 +1189,7 @@ class ABilledSession(unittest.TestCase):
     def setUp(self):
         import phone
         import why
-        self.why, self.tmp, self.started = why, tempfile.mkdtemp(prefix="why-bill-"), []
+        self.why, self.tmp, self.started, self.prepare = why, tempfile.mkdtemp(prefix="why-bill-"), [], phone.prepare
         self.addCleanup(shutil.rmtree, self.tmp)
         self.out, self.said, self.wrong = os.path.join(self.tmp, "run"), io.StringIO(), io.StringIO()
         self.row = os.path.join(self.tmp, "row.json")
@@ -1265,6 +1265,17 @@ class ABilledSession(unittest.TestCase):
         self.assertEqual(self.main(self.row, "--ddp", "akita-99", "--project", "p", "--out", self.out), 2)
         self.assertRegex(self.wrong.getvalue(), r"--ddp akita-99: not in .*akita-35")
         self.assertFalse(os.path.exists(self.out))
+
+    def test_a_model_that_the_matrix_uploaded_is_not_uploaded_again(self):
+        import phone
+        for target, name, value in ((phone, "own_model", lambda side, given: None), (phone.legs_mod, "engine_files", lambda side, folder, pins: [])):
+            self.addCleanup(setattr, target, name, getattr(target, name))
+            setattr(target, name, value)
+        side = dict(legs_mod.sides_for(record(), [], [], phone.run_cell.load_pins())[0], modelSha256="ab" * 32, modelBytes=5)
+        push, _ = self.prepare([side], types.SimpleNamespace(model_file=None, bin_dir=None, cool=0, limit=150, controls=1), phone.run_cell.load_pins(), "f0")
+        model = next(f for f in push if f["kind"] == "model")
+        self.assertEqual(model["object"], f"{phone.run_ddp.INPUTS}/models/{'ab' * 32}/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm")
+        self.assertTrue(model["device"].endswith("/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"), model["device"])
 
     def test_the_names_of_one_phone(self):
         import phone
