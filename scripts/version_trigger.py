@@ -47,6 +47,8 @@ RUNTIMES = {
 # The phones in the order the request names them; a week has seven nights, one a phone's own firing (hold_eta.PhoneWeek)
 PHONES = ("s26", "pixel11pro", "pixel8a")
 PINS = "android/engine-pins.json"
+# the registries of the machines whose lists name a release only when its program is on record
+PROGRAM_PINS = ("windows/engine-pins.json", "ops/linux-engines.json")
 NOTHING_TO_RUN = 11     # run's exit code when every newer release it found has no line to run and no pin to move
 WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
@@ -466,6 +468,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     not all of them have it yet; the lines of the others come with a later round. ON (named_on): the only platforms and phones
     this request is for; a platform's "left" counts the lines that it leaves out for that."""
     have = None if out_on is None else {pin_watch.WEEKLY[platform][0] for platform in out_on}
+    indexed = {platform for platform, *_ in pin_watch.WEEKLY.values()}      # the release index says who has it; of the others it knows nothing
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices = weekly_files(root)
     whole, forced = phone_tables(read_json(root / pin_watch.SCHEDULE))
@@ -490,7 +493,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             stats = platforms.setdefault(platform, dict(lines=0, twins=0, already_queued=0, reasons={}))
             stats["lines"] += 1
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock)
-            if have is not None and platform not in have and (options or reason.startswith("no side build ")):
+            if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
             if options and platform == "android" and file not in whole and (file not in forced or task != FORCED_TASK):
                 options, reason = None, "a line that gets the new release with the pin move"
@@ -1136,6 +1139,8 @@ def record_builds(args, scratch, folder, request, directory):
     path = scratch / PINS
     if runtime not in ("litert-lm", "llama.cpp") or not path.exists() or "android" not in (request.get("out_on") or ["android"]):
         return
+    if request.get("on") and not any(name.partition(":")[0] == "android" for name in request["on"]):
+        return          # a request for another platform brings nothing for the phones
     data = path.read_bytes()
     before = json.loads(data)
     labels = (version,)
@@ -1170,6 +1175,20 @@ def record_builds(args, scratch, folder, request, directory):
     rest = {**after, runtime: {label: entry for label, entry in after[runtime].items() if label not in added}}
     require(added <= set(labels) and rest == before, f"{PINS}: more would change than the added builds of {runtime} {version}")
     path.write_bytes(pin_bump.json_edit(after, data) if added else data)
+
+
+def record_programs(scratch, runtime, path):
+    """Enter the programs of the release that PATH names, {registry: {label: entry}}, under RUNTIME in the scratch checkout -> the
+    registries. It only adds: an entry that is there with other facts stops the request."""
+    programs = read_json(path)
+    for file, entries in programs.items():
+        require(file in PROGRAM_PINS, f"no registry of programs: {file}")
+        data = (scratch / file).read_bytes()
+        after = json.loads(data)
+        for label, entry in entries.items():
+            require(after.setdefault(runtime, {}).setdefault(label, entry) == entry, f"{file} has another {runtime} {label} already")
+        (scratch / file).write_bytes(pin_bump.json_edit(after, data))
+    return list(programs)
 
 
 def nothing_to_run(runtime, platforms):
@@ -1280,6 +1299,7 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
+    programs = record_programs(scratch, runtime, args.programs) if args.programs else []
     platforms, files, devices, twinned, phones = queue_twins(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
         read_json(args.lengths) if args.lengths else None, out_on, named_on(scratch, args.on) if args.on else None)
@@ -1296,7 +1316,7 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
     else:
         rc, output = command_output([sys.executable, "-B", "scripts/validate_cells.py", *files], scratch)
         beside["validator"] = dict(rc=rc, output=output)
-        git(scratch, "add", "--", "android/engine-pins.json", *files)
+        git(scratch, "add", "--", "android/engine-pins.json", *programs, *files)
         beside_commit = commit(scratch, f"Queue {runtime} {version} beside twins")
         beside.update(patch="beside.patch", tree=revision(scratch, f"{beside_commit}^{{tree}}"),
                       sha256=save_patch(scratch, folder, "beside.patch", base, beside_commit))
@@ -1584,6 +1604,8 @@ def main(argv=None):
     runner.add_argument("--only", choices=RUNTIMES)
     runner.add_argument("--on", action="append", metavar="PLATFORM[:PHONE]",
                         help="lines for this platform alone (android, ios, mac, windows, linux), or for one phone (android:s26); can be repeated")
+    runner.add_argument("--programs", type=Path, metavar="JSON", help="{registry: {label: entry}}: the release's programs for "
+                        "the Windows and Linux lists, entered with the lines (scripts/release_road.py)")
     runner.add_argument("--release", metavar="TAG", help="only this release (some platforms can have a newer one than all have)")
     runner.add_argument("--pin-bump", type=Path, default=ROOT / "scripts/pin_bump.py")
     runner.add_argument("--lengths", type=Path, metavar="JSON",

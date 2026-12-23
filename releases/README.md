@@ -199,6 +199,9 @@ A LiteRT-LM release that only some platforms have starts for those at once. When
 release gets a second state, `logs/releases/RELEASE-round2`, with its own request, checks, word and landing: the lines
 of the platforms that came later, and the patch that moves the pin once every platform has the release. The first
 round's lines are followed and compared meanwhile; the word about the pin is asked only when every platform has it.
+The Windows PC and the Linux machine get a round each, when the switch names them and the release's program is on
+record in `windows/engine-pins.json` or `ops/linux-engines.json`, or `scripts/release_programs.py` has its facts: then the
+facts and the lines go onto main in one commit. A program that comes days later brings its lines then; nothing waits for it.
 `drop RELEASE` takes the lines of all rounds out, with `--platform mac` those of one platform alone.
 A round that has nothing to run is prepared again only after main changed outside `results/`.
 

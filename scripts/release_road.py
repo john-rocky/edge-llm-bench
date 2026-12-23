@@ -48,6 +48,10 @@ platform has the release. What the second entry waits for never holds the lines 
 before the push (the Mac's) get an entry of their own as well, and a person's word, once the phones' lines are on main.
 `drop RELEASE --platform mac` takes the lines of one platform out and leaves the others.
 
+The lists of the Windows PC and the Linux machine name a release only when its program is on record (PROGRAM_PINS). That program
+can come hours or days after the release, so each of the two has a round of its own, once the switch names it and its program is
+there: on main already, or given by scripts/release_programs.py. The facts of the program and the lines go onto main in one commit.
+
 What stops a step stands in STATE.json and in the firing's line of logs/dashboard-job/ledger.tsv (device column: release-road).
 The same cause is tried again at the next two ticks; then the release waits for a person and the line says so once. `person` in
 STATE.json is what a person has to do now, or null.
@@ -93,7 +97,9 @@ PHONE_RUNTIMES = ("litert-lm", "llama.cpp")     # whose lines the Android driver
 LLAMA = "llama.cpp"
 NAMED_REL = os.path.join(STATES_REL, "named.json")      # the build of llama.cpp that `take` named, until it has its folder
 FOUND = "found on main"             # not by this script's push: it never takes such lines out by itself
-SWITCH_BUILDS = (PINS, MAC_PINS)    # where the switch may add the new release's own builds, beside its lines
+# the registries of the machines whose lists name a release only when its program is on record
+PROGRAM_PINS = {"windows": "windows/engine-pins.json", "linux": "ops/linux-engines.json"}
+SWITCH_BUILDS = (PINS, MAC_PINS, *PROGRAM_PINS.values())    # where the switch may add the new release's own builds, beside its lines
 NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")      # of no_push, whatever this computer's language
 TRIES = 3                       # the first and two more for one cause, then a person
@@ -237,7 +243,7 @@ def prepared(job, folder, bench, work, sh):
         sh(sys.executable, "-B", os.path.join(bench, "scripts", "version_trigger.py"), "run", "--root", bench,
            "--index", os.path.join(folder, "index.json"), "--upstream", os.path.join(folder, "upstream.json"),
            "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"], "--release", job["version"],
-           *(f"--on={name}" for name in job.get("on") or ()),
+           "--programs", os.path.join(folder, "programs.json"), *(f"--on={name}" for name in job.get("on") or ()),
            "--out", out, "--work", os.path.join(work, "tmp"), *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request)
         return os.path.dirname(request) if os.path.isfile(request) else None
 
@@ -445,12 +451,13 @@ def only_beside(old, new, runtime, version):
             after, _ = rows_out(b, runtime, version)
             if after != before:
                 return f"it changes more in {path} than lines with beside={version}"
-        elif path in (PINS, MAC_PINS):
+        elif path in SWITCH_BUILDS:
             x, y = json.loads(a), json.loads(b)
             for label, entry in list((y.get(runtime) or {}).items()):
                 if (label == version or label.startswith(version + "-")) and label not in (x.get(runtime) or {}):
-                    if entry.get("engine_version", label) != version:
-                        return f"the entry {label} in {path} names {entry.get('engine_version', label)}"
+                    of = entry.get("engine_version") or entry.get("tag") or label
+                    if of != version:
+                        return f"the entry {label} in {path} names {of}"
                     del y[runtime][label]
             # the text, not the object: the order of keys and the way numbers are written stay too
             if json.dumps(x) != json.dumps(y):
@@ -722,6 +729,36 @@ class Road:
             return There(self.paths["page_host"], self.paths["page_host_dir"] + "/road", self.paths.get("page_host_quiet"))
         return Here(os.environ.get("BENCH_ROAD_HOME") or "~/.cache/edge-llm-bench/release-road")
 
+    def programs(self, tip, runtime, version):
+        """{platform: {label: entry}} of the release's programs for the machines of PROGRAM_PINS that the switch names, {} for a program
+        that is on record on main. What cannot be used is a note, and that machine waits alone."""
+        named, out = [platform for platform in PROGRAM_PINS if platform in self.auto], {}
+        for platform in named:
+            known = (json.loads(self.show(tip, PROGRAM_PINS[platform]) or "{}").get(runtime) or {}).items()
+            if any(label == version or entry.get("tag") == version for label, entry in known):
+                out[platform] = {}
+        if set(named) == set(out):
+            return out
+        try:
+            import release_programs
+        except ImportError:
+            return out
+        found = release_programs.programs(self.top, runtime, version)
+        if "linux" in named and "linux" not in {**found, **out} and "release_programs" in self.paths:      # its publisher's listing is asked
+            try:
+                said = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_programs.py"), "linux", runtime, version],
+                                      cwd=self.top, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                      errors="replace", timeout=180)
+                found = release_programs.programs(self.top, runtime, version) if said.returncode == 0 else {**found, "linux": said.stdout.strip()[-200:]}
+            except (OSError, subprocess.TimeoutExpired) as e:
+                found = {**found, "linux": f"no linux program of {runtime} {version}: {type(e).__name__}"}
+        for platform in named:
+            if isinstance(found.get(platform), str):
+                self.notes.append(found[platform][:300])
+            elif found.get(platform):
+                out.setdefault(platform, found[platform])
+        return out
+
     def inputs(self, rel, index, upstream):
         """What the preparation reads besides the commit, kept: made again from the same inputs, the same commit gives the same
         patch, so a patch that differs says that main did."""
@@ -737,6 +774,7 @@ class Road:
                                                        if d["platform"] == "android"})
             write(os.path.join(new, "index.json"), index)
             write(os.path.join(new, "upstream.json"), upstream)
+            write(os.path.join(new, "programs.json"), {PROGRAM_PINS[p]: entries for p, entries in rel.state.get("programs", {}).items() if entries})
             write(os.path.join(new, "day.json"), time.strftime('"%F"\n'))
             os.rename(new, folder)
         return folder
@@ -758,7 +796,7 @@ class Road:
                    on=on, approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
         place = self.place()
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
-            for n in ("index.json", "upstream.json", "lengths.json"):
+            for n in ("index.json", "upstream.json", "lengths.json", "programs.json"):
                 shutil.copyfile(os.path.join(folder, n), os.path.join(tmp, n))
             shutil.copyfile(os.path.abspath(__file__), os.path.join(tmp, "road.py"))
             write(os.path.join(tmp, "job.json"), job)
@@ -913,7 +951,7 @@ class Road:
                 continue
             found = self.checks_pass(rel)
             commit = self.beside_commit(rel, tip, found)
-            builds = {n: added_builds(self.show(tip, n), self.show(commit, n), rel.runtime) for n in (PINS, MAC_PINS)
+            builds = {n: added_builds(self.show(tip, n), self.show(commit, n), rel.runtime) for n in SWITCH_BUILDS
                       if self.show(tip, n) != self.show(commit, n)}
             if self.send(rel, commit, tip, "landed", by=by, lines=rel.request["beside"]["twins"], builds=builds,
                          checks=f"{found['passed']} of {found['total']}"):
@@ -988,17 +1026,23 @@ class Road:
             return self.commit(tip, index, message, tmp)
 
     def builds_to_drop(self, rel, tip, files):
-        """{file: the builds that the landing added and nothing on main needs}: no record names their version, no line runs them."""
-        out = {}
-        for name, labels in ((rel.step("landed") or {}).get("builds") or {}).items():
+        """{file: the builds that a landing of the release added and nothing on main needs}: no record names their version, no line runs
+        them. Each round has its own landing."""
+        out, added = {}, {}
+        for r in (r for r in self.releases() if r.release == rel.release):
+            for name, labels in ((r.step("landed") or {}).get("builds") or {}).items():
+                added.setdefault(name, []).extend(labels)
+        for name, labels in added.items():
             rows = self.rows(tip, None)
             if any(rel.version in (r["engine_version"], r.get("engine_stamped")) and r["runtime"].startswith(rel.runtime) for r in rows):
                 continue
             lists = self.git("ls-tree", "--name-only", tip, "matrices/").split()
             texts = [files.get(n) or self.show(tip, n) for n in lists if n.endswith(".cells")]
             text = self.show(tip, name)
+            here = [platform for platform, registry in PROGRAM_PINS.items() if registry == name]     # its lines name the release alone
             free = [x for x in labels if x in json.loads(text).get(rel.runtime, {})
-                    and not any(re.search(rf"\bengine-build={re.escape(x)}(?!\S)", t) for t in texts)]
+                    and not any(re.search(rf"\bengine-build={re.escape(x)}(?!\S)", t) or here and rows_out(t, rel.runtime, rel.version, here)[1]
+                                for t in texts if t)]
             if free and builds_out(text, rel.runtime, free):
                 out[name] = free
         return out
@@ -1663,6 +1707,11 @@ class Road:
             left = any(r.step("landed") and (r.request["platforms"].get(platform) or {}).get("left") for r in rounds)
             if left and not taken and not any(platform in r.state.get("on", ()) for r in mine):
                 found([platform])
+        machines = {} if taken else self.programs(self.dp.rev(self.top, OWN_REF), runtime, version)
+        for platform, entries in machines.items():
+            if not any(platform in r.state.get("on", ()) or (r.step("prepared") and not r.request.get("on")
+                       and (r.request["platforms"].get(platform) or {}).get("twins")) for r in mine):
+                found([platform]).save(programs={platform: entries})
         word, landed = (lambda names: {self.vt.pin_watch.WEEKLY[name][0] for name in names}), [r for r in rounds if r.step("landed")]
         for rel in rounds:
             before = [r for r in landed if r.round < rel.round]

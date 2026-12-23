@@ -1383,6 +1383,119 @@ def approve(w, name):
     vts.run([sys.executable, "-B", str(SCRIPTS / "version_trigger.py"), "approve", str(w.top / rr.STATES_REL / name / "request"), "--by", "Somebody"], w.temp)
 
 
+WINDOWS = "windows litert-lm example/cpu short-chat backend=cpu file=cpu.litertlm context-tokens=2048"
+PROGRAM = {"tag": NEW, "engine_version": NEW, "program_sha256": "5" * 64, "url": f"https://example.com/{NEW}/program.zip", "size": 7}
+
+
+def windows_list(w):
+    """A Windows list whose lines can run a release beside the pin once its program is on record; the facts of a program are what
+    logs/programs.json says -> how many such lines main has, and the registry."""
+    schedule = json.loads(w.on_main(SCHEDULE))
+    schedule["devices"]["pc"] = {"platform": "windows", "cells": "matrices/pc.cells"}
+    text = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8")
+    here = '    if platform == "mac":\n        if runtime != "executorch":\n'
+    assert text.count(here) == 1
+    w.push({SCHEDULE: schedule, "matrices/pc.cells": WINDOWS + "\n", rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD)}}, indent=2) + "\n",
+            "scripts/version_trigger.py": text.replace(here, '''    if (platform, runtime) == ("windows", "litert-lm"):
+        return ({"beside": version}, None) if version in PROGRAMS_ON_RECORD.get(runtime, {}) else (None, "no program on record")
+''' + here).replace('''    platforms, sources, twins = {}, {}, defaultdict(dict)
+''', '''    platforms, sources, twins = {}, {}, defaultdict(dict)
+    PROGRAMS_ON_RECORD.update(read_optional(root / "windows/engine-pins.json"))
+''').replace('''def twin_options(''', '''PROGRAMS_ON_RECORD = {}
+
+
+def twin_options(''', 1),
+            "scripts/release_programs.py": '''import json, os
+def programs(top, runtime, version):
+    path = os.path.join(top, "logs", "programs.json")
+    return json.load(open(path)) if os.path.exists(path) else {}
+'''})
+    git(w.top, "pull", "-q")
+    return (lambda: len(rr.rows_out(w.on_main("matrices/pc.cells"), "litert-lm", NEW)[1]),
+            lambda: json.loads(w.on_main(rr.PROGRAM_PINS["windows"]))["litert-lm"])
+
+
+@case()
+def program_later(w):
+    """a program for the Windows list that comes after the phones' landing brings its lines and its facts in one commit of their own"""
+    pc, registry = windows_list(w)
+    w.switch(beside_auto=["android", "windows"])
+    said = w.tick()
+    assert (w.beside(), pc()) == (3, 0) and "went onto main" in said, said
+    assert "windows" in read(w.folder / "request/REQUEST.json")["platforms"]
+    w.tick()
+    second = w.top / rr.STATES_REL / f"{NAME}-round2"
+    assert not second.exists() and registry().keys() == {OLD}
+    # a record that cannot be used is said, and holds nobody
+    put(w.top, "logs/programs.json", {"windows": f"no windows program of litert-lm {NEW}: its size is another"})
+    assert "its size is another" in w.tick() and not second.exists()
+    put(w.top, "logs/programs.json", {"windows": {NEW: PROGRAM}})
+    tip, said = w.tip, w.tick()
+    assert f"{NAME}-round2: 1 line that runs it beside the pin went onto main" in said and (w.beside(), pc()) == (3, 1), said
+    assert registry() == {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD), NEW: PROGRAM}
+    assert git(w.origin, "diff", "--name-only", tip, "main").split() == ["matrices/pc.cells", rr.PROGRAM_PINS["windows"]]
+    assert git(w.origin, "rev-list", "--count", f"{tip}..main") == "1"
+    tip = w.tip
+    w.tick()
+    assert w.tip == tip and not w.folder.with_name(f"{NAME}-round3").exists()
+    # the phones' lines go, the PC's stay and keep their program; then the PC's go with it
+    w.road("drop", NAME, "--platform", "android")
+    assert (w.beside(), pc()) == (0, 1) and NEW in registry()
+    w.road("drop", NAME, "--platform", "windows")
+    assert (w.beside(), pc()) == (0, 0) and registry().keys() == {OLD}
+    tip = w.tip
+    w.tick()
+    assert w.tip == tip
+
+
+@case()
+def program_there(w):
+    """a program that is on main already needs no record; a machine that the switch does not name gets nothing"""
+    pc, registry = windows_list(w)
+    put(w.top, "logs/programs.json", {"windows": {NEW: PROGRAM}})
+    w.switch(beside_auto=["android"])
+    w.tick()
+    w.tick()
+    assert (w.beside(), pc()) == (3, 0) and registry().keys() == {OLD}
+    (w.top / "logs/programs.json").unlink()
+    w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {**registry(), NEW: PROGRAM}}, indent=2) + "\n"})
+    w.switch(beside_auto=["android", "windows"])
+    tip = w.tip
+    w.tick()
+    assert (w.beside(), pc()) == (3, 1) and git(w.origin, "diff", "--name-only", tip, "main") == "matrices/pc.cells"
+    w.road("drop", NAME, "--platform", "windows")
+    assert pc() == 0 and NEW in registry()          # the landing did not enter it
+
+
+@case()
+def program_other(w):
+    """a program with other facts than main has for that release stops its own round, not the phones'"""
+    pc, registry = windows_list(w)
+    entry = dict(PROGRAM, tag="another")             # so that it does not count as this release's
+    w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {**registry(), "x": entry}}, indent=2) + "\n"})
+    put(w.top, "logs/programs.json", {"windows": {"x": PROGRAM}})
+    w.switch(beside_auto=True)
+    said = w.tick(1)
+    assert w.beside() == 3 and pc() == 0 and f"{NAME}-round2: the preparation failed" in said and "has another litert-lm x already" in said, said
+
+
+@case()
+def registries(w):
+    """the road can take an entry out of each registry of this repository and leave every other byte"""
+    for name in rr.SWITCH_BUILDS:
+        path = SCRIPTS.parent / name
+        if path.exists():
+            text = path.read_text(encoding="utf-8")
+            doc = json.loads(text)
+            runtime = next(key for key in ("llama.cpp", "litert-lm", "executorch") if doc.get(key))
+            assert rr.builds_out(text, runtime, []) == text, name
+            more = json.loads(text)
+            more[runtime]["b999999"] = {"tag": "b999999"}
+            grown = json.dumps(more, indent=2, ensure_ascii="\\u" in text) + ("\n" if text.endswith("\n") else "")
+            assert rr.builds_out(grown, runtime, ["b999999"]) == text and rr.only_beside({name: text}, {name: grown}, runtime, "b999999") is None, name
+            assert "names b999999" in rr.only_beside({name: text}, {name: grown.replace('"b999999": {', '"b999998-x": {')}, runtime, "b999998"), name
+
+
 @case()
 def phones_later(w):
     """the phones' lines that come second are followed and counted like a first round's, and end with the pin"""
