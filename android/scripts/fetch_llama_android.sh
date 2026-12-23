@@ -24,7 +24,9 @@
 # scripts/snapdragon/run.py at the tag, which the asset does not hold; a build without it is not
 # launched on the GPU or the NPU (run_cell.script_settings). The lock's pin does
 # not move. An already-unpacked dir is not fetched again: the script then only
-# hashes it, and writes its pin when that differs.
+# hashes it and writes its pin when that differs. A release that brings Qualcomm's own kernels for the Adreno GPU
+# (lib/libadreno-opencl-kernels.so, from b13400 on) gets that file into its pin too: without it the engine
+# takes its built-in kernels, and its usual log does not say so.
 #
 # Env:
 #   LLAMA_TAG     release tag (default: b13368 — keep in lockstep with the Apple arm)
@@ -81,10 +83,12 @@ if [[ -z "$FLAVOR" ]]; then
   (cd "$OUT" && shasum -a 256 llama-bench llama-cli llama-server | tee SHA256SUMS)
 else
   # the witness libs (run_cell.observed_engine): the backends, the CPU backend, the
-  # llama core and the tools' implementations
+  # llama core and the tools' implementations, and the GPU's kernel library where there is one
+  KERNELS=lib/libadreno-opencl-kernels.so
+  [[ -f "$OUT/$KERNELS" ]] || KERNELS=
   (cd "$OUT" && shasum -a 256 bin/llama-bench bin/llama-cli bin/llama-server lib/libggml-hexagon.so \
      lib/libggml-htp-v81.so lib/libggml-opencl.so lib/libggml-cpu.so lib/libllama.so \
-     lib/libllama-cli-impl.so lib/libllama-server-impl.so lib/libllama-bench-impl.so | tee SHA256SUMS)
+     lib/libllama-cli-impl.so lib/libllama-server-impl.so lib/libllama-bench-impl.so $KERNELS | tee SHA256SUMS)
   curl -fsSL --retry 3 --connect-timeout 30 --max-time 60 -o "$OUT/run.py" \
     "https://raw.githubusercontent.com/ggml-org/llama.cpp/$TAG/scripts/snapdragon/run.py" || rm -f "$OUT/run.py"
 fi
@@ -148,6 +152,8 @@ if flavor == "snapdragon":
               f"at {tag} was not read")
     libs = ["libggml-hexagon.so", "libggml-htp-v81.so", "libggml-opencl.so", "libggml-cpu.so",
             "libllama.so", "libllama-cli-impl.so", "libllama-server-impl.so", "libllama-bench-impl.so"]
+    if os.path.isfile(os.path.join(out, "lib", "libadreno-opencl-kernels.so")):
+        libs.append("libadreno-opencl-kernels.so")
     entry["so_files"] = {name: sha(os.path.join(out, "lib", name)) for name in libs}
 else:
     # the libs the tools load from the flat dir: their DT_NEEDED closure inside the tar
