@@ -1743,6 +1743,53 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(root.stat().st_mode & 0o777, 0o700)
         self.assertEqual({p.name for p in root.iterdir()}, {"raw", "summary", "plans"})
 
+    def test_an_ordinary_run_keeps_its_records_in_the_folder_its_caller_chose(self):
+        cells = self.home / "ordinary.cells"
+        cells.write_text("mac litert-lm test/model.litertlm short-chat\n")
+        chosen = self.home / "results of another harness"
+        chosen.mkdir()
+        linked = self.home / "linked"
+        linked.symlink_to(chosen)
+        runner = self.home / "runner.sh"
+        runner.write_text('mkdir -p "$BENCH_RAW_ROOT/$CAMPAIGN" && echo ran > "$BENCH_RAW_ROOT/$CAMPAIGN/session_provenance.txt"\n')
+        private = self.home / ".cache/edge-llm-bench/compare"
+
+        def execute(paths, campaign, directory, args):
+            directory.mkdir(parents=True)
+            (directory / "session_provenance.txt").write_text("ran\n")
+            return 0
+
+        def run(executor, campaign, *more, **env):
+            error = io.StringIO()
+            with patch.dict(os.environ, env), patch.object(run_mac_matrix, "RUNNER", runner), \
+                    patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                    contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()):
+                if "BENCH_MODEL_HOME" not in env:
+                    os.environ.pop("BENCH_MODEL_HOME", None)
+                return run_mac_matrix.main([str(cells), "--campaign", campaign, "--executor", executor, *more]), error.getvalue()
+
+        for executor in ("local", "fixture"):
+            for name, root in (("plain", chosen), ("link", linked), ("dots", chosen / ".." / chosen.name)):
+                with self.subTest(executor=executor, root=name):
+                    campaign = f"{executor}-{name}"
+                    self.assertEqual(run(executor, campaign, BENCH_RAW_ROOT=str(root)), (0, ""))
+                    self.assertTrue((chosen / campaign / "session_provenance.txt").is_file())
+        # Its summary covers this campaign, not the others in that folder.
+        with patch.object(run_mac_matrix, "build_records_summary", wraps=run_mac_matrix.build_records_summary) as build:
+            rc, error = run("local", "summed", "--summary-dir", str(self.home / "summary"), BENCH_RAW_ROOT=str(chosen))
+        self.assertEqual(rc, 0, error)
+        self.assertEqual(build.call_args.args[0], chosen / "summed")
+        self.assertTrue((self.home / "summary/device-runs.csv").is_file())
+        # The folders of the comparisons stay theirs, and a comparison keeps to its own folder.
+        for name, campaign, env in (
+                ("another comparison's folder", "x", {"BENCH_RAW_ROOT": str(private / "other/raw")}),
+                ("a way into it by the campaign", "compare", {"BENCH_RAW_ROOT": str(private.parent)}),
+                ("a comparison elsewhere", "x", {"BENCH_RAW_ROOT": str(chosen), "BENCH_MODEL_HOME": str(self.home / "models")})):
+            with self.subTest(name):
+                rc, error = run("local", campaign, **env)
+                self.assertEqual(rc, 2)
+                self.assertIn("fixed private raw directory", error)
+
     def test_tracked_matrix_rows(self):
         root = Path(compare.__file__).resolve().parents[1]
         weekly = root / "matrices/rungs/m4max-k-qwen3-0.6b.cells"

@@ -70,8 +70,13 @@ def comparison_root(campaign):
 
 
 def private_root(campaign):
+    """The folder that everything of a private comparison stays in; None for a public comparison and for an ordinary run,
+    whose BENCH_RAW_ROOT is any folder its caller chose, as in the phone runners (run_ddp.py, run_ddp_ios_matrix.py)."""
     if not os.environ.get("BENCH_RAW_ROOT") or raw_root() == (REPO / "results/raw").resolve():
         return None
+    private = Path.home().resolve() / ".cache/edge-llm-bench/compare"
+    if not os.environ.get("BENCH_MODEL_HOME") and not (raw_root() / campaign).resolve().is_relative_to(private):
+        return None  # not a comparison: compare.py sets BENCH_MODEL_HOME
     root = comparison_root(campaign)
     if raw_root() != root / "raw":
         raise ValueError("BENCH_RAW_ROOT must be the campaign's fixed private raw directory")
@@ -366,7 +371,7 @@ def mac_rows(cells_path: Path) -> list:
 
 def run_local(cells: list, campaign: str, campaign_dir: Path, args) -> int:
     """bench_matrix_mac.sh on this Mac, once per cells file into one campaign."""
-    if campaign_dir != raw_root() / campaign:
+    if campaign_dir.resolve() != (raw_root() / campaign).resolve():
         print(f"run_mac_matrix: the local runner writes {raw_root() / campaign}, "
               f"not BENCH_RAW_ROOT ({campaign_dir})", file=sys.stderr)
         return 2
@@ -547,12 +552,12 @@ def main(argv=None):
                 from bench_common import atomic_write
                 with atomic_write(write_target(campaign_dir / "artifact_hashes.json", root), "w") as stream:
                     json.dump(hashes, stream, indent=2)
-            if root is None and manifest is None:
-                public = REPO / "results" / "raw"
+            public = REPO / "results" / "raw"
+            if root is None and manifest is None and raw_root().resolve() == public.resolve():
                 roots = None if campaign_dir.parent == public else [str(campaign_dir.parent)]
                 directory = campaign_dir.parent
             else:
-                # A comparison's summary covers only its own campaign, outside the repository.
+                # The summary of a comparison, or of a run into its caller's own folder, covers only its own campaign.
                 roots = [str(campaign_dir.parent)]
                 directory = campaign_dir
             if manifest is not None:
