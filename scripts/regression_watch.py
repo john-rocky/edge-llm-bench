@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""regression_watch — dashboard drop verdicts and retakes from the bench records.
+"""regression_watch — lower numbers on the dashboard, what ./bench digest says of them, and what is measured again.
 
   python3 scripts/regression_watch.py [--root DIR] [--summary CSV] [--definitions JSON]
                                       [--compare regression.json] [--json OUT] [--markdown OUT]
@@ -28,6 +28,11 @@ A point is compared only with an earlier one that ran the same model file, by it
 table of followed models runs another file of the same repo and task between two weekly sittings, and a fall read
 against that slower file looked like a rise and queued nothing. A point that names no file is compared as before.
 
+Two rules, for two purposes. regression_rule (below) finds the drops: it says which points the page marks red and
+which numbers are measured again. What a person reads about a drop is said by ./bench digest over the same records
+(scripts/history_page/drops.py): "slower", "lower" or "more memory" only where the digest says it, else "not decided
+yet", "no change", "not compared" or "no verdict", with the reason.
+
 regression_rule classifies each drop past 5%. Red requires a different engine label or known
 artifact set and a drop greater than ordinary spread. Spread uses absolute percentages from
 finite same-build comparisons that touch neither sitting, first from the cell, then from the
@@ -52,7 +57,9 @@ State files under --state-dir:
                         -> one pending retake, regardless of the display verdict: the
                         device key, the cells row byte for byte (the line of the cells file the
                         original sitting ran), the queued metrics with their percentage, spread,
-                        previous campaign and engine. scripts/dashboard_job.py runs pending retakes as one
+                        previous campaign and engine. A drop on the same build queues one only
+                        where the number had fallen before, that fall had queued a retake, and it
+                        had come back since (fell_again). scripts/dashboard_job.py runs pending retakes as one
                         sitting before its weekly set (retake_cells_text) and marks them done.
   bisect-requests.json  a retake sitting's point still below the original comparison's previous
                         point by more than 5% and any saved spread, on another engine label than that
@@ -125,9 +132,8 @@ BISECT_ROUTE = {"s26": "ddp:m1q-36", "pixel8a": "ddp:akita-35"}
 BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 # engine_bisect.py's speed verdicts (its SPEED_SPEC): decode and prefill; memory has none
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
+WORSE = ("slower", "lower", "more memory")       # ./bench digest's words for a number that a version made worse; it alone gives them
 OTHER_FILE = "the model file is another one"      # the page and the short text say it in these words, too
-VERDICT_LABEL = {"regression": "regressions", "within-spread": "within spread",
-                 "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
 # the options on a row that keep its slower speed from being bisected. engine-build= is not one of them: the walk
 # brings its own builds, and reads from it only which kind of build the alert was about
@@ -520,6 +526,40 @@ def mark_files(series, root):
                     vp["file_changed"] = file_change(point_files(root, points.get(vp["prev_campaign"]), cache), point_files(root, p, cache))
 
 
+def say(doc, root, sitting=()):
+    """What ./bench digest says of each drop, into its comparison as "said" -> the function that says it (drops.reader). The retakes do not
+    depend on it: where the digest cannot be asked, the drops have no verdict, and meta says why."""
+    def failed(e):
+        doc["meta"].setdefault("digest_error", f"{type(e).__name__}: {e}"[:200])
+
+    def ask(*about):
+        try:
+            return reader(*about)
+        except Exception as e:  # noqa: BLE001 - whatever it is, what fell is still measured again
+            return failed(e)
+    try:
+        sys.path.insert(0, os.path.join(ROOT, "scripts", "history_page"))
+        import drops        # here, because its modules import this one
+        reader = drops.reader(os.path.join(root, "results"), [os.path.basename(os.path.normpath(d)) for d in sitting])
+    except Exception as e:  # noqa: BLE001 - as above
+        failed(e)
+        ask = lambda *about: None  # noqa: E731
+    for s in doc["series"]:
+        for p in s["points"]:
+            for metric, vp in p["vs_prev"].items():
+                if vp and vp.get("verdict") in VERDICTS:
+                    vp["said"] = ask(s, p["campaign"], p["engine"], metric, vp["value"], vp["prev_engine"])
+    said = [said_of(x) for x in drop_points(doc["series"]) if not x["file_changed"]]
+    doc["red"] = red_points(doc["series"])
+    doc["meta"].update(said=dict(collections.Counter(x["word"] for x in said)), worse=sum(x["worse"] for x in said))
+    return ask
+
+
+def said_of(x):
+    """The digest's words on a drop, those of no verdict where it was not asked."""
+    return x.get("said") or {"word": "no verdict", "words": "no verdict", "worse": False}
+
+
 def drop_points(series, verdicts=VERDICTS):
     for s in series:
         for p in s["points"]:
@@ -533,7 +573,7 @@ def drop_points(series, verdicts=VERDICTS):
                            "engine": p["engine"], "prev_engine": vp["prev_engine"],
                            "engine_changed": vp["engine_changed"], "regime": p["regime"],
                            "current": p["campaign"] == s["current"],
-                           "file_changed": vp.get("file_changed"),
+                           "file_changed": vp.get("file_changed"), "said": vp.get("said"),
                            **{k: vp[k] for k in ("build_changed", "spread", "spread_from", "spread_n", "verdict")}}
 
 
@@ -710,14 +750,20 @@ def fmt_pct(v):
     return "" if v is None else f"{v:+.2f}"
 
 
+def on_page(x):
+    """Does the page mark this drop red?"""
+    return x["verdict"] == "regression" and not x["file_changed"]
+
+
 def summary_line(doc):
-    """The four drop verdict counts alongside the existing series and red totals."""
+    """How many drops there are, what ./bench digest says of them, and how many of them the page marks red."""
     m = doc["meta"]
     r = m["red_by_metric"]
-    verdicts = ", ".join(f"{m['verdicts'][v]} {VERDICT_LABEL[v]}" for v in VERDICTS)
-    return (f"regression: {m['series']} series, {m['points']} sittings ({m['shown']} shown), red points decode "
+    said = ", ".join(f"{n} {word}" for word, n in sorted(m.get("said", {}).items(), key=lambda x: (-x[1], x[0])))
+    return (f"regression: {m['series']} series, {m['points']} sittings ({m['shown']} shown), {sum(m['verdicts'].values())} drops past {SPREAD_FLAG:g} %"
+            + (f" (by ./bench digest: {said})" if said else "") + f", red on the page decode "
             f"{r.get('decode_tps', 0)} / prefill {r.get('prefill_tps', 0)} / memory {r.get('mem_peak_mb', 0)}, "
-            f"{verdicts}, " + (f"{m['other_file']} with another model file (not compared), " if m.get("other_file") else "") +
+            + (f"{m['other_file']} with another model file (not compared), " if m.get("other_file") else "") +
             f"regime changes {m['regime_changes']}, prompt changes {m['prompt_changes']}, "
             f"harness changes {m.get('harness_changes', 0)}")
 
@@ -734,15 +780,16 @@ def compare_line(cmp):
 
 def markdown(doc, cmp=None, respond=None, device=None):
     lines = [summary_line(doc), "",
-             "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | build changed | spread (%) | verdict | current |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | build changed | spread (%) | red on the page | verdict of ./bench digest | current |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for x in drop_points(doc["series"]):
         if device is not None and x["device"] != device:
             continue
         spread = "unknown" if x["spread"] is None else f"{x['spread']:.2f} ({x['spread_from']}, n={x['spread_n']})"
         lines.append(f"| {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
-                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {other_file(x['file_changed']) if x['file_changed'] else x['verdict']} | "
+                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {'yes' if on_page(x) else 'no'} | "
+                     f"{other_file(x['file_changed']) if x['file_changed'] else said_of(x)['words']} | "
                      f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]
@@ -1198,10 +1245,59 @@ def draft_text(entry, req, judged, retake_name, profile):
     return "\n".join(en) + "\n"
 
 
-def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None):
-    """Queue drops past 5% unless the build is the same. Judge retakes for bisect requests.
+AGAIN_NEXT = "measured again in the device's next session"
+RESULT_WORDS = {"red-stays": "the drop is there again", "cleared": "the drop did not come back", "unjudged": "it decides nothing"}
 
-    With a device identifier, queue and judge only that device's entries.
+
+def fell_again(x, s, retakes, better):
+    """(the day on which it was back, what the number was before its first fall, with the usual spread then) of a drop on the same build whose
+    number had fallen before and had come back since, else None. That fall was past the usual spread and queued a retake; back = one shown session
+    of the same version within 5% of the number before the FIRST fall, so half way up is no recovery. That number is also what the drop is
+    held against, with the usual spread from before the first fall (the falls and recoveries themselves would widen it): one that had only
+    come back higher than it ever was has not fallen again. Any other drop on the same build is told to nobody."""
+    earlier = [e for e in retakes if tuple(e.get("series") or ()) == series_key(s) and e.get("engine") == x["engine"]]
+    if not earlier:
+        return None
+    shown = [p for p in s["points"] if p["shown"]]
+    at = {p["campaign"]: n for n, p in enumerate(shown)}
+    now, metric = at.get(x["campaign"], 0), x["metric"]
+    higher, told = better[metric] == "higher", []
+    for e in earlier:
+        fall = at.get(e.get("red_campaign"), now)
+        for m in e.get("metrics", []) if fall < now else ():
+            first = m.get("first") or {"value": m["prev_value"], "spread": m.get("spread")}
+            # one with a "first" was told as a fall, however little it lost since the night before
+            if (m["metric"] == metric and (m.get("first") or beyond_spread(m["pct"], first["spread"]))
+                    and beyond_spread(diff_pct(x["value"], first["value"], higher), first["spread"])):
+                told.append((fall, first))
+    if not told:
+        return None
+    (fall, first), p = max(told, key=lambda one: one[0]), shown[now]
+    alike = ("engine", "prompt", "harness", *(["regime"] if metric == "decode_tps" else []))
+    for q in same_file(p, shown[fall + 1:now]):
+        value = regression_value(q, metric)
+        if value is not None and all(q[k] == p[k] for k in alike) and diff_pct(value, first["value"], higher) >= -SPREAD_FLAG:
+            return q["captured"], first
+    return None
+
+
+def day_words(captured):
+    d = datetime.date.fromisoformat(captured)
+    return f"{d.day} {d:%b}"
+
+
+def drop_words(x):
+    """One drop in a note: how far, against which session, and what ./bench digest says of it. A note has no semicolon: they stand between notes."""
+    said = said_of(x)["words"]
+    if x.get("recovered"):
+        said = (said if said_of(x)["worse"] else "not decided yet") + f", it had recovered on {day_words(x['recovered'])}"
+    return f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} ({said})"
+
+
+def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None, ask=None):
+    """Queue drops past 5% unless the build is the same (but see fell_again). Judge retakes for bisect requests.
+
+    With a device identifier, queue and judge only that device's entries. ask: what say() gave, for the words about a retake.
     """
     now = now or datetime.datetime.now()
     date = now.strftime("%Y-%m-%d")
@@ -1227,21 +1323,22 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             reds = [x for x in mine if x["verdict"] == "regression" and not x["file_changed"]]
             for x in reds:
                 if tuple(red_key(x)[:6]) not in target_keys:
-                    out["notes"].append(f"red in this retake sitting on a cell it did not target: {x['device']} "
-                                        f"{x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} "
-                                        f"{fmt_pct(x['pct'])} % (logged; a retake sitting queues no retake)")
+                    out["notes"].append(f"a drop in this retake sitting on a cell it did not target: {x['device']} "
+                                        f"{x['model']} {x['backend']} {x['task']} {drop_words(x)}, logged: a retake sitting queues no retake")
             if not retake_ids and reds:
-                out["notes"].append(f"{len(reds)} red in a retake sitting without a queued retake (by hand): logged")
+                out["notes"].append(f"{len(reds)} drops in a retake sitting without a queued retake (by hand): logged")
             for e in targets:
                 s = by_key.get(tuple(e["series"]))
                 result, judged = judge(e, s, payload, cfg, root=root)
                 e.update(result=result, judged=judged, judged_at=now_text(now), retake_campaign=e.get("retake_campaign")
                          or (f"results/raw/{payload}" if payload else None))
                 staying = [r for r in judged if r.get("red")]
-                text = "; ".join(f"{VERDICT_WORD[r['metric']]} {fmt_pct(r['pct'])} % vs {r['prev_campaign']}"
-                                 if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
+                for r in judged:
+                    if "pct" in r and ask:
+                        r["said"] = ask(s, payload, r["engine"], r["metric"], r["value"], r["prev_engine"])
+                text = ", ".join(drop_words(r) if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
                 out["judged"].append({"id": e["id"], "result": result, "metrics": judged})
-                out["notes"].append(f"retake {e['id']}: {result} ({text})")
+                out["notes"].append(f"retake {e['id']}: {RESULT_WORDS[result]}: {text}")
                 if result != "red-stays":
                     continue
                 # the model file first: a red that stays across a change of the file's bytes (the records'
@@ -1251,14 +1348,14 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 moved = next((r["file_changed"] for r in staying if r.get("file_changed")), None)
                 if moved:
                     e["file_changed"] = moved
-                    out["notes"].append(f"retake {e['id']}: red stays, {file_change_text(moved)}: not an engine "
+                    out["notes"].append(f"retake {e['id']}: {RESULT_WORDS[result]}, {file_change_text(moved)}: not an engine "
                                         "build change alone, no bisect request")
                     continue
                 changed = [r for r in staying if r["engine_changed"]]
                 if not changed:
-                    why = (f"red stays after an artifact change at the same engine label ({staying[0]['engine']})"
+                    why = (f"{RESULT_WORDS[result]} after an artifact change at the same engine label ({staying[0]['engine']})"
                            if any(r["build_changed"] is True for r in staying)
-                           else f"red stays on the same engine label ({staying[0]['engine']})")
+                           else f"{RESULT_WORDS[result]} on the same engine label ({staying[0]['engine']})")
                     out["notes"].append(f"retake {e['id']}: {why}, no bisect request")
                     continue
                 pick = next((r for r in changed if r["metric"] in BISECT_VERDICTS), changed[0])
@@ -1294,7 +1391,10 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     with open(os.path.join(state_dir, f"regression-{date}-{e['slug']}.md"), "w") as fh:
                         fh.write(draft_text(e, req, judged, payload, profile))
         else:
-            mine = [x for x in mine if x["build_changed"] is not False]
+            for x in mine:
+                if x["build_changed"] is False and (back := fell_again(x, by_key[tuple(red_key(x)[:6])], retakes, cfg["better"])):
+                    x["recovered"], x["first"] = back
+            mine = [x for x in mine if x["build_changed"] is not False or x.get("recovered")]
             for x in mine:
                 if x["file_changed"]:       # a retake runs the new file again and can decide nothing
                     out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
@@ -1302,9 +1402,8 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             mine = [x for x in mine if not x["file_changed"]]
             for x in mine:
                 if not x["current"]:
-                    out["notes"].append(f"{x['verdict']} not queued (not its cell's newest sitting): "
-                                        f"{x['device']} {x['model']} "
-                                        f"{x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {x['campaign']}")
+                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {drop_words(x)} in {x['campaign']}: "
+                                        "not its cell's newest sitting, no retake")
             grouped = collections.OrderedDict()
             for x in mine:
                 if x["current"]:
@@ -1316,8 +1415,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                             and e.get("status") in ("pending", "done")
                             and prevs & {m["prev_campaign"] for m in e.get("metrics", [])}), None)
                 desc = (f"{s['device']} {s['model']} {s['backend']} {s['task']} "
-                        + ", ".join(f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} "
-                                    f"({x['verdict']})" for x in drops))
+                        + ", ".join(map(drop_words, drops)))
                 if dup:
                     out["notes"].append(f"{desc}: retake {dup['id']} ({dup['status']}) covers it")
                     continue
@@ -1340,11 +1438,12 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                      "captured": drops[0]["captured"], "engine": drops[0]["engine"],
                      "metrics": [{k: x[k] for k in ("metric", "pct", "value", "prev_campaign", "prev_value",
                                                     "prev_engine", "engine_changed", "build_changed", "regime",
-                                                    "spread", "spread_from", "spread_n", "verdict")} for x in drops],
+                                                    "spread", "spread_from", "spread_n", "verdict")}
+                                 | {k: x[k] for k in ("said", "recovered", "first") if x.get(k)} for x in drops],
                      "created": now_text(now), "status": "pending"}
                 retakes.append(e)
                 out["queued"].append(e)
-                out["notes"].append(f"{desc}: retake {rid} queued")
+                out["notes"].append(f"{desc}: {AGAIN_NEXT} (retake {rid} queued)")
         if not dry:
             save_state(state_dir, RETAKES, retakes)
             save_state(state_dir, REQUESTS, requests)
@@ -1374,6 +1473,7 @@ def main(argv=None):
         root = os.path.abspath(args.root)
         cfg = load_definitions(args.definitions)
         doc = compute(root, args.summary or os.path.join(root, "results", "summary", "device-runs.csv"), cfg)
+        ask = say(doc, root, args.respond or ())
         ident = None
         if args.device:
             keys = load_schedule(os.path.join(root, "ops", "dashboard-v1", "schedule.json")).get("devices", {})
@@ -1381,7 +1481,7 @@ def main(argv=None):
                 raise Config(f"unknown device key {args.device!r}; known: {sorted(keys)}")
             ident = keys[args.device]["identifier"]
             doc["red"] = [x for x in doc["red"] if x["device"] == ident]
-        resp = (respond(doc, args.respond, root, os.path.abspath(args.state_dir), cfg, dry=args.dry_run, device=ident)
+        resp = (respond(doc, args.respond, root, os.path.abspath(args.state_dir), cfg, dry=args.dry_run, device=ident, ask=ask)
                 if args.respond else None)
     except Config as e:
         print(f"regression_watch: {e}", file=sys.stderr)
@@ -1397,14 +1497,16 @@ def main(argv=None):
             followed, moved = (doc, 0) if page_shape_error(page_doc) else with_page_files(doc, page_doc, cfg)
             cmp = dict(compare(followed, page_doc, ident), file_breaks=moved)
     print(summary_line(doc))
+    if doc["meta"].get("digest_error"):
+        print(f"  no verdict of ./bench digest: {doc['meta']['digest_error']}")
     for x in drop_points(doc["series"]):
         if ident is not None and x["device"] != ident:
             continue
-        label = "file" if x["file_changed"] else "red" if x["verdict"] == "regression" else x["verdict"]
+        label, words = ("file", other_file(x["file_changed"]) + " (not compared)") if x["file_changed"] else (said_of(x)["word"], said_of(x)["words"])
         print(f"  {label}  {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
               f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} | "
               f"engine {x['prev_engine']} -> {x['engine']}{' (build changed)' if x['build_changed'] else ''}"
-              f"{'' if x['current'] else ' | not the cell newest'}{' | ' + other_file(x['file_changed']) + ' (not compared)' if x['file_changed'] else ''}")
+              f"{'' if x['current'] else ' | not the cell newest'} | {words}{' | red on the page' if on_page(x) else ''}")
     for b in doc.get("prompt_breaks", []):
         print(f"  prompt  {b['device']} | {b['model']} | {b['task']} | {b['backend']} | {b['campaign']} | "
               f"prompt {prompt_word(b['prev_prompt'])} -> {prompt_word(b['prompt'])} (not compared)")

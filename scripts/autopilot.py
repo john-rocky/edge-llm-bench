@@ -320,14 +320,14 @@ def table_step(dry, campaign):
 
 
 def red_step(dry, out_dir, campaign):
-    """scripts/regression_watch.py over the summary (no --compare) -> (exit, its summary line, red lines,
-    how many of them are this campaign's)."""
+    """scripts/regression_watch.py over the summary (no --compare) -> (exit, its summary line, the lines of the numbers that
+    ./bench digest calls worse, how many of them are this campaign's)."""
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "regression_watch.py")]
     if not dry:
         cmd += ["--json", os.path.join(out_dir, "red.json"), "--markdown", os.path.join(out_dir, "red.md")]
     rc, out = dj.sh(cmd, timeout=600)
     lines = out.strip().splitlines()
-    red = [ln.strip() for ln in lines if ln.lstrip().startswith("red ")]
+    red = [ln.strip() for ln in lines if ln.lstrip().startswith(tuple(f"{word}  " for word in rw.WORSE))]
     mine = sum(1 for ln in red if f"| {os.path.basename(campaign)} |" in ln) if campaign else 0
     head = next((ln for ln in lines if ln.startswith("regression:")), lines[-1] if lines else "(no output)")
     return rc, head, red, mine
@@ -481,7 +481,7 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
     if red is not None:
         rc, head, lines, mine = red
         L += [f"red       {head}" + ("" if rc == 0 else f" (exit {rc})"),
-              f"          {len(lines)} red points, {mine} of them this sitting's"
+              f"          {len(lines)} of them slower, lower or with more memory by ./bench digest, {mine} of these in this set of runs"
               + ("" if mine else " (a lab unit's rows make no series of the page's rule)")]
     if reqs is not None:
         lines, more = reqs

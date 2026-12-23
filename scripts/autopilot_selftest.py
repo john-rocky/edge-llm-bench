@@ -143,8 +143,9 @@ import json, os, sys
 a = sys.argv[1:]
 open(os.environ["FAKE_RED_LOG"], "a").write(" ".join(x for x in a if not x.startswith("/")) + "\n")
 camp = "2026-10-15-dashboard-v1-pixel8a-android"
-print("regression: 2 series, 3 sittings (3 shown), red points decode 1 / prefill 0 / memory 0, regime changes 0")
-print(f"  red  Pixel 8a | Gemma 4 E2B | short-chat | GPU | {camp} | decode -7.00 % vs "
+print("regression: 2 series, 3 sittings (3 shown), 2 drops past 5 % (by ./bench digest: 1 lower, 1 not decided yet), red on the page decode 1 / prefill 0 / memory 0, regime changes 0")
+print(f"  not decided yet  Pixel 8a | Gemma 4 E2B | short-chat | CPU | {camp} | decode -6.00 % vs 2026-10-08-dashboard-v1-pixel8a-android | not decided yet")
+print(f"  lower  Pixel 8a | Gemma 4 E2B | short-chat | GPU | {camp} | decode -7.00 % vs "
       "2026-10-08-dashboard-v1-pixel8a-android | engine v0.16.0 -> v0.18.0 (changed)")
 doc = {"meta": {"red": 1}, "red": [{"campaign": camp, "metric": "decode_tps", "pct": -7.0}], "compare": None,
        "respond": {"notes": ["no red point in this sitting (1 on the page)"]} if "--respond" in a else None}
@@ -426,7 +427,7 @@ def main():
                       f"commit    {sha[:12]} on main (local), push: ", "summary   results/summary/device-runs.csv ",
                       f"page      skipped: no build.py in {no_page}",
                       "table     wrote DASHBOARD.md", "          this sitting's cells on it: measured 1",
-                      "red       regression: 2 series", "          1 red points, 0 of them this sitting's",
+                      "red       regression: 2 series", "          1 of them slower, lower or with more memory by ./bench digest, 0 of these in this set of runs",
                       "requests  retakes pending 1, bisect requests pending 1",
                       "retake 2026-10-15-pixel8a-gemma4e2b-gpu-short-chat: Pixel 8a Gemma 4 E2B GPU short-chat",
                       "scripts/engine_bisect.py is not in this checkout",

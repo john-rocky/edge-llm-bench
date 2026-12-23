@@ -4,6 +4,7 @@
     python3 scripts/history_page/test_history_page.py [-v]
 """
 import contextlib
+import csv
 import datetime
 import glob
 import html
@@ -27,6 +28,7 @@ import history  # noqa: E402
 import news  # noqa: E402
 import page as page_module  # noqa: E402
 import records  # noqa: E402
+import regression_watch  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
@@ -108,6 +110,99 @@ class Results:
             wobble = 1 + 0.01 * ((n % 3) - 1)          # one version alone moves by up to 2 %
             decode, prompt = (v * wobble for v in changes.get(version, (100.0, 1000.0)))
             self.session(str(first + datetime.timedelta(days=7 * n)), [("litert-lm-gpu", version, decode, prompt)], run=f"{n + 1:04d}")
+
+
+class NoticeTest(unittest.TestCase):
+    """scripts/regression_watch.py finds the drops and has them measured again; what it says of them is what ./bench digest says."""
+    PHONE = {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": "16"}
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.root, self.results = base.name, Results(base.name)
+        repo, name, _ = FILES["litert-lm"]
+        self.write("matrices/some.cells", "".join(f"android litert-lm {repo} {task} backend=gpu file={name}{size}\n"
+                                                  for task, size in ((HEAD, " context-tokens=2048"), ("short-chat", ""))))
+        self.write("ops/dashboard-v1/schedule.json", json.dumps({"devices": {"s26": {"platform": "android", "identifier": "SM-S942Q"}}}))
+        with open(regression_watch.DEFINITIONS) as fh:
+            named = dict(json.load(fh), devices=[["SM-S942Q", "android"]], cell_files=[["some.cells", HEAD, None], ["some.cells", "short-chat", None]], optional_cell_files=[])
+        self.write("definitions.json", json.dumps(named))
+
+    def write(self, name, text):
+        os.makedirs(os.path.dirname(os.path.join(self.root, name)), exist_ok=True)
+        with open(os.path.join(self.root, name), "w") as fh:
+            fh.write(text)
+
+    def night(self, day, version, decode=100.0, prompt=1000.0, **options):
+        name = self.results.session(day, [("litert-lm-gpu", version, decode, prompt, options)], tag="dashboard-v1-s26", phone=self.PHONE)
+        folder = os.path.join(self.results.path, "raw", name, "app-path-android")
+        for record in os.listdir(folder):       # a phone on the cable, not one of a device lab
+            with open(os.path.join(folder, record)) as fh:
+                held = json.load(fh)
+            del held["device"]["ddp"]
+            self.write(f"results/raw/{name}/app-path-android/{record}", json.dumps(held))
+        self.write(f"results/raw/{name}/SESSION.json", json.dumps({"device_key": "s26", "cells": "matrices/some.cells", "started": f"{day}T09:00:00Z"}))
+        return name
+
+    def notice(self, name, *more):
+        """What the watch prints for the runs in `name`: (its lines about their drops, its notes), and what it wrote in its JSON."""
+        rows = records.read(self.results.path).rows
+        with io.StringIO(newline="") as fh:
+            table = csv.DictWriter(fh, fieldnames=DEVICE_FIELDS, extrasaction="ignore")
+            table.writeheader()
+            table.writerows(dict(r, source=os.path.relpath(r["source"], self.root)) for r in rows)
+            self.write("results/summary/device-runs.csv", fh.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = regression_watch.main(["--root", self.root, "--definitions", os.path.join(self.root, "definitions.json"), "--respond", name, "--state-dir",
+                                          os.path.join(self.root, "state"), "--json", os.path.join(self.root, "out.json"), *more])
+        self.assertEqual(code, 0)
+        lines = [line.strip() for line in out.getvalue().splitlines()]
+        with open(os.path.join(self.root, "out.json")) as fh:
+            return [line for line in lines if f"| {name} |" in line], [line for line in lines if line.startswith("respond: ")], json.load(fh)
+
+    def digest_of(self, name):
+        """[(metric, direction)] of the changes that ./bench digest names for the runs in `name`, and the metrics that it leaves open."""
+        with contextlib.redirect_stdout(io.StringIO()):
+            history.main(["digest", "--results", self.results.path, "--subject", "LiteRT-LM", "--run", name])
+        with open(os.path.join(self.results.path, "page", "changes.json")) as fh:
+            found = json.load(fh)
+        return [(c["metric"], c["direction"]) for c in found["cells"]], [c["metric"] for c in found["open"]]
+
+    def before(self, **options):
+        for day in range(1, 8):
+            self.night(f"2026-10-{day:02d}", "v1.4.0", 100.0 + day % 2, 1000.0 + 10 * (day % 2), **options)
+
+    def test_the_notice_says_what_the_digest_says(self):
+        wide = {"each": [(85, 1000), (90, 1000), (102, 1000)]}
+        for name, options, words, said in (
+            ("a fall", {"decode": 80.0}, "lower than with v1.4.0", ([("decode_tps", "lower")], [])),
+            ("more memory", {"memory": 1200.0}, "more memory than with v1.4.0", ([("mem_peak_mb", "more memory")], [])),
+            ("runs that overlap", wide, "not decided yet: the runs of the two versions overlap", ([], ["decode_tps"])),
+            ("a short question", {"task": "short-chat", "cold": True, "prompt": 600.0}, "not compared: too few prompt tokens for a speed", ([], [])),
+            ("the same version built again", {"version": "v1.4.0", "build": "b", "decode": 80.0}, "not decided yet: 1 session so far", ([], ["decode_tps"])),
+            ("memory of the same version built again", {"version": "v1.4.0", "build": "b", "memory": 1200.0}, "no verdict: ./bench digest does not compare these two", ([], [])),
+        ):
+            with self.subTest(name):
+                self.setUp()
+                self.before(**{k: v for k, v in options.items() if k in ("task", "cold")})
+                last = self.night("2026-10-08", options.pop("version", "v1.5.0"), **options)
+                lines, notes, out = self.notice(last)
+                self.assertEqual([line.split("  ")[0] for line in lines], [re.split(": | than ", words)[0]], lines)
+                self.assertTrue(lines[0].endswith(f"| {words} | red on the page"), lines)
+                # whatever the verdict is, the drop is measured again, and the note says so in one piece: the ledger cuts at a semicolon
+                self.assertEqual((len(notes), len(out["respond"]["queued"])), (1, 1))
+                self.assertRegex(notes[0], re.escape(f" ({words}): measured again in the device's next session (retake "))
+                self.assertNotIn(";", notes[0])
+                self.assertNotRegex("".join(lines + notes), "regression|within-spread|unjudged|same-build")
+                self.assertEqual(self.digest_of(last), said)
+                self.assertEqual([word for _, word in said[0]], [lines[0].split("  ")[0]] * out["meta"]["worse"])
+
+    def test_what_fell_is_measured_again_where_the_digest_cannot_be_asked(self):
+        self.before()
+        last = self.night("2026-10-08", "v1.5.0", 80.0)
+        with unittest.mock.patch.object(news, "judged_lines", side_effect=KeyError("a field")):
+            lines, notes, out = self.notice(last)
+        self.assertEqual(([line.split("  ")[0] for line in lines], len(out["respond"]["queued"]), out["meta"]["digest_error"]), (["no verdict"], 1, "KeyError: 'a field'"))
 
 
 class HistoryPage(unittest.TestCase):

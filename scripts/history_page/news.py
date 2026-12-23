@@ -38,6 +38,17 @@ CALLED = ("slower", "faster")                            # verdicts that are a c
 def compute(folder, subject=None, next_session="", run=()):
     """The whole content of the page and of the short text. subject: the runtime they are about; None = no side taken.
     next_session: the day or the time of the next one, "" when none is planned. run: the folders of the last run, where they are given."""
+    lines, last, first_day, last_day = judged_lines(folder, run)
+    mark_newest(lines, last)
+    tables = build_rows(lines, last, subject)
+    return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
+            "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
+            "failed_runs": failed_runs(folder, lines, last, subject),
+            "subject": subject, "next_session": next_session}
+
+
+def judged_lines(folder, run=()):
+    """-> (the lines of these records with what is said of each of their numbers, the folders of the last run, its first day, its last day)"""
     lines = build_lines(folder)
     last, first_day, last_day = last_run(folder, lines, run)
     for line in lines:
@@ -45,12 +56,22 @@ def compute(folder, subject=None, next_session="", run=()):
     if any(line["older"] for line in lines):       # apart, because the usual spread is counted over the lines that are given
         compare([line["older"] or line for line in lines], last)
     compare(lines, last)
-    mark_newest(lines, last)
-    tables = build_rows(lines, last, subject)
-    return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
-            "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
-            "failed_runs": failed_runs(folder, lines, last, subject),
-            "subject": subject, "next_session": next_session}
+    return lines, last, first_day, last_day
+
+
+def verdict_on(line, point, metric, older):
+    """What the page and the short text say of one number of a line, where another tool compares it with one of the version `older`: a step
+    for the number that stands for the line, the mark of the chart for one before it. None where they do not compare the two."""
+    if not _compared(line, metric):
+        return {"verdict": "unlike", "why": [prompt_clock.TOO_FEW]}
+    held = line["older"]        # the version that the last run measured, where a newer one is on record: it has steps of its own
+    if held and (held["current"]["sitting"], held["current"]["engine"]) == (point["sitting"], point["engine"]):
+        line, point = held, held["current"]
+    if point is not line["current"]:
+        return point.get("mark", {}).get(metric)
+    if same_version(older, point["engine"]):
+        return line["again"].get(metric)
+    return next((step for step in line["steps"][metric] if same_version(step["prev_engine"], older)), next(iter(line["steps"][metric]), None))
 
 
 def newest(versions):
@@ -150,8 +171,10 @@ def _compared(line, metric):
 def _mark(line, point, metric, vp):
     """What the chart says of a point: its vs_prev, with the verdict that the tables would give the two."""
     old = next((p for p in line["points"] if p["campaign"] == vp["prev_campaign"]), None)
-    verdict = change_verdict(vp) if _compared(line, metric) else "small"
-    return dict(vp, verdict=_between_days(line, old, point, metric, verdict)[0] if old and verdict in CALLED else verdict)
+    verdict, why = change_verdict(vp) if _compared(line, metric) else "small", []
+    if old and verdict in CALLED:
+        verdict, why = _between_days(line, old, point, metric, verdict)
+    return dict(vp, verdict=verdict, why=why)
 
 
 def _place(line):

@@ -175,6 +175,7 @@ names = a[a.index("--respond") + 1:a.index("--state-dir")]
 case = os.environ.get("FAKE_RED")
 if case == "other-file":
     report["red"][0]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
+    report["red"][0]["said"] = {"worse": True}      # worse between two model files is not one of the red points
 state_dir = Path(a[a.index("--state-dir") + 1])
 if case and "--dry-run" not in a:
     state = state_dir / "retakes.json"
@@ -192,7 +193,7 @@ if "--compare" in a and case != "no-result":
         cmp = compare(report, page)
 note = "stub red over " + " ".join(names) + (" with --dry-run" if "--dry-run" in a else "") + (
     " and --compare" if "--compare" in a else "") + " into " + state_dir.parent.name
-json.dump({"compare": cmp, "respond": {"notes": [note]}}, open(a[a.index("--json") + 1], "w"))
+json.dump({"red": report["red"], "compare": cmp, "respond": {"notes": [note]}}, open(a[a.index("--json") + 1], "w"))
 print("stub red segment")
 sys.exit(1 if cmp and not cmp["equal"] else 0)
 '''
@@ -2305,7 +2306,7 @@ def main():
     ok(rc == 0 and remote_main(bench_remote) == head() and row["page_commit"] == remote_main(page_remote) != page_before
        and open(marker).read().startswith(published_before)
        and len(open(marker).read().splitlines()) == len(published_before.splitlines()) + 1
-       and "page and bench agree (0 red points, 1 more with another model file, not called red)" in row["note"],
+       and "page and bench agree (0 red points, 0 of them worse by ./bench digest, 1 more with another model file, not called red)" in row["note"],
        "a matching rule lets the next page commit, push and publish")
     import dashboard_post as dp
     job_message_case(os.path.join(tmp, "job-message"))
