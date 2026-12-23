@@ -41,6 +41,8 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
    render_leaderboard.latest_session on a temp summary of those columns: a cell that mixes version tags
    and a label keeps the newest tag's session (arm_row and render_dashboard.build too), a label-only
    cell keeps timestamp order.
+   Before it: android/ddp/test_token_refresh.py (synthetic answers): the token's refresh after a 401, a GET without an answer
+   asked again, a POST sent once.
 6. android/ddp/scrub.py: each rule on one line and what it keeps; the file form (the original copied
    once, a second scrub writing the same bytes and counts, bytes that are not UTF-8 kept); the CLI.
 """
@@ -74,6 +76,7 @@ sys.path.insert(0, HERE)
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_ddp  # noqa: E402
+import short_waits  # noqa: E402
 import record  # noqa: E402
 
 TAG = run_cell.load_pins()["android_pins"]["litert-lm"]  # the pinned LiteRT-LM Android tag (android/engine-pins.json)
@@ -2602,7 +2605,7 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     def drive(name, *more):
         """-> (exit code or what stopped it, POSTs it made)"""
         before = len(st["posts"])
-        with patch.object(run_ddp, "model_file", fake_model), patch.object(run_ddp, "RETRY_S", ()):
+        with patch.object(run_ddp, "model_file", fake_model), short_waits.short(run_ddp, waits=()):
             try:
                 rc, _ = run_driver([cells, "--campaign", f"selftest-ddp-{name}-android", "--jobs-per-session", "1",
                                     *more] + common, env)
@@ -3380,8 +3383,18 @@ def check_gaps(tmp):
        f"({[why for _, why, _ in skips]})")
 
 
+def check_lab_requests():
+    """The requests to the lab, in a process of its own: it replaces the clock and the network."""
+    p = subprocess.run([sys.executable, "-B", os.path.join(HERE, "test_token_refresh.py")], capture_output=True, text=True)
+    ran = re.search(r"^Ran (\d+) tests", p.stderr, re.M)
+    ok(p.returncode == 0 and ran is not None, f"test_token_refresh.py: rc {p.returncode}, {ran.group(0) if ran else 'no test ran'}"
+       + ("" if p.returncode == 0 else p.stderr[-3000:]))
+
+
 def main():
+    short_waits.shorten(run_ddp)       # and a wait that stays long ends this suite, it is not waited
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
+    check_lab_requests()
     check_pair(tmp)
     check_pair_two_launch(tmp)
     check_pair_builds(tmp)

@@ -1044,15 +1044,18 @@ def access_token():
     return tok
 
 
-# the waits before the next try of a call that may be repeated: a lost connection, 429 and 5xx
+# the waits before the next try of a call that may be repeated: a lost connection, 429 and 5xx. Six minutes, less than the lease
+# of a run of ./bench cloud-week; half an hour only for look(), this file's own looks at a lab session: it runs on in the lab, and
+# a sitting that gives up before the network is back loses what it measured
 RETRY_S = (5, 15, 30, 60, 120, 120)
+LOOK_S = RETRY_S + (120,) * 12
 
 
 def http_call(method, url, data=None, headers=None, again=None, timeout=120):
     """One call with the access token -> (http status, headers, body). A GET that gets no answer is asked again: the
     session runs on in the cloud whether anybody listens or not. Any other call is sent once, unless the caller says
-    that a repeat changes nothing (again=True)."""
-    waits = list(RETRY_S) if (method == "GET" if again is None else again) else []
+    that a repeat changes nothing (again=True). again may be the waits themselves."""
+    waits = list(again if isinstance(again, tuple) else RETRY_S if (method == "GET" if again is None else again) else ())
     token = access_token()
     renewed = False
     while True:
@@ -1060,12 +1063,13 @@ def http_call(method, url, data=None, headers=None, again=None, timeout=120):
                                      headers={"Authorization": f"Bearer {token}", **(headers or {})})
         lost = None
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                status, got, body = resp.status, dict(getattr(resp, "headers", None) or {}), resp.read()
-        except urllib.error.HTTPError as exc:
-            with exc:
-                status, got, body = exc.code, dict(exc.headers or {}), exc.read()
-        except (OSError, http.client.HTTPException) as exc:     # urllib's URLError is an OSError
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    status, got, body = resp.status, dict(getattr(resp, "headers", None) or {}), resp.read()
+            except urllib.error.HTTPError as exc:
+                with exc:
+                    status, got, body = exc.code, dict(exc.headers or {}), exc.read()
+        except (OSError, http.client.HTTPException) as exc:     # urllib's URLError is an OSError; also an error's text cut short
             if not waits:
                 raise
             lost = type(exc).__name__
@@ -1099,6 +1103,11 @@ def rest(method, url, body=None, again=None):
         return status, json.loads(text)
     except ValueError:
         return status, text.decode(errors="replace")
+
+
+def look(url):
+    """What the platform says of a lab session or of the operation that makes it; without an answer asked again for half an hour."""
+    return rest("GET", url, again=LOOK_S)
 
 
 def write_json(path, obj):
@@ -1193,7 +1202,7 @@ def create_session(s, campaign_dir, args):
 
 def session_of(operation, campaign_dir, args):
     """-> (displayName, the jobs' displayNames or None) of the session an operation created, as the platform says."""
-    status, op = rest("GET", f"{args.endpoint}/{operation}")
+    status, op = look(f"{args.endpoint}/{operation}")
     if status == 401:
         store(os.path.join(campaign_dir, "ddp", "resume-error.json"), op, args)
         raise SystemExit(f"--resume {operation}: GET answered {status} (ddp/resume-error.json)")
@@ -1201,7 +1210,7 @@ def session_of(operation, campaign_dir, args):
         raise SystemExit(f"--resume {operation}: GET answered {status}")
     config = (op.get("response") or {}).get("sessionConfig") or {}
     if config.get("displayName") is None:
-        status, sess = rest("GET", f"{args.endpoint}/{op['metadata']['target']}")
+        status, sess = look(f"{args.endpoint}/{op['metadata']['target']}")
         if status == 401:
             store(os.path.join(campaign_dir, "ddp", "resume-error.json"), sess, args)
             raise SystemExit(f"--resume {operation}: GET session answered {status} (ddp/resume-error.json)")
@@ -1250,7 +1259,7 @@ def run_session(s, campaign_dir, args, operation=None):
         operation = create_session(s, campaign_dir, args)
     print(f"session {n}: operation {operation}", flush=True)
     while True:
-        status, op = rest("GET", f"{args.endpoint}/{operation}")
+        status, op = look(f"{args.endpoint}/{operation}")
         store(os.path.join(ddp, f"operation-{n}.json"), op, args)
         if status >= 400:
             raise SystemExit(f"session {n}: GET operation answered {status} (ddp/operation-{n}.json)")
@@ -1261,7 +1270,7 @@ def run_session(s, campaign_dir, args, operation=None):
     if op.get("error"):
         raise SystemExit(f"session {n}: operation error {op['error']} (ddp/operation-{n}.json)")
     target = op["metadata"]["target"]
-    status, session = rest("GET", f"{args.endpoint}/{target}")
+    status, session = look(f"{args.endpoint}/{target}")
     store(os.path.join(ddp, f"session-{n}.json"), session, args)
     if status == 401:
         raise SystemExit(f"session {n}: GET session answered {status} (ddp/session-{n}.json)")

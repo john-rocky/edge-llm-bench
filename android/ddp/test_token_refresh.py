@@ -11,9 +11,10 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import run_ddp
+import short_waits
 
 
 GCLOUD = """import os
@@ -180,6 +181,60 @@ class TokenRefreshTest(unittest.TestCase):
         self.assertEqual(self.requests, [
             ("POST", url, f"Bearer fake-token-{n}", json.dumps(body).encode()) for n in (1, 2, 2)
         ])
+
+    def lose(self, *answers):
+        """urlopen gives these answers in turn, an exception to raise or a JSON document; nothing sleeps, self.slept has the waits."""
+        remaining, self.slept = iter(answers), []
+
+        def urlopen(req, timeout):
+            self.requests.append((req.method, req.full_url, req.get_header("Authorization"), req.data))
+            got = next(remaining)
+            if isinstance(got, Exception):
+                raise got
+            response = io.BytesIO(json.dumps(got).encode())
+            response.status = 200
+            return response
+
+        self.enterContext(patch.object(run_ddp.urllib.request, "urlopen", side_effect=urlopen))
+        self.enterContext(patch.object(run_ddp.time, "sleep", side_effect=self.slept.append))
+
+    def test_the_network_may_be_away_for_half_an_hour(self):
+        waits = len(run_ddp.LOOK_S)
+        self.lose(*[URLError("network is unreachable")] * waits, self.done)
+        self.assertEqual(run_ddp.look("https://ddp.invalid/x"), (200, self.done))
+        self.assertTrue(1700 <= sum(self.slept) <= 1800, self.slept)
+        self.lose(*[URLError("network is unreachable")] * (waits + 1))
+        with self.assertRaises(URLError):
+            run_ddp.look("https://ddp.invalid/x")
+        for method, again in (("GET", None), ("GET", True), ("POST", True)):      # any other caller: ./bench cloud-week has a lease of 15 minutes
+            self.lose(*[URLError("network is unreachable")] * (waits + 1))
+            with self.assertRaises(URLError):
+                run_ddp.rest(method, "https://ddp.invalid/x", again=again)
+            self.assertTrue(300 <= sum(self.slept) <= 360, self.slept)
+
+    def test_no_test_waits_for_real(self):
+        """The one helper of this suite, android/ddp/selftest.py and scripts/cloud_week/test_week.py: it finds each list of waits itself,
+        and a wait it does not know stops the test instead of being waited."""
+        self.assertEqual({name for _, name in short_waits.lists(run_ddp)}, {"RETRY_S", "LOOK_S"})
+        before = run_ddp.RETRY_S, run_ddp.LOOK_S, run_ddp.time.sleep
+        other = SimpleNamespace(THIRD_S=(600, 600), SPEEDS=("a", "b"), POLL_S=5)
+        with short_waits.short(run_ddp, other):
+            self.assertLess(sum(run_ddp.RETRY_S + run_ddp.LOOK_S + other.THIRD_S), short_waits.LONGEST)
+            self.assertEqual((other.SPEEDS, other.POLL_S), (("a", "b"), 5))
+            started = run_ddp.time.monotonic()
+            with patch.object(run_ddp, "LOOK_S", (120,)), patch.object(run_ddp.urllib.request, "urlopen", side_effect=URLError("away")), \
+                    self.assertRaisesRegex(short_waits.LongWait, "120 s"):
+                run_ddp.look("https://ddp.invalid/x")
+            self.assertLess(run_ddp.time.monotonic() - started, short_waits.LONGEST)
+        self.assertEqual((run_ddp.RETRY_S, run_ddp.LOOK_S, run_ddp.time.sleep, other.THIRD_S), (*before, (600, 600)))
+
+    def test_an_error_whose_text_is_cut_is_asked_again(self):
+        class CutBody(io.BytesIO):
+            def read(self, *a):
+                raise ConnectionResetError("cut in the error's text")
+        self.lose(HTTPError("https://ddp.invalid", 502, "bad gateway", {}, CutBody()), self.done)
+        self.assertEqual(run_ddp.rest("GET", "https://ddp.invalid/x"), (200, self.done))
+        self.assertEqual(len(self.slept), 1)
 
     def test_main_imports_finished_session_before_the_next_fails(self):
         sessions = [{"index": n, "jobs": [], "request": {}} for n in (1, 2)]

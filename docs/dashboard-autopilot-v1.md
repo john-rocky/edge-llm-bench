@@ -605,7 +605,9 @@ the sitting wrote records, reason `ddp lab unit: no session anchor; each run car
 and the text check`, `anchor: null`, `cells_expected` = the plan's jobs, `ddp: {id, sessions, jobs,
 device_minutes, results, plan}`; then the ledger line and the post. Exit 5 when nothing was recorded
 (the platform refused: auth, quota, no unit; `SESSION.json` says `no record` when the dir exists),
-6 at the timeout. `timeout_hours` (5) bounds the host side only: a session already posted keeps
+6 at the timeout. While a session runs its state is asked every 30 s; a question without an answer, or answered
+408, 429 or 5xx, is asked again for up to 30 minutes and ends nothing (a POST is sent once: a second one could bill a
+second session). `timeout_hours` (5) bounds the host side only: a session already posted keeps
 running on the platform and its output stays in the bucket (`run_ddp.py --resume <operation>` with
 the name in `ddp/operation-create-<n>.json` pulls it).
 

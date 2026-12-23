@@ -460,11 +460,14 @@ class Handler(BaseHTTPRequestHandler):
 def run_week(arguments):
     """The command with short waits and the made-up builds."""
     import cloud
+    import files
     import release
     import run_cell
     import run_ddp
+    import short_waits
     import week
-    cloud.POLL_S, run_ddp.RETRY_S, release.RETRY_S = 0.2, (0.05, 0.05, 0.1), (0.05, 0.05)
+    cloud.POLL_S = 0.2
+    short_waits.shorten(run_ddp, release, files, cloud, week, waits=(0.05, 0.05, 0.1))
     if os.environ.get("FAKE_OWN_LIST"):         # the list of the test counts as one of this repository
         release.ours = lambda path: True
     real = run_cell.load_pins

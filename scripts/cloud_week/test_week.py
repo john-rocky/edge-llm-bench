@@ -35,10 +35,12 @@ import release
 import run_ddp
 import session
 import settings
-from store import Folder, write_doc
+from store import Folder, write_doc  # noqa: E402
+import short_waits  # noqa: E402
 import week
 from validate_cells import parse_line
 
+RETRY_S, LOOK_S = run_ddp.RETRY_S, run_ddp.LOOK_S      # as the program has them: setUpModule shortens them
 DAY = 86400
 ROW = "context-tokens=2048 runs=1 cooldown=0"
 LITERT = f"android litert-lm org/Tiny native-benchmark-1024x256 {{0}} regime=warm file={{1}}.litertlm {ROW}"
@@ -59,6 +61,10 @@ EXECUTORCH = (f"android executorch own-export/{PTE} native-benchmark-1024x256 ba
 
 # what Google says when it turns an account away
 NAMES = "denied on projects/made-up-project (project number 123456789012) for gs://made-up-bucket/x"
+
+
+def setUpModule():
+    unittest.addModuleCleanup(short_waits.shorten(run_ddp, release, files, cloud, week, waits=(0.05, 0.05, 0.1)))      # run_week does the same in its process
 
 
 class WeekTest(unittest.TestCase):
@@ -2047,6 +2053,21 @@ class WeekTest(unittest.TestCase):
                 self.assertRegex(told, rf"the build {label} of the settings could not be used \(.*{why}")
             self.assertNotIn(str(self.folder), told, "a path of this computer")
         self.assertEqual((self.session("m1q-36")["rows_with_records"], len(self.fake.paid)), (3, 2))
+
+
+class EarlierRun(unittest.TestCase):
+    def test_a_look_at_a_job_of_an_earlier_run_ends_within_the_lease(self):
+        """Nobody renews the lease while the platform is asked what the job of a run that stopped has cost."""
+        tmp, slept = tempfile.TemporaryDirectory(prefix="earlier-"), []
+        self.addCleanup(tmp.cleanup)
+        store = Folder(tmp.name)
+        cloud.write_doc(store, "state/first/jobs/a-1.sent.json", {"session": "elb-first-a-1", "most_dollars": 1.0})
+        with mock.patch.object(run_ddp, "RETRY_S", RETRY_S), mock.patch.object(run_ddp, "LOOK_S", LOOK_S), mock.patch.object(run_ddp, "access_token", return_value="t"), \
+                mock.patch.object(run_ddp.urllib.request, "urlopen", side_effect=OSError("away")), mock.patch.object(run_ddp.time, "sleep", side_effect=slept.append), \
+                mock.patch("sys.stderr", io.StringIO()), self.assertRaises(OSError):
+            cloud.Cloud({"dollars_per_minute": 0.1, "dollars_per_week": 5.0, "project": "p"}, store, "second", {"nonce": "n"}, None, ["first"], print)
+        self.assertGreater(len(slept), 3)
+        self.assertLess(sum(slept), cloud.LEASE_S - cloud.RENEW_S)
 
 
 class TellTest(unittest.TestCase):

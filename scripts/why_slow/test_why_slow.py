@@ -1216,7 +1216,7 @@ class OnALabPhone(unittest.TestCase):
         self.engine = f"gs://lab-bucket/{engine['object']}"
         self.job = self.phone.lab_job("akita-35", "2026-12-23-why-x", [engine], legs_file, 900, 400)
 
-    def rest(self, method, url, body=None):
+    def rest(self, method, url, body=None, again=None):
         if method == "POST":
             self.asked.append(body)
             return 200, {"name": "projects/lab-project/operations/1"}
