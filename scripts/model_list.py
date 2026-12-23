@@ -553,6 +553,20 @@ def newer(d: dict, today: str, known: dict, raw: Path, take=()) -> tuple[dict, l
     return d, said, well
 
 
+# a model whose name promises pictures, pages or sound: VL, V, Vision, OCR, Omni, Audio
+MORE_THAN_TEXT = re.compile(r"vl(?![a-z])|(?<![a-z0-9])v(?![a-z0-9])|(?<![a-z])vision|ocr|omni|audio", re.I)
+
+
+def text_only(m: dict) -> str | None:
+    """`shown` of a model that is asked text alone although its name promises more: the name with these words. None for every other."""
+    return f"{m['name']} (text only)" if any(MORE_THAN_TEXT.search(x) for x in (m["name"], m["base"].split("/")[1])) else None
+
+
+def shown(m: dict) -> str:
+    """The name for a reader. `name` stays the key: the headings of the tables and the pages made from them find a model by it."""
+    return m.get("shown") or m["name"]
+
+
 def members(m: dict, s: str, runtime: str) -> list[dict]:
     return [f for f in m["files"] if f["runtime"] == runtime and f["set"] == s]
 
@@ -1400,7 +1414,7 @@ def week(where: str, d: dict | None = None) -> dict:
         run, older = newer_files.in_turns(m, usable_in(m)) if where == "android" else (m, {})
         s, arms, missing, why = week_files(d, run, where)
         if why:
-            not_yet.append({"model": m["id"], "name": m["name"], "reason": why, "placed": "order" in week_plan(m)})
+            not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m)})
             continue
         label = m["id"].removeprefix("nvidia-").removesuffix("-it")[:WEEK_LABEL].rstrip("-.")
         note = week_plan(m).get("note") if s is None else None
@@ -1411,7 +1425,7 @@ def week(where: str, d: dict | None = None) -> dict:
         older = {ref: newer_files.aside(old, ref) for ref, old in older.items() if any(ref_of(f) == ref for f in arms.values())}
         room = not older or fits_together(d, rows(older), [*arms.values(), *older.values()])
         newer = [{"new": ref, "old": old, "room": room} for ref, old in older.items()]
-        jobs.append({"model": m["id"], "name": m["name"], "set": s, "label": label, "compare": s is not None and not missing,
+        jobs.append({"model": m["id"], "name": shown(m), "set": s, "label": label, "compare": s is not None and not missing,
                      "note": note, "rows": rows(older if room else {}), "missing": missing, **({"newer": newer} if newer else {}),
                      "files": named([*arms.values(), *(older.values() if room else ())]),
                      "second": second_job(d, m, label) if where == "android" else None})
@@ -1776,6 +1790,9 @@ def write(d: dict, known: dict | None = None) -> None:
     bits = known or json.loads(model_files.BITS_FILE.read_text())
     for m in d["models"]:
         m["sets"] = model_files.sets_of(m["files"], bits)  # the reasons too, in today's words
+        m.pop("shown", None)
+        if words := text_only(m):
+            m["shown"] = words
     outputs = generated(d, known, True)
     paths = rung_paths(outputs)
     for path in paths:
@@ -2025,6 +2042,8 @@ def check(d: dict) -> list[str]:
         # the note above the beside= lines is for the reader: where it stands is not judged
         if not path.exists() or BESIDE_NOTE.sub("", path.read_text()) != BESIDE_NOTE.sub("", text):
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
+    errors += [f"{m['id']}: `shown` is {m.get('shown')!r}, not {text_only(m)!r}: run scripts/model_list.py write"
+               for m in d["models"] if m.get("shown") != text_only(m)]
     errors += cuts_unscheduled(list(android_cuts(d)))
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
     errors += [f"{m['id']}: cloud_sets names the set the cloud phones' week runs" for m in d["models"]

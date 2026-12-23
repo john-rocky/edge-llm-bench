@@ -1055,6 +1055,17 @@ def week_cases(d: dict) -> None:
         for x in [x for x in ml.week(where, d)["not_yet"] if "`week`" in x["reason"]]:
             placed = {**d, "models": [{**m, "week": 999} if m["id"] == x["model"] else m for m in d["models"]]}
             eq(x["model"] in [j["model"] for j in ml.week(where, placed)["jobs"]], True, f"week {where}: {x['name']} has a job once it has a place")
+    eq([bool(ml.text_only({"name": n, "base": f"x/{n}"})) for n in ("A-VL-2B", "InternVL3-2B", "A-V-4.7-1B", "A-Vision", "A-OCR-0", "A-Omni-2B", "A-Audio-1B",
+                                                                   "DeepSeek-V4", "Nemotron-Nano-9B-v2", "Gemma 4 E2B", "Qwen3.5-2B", "Vlad-2B")],
+       [True] * 7 + [False] * 5, "a name that promises pictures, pages or sound, and one that does not")
+    promised = [m for m in d["models"] if ml.text_only(m)]
+    eq([m["shown"] for m in promised], [m["name"] + " (text only)" for m in promised], "such a model is shown as asked text only")
+    bare_name = {**d, "models": [{k: v for k, v in m.items() if k != "shown"} for m in d["models"]]}
+    eq(sum("`shown`" in e for e in ml.check(bare_name)), len(promised), "check refuses the list without the words")
+    for where in ml.WEEK:
+        got = ml.week(where, d)
+        eq({x["model"]: x["name"] for x in [*got["jobs"], *got["not_yet"]] if x["model"] in {m["id"] for m in promised}},
+           {m["id"]: m["shown"] for m in promised if not m.get("retired")}, f"week {where}: and so it stands in the list, with a job or a reason")
     # the search reads a few accounts: no reason says what is public anywhere else
     said = [str(v.get("missing")) for m in d["models"] for slots in m["sets"].values() for v in slots.values() if isinstance(v, dict)]
     said += [x for where in ml.WEEK for got in [ml.week(where, d)] for x in [*(y["reason"] for y in got["not_yet"]),

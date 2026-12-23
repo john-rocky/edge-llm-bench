@@ -446,6 +446,18 @@ class HistoryPage(unittest.TestCase):
         code, text, _ = self.regress([], "--engine", "litert-lm-gpu", "--baseline", "engine:v0.21.0")
         self.assertEqual((code, "nothing was measured" in text), (2, True))
 
+    def test_a_model_that_is_asked_text_only_says_so(self):
+        """In the short text and on the page. changes.json keeps the name that other tools find the model by."""
+        import names
+        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1000.0)})
+        with unittest.mock.patch.dict(names.SHOWN, {"Qwen 3 0.6B": "Qwen 3 0.6B (text only)"}):
+            text, changes = self.digest()
+            page = self.page()
+        self.assertIn("decode with Qwen 3 0.6B (text only) on the Galaxy S26", text)
+        self.assertIn("Qwen 3 0.6B (text only)", page)
+        self.assertNotRegex(html.unescape(re.sub(r"<[^>]*>", " ", page)), r"Qwen 3 0\.6B(?! \(text only\))")
+        self.assertEqual([c["model"] for c in changes["cells"]], ["Qwen 3 0.6B"])
+
     def test_the_same_version_measured_again_reports_nothing(self):
         self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"] * 2)
         # one more week of the version that is known already, 4 % lower

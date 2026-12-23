@@ -151,6 +151,14 @@ def _model_lists():
 MODEL_NAMES, MODEL_SIZES, BITS_BY_SHA, BITS_BY_FILE = _model_lists()
 
 
+SHOWN = {m["name"]: m["shown"] for m in _registry("models/tracked-models.json").get("models", []) if m.get("shown")}
+
+
+def shown_model(name):
+    """A model's name for a reader: "LFM3-VL-2B (text only)". The rows and changes.json keep the short one, their key."""
+    return SHOWN.get(name, name)
+
+
 def repo_of(model_id):
     return "/".join(model_id.split("/")[:2])
 

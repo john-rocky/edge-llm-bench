@@ -19,7 +19,7 @@ import render_leaderboard as judge
 from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
-from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, version_key, version_name
+from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
@@ -111,7 +111,7 @@ def processor_order(processor):
 
 
 def row_label(row):
-    return f"{row['model']} {row['label']}".strip()
+    return f"{shown_model(row['model'])} {row['label']}".strip()
 
 
 def where_words(data, row):
@@ -1368,7 +1368,7 @@ def not_measured(data):
         if m["cut"]:
             cut[m["device"], cut_name(m), m["why"]].append(m)
     own = ", with each runtime's own file"
-    rows = "".join(f'<tr><td>{esc((of[0]["model"] + " " + ("" if of[0]["second"] else of[0]["label"])).strip())}<small>{esc(device_words(data, device))}{own if of[0]["second"] else ""}</small></td>'
+    rows = "".join(f'<tr><td>{esc((shown_model(of[0]["model"]) + " " + ("" if of[0]["second"] else of[0]["label"])).strip())}<small>{esc(device_words(data, device))}{own if of[0]["second"] else ""}</small></td>'
                    f'<td>{esc(listing(dict.fromkeys(map(with_version, of))))}<small>{plural(len(of), "row")}</small></td>'
                    f'<td>Not measured in the last run: {esc(why.removeprefix("left out: "))}.</td></tr>' for (device, _, why), of in cut.items())
     return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}{_rows(data, "Why", [(m, m["why"]) for m in data["missing"] if not m["cut"]], rows)}</section>'
@@ -1382,7 +1382,7 @@ def failed_runs(data):
 
 
 def _rows(data, head, found, first=""):
-    rows = first + "".join(f'<tr><td>{esc((m["model"] + " " + m.get("label", "")).strip())}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
+    rows = first + "".join(f'<tr><td>{esc((shown_model(m["model"]) + " " + m.get("label", "")).strip())}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
                    f'<td>{esc(with_version(m))}<small>{esc(lower(task_words(m["task"])[0]))}</small></td><td>{esc(sentence(words))}</td></tr>'
                    for m, words in found)
     return (f'<div class="scroll"><table class="changes"><thead><tr><th>Model and device</th>'

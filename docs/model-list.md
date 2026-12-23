@@ -59,6 +59,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
+| `shown` | the name for a reader, "LFM3-VL-2B (text only)", written by `write` for a model whose name says that it reads pictures, pages or sound (VL, V, Vision, OCR, Omni, Audio): the bench asks it text alone. `check` refuses the list without it. `name` stays as it is: tables and pages find the model by it |
 | `base_revision` | the commit SHA (40 hex digits) the Hub reported for `base` when `add` last read it. Older entries may lack it until the next read |
 | `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (first taken from the runs of 2026-12-21). |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (picked one by one), `pipeline` (a conversion that passed its checks) |

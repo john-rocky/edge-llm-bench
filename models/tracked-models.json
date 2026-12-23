@@ -2408,7 +2408,8 @@
      ]
     }
    ],
-   "base_revision": "3ab3084483fcfa81f31d0ec033432e805b1286ac"
+   "base_revision": "3ab3084483fcfa81f31d0ec033432e805b1286ac",
+   "shown": "Xiaomi-OCR-0 (text only)"
   },
   {
    "id": "minicpm5-1b",
@@ -4170,7 +4171,8 @@
      ]
     }
    ],
-   "base_revision": "883ca368d17335b9ce5aa6fef4d000ef0684fcaa"
+   "base_revision": "883ca368d17335b9ce5aa6fef4d000ef0684fcaa",
+   "shown": "MiniCPM-OCR-1.0 (text only)"
   },
   {
    "id": "minicpm-v-4.7-1b",
@@ -4315,7 +4317,8 @@
      ]
     }
    ],
-   "base_revision": "ad9bf379feb71204c888b22923d63322452407f9"
+   "base_revision": "ad9bf379feb71204c888b22923d63322452407f9",
+   "shown": "MiniCPM-V-4.7-1B (text only)"
   },
   {
    "id": "lfm3-1.7b",
@@ -4954,7 +4957,8 @@
      ]
     }
    ],
-   "base_revision": "f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e"
+   "base_revision": "f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e",
+   "shown": "LFM3-VL-2B (text only)"
   },
   {
    "id": "qwen3-1.7b",
@@ -5600,7 +5604,8 @@
      ]
     }
    ],
-   "base_revision": "481be81f08f3a8f6bec402b3f413a8f07fa9f660"
+   "base_revision": "481be81f08f3a8f6bec402b3f413a8f07fa9f660",
+   "shown": "LFM3-Omni-2B (text only)"
   },
   {
    "id": "qwen3.5-2b",

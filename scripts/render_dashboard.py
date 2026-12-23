@@ -993,7 +993,7 @@ def no_row_line(out_cells):
     import model_list
     models = [m for m in model_list.load()["models"] if not m.get("retired")]
     ids = {c["model_id"] for c in out_cells}
-    absent = [m["name"] for m in models if not any(model_list.covers(m, i) for i in ids)]
+    absent = [model_list.shown(m) for m in models if not any(model_list.covers(m, i) for i in ids)]
     if not absent:
         return None
     return (f"No row on this page for {len(absent)} of the {len(models)} models in models/tracked-models.json: "

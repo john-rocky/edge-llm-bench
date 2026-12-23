@@ -6,7 +6,7 @@ import collections
 import cpu_library
 import standings as S
 from changed import MIN_RUNS
-from names import device_name, model_name, own_build, runtime_of, same_version, version_key, version_name
+from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_here
 from regression_rule import SPREAD_FLAG
 from run_flags import told_words
@@ -248,7 +248,7 @@ def place(row, metric):
 
 
 def case_name(data, row):
-    return f"{(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}"
+    return f"{(shown_model(row['model']) + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}"
 
 
 def case_words(data, row):
@@ -389,7 +389,7 @@ def fell_again(c):
 def _row_where(data, row, label=None):
     """'with Qwen 3 0.6B 4-bit on the Galaxy S26, GPU (a long text)'."""
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
-    return f"with {(row['model'] + ' ' + (row['label'] if label is None else label)).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
+    return f"with {(shown_model(row['model']) + ' ' + (row['label'] if label is None else label)).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
 
 
 def library_changed(c):
@@ -448,7 +448,7 @@ def number_words(data, c):
     values = (f" read {now} {unit}, the run before ({day(c['prev']['captured'], short=True)}) {old}" if c["same"] else
               f": {old} with {version_name(c['prev_engine'])}, {now} {unit} with {new}")
     who = f"{c['runtime']} {new}" if c["same"] and not c["line"]["own"] else c["runtime"]
-    return f"{who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
+    return f"{who} {name.lower()} with {(shown_model(row['model']) + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
 
 
 def first_line(data, short=False):
@@ -540,7 +540,7 @@ def back_line(data):
     more, turned, once = others(side, [c]), others(items, side), c["back"]["times"] == 1
     if c["verdict"] == "open":
         values += f"; {'; '.join(c['why'])}"
-    number_ = f"{who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
+    number_ = f"{who} {name.lower()} with {(shown_model(row['model']) + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
     return (f"{sentence(was_words(c)) if holds_first(c) else f'Not confirmed: {was_words(c)}.'} {number_}." if once else f"No longer {head}: {number_}; {was_words(c)}.") + (
         f" {plural(numbers(more), 'more number')} like this." if more else "") + (
         f" The same goes for {plural(numbers(turned), 'number')} that had moved the other way ({by_runtime(data, turned)})." if turned else "")
@@ -750,7 +750,7 @@ def lost_line(data, missing):
 
 def _row_words(data, m):
     task = f" ({task_name(m['task'])})" if task_name(m["task"]) else ""
-    return f"{with_version(m)} with {(m['model'] + ' ' + m.get('label', '')).strip()} on the {device(data, m['device'])}, {processor_of(m)}{task}"
+    return f"{with_version(m)} with {(shown_model(m['model']) + ' ' + m.get('label', '')).strip()} on the {device(data, m['device'])}, {processor_of(m)}{task}"
 
 
 def failed_words(m):
