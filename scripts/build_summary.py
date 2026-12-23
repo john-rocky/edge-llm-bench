@@ -460,7 +460,8 @@ DEVICE_FIELDS = [
     "cpu_cap_start_drop_pct", "run_flags", "bench_pass", "prefill_tps_mean", "decode_tps_mean",
     "model_sha256", "model_disk_mb",
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
-    "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads", "source_record",
+    "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
+    "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "source_record",
 ]
 
 
@@ -693,6 +694,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     source, found = _source_and_campaign(f, raw_dirs)
     if campaign is None:
         campaign = found
+    gpu_counter = (((d.get("conditions") or {}).get("gpuMemory") or {}).get("counter")
+                   if m.get("memoryPeakGpuMB") is not None else None)
     if run_flags.PROMPT_CLOCK_EARLY in flags:
         # the fix of that clock left the stamp as it was, and a series is compared within one stamp only
         stamp = f"{stamp or ''}+{run_flags.PROMPT_CLOCK_EARLY}"
@@ -814,6 +817,11 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "beside_cores": beside_cores_of(d),
         # how the bench started the engine on a phone's cores (2026-12-23): an order there asks for the same (_phone_cpu_unlike)
         "cpu_mask": cpu_mask, "cpu_threads": cpu_threads,
+        # the GPU memory of an Android GPU launch (2026-12-23), appended last, behind the name of the counter it was read
+        # with: the counters do not include the same things
+        "gpu_mem_counter": gpu_counter,
+        "gpu_mem_peak_mb": m.get("memoryPeakGpuMB") if gpu_counter else None,
+        "gpu_mem_not_resident_mb": m.get("memoryGpuNotInResidentMB") if gpu_counter else None,
     }
 
 
@@ -1080,6 +1088,12 @@ def main(argv=None):
             "text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).\n\n"
             "`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,\n"
             "where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.\n\n"
+            "`gpu_mem_counter`, `gpu_mem_peak_mb`, `gpu_mem_not_resident_mb` (before `source_record`, 2026-12-23): the GPU\n"
+            "memory of the engine's process, Android GPU rows run with `BENCH_GPU_MEMORY=1` only. The first names the counter\n"
+            "(the record's `conditions.gpuMemory.counter`); a number is never shown or compared without it, because the counters\n"
+            "do not include the same things. `gpu_mem_peak_mb` = `memoryPeakGpuMB`, never added to `mem_resident_peak_mb`: a part\n"
+            "of it can be in both. `gpu_mem_not_resident_mb` = `memoryGpuNotInResidentMB`, the part that is not. All three are\n"
+            "empty where there is no number; the record says why. `methodology/android.md` \"GPU memory and VmRSS\".\n\n"
             f"{KNOWN_WRONG_HEAD}\n\n" + "".join(f"- {line}\n" for line in KNOWN_WRONG) + "\n"
             "`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy\n"
             "beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:\n"
