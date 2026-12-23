@@ -15,7 +15,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 ./bench compare Qwen/Qwen3-0.6B --set w4
 ```
 
-`setup` downloads the benchmark program and checks it. `--fetch` downloads 1.4 GB of model files to `~/.cache/huggingface`. The last line says how many minutes it can take, then measures and prints the report. Close heavy programs before you start it. All six lines together took `<measured>` minutes on a Mac Studio (M4 Max).
+`setup` downloads the benchmark program and checks it. `--fetch` downloads 1.4 GB of model files to `~/.cache/huggingface`. The last line says how many minutes it can take, then measures and prints the report. Close heavy programs before you start it.
 
 A line that cannot go on ends with one line that says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
@@ -42,7 +42,7 @@ You can read the records without any setup. To measure, set up the device once. 
 | Device | Setup | First time | Guide |
 |---|---|---|---|
 | Mac | `./bench setup mac` | under a minute | [docs/setup.md](docs/setup.md) |
-| Android phone on a USB cable | `./bench setup android` | `<measured>` | [docs/setup.md](docs/setup.md#android) |
+| Android phone on a USB cable | `./bench setup android` | – | [docs/setup.md](docs/setup.md#android) |
 | iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 | Linux x86-64, on its CPU | nothing: `./bench compare` downloads the engines | – | [docs/compare.md](docs/compare.md#on-linux-x86-64-cpu) |
 | Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
