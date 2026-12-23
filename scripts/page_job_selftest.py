@@ -153,9 +153,11 @@ sys.exit(pj.main(sys.argv[3:]))
 '''
 
 
-def clock(ahead):
-    """The module `time` for the job, `ahead` seconds later than this computer's clock."""
-    return SimpleNamespace(time=lambda: time.time() + ahead, gmtime=lambda: time.gmtime(time.time() + ahead),
+def clock(ahead, stands=None):
+    """The module `time` for the job, `ahead` seconds later than this computer's clock, or at the second `stands` all the time."""
+    def now():
+        return time.time() + ahead if stands is None else stands
+    return SimpleNamespace(time=now, gmtime=lambda: time.gmtime(now()),
                            strftime=time.strftime, monotonic=time.monotonic, sleep=time.sleep)
 
 
@@ -220,15 +222,25 @@ class World:
         """One start of the job -> (exit, output, the ssh calls)."""
         self.new_second()
         with patch.dict(os.environ, dict(self.env, **env)), contextlib.redirect_stdout(io.StringIO()) as out, \
-                patch.object(pj, "time", clock(self.ahead)):
+                patch.object(pj, "time", clock(self.ahead, self.stands)):
             rc = pj.main(["--checkout", self.bench, *args])
         self.last = int(self.now())
         return rc, out.getvalue(), self.calls()
 
-    ahead, last = 0, 0
+    ahead, last, stands = 0, 0, None
 
     def now(self):
-        return time.time() + self.ahead
+        return time.time() + self.ahead if self.stands is None else self.stands
+
+    @contextlib.contextmanager
+    def at_second(self, second):
+        """The clock of the runs in here stands at this second: what the job counts does not depend on how long this computer takes
+        for a run. After it the clock goes on from there."""
+        self.stands = second
+        try:
+            yield
+        finally:
+            self.stands, self.ahead = None, second - int(time.time())
 
     def new_second(self):
         """The ssh calls from here on, in a second of their own: a run is named by the second its build begins in, which on a slow
@@ -236,7 +248,9 @@ class World:
         Nobody waits for that second: the job's clock goes on to it."""
         write(os.path.join(self.env["FAKE_HOST"], "ssh.log"), "")
         last = int(self.now()) if self.last is None else self.last      # a job in a process of its own came before: it has ended by now
-        self.ahead += max(0, last + 1 - int(self.now()))
+        if self.stands is None:
+            self.ahead += max(0, last + 1 - int(self.now()))
+        assert int(self.now()) > last, "two runs in one second"
         self.last = None
 
     def spawn(self, at, **env):
@@ -512,24 +526,31 @@ def gap_cases(tmp):
     print("--- the gap between two builds: no day has more than 8")
     w = World(tmp, "gap")
     w.set_keys({k: v for k, v in w.keys.items() if k != "page_host_min_gap_minutes"})
-    first = w.sitting("g1")
-    ok(w.run()[0] == 0 and w.is_out(first), "the first build does not wait")
+    first, start = w.sitting("g1"), int(w.now())
+    with w.at_second(start):
+        ok(w.run()[0] == 0 and w.is_out(first), "the first build does not wait")
     w.sitting("g2")
-    lines = len(w.rows())
-    rc, out, calls = w.run()
-    ok(rc == 0 and not calls and re.search(r"asked for the next build in 1(70|71) min", out) and len(w.rows()) == lines, "without the key the next one waits until 170 minutes after the start there (the stub's is 7 s after ours), no ledger line")
-    both = w.sitting("g3")
-    w.later(169)
+    lines, said = len(w.rows()), {}
+    for s in (6, 7):
+        with w.at_second(start + s):
+            rc, out, calls = w.run()
+        said[s] = (rc, calls, re.findall(r"asked for the next build in (\d+) min", out))
+    ok(said == {6: (0, [], ["171"]), 7: (0, [], ["170"])} and len(w.rows()) == lines,
+       f"without the key the next one waits until 170 minutes after the start there (the stub's is 7 s after ours), no ledger line ({said})")
+    both, free = w.sitting("g3"), start + 7 + 170 * 60
     w.change_state(trouble={"why": "cannot fetch", "since": 1000})
-    ok(w.run()[2] == [] and w.state()["trouble"] is None, "169 minutes later: not yet, and nothing holds the page")
-    w.later(171)
-    rc, out, calls = w.run()
+    with w.at_second(free - 1):
+        calls = w.run()[2]
+    ok(calls == [] and w.state()["trouble"] is None, f"a second before that: not yet, and nothing holds the page ({calls})")
+    with w.at_second(free):
+        rc, out, calls = w.run()
     ok(rc == 0 and calls == ["send", "run", "fetch"] and w.is_out(both) and "2 bench commits since" in out, "then one build for both sittings")
     new = w.sitting("g4")
     ok(w.run()[2] == [] and w.run("--again")[0] == 0 and w.is_out(new), "--again does not wait")
     w.sitting("g5")
     w.later(171)
-    ok(w.run(FAKE_SSH="load 41.5")[2] == ["send", "run"] and w.run(FAKE_SSH="load 43.0")[2] == ["send", "run"], "a host that was not free is asked again at the next start")
+    calls = [w.run(FAKE_SSH=f"load {load}")[2] for load in (41.5, 43.0)]
+    ok(calls == [["send", "run"]] * 2, f"a host that was not free is asked again at the next start ({calls})")
     ok(w.run(FAKE_PAGE_FAIL="check_aa")[2] == ["send", "run", "fetch"], "then a build that fails")
     w.sitting("g6")
     ok(w.run(FAKE_PAGE_FAIL="check_aa")[2] == ["send", "run", "fetch"], "the first one after it does not wait; it fails too")
