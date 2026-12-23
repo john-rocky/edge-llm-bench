@@ -1828,8 +1828,10 @@ before this change.
   have run this week; the others follow after `first`. Without `set` all of them stay.
 - `instead_of` in an entry: the standing lists whose rows the entry has. They rest meanwhile, and so do the lists in `rests`,
   each with a word why. The ledger line of every sitting names them.
-- `env` in an entry: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs off, so that a list whose
-  engines take turns keeps the turns; its rows keep their scatter mark.
+- `env` in an entry, of the standing week too: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs
+  off. Every extra list with LiteRT-LM and llama.cpp in one task has it: a row that is run again after the last round has no
+  other engine beside it, and the pair is lost. Its rows keep their scatter mark. The halves of the weekly set keep the
+  re-runs.
 
 `check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
 

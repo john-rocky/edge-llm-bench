@@ -7448,6 +7448,41 @@ def protocol_rows(dj, cells, key):
             for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c)}
 
 
+def both_engines(cells, key):
+    """Whether a list has LiteRT-LM and llama.cpp for one task at one place of compute on the phone `key`."""
+    import run_campaign as rc
+    has = collections.defaultdict(set)
+    for c in rc.parse_cells(os.path.join(ROOT, cells))[1]:
+        if key not in rc.exclude_on(c):
+            has[c["opts"].get("backend", "cpu"), c["task"]].add(c["runtime"])
+    return any({"litert-lm", "llama.cpp"} <= engines for engines in has.values())
+
+
+def turns_case(tmp, dj):
+    """A row that is run again after the last round has no other engine beside it, so a list in which two engines are
+    compared runs no row again (env GATE_RETRY 0): on every phone, in the standing week and in a change of it. The halves of
+    the weekly set keep the re-runs: they are the page's weekly numbers, one engine compared with its own week before."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    off, wrong = collections.defaultdict(set), set()
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") != "android":
+            continue
+        halves = {h["cells"] for h in dev.get("split") or []}
+        for at in (datetime.datetime.min, datetime.datetime.max):
+            for tag, e in dj.tagged_lists(dj.schedule_at(schedule, at)["devices"][key]).items():
+                if e["cells"] in halves:
+                    continue
+                none = (e.get("env") or {}).get("GATE_RETRY") == "0"
+                if none:
+                    off[key].add(tag)
+                if none != both_engines(e["cells"], key):
+                    wrong.add(f"{key} {tag}")
+    ok(len(off) >= 3 and all(any(t.startswith("tracked") for t in tags) for tags in off.values()) and not wrong,
+       f"the lists with both engines, and no others, run no row again after the last round "
+       f"({'; '.join(f'{k}: {len(t)} lists' for k, t in off.items())}; wrong {sorted(wrong)})")
+
+
 def native_hours_case(tmp, dj):
     """expected_hours of each list of the 1,024 / 256 task against its rows' seconds from the records
     (scripts/testdata/native-row-seconds.json) with the runner's own rounds, order and rests. Nothing else notices a wrong
@@ -7522,6 +7557,7 @@ def native_nights(tmp, dj):
             w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
         change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
         ours, resting = {e["tag"] for e in change["first"] if isinstance(e, dict)}, dj.for_now_rests(change)
+        halves = {dj.run_tag(h["cells"], {}) for h in schedule["devices"][key]["split"]}
         for n in range(3):          # the evenings of 12-24, 12-25 and 12-26, and the nights after them
             before, evening = len(w.done), monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
             w.expected = []
@@ -7538,10 +7574,10 @@ def native_nights(tmp, dj):
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor
-           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == ours & set(ran)
+           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done: {want}, each list and row once, over by "
-           f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for these lists alone "
+           f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
            f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f})")
         # the change is over: the next evening and night are the standing week's
         first, w.envs, w.expected = len(w.done), {}, []
@@ -7549,9 +7585,8 @@ def native_nights(tmp, dj):
         w.a_night(monday + datetime.timedelta(days=7, hours=2))
         after = [w.tags[f] for f, _ in list(w.done.values())[first:]]
         ok(after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
-           and not ours & {t for ln in w.expected for t in ln} and not any("GATE_RETRY" in e for e in w.envs.values()),
-           f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone, with their "
-           f"block re-runs ({after})")
+           and not ours & {t for ln in w.expected for t in ln},
+           f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone ({after})")
 
 
 def schedule_hours_case(tmp, dj):
@@ -8427,7 +8462,7 @@ GROUPS = {
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
-               night_cases, for_now_cases, native_hours_case, native_nights),
+               night_cases, for_now_cases, native_hours_case, native_nights, turns_case),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),
