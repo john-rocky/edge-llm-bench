@@ -8528,6 +8528,19 @@ def iphone_missing_case(tmp, dj):
     ok(got == [rows[1]], f"an iPhone's row that did not start for a known reason is not due again, one that gave no number is ({got})")
 
 
+def iphone_length_cases(tmp, dj):
+    """The schedule's hours of each iPhone part against the sum of its rows' lengths: the start test of a part that has not
+    run yet reads them, and one planned too short is begun too late to end by release_by."""
+    print("--- the planned hours of the iPhone's parts")
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        parts = {p["tag"]: p for p in json.load(fh)["devices"]["iphone18pro"]["parts"]}
+    with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+        stages = json.load(fh)["lengths"]["iphone18pro"]["stages"]
+    rows = {t: stages[f"matrix|{p['cells']}"][0] / 3600 for t, p in parts.items()}
+    short = {t: (p["expected_hours"], round(rows[t], 2)) for t, p in parts.items() if p["expected_hours"] < rows[t] - 0.05}
+    ok(len(parts) >= 5 and not short, f"no part is planned shorter than its rows ({short or {t: round(h, 2) for t, h in rows.items()}})")
+
+
 def iphone_list_cases(tmp, dj):
     """Models that only models/extra-catalog.json names (§17): the app gets that list before their download in the evening and
     before the anchor phase in the morning; when it does not take it, the part waits and another one gets the morning."""
@@ -9907,7 +9920,7 @@ GROUPS = {
     "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
-               iphone_model_file_cases, iphone_list_cases),
+               iphone_model_file_cases, iphone_list_cases, iphone_length_cases),
 }
 
 if __name__ == "__main__":
