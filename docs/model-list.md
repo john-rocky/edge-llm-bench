@@ -262,7 +262,8 @@ takes the record in and writes every list; it refuses a record whose content is 
 between runs. Each run, every
 published `.litertlm` file of litert-community and mlboydaisuke is either left out by a rule read anew (last committed
 before 2026-12-01, a base in `intake_skip`, a base checkpoint, a retired model, a card that is not a text model's) or
-belongs to the base its card names. The models are those a person added plus those bases; each is read from the Hub
+belongs to the base its card names. The models are those a person added plus those bases. A model of the list stays while
+a card names it, also a card that is not a text model's; such a card alone brings no new model in. Each is read from the Hub
 again, and a repo whose card names another base is not taken by name. A run ends with exit code 0 only when every
 published file that is not left out is in the list by name or content or cannot be read for a lasting reason, every
 model a person added was reached by its own reading, no listed LiteRT-LM file was replaced on the Hub during the run,

@@ -315,11 +315,13 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
 # readings, answer records); it keeps nothing of its own between runs. Each run: every published .litertlm of the two
 # accounts is either left out by a rule read now (last committed before LIST_BEGAN, a skipped or base-checkpoint base, a
 # retired model, a card that is not a text model's) or belongs to the base its card names; the models are those added
-# by hand plus those bases; every one is read from the Hub; the run succeeds when every published file that is not left
-# out is in the list by name or content or is unreadable for a lasting reason, and the list passes its checks.
+# by hand plus those bases, and a listed model stays while a card names it, whatever its kind; every one is read from
+# the Hub; the run succeeds when every published file that is not left out is in the list by name or content or is
+# unreadable for a lasting reason, and the list passes its checks.
 TRANSIENT = ("HTTPError", "Connection", "URLError", "TimeoutError", "RemoteDisconnected")
 
 
+NOT_TEXT = "not a text model's card"
 LIST_BEGAN = "2026-12-01"  # a file last committed before this day was published before the list began: left out
 dated: dict[str, str] = {}  # {ref: the day of its last commit}, filled by published()
 
@@ -368,7 +370,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         """Why a repo's files are left out now, or None."""
         base = base_of[repo]
         if repo not in text:
-            return "not a text model's card"
+            return NOT_TEXT
         if base.lower() in {b.lower() for b in retired} or any(model_files.own_name("litert-lm", repo, b) for b in retired):
             return "a retired model"
         if base and (skip.get(base.lower()) or BASE_NAME.search(base)):
@@ -377,7 +379,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     left = {r for r in hub if (dated.get(r) and dated[r] < LIST_BEGAN) or rule(repo_of(r))}  # bring no model in
     # files no model may take: those of a retired model, a skipped base or a base checkpoint (an old file, or one on a
     # card that is not a text model's, still belongs to the model it is a conversion of)
-    refused = {r for r in hub if rule(repo_of(r)) not in (None, "not a text model's card")}
+    refused = {r for r in hub if rule(repo_of(r)) not in (None, NOT_TEXT)}
     by_hand = [x for x in d["models"] if set(x.get("why", [])) - {"pipeline"} and not x.get("retired")]
     bases = {x["base"].lower(): x["base"] for x in by_hand}
     for r in sorted(set(hub) - left):
@@ -385,6 +387,12 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         if b:
             bases.setdefault(b.lower(), b)
     loose = sorted(r for r in set(hub) - left if not base_of[repo_of(r)])
+    kept: dict[str, list[str]] = {}  # a listed model stays while a card names it, also one that brings no model in
+    for x in d["models"]:
+        key = x["base"].lower()
+        if not (key in bases or x.get("retired") or skip.get(key) or BASE_NAME.search(x["base"])):
+            if repos := sorted(r for r, b in base_of.items() if b.lower() == key and rule(r) == NOT_TEXT):
+                kept[key], bases[key] = repos, x["base"]
     gone = [x for x in d["models"] if x["base"].lower() not in bases and not x.get("retired")]
     if dry_run:
         for x in gone:
@@ -402,7 +410,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     for key, base in sorted(bases.items()):
         mine = next((x for x in d["models"] if x["base"].lower() == key), None)
         was = json.dumps(mine, sort_keys=True)
-        repos = sorted(r for r, b in base_of.items() if b and b.lower() == key and not rule(r))
+        repos = kept.get(key) or sorted(r for r, b in base_of.items() if b and b.lower() == key and not rule(r))
         theirs = {r for r in hub if base_of[repo_of(r)] and base_of[repo_of(r)].lower() != key}  # another base's card
         try:
             hand = mine is not None and set(mine.get("why", [])) - {"pipeline"}

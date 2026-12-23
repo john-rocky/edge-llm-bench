@@ -223,6 +223,15 @@ def intake_cases() -> None:
             a = next(x for x in d["models"] if x["base"] == "x/A")
             eq(("litert-community/A2" in a["litert_repos"], "11" in {f["sha256"] for f in a["files"]}, [x["base"] for x in d["models"] if "2bit" in x["base"]]),
                (True, True, []), "... and stay with it at the next intake, and no second model comes in")
+            hub["litert-community/G"], tags["litert-community/G"] = {"g.litertlm": "12"}, "x/G"
+            eq((run(), run()), ((1, True, []), (0, True, [])), "one more model comes in")
+            kinds["litert-community/G"] = "image-text-to-text"
+            eq((run(), run()), ((0, True, []), (0, True, [])), "a listed model stays when its card is no text model's")
+            hub["litert-community/G"] = {"g.litertlm": "13"}
+            eq((run(), run()), ((1, True, []), (0, True, [])), "... and its file is read again when it is replaced")
+            d["intake_skip"]["x/G"] = "not wanted"
+            run()
+            eq("x/G" in {x["base"] for x in d["models"]}, False, "... but not when a person skips it")
         finally:
             mb.hub_pages, ml.add, ml.save, ml.validate = real
             mf.sets_of = sets_of
