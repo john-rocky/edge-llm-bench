@@ -1883,8 +1883,8 @@ a person. A sitting measured with `--no-post` gets no note.
 
 **A part is posted for itself.** The week counts a part as soon as it has its
 `SESSION.json`, so its post is owed from then on. When every part of a sitting came
-home whole, one post takes them all. When one did not (rows without a number, an
-error, a phone that went away, the time limit), the anchor phase and the whole parts
+home whole, one post takes them all. When one did not (rows without a number, a
+launch that failed, an error, a phone that went away, the time limit), the anchor phase and the whole parts
 go out together (`--allow-subset` names the part left out), and the other part gets a
 post of its own, so what the check finds in it holds no other part. After a sitting
 that did not exit 0 the parts that are not whole are not posted: a person looks at

@@ -9760,7 +9760,7 @@ def owed_cases(tmp, dj):
 
     # --- a part that came home whole is posted, whatever became of the part after it
     faults = {"killed": None, "gone": {"not_run": [dj.not_run.entry("r", "r", "no-number", "")], "runner_exit": 1}, "limit": {"verdict": "TIMEOUT", "runner_exit": 124},
-              "refused": {"admitted": False}}
+              "refused": {"admitted": False}, "launch": {"lost": "llama.cpp m/b1 short-chat rc=1"}}
     seen = {}
     for name, fault in faults.items():
         nb = bench("part-" + name)
@@ -9768,6 +9768,11 @@ def owed_cases(tmp, dj):
         def second():
             if fault is None:
                 raise KeyboardInterrupt     # the process ends in the second part
+            if "lost" in fault:             # one launch of it failed, and the runner went on to its end
+                told = glob.glob(os.path.join(nb.base, "results", "raw", "*-b-android"))[0]
+                os.makedirs(os.path.join(told, "app-path-android"))
+                with open(os.path.join(told, "app-path-android", "FAILURES.txt"), "w") as fh:
+                    fh.write(fault["lost"] + "\n")
             return fault.get("runner_exit", 0)
         nb.runs, nb.missing = {"b": second}, {nb.b: ["r"]} if name == "gone" else {}
         patches = {"admit": lambda schedule, dev, rel, platform, sitting=(): (
@@ -9782,6 +9787,8 @@ def owed_cases(tmp, dj):
        f"owed post: a sitting killed in its second part: the next firing posts the first one, once ({seen['killed'][:3]})")
     ok(seen["gone"] == ([["anchor", "a", "x"], ["b"]], [], [], [(3, ["--allow-subset"]), (1, [])]),
        f"owed post: a part that came home short is posted by itself, behind the whole ones ({seen['gone']})")
+    ok(seen["launch"] == seen["gone"],
+       f"owed post: so is a part that lost a launch, though its runner came to its end ({seen['launch']})")
     ok(all(seen[n][0] and seen[n][0][0][:2] == ["anchor", "a"] and not any("b" in names for posts in seen[n][:3] for names in posts)
            for n in ("limit", "refused")),
        f"owed post: beside a part that ran into its limit or was refused, the whole one is posted and that one is not "
