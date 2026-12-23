@@ -25,3 +25,5 @@ P4 is not a cached process in effect: its log shows a weight-cache *build* ("XNN
 "written to" lines) instead of the "weight cache loaded from" line that C2 and C4 show, and its init (3,290 ms) equals
 the cold processes' — the cache-file name it computed differs from the one P3 wrote (see `P3.stdout.txt` /
 `P4.stdout.txt`); the cached CPU numbers of this sitting are C2 and C4.
+
+`<tag>.logcat.txt` is the phone's log during each process; each log keeps the lines of the measured program.

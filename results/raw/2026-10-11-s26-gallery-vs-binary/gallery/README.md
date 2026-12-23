@@ -25,7 +25,8 @@ runs the three values are {min, median, max}; which run has which comes from the
 height (`gallery_bench.py graph_point_order`, read from the sheet's screenshot `ui-series-<tag>-<metric>.png`; the
 graph's tap read-out reports the y-axis value at the tap, not a point). Two near-equal values (e.g. 49.26 / 49.25) rely
 on a 1-pixel difference, so treat them as equal. `<tag>.results-ui.json` holds everything the viewer showed; the app's
-engine lines (tags litert / native / tflite) are in `<tag>.logcat.txt` and `<tag>.logcat-benchmark-lines.txt`.
+engine lines (tags litert / native / tflite) are in `<tag>.logcat.txt` and `<tag>.logcat-benchmark-lines.txt`. Each
+`<tag>.logcat.txt` keeps the lines of the app's process.
 
 Not measurements: `*.attempt*` (driver attempts that did not reach a run: the Japanese UI, the menu without a Benchmark
 item, the keyboard hiding the third field, an item under the navigation bar); `debug-*.png`; the help sheet "How to

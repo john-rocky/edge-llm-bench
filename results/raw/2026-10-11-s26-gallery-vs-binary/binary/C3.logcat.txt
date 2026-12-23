@@ -1,19 +1,4 @@
 --------- beginning of main
-10-11 12:07:58.091  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:test -f /data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm && echo y'
-10-11 12:07:58.138  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:rm -f /data/local/tmp/s26-gallery-vs-binary/*cache* /data/local/tmp/s26-gallery-vs-binary/*mldrift* /data/local/tmp/s26-gallery-vs-binary/*.bin'
-10-11 12:07:58.275  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:ls /data/local/tmp/s26-gallery-vs-binary 2>/dev/null | grep -c -E 'cache|mldrift''
-10-11 12:07:58.331  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:date '+%m-%d %H:%M:%S.000''
-10-11 12:07:58.386  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /proc/uptime'
-10-11 12:07:58.437  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage; for z in 36 5 24 63 55; do cat /sys/class/thermal/thermal_zone$z/temp; done'
-10-11 12:07:58.514  2077  2993 I thermal_core: pivot(AP) : 360, skin : 351
-10-11 12:07:58.514  2077  2993 I vendor.samsung.hardware.thermal-service: index = 11.000000
-10-11 12:07:58.514  2077  2993 I vendor.samsung.hardware.thermal-service: 8 / 10
-10-11 12:07:58.528  2113  2179 D HeatmapThread: ECT: FG batch read OK, samples=10
-10-11 12:07:58.528  2113  2179 D HeatmapThread: ECT: running ectMain for 10 samples
-10-11 12:07:58.534  2113  2179 D HeatmapThread: Heatmap currtime: 29861467 , prevtime: 29861440 , plugstarttime: 29859848 , prevv_dsoh_update_time: 29861440
-10-11 12:07:58.534  2113  2179 D HeatmapThread: cam(heatmap) updating
-10-11 12:07:58.534  2113  2179 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
-10-11 12:07:58.566  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cd /data/local/tmp/s26-gallery-vs-binary && rm -f sample-C3.csv;  ( while :; do echo "$(date +%s) $(cut -d' ' -f1 /proc/uptime) $(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null | tr '\n' ' ') $(for z in 36 5 24 63 55; do cat /sys/class/thermal/thermal_zone$z/temp; done | tr '\n' ' ')" >> /data/local/tmp/s26-gallery-vs-binary/sample-C3.csv; sleep 1; done ) >/dev/null 2>&1 </dev/null & SP=$!; timeout 900 env LD_LIBRARY_PATH=/data/local/tmp/s26-gallery-vs-binary ./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm --benchmark=true --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --max_num_tokens=4096 --num_iterations=1 --report_peak_memory_footprint=true --metric_proto_file_path=/data/local/tmp/s26-gallery-vs-binary/metrics-C3.pb; echo rc=$?; kill $SP 2>/dev/null;  echo remote_done'
 10-11 12:07:58.715 27653 27653 I native  : I0000 00:00:1791688078.715904   27653 litert_lm_lib.cc:505] Choose backend: cpu
 10-11 12:07:58.716 27653 27653 I native  : I0000 00:00:1791688078.716052   27653 litert_lm_lib.cc:661] executor_settings: backend: CPU
 10-11 12:07:58.716 27653 27653 I native  : backend_config:
@@ -112,26 +97,12 @@
 10-11 12:07:59.038 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.042 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 --------- beginning of system
-10-11 12:07:59.073  1249  1252 D io_stats: !@ cpu-boost: status(ON), traffic_level(1), io_cpus(0xfb), boosted_cpus(0xfb), set_freq(2000000)
 10-11 12:07:59.099 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.102 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.104 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.155 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.158 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.160 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.166  2113  2180 D HeatmapThread: Updated plugType via uevent: 2
-10-11 12:07:59.167  2075  2155 E BatteryDump: !@new_battery_dump : 4232,-589,1500,1500,79,335,300,361,335,0,354,361,0,Charging,NO_CHARGING,Normal,Good,USB_CDP,2,Normal,0,0,0,9300,0x0,0x10000,0x0,0,0,170,v0005,0,0/0-0-0-0,0,0,0,0,0x0000,0x0000,0x00000000,0,0,0,0,0,0,12,4234,7853,990,0,
-10-11 12:07:59.168  2886  3589 D [SS]BattFunctions: [sendRemainingChargingTimeChangedIntent]remainingChargingTime:139 ,mLastRemainingChargingTime:150
-10-11 12:07:59.168  2077  2077 I seh_thermal_service: getTemperaturesWithType SehTemperatureType: 3
-10-11 12:07:59.169  2075  2075 I sehhealth-service: updateLrpSysfs: write: 351
-10-11 12:07:59.169  4165  4165 I AODBatteryManager: updateBatteryData: ACTION_BATTERY_CHANGED: false, isSleepModeChanged:false ,isRemainingTimeChanged: true, isUSBRestriction: false
-10-11 12:07:59.169  4165  4165 I ChargingInfoManager: updateChargingInfo: newState = AOD ChargingInfo [mState=BATTERY_AND_REMAIN_TIME, mIsCharging=true, mIsPlugged=true, mIsFullyCharged=false, mIsBatteryProtectMode=false, mBetteryLevel=79, mBetteryProtectModeType1, mIsSlowChargingfalse], oldState = AOD ChargingInfo [mState=BATTERY_AND_REMAIN_TIME, mIsCharging=true, mIsPlugged=true, mIsFullyCharged=false, mIsBatteryProtectMode=false, mBetteryLevel=79, mBetteryProtectModeType1, mIsSlowChargingfalse]
-10-11 12:07:59.169  4165  4165 D PowerUI : Remaining charging time : 139
-10-11 12:07:59.169  4165  4165 D PowerUI : Charging time is changed, check charging notification
-10-11 12:07:59.171  4165  4165 D PowerUI.Notification: showChargingNotice - Battery Level : 79 -> 79, Charging Type : 11 -> 11, Charging Time : 150 -> 139, Maximum protection : true -> true, Maximum threshold : 80 -> 80
-10-11 12:07:59.172  4165  4165 I NotificationManager: com.android.systemui: notify(2114586810, charging_state, Notification(channel=CHR shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE color=0x00000000 category=sys groupKey=CHARGING vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)) as user
-10-11 12:07:59.172  2886  4011 W PermissionService: getPermissionFlags: Unknown user -1
-10-11 12:07:59.172  2886  4011 W PermissionService: getPermissionFlags: Unknown user -1
 10-11 12:07:59.193 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.199 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.207 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
@@ -141,41 +112,9 @@
 10-11 12:07:59.320 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.323 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.325 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.364  1249  1252 D io_stats: !@ ufs-boost: status(ON)
-10-11 12:07:59.374  2886  2886 I Telecom : SamsungTelecomServiceImpl : isInManagedCall - callingPackage : android / callingUser : UserHandle{0} / hasCrossUserAccess : true
-10-11 12:07:59.376  4914  5249 I HoneySpace.NotificationListener: onNotificationPosted com.android.systemui: -1|com.android.systemui|2114586810|charging_state|10048: 0
-10-11 12:07:59.376  4914  5249 I HoneySpace.NotificationListener: invalid notification: com.android.systemui UserHandle{-1}: canShowBadge is false
-10-11 12:07:59.377  4914 17567 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.google.android.apps.photos', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 4, badge provider: 0
-10-11 12:07:59.377  4914 19787 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.sec.android.app.myfiles', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
-10-11 12:07:59.377  4914 19787 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.google.android.apps.photos', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 4, badge provider: 0
 10-11 12:07:59.380 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.383 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.385 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.393  4165  4165 I DateTimeView: getTimeFormat
-10-11 12:07:59.394  4165  4165 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 8
-10-11 12:07:59.394  4165  4165 I AODNotificationManager: updateNotification() 
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 8
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() -1|android|34|NetworkPolicy:-392821190:34|1000
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.sec.spp.push|9000006|null|10119
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.samsung.android.calendar|1|1373|10338
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.samsung.android.forest|104|null|1000
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.sec.android.app.myfiles|102|My Files|10137
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.google.android.apps.photos|0|1521432767::SUMMARY::5d0e55489e677506e5c03fb27d72bbf2|10283
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.google.android.apps.photos|0|1521432767::a:LOCAL_BACKUP_NOTIFICATION_NEW_DEVICE_FOLDERS_DETECTED:com.google.android.apps.photos.backup.notifications:notifications:backup_multiple_new_folder|10283
-10-11 12:07:59.395  4165  4165 D PluginAODManager: onNotificationInfoUpdated() -1|android|32|null|1000
-10-11 12:07:59.395  4165  4165 I AODNotificationManager: updateVisibleNotifications: 8
-10-11 12:07:59.409  4165  4165 D SecKeyguardClockRepositoryImpl: setClockSize SMALL
-10-11 12:07:59.410  4165  4165 I SecKeyguardClockPositionAlgorithm: prepareClockContainerHeightChanging:
-10-11 12:07:59.410  4165  4165 I FaceWidget_updatePosition: updatePosition: faceWidgetPosition = Point(0, 247)
-10-11 12:07:59.410  4165  4165 D FaceWidgetPagesController: refreshViews() pending reason = CLOCK_POSITION_CHANGED
-10-11 12:07:59.410  4165  4165 I PluginFaceWidgetManager: isEditMode = false
-10-11 12:07:59.410  4165  4165 I NowBarItemManager: getVisibleList isScreenTurnedOn = false / aodShowState false shouldControlScreenOff false isLockTypeNone false visibleList size = 0 / expandedItem null
-10-11 12:07:59.410  4165  4165 D SecKeyguardClockRepositoryImpl: setClockSize SMALL
-10-11 12:07:59.410  4165  4165 I SecKeyguardClockPositionAlgorithm: prepareClockContainerHeightChanging:
-10-11 12:07:59.410  4165  4165 I FaceWidget_updatePosition: updatePosition: faceWidgetPosition = Point(0, 247)
-10-11 12:07:59.410  4165  4165 D FaceWidgetPagesController: refreshViews() pending reason = CLOCK_POSITION_CHANGED
-10-11 12:07:59.410  4165  4165 I PluginFaceWidgetManager: isEditMode = false
-10-11 12:07:59.410  4165  4165 I NowBarItemManager: getVisibleList isScreenTurnedOn = false / aodShowState false shouldControlScreenOff false isLockTypeNone false visibleList size = 0 / expandedItem null
 10-11 12:07:59.420 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.423 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.425 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
@@ -185,87 +124,16 @@
 10-11 12:07:59.493 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.496 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.498 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.500  1249  1249 D io_stats: !@   8,0 r 5040245 397393036 w 814149 60005768 d 183493 68971276 f 24128 84079 iot 466792 0 th 0 0 0 pt 0 inp 0 0 97160.346
-10-11 12:07:59.515  2077  2993 I thermal_core: pivot(AP) : 367, skin : 351
-10-11 12:07:59.515  2077  2993 I vendor.samsung.hardware.thermal-service: index = 11.600000
-10-11 12:07:59.515  2077  2993 I vendor.samsung.hardware.thermal-service: 9 / 10
 10-11 12:07:59.529 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.532 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.533 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.566 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.569 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.571 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.576  4165  4165 D Bubbles : onEntryUpdated : shouldBubbleUp=false ,key=-1|com.android.systemui|2114586810|charging_state|10048
-10-11 12:07:59.577  2886  3795 W DeviceStorageMonitorService: updateBroadcasts(/data) oldLevel:0, newLevel:0, seq:1
-10-11 12:07:59.577  4165  4165 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. -1|com.android.systemui|2114586810|charging_state|10048
-10-11 12:07:59.577  4165  4165 I {OngoingActivityController}: onEntryUpdated and OA data is empty. So update latest task info
-10-11 12:07:59.577  2886  3795 D DeviceStorageMonitorService: Available File Node Number is [12697734]
-10-11 12:07:59.577  2886  3795 W DeviceStorageMonitorService: updateBroadcasts_filenode(/data) fn_oldLevel:0, fn_newLevel:0, seq:1
-10-11 12:07:59.577  2886  3589 W PackageConfigPersister: App-specific configuration not found for packageName: com.samsung.android.calendar and userId: 0
-10-11 12:07:59.577  4165  4165 D PluginAODManager: onEntryUpdated: 
-10-11 12:07:59.594  4165  4165 I DateTimeView: getTimeFormat
-10-11 12:07:59.594  4165  4165 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 8
-10-11 12:07:59.595  4165  4165 I AODNotificationManager: updateNotification() 
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 8
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() -1|android|34|NetworkPolicy:-392821190:34|1000
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.sec.spp.push|9000006|null|10119
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.samsung.android.calendar|1|1373|10338
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.samsung.android.forest|104|null|1000
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.sec.android.app.myfiles|102|My Files|10137
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.google.android.apps.photos|0|1521432767::SUMMARY::5d0e55489e677506e5c03fb27d72bbf2|10283
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.google.android.apps.photos|0|1521432767::a:LOCAL_BACKUP_NOTIFICATION_NEW_DEVICE_FOLDERS_DETECTED:com.google.android.apps.photos.backup.notifications:notifications:backup_multiple_new_folder|10283
-10-11 12:07:59.595  4165  4165 D PluginAODManager: onNotificationInfoUpdated() -1|android|32|null|1000
-10-11 12:07:59.595  4165  4165 I AODNotificationManager: updateVisibleNotifications: 8
 10-11 12:07:59.604 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.607 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.609 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.610  4165  4165 D SecKeyguardClockRepositoryImpl: setClockSize SMALL
-10-11 12:07:59.610  4165  4165 I SecKeyguardClockPositionAlgorithm: prepareClockContainerHeightChanging:
-10-11 12:07:59.610  4165  4957 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
-10-11 12:07:59.610  4165  4165 I FaceWidget_updatePosition: updatePosition: faceWidgetPosition = Point(0, 247)
-10-11 12:07:59.610  4165  4165 D FaceWidgetPagesController: refreshViews() pending reason = CLOCK_POSITION_CHANGED
-10-11 12:07:59.610  4165  4165 I PluginFaceWidgetManager: isEditMode = false
-10-11 12:07:59.610  4165  4165 I NowBarItemManager: getVisibleList isScreenTurnedOn = false / aodShowState false shouldControlScreenOff false isLockTypeNone false visibleList size = 0 / expandedItem null
-10-11 12:07:59.610  4165  4165 D SecKeyguardClockRepositoryImpl: setClockSize SMALL
-10-11 12:07:59.610  4165  4957 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
-10-11 12:07:59.611  4165  4165 I SecKeyguardClockPositionAlgorithm: prepareClockContainerHeightChanging:
-10-11 12:07:59.611  4165  4165 I FaceWidget_updatePosition: updatePosition: faceWidgetPosition = Point(0, 247)
-10-11 12:07:59.611  4165  4165 D FaceWidgetPagesController: refreshViews() pending reason = CLOCK_POSITION_CHANGED
-10-11 12:07:59.611  4165  4165 I PluginFaceWidgetManager: isEditMode = false
-10-11 12:07:59.611  4165  4165 I NowBarItemManager: getVisibleList isScreenTurnedOn = false / aodShowState false shouldControlScreenOff false isLockTypeNone false visibleList size = 0 / expandedItem null
-10-11 12:07:59.611  4165  4165 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
-10-11 12:07:59.612  4165  4165 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 -1|com.android.systemui|2114586810|charging_state|10048
-10-11 12:07:59.612  4165  4165 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 -1|com.android.systemui|2114586810|charging_state|10048
-10-11 12:07:59.612  4165  4165 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 -1|com.android.systemui|2114586810|charging_state|10048
-10-11 12:07:59.612  4165  4165 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 -1|com.android.systemui|2114586810|charging_state|10048
-10-11 12:07:59.613  4165  4165 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@914ce6d {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@a0f4aa2 {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{ef916bd V.ED..... ......I. 0,0-0,0 #7e0a0165 com.android.systemui:id/backgroundNormal}
-10-11 12:07:59.613  4165  4165 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
-10-11 12:07:59.626  4165  4165 I DateTimeView: getTimeFormat
-10-11 12:07:59.626  4165  4165 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 8
-10-11 12:07:59.627  4165  4165 I AODNotificationManager: updateNotification() 
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 8
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() -1|android|34|NetworkPolicy:-392821190:34|1000
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.sec.spp.push|9000006|null|10119
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.samsung.android.calendar|1|1373|10338
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.samsung.android.forest|104|null|1000
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.sec.android.app.myfiles|102|My Files|10137
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.google.android.apps.photos|0|1521432767::SUMMARY::5d0e55489e677506e5c03fb27d72bbf2|10283
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() 0|com.google.android.apps.photos|0|1521432767::a:LOCAL_BACKUP_NOTIFICATION_NEW_DEVICE_FOLDERS_DETECTED:com.google.android.apps.photos.backup.notifications:notifications:backup_multiple_new_folder|10283
-10-11 12:07:59.627  4165  4165 D PluginAODManager: onNotificationInfoUpdated() -1|android|32|null|1000
-10-11 12:07:59.627  4165  4165 I AODNotificationManager: updateVisibleNotifications: 8
-10-11 12:07:59.642  4165  4165 D SecKeyguardClockRepositoryImpl: setClockSize SMALL
-10-11 12:07:59.642  4165  4165 I SecKeyguardClockPositionAlgorithm: prepareClockContainerHeightChanging:
 10-11 12:07:59.642 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:07:59.642  4165  4165 I FaceWidget_updatePosition: updatePosition: faceWidgetPosition = Point(0, 247)
-10-11 12:07:59.642  4165  4165 D FaceWidgetPagesController: refreshViews() pending reason = CLOCK_POSITION_CHANGED
-10-11 12:07:59.642  4165  4165 I PluginFaceWidgetManager: isEditMode = false
-10-11 12:07:59.642  4165  4165 I NowBarItemManager: getVisibleList isScreenTurnedOn = false / aodShowState false shouldControlScreenOff false isLockTypeNone false visibleList size = 0 / expandedItem null
-10-11 12:07:59.642  4165  4165 D SecKeyguardClockRepositoryImpl: setClockSize SMALL
-10-11 12:07:59.643  4165  4165 I SecKeyguardClockPositionAlgorithm: prepareClockContainerHeightChanging:
-10-11 12:07:59.643  4165  4165 I FaceWidget_updatePosition: updatePosition: faceWidgetPosition = Point(0, 247)
-10-11 12:07:59.643  4165  4165 D FaceWidgetPagesController: refreshViews() pending reason = CLOCK_POSITION_CHANGED
-10-11 12:07:59.643  4165  4165 I PluginFaceWidgetManager: isEditMode = false
-10-11 12:07:59.643  4165  4165 I NowBarItemManager: getVisibleList isScreenTurnedOn = false / aodShowState false shouldControlScreenOff false isLockTypeNone false visibleList size = 0 / expandedItem null
 10-11 12:07:59.645 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.647 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.678 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
@@ -293,9 +161,6 @@
 10-11 12:07:59.936 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.938 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:59.969 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
-10-11 12:08:00.285  2886  3084 D MARsPolicyManager: triggerAction called!
-10-11 12:08:00.285  2886  3084 I NSLocationMonitor: getGPSUsingApps() called
-10-11 12:08:00.285  5549  5595 I NSLocationManager_FLP: getGPSUsingApps, No change
 10-11 12:08:00.410 27653 27653 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:08:00.412 27653 27653 I tflite  : Replacing 1153 out of 1373 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 307 partitions for subgraph 1 (prefill_1024).
 10-11 12:08:00.419 27653 27653 I tflite  : Replacing 1153 out of 1373 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 307 partitions for subgraph 2 (prefill_128).
@@ -1534,326 +1399,18 @@
 10-11 12:08:00.502 27653 27653 I litert  : [gpu_registry.cc:135] Dynamically loaded GPU accelerator(libLiteRtOpenClAccelerator.so) registered.
 10-11 12:08:00.502 27653 27653 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007cbb9cfb70, name=CpuAccelerator
 10-11 12:08:00.502 27653 27653 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
-10-11 12:08:00.516  2077  2993 I thermal_core: pivot(AP) : 381, skin : 351
-10-11 12:08:00.516  2077  2993 I vendor.samsung.hardware.thermal-service: index = 15.200000
-10-11 12:08:00.516  2077  2993 I vendor.samsung.hardware.thermal-service: 10 / 10
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533350   27653 litert_lm_loader.cc:311] Section not found: TFLiteModel
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533418   27653 litert_lm_loader.h:159] TFLite model for type: TF_LITE_END_OF_AUDIO not found. Skipping.
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533444   27653 litert_lm_loader.cc:311] Section not found: TFLiteModel
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533456   27653 litert_lm_loader.h:159] TFLite model for type: TF_LITE_END_OF_VISION not found. Skipping.
-10-11 12:08:00.533 13080 14343 I SDHMS:x : SIOP:: AP:381 BAT:335 USB:300 CHG:361 PA:377 WIFI:362 CF:355 BLK:0 SUBBAT:0 LRPTHM:357 SKIN:349 SKINF:349 SKINB:346 LRP:349 LRF:349 LRB:346 APT:349 APR:345 RCV:341 SPK:316 CHGF:347 CHGR:334 MEMF:349 MEMR:346 WIFIF:344 WIFIR:343 VAP:374 VWIFI:357 AMB2:254 NNP:339 OOD:30 AVGCUR:1245 AVGSYS:148 POWER:5323
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533470   27653 litert_lm_loader.cc:311] Section not found: TFLiteModel
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533479   27653 litert_lm_loader.h:159] TFLite model for type: TF_LITE_EMBEDDER not found. Skipping.
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533493   27653 litert_lm_loader.cc:311] Section not found: TFLiteModel
 10-11 12:08:00.533 27653 27653 W native  : W0000 00:00:1791688080.533506   27653 litert_lm_loader.h:159] TFLite model for type: TF_LITE_PER_LAYER_EMBEDDER not found. Skipping.
-10-11 12:08:00.533 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=32
 10-11 12:08:00.533 27653 27653 I native  : I0000 00:00:1791688080.533582   27653 litert_lm_lib.cc:865] Creating conversation
-10-11 12:08:00.533  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=32
 10-11 12:08:00.533 27653 27653 I native  : I0000 00:00:1791688080.533906   27653 litert_lm_lib.cc:877] Running single-turn conversation
-10-11 12:08:00.533  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:08:00.533  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:00.534  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 32
-10-11 12:08:00.534  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:08:00.534  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:00.534  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:00.534  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:00.534 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:08:00.534  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:08:00.534  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:08:00.534  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:00.534  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:08:00.534  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:08:00.534  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:00.534  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:00.534  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
 10-11 12:08:00.546 27653 27653 I tflite  : Replacing 2369 out of 2437 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 53 partitions for subgraph 1 (prefill_1024).
-10-11 12:08:01.072  2886  3035 E Watchdog: !@Sync: 3237 heap(MB): 143 / 145 FD: 1235 Threads: 513 [2026-10-11 12:08:01.071]
-10-11 12:08:01.072  2886  3035 I engmode_java_manager: em library is enabled, will use library
-10-11 12:08:01.072  2886  3035 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
-10-11 12:08:01.072  2886  3035 I engmode_java_manager: getStatus() is called.
-10-11 12:08:01.072  2886  3035 I engmode_java_manager: android(1000, 0) call em(65)
-10-11 12:08:01.072  2886  3035 I engmode_jni: EM version = 30.2.06
-10-11 12:08:01.072  2886  3035 D engmode_client_aidl: engmodeManager_hal_getStatus
-10-11 12:08:01.072  2886  3035 I engmode_client_list: EM_version = 40
-10-11 12:08:01.072  2886  3035 I engmode_client_aidl: system_server. android. 1000. 0
-10-11 12:08:01.072  2886  3035 I engmode_client_aidl: process is system_server
-10-11 12:08:01.072  2886  3035 I engmode_client_aidl: system_server called getstatus (0x41)
-10-11 12:08:01.072  2886  3035 I engmode_client_list: checkClient: [ProcessName = system_server]
-10-11 12:08:01.072  2886  3035 I engmode_client_list: Signature check completed
-10-11 12:08:01.072  2886  3035 I engmode_client_aidl: Caller check succes
-10-11 12:08:01.073  1284  1284 I engmode_aidl_service: Connect to service
-10-11 12:08:01.073  1284  1284 I engmode_binder_client: engmode client create
-10-11 12:08:01.073  1284  1284 I engmode_binder_client: EM version = 30.6.26
-10-11 12:08:01.073  1284  1284 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
-10-11 12:08:01.073  1284  1284 I engmode_binder_client: engmodeclient.get_server 0xb400007ab0406550
-10-11 12:08:01.073  1284  1284 I engmode_binder_client: get service done
-10-11 12:08:01.073  1819  1819 I engmode_binder_server: EngineeringMode version = 30.6.26,(1284/1000)
-10-11 12:08:01.073  1819  1819 I engmode_binder_server: (1284/1000) got mutex
-10-11 12:08:01.073  1819  1819 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
-10-11 12:08:01.073  1819  1819 I engmode_binder_server: onTransact called with 0x00000001
-10-11 12:08:01.075  1819  1819 I engmode_steady: read from steady(11264)
-10-11 12:08:01.075  1819  1819 I engmode_world: Read esi
-10-11 12:08:01.076  1819  1819 I engmode_steady: read from steady(69632)
-10-11 12:08:01.076  1819  1819 I engmode_world: Read token
-10-11 12:08:01.076  1819  1819 E engmode_world: Unknown token(00/00/00)
-10-11 12:08:01.076  1819  1819 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
-10-11 12:08:01.076  1284  1284 E engmode_aidl_service: error to server(0xd0060012)
-10-11 12:08:01.076  1284  1284 I engmode_binder_client: engmode client destructor
-10-11 12:08:01.076  2886  3035 I ActivityManager: heapdump is not allowed
-10-11 12:08:01.500  1249  1249 D io_stats: !@   8,0 r 5042815 397708124 w 814458 60317068 d 183493 68971276 f 24128 84079 iot 467016 0 th 0 0 0 pt 0 inp 0 0 97162.347
-10-11 12:08:01.500  1249  1249 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(27653) 486844 kworker/u33:6:/(21351) 264 tr:normal(27689) 152
-10-11 12:08:01.500  1249  1249 D io_stats: !@ Write_top(KB): kworker/u34:1:/(14845) 262148 kworker/u34:0:/(14276) 212628 litert_lm_advan:normal(27653) 384
-10-11 12:08:01.534  2077  2993 I thermal_core: pivot(AP) : 416, skin : 349
-10-11 12:08:01.534  2077  2993 I vendor.samsung.hardware.thermal-service: index = 26.400000
-10-11 12:08:01.534  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 10
 10-11 12:08:01.590 27653 27653 I tflite  : Replacing 2230 out of 2298 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 54 partitions for subgraph 0 (decode).
-10-11 12:08:02.535  2077  2993 I thermal_core: pivot(AP) : 443, skin : 349
-10-11 12:08:02.535  2077  2993 I vendor.samsung.hardware.thermal-service: index = 43.200000
-10-11 12:08:02.535  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 2
-10-11 12:08:02.553 13080 14343 I SDHMS:x : SIOP:: AP:443 BAT:335 USB:300 CHG:371 PA:429 WIFI:368 CF:360 BLK:0 SUBBAT:0 LRPTHM:371 SKIN:354 SKINF:354 SKINB:346 LRP:354 LRF:354 LRB:346 APT:352 APR:343 RCV:337 SPK:311 CHGF:350 CHGR:329 MEMF:354 MEMR:346 WIFIF:344 WIFIR:340 VAP:376 VWIFI:357 AMB2:254 NNP:340 OOD:30 AVGCUR:1245 AVGSYS:148 POWER:5323
-10-11 12:08:02.553 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=31
-10-11 12:08:02.554  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=31
-10-11 12:08:02.554  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:08:02.554  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:02.554  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 31
-10-11 12:08:02.554  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:08:02.554  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:02.554  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:02.554  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:02.554 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:08:02.554  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:08:02.554  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:08:02.554  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:02.554  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:08:02.554  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:08:02.554  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:02.554  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:02.555  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:02.555 13080 13186 I n2      : limitCPUFreq:: freq = 4185600
-10-11 12:08:02.555 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:08:02.556  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 4185600] 
-10-11 12:08:03.501  1249  1249 D io_stats: !@   8,0 r 5042818 397708316 w 814458 60317068 d 183493 68971276 f 24128 84079 iot 467020 0 th 0 0 0 pt 0 inp 0 0 97164.347
-10-11 12:08:03.554  2077  2993 I thermal_core: pivot(AP) : 463, skin : 354
-10-11 12:08:03.554  2077  2993 I vendor.samsung.hardware.thermal-service: index = 63.200000
-10-11 12:08:03.554  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
-10-11 12:08:03.631  1249  1252 D io_stats: !@ cpu-boost: status(OFF), traffic_level(0), io_cpus(0x0), boosted_cpus(0x0), set_freq(0)
-10-11 12:08:04.555  2077  2993 I thermal_core: pivot(AP) : 478, skin : 354
-10-11 12:08:04.555  2077  2993 I vendor.samsung.hardware.thermal-service: index = 84.800000
-10-11 12:08:04.555  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 2
-10-11 12:08:04.573 13080 14343 I SDHMS:x : SIOP:: AP:478 BAT:335 USB:301 CHG:387 PA:466 WIFI:384 CF:373 BLK:0 SUBBAT:0 LRPTHM:393 SKIN:361 SKINF:361 SKINB:351 LRP:361 LRF:361 LRB:351 APT:359 APR:348 RCV:340 SPK:304 CHGF:355 CHGR:324 MEMF:361 MEMR:351 WIFIF:348 WIFIR:344 VAP:378 VWIFI:358 AMB2:254 NNP:341 OOD:30 AVGCUR:1245 AVGSYS:148 POWER:5323
-10-11 12:08:04.574 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=30
-10-11 12:08:04.574  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=30
-10-11 12:08:04.575  2886  2886 D SemWifiP2pGoPowerSave: GopsReceiver : received : com.samsung.intent.action.CHECK_SIOP_LEVEL
-10-11 12:08:04.575  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:08:04.575  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:04.575  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 30
-10-11 12:08:04.575  2886  2886 I SemWifiP2pGoPowerSave: siop_level = 0
-10-11 12:08:04.575  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:08:04.575  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:04.575  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:04.575  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:04.575 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:08:04.575  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:08:04.575  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:08:04.575  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:04.575  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:08:04.575  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:08:04.575  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:04.575  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:04.575  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:04.576  2006  2006 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
-10-11 12:08:04.576  2006  2006 I sensors-hal: batch:376, android.sensor.light/51, period=200000000, max_latency=0 request completed
-10-11 12:08:04.576  2006  2006 I sensors-hal: activate:313, android.sensor.light/51 en=1
-10-11 12:08:04.576  2006  2006 I sensors-hal: acquire_session_interface:169, acquire_session_interface with sensor_id 32 , conn_type 0 
-10-11 12:08:04.576  2006  2006 I sensors-hal: acquire_session_interface:175, returning _shared_instance[SHARED_ON_CHANGE_NO_WAKEUP].session - non-wakeup
-10-11 12:08:04.576  2006  2006 I sensors-hal: acquire_shared_instance:209, re-use existing connection for type 0 
-10-11 12:08:04.576  2006  2006 I sensors-hal: setCallBacks:349, suid(low=3046173514946711665,high=5156882063447517846) is new. register callbacks
-10-11 12:08:04.576  2006  2006 I sensors-hal: send_sensor_config_request:661, dt=ambient_light: convert sample_period=200000000 to batch_period=200000
-10-11 12:08:04.576  2006  2006 I sensors-hal: send_sync_sensor_request:517, send sync request
-10-11 12:08:04.576  2006  2006 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
-10-11 12:08:04.578  2006 12561 I sensors-hal: qsh_conn_resp_cb:980, resp_value = 0 for ambient_light 
-10-11 12:08:04.578  2006  2006 I sensors-hal: send_sync_sensor_request:556, takes 1 ms to receive the response with 0
-10-11 12:08:04.578  2006  2006 I sensors-hal: activate:343, android.sensor.light/51 en=1 completed
-10-11 12:08:04.578  2006  2006 D SensorsFlicker: Als_common::setDelay, handle : 1 time : 10000000ns
-10-11 12:08:04.578  2006  2006 D SensorsFlicker: Als_common::enable, handle : 1, mode : 1, en : 1
-10-11 12:08:04.578  2006 27734 D SensorsFlicker: Als_common::sendCommand, send enable command
-10-11 12:08:04.579  2886  4285 D SemContextService: lock : registerCallback
-10-11 12:08:04.579  2886  4285 W CAE     : registerCallback(ContextAwareService.java:188) - [regi 01] Mutex is locked for TEST_FLAT_MOTION
-10-11 12:08:04.579  2886  4285 W CAE     : registerCallback(ContextAwareService.java:195) - [regi 04]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@69a40ce
-10-11 12:08:04.579  2886  4285 W CAE     : getListener(ListenerListManager.java:127) - [getListener1]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@69a40ce
-10-11 12:08:04.579  2886  4285 W CAE     : getListener(ListenerListManager.java:128) - [getListener2]  com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9
-10-11 12:08:04.579  2886  4285 V CAE     : start(ContextProvider.java:128)
-10-11 12:08:04.579  2886  4285 V CAE     : clear(TestFlatMotionRunner.java:126)
-10-11 12:08:04.579  2886  4285 V CAE     : enable(TestFlatMotionRunner.java:102)
-10-11 12:08:04.579  2886  3739 D SensorService: setSContextDataLocked ints length 2 , byte length 4
-10-11 12:08:04.579  2886  3739 D SensorService: setSContextDataLocked 17b1
-10-11 12:08:04.579  2006  2006 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
-10-11 12:08:04.579  2006  2006 I sensors-hal: sendContextData:329, sensor hal 4, (0xb1, 0x17, 0x0, 0x0)
-10-11 12:08:04.579  2006  2006 I sensors-hal: updateActiveSensors:417, enable:177, handle:8, algo:25231360
-10-11 12:08:04.579  2006  2006 I sensors-hal: is_restrict_mode:162, mode:normal
-10-11 12:08:04.579  2006  2006 I sensors-hal: sendContextData:108, device_position 4
-10-11 12:08:04.579  2006  2006 I sensors-hal: acquire_session_interface:169, acquire_session_interface with sensor_id 47 , conn_type 2 
-10-11 12:08:04.579  2006  2006 I sensors-hal: acquire_session_interface:179, returning _shared_instance[SHARED_SENSORHUBS].session
-10-11 12:08:04.579  2006  2006 I sensors-hal: acquire_shared_instance:209, re-use existing connection for type 2 
-10-11 12:08:04.580  2006  2006 I sensors-hal: setCallBacks:349, suid(low=11077485164857655296,high=1320970896291267344) is new. register callbacks
-10-11 12:08:04.580  2006  2006 I sensors-hal: create_sensor_config_request:48, device_position create_sensor_config_request
-10-11 12:08:04.580  2006  2006 I sensors-hal: send_sensor_config_request:661, dt=device_position: convert sample_period=0 to batch_period=0
-10-11 12:08:04.580  2006  2006 I sensors-hal: send_sync_sensor_request:517, send sync request
-10-11 12:08:04.580  2006  2006 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
-10-11 12:08:04.581  2006  3737 I sensors-hal: qsh_conn_resp_cb:980, resp_value = 0 for device_position 
-10-11 12:08:04.581  2006  2006 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
-10-11 12:08:04.581  2886  4285 D CAE     : getFaultDetectionResult(TestFlatMotionRunner.java:139) - true
-10-11 12:08:04.581  2886  4285 I CAE     : notifyCmdProcessResultObserver(ContextProvider.java:627) - CheckResult = 0, Cause = Success
-10-11 12:08:04.583  2886  4285 D CAE     : doCommendProcess(ContextAwareService.java:396) - complete notify the operation result.
-10-11 12:08:04.583  2886  4285 I CAE     : displayUsedCountForService(ContextAwareService.java:460) - totalCnt = 1, serviceCount = 1, subCollectionCount = 0
-10-11 12:08:04.583  2886  4285 D CAE     : showListenerList(ContextAwareService.java:325) - ===== Context Aware Service List =====
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : ACTIVITY_TRACKER_INTERRUPT(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : ACTIVITY_TRACKER_CURRENT_INFO(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : ACTIVITY_TRACKER_BATCH(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : PEDOMETER(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : SLOCATION_RUNNER(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : CH_LOC_TRIGGER(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : FREE_FALL_DETECTION(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : TEST_FLAT_MOTION(1)
-10-11 12:08:04.583  2886  4285 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : PEDOMETER_CURRENT_INFO(1)
-10-11 12:08:04.583  2886  4285 W CAE     : registerCallback(ContextAwareService.java:209) - [regi 02] Mutex is unlocked for TEST_FLAT_MOTION
-10-11 12:08:04.583  2886  4285 E SemContext.CaeProvider: setAttribute() : attribute is null!
-10-11 12:08:04.583  2886  4285 D SemContextService: 	.registerCallback : 6, client= com.sec.android.sdhms
-10-11 12:08:04.583  2886  4285 D SemContextService: unlock : registerCallback
-10-11 12:08:04.585  2886  4285 E SensorService: BigData:Pakage) 5 already enabled. 
-10-11 12:08:04.585 13080 13186 I n2      : limitCPUFreq:: freq = 3398400
-10-11 12:08:04.585 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:08:04.585  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 3398400] 
-10-11 12:08:04.621  2006 12561 I sensors-hal: qsh_conn_event_cb:902, SCHED_FIFO(10) for qmi_cbk
-10-11 12:08:04.621  2006 12561 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 5(5),c:0,b:0,m:0x0,cl:0,l:5,s:-1,l0:928,l1:0,s0:250,s1:0,acl:1,opr:0.00,f(r):106,u(bl):100,if:106,sm:0,si:0,ps:5(N:8)
-10-11 12:08:04.622  2006  2006 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
-10-11 12:08:04.622  2006  2006 I sensors-hal: batch:376, android.sensor.light/51, period=200000000, max_latency=0 request completed
-10-11 12:08:04.622  2886  4285 E SensorService: BigData:Pakage) 5 already disabled. 
-10-11 12:08:04.623  2006  2006 I sensors-hal: activate:313, android.sensor.light/51 en=0
-10-11 12:08:04.623  2006  2006 I sensors-hal: send_sync_sensor_request:517, send sync request
-10-11 12:08:04.623  2006  2006 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
-10-11 12:08:04.624  2006 12561 I sensors-hal: qsh_conn_resp_cb:980, resp_value = 0 for ambient_light 
-10-11 12:08:04.624  2006  2006 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
-10-11 12:08:04.624  2006  2006 I sensors-hal: activate:343, android.sensor.light/51 en=0 completed
-10-11 12:08:04.655  2006  2006 D SensorsFlicker: Als_common::setDelay, handle : 1 time : 10000000ns
-10-11 12:08:04.656  2006  2006 D SensorsFlicker: Als_common::enable, handle : 1, mode : 1, en : 0
-10-11 12:08:04.656  2006 27735 D SensorsFlicker: Als_common::sendCommand, send disable command
-10-11 12:08:04.753  2886  3880 D UsbStatsMonitor: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 335007449094
-10-11 12:08:04.937  2006  3737 I sensors-hal: qsh_conn_event_cb:902, SCHED_FIFO(10) for qmi_cbk
-10-11 12:08:04.937  2006  3737 I sensors-hal: qsh_conn_event_cb:935, event[0] sensor:device_position  Wakeup, msg_id=1025, ts=1865696011867
-10-11 12:08:04.937  2006  3737 I sensors-hal: handle_sns_client_event:78, device_position_event: msgid:1025
-10-11 12:08:04.937  2006  3737 I sensors-hal: handle_sns_client_event:97, device_position_event: 1
-10-11 12:08:04.937  2006  3737 I sensors-hal: insert_awaking_events:881, smp2p_event, 1.device_position, msgid:1025
-10-11 12:08:04.938  2886  3739 D SensorService: setSContextDataLocked ints length 3 , byte length 5
-10-11 12:08:04.939  2886  3739 D SensorService: setSContextDataLocked 8030ec1
-10-11 12:08:04.939  2006  2006 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
-10-11 12:08:04.939  2006  2006 I sensors-hal: sendContextData:329, sensor hal 5, (0xc1, 0xe, 0x3, 0x8)
-10-11 12:08:04.939  2006  2006 I sensors-hal: sendContextData:264, activities 5 c1, 1
-10-11 12:08:04.939  2006  2006 I sensors-hal: sendUserData:343, Activities cmd 0xc1 0xe
-10-11 12:08:04.939  2006  2006 I sensors-hal: sendUserData:355, Activities system time h 3 m 8 s 4
-10-11 12:08:04.939  2006  2006 I sensors-hal: create_send_context_data:46, sending create_send_context_data
-10-11 12:08:04.939  2006  2006 I sensors-hal: send_context_data:706, activities, 4914309220830019584, 1320970896291267344, msgid:700
-10-11 12:08:04.939  2006  2006 I sensors-hal: send_sync_sensor_request:517, send sync request
-10-11 12:08:04.939  2006  2006 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
-10-11 12:08:04.940  2006  3737 I sensors-hal: qsh_conn_resp_cb:980, resp_value = 0 for activities 
-10-11 12:08:04.940  2006  2006 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
-10-11 12:08:04.940  2006  2006 I sensors-hal: save_screen_data:475, no screen data, skip~~
-10-11 12:08:04.940  2006  2006 I sensors-hal: sendContextData:124, common_info 5
-10-11 12:08:04.940  2006  2006 I sensors-hal: sendUserData:147, CommonInfo 0xc1 0xe 0x3 0x8
-10-11 12:08:04.940  2006  2006 I sensors-hal: create_send_context_data:70, sending create_send_context_data
-10-11 12:08:04.940  2006  2006 I sensors-hal: send_context_data:706, common_info, 4914309147815575552, 1320970896291267344, msgid:700
-10-11 12:08:04.940  2006  2006 I sensors-hal: send_sync_sensor_request:517, send sync request
-10-11 12:08:04.940  2006  2006 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
-10-11 12:08:04.940  2006  3737 I sensors-hal: qsh_conn_resp_cb:980, resp_value = 0 for common_info 
-10-11 12:08:04.940  2006  2006 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
-10-11 12:08:04.940  2886  3735 D CAE     : onGetSensorHubData(SensorHubParserProvider.java:92) - onGetSensorHubData Event [event buffer len :4], AP_SLEEP
-10-11 12:08:04.940  2886  3735 I CAE     : parse(SensorHubParserProvider.java:188) - buffer size = 4
-10-11 12:08:04.940  2886  3735 I CAE     : parse(SensorHubParserProvider.java:199) - 1, 1, 23, 1,
-10-11 12:08:04.940  2886  3735 D CAE     : display(ContextProvider.java:375) - ================= TEST_FLAT_MOTION =================
-10-11 12:08:04.940  2886  3735 I CAE     : display(ContextProvider.java:391) - Action=[1]
-10-11 12:08:04.941  2886  3732 D SemContextService: Service.updateContext() : service = Device Position
-10-11 12:08:04.941  2886 13628 D SemContextService: lock : unregisterCallback
-10-11 12:08:04.941  2886 13628 D SemContextService: Service.removeListenerLocked() : listener = com.samsung.android.hardware.context.SemContextService$Listener@e9c5e3f, service = Device Position, used = 0
-10-11 12:08:04.941  2886 13628 W CAE     : unregisterCallback(ContextAwareService.java:230) - [unregi 01] Mutex is locked for TEST_FLAT_MOTION
-10-11 12:08:04.941  2886 13628 W CAE     : getListener(ListenerListManager.java:127) - [getListener1]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@69a40ce
-10-11 12:08:04.941  2886 13628 W CAE     : getListener(ListenerListManager.java:128) - [getListener2]  com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9
-10-11 12:08:04.941  2886 13628 V CAE     : stop(ContextProvider.java:155)
-10-11 12:08:04.941  2886 13628 V CAE     : clear(TestFlatMotionRunner.java:126)
-10-11 12:08:04.941  2886 13628 V CAE     : disable(TestFlatMotionRunner.java:115)
-10-11 12:08:04.941  2886  3739 D SensorService: setSContextDataLocked ints length 2 , byte length 4
-10-11 12:08:04.941  2886  3739 D SensorService: setSContextDataLocked 17b2
-10-11 12:08:04.941  2006  2006 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
-10-11 12:08:04.942  2006  2006 I sensors-hal: sendContextData:329, sensor hal 4, (0xb2, 0x17, 0x0, 0x0)
-10-11 12:08:04.942  2006  2006 I sensors-hal: updateActiveSensors:417, enable:178, handle:8, algo:25231616
-10-11 12:08:04.942  2006  2006 I sensors-hal: sendContextData:108, device_position 4
-10-11 12:08:04.942  2006  2006 I sensors-hal: send_sync_sensor_request:517, send sync request
-10-11 12:08:04.942  2006  2006 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
-10-11 12:08:04.942  2006  3737 I sensors-hal: qsh_conn_resp_cb:980, resp_value = 0 for device_position 
-10-11 12:08:04.942  2006  2006 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
-10-11 12:08:04.943  2886 13628 D CAE     : getFaultDetectionResult(TestFlatMotionRunner.java:139) - true
-10-11 12:08:04.943  2886 13628 I CAE     : notifyCmdProcessResultObserver(ContextProvider.java:627) - CheckResult = 0, Cause = Success
-10-11 12:08:04.945  2886 13628 D CAE     : doCommendProcess(ContextAwareService.java:396) - complete notify the operation result.
-10-11 12:08:04.945  2886 13628 I CAE     : displayUsedCountForService(ContextAwareService.java:460) - totalCnt = 0, serviceCount = 0, subCollectionCount = 0
-10-11 12:08:04.945  2886 13628 D CAE     : showListenerList(ContextAwareService.java:325) - ===== Context Aware Service List =====
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : ACTIVITY_TRACKER_INTERRUPT(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : ACTIVITY_TRACKER_CURRENT_INFO(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : ACTIVITY_TRACKER_BATCH(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : PEDOMETER(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : SLOCATION_RUNNER(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : CH_LOC_TRIGGER(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : FREE_FALL_DETECTION(1)
-10-11 12:08:04.945  2886 13628 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@9ae51c9, Service : PEDOMETER_CURRENT_INFO(1)
-10-11 12:08:04.945  2886 13628 W CAE     : unregisterCallback(ContextAwareService.java:251) - [unregi 02] Mutex is unlocked for TEST_FLAT_MOTION
-10-11 12:08:04.945  2886 13628 D SemContextService: 	.unregisterCallback : 6, client= com.sec.android.sdhms
-10-11 12:08:04.945  2886 13628 D SemContextService: unlock : unregisterCallback
-10-11 12:08:05.052  2886  2936 I system_server: Background young concurrent mark compact GC freed 25MB AllocSpace bytes, 142(12MB) LOS objects, 27% free, 105MB/145MB, paused 1.482ms,6.559ms total 111.203ms
-10-11 12:08:05.289  2886  3084 D MARsPolicyManager: triggerAction called!
-10-11 12:08:05.289  2886  3084 I NSLocationMonitor: getGPSUsingApps() called
-10-11 12:08:05.290  5549  5595 I NSLocationManager_FLP: getGPSUsingApps, No change
-10-11 12:08:05.291  2886  3084 W Binder  : Outgoing transactions from this process must be FLAG_ONEWAY
-10-11 12:08:05.291  2886  3084 W Binder  : java.lang.Throwable
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.os.BinderProxy.transact(BinderProxy.java:575)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.bluetooth.IBluetoothGatt$Stub$Proxy.getAdvertisingSetUids(IBluetoothGatt.java:992)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.bluetooth.BluetoothAdapter.getAdvertisingSetUids(BluetoothAdapter.java:1995)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.bluetooth.BluetoothAdapter.getHWUsingApps(BluetoothAdapter.java:2266)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at com.android.server.am.mars.filter.filter.BlueToothConnectedFilter.updateBTUsingPackages(qb/113356254 53535f71e3255670f8de6276576031c4c7cd21e3368271bf860c3cdecc905e2e:22)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at com.android.server.am.MARsPolicyManager.triggerAction(qb/113356254 53535f71e3255670f8de6276576031c4c7cd21e3368271bf860c3cdecc905e2e:96)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at com.android.server.am.MARsHandler$MainHandler.handleMessage(qb/113356254 53535f71e3255670f8de6276576031c4c7cd21e3368271bf860c3cdecc905e2e:2023)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.os.Handler.dispatchMessage(Handler.java:132)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.os.Looper.dispatchMessage(Looper.java:358)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.os.Looper.loopOnce(Looper.java:288)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at android.os.Looper.loop(Looper.java:392)
-10-11 12:08:05.291  2886  3084 W Binder  : 	at com.android.server.am.MARsHandler$MainThread.run(qb/113356254 53535f71e3255670f8de6276576031c4c7cd21e3368271bf860c3cdecc905e2e:27)
-10-11 12:08:05.501  1249  1249 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(27653) 192
-10-11 12:08:05.501  1249  1249 D io_stats: !@ Write_top(KB): kworker/u34:1:/(14845) 21496 kworker/u33:6:/(21351) 28
-10-11 12:08:05.573  2077  2993 I thermal_core: pivot(AP) : 485, skin : 361
-10-11 12:08:05.574  2077  2993 I vendor.samsung.hardware.thermal-service: index = 103.600000
-10-11 12:08:05.574  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
-10-11 12:08:06.575  2077  2993 I thermal_core: pivot(AP) : 488, skin : 361
-10-11 12:08:06.575  2077  2993 I vendor.samsung.hardware.thermal-service: index = 115.600000
-10-11 12:08:06.575  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 2
-10-11 12:08:06.593 13080 14343 I SDHMS:x : SIOP:: AP:487 BAT:337 USB:301 CHG:401 PA:477 WIFI:399 CF:387 BLK:0 SUBBAT:0 LRPTHM:411 SKIN:366 SKINF:366 SKINB:358 LRP:366 LRF:366 LRB:358 APT:365 APR:355 RCV:346 SPK:301 CHGF:360 CHGR:324 MEMF:366 MEMR:358 WIFIF:353 WIFIR:350 VAP:380 VWIFI:359 AMB2:253 NNP:347 OOD:26 AVGCUR:-22 AVGSYS:1253 POWER:-94
-10-11 12:08:06.594 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=30
-10-11 12:08:06.594  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=30
-10-11 12:08:06.594  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:08:06.594  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:06.594  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 30
-10-11 12:08:06.594  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:08:06.595  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:06.595  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:06.595  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:06.595 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=35
-10-11 12:08:06.595  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=35
-10-11 12:08:06.595  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:08:06.595  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:08:06.595  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 35
-10-11 12:08:06.595  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:08:06.595  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:08:06.595  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:06.595  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:08:06.596 13080 13186 I n2      : limitCPUFreq:: freq = 2880000
-10-11 12:08:06.596 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:08:06.596  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 2880000] 
 10-11 12:08:06.969 27653 27653 I native  : I0000 00:00:1791688086.969578   27653 litert_lm_lib.cc:424] BenchmarkInfo:
 10-11 12:08:06.969 27653 27653 I native  :   Init Phases (7):
 10-11 12:08:06.969 27653 27653 I native  :     - Init Conversation: 0.02 ms
@@ -1885,20 +1442,3 @@
 10-11 12:08:07.131 27653 27653 I native  : I0000 00:00:1791688087.131500   27653 litert_lm_advanced_main.cc:181] Metrics written to: /data/local/tmp/s26-gallery-vs-binary/metrics-C3.pb
 10-11 12:08:07.131 27653 27653 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007cbb9cfb70, name=CpuAccelerator
 10-11 12:08:07.131 27653 27653 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007cbb9cf5c0, name=GPU OpenCL
-10-11 12:08:07.505  1249  1249 D io_stats: !@   8,64 r 1 4 w 0 0 d 0 0 f 0 0 iot 0 0 th 0 0 0 pt 0 inp 0 0 97168.352
-10-11 12:08:07.594 28322 28322 I wpa_supplicant: Heartbeat 8132
-10-11 12:08:07.596  2077  2993 I thermal_core: pivot(AP) : 479, skin : 366
-10-11 12:08:07.596  2077  2993 I vendor.samsung.hardware.thermal-service: index = 119.400000
-10-11 12:08:07.596  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
-10-11 12:08:08.135  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:6
-10-11 12:08:08.135  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
-10-11 12:08:08.136  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:4
-10-11 12:08:08.136  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
-10-11 12:08:08.138  2886  3930 I SemWifiIntelligentTrainingManager: Tr. cond. check: true / 1 (2) / false / 0 (1)
-10-11 12:08:08.138  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:6
-10-11 12:08:08.138  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
-10-11 12:08:08.138  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:4
-10-11 12:08:08.138  2886  3930 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
-10-11 12:08:08.182  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:08:08.206  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:08:08.231  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color:export ANDROID_LOG_TAGS=''; exec logcat '-d' '-T' '10-11 12:07:58.000''

@@ -14,3 +14,5 @@ every process started at the 150 s limit, 36.6–37.6 °C). Q5 is a second cache
 rebuilt its weight cache the way P4 did in the morning; both Q4 and Q5 show "weight cache loaded from". All five
 processes were traced (`../../2026-10-11-s26-perfetto/`). The morning's processes in `../binary/` ran with the screen
 off. Sampler columns as in `../binary/table.md`.
+
+`<tag>.logcat.txt` is the phone's log during each process; each log keeps the lines of the measured program.

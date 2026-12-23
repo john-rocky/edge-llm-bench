@@ -1,56 +1,5 @@
 --------- beginning of main
-10-11 12:07:16.127  2077  2993 I thermal_core: pivot(AP) : 348, skin : 345
-10-11 12:07:16.127  2077  2993 I vendor.samsung.hardware.thermal-service: index = 4.200000
-10-11 12:07:16.127  2077  2993 I vendor.samsung.hardware.thermal-service: 8 / 10
-10-11 12:07:16.648  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:test -f /data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm && echo y'
-10-11 12:07:16.695  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:ls /data/local/tmp/s26-gallery-vs-binary 2>/dev/null | grep -c -E 'cache|mldrift''
-10-11 12:07:16.757  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:date '+%m-%d %H:%M:%S.000''
-10-11 12:07:16.814  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /proc/uptime'
-10-11 12:07:16.860  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage; for z in 36 5 24 63 55; do cat /sys/class/thermal/thermal_zone$z/temp; done'
-10-11 12:07:16.977  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cd /data/local/tmp/s26-gallery-vs-binary && rm -f sample-C2.csv; perfetto --detach=C2 -c /data/local/tmp/s26-gallery-vs-binary/llm_trace.pbtxt --txt -o /data/misc/perfetto-traces/C2.perfetto-trace > /data/local/tmp/s26-gallery-vs-binary/C2.perfetto-start.txt 2>&1 </dev/null; sleep 2; ( while :; do echo "$(date +%s) $(cut -d' ' -f1 /proc/uptime) $(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_cur_freq /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq /sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null | tr '\n' ' ') $(for z in 36 5 24 63 55; do cat /sys/class/thermal/thermal_zone$z/temp; done | tr '\n' ' ')" >> /data/local/tmp/s26-gallery-vs-binary/sample-C2.csv; sleep 1; done ) >/dev/null 2>&1 </dev/null & SP=$!; timeout 900 env LD_LIBRARY_PATH=/data/local/tmp/s26-gallery-vs-binary ./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm --benchmark=true --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --max_num_tokens=4096 --num_iterations=1 --report_peak_memory_footprint=true --metric_proto_file_path=/data/local/tmp/s26-gallery-vs-binary/metrics-C2.pb; echo rc=$?; kill $SP 2>/dev/null; sleep 1; perfetto --attach=C2 --stop > /data/local/tmp/s26-gallery-vs-binary/C2.perfetto-stop.txt 2>&1 </dev/null; echo remote_done'
-10-11 12:07:17.018 27472 27472 E perfetto:     perfetto_cmd.cc:328 Could not open /data/local/tmp/s26-gallery-vs-binary/llm_trace.pbtxt. If this is a permission denied error, try placing the config in /data/misc/perfetto-configs: Perfetto should always be able to access this directory. (errno: 13, Permission denied)
-10-11 12:07:17.132  2077  2993 I thermal_core: pivot(AP) : 348, skin : 345
-10-11 12:07:17.132  2077  2993 I vendor.samsung.hardware.thermal-service: index = 3.600000
-10-11 12:07:17.132  2077  2993 I vendor.samsung.hardware.thermal-service: 9 / 10
 --------- beginning of system
-10-11 12:07:17.455  1249  1249 D io_stats: !@   8,64 r 1 4 w 0 0 d 0 0 f 0 0 iot 0 0 th 0 0 0 pt 0 inp 0 0 97118.301
-10-11 12:07:17.455  1249  1249 D io_stats: !@ Write_top(KB): kworker/u33:5:/(15510) 28
-10-11 12:07:17.531 28322 28322 I wpa_supplicant: Heartbeat 8127
-10-11 12:07:17.703  2140  2140 I SurfaceFlinger: SFWD update time=97118549694773
-10-11 12:07:18.133  2077  2993 I thermal_core: pivot(AP) : 349, skin : 345
-10-11 12:07:18.133  2077  2993 I vendor.samsung.hardware.thermal-service: index = 3.400000
-10-11 12:07:18.133  2077  2993 I vendor.samsung.hardware.thermal-service: 10 / 10
-10-11 12:07:18.158 13080 14343 I SDHMS:x : SIOP:: AP:349 BAT:327 USB:290 CHG:340 PA:350 WIFI:350 CF:346 BLK:0 SUBBAT:0 LRPTHM:345 SKIN:342 SKINF:342 SKINB:340 LRP:342 LRF:342 LRB:340 APT:341 APR:339 RCV:336 SPK:314 CHGF:340 CHGR:330 MEMF:342 MEMR:340 WIFIF:339 WIFIR:337 VAP:363 VWIFI:348 AMB2:249 NNP:331 OOD:34 AVGCUR:-60 POWER:-253
-10-11 12:07:18.159 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=31
-10-11 12:07:18.160  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=31
-10-11 12:07:18.161  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:07:18.161  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:18.161  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 31
-10-11 12:07:18.161  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:07:18.161  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:18.161  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:18.162  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:18.162 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:07:18.162  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:07:18.162  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:07:18.162  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:18.163  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:07:18.163  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:07:18.163  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:18.163  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:18.163  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:18.226  2113  2180 D HeatmapThread: Updated plugType via uevent: 2
-10-11 12:07:18.233  2077  2077 I seh_thermal_service: getTemperaturesWithType SehTemperatureType: 3
-10-11 12:07:18.233  2075  2075 I sehhealth-service: updateLrpSysfs: write: 342
-10-11 12:07:18.234  2075  2155 E BatteryDump: !@new_battery_dump : 4228,-2,1500,1500,79,327,290,340,327,0,350,340,0,Not-charging,NO_CHARGING,Normal,Good,USB_CDP,2,Normal,0,0,0,9300,0x0,0x1010000,0x0,0,0,273,v0005,0,0/0-0-0-0,0,0,0,0,0x0000,0x0000,0x00000000,0,0,0,0,0,0,12,4233,7839,990,0,
-10-11 12:07:18.480  2113  2179 D HeatmapThread: ECT: FG batch read OK, samples=10
-10-11 12:07:18.480  2113  2179 D HeatmapThread: ECT: running ectMain for 10 samples
-10-11 12:07:18.489  2113  2179 D HeatmapThread: Heatmap currtime: 29861467 , prevtime: 29861440 , plugstarttime: 29859848 , prevv_dsoh_update_time: 29861440
-10-11 12:07:18.489  2113  2179 D HeatmapThread: cam(heatmap) updating
-10-11 12:07:18.489  2113  2179 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
-10-11 12:07:19.158  2077  2993 I thermal_core: pivot(AP) : 348, skin : 342
-10-11 12:07:19.158  2077  2993 I vendor.samsung.hardware.thermal-service: index = 3.800000
-10-11 12:07:19.158  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 10
 10-11 12:07:19.183 27480 27480 I native  : I0000 00:00:1791688039.183097   27480 litert_lm_lib.cc:505] Choose backend: cpu
 10-11 12:07:19.183 27480 27480 I native  : I0000 00:00:1791688039.183537   27480 litert_lm_lib.cc:661] executor_settings: backend: CPU
 10-11 12:07:19.183 27480 27480 I native  : backend_config:
@@ -130,7 +79,6 @@
 10-11 12:07:19.436 27480 27480 I tflite  : Initialized TensorFlow Lite runtime.
 10-11 12:07:19.452 27480 27480 W libc    : Access denied finding property "ro.mediatek.platform"
 10-11 12:07:19.452 27480 27480 W libc    : Access denied finding property "ro.chipname"
-10-11 12:07:19.455  1249  1249 D io_stats: !@   8,0 r 5037682 397208736 w 813864 59841012 d 183432 68958184 f 24126 84067 iot 466428 0 th 0 0 0 pt 0 inp 0 0 97120.302
 10-11 12:07:19.497 27480 27480 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
 10-11 12:07:19.498 27480 27480 I tflite  : XNNPack weight cache loaded from '/data/local/tmp/s26-gallery-vs-binary/gemma3-1b-it-int4.litertlm_1791510081_584417280.xnnpack_cache'.
 10-11 12:07:19.502 27480 27480 I tflite  : Replacing 1105 out of 1330 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 316 partitions for subgraph 0 (decode).
@@ -1382,78 +1330,7 @@
 10-11 12:07:19.731 27480 27480 I native  : I0000 00:00:1791688039.731357   27480 litert_lm_lib.cc:865] Creating conversation
 10-11 12:07:19.731 27480 27480 I native  : I0000 00:00:1791688039.731923   27480 litert_lm_lib.cc:877] Running single-turn conversation
 10-11 12:07:19.756 27480 27480 I tflite  : Replacing 2369 out of 2437 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 53 partitions for subgraph 1 (prefill_1024).
-10-11 12:07:20.159  2077  2993 I thermal_core: pivot(AP) : 360, skin : 342
-10-11 12:07:20.159  2077  2993 I vendor.samsung.hardware.thermal-service: index = 6.800000
-10-11 12:07:20.159  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 10
-10-11 12:07:20.209  2886  3084 D MARsPolicyManager: triggerAction called!
-10-11 12:07:20.209  2886  3084 I NSLocationMonitor: getGPSUsingApps() called
-10-11 12:07:20.210  5549  5595 I NSLocationManager_FLP: getGPSUsingApps, No change
 10-11 12:07:20.827 27480 27480 I tflite  : Replacing 2230 out of 2298 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 54 partitions for subgraph 0 (decode).
-10-11 12:07:21.160  2077  2993 I thermal_core: pivot(AP) : 395, skin : 342
-10-11 12:07:21.160  2077  2993 I vendor.samsung.hardware.thermal-service: index = 16.800000
-10-11 12:07:21.160  2077  2993 I vendor.samsung.hardware.thermal-service: 3 / 10
-10-11 12:07:21.455  1249  1249 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(27480) 2184 ewlogd:normal(2404) 4
-10-11 12:07:21.456  1249  1249 D io_stats: !@ Write_top(KB): jbd2/sda7-8:/(1237) 68 vendor.samsung.:normal(2075) 8 heatmap:normal(2113) 4
-10-11 12:07:22.161  2077  2993 I thermal_core: pivot(AP) : 423, skin : 342
-10-11 12:07:22.161  2077  2993 I vendor.samsung.hardware.thermal-service: index = 32.400000
-10-11 12:07:22.161  2077  2993 I vendor.samsung.hardware.thermal-service: 4 / 2
-10-11 12:07:22.178 13080 14343 I SDHMS:x : SIOP:: AP:422 BAT:326 USB:294 CHG:356 PA:412 WIFI:355 CF:348 BLK:0 SUBBAT:0 LRPTHM:357 SKIN:345 SKINF:345 SKINB:337 LRP:345 LRF:345 LRB:337 APT:344 APR:335 RCV:329 SPK:306 CHGF:342 CHGR:322 MEMF:345 MEMR:337 WIFIF:336 WIFIR:332 VAP:365 VWIFI:348 AMB2:252 NNP:332 OOD:34 AVGCUR:-60 POWER:-253
-10-11 12:07:22.179 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=31
-10-11 12:07:22.179  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=31
-10-11 12:07:22.179  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:07:22.179  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:22.179  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 31
-10-11 12:07:22.179  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:07:22.179  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:22.179  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:22.179  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:22.179 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=33
-10-11 12:07:22.180  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=33
-10-11 12:07:22.180  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:07:22.180  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:22.180  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 33
-10-11 12:07:22.180  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:07:22.180  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:22.180  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:22.180  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:22.180 13080 13186 I n2      : limitCPUFreq:: freq = 4512000
-10-11 12:07:22.180 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:07:22.180  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 4512000] 
-10-11 12:07:23.179  2077  2993 I thermal_core: pivot(AP) : 444, skin : 345
-10-11 12:07:23.179  2077  2993 I vendor.samsung.hardware.thermal-service: index = 51.400000
-10-11 12:07:23.179  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
-10-11 12:07:24.180  2077  2993 I thermal_core: pivot(AP) : 465, skin : 345
-10-11 12:07:24.181  2077  2993 I vendor.samsung.hardware.thermal-service: index = 74.200000
-10-11 12:07:24.181  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 2
-10-11 12:07:24.199 13080 14343 I SDHMS:x : SIOP:: AP:465 BAT:327 USB:295 CHG:374 PA:455 WIFI:371 CF:361 BLK:0 SUBBAT:0 LRPTHM:380 SKIN:353 SKINF:353 SKINB:343 LRP:353 LRF:353 LRB:343 APT:351 APR:339 RCV:332 SPK:300 CHGF:348 CHGR:318 MEMF:353 MEMR:343 WIFIF:340 WIFIR:336 VAP:367 VWIFI:349 AMB2:252 NNP:334 OOD:33 AVGCUR:-60 POWER:-253
-10-11 12:07:24.199 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=30
-10-11 12:07:24.199  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=30
-10-11 12:07:24.199  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:07:24.199  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:24.199  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 30
-10-11 12:07:24.199  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:07:24.200  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:24.200  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:24.200  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:24.200 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=33
-10-11 12:07:24.200  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=33
-10-11 12:07:24.200  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:07:24.200  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:24.200  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 33
-10-11 12:07:24.200  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:07:24.200  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:24.200  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:24.200  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:24.201 13080 13186 I n2      : limitCPUFreq:: freq = 3648000
-10-11 12:07:24.201 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:07:24.201  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 3648000] 
-10-11 12:07:25.200  2077  2993 I thermal_core: pivot(AP) : 477, skin : 353
-10-11 12:07:25.200  2077  2993 I vendor.samsung.hardware.thermal-service: index = 95.400000
-10-11 12:07:25.200  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
-10-11 12:07:25.216  2886  3084 D MARsPolicyManager: triggerAction called!
-10-11 12:07:25.216  2886  3084 I NSLocationMonitor: getGPSUsingApps() called
-10-11 12:07:25.216  5549  5595 I NSLocationManager_FLP: getGPSUsingApps, No change
-10-11 12:07:25.456  1249  1249 D io_stats: !@ Write_top(KB): kworker/u33:0:/(25618) 36
 10-11 12:07:25.852 27480 27480 I native  : I0000 00:00:1791688045.852095   27480 litert_lm_lib.cc:424] BenchmarkInfo:
 10-11 12:07:25.852 27480 27480 I native  :   Init Phases (7):
 10-11 12:07:25.852 27480 27480 I native  :     - Init Conversation: 0.03 ms
@@ -1485,39 +1362,3 @@
 10-11 12:07:25.939 27480 27480 I native  : I0000 00:00:1791688045.939218   27480 litert_lm_advanced_main.cc:181] Metrics written to: /data/local/tmp/s26-gallery-vs-binary/metrics-C2.pb
 10-11 12:07:25.939 27480 27480 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000071ce5cf0b0, name=CpuAccelerator
 10-11 12:07:25.939 27480 27480 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000071ce5cf350, name=GPU OpenCL
-10-11 12:07:26.202  2077  2993 I thermal_core: pivot(AP) : 479, skin : 353
-10-11 12:07:26.202  2077  2993 I vendor.samsung.hardware.thermal-service: index = 110.000000
-10-11 12:07:26.202  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 2
-10-11 12:07:26.224 13080 14343 I SDHMS:x : SIOP:: AP:479 BAT:329 USB:293 CHG:390 PA:473 WIFI:388 CF:376 BLK:0 SUBBAT:0 LRPTHM:401 SKIN:359 SKINF:359 SKINB:350 LRP:359 LRF:359 LRB:350 APT:358 APR:347 RCV:338 SPK:296 CHGF:353 CHGR:317 MEMF:359 MEMR:350 WIFIF:346 WIFIR:342 VAP:370 VWIFI:350 AMB2:249 NNP:340 OOD:29 AVGCUR:-925 POWER:-3908
-10-11 12:07:26.225 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=30
-10-11 12:07:26.226  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=30
-10-11 12:07:26.226  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:07:26.226  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:26.226  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 30
-10-11 12:07:26.226  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:07:26.226  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:26.227  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:26.227  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:26.227 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:07:26.228  2099  5614 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:07:26.228  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:07:26.228  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:07:26.228  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:07:26.228  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:07:26.228  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:07:26.228  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:26.228  2099  5614 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:07:26.230 13080 13186 I n2      : limitCPUFreq:: freq = 3129600
-10-11 12:07:26.230 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:07:26.230  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 3129600] 
-10-11 12:07:26.478  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:07:26.501  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:07:27.228  2077  2993 I thermal_core: pivot(AP) : 459, skin : 359
-10-11 12:07:27.228  2077  2993 I vendor.samsung.hardware.thermal-service: index = 113.800000
-10-11 12:07:27.228  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
-10-11 12:07:27.457  1249  1249 D io_stats: !@   8,64 r 1 4 w 0 0 d 0 0 f 0 0 iot 0 0 th 0 0 0 pt 0 inp 0 0 97128.304
-10-11 12:07:27.542 28322 28322 I wpa_supplicant: Heartbeat 8128
-10-11 12:07:27.543  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:07:27.563  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:07:27.585  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:07:27.605  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color:export ANDROID_LOG_TAGS=''; exec logcat '-d' '-T' '10-11 12:07:16.000''

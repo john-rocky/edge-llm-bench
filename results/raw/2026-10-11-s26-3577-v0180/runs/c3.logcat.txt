@@ -1,13 +1,4 @@
 --------- beginning of main
-10-11 12:24:59.019  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:date '+%m-%d %H:%M:%S.000''
-10-11 12:24:59.073  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /proc/uptime'
-10-11 12:24:59.121  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /sys/devices/system/cpu/cpufreq/policy6/scaling_max_freq'
-10-11 12:24:59.155  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:24:59.166  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cat /sys/class/kgsl/kgsl-3d0/clock_mhz'
-10-11 12:24:59.187  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:24:59.202  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:24:59.211  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:cd /data/local/tmp/s26-3577-v0180 && rm -f run_c3.log && ( timeout 1500 env LD_LIBRARY_PATH=/data/local/tmp/s26-3577-v0180 ./litert_lm_advanced_main --backend=cpu --sampler_backend=cpu --model_path=/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm --input_prompt='What is the capital of France? Answer with one word.' > run_c3.log 2>&1 < /dev/null & P=$!; PEAK=0; while kill -0 $P 2>/dev/null; do V=$(awk '/VmHWM/{print $2}' /proc/$P/status 2>/dev/null); [ -n "$V" ] && [ "$V" -gt "$PEAK" ] && PEAK=$V; sleep 0.2; done; wait $P; echo EXIT=$?; echo PEAK_VmHWM_MB=$((PEAK/1024)) )'
-10-11 12:24:59.216  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 12:24:59.331 30576 30576 I native  : I0000 00:00:1791689099.330931   30576 litert_lm_lib.cc:629] Choose backend: cpu
 10-11 12:24:59.331 30576 30576 I native  : I0000 00:00:1791689099.331198   30576 litert_lm_lib.cc:789] executor_settings: backend: CPU
 10-11 12:24:59.331 30576 30576 I native  : backend_config:
@@ -46,9 +37,6 @@
 10-11 12:24:59.339 30576 30576 I litert  : [gpu_registry.cc:135] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
 10-11 12:24:59.339 30576 30576 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007aca612710, name=CpuAccelerator
 10-11 12:24:59.339 30576 30576 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
-10-11 12:24:59.422  2077  2993 I thermal_core: pivot(AP) : 349, skin : 345
-10-11 12:24:59.422  2077  2993 I vendor.samsung.hardware.thermal-service: index = 4.600000
-10-11 12:24:59.422  2077  2993 I vendor.samsung.hardware.thermal-service: 6 / 10
 10-11 12:24:59.445 30576 30576 W native  : W0000 00:00:1791689099.445289   30576 magic_number_configs_helper.cc:337] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
 10-11 12:24:59.445 30576 30576 I litert  : [environment.cc:36] Creating LiteRT environment with options
 10-11 12:24:59.445 30576 30576 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
@@ -75,11 +63,6 @@
 10-11 12:24:59.500 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:24:59.514 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:24:59.525 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:24:59.585  2113  2179 D HeatmapThread: ECT: FG batch read OK, samples=10
-10-11 12:24:59.585  2113  2179 D HeatmapThread: ECT: running ectMain for 10 samples
-10-11 12:24:59.594  2113  2179 D HeatmapThread: Heatmap currtime: 29861484 , prevtime: 29861470 , plugstarttime: 29859848 , prevv_dsoh_update_time: 29861470
-10-11 12:24:59.594  2113  2179 D HeatmapThread: cam(heatmap) updating
-10-11 12:24:59.594  2113  2179 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
 10-11 12:24:59.619 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:24:59.632 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:24:59.642 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
@@ -93,27 +76,17 @@
 10-11 12:24:59.967 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:24:59.977 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 --------- beginning of system
-10-11 12:25:00.043  1249  1252 D io_stats: !@ cpu-boost: status(ON), traffic_level(1), io_cpus(0x3b), boosted_cpus(0x3b), set_freq(2000000)
-10-11 12:25:00.063  1249  1252 D io_stats: !@ ufs-boost: status(ON)
 10-11 12:25:00.068 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.081 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.091 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:00.154  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:00.162  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:00.169  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:00.176  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 12:25:00.181 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.193 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.203 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:00.291  1249  1249 D io_stats: !@   8,0 r 5150325 407396308 w 826896 65507620 d 185070 72860560 f 24296 84877 iot 477544 0 th 0 0 0 pt 0 inp 0 0 98181.137
 10-11 12:25:00.293 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.306 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.316 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.404 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.417 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:00.423  2077  2993 I thermal_core: pivot(AP) : 360, skin : 345
-10-11 12:25:00.423  2077  2993 I vendor.samsung.hardware.thermal-service: index = 6.400000
-10-11 12:25:00.423  2077  2993 I vendor.samsung.hardware.thermal-service: 7 / 10
 10-11 12:25:00.427 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.516 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.529 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
@@ -127,19 +100,12 @@
 10-11 12:25:00.853 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.866 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.876 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:00.885  2886  3795 W DeviceStorageMonitorService: updateBroadcasts(/data) oldLevel:0, newLevel:0, seq:1
-10-11 12:25:00.886  2886  3795 D DeviceStorageMonitorService: Available File Node Number is [12697109]
-10-11 12:25:00.886  2886  3795 W DeviceStorageMonitorService: updateBroadcasts_filenode(/data) fn_oldLevel:0, fn_newLevel:0, seq:1
 10-11 12:25:00.964 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.977 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:00.988 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.077 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.090 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.100 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:01.154  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:01.163  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:01.170  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:01.177  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 12:25:01.191 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.204 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.214 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
@@ -147,9 +113,6 @@
 10-11 12:25:01.317 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.327 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.417 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:01.424  2077  2993 I thermal_core: pivot(AP) : 368, skin : 345
-10-11 12:25:01.424  2077  2993 I vendor.samsung.hardware.thermal-service: index = 10.000000
-10-11 12:25:01.424  2077  2993 I vendor.samsung.hardware.thermal-service: 8 / 10
 10-11 12:25:01.429 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.439 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.529 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
@@ -164,70 +127,24 @@
 10-11 12:25:01.870 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.882 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.892 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:01.959  2886  3035 E Watchdog: !@Sync: 3271 heap(MB): 112 / 147 FD: 1237 Threads: 513 [2026-10-11 12:25:01.959]
-10-11 12:25:01.959  2886  3035 I engmode_java_manager: em library is enabled, will use library
-10-11 12:25:01.959  2886  3035 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
-10-11 12:25:01.959  2886  3035 I engmode_java_manager: getStatus() is called.
-10-11 12:25:01.959  2886  3035 I engmode_java_manager: android(1000, 0) call em(65)
-10-11 12:25:01.959  2886  3035 I engmode_jni: EM version = 30.2.06
-10-11 12:25:01.960  2886  3035 D engmode_client_aidl: engmodeManager_hal_getStatus
-10-11 12:25:01.960  2886  3035 I engmode_client_list: EM_version = 40
-10-11 12:25:01.960  2886  3035 I engmode_client_aidl: system_server. android. 1000. 0
-10-11 12:25:01.960  2886  3035 I engmode_client_aidl: process is system_server
-10-11 12:25:01.960  2886  3035 I engmode_client_aidl: system_server called getstatus (0x41)
-10-11 12:25:01.960  2886  3035 I engmode_client_list: checkClient: [ProcessName = system_server]
-10-11 12:25:01.960  2886  3035 I engmode_client_list: Signature check completed
-10-11 12:25:01.960  2886  3035 I engmode_client_aidl: Caller check succes
-10-11 12:25:01.960  1284  1284 I engmode_aidl_service: Connect to service
-10-11 12:25:01.960  1284  1284 I engmode_binder_client: engmode client create
-10-11 12:25:01.960  1284  1284 I engmode_binder_client: EM version = 30.6.26
-10-11 12:25:01.960  1284  1284 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
-10-11 12:25:01.960  1284  1284 I engmode_binder_client: engmodeclient.get_server 0xb400007ab0406550
-10-11 12:25:01.960  1284  1284 I engmode_binder_client: get service done
-10-11 12:25:01.960  1819  1819 I engmode_binder_server: EngineeringMode version = 30.6.26,(1284/1000)
-10-11 12:25:01.960  1819  1819 I engmode_binder_server: (1284/1000) got mutex
-10-11 12:25:01.961  1819  1819 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
-10-11 12:25:01.961  1819  1819 I engmode_binder_server: onTransact called with 0x00000001
-10-11 12:25:01.962  1819  1819 I engmode_steady: read from steady(11264)
-10-11 12:25:01.962  1819  1819 I engmode_world: Read esi
-10-11 12:25:01.963  1819  1819 I engmode_steady: read from steady(69632)
-10-11 12:25:01.963  1819  1819 I engmode_world: Read token
-10-11 12:25:01.963  1819  1819 E engmode_world: Unknown token(00/00/00)
-10-11 12:25:01.963  1819  1819 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
-10-11 12:25:01.963  1284  1284 E engmode_aidl_service: error to server(0xd0060012)
-10-11 12:25:01.963  1284  1284 I engmode_binder_client: engmode client destructor
-10-11 12:25:01.963  2886  3035 I ActivityManager: heapdump is not allowed
 10-11 12:25:01.983 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:01.995 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.005 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.095 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.108 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.118 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:02.155  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:02.163  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:02.169  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:02.176  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 12:25:02.209 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.222 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.232 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:02.291  1249  1249 D io_stats: !@   8,0 r 5150329 407396388 w 827338 65918412 d 185070 72860560 f 24296 84877 iot 477620 0 th 0 0 0 pt 0 inp 0 0 98183.138
-10-11 12:25:02.291  1249  1249 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(30576) 608 emservice:normal(1819) 80
-10-11 12:25:02.291  1249  1249 D io_stats: !@ Write_top(KB): kworker/u33:6:/(21351) 493232 kworker/u33:3:/(13466) 81936 jbd2/sda7-8:/(1237) 68
 10-11 12:25:02.322 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.335 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.345 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:02.425  2077  2993 I thermal_core: pivot(AP) : 373, skin : 345
-10-11 12:25:02.425  2077  2993 I vendor.samsung.hardware.thermal-service: index = 14.800000
-10-11 12:25:02.425  2077  2993 I vendor.samsung.hardware.thermal-service: 9 / 10
 10-11 12:25:02.436 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.448 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.458 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.549 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.562 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.572 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:02.624  2886  3084 D MARsPolicyManager: triggerAction called!
-10-11 12:25:02.624  2886  3084 I NSLocationMonitor: getGPSUsingApps() called
-10-11 12:25:02.624  5549  5579 I NSLocationManager_FLP: getGPSUsingApps, No change
 10-11 12:25:02.663 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.676 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:02.686 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
@@ -243,58 +160,12 @@
 10-11 12:25:03.115 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.128 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.139 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:03.155  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:03.164  2113  2180 D HeatmapThread: Updated plugType via uevent: 2
-10-11 12:25:03.164  2075  2155 E BatteryDump: !@new_battery_dump : 4235,0,1500,1500,79,329,298,346,329,0,348,346,0,Not-charging,NO_CHARGING,Normal,Good,USB_CDP,2,Normal,0,0,0,9300,0x0,0x1010000,0x0,0,0,317,v0005,0,0/0-0-0-0,0,0,0,0,0x0000,0x0000,0x00000000,0,0,0,0,0,0,12,4237,7887,990,0,
-10-11 12:25:03.165  2077  2077 I seh_thermal_service: getTemperaturesWithType SehTemperatureType: 3
-10-11 12:25:03.166  2075  2075 I sehhealth-service: updateLrpSysfs: write: 345
-10-11 12:25:03.166  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:03.174  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:03.180  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:03.198  4165  4327 D Tile.SoundModeTile: handleSetListening: listening true
-10-11 12:25:03.201  4165  4327 D Tile.SoundModeTile: handleUpdateState: profile 1, muteAllSound false
-10-11 12:25:03.202  4165  4165 D SBluetoothControllerImpl: handleMessage : 3
-10-11 12:25:03.202  4165  4165 D SBluetoothControllerImpl: handleMessage : 2
-10-11 12:25:03.202  4165  4327 D DeviceState: isESIM() :0 : false
-10-11 12:25:03.202  4165  4327 D DeviceState: isEuicc() :1 : true
-10-11 12:25:03.202  4165  4327 D NetworkController.MobileSignalController(1): isPowerOffServiceState,mCurrentState.getVoiceServiceState() = 0,mCurrentState.airplaneMode = false,mCurrentState.canCellularVoiceService() = true,mCurrentState.getMobileDataRegState() = true
-10-11 12:25:03.202  4165  4327 D Tile.AirplaneModeTile:  handleUpdateState mIsWiFiOnlyDevice false isNoSimState false isPowerOffServiceState false mSetting.getValue() 0 isSatelliteModeOn false isChinaDevice false isSatelliteEnabled false
-10-11 12:25:03.202  4165  4327 D Tile.AirplaneModeTile:  handleUpdateState:  value = false, state = 1
-10-11 12:25:03.202  4165  4327 D Tile.SoundModeTile: handleSetListening: listening false
-10-11 12:25:03.204  4165  4327 D SBluetoothTile:  handleUpdateState enabled = true connected = false connecting = false changedState =false bluetoothState = 12 enabledChanging = false state = QSTile$BooleanState[spec=Bluetooth,icon=ResourceIcon[resId=0x7e0812bb],nextIcon=null,iconSupplier=null,label=Bluetooth,secondaryLabel=,contentDescription=Bluetooth,stateDescription=null,dualLabelContentDescription=null,expandedAccessibilityClassName=null,disabledByPolicy=false,dualTarget=true,isTransient=false,handlesSecondaryClick=false,state=2,sideViewCustomDrawable=null,tileClassName=null,value=true,forceExpandIcon=false]
-10-11 12:25:03.206  4165  4327 D SRotationLockTile:  mRotationLocked: false handleUpdateState: true orientation = true
-10-11 12:25:03.206  4165  4327 D SRotationLockTile:  mRotationLocked: false handleUpdateState: true orientation = true
-10-11 12:25:03.206  4165  4327 D SBluetoothTile:  handleUpdateState enabled = true connected = false connecting = false changedState =false bluetoothState = 12 enabledChanging = false state = QSTile$BooleanState[spec=Bluetooth,icon=ResourceIcon[resId=0x7e0812bb],nextIcon=null,iconSupplier=null,label=Bluetooth,secondaryLabel=,contentDescription=Bluetooth,stateDescription=null,dualLabelContentDescription=null,expandedAccessibilityClassName=null,disabledByPolicy=false,dualTarget=true,isTransient=false,handlesSecondaryClick=false,state=2,sideViewCustomDrawable=null,tileClassName=null,value=true,forceExpandIcon=false]
-10-11 12:25:03.206  4165  4165 D SBluetoothControllerImpl: handleMessage : 4
-10-11 12:25:03.206  4165  4327 D SRotationLockTile:  mRotationLocked: false handleUpdateState: true orientation = true
 10-11 12:25:03.230 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.243 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.253 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.343 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.356 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.366 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:03.426  2077  2993 I thermal_core: pivot(AP) : 378, skin : 345
-10-11 12:25:03.426  2077  2993 I vendor.samsung.hardware.thermal-service: index = 20.600000
-10-11 12:25:03.426  2077  2993 I vendor.samsung.hardware.thermal-service: 10 / 10
-10-11 12:25:03.442 13080 14343 I SDHMS:x : SIOP:: AP:378 BAT:329 USB:298 CHG:347 PA:366 WIFI:353 CF:348 BLK:0 SUBBAT:0 LRPTHM:350 SKIN:344 SKINF:344 SKINB:341 LRP:344 LRF:344 LRB:341 APT:344 APR:340 RCV:337 SPK:314 CHGF:342 CHGR:330 MEMF:344 MEMR:341 WIFIF:340 WIFIR:338 VAP:369 VWIFI:355 AMB2:251 NNP:333 OOD:33 AVGCUR:-10 POWER:-42
-10-11 12:25:03.443 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=31
-10-11 12:25:03.443  2099 23232 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=31
-10-11 12:25:03.443  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:25:03.443  2027  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:25:03.443  2027  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 31
-10-11 12:25:03.443  2027  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:25:03.443  2027  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:25:03.444  2099 23232 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:03.444  2099 23232 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:03.444 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:25:03.444  2099 23232 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:25:03.444  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:25:03.444  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:25:03.444  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:25:03.444  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:25:03.444  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:25:03.444  2099 23232 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:03.444  2099 23232 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
 10-11 12:25:03.456 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.468 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:03.479 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
@@ -316,17 +187,9 @@
 10-11 12:25:04.139 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:04.142 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:04.153 30576 30576 I tflite  : Replacing 1902 out of 2165 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 340 partitions for subgraph 1 (decode).
-10-11 12:25:04.154  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:04.164  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:04.171  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:04.178  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 12:25:04.179 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:04.189 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:04.279 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
-10-11 12:25:04.291  1249  1249 D io_stats: !@   8,0 r 5150363 407397276 w 827782 66329308 d 185070 72860560 f 24296 84877 iot 477716 0 th 0 0 0 pt 0 inp 0 0 98185.138
-10-11 12:25:04.443  2077  2993 I thermal_core: pivot(AP) : 384, skin : 344
-10-11 12:25:04.443  2077  2993 I vendor.samsung.hardware.thermal-service: index = 27.800000
-10-11 12:25:04.443  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 10
 10-11 12:25:04.944 30576 30576 I tflite  : XNNPack weight cache: written to '/data/local/tmp/s26-3577-v0180/minicpm5-2b_dynamic_wi4c_hr_afp32_fp32act.litertlm_1791682469_1306168768.xnnpack_cache'.
 10-11 12:25:04.944 30576 30576 I tflite  : Replacing 7 out of 7 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 2 (odml.rms_norm.impl).
 10-11 12:25:04.944 30576 30576 I tflite  : Replacing 3 out of 6 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (odml.cache_update.impl).
@@ -768,51 +631,9 @@
 10-11 12:25:05.023 30576 30576 I native  : I0000 00:00:1791689105.023690   30576 litert_lm_lib.cc:1079] Creating conversation
 10-11 12:25:05.024 30576 30576 I native  : I0000 00:00:1791689105.024273   30576 litert_lm_lib.cc:1091] Running single-turn conversation
 10-11 12:25:05.051 30576 30638 I tflite  : Replacing 2946 out of 3206 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 167 partitions for subgraph 0 (prefill_128).
-10-11 12:25:05.157  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:05.167  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:05.177  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:05.185  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:05.444  2077  2993 I thermal_core: pivot(AP) : 389, skin : 344
-10-11 12:25:05.444  2077  2993 I vendor.samsung.hardware.thermal-service: index = 33.800000
-10-11 12:25:05.444  2077  2993 I vendor.samsung.hardware.thermal-service: 2 / 2
-10-11 12:25:05.462 13080 14343 I SDHMS:x : SIOP:: AP:389 BAT:329 USB:300 CHG:352 PA:372 WIFI:357 CF:350 BLK:0 SUBBAT:0 LRPTHM:354 SKIN:346 SKINF:346 SKINB:343 LRP:346 LRF:346 LRB:343 APT:345 APR:341 RCV:337 SPK:312 CHGF:343 CHGR:329 MEMF:346 MEMR:343 WIFIF:341 WIFIR:339 VAP:370 VWIFI:355 AMB2:252 NNP:332 OOD:34 AVGCUR:-10 POWER:-42
-10-11 12:25:05.462 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=31
-10-11 12:25:05.463  2099 23232 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=31
-10-11 12:25:05.463  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
-10-11 12:25:05.463  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:25:05.463  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 31
-10-11 12:25:05.463  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3002
-10-11 12:25:05.463  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:25:05.463  2099 23232 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:05.463  2099 23232 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:05.463 13080 14343 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=34
-10-11 12:25:05.463  2099 23688 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=34
-10-11 12:25:05.464  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
-10-11 12:25:05.464  2027  2027 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
-10-11 12:25:05.464  2027  2027 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 34
-10-11 12:25:05.464  2027  2027 I PAL: API: pal_set_param: 1406: Enter: param id 3001
-10-11 12:25:05.464  2027  2027 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
-10-11 12:25:05.464  2099 23688 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:05.464  2099 23688 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
-10-11 12:25:05.464 13080 13186 I n2      : limitCPUFreq:: freq = 4608000
-10-11 12:25:05.464 13080 13186 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/13080@3, type = 301993986
-10-11 12:25:05.464  2039  2170 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 85588989 [13080 / 3]  HINT :     list : [CPUMaxFreq / 4608000] 
-10-11 12:25:05.646  2886  3880 D UsbStatsMonitor: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 335007449094
-10-11 12:25:06.156  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:06.167  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:06.177  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
-10-11 12:25:06.186  2075  2075 I health-service: [api] getHealthInfo() (u:9999 p:2409)
 10-11 12:25:06.213 30576 30638 I tflite  : Replacing 2706 out of 2968 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 170 partitions for subgraph 1 (decode).
-10-11 12:25:06.292  1249  1249 D io_stats: !@   8,0 r 5152143 407516012 w 827924 66460412 d 185070 72860560 f 24296 84877 iot 477816 0 th 0 0 0 pt 0 inp 6 6 98187.138
-10-11 12:25:06.292  1249  1249 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(30576) 118708 ndroid.systemui:top(4165) 824 system_server:high(2886) 64
-10-11 12:25:06.292  1249  1249 D io_stats: !@ Write_top(KB): kworker/u33:6:/(21351) 394500 kworker/u33:3:/(13466) 147492 vendor.samsung.:normal(2075) 8
 10-11 12:25:06.456 30576 30576 I native  : I0000 00:00:1791689106.456781   30576 litert_lm_lib.cc:179] Captured model output: Paris
-10-11 12:25:06.463  2077  2993 I thermal_core: pivot(AP) : 410, skin : 346
-10-11 12:25:06.463  2077  2993 I vendor.samsung.hardware.thermal-service: index = 42.000000
-10-11 12:25:06.463  2077  2993 I vendor.samsung.hardware.thermal-service: 1 / 2
 10-11 12:25:06.534 30576 30576 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007aca611b40, name=CpuAccelerator
 10-11 12:25:06.534 30576 30576 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007aca612780, name=LiteRT GPU
 10-11 12:25:06.549 30576 30576 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007aca699620, name=CpuAccelerator
 10-11 12:25:06.549 30576 30576 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007aca69a650, name=LiteRT GPU
-10-11 12:25:06.782  5806  5806 I adbd    : adbd service requested 'sync:'
-10-11 12:25:06.809  5806  5806 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color:export ANDROID_LOG_TAGS=''; exec logcat '-d' '-T' '10-11 12:24:59.000''
