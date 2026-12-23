@@ -220,7 +220,7 @@ def headline_reply(plat, task, a, what="beside"):
 
 def beside_words(a, side):
     """Every kind of words for the "warm" or the "cold" number of an arm_row result."""
-    return "; ".join(filter(None, (a[f"{side}_told"], a[f"{side}_noted"], a[f"{side}_stopped"])))
+    return "; ".join(filter(None, (a[f"{side}_told"], a[f"{side}_noted"], a[f"{side}_stopped"], a.get(f"{side}_build"))))
 
 
 # THE one place that says whether two numbers may be ranked and which one is ahead (same-state-rule): every table, page
@@ -1034,23 +1034,20 @@ def beside_mark(plat, arm, a):
                     for why, _, _, behind in held_back(plat, "", (arm, a), "decode_tps") if why != rising_reason(a, "decode_tps"))
 
 
-# A program that we built ourselves and that lacks what its maker's own package has: no order for the models for which the package uses
-# it. The record names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any other program is not held.
+# A program that we built ourselves and that is slower than its maker's own package: its numbers have no order there, whatever the model, and
+# the words stand beside each of them. The record names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any
+# other program is not held.
 OUR_BUILDS_LACK = {
-    # LiteRT-LM v0.21.0 for Windows, built with Microsoft's compiler; the package is PyPI's litert-lm-api 0.21.0
-    "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68": ("CPU", ("Qwen3-0.6B", "Qwen3-4B"), (
-        "our own build of this release lacks a CPU library (YNNPACK) that Google's Windows package has and uses for this model; "
-        "no order until it is measured with that package"))}
+    # LiteRT-LM v0.21.0 for Windows, built with Microsoft's compiler and without the CPU library YNNPACK; the package is PyPI's litert-lm-api
+    # 0.21.0. With that library switched off the package still replied faster (Qwen3 0.6B, 24 December 2026), so no model is left out.
+    "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68": ("CPU", (
+        "Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast and read a "
+        "1,024-token prompt 1.3 times as fast."))}
 
 
-def _build_lacks(plat, one):
-    """What the program behind a number lacks against its maker's own package, for this model at this place (OUR_BUILDS_LACK), "" = nothing known."""
-    arm, a = one
-    model = _one_model(logical_model(a["model_id"]).split(" (")[0])
-    for where, models, words in (OUR_BUILDS_LACK[s] for s in a["programs"] if s in OUR_BUILDS_LACK):
-        if place(plat, arm) == where and model in map(_one_model, models):
-            return words
-    return ""
+def _build_lacks(plat, arm, programs):
+    """What is known against the program behind a number at this place (OUR_BUILDS_LACK), "" = nothing."""
+    return next((words for where, words in (OUR_BUILDS_LACK[s] for s in programs if s in OUR_BUILDS_LACK) if place(plat, arm) == where), "")
 
 
 def _blocked(plat, task, one, other, metric):
@@ -1081,7 +1078,7 @@ def _blocked(plat, task, one, other, metric):
         out.append(LOGIN_NOTE.replace("these launches", "the launches of one side"))
     if max(a["builds"], b["builds"]) > 1:
         out.append("the launches of one side are not one build")
-    out += dict.fromkeys(filter(None, (_build_lacks(plat, x) for x in (one, other))))
+    out += dict.fromkeys(filter(None, (_build_lacks(plat, arm, a["programs"]) for arm, a in (one, other))))
     if metric == "decode_tps" and None in (_bits_a_step(a, b) or ()):
         out.append("a mixture of experts with weights of more than one width: how many bits a step reads is not known")
     if a["campaign"] != b["campaign"] and (a["systems"] != b["systems"] or len(a["systems"]) != 1 or not a["systems"][0]):
@@ -1880,6 +1877,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
     files = sorted({os.path.basename(r.get("model_file") or "") for r in sess} - {""})
     starts = [fnum(r.get("cpu_cap_start_drop_pct")) for r in p_runs]
     apple = plats <= {"mac", "ios"}
+    programs = sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs})
     return {
         # of the runs of the headline numbers: when each launch began, how far below its maximum the CPU's clock ceiling stood
         # then, least and most (None: not recorded for every run), and whether llama-bench timed the reply from an empty context, as
@@ -1926,6 +1924,9 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         **{f"{side}_{what}": words([r for r in meas if r["cold_run"] == flag and fnum(r["decode_tps"])])
            for side, flag in (("warm", "False"), ("cold", "True"))
            for what, words in (("told", run_flags.told_words), ("noted", run_flags.noted_words), ("stopped", run_flags.stopped_words))},
+        # and of the program behind the one that the row headlines (OUR_BUILDS_LACK)
+        **{f"{side}_build": _build_lacks(p_runs[0].get("platform"), p_runs[0]["runtime"], programs) if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
+           for side, value in (("warm", wmed), ("cold", cmed))},
         # [lowest, highest, count] of the runs behind each number an order is read from, None without a run
         "ranges": {"decode_tps": ([min(cold), max(cold), len(cold)] if cold else None) if p_regime == "cold" else warm_ends,
                    "ttft_ms": ttft_ends, "prefill_tps": ordered["runs"]},
@@ -1935,7 +1936,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # the engine's reply speed as a multiple of the one by the wall clock, the middle one of the runs that have both; None: none has
         "reply_clocks": statistics.median(n) if (n := [v / w for r in p_runs if (v := fnum(r["decode_tps"])) and (w := fnum(r.get("decode_tps_wall")))]) else None,
         "builds": len({(r["engine_version"], r.get("engine_artifact")) for r in p_runs}),
-        "programs": sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs}),
+        "programs": programs,
         "systems": sorted({r.get("os_version") or "" for r in p_runs}),
         "stamps": sorted({r.get("harness_stamp") or "" for r in p_runs}),
         "thermal_initial": sorted({r.get("thermal_initial") or "" for r in meas}),
