@@ -199,6 +199,10 @@ A LiteRT-LM release that only some platforms have starts for those at once. When
 release gets a second state, `logs/releases/RELEASE-round2`, with its own request, checks, word and landing: the lines
 of the platforms that came later, and the patch that moves the pin once every platform has the release. The first
 round's lines are followed and compared meanwhile; the word about the pin is asked only when every platform has it.
+When a newer version comes, the older one's lines stay until the newer one's go onto main, and leave in that same commit, on
+each platform that gets newer ones. While the newer one waits for its checks, a word or the morning, the nights of the older
+one go on.
+
 Lines that a person put onto main are followed like the road's own, and are never taken out by themselves: the ledger line
 says so when they should go, with the command.
 

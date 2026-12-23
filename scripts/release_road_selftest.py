@@ -9,6 +9,7 @@ import fcntl
 import io
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -1114,21 +1115,14 @@ def one_a_week(w):
     """a runtime gets one new version a week: a newer one waits until the last one is beside the pin for seven days"""
     w.switch(beside_auto=True)
     w.tick()
-    first = vts.index_data()
-    newer = json.loads(json.dumps(first).replace("0.21.0", "0.22.0"))
-    for platform, versions in newer["latest"].items():
-        first["latest"][platform].update(versions)
-    first["releases"] += newer["releases"]
-    w.push({"releases/index.json": first})
-    put(w.temp, "recorded.json", json.loads(json.dumps(vts.engine_pins(NEW)).replace("0.21.0", "0.22.0")))
-    older(w, 6)
+    next_out(w, days=6)
     said = w.tick()
     day = datetime.date.today() + datetime.timedelta(days=1)
     assert f"litert-lm v0.22.0 waits: one new version a week, the next from {day}" in said and w.beside() == 3 and not w.state.get("closed"), said
     assert "waits: one new version" not in w.tick() and not w.folder.with_name("litert-lm-v0.22.0").exists()
     older(w, 1)
     w.tick()
-    assert w.state["closed"] == "v0.22.0 is out" and len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3
+    assert w.beside() == 0 and len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3
 
 
 @case()
@@ -1181,43 +1175,138 @@ def builds(w):
     assert folders() == ["b300", "b305", "b307"] and "found" in read(base / "llama.cpp-b307/STATE.json")["steps"]
 
 
+NEXT = "v0.22.0"
+
+
+def next_out(w, *platforms, days=7):
+    """The release after NEW is out for PLATFORMS (none named: all), DAYS days after NEW got beside the pin."""
+    first, index = vts.index_data(), json.loads(json.dumps(vts.index_data()).replace("0.21.0", "0.22.0"))
+    for platform, versions in index["latest"].items():
+        if not platforms or platform in platforms:
+            first["latest"][platform].update(versions)
+    first["releases"] += [release for release in index["releases"] if not platforms or release["platform"] in platforms]
+    w.push({"releases/index.json": first})
+    pins, more = json.loads(w.on_main(rr.PINS)), json.loads(json.dumps(vts.engine_pins(NEW)["litert-lm"]).replace("0.21.0", "0.22.0"))
+    other = lambda text: re.sub(r'"([0-9a-f])([0-9a-f]{63})"', lambda m: f'"{(int(m[1], 16) + 1) % 16:x}{m[2]}"', text)      # noqa: E731
+    pins["litert-lm"].update(json.loads(other(json.dumps({label: entry for label, entry in more.items() if label.startswith(NEXT)}))))
+    put(w.temp, "recorded.json", pins)          # what the pin writer makes of its archives
+    if days:
+        older(w, days)
+    return lambda: len(rr.rows_out(w.on_main(CELLS), "litert-lm", NEXT)[1])
+
+
 @case()
 def newer(w):
-    """a release that a newer one overtakes gives its place"""
+    """a release that a newer one overtakes leaves in the one commit that brings the newer one's lines"""
     w.switch(beside_auto=True)
+    before = w.on_main(CELLS)
     w.tick()
     assert w.beside() == 3
-    older(w, 7)
-    index = json.loads(json.dumps(vts.index_data()).replace("0.21.0", "0.22.0"))
-    first = vts.index_data()
-    for platform, versions in index["latest"].items():
-        first["latest"][platform].update(versions)
-    first["releases"] += index["releases"]
-    w.push({"releases/index.json": first})
-    pins = json.loads(json.dumps(vts.engine_pins(NEW)).replace("0.21.0", "0.22.0"))
-    put(w.temp, "recorded.json", pins)      # what the pin writer finds in the newer release's archives
+    there = next_out(w)
+    tip = w.tip
     said = w.tick()
-    assert "3 lines beside the pin went out of the lists" in said and "v0.22.0 is out; v0.22.0 is out" in said and w.beside() == 0, said
-    # the newer one was prepared on the main without the older one's lines, and has their place
-    assert "litert-lm-v0.22.0: 3 lines that run it beside the pin went onto main" in said, said
-    assert len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3 and NEW not in w.on_main(CELLS) + w.on_main(rr.PINS)
-    assert w.state["closed"] == "v0.22.0 is out"
+    assert f"litert-lm-{NEXT}: 3 lines that run it beside the pin went onto main" in said and (w.beside(), there()) == (0, 3), said
+    assert git(w.origin, "rev-list", "--count", f"{tip}..main") == "1" and NEW not in w.on_main(CELLS)
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert f"Lines: 3. Files: 1.\n" in message and f"Out of the lists in their place: litert-lm {NEW}. Its lines: 3.\n" in message, message
+    request = w.folder.with_name(f"litert-lm-{NEXT}") / "request"
+    assert read(request / "REQUEST.json")["beside"]["over"] == dict(platforms=["android"], lines={NEW: 3}, files=[CELLS])
+    assert f"In their place the 3 lines beside={NEW} go out of the android lists" in (request / "SUMMARY.md").read_text()
+    w.tick()
+    assert w.state["closed"] == f"{NEXT} is out" and (w.beside(), there()) == (0, 3)
+    # and out again: the lists are the old bytes without either
+    w.road("drop", f"litert-lm-{NEXT}")
+    assert w.on_main(CELLS) == before
+
+
+@case()
+def newer_waits(w):
+    """the older one's lines and its nights go on while the newer one waits: for a word, for the morning, for its checks"""
+    w.switch(beside_auto=True)
+    w.tick()
+    w.switch(beside_auto=False)
+    there = next_out(w)
+    tip = w.tip
+    said = w.tick()
+    assert f"litert-lm-{NEXT}: waits for a person's word" in said and (w.beside(), there(), w.tip) == (3, 0, tip) and not w.state.get("closed"), said
+    w.switch(beside_auto=True, push_bench=False)
+    w.tick()
+    assert (w.beside(), there(), w.tip) == (3, 0, tip) and not w.state.get("closed")
+    w.switch(push_bench=True)
+    at = lambda hours: (datetime.datetime.now() + datetime.timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")      # noqa: E731
+    w.paths(no_push=[[at(-1), at(1)]])
+    w.tick()
+    assert (w.beside(), there(), w.tip) == (3, 0, tip) and not w.state.get("closed")
+    # a night comes in between and is counted for the older one; then the newer one's word has its day
+    w.session(datetime.date.today(), have=3)
+    w.tick()
+    assert w.state["nights"]["phone"][-1][2] == 3 and (w.beside(), there()) == (3, 0), w.state["nights"]
+    w.paths()
+    w.tick()
+    assert (w.beside(), there()) == (0, 3)
+
+
+@case()
+def newer_elsewhere(w):
+    """a newer one that only the Mac has takes no line of the phones out; its round for the phones does"""
+    mac = mac_lines(w, ANDROID)
+    w.switch(beside_auto=["android"])
+    w.tick()
+    assert (w.beside(), mac()) == (3, 0)
+    there = next_out(w, "macos-arm64")
+    w.tick()
+    w.tick()
+    assert (w.beside(), there()) == (3, 0) and not w.state.get("closed"), w.state
+    next_out(w, days=0)
+    w.tick()
+    w.tick()
+    assert (w.beside(), there()) == (0, 3), w.ledger()[-1]
+
+
+@case()
+def over_only(w):
+    """the lines that leave are the older one's on the platforms that get newer ones, whole lists of them too; every other byte stays"""
+    text = w.on_main(CELLS)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve() / "tree"
+        git(w.temp, "clone", "-q", str(w.origin), str(root))
+        put(root, rr.PINS, {**json.loads(w.on_main(rr.PINS)), "litert-lm": {**json.loads(w.on_main(rr.PINS))["litert-lm"], **vts.engine_pins(NEW)["litert-lm"]}})
+        import version_trigger as vt
+        ask = lambda version, over=(): vt.queue_in_place(root, "litert-lm", version, OLD, "2026-12-23", root / "none", over=over)      # noqa: E731
+        found, over = ask(NEW)
+        first = (root / CELLS).read_bytes().decode("utf-8")
+        assert over is None and sum(found[1].values()) == 3 and rr.rows_out(first, "litert-lm", NEW)[0] == text
+        # the newer one has no build here: no line of it, and the older ones are as they were
+        found, over = ask(NEXT, [NEW])
+        assert over is None and not found[1] and (root / CELLS).read_bytes().decode("utf-8") == first
+        pins = read(root / rr.PINS)
+        next_out(w, days=0)
+        put(root, rr.PINS, {**pins, "litert-lm": {**read(w.temp / "recorded.json")["litert-lm"], **pins["litert-lm"]}})
+        found, over = ask(NEXT, [NEW])
+        after = (root / CELLS).read_bytes().decode("utf-8")
+        assert over == dict(platforms=["android"], lines={NEW: 3}, files=[CELLS]) and rr.rows_out(after, "litert-lm", NEXT)[0] == text
+        change = {CELLS: first}, {CELLS: after}, "litert-lm", NEXT
+        assert rr.only_beside(*change, over) is None and "it changes more in" in rr.only_beside(*change)
+        assert "it changes more in" in rr.only_beside({CELLS: first}, {CELLS: after.replace("short-chat", "other-chat", 1)}, "litert-lm", NEXT, over)
+        assert "it changes more in" in rr.only_beside(*change, dict(over, platforms=["mac"]))
 
 
 @case()
 def newer_by_hand(w):
-    """and lines a person put there stay when a newer release comes"""
+    """lines that a person put there stay when a newer release comes, and are followed until the newer one has its own"""
     w.tick()
-    state = w.state
     w.approve()
     w.tick()
     state = w.state
     state["steps"]["landed"]["by"] = rr.FOUND
     put(w.folder, "STATE.json", state)
-    os.environ.update(w.env)
-    road = rr.Road(str(w.top))
-    words, person = road.advance(road.releases()[0], road.fetch(), {}, "", {}, {"litert-lm": "v0.22.0"})
-    assert "its lines beside the pin stay, a person put them there" in words and w.beside() == 3
+    there = next_out(w)
+    w.tick()
+    assert (w.beside(), there()) == (3, 0) and not w.state.get("closed")
+    w.switch(beside_auto=True)
+    w.tick()
+    w.tick()
+    assert (w.beside(), there()) == (3, 3) and w.state["closed"] == f"{NEXT} is out; its lines beside the pin stay, a person put them there", w.state
 
 
 @case()

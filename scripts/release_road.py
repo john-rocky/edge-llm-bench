@@ -244,6 +244,7 @@ def prepared(job, folder, bench, work, sh):
            "--index", os.path.join(folder, "index.json"), "--upstream", os.path.join(folder, "upstream.json"),
            "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"], "--release", job["version"],
            "--programs", os.path.join(folder, "programs.json"), *(f"--on={name}" for name in job.get("on") or ()),
+           *(f"--over={tag}" for tag in job.get("over") or ()),
            "--out", out, "--work", os.path.join(work, "tmp"), *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request)
         return os.path.dirname(request) if os.path.isfile(request) else None
 
@@ -437,9 +438,10 @@ def rows_out(text, runtime, version, platforms=None):
     return "".join(kept), gone
 
 
-def only_beside(old, new, runtime, version):
+def only_beside(old, new, runtime, version, over=None):
     """Why the change from OLD to NEW ({path: text or None}) is more than lines that run VERSION beside the pin and VERSION's own
-    builds; None when it is nothing else. The pins, the pinned lines and every other line are the same bytes then."""
+    builds; None when it is nothing else. The pins, the pinned lines and every other line are the same bytes then. OVER, of a
+    request: the older releases whose lines beside the pin leave in the same change."""
     for path in sorted(old.keys() | new.keys()):
         a, b = old.get(path), new.get(path)
         if a == b:
@@ -447,6 +449,8 @@ def only_beside(old, new, runtime, version):
         if a is None or b is None:
             return f"it {'adds' if a is None else 'removes'} {path}"
         if path.startswith("matrices/") and path.endswith(".cells"):
+            for tag in (over or {}).get("lines", ()):
+                a, _ = rows_out(a, runtime, tag, set(over["platforms"]))
             before, _ = rows_out(a, runtime, version)
             after, _ = rows_out(b, runtime, version)
             if after != before:
@@ -528,6 +532,7 @@ class Release:
 class Road:
     def __init__(self, top, dry=False):
         self.top, self.dry, self.notes, self.events = top, dry, [], []
+        self.outs = {}          # (runtime, version): the platforms that have it, as the lists call them, None for all
         sys.path.insert(0, os.path.join(top, "scripts"))
         import dashboard_post
         import version_trigger
@@ -803,6 +808,14 @@ class Road:
             return ["android"] if phones is None else [f"android:{phone}" for phone in phones]
         return sorted(rel.new) if rel.round > 1 and rel.new else None
 
+    def over(self, rel, tip):
+        """The older releases of REL's runtime whose lines beside the pin leave when REL's come: those this script put there."""
+        key, mine = (lambda version: self.vt.version_key(rel.runtime, version)), {}      # noqa: E731
+        for r in self.releases():
+            if r.runtime == rel.runtime and key(r.version) < key(rel.version) and r.step("landed"):
+                mine[r.version] = mine.get(r.version, True) and r.step("landed")["by"] != FOUND
+        return sorted((v for v, own in mine.items() if own and self.lines_on(Release(self.top, rel.runtime, v), tip)), key=key)
+
     def before_lines(self, rel, tip):
         """TIP; or, when a person put REL's lines onto main before there was a request for them, the commit before those lines, and the
         request is for what they are for: a request made after them has no line to add, so no night would be followed."""
@@ -825,7 +838,7 @@ class Road:
         """One preparation at TIP -> (END, the folder it brought back or None)."""
         on = rel.request.get("on") if approved else self.scope(rel)
         job = dict(runtime=rel.runtime, version=rel.version, round=rel.round, base=tip, at_once=self.paths["checks_at_once"], date=read(os.path.join(folder, "day.json")),
-                   on=on, approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
+                   on=on, over=self.over(rel, tip), approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
         place = self.place()
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
             for n in ("index.json", "upstream.json", "lengths.json", "programs.json"):
@@ -1043,12 +1056,14 @@ class Road:
             for name, (before, after) in blobs.items():
                 if (self.dp.rev(self.top, f"{tip}:{name}"), self.dp.rev(self.top, f"{tree}:{name}")) != (before, after):
                     raise Held(f"{name} is not the file the patch was made from")
-            self.beside_only(rel, tip, tree, set(blobs))
+            self.beside_only(rel, tip, tree, set(blobs), over=request["beside"].get("over"))
             phones = [p["display"] for p in request["beside"]["phones"].values() if p["lines"]]
             # every release gets the same sentences: a number stands behind a colon, a version behind the name of its runtime
             message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
                        f"Lines: {request['beside']['twins']}. Files: {len(request['beside']['files'])}.\n"
-                       + "".join(f"Phone: {phone}\n" for phone in phones) +
+                       + "".join(f"Phone: {phone}\n" for phone in phones)
+                       + "".join(f"Out of the lists in their place: {rel.runtime} {tag}. Its lines: {n}.\n"
+                                 for tag, n in request["beside"].get("over", {}).get("lines", {}).items()) +
                        f"The {rel.runtime} {rel.version} lines run in the same session as the pinned lines before them. The pins, the pinned\n"
                        "lines and their numbers do not change. This takes the lines out again:\n"
                        f"python3 scripts/release_road.py drop {rel.release}\n"
@@ -1079,11 +1094,11 @@ class Road:
                 out[name] = free
         return out
 
-    def beside_only(self, rel, old, new, expected=None):
+    def beside_only(self, rel, old, new, expected=None, over=None):
         names = self.git("diff", "--name-only", "--no-renames", old, new, what="cannot compare the trees").split("\n")[:-1]
         if expected is not None and set(names) != expected:
             raise Held(f"the change touches {', '.join(sorted(set(names) ^ expected)[:3])} besides the patch's files", person=True)
-        why = only_beside({n: self.show(old, n) for n in names}, {n: self.show(new, n) for n in names}, rel.runtime, rel.version)
+        why = only_beside({n: self.show(old, n) for n in names}, {n: self.show(new, n) for n in names}, rel.runtime, rel.version, over)
         if why:
             raise Held(f"not only lines beside the pin: {why}", person=True)
 
@@ -1177,7 +1192,8 @@ class Road:
                 alone, after = self.goes_on(tip, patch, tmp, "alone"), self.goes_on(tree, patch, tmp, "after")
                 if alone and after and after[0] <= alone[0]:
                     try:        # and the two together are the move and these lines, nothing else, whichever comes first
-                        self.beside_only(rel, *((after[1], alone[1]) if how == "without" else (alone[1], after[1])))
+                        self.beside_only(rel, *((after[1], alone[1]) if how == "without" else (alone[1], after[1])),
+                                         over=rel.request["beside"].get("over") if how == "with" else None)
                     except Held as e:
                         log(f"{rel.name}: {name} {how} these lines: {e}")
                     else:
@@ -1543,13 +1559,8 @@ class Road:
         """The next steps of one release, as far as they go -> (what comes next, in words; is it a person's?)."""
         pinned = rows.get(rel.runtime, {}).get("pinned")
         key = lambda v: self.vt.version_key(rel.runtime, v)      # noqa: E731
-        if newest.get(rel.runtime) and key(newest[rel.runtime]) > key(rel.version):
-            why = f"{newest[rel.runtime]} is out"
-            if self.lines_on(rel, tip):
-                if not rel.step("landed") or rel.step("landed")["by"] == FOUND:
-                    why += "; its lines beside the pin stay, a person put them there"
-                else:
-                    self.drop(rel, why, "the newer release")
+        if newest.get(rel.runtime) and key(newest[rel.runtime]) > key(rel.version) and self.overtaken(rel, tip, newest[rel.runtime]):
+            why = f"{newest[rel.runtime]} is out" + ("; its lines beside the pin stay, a person put them there" if self.lines_on(rel, tip) else "")
             rel.save(closed=why)
             return why, False
         begun = Release(self.top, rel.runtime, rel.version).state if rel.round > 1 else {}
@@ -1599,6 +1610,22 @@ class Road:
                     + f"; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), True
         return (f"beside the pin since {landed}, {pairs} measured" + (
             f", {self.one_more(n)}: one more night before the pin is asked about" if n["again"] else "") + "; the nights go on"), False
+
+    def overtaken(self, rel, tip, newer):
+        """Whether REL is over because NEWER is out. Lines that this script put onto main leave with the commit that brings the newer
+        one's (over), a platform at a time, and REL is over when none is left; until then its nights go on. Lines of a person's stay,
+        and are not followed any more once the newer one has its own beside them. A release without lines is over when the newer one
+        is out for all that it was for, or has lines there already."""
+        names = lambda found: {line.split()[0] for lines in found.values() for line in lines}      # noqa: E731
+        here, there = (names(self.lines_on(r, tip)) for r in (rel, Release(self.top, rel.runtime, newer)))
+        if here:
+            return here <= there and (not rel.step("landed") or rel.step("landed")["by"] == FOUND)
+        if rel.step("landed"):
+            return bool(there)
+        out = self.outs.get((rel.runtime, newer))
+        mine = ({p for p, stats in rel.request["platforms"].items() if stats["twins"]} if rel.step("prepared") else
+                set(rel.state["on"]) if rel.state.get("on") else self.outs.get((rel.runtime, rel.version)))
+        return out is None or (mine is not None and mine <= out) or bool(there if mine is None else there & mine)
 
     def one(self, rel, *args):
         """advance() and the page, with what stops them written down -> (words for the line, is it a new stop?)"""
@@ -1751,6 +1778,7 @@ class Road:
             before = [r for r in landed if r.round < rel.round]
             if before or out_on:
                 rel.new = word(out_on or row["platforms"]) - (word(before[-1].request.get("out_on") or ()) if before else set())
+        self.outs[runtime, version] = word(out_on) if out_on else None
         for rel in mine:
             rel.missing = [platform for platform in row["platforms"] if platform not in out_on] if out_on else []
 

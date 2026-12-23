@@ -553,6 +553,34 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     return platforms, files, devices, twinned, phones
 
 
+def queue_in_place(root, runtime, version, *more, over=(), on=None):
+    """queue_twins on lists from which the lines beside of the releases OVER are gone, on each platform that gets lines of VERSION: both
+    need the same time of a week, and a platform keeps the older ones while it gets no newer. -> (what queue_twins says,
+    {"platforms": where, "lines": {release: how many are gone}, "files": the lists they left}, or None)."""
+    if not over:
+        return queue_twins(root, runtime, version, *more, on=on), None
+    from release_road import rows_out       # here: release_road.py reads this file
+    whole = {file: (root / file).read_bytes() for file in weekly_files(root)}
+    names = {line.split()[0] for data in whole.values() for tag in over for line in rows_out(data.decode("utf-8"), RUNTIMES[runtime], tag)[1]}
+    names &= names if on is None else on.keys()
+    while True:
+        lines, files = dict.fromkeys(over, 0), []
+        for file, data in whole.items():
+            text = data.decode("utf-8")
+            for tag in over:
+                text, gone = rows_out(text, RUNTIMES[runtime], tag, names)
+                lines[tag] += len(gone)
+            (root / file).write_bytes(text.encode("utf-8"))
+            files += [file] * (text.encode("utf-8") != data)
+        found = queue_twins(root, runtime, version, *more, on=on)
+        none = {name for name in names if not found[0].get(name, {}).get("twins")}
+        if not none:
+            return found, dict(platforms=sorted(names), lines={tag: n for tag, n in lines.items() if n}, files=files) if files else None
+        names -= none
+        for file, data in whole.items():
+            (root / file).write_bytes(data)
+
+
 def device_steps(version, devices, twinned, phones):
     """What a person does for each device so that the beside lines can run, and when: the Android phones get their
     builds from the evening step of the weekly job (docs/dashboard-recurring-job-v1.md, section 13)."""
@@ -1228,6 +1256,8 @@ def summary(folder, request, destination):
         lines.append("The other platforms do not have it yet. Their lines, and the pin's move, come in a later round.")
     beside = request["beside"]
     lines.extend(["", f"Queued {beside['twins']} beside twins."])
+    for tag, count in beside.get("over", {}).get("lines", {}).items():
+        lines.append(f"In their place the {count} lines beside={tag} go out of the {', '.join(beside['over']['platforms'])} lists, in the same patch.")
     if request.get("on"):
         lines.append("Only for: " + ", ".join(request["on"]) + ".")
     for file, count in beside["files"].items():
@@ -1300,10 +1330,10 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
     programs = record_programs(scratch, runtime, args.programs) if args.programs else []
-    platforms, files, devices, twinned, phones = queue_twins(
+    (platforms, files, devices, twinned, phones), over = queue_in_place(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
-        read_json(args.lengths) if args.lengths else None, out_on, named_on(scratch, args.on) if args.on else None)
-    beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices,
+        read_json(args.lengths) if args.lengths else None, out_on, over=args.over, on=named_on(scratch, args.on) if args.on else None)
+    beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices, **({"over": over} if over else {}),
                   tree=None, validator=dict(rc=None, output=""), phones=phones,
                   device_steps=device_steps(version, devices, twinned, phones))
     beside_commit = base
@@ -1314,9 +1344,10 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
                              + (said[-1] if said else "nothing said"))
         git(scratch, "checkout", "-q", "--", ".")    # no line runs the builds that were recorded
     else:
-        rc, output = command_output([sys.executable, "-B", "scripts/validate_cells.py", *files], scratch)
+        changed = sorted({*files, *(over or {}).get("files", ())})
+        rc, output = command_output([sys.executable, "-B", "scripts/validate_cells.py", *changed], scratch)
         beside["validator"] = dict(rc=rc, output=output)
-        git(scratch, "add", "--", "android/engine-pins.json", *programs, *files)
+        git(scratch, "add", "--", "android/engine-pins.json", *programs, *changed)
         beside_commit = commit(scratch, f"Queue {runtime} {version} beside twins")
         beside.update(patch="beside.patch", tree=revision(scratch, f"{beside_commit}^{{tree}}"),
                       sha256=save_patch(scratch, folder, "beside.patch", base, beside_commit))
@@ -1606,6 +1637,8 @@ def main(argv=None):
                         help="lines for this platform alone (android, ios, mac, windows, linux), or for one phone (android:s26); can be repeated")
     runner.add_argument("--programs", type=Path, metavar="JSON", help="{registry: {label: entry}}: the release's programs for "
                         "the Windows and Linux lists, entered with the lines (scripts/release_road.py)")
+    runner.add_argument("--over", action="append", default=[], metavar="TAG", help="a release whose lines beside the pin go out of the "
+                        "lists in the same patch, on each platform that gets lines of the new one; several times for several")
     runner.add_argument("--release", metavar="TAG", help="only this release (some platforms can have a newer one than all have)")
     runner.add_argument("--pin-bump", type=Path, default=ROOT / "scripts/pin_bump.py")
     runner.add_argument("--lengths", type=Path, metavar="JSON",
