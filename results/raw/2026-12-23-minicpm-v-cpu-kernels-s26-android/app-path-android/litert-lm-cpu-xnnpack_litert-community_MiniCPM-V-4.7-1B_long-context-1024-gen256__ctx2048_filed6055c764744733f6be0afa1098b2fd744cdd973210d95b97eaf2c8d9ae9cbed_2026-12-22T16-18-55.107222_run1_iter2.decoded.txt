@@ -1,0 +1,26 @@
+1. Real-time location tracking without data storage.  
+A phone can provide precise location updates as it moves, whereas a cloud model must wait for storage to process the data.
+
+2. Secure messaging without encryption.  
+A phone can send and receive messages instantly, but a cloud model may require encryption to protect data before transmission.
+
+3. Automatic video recording.  
+A phone can record videos on the go, but a cloud model may need to save files to a cloud for later viewing.
+
+4. Local app updates.  
+A phone can install and apply app updates directly, avoiding downloads from the cloud.
+
+5. Voice commands for daily tasks.  
+A phone can interpret voice commands and perform actions, but a cloud model may require additional processing for understanding.
+
+6. Battery optimization.  
+A phone can manage power usage efficiently, but a cloud model may consume more power to maintain performance.
+
+7. Camera calibration without storage.  
+A phone can adjust camera settings in real time, but a cloud model may need to store calibration data.
+
+8. Multi-screen multitasking.  
+A phone can display multiple apps simultaneously, but a cloud model may require separate storage for each screen.
+
+9. Weather updates without downloading.  
+A phone can show current weather locally

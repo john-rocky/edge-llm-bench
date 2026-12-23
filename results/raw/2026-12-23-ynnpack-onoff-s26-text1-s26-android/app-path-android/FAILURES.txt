@@ -1,0 +1,1 @@
+litert-lm-cpu litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-Omni-2B_int8_gpu.litertlm rc=1

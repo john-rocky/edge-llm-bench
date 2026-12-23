@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "id": "2d19b8ab-8e0e-48c4-8730-13d69376b326",
+  "runtime": "litert-lm-gpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+  "model": {
+    "id": "litert-community/MiniCPM-V-4.7-1B",
+    "quantization": "unrecorded (artifact name carries no quant label)",
+    "file": "litert-community_MiniCPM-V-4.7-1B_MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
+    "sha256": "f2bc23da169708bfe5b6186f10156cffc764e700d491187eac2b442abc5ac0dd",
+    "bytes": 2168207360
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-23T05:50:52Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 4742.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 12.9,
+    "exitCode": 0,
+    "backendRegistered": [
+      "Choose backend: gpu",
+      "max_tokens: 2048",
+      "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
+      "Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.",
+      "RegisterAccelerator: ptr=<addr>, name=YNNPackAccelerator",
+      "YNNPACK CPU accelerator registered.",
+      "RegisterAccelerator: ptr=<addr>, name=CpuAccelerator",
+      "XNNPACK CPU accelerator registered.",
+      "Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).",
+      "Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).",
+      "Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).",
+      "Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).",
+      "Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).",
+      "Replacing 1021 out of 1021 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).",
+      "Replacing 1049 out of 1049 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode)."
+    ],
+    "engineBuild": "v0.21.0-pregpu",
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_MiniCPM-V-4.7-1B_MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2",
+    "gpuAccelerator": "prebuilt-dynamic",
+    "gpuAcceleratorLine": "INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.",
+    "regime": "warm",
+    "warmupIteration": {
+      "promptTokensPerSecond": 2279.44,
+      "decodeTokensPerSecond": 55.81,
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "firstTokenLatencyMS": 470.0
+    },
+    "nativeBenchmark": {
+      "iterationsRequested": 2,
+      "iterationsParsed": 2,
+      "measuredIteration": 2,
+      "requestedPrefillTokens": 1024,
+      "requestedDecodeTokens": 256,
+      "prefillTurns": 1,
+      "loggedPrefillTokens": [
+        1024
+      ],
+      "decodeTurns": 1,
+      "loggedDecodeTokens": [
+        256
+      ],
+      "countsMatch": true
+    },
+    "roundIndex": 2,
+    "launchIndex": 3,
+    "launchID": "b1b2f9a3-223b-4db7-ab64-a7e734508ae1",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 29.9,
+    "batteryTemperatureFinalC": 30.3,
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": null,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [],
+    "iterationIndex": 1
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 450.0,
+    "promptTokensPerSecond": 2344.39,
+    "decodeTokensPerSecond": 57.78,
+    "promptTokenCount": 1024,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 665.66015625,
+    "memoryPeakResidentMB": 1022.765625,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-gpu_litert-community_MiniCPM-V-4.7-1B_native-benchmark-1024x256__ctx2048_filed6055c764744733f6be0afa1098b2fd744cdd973210d95b97eaf2c8d9ae9cbed__warm_2026-12-23T05-50-52.032342_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}

@@ -1,0 +1,4 @@
+{"round": 1, "launch": 1, "cell": "litert-lm-cpu litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-Omni-2B_int8_gpu.litertlm"}
+{"round": 1, "launch": 2, "cell": "litert-lm-cpu-xnnpack litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-Omni-2B_int8_gpu.litertlm"}
+{"round": 1, "launch": 3, "cell": "litert-lm-cpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 1, "launch": 4, "cell": "litert-lm-cpu-xnnpack litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}

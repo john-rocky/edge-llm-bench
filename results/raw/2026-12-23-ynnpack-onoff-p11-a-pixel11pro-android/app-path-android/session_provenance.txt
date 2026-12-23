@@ -1,0 +1,2 @@
+session start 2026-12-23 11:42:44 cells=p11-a.cells cooldown=120s
+rounds=3 alternate=1 gate=off launches-per-cell-per-round=1 litert-context-iterations=2 llama-regime=cold-process

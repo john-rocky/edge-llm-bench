@@ -1,0 +1,6 @@
+cpu-capped litert-lm-cpu_litert-community_LFM3-Omni-2B-LiteRT_long-context-1024-gen256__ctx2048_file99b971e3d0a32494d349fd029c6d37ea20c87eb7a4224a9d36ece7a837b28df7_2026-12-23T03-32-52.297382_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)
+cpu cap gate timeout after 0s at 2026-12-23 12:33:16; ran anyway: policy0 3187.2/3628.8 MHz, policy6 3398.4/4742.4 MHz
+cpu-capped litert-lm-cpu-xnnpack_litert-community_LFM3-Omni-2B-LiteRT_long-context-1024-gen256__ctx2048_file99b971e3d0a32494d349fd029c6d37ea20c87eb7a4224a9d36ece7a837b28df7_2026-12-23T03-33-55.001420_run1: policy0 min 1996.8/3628.8 MHz (cpus 0-5); policy6 min 1977.6/4742.4 MHz (cpus 6-7)
+cpu cap gate timeout after 0s at 2026-12-23 12:34:17; ran anyway: policy0 2745.6/3628.8 MHz, policy6 2668.8/4742.4 MHz
+cpu-capped litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577_2026-12-23T03-35-05.612353_run1: policy0 min 1785.6/3628.8 MHz (cpus 0-5); policy6 min 1747.2/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-xnnpack_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577_2026-12-23T03-36-49.248760_run1: policy0 min 1785.6/3628.8 MHz (cpus 0-5); policy6 min 1747.2/4742.4 MHz (cpus 6-7)

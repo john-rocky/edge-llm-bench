@@ -1,0 +1,1419 @@
+CPUPOLICY policy0 2649000 0 1
+CPUPOLICY policy2 3379000 2 3 4 5
+CPUPOLICY policy6 4109000 6
+CPUMAX 2649000 3379000 4109000
+VmHWM:	  376828 kB
+VmRSS:	  285648 kB
+Cpus_allowed_list:	2-6
+VmHWM:	  376828 kB
+VmRSS:	  287328 kB
+Cpus_allowed_list:	2-6
+VmHWM:	  376828 kB
+VmRSS:	  288820 kB
+Cpus_allowed_list:	2-6
+VmHWM:	  376828 kB
+VmRSS:	  291412 kB
+Cpus_allowed_list:	2-6
+VmHWM:	  471160 kB
+VmRSS:	  471016 kB
+Cpus_allowed_list:	2-6
+VmHWM:	  502264 kB
+VmRSS:	  471712 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1204240 kB
+VmRSS:	 1204240 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1732552 kB
+VmRSS:	 1732552 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1778504 kB
+VmRSS:	 1778504 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1824840 kB
+VmRSS:	 1824840 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1873480 kB
+VmRSS:	 1873480 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1918664 kB
+VmRSS:	 1918664 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1968840 kB
+VmRSS:	 1968840 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2018056 kB
+VmRSS:	 2018056 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2060616 kB
+VmRSS:	 2060616 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2107528 kB
+VmRSS:	 2107528 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2151304 kB
+VmRSS:	 2151304 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2202888 kB
+VmRSS:	 2202888 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2245640 kB
+VmRSS:	 2245640 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2290952 kB
+VmRSS:	 2290952 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2336136 kB
+VmRSS:	 2336136 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2385928 kB
+VmRSS:	 2385928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2438088 kB
+VmRSS:	 2438088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2484872 kB
+VmRSS:	 2484872 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2529736 kB
+VmRSS:	 2529736 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2569160 kB
+VmRSS:	 2569160 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2620552 kB
+VmRSS:	 2620552 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2665608 kB
+VmRSS:	 2665608 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2710472 kB
+VmRSS:	 2710472 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2753928 kB
+VmRSS:	 2753928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2949036 kB
+VmRSS:	 2949036 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2979652 kB
+VmRSS:	 2948228 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2949924 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2949924 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2949928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2949928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2949928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2949988 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2950428 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2950492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2950672 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2950916 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2950976 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951096 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951160 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951228 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951228 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951292 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951292 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951292 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951332 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951340 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951592 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951712 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2951836 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952084 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952084 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952084 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952084 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952084 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	 2952092 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2980844 kB
+VmRSS:	  237520 kB
+Cpus_allowed_list:	2-6
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798006043.680623    6125 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798006043.680893    6125 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: 0
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_v0200.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: [1024]
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1798006043.680980    6125 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798006043.680984    6125 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798006043.680991    6125 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798006043.682456    6125 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798006043.682487    6125 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798006043.682493    6125 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798006043.682500    6125 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798006043.682656    6126 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798006043.682704    6126 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798006043.682713    6126 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798006043.709404    6125 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f226066f0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f226073a0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=2486, num_inputs=88, num_outputs=85, num_ops=1659
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=2486, num_inputs=88, num_outputs=85, num_ops=1659
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=2313, num_inputs=88, num_outputs=85, num_ops=1489
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=4099, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 800 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 800 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 800 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_v0200.litertlm_1797621747_1547124736.xnnpack_cache'.
+VERBOSE: Replacing 1562 out of 1659 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 1562 out of 1659 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1393 out of 1489 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 2 (decode).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 4 (odml.cache_update.impl).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 5 (odml.sdpa_transposed.impl).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 8 (odml.cache_update.impl_0).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 9 (odml.sdpa_transposed.impl_0).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 12 (odml.cache_update.impl_1).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 13 (odml.sdpa_transposed.impl_1).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 16 (odml.cache_update.impl_2).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 17 (odml.sdpa_transposed.impl_2).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 20 (odml.cache_update.impl_3).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 21 (odml.sdpa_transposed.impl_3).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 24 (odml.cache_update.impl_4).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 25 (odml.sdpa_transposed.impl_4).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 28 (odml.cache_update.impl_5).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 29 (odml.sdpa_transposed.impl_5).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 32 (odml.cache_update.impl_6).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 33 (odml.sdpa_transposed.impl_6).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 36 (odml.cache_update.impl_7).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 37 (odml.sdpa_transposed.impl_7).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 40 (odml.cache_update.impl_8).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 41 (odml.sdpa_transposed.impl_8).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 44 (odml.cache_update.impl_9).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 45 (odml.sdpa_transposed.impl_9).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 48 (odml.cache_update.impl_10).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 49 (odml.sdpa_transposed.impl_10).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 52 (odml.cache_update.impl_11).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 53 (odml.sdpa_transposed.impl_11).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 56 (odml.cache_update.impl_12).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 57 (odml.sdpa_transposed.impl_12).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 60 (odml.cache_update.impl_13).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 61 (odml.sdpa_transposed.impl_13).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 64 (odml.cache_update.impl_14).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 65 (odml.sdpa_transposed.impl_14).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 68 (odml.cache_update.impl_15).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 69 (odml.sdpa_transposed.impl_15).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 72 (odml.cache_update.impl_16).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 73 (odml.sdpa_transposed.impl_16).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 76 (odml.cache_update.impl_17).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 77 (odml.sdpa_transposed.impl_17).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 80 (odml.cache_update.impl_18).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 81 (odml.sdpa_transposed.impl_18).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 84 (odml.cache_update.impl_19).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 85 (odml.sdpa_transposed.impl_19).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 88 (odml.cache_update.impl_20).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 89 (odml.sdpa_transposed.impl_20).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 92 (odml.cache_update.impl_21).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 93 (odml.sdpa_transposed.impl_21).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 96 (odml.cache_update.impl_22).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 97 (odml.sdpa_transposed.impl_22).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 100 (odml.cache_update.impl_23).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 101 (odml.sdpa_transposed.impl_23).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 104 (odml.cache_update.impl_24).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 105 (odml.sdpa_transposed.impl_24).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 108 (odml.cache_update.impl_25).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 109 (odml.sdpa_transposed.impl_25).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 112 (odml.cache_update.impl_26).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 113 (odml.sdpa_transposed.impl_26).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 116 (odml.cache_update.impl_27).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 117 (odml.sdpa_transposed.impl_27).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 120 (odml.cache_update.impl_28).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 121 (odml.sdpa_transposed.impl_28).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 124 (odml.cache_update.impl_29).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 125 (odml.sdpa_transposed.impl_29).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 128 (odml.cache_update.impl_30).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 129 (odml.sdpa_transposed.impl_30).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 132 (odml.cache_update.impl_31).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 133 (odml.sdpa_transposed.impl_31).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 136 (odml.cache_update.impl_32).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 137 (odml.sdpa_transposed.impl_32).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 140 (odml.cache_update.impl_33).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 141 (odml.sdpa_transposed.impl_33).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 144 (odml.cache_update.impl_34).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 145 (odml.sdpa_transposed.impl_34).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 148 (odml.cache_update.impl_35).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 149 (odml.sdpa_transposed.impl_35).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 152 (odml.cache_update.impl_36).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 153 (odml.sdpa_transposed.impl_36).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 156 (odml.cache_update.impl_37).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 157 (odml.sdpa_transposed.impl_37).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 160 (odml.cache_update.impl_38).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 161 (odml.sdpa_transposed.impl_38).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 164 (odml.cache_update.impl_39).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 165 (odml.sdpa_transposed.impl_39).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 168 (odml.cache_update.impl_40).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 169 (odml.sdpa_transposed.impl_40).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 173 (odml.cache_update.impl_41).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 174 (odml.sdpa_transposed.impl_41).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 177 (odml.cache_update.impl_42).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 178 (odml.sdpa_transposed.impl_42).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 181 (odml.cache_update.impl_43).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 182 (odml.sdpa_transposed.impl_43).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 185 (odml.cache_update.impl_44).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 186 (odml.sdpa_transposed.impl_44).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 189 (odml.cache_update.impl_45).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 190 (odml.sdpa_transposed.impl_45).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 193 (odml.cache_update.impl_46).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 194 (odml.sdpa_transposed.impl_46).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 197 (odml.cache_update.impl_47).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 198 (odml.sdpa_transposed.impl_47).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 201 (odml.cache_update.impl_48).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 202 (odml.sdpa_transposed.impl_48).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 205 (odml.cache_update.impl_49).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 206 (odml.sdpa_transposed.impl_49).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 209 (odml.cache_update.impl_50).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 210 (odml.sdpa_transposed.impl_50).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 213 (odml.cache_update.impl_51).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 214 (odml.sdpa_transposed.impl_51).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 217 (odml.cache_update.impl_52).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 218 (odml.sdpa_transposed.impl_52).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 221 (odml.cache_update.impl_53).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 222 (odml.sdpa_transposed.impl_53).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 225 (odml.cache_update.impl_54).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 226 (odml.sdpa_transposed.impl_54).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 229 (odml.cache_update.impl_55).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 230 (odml.sdpa_transposed.impl_55).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 233 (odml.cache_update.impl_56).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 234 (odml.sdpa_transposed.impl_56).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 237 (odml.cache_update.impl_57).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 238 (odml.sdpa_transposed.impl_57).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 241 (odml.cache_update.impl_58).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 242 (odml.sdpa_transposed.impl_58).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 245 (odml.cache_update.impl_59).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 246 (odml.sdpa_transposed.impl_59).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 249 (odml.cache_update.impl_60).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 250 (odml.sdpa_transposed.impl_60).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 253 (odml.cache_update.impl_61).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 254 (odml.sdpa_transposed.impl_61).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 257 (odml.cache_update.impl_62).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 258 (odml.sdpa_transposed.impl_62).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 261 (odml.cache_update.impl_63).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 262 (odml.sdpa_transposed.impl_63).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 265 (odml.cache_update.impl_64).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 266 (odml.sdpa_transposed.impl_64).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 269 (odml.cache_update.impl_65).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 270 (odml.sdpa_transposed.impl_65).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 273 (odml.cache_update.impl_66).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 274 (odml.sdpa_transposed.impl_66).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 277 (odml.cache_update.impl_67).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 278 (odml.sdpa_transposed.impl_67).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 281 (odml.cache_update.impl_68).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 282 (odml.sdpa_transposed.impl_68).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 285 (odml.cache_update.impl_69).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 286 (odml.sdpa_transposed.impl_69).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 289 (odml.cache_update.impl_70).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 290 (odml.sdpa_transposed.impl_70).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 293 (odml.cache_update.impl_71).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 294 (odml.sdpa_transposed.impl_71).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 297 (odml.cache_update.impl_72).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 298 (odml.sdpa_transposed.impl_72).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 301 (odml.cache_update.impl_73).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 302 (odml.sdpa_transposed.impl_73).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 305 (odml.cache_update.impl_74).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 306 (odml.sdpa_transposed.impl_74).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 309 (odml.cache_update.impl_75).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 310 (odml.sdpa_transposed.impl_75).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 313 (odml.cache_update.impl_76).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 314 (odml.sdpa_transposed.impl_76).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 317 (odml.cache_update.impl_77).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 318 (odml.sdpa_transposed.impl_77).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 321 (odml.cache_update.impl_78).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 322 (odml.sdpa_transposed.impl_78).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 325 (odml.cache_update.impl_79).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 326 (odml.sdpa_transposed.impl_79).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 329 (odml.cache_update.impl_80).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 330 (odml.sdpa_transposed.impl_80).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 333 (odml.cache_update.impl_81).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 334 (odml.sdpa_transposed.impl_81).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 337 (odml.cache_update.impl_82).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 338 (odml.sdpa_transposed.impl_82).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 342 (odml.cache_update.impl_83).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 343 (odml.sdpa_transposed.impl_83).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 346 (odml.cache_update.impl_84).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 347 (odml.sdpa_transposed.impl_84).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 350 (odml.cache_update.impl_85).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 351 (odml.sdpa_transposed.impl_85).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 354 (odml.cache_update.impl_86).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 355 (odml.sdpa_transposed.impl_86).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 358 (odml.cache_update.impl_87).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 359 (odml.sdpa_transposed.impl_87).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 362 (odml.cache_update.impl_88).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 363 (odml.sdpa_transposed.impl_88).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 366 (odml.cache_update.impl_89).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 367 (odml.sdpa_transposed.impl_89).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 370 (odml.cache_update.impl_90).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 371 (odml.sdpa_transposed.impl_90).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 374 (odml.cache_update.impl_91).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 375 (odml.sdpa_transposed.impl_91).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 378 (odml.cache_update.impl_92).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 379 (odml.sdpa_transposed.impl_92).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 382 (odml.cache_update.impl_93).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 383 (odml.sdpa_transposed.impl_93).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 386 (odml.cache_update.impl_94).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 387 (odml.sdpa_transposed.impl_94).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 390 (odml.cache_update.impl_95).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 391 (odml.sdpa_transposed.impl_95).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 394 (odml.cache_update.impl_96).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 395 (odml.sdpa_transposed.impl_96).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 398 (odml.cache_update.impl_97).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 399 (odml.sdpa_transposed.impl_97).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 402 (odml.cache_update.impl_98).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 403 (odml.sdpa_transposed.impl_98).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 406 (odml.cache_update.impl_99).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 407 (odml.sdpa_transposed.impl_99).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 410 (odml.cache_update.impl_100).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 411 (odml.sdpa_transposed.impl_100).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 414 (odml.cache_update.impl_101).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 415 (odml.sdpa_transposed.impl_101).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 418 (odml.cache_update.impl_102).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 419 (odml.sdpa_transposed.impl_102).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 422 (odml.cache_update.impl_103).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 423 (odml.sdpa_transposed.impl_103).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 426 (odml.cache_update.impl_104).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 427 (odml.sdpa_transposed.impl_104).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 430 (odml.cache_update.impl_105).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 431 (odml.sdpa_transposed.impl_105).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 434 (odml.cache_update.impl_106).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 435 (odml.sdpa_transposed.impl_106).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 438 (odml.cache_update.impl_107).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 439 (odml.sdpa_transposed.impl_107).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 442 (odml.cache_update.impl_108).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 443 (odml.sdpa_transposed.impl_108).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 446 (odml.cache_update.impl_109).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 447 (odml.sdpa_transposed.impl_109).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 450 (odml.cache_update.impl_110).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 451 (odml.sdpa_transposed.impl_110).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 454 (odml.cache_update.impl_111).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 455 (odml.sdpa_transposed.impl_111).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 458 (odml.cache_update.impl_112).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 459 (odml.sdpa_transposed.impl_112).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 462 (odml.cache_update.impl_113).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 463 (odml.sdpa_transposed.impl_113).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 466 (odml.cache_update.impl_114).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 467 (odml.sdpa_transposed.impl_114).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 470 (odml.cache_update.impl_115).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 471 (odml.sdpa_transposed.impl_115).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 474 (odml.cache_update.impl_116).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 475 (odml.sdpa_transposed.impl_116).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 478 (odml.cache_update.impl_117).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 479 (odml.sdpa_transposed.impl_117).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 482 (odml.cache_update.impl_118).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 483 (odml.sdpa_transposed.impl_118).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 486 (odml.cache_update.impl_119).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 487 (odml.sdpa_transposed.impl_119).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 490 (odml.cache_update.impl_120).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 491 (odml.sdpa_transposed.impl_120).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 494 (odml.cache_update.impl_121).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 495 (odml.sdpa_transposed.impl_121).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 498 (odml.cache_update.impl_122).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 499 (odml.sdpa_transposed.impl_122).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 502 (odml.cache_update.impl_123).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 503 (odml.sdpa_transposed.impl_123).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 506 (odml.cache_update.impl_124).
+VERBOSE: Replacing 5 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 507 (odml.sdpa_transposed.impl_124).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f22696270, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f22696120, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f22695f60, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798006046.746215    6125 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798006046.746233    6125 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798006046.746237    6125 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798006046.746246    6125 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798006046.746482    6125 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798006046.747012    6125 litert_lm_lib.cc:1612] Running single-turn conversation
+VERBOSE: Replacing 1814 out of 2121 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 170 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 1645 out of 1951 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 170 partitions for subgraph 2 (decode).
+I0000 00:00:1798006062.144570    6125 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798006079.674112    6125 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 3063.69 ms
+    - Init LLM metadata: 0.02 ms
+    - Init Model assets: 1.30 ms
+    - Init Tokenizer: 515.19 ms
+    - Init Total: 3065.42 ms
+--------------------------------------------------
+  Time to first token: 14.46 s
+  Init to first token: 18.46 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 14.389167472s duration.
+      Prefill Speed: 71.16 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 18.537373592s duration.
+      Decode Speed: 13.81 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798006079.674292    6125 litert_lm_lib.cc:1677] Sleeping for 2m before iteration 2 of 2...
+I0000 00:00:1798006199.676411    6125 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798006199.682161    6125 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798006230.974786    6125 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.30 ms
+    - Init Executor: 3063.69 ms
+    - Init LLM metadata: 0.02 ms
+    - Init Model assets: 1.30 ms
+    - Init Tokenizer: 515.19 ms
+    - Init Total: 3065.42 ms
+--------------------------------------------------
+  Time to first token: 13.41 s
+  Init to first token: 169.43 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 13.343735975s duration.
+      Prefill Speed: 76.74 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 17.945749666s duration.
+      Decode Speed: 14.27 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798006230.975001    6125 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.16 ms
+    - Init Executor: 3063.69 ms
+    - Init LLM metadata: 0.02 ms
+    - Init Model assets: 1.30 ms
+    - Init Session: 0.12 ms
+    - Init Tokenizer: 515.19 ms
+    - Init Total: 3065.42 ms
+--------------------------------------------------
+  Time to first token: 13.94 s
+  Init to first token: 93.95 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 73.95 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 14.04 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f226073a0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f226066f0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f22695f60, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f22696120, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f22696270, name=LiteRT GPU
+EXIT_CODE=0

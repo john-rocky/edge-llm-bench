@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "id": "c1d17119-d59a-4997-8cf7-50f652ccae4d",
+  "runtime": "litert-lm-cpu-xnnpack",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/Hy-MT3-1.8B",
+    "quantization": "unrecorded (artifact name carries no quant label)",
+    "file": "litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm",
+    "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4",
+    "bytes": 1828622336
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-23T02:49:34Z",
+  "device": {
+    "modelIdentifier": "Pixel 11 Pro",
+    "systemName": "Android",
+    "systemVersion": "17",
+    "securityPatch": "2026-12-05",
+    "soc": "Tensor G6",
+    "product": "grizzly",
+    "batteryLevel": 1.0,
+    "batteryState": "charging",
+    "serialSha256": "91fcc2bf0320c803a2ee0d8dc212d3d6b83985df13a1e69be5f31f18a5de20f8"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "taskset 7c",
+    "cpusAllowedList": "2-6",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 2649,
+        "start": 2649,
+        "hw": 2649,
+        "cpus": "0-1"
+      },
+      "policy2": {
+        "min": 3379,
+        "start": 3379,
+        "hw": 3379,
+        "cpus": "2-5"
+      },
+      "policy6": {
+        "min": 4109,
+        "start": 4109,
+        "hw": 4109,
+        "cpus": "6"
+      }
+    },
+    "contextTokens": 2048,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 64.6,
+    "exitCode": 0,
+    "backendRegistered": [
+      "Choose backend: cpu",
+      "enable_ynnpack: 0",
+      "max_tokens: 2048",
+      "RegisterAccelerator: ptr=<addr>, name=YNNPackAccelerator",
+      "YNNPACK CPU accelerator registered.",
+      "RegisterAccelerator: ptr=<addr>, name=CpuAccelerator",
+      "XNNPACK CPU accelerator registered.",
+      "Replacing 723 out of 861 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 129 partitions for subgraph 0 (prefill_128).",
+      "Replacing 723 out of 861 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 129 partitions for subgraph 1 (prefill_1024).",
+      "Replacing 611 out of 750 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 130 partitions for subgraph 2 (decode).",
+      "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
+      "Statically linked GPU accelerator registered.",
+      "Replacing 1949 out of 2275 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 127 partitions for subgraph 1 (prefill_1024).",
+      "Replacing 1731 out of 2062 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 130 partitions for subgraph 2 (decode)."
+    ],
+    "ynnpackMode": "0",
+    "ynnpackLines": {
+      "ops": 0,
+      "partitions": 0
+    },
+    "cpuKernels": "xnnpack",
+    "ynnpackRequested": "off",
+    "enableYnnpack": false,
+    "engineBuild": "v0.21.0",
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0 /data/local/tmp/llmbench/engines/v0.21.0/litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --enable_ynnpack=false --num_iterations=2",
+    "regime": "warm",
+    "warmupIteration": {
+      "promptTokensPerSecond": 164.71,
+      "decodeTokensPerSecond": 11.28,
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "firstTokenLatencyMS": 6310.0
+    },
+    "nativeBenchmark": {
+      "iterationsRequested": 2,
+      "iterationsParsed": 2,
+      "measuredIteration": 2,
+      "requestedPrefillTokens": 1024,
+      "requestedDecodeTokens": 256,
+      "prefillTurns": 1,
+      "loggedPrefillTokens": [
+        1024
+      ],
+      "decodeTurns": 1,
+      "loggedDecodeTokens": [
+        256
+      ],
+      "countsMatch": true
+    },
+    "roundIndex": 1,
+    "launchIndex": 3,
+    "launchID": "d220a8b3-2d6a-4d24-a239-14bf857ed498",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 27.1,
+    "batteryTemperatureFinalC": 28.8,
+    "batteryLevelFinal": 1.0,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": null,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [],
+    "iterationIndex": 1
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 6000.0,
+    "promptTokensPerSecond": 173.21,
+    "decodeTokensPerSecond": 11.44,
+    "promptTokenCount": 1024,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 3760.68359375,
+    "memoryPeakResidentMB": 3760.86328125,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu-xnnpack_litert-community_Hy-MT3-1.8B_native-benchmark-1024x256__ctx2048_fileea79895427058370be3e7528784e0797778875841735e6c53079e28f518fe60b__warm_2026-12-23T02-49-34.739445_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}

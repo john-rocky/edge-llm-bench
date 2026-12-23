@@ -1,0 +1,2 @@
+session start 2026-12-23 13:01:18 cells=s26-lfm3-cool.cells cooldown=120s
+rounds=3 alternate=1 gate=off launches-per-cell-per-round=1 litert-context-iterations=2 llama-regime=cold-process

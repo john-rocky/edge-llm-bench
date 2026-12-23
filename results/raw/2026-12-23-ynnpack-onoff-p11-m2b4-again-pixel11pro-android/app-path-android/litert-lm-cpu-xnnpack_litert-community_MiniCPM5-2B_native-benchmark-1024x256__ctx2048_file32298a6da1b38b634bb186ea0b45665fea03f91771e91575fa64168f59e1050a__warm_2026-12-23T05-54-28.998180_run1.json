@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "id": "e4b64a58-1fa6-4228-9e21-fd9d50d80d7e",
+  "runtime": "litert-lm-cpu-xnnpack",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/MiniCPM5-2B",
+    "quantization": "INT4 (blockwise-32 + OCTAV linears, int8 embedding)",
+    "file": "litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_v0200.litertlm",
+    "sha256": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
+    "bytes": 1547124736
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-23T05:54:28Z",
+  "device": {
+    "modelIdentifier": "Pixel 11 Pro",
+    "systemName": "Android",
+    "systemVersion": "17",
+    "securityPatch": "2026-12-05",
+    "soc": "Tensor G6",
+    "product": "grizzly",
+    "batteryLevel": 1.0,
+    "batteryState": "charging",
+    "serialSha256": "91fcc2bf0320c803a2ee0d8dc212d3d6b83985df13a1e69be5f31f18a5de20f8"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "taskset 7c",
+    "cpusAllowedList": "2-6",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 2649,
+        "start": 2649,
+        "hw": 2649,
+        "cpus": "0-1"
+      },
+      "policy2": {
+        "min": 3379,
+        "start": 3379,
+        "hw": 3379,
+        "cpus": "2-5"
+      },
+      "policy6": {
+        "min": 4109,
+        "start": 4109,
+        "hw": 4109,
+        "cpus": "6"
+      }
+    },
+    "contextTokens": 2048,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 188.7,
+    "exitCode": 0,
+    "backendRegistered": [
+      "Choose backend: cpu",
+      "enable_ynnpack: 0",
+      "max_tokens: 2048",
+      "RegisterAccelerator: ptr=<addr>, name=YNNPackAccelerator",
+      "YNNPACK CPU accelerator registered.",
+      "RegisterAccelerator: ptr=<addr>, name=CpuAccelerator",
+      "XNNPACK CPU accelerator registered.",
+      "Replacing 1562 out of 1659 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 0 (prefill_128).",
+      "Replacing 1562 out of 1659 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 1 (prefill_1024).",
+      "Replacing 1393 out of 1489 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 2 (decode).",
+      "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
+      "Statically linked GPU accelerator registered.",
+      "Replacing 1814 out of 2121 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 170 partitions for subgraph 1 (prefill_1024).",
+      "Replacing 1645 out of 1951 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 170 partitions for subgraph 2 (decode)."
+    ],
+    "ynnpackMode": "0",
+    "ynnpackLines": {
+      "ops": 0,
+      "partitions": 0
+    },
+    "cpuKernels": "xnnpack",
+    "ynnpackRequested": "off",
+    "enableYnnpack": false,
+    "engineBuild": "v0.21.0",
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0 /data/local/tmp/llmbench/engines/v0.21.0/litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_v0200.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --enable_ynnpack=false --num_iterations=2 --sleep_between_iterations=120s",
+    "regime": "warm",
+    "warmupIteration": {
+      "promptTokensPerSecond": 71.21,
+      "decodeTokensPerSecond": 13.79,
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "firstTokenLatencyMS": 14450.0
+    },
+    "nativeBenchmark": {
+      "iterationsRequested": 2,
+      "iterationsParsed": 2,
+      "measuredIteration": 2,
+      "requestedPrefillTokens": 1024,
+      "requestedDecodeTokens": 256,
+      "prefillTurns": 1,
+      "loggedPrefillTokens": [
+        1024
+      ],
+      "decodeTurns": 1,
+      "loggedDecodeTokens": [
+        256
+      ],
+      "countsMatch": true
+    },
+    "roundIndex": 2,
+    "launchIndex": 3,
+    "launchID": "0bf28ac5-8a42-43b4-a234-1abb1f3a22e7",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 32.8,
+    "batteryTemperatureFinalC": 32.7,
+    "batteryLevelFinal": 1.0,
+    "startTemperature": {
+      "gateC": 33.0,
+      "startC": 32.8,
+      "waitedSeconds": 0.3,
+      "warmStart": false
+    },
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": null,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [],
+    "iterationIndex": 1
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 13030.0,
+    "promptTokensPerSecond": 79.01,
+    "decodeTokensPerSecond": 14.46,
+    "promptTokenCount": 1024,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryPeakResidentMB": 2910.93359375,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu-xnnpack_litert-community_MiniCPM5-2B_native-benchmark-1024x256__ctx2048_file32298a6da1b38b634bb186ea0b45665fea03f91771e91575fa64168f59e1050a__warm_2026-12-23T05-54-28.998180_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}

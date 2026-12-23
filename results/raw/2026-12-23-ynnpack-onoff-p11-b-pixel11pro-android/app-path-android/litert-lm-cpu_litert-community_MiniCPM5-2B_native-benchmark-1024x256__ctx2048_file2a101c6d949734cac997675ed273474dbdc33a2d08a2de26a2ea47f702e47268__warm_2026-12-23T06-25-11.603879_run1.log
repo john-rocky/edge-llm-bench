@@ -1,0 +1,1192 @@
+CPUPOLICY policy0 2649000 0 1
+CPUPOLICY policy2 3379000 2 3 4 5
+CPUPOLICY policy6 4109000 6
+CPUMAX 2649000 3379000 4109000
+VmHWM:	 1212996 kB
+VmRSS:	 1212996 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1906916 kB
+VmRSS:	 1906916 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2352268 kB
+VmRSS:	 2352268 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2820732 kB
+VmRSS:	 2820732 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 3382384 kB
+VmRSS:	 3382384 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 3911064 kB
+VmRSS:	 3911064 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4903960 kB
+VmRSS:	 4903960 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4924408 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4930072 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4928220 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4936952 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4936952 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4890764 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4936952 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4931816 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4903700 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891236 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891244 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891616 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892432 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891752 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891720 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891808 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891868 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892456 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892472 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4891928 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892056 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892120 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892184 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892716 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892720 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892248 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892552 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892616 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893240 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893436 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893408 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892868 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892932 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893316 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892932 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892932 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892932 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893012 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892996 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893384 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4892996 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893076 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893924 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893072 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893872 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893072 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893180 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893152 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893652 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893072 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893072 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893128 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4939316 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4938276 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4938276 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4921712 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4939316 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4926468 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4939316 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4939316 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893836 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893472 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893472 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893472 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893876 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893736 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893216 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893308 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893916 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893608 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893712 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893880 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893460 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893148 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893760 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893448 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893436 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893452 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893824 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893616 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893456 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893780 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4894100 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4893144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5146364 kB
+VmRSS:	 4695088 kB
+Cpus_allowed_list:	2-6
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798006928.095454   13258 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798006928.095734   13258 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: [1024]
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1798006928.095818   13258 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798006928.095822   13258 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798006928.095829   13258 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798006928.097255   13258 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798006928.097291   13258 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798006928.097297   13258 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798006928.097303   13258 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798006928.097541   13259 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798006928.097578   13259 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798006928.097586   13259 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798006928.123830   13258 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007134a0d090, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007134a0d1e0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=552, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=2, num_tensors=2191, num_inputs=88, num_outputs=85, num_ops=1659
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=2191, num_inputs=88, num_outputs=85, num_ops=1659
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=1, num_tensors=2184, num_inputs=88, num_outputs=85, num_ops=1655
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 800 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 800 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 720 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+WARNING: Read-only tensor #8 (litert_torch.generative.export_hf.core.exportable_module.LiteRTExportableModuleForDecoderOnlyLMGenerate/transformers.models.llama.modeling_llama.LlamaForCausalLM_model/transformers.models.llama.modeling_llama.LlamaModel_model/transformers.models.llama.modeling_llama.LlamaDecoderLayer_0/transformers.models.llama.modeling_llama.LlamaAttention_self_attn;28) has an unaligned buffer (0x7121f097ec, required alignment 8); copying to an aligned heap buffer. Re-export the model to align buffers in the FlatBuffer and enable zero-copy mmap.
+VERBOSE: Replacing 2168 out of 2253 node(s) with delegate (YNNPackDelegate) node, yielding 87 partitions for subgraph 0 (prefill_128).
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+VERBOSE: Replacing 2118 out of 2290 node(s) with delegate (YNNPackDelegate) node, yielding 171 partitions for subgraph 1 (decode).
+VERBOSE: Replacing 2168 out of 2253 node(s) with delegate (YNNPackDelegate) node, yielding 87 partitions for subgraph 2 (prefill_1024).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm_1797621763_2563817472.xnnpack_cache'.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007134a31bb0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007134a32860, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007134a37b10, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798006928.838396   13258 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798006928.838484   13258 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798006928.838491   13258 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798006928.838497   13258 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798006928.838827   13258 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798006928.839915   13258 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798006937.119638   13258 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1798006961.212020   13258 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.04 ms
+    - Init Executor: 499.81 ms
+    - Init LLM metadata: 0.02 ms
+    - Init Model assets: 1.27 ms
+    - Init Tokenizer: 740.54 ms
+    - Init Total: 742.93 ms
+--------------------------------------------------
+  Time to first token: 8.29 s
+  Init to first token: 9.02 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 8.200063566s duration.
+      Prefill Speed: 124.88 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 24.171281384s duration.
+      Decode Speed: 10.59 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798006961.212175   13258 litert_lm_lib.cc:1677] Sleeping for 2m before iteration 2 of 2...
+I0000 00:00:1798007081.214329   13258 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798007081.222407   13258 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798007111.371067   13258 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.23 ms
+    - Init Executor: 499.81 ms
+    - Init LLM metadata: 0.02 ms
+    - Init Model assets: 1.27 ms
+    - Init Tokenizer: 740.54 ms
+    - Init Total: 742.93 ms
+--------------------------------------------------
+  Time to first token: 4.80 s
+  Init to first token: 157.92 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 4.69931718s duration.
+      Prefill Speed: 217.90 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 25.444178997s duration.
+      Decode Speed: 10.06 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798007111.371361   13258 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.14 ms
+    - Init Executor: 499.81 ms
+    - Init LLM metadata: 0.02 ms
+    - Init Model assets: 1.27 ms
+    - Init Session: 0.09 ms
+    - Init Tokenizer: 740.54 ms
+    - Init Total: 742.93 ms
+--------------------------------------------------
+  Time to first token: 6.55 s
+  Init to first token: 83.47 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 171.39 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 10.33 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007134a0d1e0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007134a0d090, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007134a37b10, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007134a32860, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007134a31bb0, name=LiteRT GPU
+EXIT_CODE=0

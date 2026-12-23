@@ -1,0 +1,59 @@
+{
+  "conditions" : {
+    "instrument" : "litert-lm native benchmark() via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 4,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "CF42355B-791F-4187-882A-5251B2724768",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 40.527311237973166,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 2199.0004265000002,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.875496959,
+    "memoryMedianMB" : 1020.3478164672852,
+    "memoryMedianResidentMB" : 2779,
+    "memoryPeakDuringDecodeMB" : 1251.0190963745117,
+    "memoryPeakResidentMB" : 2816.390625,
+    "memoryPostTeardownFootprintMB" : 973.0341949462891,
+    "memorySampleCount" : 94,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 470.9506014818273,
+    "wallSeconds" : 9.735428929328918
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B (.litertlm, mixed INT4 GPU, EKV 2048)",
+    "hfFilePatterns" : [
+      "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/LFM3-1.7B-LiteRT",
+    "id" : "litert-community\/LFM3-1.7B-LiteRT\/mixed_int4_gpu_ekv2048",
+    "onDiskSizeMB" : 1444,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+    "quantization" : "mixed: MLP gate\/up INT4 block-32, other fully connected and embedding weights INT8 per channel"
+  },
+  "modelRevision" : "b14a9e8a2b47554364a7b510fb7783590c83805e",
+  "runtime" : "litert-lm-cpu",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-23T05:53:16Z"
+}

@@ -1,0 +1,1 @@
+One short text question to Xiaomi-OCR-0 on a Galaxy S26 (SM-S942Q), LiteRT-LM v0.21.0, CPU with YNNPACK on (default) and off, and the GPU, 2026-12-23 15:07 to 15:09 JST. The question is in prompt.txt; each file is one launch, the command on its first line.

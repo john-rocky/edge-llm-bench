@@ -1,0 +1,9 @@
+{"round": 1, "launch": 1, "cell": "litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 1, "launch": 2, "cell": "litert-lm-cpu-xnnpack litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 1, "launch": 3, "cell": "litert-lm-gpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 2, "launch": 4, "cell": "litert-lm-gpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 2, "launch": 5, "cell": "litert-lm-cpu-xnnpack litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 2, "launch": 6, "cell": "litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 3, "launch": 7, "cell": "litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 3, "launch": 8, "cell": "litert-lm-cpu-xnnpack litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}
+{"round": 3, "launch": 9, "cell": "litert-lm-gpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"}

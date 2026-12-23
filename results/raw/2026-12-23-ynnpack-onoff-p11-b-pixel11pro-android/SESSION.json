@@ -1,0 +1,5 @@
+{
+ "campaign": "results/raw/2026-12-23-ynnpack-onoff-p11-b-pixel11pro-android",
+ "admitted": false,
+ "reason": "run by hand to compare YNNPACK on and off: a start temperature and a pause between the passes on the CPU rows, 60 seconds between the launches; its speeds are for the comparison of YNNPACK on and off, not for the dashboard lists"
+}

@@ -1,0 +1,15 @@
+1. **On-device inference**: A phone can run a trained model locally, delivering predictions in real time without sending data to a remote server, which is impossible for cloud models that rely on network latency.
+
+2. **Privacy preservation**: Because the model runs on the device, user data never leaves the phone, eliminating the risk of data breaches or unauthorized access that cloud models inherently expose.
+
+3. **Low latency**: Local inference eliminates the round-trip time associated with cloud communication, enabling immediate responses even in high-bandwidth environments.
+
+4. **Offline operation**: The model can be deployed without an internet connection, allowing the phone to function independently in remote or low-connectivity areas.
+
+5. **Energy efficiency**: Processing data locally reduces the computational load on the network, conserving battery life compared to cloud-based solutions.
+
+6. **Real-time feedback**: The phone can provide immediate, interactive responses, such as voice assistants or visual overlays, without waiting for cloud processing.
+
+7. **Customization**: Users can fine-tune the model to their specific needs, tailoring it to local language, culture, or domain expertise that cloud models cannot easily adapt.
+
+8. **Data sovereignty**: The model remains on the user’s device, ensuring compliance with data

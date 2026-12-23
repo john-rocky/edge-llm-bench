@@ -1,0 +1,29 @@
+1. Real-time location tracking without data storage.  
+A phone can provide current location as it’s being used, whereas a cloud model must wait for data to be stored.
+
+2. Access to internet without requiring an internet connection.  
+A phone can browse the web while plugged in or running offline, unlike a cloud model that needs continuous connectivity.
+
+3. Automatic video recording.  
+A phone can record video without saving it to cloud storage, allowing immediate review or use.
+
+4. Secure two-factor authentication.  
+A phone can generate and verify codes for login, ensuring security without relying on cloud credentials.
+
+5. Local app updates.  
+A phone can install and update apps directly from its device, avoiding cloud-based updates.
+
+6. Privacy-focused messaging.  
+A phone can send messages privately without sharing location or data to cloud services.
+
+7. Camera enhancements.  
+A phone can adjust brightness, contrast, and filters locally, improving image quality without cloud processing.
+
+8. Offline maps.  
+A phone can display navigation routes using local data, even when the internet is unavailable.
+
+9. Sound filtering.  
+A phone can mute or enhance audio locally, preventing cloud interference or unwanted noise.
+
+10. Battery optimization.  
+A phone can manage

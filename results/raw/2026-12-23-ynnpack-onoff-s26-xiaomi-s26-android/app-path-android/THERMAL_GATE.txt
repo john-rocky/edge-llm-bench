@@ -1,0 +1,2 @@
+cpu-capped litert-lm-cpu-xnnpack_litert-community_Xiaomi-OCR-0_native-benchmark-1024x256__ctx2048_file0283a26f1ce1c0b91dd993bfd1970d143eb679e513bf1903961856cf36e95e17__warm_2026-12-23T05-59-54.841590_run1: policy6 min 4512/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-xnnpack_litert-community_Xiaomi-OCR-0_native-benchmark-1024x256__ctx2048_file0283a26f1ce1c0b91dd993bfd1970d143eb679e513bf1903961856cf36e95e17__warm_2026-12-23T06-07-51.492243_run1: policy6 min 4339.2/4742.4 MHz (cpus 6-7)

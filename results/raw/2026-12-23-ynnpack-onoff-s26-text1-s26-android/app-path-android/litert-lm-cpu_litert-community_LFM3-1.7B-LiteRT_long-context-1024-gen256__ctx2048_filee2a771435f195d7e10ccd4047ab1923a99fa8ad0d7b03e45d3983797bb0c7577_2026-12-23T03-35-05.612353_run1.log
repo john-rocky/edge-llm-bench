@@ -1,0 +1,678 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 2745600 2668800
+VmHWM:	 1612604 kB
+VmRSS:	 1612604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2320120 kB
+VmRSS:	 2277568 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2320120 kB
+VmRSS:	 2284732 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2320120 kB
+VmRSS:	 2298880 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2320120 kB
+VmRSS:	 2315460 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2592804 kB
+VmRSS:	 2568600 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2666816 kB
+VmRSS:	 2612780 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2701568 kB
+VmRSS:	 2668508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2771256 kB
+VmRSS:	 2728564 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2824364 kB
+VmRSS:	 2820284 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 2873912 kB
+VmRSS:	 2830388 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2910420 kB
+VmRSS:	 2873768 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2979924 kB
+VmRSS:	 2921216 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2979924 kB
+VmRSS:	 2975468 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2112000 2112000
+VmHWM:	 2979924 kB
+VmRSS:	 2963144 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2979924 kB
+VmRSS:	 2963164 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2979924 kB
+VmRSS:	 2962960 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2979256 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2983672 kB
+VmRSS:	 2974508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036112 kB
+VmRSS:	 2989092 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036288 kB
+VmRSS:	 2974832 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974844 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974728 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974796 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2993224 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974768 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2980272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2984376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974564 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2982080 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974824 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3036344 kB
+VmRSS:	 2974452 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038472 kB
+VmRSS:	 2977088 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038472 kB
+VmRSS:	 2976920 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038476 kB
+VmRSS:	 2977020 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038476 kB
+VmRSS:	 2989452 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2977084 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976980 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2977076 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976868 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2984504 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976780 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2984228 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976884 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976752 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976800 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976688 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976804 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2993280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2984184 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2982712 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976624 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976640 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976592 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2976700 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2982820 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 2979416 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3038536 kB
+VmRSS:	 1980528 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797996858.799120    5384 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1797996858.799262    5384 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797996858.799305    5384 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797996858.799310    5384 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797996858.799315    5384 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797996858.810960    5384 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797996858.810988    5384 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797996858.810994    5384 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797996858.810993    5387 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797996858.811005    5384 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797996858.811039    5387 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797996858.811081    5387 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007160e07690, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007160e07310, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2044 out of 2102 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 0 (prefill_1024).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2044 out of 2102 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 1 (prefill_256).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2044 out of 2102 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 2 (prefill_64).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2044 out of 2102 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 3 (prefill_16).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 2044 out of 2102 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 4 (prefill_4).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 1882 out of 1933 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 5 (prefill_1).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+VERBOSE: Replacing 1882 out of 1933 node(s) with delegate (YNNPackDelegate) node, yielding 73 partitions for subgraph 6 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm_1797621311_1443627008.xnnpack_cache'.
+VERBOSE: Replacing 24 out of 95 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 24 out of 95 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 24 out of 95 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 24 out of 95 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 24 out of 95 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 24 out of 88 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 5 (prefill_1).
+VERBOSE: Replacing 24 out of 88 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 49 partitions for subgraph 6 (decode).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007160f6e0d0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007160e766d0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007160e77d90, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797996861.955490    5384 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797996861.955518    5384 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797996861.955523    5384 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797996861.955528    5384 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797996861.957758    5384 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797996861.958631    5384 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797996868.643804    5384 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+[thought] We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce a list of 25 distinct things (features/capabilities) that on-device AI (i.e., running on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences. Must not stop early; i.e., produce all 25 items.
+
+We need to ensure we have distinct items. Let's think about on-device AI capabilities: privacy, low latency, offline operation, real-time inference, no data transmission, ability to run on limited hardware, customization, integration with sensors, etc. Also, we can mention specific tasks like speech recognition, image classification[/thought]
+I0000 00:00:1797996883.085329    5384 litert_lm_lib.cc:261] Captured model output: We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce a list of 25 distinct things (features/capabilities) that on-device AI (i.e., running on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences. Must not stop early; i.e., produce all 25 items.
+
+We need to ensure we have distinct items. Let's think about on-device AI capabilities: privacy, low latency, offline operation, real-time inference, no data transmission, ability to run on limited hardware, customization, integration with sensors, etc. Also, we can mention specific tasks like speech recognition, image classification
+
+I0000 00:00:1797996883.085483    5384 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 3144.40 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 11.41 ms
+    - Init Tokenizer: 654.80 ms
+    - Init Total: 3158.41 ms
+--------------------------------------------------
+  Time to first token: 6.68 s
+  Init to first token: 9.84 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1602 tokens in 6.649886092s duration.
+      Prefill Speed: 240.91 tokens/sec.
+    Prefill Turn 2: Processed 1605 tokens in 6.646122914s duration.
+      Prefill Speed: 241.49 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 7.823440257s duration.
+      Decode Speed: 32.72 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797996883.085737    5384 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797996883.086833    5384 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce a list of 25 distinct things (features/capabilities) that on-device AI (i.e., running on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences. Must not stop early; i.e., produce all 25 items.
+
+We need to ensure we have distinct items. Let's think about on-device AI capabilities: privacy, low latency, offline operation, real-time inference, no data transmission, ability to run on limited hardware, customization, integration with sensors, etc. Also, we can mention specific tasks like speech recognition, image classification[/thought]
+I0000 00:00:1797996904.513660    5384 litert_lm_lib.cc:261] Captured model output: We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce a list of 25 distinct things (features/capabilities) that on-device AI (i.e., running on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet/item must have exactly two sentences. Must not stop early; i.e., produce all 25 items.
+
+We need to ensure we have distinct items. Let's think about on-device AI capabilities: privacy, low latency, offline operation, real-time inference, no data transmission, ability to run on limited hardware, customization, integration with sensors, etc. Also, we can mention specific tasks like speech recognition, image classification
+
+I0000 00:00:1797996904.513853    5384 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 3144.40 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 11.41 ms
+    - Init Tokenizer: 654.80 ms
+    - Init Total: 3158.41 ms
+--------------------------------------------------
+  Time to first token: 6.61 s
+  Init to first token: 30.90 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 1602 tokens in 6.577971508s duration.
+      Prefill Speed: 243.54 tokens/sec.
+    Prefill Turn 2: Processed 1605 tokens in 7.372015153s duration.
+      Prefill Speed: 217.72 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 7.469799737s duration.
+      Decode Speed: 34.27 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797996904.514159    5384 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 3144.40 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 11.41 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 654.80 ms
+    - Init Total: 3158.41 ms
+--------------------------------------------------
+  Time to first token: 6.64 s
+  Init to first token: 20.37 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 242.22 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 229.60 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 33.50 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007160e07310, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007160e07690, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007160e77d90, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007160e766d0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007160f6e0d0, name=LiteRT GPU
+EXIT_CODE=0

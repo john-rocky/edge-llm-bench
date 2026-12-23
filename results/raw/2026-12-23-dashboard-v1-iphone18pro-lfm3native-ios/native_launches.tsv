@@ -1,0 +1,2 @@
+2026-12-23T05:46:20Z	2026-12-23T05:46:44Z	litert-lm	litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_LFM3-1_7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256.txt
+2026-12-23T05:52:38Z	2026-12-23T05:53:16Z	litert-lm-cpu	litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048	native-benchmark-1024x256	4	4	0	console_litert-lm-cpu_litert-community_LFM3-1_7B-LiteRT_mixed_int4_gpu_ekv2048_native-benchmark-1024x256.txt
