@@ -1,39 +1,104 @@
 name: data pipeline
 
+# The tests stand in .github/tests.tsv: one line there gives a test its job, `python3 scripts/every_test_runs.py --write` puts it
+# here, and the job every-test-runs is red for a test file without a line. The jobs run beside each other; in a job a test runs
+# after a red one too. ./bench version-trigger checks runs these steps on your own computer.
+
 on:
   pull_request:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
+  every-test-runs:
+    name: every test file is run by one of these jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      - run: python scripts/every_test_runs.py
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      # end of the tests
+
   cells-valid:
     name: matrix cell files validate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
       - run: python scripts/validate_cells.py matrices/*.cells
       - name: regression matrices carry anchors
+        if: ${{ !cancelled() }}
         run: python scripts/validate_cells.py --require-anchor matrices/release-regression-*.cells matrices/anchors.cells
       - name: the model list, the tables and the catalog made from it (no network)
+        if: ${{ !cancelled() }}
         run: python scripts/model_list.py check
       - name: Mac rungs partition their measured part rows
+        if: ${{ !cancelled() }}
         run: python scripts/validate_cells.py --check-rungs b a c g k
+      - name: every list that runs names a build of the pinned releases, or says why not
+        if: ${{ !cancelled() }}
+        run: python scripts/validate_cells.py --check-builds
+      - name: no plain phone serial in a tracked file
+        if: ${{ !cancelled() }}
+        run: python scripts/hash_ddp_serials.py --check
+      - name: the weekly run's list for a Mac (no Mac program, no model, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/mac_list.py check
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
       - name: model list selftest (no network, no model)
+        if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
+      - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
+        if: ${{ !cancelled() }}
+        run: python scripts/model_bits_selftest.py
       - name: bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
+        if: ${{ !cancelled() }}
         run: python scripts/test_model_bits_pte.py -v
       - name: bits per weight of Core AI files (the same)
+        if: ${{ !cancelled() }}
         run: python scripts/test_model_bits_coreai.py -v
+      - name: model files fetched ahead of a sitting (no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/prefetch_models_selftest.py
+      - name: hand runs that only the page shows (which count, and that the week still covers their rows)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_page_only_s26.py
+      - name: "the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)"
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_examples.py
+      - name: the monthly long-input lists (no network, no device)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_long_inputs.py
+      - name: the check of the builds that the lists name (lists made by the test; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_list_builds.py
+      - name: which model file a row measures and where this host has it (made-up Hub caches; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_measured_files.py
+      - name: phone serials are stored as their hash
+        if: ${{ !cancelled() }}
+        run: python scripts/test_hash_ddp_serials.py
+      - name: the table of tests and the check that every test file is in it
+        if: ${{ !cancelled() }}
+        run: python scripts/test_every_test_runs.py
+      # end of the tests
 
   summary-fresh:
     name: results/summary matches the raw tree
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
       - run: python scripts/build_summary.py
@@ -45,92 +110,359 @@ jobs:
     # from the shipped raw, not that a committed copy is fresh.
     name: leaderboard renders from shipped raw
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
       - run: python scripts/render_leaderboard.py
       - name: dashboard table renders from shipped raw (generated, not committed)
+        if: ${{ !cancelled() }}
         run: python scripts/render_dashboard.py --check
-      - run: python scripts/test_render_rules.py
-      - run: python scripts/test_run_flags.py
-      - run: python scripts/test_prefill_regime.py
-      - run: python scripts/test_import_native_benchmark.py
-      - run: python scripts/test_import_litert_cli.py
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: "the rules of the tables: which runs count, and when one runtime is called faster"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_render_rules.py
+      - name: "how a run ended: every flag a runner can write has its line in the table"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_run_flags.py
+      - name: which repetition of a llama-bench test counts, from the record to the tables
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_pass.py
+      - name: what an engine had done before the counted pass, from the summary to the mark in the tables
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_state.py
+      - name: "two sides on lab phones: which is faster, pair by pair of launches"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_lab_pairs.py
+      - name: one clock for every engine's prompt speed, and the orders read from it
+        if: ${{ !cancelled() }}
+        run: python scripts/test_prompt_clock.py
+      - name: "one LiteRT-LM engine for all passes of a Mac or iPhone run: what the records say of it, and what the summary makes of that"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_one_engine.py
+      - name: prompt speeds of cold and warm runs are not pooled
+        if: ${{ !cancelled() }}
+        run: python scripts/test_prefill_regime.py
+      - name: no stored Windows row changes its number without a new record
+        if: ${{ !cancelled() }}
+        run: python scripts/test_windows_rows_stay.py
+      - name: LiteRT-LM's first output token after the prompt, from the engine's clock to the summary
+        if: ${{ !cancelled() }}
+        run: python scripts/test_first_step.py
+      - name: the accuracy script writes no score for a run that could not answer (a shell stand-in for the model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_parity_gsm8k.py
+      - name: import of native benchmark logs
+        if: ${{ !cancelled() }}
+        run: python scripts/test_import_native_benchmark.py
+      - name: import of LiteRT-LM command line logs
+        if: ${{ !cancelled() }}
+        run: python scripts/test_import_litert_cli.py
+      - name: "what a stored reply says of its speed: a reply that repeats itself, one that stopped early, a lost prompt"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_stored_reply.py
+      - name: comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_check_against.py
+      # end of the tests
 
   android-driver-selftest:
     # fake-adb end-to-end: record shape, firstEver marker, witness stamping,
     # capture gate + quarantine + retry — no device needed
     name: android driver selftest (fake adb)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
-      - run: python android/bench/selftest.py
-      - run: python scripts/pair_selftest.py
-      - run: python scripts/run_windows_matrix_selftest.py
-      - run: python android/bench/test_longctx1024.py
       - name: pinned LiteRT-LM Android binaries from the release asset (the README's lines; the DDP selftest checks them against android/engine-pins.json)
         run: |
           TAG=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["litert-lm"])')
           mkdir -p "$RUNNER_TEMP/android-bin"
           curl -fL "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-$TAG/litert-lm-$TAG-android-arm64.tar.gz" \
             | tar xz -C "$RUNNER_TEMP/android-bin" && mv "$RUNNER_TEMP/android-bin/litert-lm-$TAG-android-arm64" "$RUNNER_TEMP/android-bin/$TAG"
-      - name: DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)
-        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py
-      - name: dashboard job device choice (fake adb, temp holds; no results/raw touched)
-        run: python scripts/dashboard_job_selftest.py
-      - name: which model file a row measures and where this host has it (made-up Hub caches; no device, no network)
-        run: python scripts/test_measured_files.py
-      - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
-        run: python scripts/night_report_selftest.py
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: Android driver, end to end (fake adb)
+        if: ${{ !cancelled() }}
+        run: python android/bench/selftest.py
+      - name: long-context tasks (no phone; every device function is a stand-in)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_longctx.py
+      - name: the 1K text with 256 tokens of reply (the same)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_longctx1024.py
+      - name: two builds in turns on one phone (fake adb)
+        if: ${{ !cancelled() }}
+        run: python scripts/pair_selftest.py
       - name: phone host waits and transfers (fake wait command and fake device commands)
+        if: ${{ !cancelled() }}
         run: python scripts/test_phone_host_gate.py
-      - name: session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
-        run: python scripts/session_check_selftest.py
+      - name: DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)
+        if: ${{ !cancelled() }}
+        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py
+      - name: an access token that runs out during a long session (made-up tokens and answers)
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_token_refresh.py
+      - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
+        if: ${{ !cancelled() }}
+        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
+      # end of the tests
+
+  weekly-job-selftest:
+    name: the recurring job and what follows it (stand-in phones, repositories and page)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: dashboard job device choice (fake adb, temp holds; no results/raw touched; some cases skip in CI)
+        if: ${{ !cancelled() }}
+        run: python scripts/dashboard_job_selftest.py
       - name: post-sitting step (temp git checkouts, stub output repo, local bare remotes; no device, no network)
+        if: ${{ !cancelled() }}
         run: python scripts/dashboard_post_selftest.py
-      - name: page job (temp git repos, stub ssh and stub host; no device, no network)
-        run: python scripts/page_job_selftest.py
+      - name: session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
+        if: ${{ !cancelled() }}
+        run: python scripts/session_check_selftest.py
+      - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/night_report_selftest.py
       - name: regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
+        if: ${{ !cancelled() }}
         run: python scripts/regression_watch_selftest.py
       - name: release-regression differ's session-anchor rule (synthetic rows; no device, no network)
+        if: ${{ !cancelled() }}
         run: python scripts/regression_diff_selftest.py
-      - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
-        run: python scripts/test_bench_setup.py
-      - name: what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
-        run: python scripts/test_compare_screen.py
-      - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
-        run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
+      - name: the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_changed.py
       - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
+        if: ${{ !cancelled() }}
         run: python scripts/switches_selftest.py
+      # end of the tests
+
+  page-job-selftest:
+    name: the page job
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: page job (temp git repos, stub ssh and stub host; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/page_job_selftest.py
+      - name: a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week_import_selftest.py
+      # end of the tests
+
+  iphone-and-bisect-selftest:
+    name: the iPhones of the weekly cloud run, and from an alert to the commit (made-up phones and repositories)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the iPhones of the weekly cloud run (a stand-in phone and a fake cloud; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_iphone.py
+      - name: engine bisect selftest (a temporary git repo, a fake build and a fake DDP route; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/engine_bisect_selftest.py
+      - name: engine bisect, a slower speed (two temporary git repos, a made-up phone; no device, no build, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/engine_bisect_walk_selftest.py
+      # end of the tests
+
+  cloud-week-selftest:
+    name: the cloud week (stand-in lab, bucket and chat)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: bench cloud-week from its first call to its last line (stand-ins for the lab and the bucket; no account, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_week.py
+      - name: the sign-in of the cloud week without a key (gcloud and gh that only remember)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_sign_in.py
+      # end of the tests
+
+  own-computer-selftest:
+    name: bench on your own computer (setup, compare, profile; stand-in engines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: bench setup, the choice of the Mac program and the clone without raw records (stand-in archives, program and adb; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_bench_setup.py
+      - name: bench compare from the choice of files to the report (stand-in engines)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_compare.py
+      - name: what a person reads while bench compare runs, and that Ctrl-C leaves no engine running (stand-in runner and engine)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_compare_screen.py
+      - name: ExecuTorch and Core AI in bench compare, from the choice of files to the report (stand-in engines, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_compare_extra.py
+      - name: the engines' own programs on Linux (stand-ins)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_linux_cpu.py
+      - name: "the Windows matrix: plan, command lines and records (no PC)"
+        if: ${{ !cancelled() }}
+        run: python scripts/run_windows_matrix_selftest.py
+      - name: "bench profile: timers, stacks and the page (stand-in phone, lab and engines)"
+        if: ${{ !cancelled() }}
+        run: python scripts/why_slow/test_why_slow.py
+      - name: bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/history_page/test_history_page.py
+      # end of the tests
+
+  apple-driver-selftest:
+    name: Mac and iPhone drivers (stand-in engines and phones)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: jsonschema, with which these drivers check a record before they store it
+        run: python -m pip install jsonschema==4.26.0
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: iPhones of the lab (fake gcloud and server)
+        if: ${{ !cancelled() }}
+        run: python ios/ddp/selftest.py
+      - name: native benchmark rows of the iPhone runner (stand-in devicectl)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_native.py
+      - name: LiteRT-LM on the Mac's CPU (stand-in program)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_litertlm_cpu_mac.py
+      - name: LiteRT-LM on the Mac's NPU (stand-in program)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_litertlm_npu_mac.py
+      - name: two versions of mlx-lm in one session (stand-in packages)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mlxlm_mac.py
+      - name: uzu's records (stand-in package)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_uzu_mac.py
+      - name: a busy Mac is seen before a run starts
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_host_busy.py
+      - name: the Mac's weekly parts (local git origin, stand-in host tools)
+        if: ${{ !cancelled() }}
+        run: python scripts/weekly_mac/selftest.py
+      - name: the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_this_mac.py
+      - name: the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
+        if: ${{ !cancelled() }}
+        run: python ios/ddp/test_published_app.py
+      # end of the tests
+
+  macos-selftest:
+    name: tests that need macOS
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: the pinned mlx-swift-lm's prompt chunking, its source files
+        run: |
+          REV=$(python3 -c 'import json; print(json.load(open("environment.lock.json"))["arms"]["mlx-swift-lm"]["mac"]["revision"])')
+          for f in MLXLMCommon/PrefillParameters.swift MLXLLM/LLMModel.swift MLXLLM/Models/Gemma3Text.swift MLXVLM/Models/Gemma4.swift; do
+            curl -fL --create-dirs "https://raw.githubusercontent.com/ml-explore/mlx-swift-lm/$REV/Libraries/$f" -o "$RUNNER_TEMP/mlx-swift-lm/Libraries/$f"
+          done
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: "ONNX Runtime GenAI on the Mac: the staged copy of a model folder and the overlay (no engine)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_ortgenai_mac.py
+      - name: the first token of a later pass on one engine is not charged for the passes before it (Swift compiler; no engine)
+        if: ${{ !cancelled() }}
+        run: bash scripts/test_engine_clock.sh
+      - name: how MLX cuts a prompt into chunks (Swift compiler; no tensors, no model)
+        if: ${{ !cancelled() }}
+        run: bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"
+      - name: the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
+        if: ${{ !cancelled() }}
+        run: bash ios/ddp/test_launch.sh
+      # end of the tests
 
   release-day-selftest:
     name: LiteRT-LM Android release selftest
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
-      - run: python scripts/test_release_litert_lm_android.py
-      - run: python scripts/version_trigger_selftest.py
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the Android build of a LiteRT-LM release
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_litert_lm_android.py
+      - name: a request to move a pin, from the release to the patch
+        if: ${{ !cancelled() }}
+        run: python scripts/version_trigger_selftest.py
+      - name: the pin writer
+        if: ${{ !cancelled() }}
+        run: python scripts/test_pin_bump.py
+      - name: the watch for newer releases
+        if: ${{ !cancelled() }}
+        run: python scripts/test_pin_watch.py
+      - name: the list of released files and their hashes
+        if: ${{ !cancelled() }}
+        run: python scripts/test_release_manifest.py
+      - name: the list of our patches that are in a Mac or iPhone build
+        if: ${{ !cancelled() }}
+        run: python scripts/test_litert_patches.py
+      - name: the third-party notices inside the Mac and iPhone bundles
+        if: ${{ !cancelled() }}
+        run: python scripts/test_apple_notices.py
+      # end of the tests
 
   scripts-compile:
     name: every script parses
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
       - name: py_compile all python
-        run: python -m py_compile scripts/*.py android/bench/*.py android/ddp/*.py android/scripts/pins_add.py android/scripts/release_litert_lm_android.py ios/ddp/*.py bench
+        # every tracked .py outside results/, android/scripts/release_litert_lm_android.py among them
+        run: git ls-files -z '*.py' ':!results/' | xargs -0 python -m py_compile bench
       - name: bash -n all shell scripts
-        run: for f in scripts/*.sh android/scripts/*.sh android/ddp/*.sh ios/BenchmarkApp/scripts/*.sh; do bash -n "$f" || exit 1; done
+        if: ${{ !cancelled() }}
+        # every tracked .sh outside results/ but the zsh ones
+        run: for f in $(git ls-files '*.sh' ':!results/' | xargs grep -L '^#!/bin/zsh'); do bash -n "$f" || exit 1; done
 
   # NOTE: no Xcode build job — the app/tool require the iOS 27 / macOS 27 SDK
   # (Xcode 27 beta), which GitHub-hosted runners do not ship. Builds are
