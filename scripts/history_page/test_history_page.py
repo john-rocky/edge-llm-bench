@@ -35,6 +35,7 @@ import records  # noqa: E402
 import regression_watch  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
+from reasons import reason_text  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
 
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -287,6 +288,20 @@ class HistoryPage(unittest.TestCase):
             patch = unittest.mock.patch.object(news.changed, name, lambda *where, value=value: value)
             patch.start()
             self.addCleanup(patch.stop)
+
+    def test_a_row_that_the_tables_leave_out_is_not_called_missing(self):
+        """Its days stand in the list with the reason, and it is not one that waits for a second day."""
+        self.results.weeks(["v0.20.0", "v0.21.0"])
+        code = "pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+        with unittest.mock.patch.object(standings, "left_out", return_value=code):
+            page = self.page().replace("\xa0", " ")
+        self.assertEqual(page.count(f"<small>not in the tables: {reason_text(code)}</small>"), 2)
+        self.assertNotIn("no number: ", page)
+        self.assertNotIn("without a chart", page)
+
+    def test_a_row_of_one_day_waits_for_its_chart(self):
+        self.results.weeks(["v0.21.0"])
+        self.assertIn("1 model without a chart: not measured a second time yet.", self.page().replace("\xa0", " "))
 
     subject = ("--subject", "litert-lm")
 

@@ -863,7 +863,8 @@ def task_block(data, rows):
     out = [number_tables(data, fresh)] if fresh else []
     if before:
         out += [f"<p><b>Other versions.</b> {OTHER}</p>", number_tables(data, before, dated=True)]
-    drawn = [c for c in (chart(row, data["last"]) for row in rows) if c]
+    charts = [(row, chart(row, data["last"])) for row in rows]
+    drawn = [c for _, c in charts if c]
     if drawn:
         shown = dict.fromkeys(rt for row in rows for rt in chart_pair(row, data["last"]))
         keys = " &nbsp; ".join(f'<span class="key {colour(rt)}"></span>{esc(rt)}' for rt in shown)
@@ -876,8 +877,9 @@ def task_block(data, rows):
                  if any(mark in c for c in drawn)]
         out.append(f'<p class="soft">{keys}. {" ".join(said)}</p>')
         out.append(f'<div class="charts">{"".join(drawn)}</div>')
-    if len(drawn) < len(rows):
-        out.append(f'<p class="soft">{plural(len(rows) - len(drawn), "model")} without a chart: not measured a second time yet.</p>')
+    once = [row for row, c in charts if not c and not all(S.taken_out(line["current"]) for line in row["cells"].values())]
+    if once:
+        out.append(f'<p class="soft">{plural(len(once), "model")} without a chart: not measured a second time yet.</p>')
     out += [run_details(data, row) for row in rows]
     return "\n".join(out)
 
@@ -1319,7 +1321,7 @@ def run_block(data, rt, line, older=False):
         facts.append(f"Other programs kept up to {cores:.1f} processor cores busy beside these runs.")
     facts += map(esc, S.start_texts(p))
     if p["status"] != "measured":
-        facts.append(esc(sentence(("not in the tables: " if p["status"].startswith("left-out") else "no number: ") + S.why_empty(p, "decode_tps"))))
+        facts.append(esc(sentence(no_number(p))))
     out.append(f"<p>{' '.join(facts)}</p>")
     out.append(command_block(data, p))
     out.append(profile_block(data, p))
@@ -1382,11 +1384,16 @@ def gpu_cell(shown, value):
     return "" if not shown else "<td>not measured</td>" if value is None else f"<td>{number('mem_peak_mb', value)}</td>"
 
 
+def no_number(p):
+    """Why a point has no reply speed on this page. One that the tables leave out had its speeds, so it is not called missing."""
+    return ("not in the tables: " if S.taken_out(p) else "no number: ") + S.why_empty(p, "decode_tps")
+
+
 def history_table(line):
     rows, gpu = [], any(p["gpu_mem"] for p in line["points"])
     for p in reversed(line["points"]):
         cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS) + gpu_cell(gpu, p["gpu_mem"] and p["gpu_mem"][0])
-        note = "; ".join(mark_lines(p) if p["status"] == "measured" else ["no number: " + S.why_empty(p, "decode_tps")])
+        note = "; ".join(mark_lines(p) if p["status"] == "measured" else [no_number(p)])
         rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}'
                     + (f'<small>{esc(cpu_library.words(p["cpu_library"]))}</small>' if p["cpu_library"] else "") + f'</td>{cells}'
                     f'<td class="left"><code>{esc(p["sitting"])}</code>{f"<small>{esc(note)}</small>" if note else ""}</td></tr>')

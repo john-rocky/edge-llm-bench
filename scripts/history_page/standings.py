@@ -514,6 +514,11 @@ def head_task(tables, platform, device, processor):
 
 # ---------------------------------------------------------------- numbers that are not there, and the clock mark
 
+def taken_out(p):
+    """Do the tables leave a point out, whatever speeds its runs gave (left_out)?"""
+    return p["status"].startswith("left-out")
+
+
 def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
     kind, _, detail = point["status"].partition(":")
