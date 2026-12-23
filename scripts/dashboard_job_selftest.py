@@ -8820,13 +8820,16 @@ def lost_nights_cases(tmp, dj):
        f"the halves and the lists of a week, each the longest without a session first ({got})")
 
     sunday = datetime.datetime(2099, 1, 4)
-    w = WeekBench(tmp, dj, "pixel8a", "order-two-nights", 25.3, ("t",))
-    # four weeks: after an odd number of them two halves stand in the table's own order again
-    weeks = [w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6)) for n in range(4)]
+    # the pinned rows alone: with a newer release's lines the lists that owe it numbers go first (release_first), each once
+    w = WeekBench(tmp, dj, "pixel8a", "order-two-nights", 25.3, ("t",), str(pinned_tree(tmp, "order-pinned")))
+    a_week = lambda n: w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6))  # noqa: E731
+    weeks = [a_week(n) for n in range(3)]
+    if w.tags[w.dev["split"][0]["cells"]] not in weeks[-1]:     # the table's first half would be the next one: its order is not to be told from the table's
+        weeks.append(a_week(3))
     halves = {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
     ok(all(halves <= {*x, *y} for x, y in zip(weeks, weeks[1:])),
        f"one night a week: every storage half comes in two weeks ({weeks})")
-    at = sunday + datetime.timedelta(days=28, hours=20, minutes=30)
+    at = sunday + datetime.timedelta(days=7 * len(weeks), hours=20, minutes=30)
     with w.week_on(at):
         args = argparse.Namespace(cells=None, one_part=True, skip_tonight=set(), part_entry=None, rerun_files={}, profile=False)
         args.week_left = dj.sitting_left(w.schedule, w.key, w.dev, args, now=(at + datetime.timedelta(hours=6)).astimezone())
