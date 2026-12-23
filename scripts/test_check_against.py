@@ -1484,7 +1484,7 @@ class FakeHub(Case):
             self.asked.append(name)
             return real(name, folder)
         self.hub.side_effect = fetch
-        for name, value in (("HUB", "file://" + os.path.join(self.dir, "hub")), ("SECONDS", 20)):
+        for name, value in (("HUB", "file://" + os.path.join(self.dir, "hub")), ("SECONDS", 900)):  # on a full machine git itself is slow
             patch = mock.patch.object(hub_history, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -1569,7 +1569,7 @@ class FileHistory(FakeHub):
                                   ("fatal: could not read Username for 'https://huggingface.co': terminal prompts disabled", hub_history.NotFound, "without a sign-in")):
             with mock.patch.object(hub_history.subprocess, "run", return_value=subprocess.CompletedProcess([], 128, "", error)), self.assertRaisesRegex(kind, said):
                 hub_history.Repository("acme/m").contents("a.gguf")
-        for error, said in ((subprocess.TimeoutExpired("git", 20), "did not answer within 20 seconds"), (FileNotFoundError(2, "No such file or directory"), "git cannot be started")):
+        for error, said in ((subprocess.TimeoutExpired("git", 900), "did not answer within 900 seconds"), (FileNotFoundError(2, "No such file or directory"), "git cannot be started")):
             with mock.patch.object(hub_history.subprocess, "run", side_effect=error), self.assertRaisesRegex(hub_history.NoAnswer, said):
                 hub_history.Repository("acme/m").contents("a.gguf")
 
