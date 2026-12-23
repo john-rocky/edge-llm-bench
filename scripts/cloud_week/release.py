@@ -37,18 +37,32 @@ ENTRY = "pins-entry.json"
 OWN = "-own"         # ends the turns= label of a model's second job: each runtime's own file, whatever its bits
 
 
+RETRY_S = (5, 30)
+LATER = "is for a newer version of this program", " Write the sha of a newer commit into your workflow, or update your clone."
+
+
 def read_index():
-    """The published index of this repository's releases; the copy in the checkout when nobody answers."""
-    for wait in (5, 30, None):
+    """The published index of this repository's releases. When nobody answers, or in a form that this version cannot read, it is the copy in
+    the checkout, which knows no release that came later. Then "older" is what to tell the user, each time."""
+    if "://" not in INDEX:
+        return own_index()
+    for wait in (*RETRY_S, None):
         try:
-            if "://" not in INDEX:
-                break
             with urllib.request.urlopen(INDEX, timeout=60) as answer:
-                return json.load(answer)
-        except (OSError, ValueError):
-            if wait:
-                time.sleep(wait)
-    return own_index()
+                index, why = json.load(answer), None
+            break
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            index, why = None, exc
+            time.sleep(wait or 0)
+    try:
+        if index is not None:
+            above_pinned(index, run_cell.load_pins())
+            return index
+    except NO_FORM as exc:
+        why = exc
+    words, cure = LATER if index is not None or getattr(why, "code", None) == 404 else ("could not be fetched", "")
+    print(f"releases/index.json: the newest one {words} ({type(why).__name__}: {why}), the one of this checkout counts")
+    return {**own_index(), "older": f"The newest index of releases {words}; this run measured no release that came out after this program.{cure}"}
 
 
 def own_index():
@@ -136,10 +150,9 @@ def newest_list(path, folder, log):
     def own(words, why, cure=""):
         log(f"{os.path.basename(path)}: the newest one {words} ({why}), the one of this checkout counts")
         return path, f"The newest list of models {words}; this run measured the list of its own version.{cure}"
-    later = "is for a newer version of this program", " Write the sha of a newer commit into your workflow, or update your clone."
     texts = {}
     for name in (os.path.basename(path), os.path.basename(path).removesuffix(".cells") + ".files.json"):
-        for wait in (5, None):
+        for wait in (*RETRY_S[:1], None):
             try:
                 with urllib.request.urlopen(f"{INDEX.rsplit('/releases/', 1)[0]}/matrices/{name}", timeout=60) as answer:
                     texts[name] = answer.read()
@@ -147,7 +160,7 @@ def newest_list(path, folder, log):
             except (OSError, http.client.HTTPException) as exc:
                 if getattr(exc, "code", None) == 404:
                     if name.endswith(".cells"):
-                        return own(later[0], f"{name} is not there any more", later[1])
+                        return own(LATER[0], f"{name} is not there any more", LATER[1])
                     break
                 if wait is None:
                     return own("could not be fetched", f"{name}: {exc}")
@@ -158,25 +171,32 @@ def newest_list(path, folder, log):
             fh.write(text)
     newest = os.path.join(folder, os.path.basename(path))
     if errors := validate_file(newest)[0]:
-        return own(later[0], errors[0].replace(folder + os.sep, ""), later[1])
+        return own(LATER[0], errors[0].replace(folder + os.sep, ""), LATER[1])
     return newest, ""
 
 
+NO_FORM = AttributeError, KeyError, TypeError, ValueError      # the index has another form than this version knows
+
+
 def newer(index, pins):
-    """{runtime: the newest release above the pinned one}. LiteRT-LM needs both Android archives; llama.cpp's newest
-    checked release is a word of the index ("upstream")."""
-    pinned, out = pins["android_pins"], {}
+    """{runtime: the newest release above the pinned one}"""
     try:
-        bundles = pin_watch.indexed_bundles(index, "android-arm64", ("standard", "pregpu"), by_key(index["releases"], "tag"))
-        found = {"litert-lm": [tag for tag, builds in bundles.items() if len(builds) == 2],
-                 "llama.cpp": [tag for tag in [(index.get("upstream") or {}).get("llama.cpp")] if tag]}
-        for runtime, tags in found.items():
-            above = [t for t in tags if version_key(runtime, t) > version_key(runtime, pinned[runtime])]
-            if above:
-                out[runtime] = max(above, key=lambda t: version_key(runtime, t))
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        return above_pinned(index, pins)
+    except NO_FORM as exc:
         print(f"releases/index.json is not in the form this version knows ({type(exc).__name__}: {exc}): no new release")
         return {}
+
+
+def above_pinned(index, pins):
+    """LiteRT-LM needs both Android archives; llama.cpp's newest checked release is a word of the index ("upstream")."""
+    pinned, out = pins["android_pins"], {}
+    bundles = pin_watch.indexed_bundles(index, "android-arm64", ("standard", "pregpu"), by_key(index["releases"], "tag"))
+    found = {"litert-lm": [tag for tag, builds in bundles.items() if len(builds) == 2],
+             "llama.cpp": [tag for tag in [(index.get("upstream") or {}).get("llama.cpp")] if tag]}
+    for runtime, tags in found.items():
+        above = [t for t in tags if version_key(runtime, t) > version_key(runtime, pinned[runtime])]
+        if above:
+            out[runtime] = max(above, key=lambda t: version_key(runtime, t))
     return out
 
 

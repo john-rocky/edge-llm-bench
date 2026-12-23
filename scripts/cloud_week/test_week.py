@@ -1398,9 +1398,34 @@ class WeekTest(unittest.TestCase):
                 before = self.lines("told.txt")
                 line = self.week().splitlines()[-1]
                 doc = self.session("m1q-36")
-                self.assertEqual((doc["rows_with_records"], self.lines("told.txt")[len(before):], doc["list"].get("older")), (rows, text, (text or [None])[0]))
-                self.assertEqual("complete; not with the newest list of models; " in line, bool(text), line)
+                self.assertEqual((doc["rows_with_records"], self.lines("told.txt")[len(before):], doc["list"].get("older")),
+                                 (rows, text, {"list of models": text[0]} if text else None))
+                self.assertRegex(line, r"run \d+: not with the newest list of models; " if text else r"run \d+: complete; ")
                 self.fake.ahead += 7 * DAY
+
+    def test_a_run_that_cannot_look_for_new_releases_says_so_every_week(self):
+        """A release is out and slower, and the index that names it cannot be fetched, or has a form of a later version. When it is back, the
+        release is measured."""
+        self.fake.litert("v0.22.0", 201.25, 16.5, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.fake.index = f"{self.fake.url}/releases/index.json"
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        words = "The newest index of releases {}; this run measured no release that came out after this program.{}"
+        lost, later = ("could not be fetched", ""), release.LATER
+        for (why, cure), status, page in ((lost, 503, None), (lost, None, "<html>a page of the line in between"), (later, 404, None),
+                                          (later, None, '{"releases": "in another form"}'), ((None, None), None, None)):
+            self.index(litert=["v0.21.0", "v0.22.0"])
+            self.fake.hub_says = {"index.json": status} if status else {}
+            if page:
+                (self.fake.folder / "index.json").write_text(page)
+            before = self.lines("told.txt")
+            line, told = self.week().splitlines()[-1], self.lines("told.txt")[len(before):]
+            self.assertRegex(line, r"run \d+: not with the newest index of releases; " if why else r"run \d+: complete; ")
+            self.assertEqual([text for text in told if "index of releases" in text], [words.format(why, cure)] if why else [])
+            self.assertEqual(self.session("m1q-36")["engines"]["litert-lm"], ["v0.21.0"] if why else ["v0.21.0", "v0.22.0"])
+            self.fake.ahead += 7 * DAY
+        self.assertRegex("\n".join(told), "Not decided yet: 50 % lower|Slower: LiteRT-LM")
 
     def test_the_dry_run_of_a_week_with_a_new_release(self):
         """It names the limit the run will have, and --first stays what it is."""

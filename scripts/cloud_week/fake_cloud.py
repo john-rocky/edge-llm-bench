@@ -388,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
         elif parts.path.startswith("/v1alpha/"):
             answer = fake.device_run(self.command, parts.path, query, body)
         elif parts.path == "/releases/index.json":
-            answer = 200, (fake.folder / "index.json").read_bytes()
+            answer = (status, {}) if (status := fake.hub_says.get("index.json")) else (200, (fake.folder / "index.json").read_bytes())
         elif parts.path.startswith("/matrices/"):           # the lists of the newest main
             path = fake.folder / parts.path[1:]
             answer = (200, path.read_bytes()) if path.is_file() else (fake.hub_says.get(path.name, 404), {})
@@ -424,7 +424,7 @@ def run_week(arguments):
     import run_cell
     import run_ddp
     import week
-    cloud.POLL_S, run_ddp.RETRY_S = 0.2, (0.05, 0.05, 0.1)
+    cloud.POLL_S, run_ddp.RETRY_S, release.RETRY_S = 0.2, (0.05, 0.05, 0.1), (0.05, 0.05)
     if os.environ.get("FAKE_OWN_LIST"):         # the list of the test counts as one of this repository
         release.ours = lambda path: True
     real = run_cell.load_pins

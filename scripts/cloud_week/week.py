@@ -64,6 +64,7 @@ CHANGED = 10                        # ./bench digest: something changed
 WORDS = {0: "complete", 1: "a part is missing", 3: "the limit cut the list", 4: "no number"}
 CALL_S = 1800                       # so long a command of the settings may take
 STUCK = "stuck"                     # the name of the text that a run is not finished
+MODELS, RELEASES = "list of models", "index of releases"        # what a run takes from the newest main
 KINDS = {".csv": "text/csv", ".html": "text/html", ".txt": "text/plain; charset=utf-8", ".json": "application/json"}
 
 
@@ -101,9 +102,12 @@ class Context:
         self.own_list = release.ours(path)      # the bench's own: its first models only, on the pinned builds
         android = [d for d in claim["devices"] if settings.kind_of(d) == "android"]
         self.second_jobs = claim["kind"] == "week" and android[:1] == [device]     # those of the bench's own list run on one phone
-        self.phones, older = max(1, sum(map(settings.in_cloud, claim["devices"]))), ""
+        self.phones, older = max(1, sum(map(settings.in_cloud, claim["devices"]))), {}      # {what: why this run does not have the newest one}
         if week.s["new_models"]:
-            path, older = release.newest_list(path, os.path.join(week.s["results"], "log", f"{week.run}-lists"), week.log)
+            path, older[MODELS] = release.newest_list(path, os.path.join(week.s["results"], "log", f"{week.run}-lists"), week.log)
+        if week.s["new_releases"] and claim["kind"] != "first" and settings.in_cloud(device):      # a Mac has the program of its checkout
+            older[RELEASES] = week.index.get("older")
+        older = {what: why for what, why in older.items() if why}
         self.older = {"older": older} if older else {}      # goes with the list into the plan, which a later start of this run keeps
         # here: the cells file of this device in this run; --first is one model on the pinned builds, whatever is new
         self.settings = {**week.s, "lists": {device: path}, "new_releases": week.s["new_releases"] and claim["kind"] != "first"}
@@ -137,7 +141,7 @@ class Week:
         self.made, self.unmade = [], {}     # the files of the page folder and the table that this start wrote; {what it could not: why}
         self.untold = False                 # a text for the setting tell did not go out
         self.unhooked = []                  # the folders for which the command of the setting hook failed, each with the reason
-        self.older = {}                     # {device: why it did not measure the newest list}
+        self.older = {}                     # {device: {MODELS or RELEASES: why it went without the newest one}}
         # a release run has a purse of its own; every other run shares the purse of its week
         others = [r for r, c in runs.items() if r != run and "release" not in (c["kind"], claim["kind"])
                   and abs(claim["epoch"] - c["epoch"]) < 7 * DAY - SLACK]
@@ -316,15 +320,15 @@ class Week:
 
     def news(self, closed, answers, changed):
         """The file with the text for the command of the setting tell, or None. What there is to tell: a number changed, is lower and
-        waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or its list
-        was not the newest one. A lower number that did not come back is told too, in a file of another name: a file *-news-* ends the
-        job of cloud-week.yml red."""
+        waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or it went
+        without the newest list of models or index of releases. A lower number that did not come back is told too, in a file of another
+        name: a file *-news-* ends the job of cloud-week.yml red."""
         began, lines = day(self.claim["epoch"]), []
         if self.claim.get("due") and self.claim["epoch"] - self.claim["due"] > LATE_S:
             lines.append(f"The run that was due on {day(self.claim['due'])} began on {began}.")
         if self.late:
             lines.append(f"The run of {began} did not end in its week.")
-        lines += dict.fromkeys(self.older[d] for d in closed if d in self.older)
+        lines += dict.fromkeys(why for d in closed for why in self.older.get(d, {}).values())
         before = max((c["epoch"] for c in self.runs.values() if c["epoch"] < self.claim["epoch"]), default=None)
         if self.cloud and before and not self.own_price and any(
                 before < at <= self.claim["epoch"] for at in (settings.NEXT_FROM - MONTH, settings.NEXT_FROM)):
@@ -394,7 +398,7 @@ class Week:
                                                        key in had and key not in before and why.endswith("by the estimate")):
                 left.append((row, why))
         # a list of one's own changes by one's own hand; and what an older list lacks is told with its reason
-        if release.ours(settings.list_of(self.s, device)) and device not in self.older:
+        if release.ours(settings.list_of(self.s, device)) and MODELS not in self.older.get(device, {}):
             here, later = {release.label_of(what) for what, _ in has}, {name for doc in now.values() for name in doc["list"].get("later", ())}
             for (what, build), number in had.items():
                 if number and not build and (name := release.label_of(what)) not in here:
@@ -461,8 +465,10 @@ class Week:
                                                                        if not any(name in doc.get("beside", newer) for doc in there)},
                                                              "ended": round(self.store.now()),
                                                              "states": {d: a["state"] for d, a in answers.items()}})
-        older = "; not with the newest list of models" if self.older else ""
-        return code, f"run {self.run}: {'stopped' if stopped else WORDS[code]}{older}{paid}{page}{session.bench_age(self.store.now())}"
+        older = " and ".join(dict.fromkeys(what for whys in self.older.values() for what in whys))
+        ended = ["stopped" if stopped else WORDS[code]] if code or stopped or not older else []
+        ended += [f"not with the newest {older}"] if older else []
+        return code, f"run {self.run}: {'; '.join(ended)}{paid}{page}{session.bench_age(self.store.now())}"
 
 
 def call(s, key, path, file):

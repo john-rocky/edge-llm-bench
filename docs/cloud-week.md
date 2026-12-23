@@ -113,7 +113,7 @@ Tried once so far: Qwen3 0.6B on one cloud Galaxy S26, on 23 December 2026. All 
 
 The workflow runs the code of this repository at the commit whose sha you wrote. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
 
-Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. If your version cannot read the newest list, a run measures the list of its own version, and `tell` says so every time until you write a newer sha.
+Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. If your version cannot read the newest list or index, or they cannot be fetched, a run goes by those of its own version, and `tell` says so every time.
 
 We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX are inside our app, so their versions change only when we release a new app.
 
