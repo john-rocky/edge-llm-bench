@@ -1949,7 +1949,7 @@ def doubts(records):
         cell = row["runtime"], row["model_id"], row["task"]
         runs[cell] += [] if run_flags.left_out(row) else [record_truth.Run("", record, reply=record.get("outputSample"))]
         mine[build_of(row)].append(build_summary.as_csv_row(row))
-    found = {cell: [words for _, words in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]] for cell, cell_runs in runs.items()}
+    found = {cell: [words for _, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]] for cell, cell_runs in runs.items()}
     for _, words in sitting_facts.pass_facts([record for _, record in records]):
         for cell in found:
             found[cell] += [words] if " ".join(map(str, cell)) in words else []

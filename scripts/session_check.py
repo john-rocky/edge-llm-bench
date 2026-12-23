@@ -1487,8 +1487,8 @@ class Check:
                                              fewest.get((logical_model((r.get("model") or {}).get("id") or ""), task, prompt_version_of(r) or "")),
                                              ran[(r.get("model") or {}).get("id"), model_file_of(r) or ""]))
         found, unasked = record_truth.doubts(cells)
-        for rule, words in found:
-            self.add(rule, words)
+        for rule, words, runs in found:     # with its records: a doubt about a release beside the pinned one holds that release alone
+            self.add(rule, words, [(run.path, run.record) for run in runs])
         blind = collections.defaultdict(list)
         for (rule, plat, rt), n in sorted(unasked.items()):
             blind[plat, rt].append(f"{rule} x{n}")
@@ -1742,7 +1742,7 @@ class Check:
                  + ", ".join(f"{v} x{values[v]}" for v in sorted(off))
                  + f" (line: {lines[sorted(off)[0]] or 'none in the log'}"
                  + (f"; {from_log} records read from their raw log" if from_log else "")
-                 + f"); only {GPU_ACCELERATOR_PREBUILT} counts")
+                 + f"); only {GPU_ACCELERATOR_PREBUILT} counts", items)
 
     def prefill_index(self):
         """(platform, device, arm, model id, task, context, prompt version, model file) -> [(campaign,
@@ -2108,7 +2108,7 @@ class Check:
             found = "; ".join(f"{axis} " + ", ".join(f"{v} x{n}" for v, n in sorted(off[axis].items()))
                               for axis in want if axis in off)
             self.add("protocol-off", f"{cell}: {runs_off} of {len(items)} runs off the protocol "
-                                     f"({spec}): {found}")
+                                     f"({spec}): {found}", items)
 
     def history_index(self):
         """(platform, engine, runtime, model, task, model_file, prompt_version) -> [(prompt tokens, campaign

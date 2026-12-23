@@ -282,6 +282,13 @@ class RecordTruth(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertEqual(unasked["file-unknown", "ios", "litert-lm"], 1)
 
+    def test_a_doubt_comes_with_the_runs_of_its_row(self):
+        """The check names their records: a doubt about one release's row says nothing about another's."""
+        record, log = litert()
+        sound, cut = ([truth.Run(f"{name}.json", record, log, reply=text, floor=1355)] for name, text in (("sound", REPLY), ("cut", REPLY[:190])))
+        found, _ = truth.doubts({"one row": sound, "another": cut})
+        self.assertEqual([(rule, [run.path for run in runs]) for rule, _, runs in found], [("reply-cut", ["cut.json"])])
+
 
 if __name__ == "__main__":
     unittest.main()

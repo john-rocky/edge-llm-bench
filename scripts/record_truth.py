@@ -354,6 +354,11 @@ def two_clocks(runs):
 
 def changed_midway(runs):
     """One row of a sitting runs one engine file and one model file -> [words]. The launches are read in their order."""
+    return [words for words, _ in turns_midway(runs)]
+
+
+def turns_midway(runs):
+    """changed_midway() with the runs of the row beside each: [(words, [Run])]."""
     out = []
     for what, value, row in (
             ("engine", lambda r: str(r.record.get("engineArtifact") or ""), lambda r: (r.runtime, r.stamp, str(r.conditions.get("engineBuild") or ""), _tool(r))),
@@ -366,13 +371,13 @@ def changed_midway(runs):
             turns = [r for i, r in enumerate(rs) if not i or value(r) != value(rs[i - 1])]
             if len(turns) > 1:
                 steps = ", then ".join(f"{value(r)[-64:][:12]} from {str(r.record.get('timestamp'))[:19]}" for r in turns[:3])
-                out.append(f"{' '.join(str(k) for k in key[:2] if k)}: the {what} changed in the middle of the sitting ({steps}): "
-                           f"these launches are no repeats of one number; retake the row")
+                out.append((f"{' '.join(str(k) for k in key[:2] if k)}: the {what} changed in the middle of the sitting ({steps}): "
+                            f"these launches are no repeats of one number; retake the row", rs))
     return out
 
 
 def doubts(cells):
-    """{cell: [Run]} of one sitting -> ([(rule, words)], {(rule, runtime): runs it could not be asked of})."""
+    """{cell: [Run]} of one sitting -> ([(rule, words, the runs of the row it is about)], {(rule, runtime): runs it could not be asked of})."""
     found, unasked = [], collections.Counter()
     for cell, runs in cells.items():
         for rule, ask in QUESTIONS:
@@ -382,6 +387,6 @@ def doubts(cells):
                 if said is None: unasked[rule, run.platform, run.runtime] += 1
                 elif said: words[said] += 1
             for text, n in list(words.items())[:1]:
-                found.append((rule, f"{cell}: {sum(words.values())} of {len(runs)} runs: {text}"))
-        found += [("two-clocks", f"{cell}: {text}") for text in two_clocks(runs)]
-    return found + [("changed-midway", text) for text in changed_midway([r for runs in cells.values() for r in runs])], unasked
+                found.append((rule, f"{cell}: {sum(words.values())} of {len(runs)} runs: {text}", runs))
+        found += [("two-clocks", f"{cell}: {text}", runs) for text in two_clocks(runs)]
+    return found + [("changed-midway", text, rs) for text, rs in turns_midway([r for runs in cells.values() for r in runs])], unasked
