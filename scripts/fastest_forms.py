@@ -1,6 +1,6 @@
-"""The fastest public form of every runtime, from a table of such forms when there is one, and what it says of one number: known(row) is a faster
+"""The fastest public form of every runtime, from methodology/fastest-forms.tsv, and what it says of one number: known(row) is a faster
 public form that the number was not measured in, None where no line of the table gives a gain for its model and task. The tables, the
-weekly page and its digest all read it here.
+weekly page, its digest and ./bench compare all read it here. check_fastest_forms.py describes the columns and holds the lists and the records against them.
 
 A form counts as faster where somebody measured it or its maker says so. A line that nobody has measured ("not measured"), a gain that is only a
 bound ("<1.95" in `times`), a form that was tried and is not faster ("slower"), and a release that is only newer give a number no note, and
@@ -173,8 +173,8 @@ def engine(arm):
 
 def numbers(version):
     """The numbers of a release, the first one in the text (v0.21.0, b13368-snapdragon, "onnxruntime-genai 0.17.1 + ..."); None
-    for a build that is no release (main-20260821-selfbuilt) and for a commit."""
-    m = re.search(r"(?:^|[\s@])v?(\d+(?:\.\d+)+)(?![\w.])|(?:^|\s)b(\d+)(?=$|[-\s])", version or "")
+    for a build that is no release (main-20260821-selfbuilt), for a commit, and for a text that says that nobody knows the version ("unknown (b13368?)")."""
+    m = not (version or "").startswith("unknown") and re.search(r"(?:^|[\s@])v?(\d+(?:\.\d+)+)(?![\w.])|(?:^|\s)b(\d+)(?=$|[-\s])", version or "")
     return tuple(int(n) for n in (m[1] or m[2]).split(".")) if m else None
 
 

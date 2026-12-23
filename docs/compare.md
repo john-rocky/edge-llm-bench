@@ -352,6 +352,9 @@ Under each ratio stand two lines, one for the prompt and one for the reply. Each
 numbers do not decide it, for example `reply: mlx-swift is faster (same bits)` or `prompt: no order: one side has fewer than
 3 counted passes`. A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
 
+Where a runtime has a faster public form than the one that runs here, the plan and the report name it, with how much faster it was
+where somebody measured it ([what the numbers mean](what-the-numbers-mean.md#before-you-call-one-faster)).
+
 With the Mac and iPhone programs released up to 19 December 2026, the benchmark task names no faster runtime against
 LiteRT-LM: there LiteRT-LM's own benchmark loads the model again for every run, the others do not. On a Mac no runtime is
 called faster for a model file of 12 GB or more either: it heats the Mac, and the runtimes do not take turns. LiteRT-LM is

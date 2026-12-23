@@ -182,7 +182,7 @@ jobs:
       - name: a cell without a number has the same reason on every page, in plain words
         if: ${{ !cancelled() }}
         run: python scripts/test_empty_cells.py
-      - name: a number whose runtime has a faster public form says so on every page, until it ran in that form
+      - name: a number whose runtime has a faster public form says so on every page and in bench compare, until it ran in that form
         if: ${{ !cancelled() }}
         run: python scripts/test_faster_form.py
       - name: two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)

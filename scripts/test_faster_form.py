@@ -1,4 +1,5 @@
-"""A number whose runtime has a faster public form (scripts/fastest_forms.py) says so on every page, and says it no longer once it ran in that form. A made-up table of ten lines and made-up numbers; no network, no device.
+"""A number whose runtime has a faster public form (methodology/fastest-forms.tsv, scripts/fastest_forms.py) says so on every page and in
+./bench compare, and says it no longer once it ran in that form. A made-up table of ten lines and made-up numbers; no network, no device.
 
   python3 scripts/test_faster_form.py"""
 import contextlib
@@ -7,6 +8,7 @@ import datetime
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -16,6 +18,8 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "history_page"), HERE]
 import build_summary  # noqa: E402
+import compare  # noqa: E402
+import compare_screen  # noqa: E402
 import digest  # noqa: E402
 import fastest_forms as forms  # noqa: E402
 import render_dashboard  # noqa: E402
@@ -88,6 +92,12 @@ class Table(unittest.TestCase):
 
 
 class TheRule(Table):
+    def test_a_version_that_nobody_knows_has_no_number(self):
+        for text in ("unknown", "unknown (b13368?)", "unknown (litert-lm.exe unmatched in v0.21.0)"):
+            self.assertIsNone(forms.numbers(text), text)
+            self.assertTrue(forms.older(text, "v0.21.0"), text)     # it is not taken for the release
+        self.assertEqual([forms.numbers(text) for text in ("v0.21.0", "b13368-snapdragon")], [(0, 21, 0), (13368,)])
+
     def test_a_number_in_another_form_and_one_in_that_form(self):
         self.assertEqual(self.found("android", "llama.cpp", LONG), ("cpu", {"prefill_tps": 3.0}))
         self.assertEqual(self.found("android", "llama.cpp", LONG, engine_version="b200-snapdragon"), ("cpu-q4_0", {"decode_tps": 1.2}), "the next one that is known")
@@ -325,7 +335,9 @@ class TheWeek(test_history_page.HistoryPage):
         self.assertIn("; a faster public form of llama.cpp is known.", text)
         self.assertIn("Not measured in the fastest public form:", page)
         self.assertRegex(page, r"A faster public form of llama\.cpp is known; this number was not measured in it\. The form: b300, the Snapdragon file\. Where it was measured, it was up to 2\.1 times as fast at the prompt")
-        self.assertRegex(page, r">500</a><sup>\d</sup>|>500<sup>\d</sup>")
+        note = re.search(r"Not measured in the fastest public form:</p><ul><li>(<sup>\d</sup>)", page)[1]
+        self.assertRegex(page, rf">500</a>(<sup>\d</sup>)*{note}", "in the large table")
+        self.assertRegex(page, rf">500(<sup>\d</sup>)*{note}", "in the small one at the top")
         self.assertNotRegex(page, r">40\.0(</a>)?<sup>\d</sup>")
         for version, table in (("b300-snapdragon", self.TABLE), ("b299", None)):
             text, page = self.both(version, table)
@@ -341,6 +353,49 @@ class TheWeek(test_history_page.HistoryPage):
 
 for name in [n for n in dir(test_history_page.HistoryPage) if n.startswith("test_")]:
     setattr(TheWeek, name, None)      # its helpers are used here, its tests run in their own file
+
+
+class Compare(Table):
+    FILE = {"runtime": "llama.cpp", "model_id": "ggml-org/Qwen3-0.6B-GGUF", "repo": "ggml-org/Qwen3-0.6B-GGUF", "file": "Qwen3-0.6B-Q4_0.gguf", "ref": "x", "bytes": 1}
+
+    def test_a_plan_says_which_form_it_does_not_run(self):
+        said, = compare.slower_forms([self.FILE], {"llama.cpp": "b200"}, "mac")
+        self.assertEqual(said, "A faster public form of llama.cpp is known; this comparison runs b200 and the listed file. The form: -ub 2048. How much faster it is at the prompt is not "
+                         f"known for this model (by its maker's words; mac-step in {forms.TABLE}).")
+        self.assertEqual(compare.slower_forms([self.FILE], {}, "mac"), [], "no program here yet: its version is not known")
+        self.assertEqual(compare.slower_forms([self.FILE], {"llama.cpp": "b200"}, "linux"), [])
+        out = io.StringIO()
+        screen = compare_screen.Screen()
+        screen.out = out
+        with contextlib.redirect_stdout(io.StringIO()):
+            screen.plan({"base": "Qwen/Qwen3-0.6B"}, "w4", [self.FILE], [], {"llama.cpp": "b200"}, machine="on this Mac", forms=[said])
+        self.assertIn(f"\n  {said}\n", out.getvalue())
+
+    def test_a_phone_s_plan_reads_the_build_of_the_row_or_the_pinned_one(self):
+        cell = f"android llama.cpp {QWEN['model_id']} {LONG} file={QWEN['model_file']}"
+        said = compare.slower_phone_forms("s26", "android", [(cell, {"runtime": "llama.cpp", "file": QWEN["model_file"]})])
+        self.assertEqual(len(said), 1, said)
+        self.assertRegex(said[0], r"this comparison runs b\d+ and the listed file\. The form: b200, the Snapdragon file\. Where it was measured, it was up to 3 times as fast at the prompt")
+        said = compare.slower_phone_forms("s26", "android", [(cell.replace("Q4_K_M", "Q4_0") + " engine-build=b200-snapdragon", {"runtime": "llama.cpp"})])
+        self.assertEqual(said, [])
+
+    def test_the_texts_of_a_plan_give_a_form_one_sentence(self):
+        self.use([dict(TEN[0], times=f"Qwen3 0.6B @ {LONG}: prefill_tps 3; Qwen3 0.6B @ {NATIVE}: prefill_tps ~3 decode_tps 1.1"),
+                  dict(TEN[0], id="linux", platform="linux", devices="all", times=f"Qwen3 0.6B @ {LONG}: prefill_tps 3; Qwen3 0.6B @ {NATIVE}: prefill_tps ~3 decode_tps 1.1")])
+        whole = "Where it was measured, it was up to 3 times as fast at the prompt, up to 1.1 times at the reply (measured in turns"
+        cell = f"android llama.cpp {QWEN['model_id']} %s file={QWEN['model_file']}"
+        for tasks in ((NATIVE, LONG), (LONG, NATIVE)):
+            said, = compare.slower_phone_forms("s26", "android", [(cell % task, {"runtime": "llama.cpp"}) for task in tasks])
+            self.assertIn(whole, said)
+            said, = compare.slower_forms([self.FILE], {"llama.cpp": "b200"}, "linux", tasks=tasks)
+            self.assertIn(whole, said)
+
+    def test_a_report_says_it_under_the_table(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            compare.print_slower_forms("android", LONG, {name: ("llama.cpp", board.arm_row([row("android", "llama.cpp", LONG, 20, engine_version=v)]))
+                                                         for name, v in (("one", "b200"), ("two", "b200"))})
+        self.assertEqual(out.getvalue().count("A faster public form of llama.cpp is known; it was not measured here. The form: b200, the Snapdragon file."), 1)
 
 
 if __name__ == "__main__":

@@ -313,9 +313,10 @@ class Screen:
             raise
 
     def plan(self, model, set_name, files, left_out, versions, cells="", machine=None, note=None, threads=None, seconds=None,
-             at_once=False, no_winner=()):
+             at_once=False, no_winner=(), forms=()):
         """The first lines: the model, this machine, each runtime with its version, its CPU threads and its file, and what this
-        comparison will not decide (no_winner.py)."""
+        comparison will not decide (no_winner.py). forms: a sentence for each runtime that has a faster public form than the one
+        measured here (compare.slower_forms)."""
         self.planned = True
         self.threads, self.seconds, self.at_once = threads, seconds, at_once
         known = {(file["runtime"], file.get("model_id")): file for file in files}
@@ -342,6 +343,9 @@ class Screen:
             self.say(f"  {NAMES.get(runtime, runtime)} is left out: {reason}")
         if note:
             self.say(f"  {note}")
+        for line in forms:
+            print(line)      # in the plan as the programs read it, too (--verbose)
+            self.say(f"  {line}")
         for line in no_winner:
             self.say(line)
         self.say()

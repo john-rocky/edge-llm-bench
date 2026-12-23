@@ -266,7 +266,8 @@ def plan_and_run(args, model, known, screen):
     screen.plan(model, args.set, files, left_out, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files},
                 "".join(f"{lines[place]} start={number}\n" for place, number in starts),
                 f"on this CPU: {cpu_name()}" if on_linux() else "", threads and threads_line(host, conditions), threads,
-                usual_seconds(files, [sides[tuple(requested[place][:2])] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody)
+                usual_seconds(files, [sides[tuple(requested[place][:2])] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody,
+                compare.slower_forms(files, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files}, "linux", tasks=[NATIVE, TEXT]))
     for file in files:
         if file.get("fixed_context", CONTEXT) < no_winner.NEEDED:
             raise ValueError(f"{file['ref']} is made for {file['fixed_context']:,} tokens, and the benchmark needs {no_winner.NEEDED:,}. "
@@ -1342,6 +1343,7 @@ def report(directory, manifest):
                   f"{compare.number(statistics.median(first) if first else None)} | {decode}{words} | {spreads[1]} | "
                   f"{len(counts)} | {text} | {tail}")
         compare.print_left_out(whole)
+        compare.print_slower_forms("linux", task, {name: (name.split(" ")[0], arm) for name, arm in whole.items()})
         if task == NATIVE:
             pairs = orders(found)[1]
             said = list(dict.fromkeys(line for lines in pairs for line in lines))

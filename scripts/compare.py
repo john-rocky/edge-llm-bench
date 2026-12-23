@@ -41,7 +41,7 @@ import uuid
 from urllib.parse import quote
 
 import answer_check
-from bench_common import another_chip, atomic_write
+from bench_common import another_chip, atomic_write, logical_model
 import bench_setup
 import build_summary
 import cell_gate
@@ -49,6 +49,7 @@ import compare_extra
 import compare_screen
 import compare_starts
 import dashboard_plan
+import fastest_forms
 import litertlm_context
 import mac_host_busy
 import mac_program
@@ -1067,6 +1068,53 @@ def engine_versions(files=()):
             **compare_extra.versions(files, program.pins if program else None)}
 
 
+def slower_forms(files, versions, platform, device="", tasks=None):
+    """A sentence for each file that this comparison runs in another form than the fastest public one that is known for its runtime
+    here (methodology/fastest-forms.tsv): another build or another file. versions: {runtime: version}; nothing is said of a runtime
+    without one. device: its name on the pages, for a line of the table that holds for one device only."""
+    out = []
+    for file in files:
+        arm, version = file.get("arm") or run_mac_matrix.arm_of(file["runtime"], file.get("backend")), versions.get(file["runtime"])
+        if not version:
+            continue
+        row = {"place": (platform, render_leaderboard.place(platform, arm), fastest_forms.engine(arm)), "platform": platform, "runtime": arm,
+               "shown": device, "model": logical_model(file["model_id"]).split(" (")[0], "model_id": file["model_id"], "model_file": file.get("file") or "",
+               "engine_version": version, "day": datetime.date.today().isoformat()}
+        found = {}      # of the texts of one comparison a form gets one sentence, with what was measured for this model before an estimate
+        for form in filter(None, (fastest_forms.known(dict(row, task=task), fastest_forms.table()) for task in tasks or TASKS)):
+            gains = found[form.line["id"]].gains if form.line["id"] in found else {}
+            best = {m: max((g[m] for g in (gains, form.gains) if m in g), key=lambda v: (v is not None, not isinstance(v, fastest_forms.Estimate), v or 0))
+                    for m in {**gains, **form.gains}}
+            found[form.line["id"]] = form._replace(gains=best)
+        out += [fastest_forms.sentence(form, render_leaderboard.runtime_name(arm), f"this comparison runs {version} and the listed file") for form in found.values()]
+    return list(dict.fromkeys(out))
+
+
+def slower_phone_forms(device, platform, rows):
+    """slower_forms for the rows [(list row, file)] of a phone's sitting. A row runs the build that it names, else the pinned one."""
+    if not fastest_forms.table():
+        return []
+    read = lambda *parts: json.loads(Path(fastest_forms.ROOT, *parts).read_text())      # of the checkout whose table is read
+    pins, lock, schedule = read("android", "engine-pins.json"), read("environment.lock.json"), read("ops", "dashboard-v1", "schedule.json")
+    out, tasks = [], {}
+    for row, file in rows:
+        _, runtime, model_id, task, opts = validate_cells.parse_line(row)
+        arm = render_dashboard.arm_of(platform, runtime, opts)
+        version = opts.get("engine-build") or fastest_forms.pinned(platform, runtime, pins, lock, {}, {})
+        tasks.setdefault((runtime, arm, model_id, opts.get("file") or file.get("file"), version), []).append(task)
+    for (runtime, arm, model_id, file, version), here in tasks.items():
+        out += slower_forms([{"runtime": runtime, "arm": arm, "model_id": model_id, "file": file}], {runtime: version}, platform,
+                            (schedule["devices"].get(device) or {}).get("display", ""), here)
+    return list(dict.fromkeys(out))
+
+
+def print_slower_forms(platform, task, arms):
+    """Under a table: what the numbers of a runtime were not measured in. arms: {what the line is called: (arm, arm_row result)}."""
+    for line in dict.fromkeys(fastest_forms.sentence(form, render_leaderboard.runtime_name(runtime), "it was not measured here") for runtime, arm in arms.values()
+                              if (form := render_leaderboard.faster_form(platform, task, runtime, arm))):
+        print(line)
+
+
 def unsupported_mlx(files, args):
     """Check the actual config at the selected revision, before staging or queueing."""
     dropped = []
@@ -1666,6 +1714,9 @@ def plan_phone(args, data, model, screen):
         print(f"Size line {args.device}: the model list's {device['max_file_bytes']} bytes (its rows)")
     for note in notes:
         print(f"  {note}")
+    for line in slower_phone_forms(args.device, platform, kept):
+        print(f"  {line}")
+        screen.say(f"  {line}")
     runtimes = {row.split()[1] for row, _ in kept}
     if len(runtimes) < 2:
         raise ValueError(f"{args.device}: {len(runtimes)} runtime left on this phone; at least two are needed for a comparison")
@@ -1754,7 +1805,8 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
     absent = left_out(model, args.set, files) + not_extra
     nobody = functools.partial(no_winner_lines, args, model, known, "mac", model_files.RUNTIMES, program=mac_benchmark())
     if args.fetch:
-        screen.plan(model, args.set, files, absent, engine_versions(files), no_winner=nobody(files))
+        versions = engine_versions(files)
+        screen.plan(model, args.set, files, absent, versions, no_winner=nobody(files), forms=slower_forms(files, versions, "mac"))
         fetch_missing(files, args, screen, anchor_file(files))
     dropped = unsupported_mlx(files, args) + other_contexts(files)
     reasons = [(file["runtime"], "this version of it cannot run this type of model" if file["runtime"] == "mlx-swift" else
@@ -1766,7 +1818,8 @@ def prepare_mac(args, data, device, model, known, files, not_extra, queue, label
         cells, catalog = make_cells(model, files, campaign)
         absent = [*absent, *reasons]
     if not args.fetch:
-        screen.plan(model, args.set, files, absent, engine_versions(files), cells, no_winner=nobody(files))
+        versions = engine_versions(files)
+        screen.plan(model, args.set, files, absent, versions, cells, no_winner=nobody(files), forms=slower_forms(files, versions, "mac"))
     print("\n".join(nobody(files)))
     for runtime, why in reasons if args.fetch else ():
         screen.say(f"{compare_screen.NAMES[runtime]} is left out of the measurement: {why}.")
@@ -2278,6 +2331,7 @@ def report_phone(directory, manifest):
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
                 rough += [compare_screen.rough_phrase(compare_screen.subject(runtime, task), unlike)] if unlike else []
         print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
+        print_slower_forms(manifest["platform"], task, {r[0]: r[4] for r in results})
         judged = render_leaderboard.settled(manifest["platform"], task, {r[0]: r[4] for r in results})
         results = [(*r[:4], judged[r[0]], r[5]) for r in results]
         for runtime, regime, _, _, (_, arm), _ in results:
@@ -2380,6 +2434,7 @@ def report_campaign(directory):
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((file, (runtime, arm), doubted.get((runtime, mid, task), [])))
         print_left_out(read)
+        print_slower_forms(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
         judged = render_leaderboard.settled(platform, task, {n: side for n, (_, side, _) in enumerate(results)})
         results = [(file, judged[n], why) for n, (file, _, why) in enumerate(results)]
         for file, one, why_one in results:

@@ -90,6 +90,22 @@ OTHER_WORDS = """1. AI-powered chatbots for customer support
 These items are designed to enhance user experience by providing intelligent, context-aware assistance across various devices and services."""
 
 
+compare.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
+
+
+def faster_forms(folder):
+    """methodology/fastest-forms.tsv with one made-up line for llama.cpp on each kind of machine: a release newer than any pinned one."""
+    forms = compare.fastest_forms
+    path = Path(folder, "fastest-forms.tsv")
+    lines = [(f"x-{platform}", platform, "all", processor, "llama.cpp", "fastest", "b99999, a made-up file", "measured in turns", "x", "x", "any: prefill_tps 2", "replaces", "-",
+              "b99999", "always", "2026-12-01", "github:maker/engine", "-") for platform, processor in (("mac", "GPU"), ("linux", "CPU"), ("android", "CPU"))]
+    path.write_text("\n".join("\t".join(line) for line in (forms.COLUMNS, *lines)) + "\n")
+    return patch.object(forms, "TABLE", str(path))
+
+
+FASTER = "A faster public form of llama.cpp is known; "
+
+
 class CompareTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -2613,6 +2629,21 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(order_lines(self, str(self.report_fixture())), {"LiteRT-LM / llama.cpp": [
             "  prompt: litert-lm against llama.cpp, prefill_tps", "  reply: litert-lm against llama.cpp, decode_tps"]})
 
+    def test_a_faster_public_form_is_named_before_the_run_and_under_the_table(self):
+        campaign = self.report_fixture()
+        with faster_forms(self.private):
+            rc, output, error = self.cli("--report", str(campaign))
+            self.assertEqual((rc, error, output.count(FASTER + "it was not measured here. The form: b99999, a made-up file.")), (2, "", 1), output)      # code 2: the first answer of each file is broken
+            self.assertNotIn("form of LiteRT-LM", output)
+            with patch.object(compare, "engine_versions", return_value={"llama.cpp": "b13368"}):
+                for more in ([], ["--device", "linux-cpu", "--private"], ["--device", "linux-cpu", "--private", "--verbose"]):      # on the Mac with a queue
+                    rc, output, error = self.cli("test/toy", *more, "--dry-run")
+                    self.assertEqual((rc, output.count(FASTER + "this comparison runs b")), (0, 1), (more, output, error))
+                self.no_local_tools()
+                rc, output, error = self.cli("test/toy", "--dry-run")
+                self.assertEqual((rc, output.count("\n  " + FASTER + "this comparison runs b13368 and the listed file. The form: b99999, a made-up file.")), (0, 1), (output, error))
+        self.assertNotIn(FASTER, self.cli("--report", str(campaign))[1], "without a line for it")
+
     def test_a_number_that_cannot_be_true_is_in_no_order(self):
         """It stays in the table: a person sees it, and why it is ordered with nothing."""
         def report(change, history=()):
@@ -4653,6 +4684,12 @@ class PhoneCompareTest(unittest.TestCase):
         queue.assert_not_called()
         return rc, output, error
 
+    def test_a_phone_s_plan_names_a_faster_public_form(self):
+        with faster_forms(self.work):
+            for more in ([], ["--verbose"]):
+                rc, output, error = self.dry("s26", *more)
+                self.assertEqual((rc, output.count(FASTER + "this comparison runs b")), (0, 1), (more, output, error))
+
     def test_android_rows_are_the_model_lists_rows_for_the_device(self):
         anchor, block = self.list_block("android")
         self.assertEqual(len(block), 3)  # LiteRT-LM CPU and GPU, llama.cpp; no MLX on Android
@@ -4917,6 +4954,9 @@ class PhoneCompareTest(unittest.TestCase):
         # its three starts lie far apart: the number stands with its mark, and the last line names it
         self.assertRegex(output, r"\nEverything was measured\. (One speed is|These speeds are) rough: .*llama\.cpp on the long text, writing "
                                  r"the answer, its starts lie 18\.2 % apart.*; run it again when the phone is quiet\.\n$")
+        self.assertNotIn(FASTER, output)
+        with faster_forms(self.work):
+            self.assertEqual(self.cli("--report", str(folder))[1].count(FASTER + "it was not measured here. The form: b99999, a made-up file."), 1)
         # The Android runner stores a llama.cpp reply without checking it: a broken one is no measurement, one off the
         # question is a number in no order, and a run whose reply cannot be read is none.
         logs = sorted((folder / "app-path-android").glob("llama.cpp-long-context-*.log"))

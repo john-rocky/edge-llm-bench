@@ -68,5 +68,5 @@ chat gets no order. All conditions:
 
 `⇡` beside a number: the runtime has a faster public form (another build, model file or setting that somebody measured, or that
 its maker names), and this number was not measured in it. A note names the form and, where that is known, how much faster it was where it was measured.
-`./bench page` has a numbered note for it. A
+`./bench page` has a numbered note for it, `./bench compare` a sentence. The forms are listed in `methodology/fastest-forms.tsv`. A
 number without the mark is not proven to be the fastest one: a form that nobody has measured gives no mark.

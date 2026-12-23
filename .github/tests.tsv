@@ -39,7 +39,7 @@ leaderboard-check	3	python scripts/test_one_engine.py	one LiteRT-LM engine for a
 leaderboard-check	1	python scripts/test_prefill_regime.py	prompt speeds of cold and warm runs are not pooled
 leaderboard-check	4	python scripts/test_windows_rows_stay.py	no stored Windows row changes its number without a new record
 leaderboard-check	3	python scripts/test_empty_cells.py	a cell without a number has the same reason on every page, in plain words
-leaderboard-check	3	python scripts/test_faster_form.py	a number whose runtime has a faster public form says so on every page, until it ran in that form
+leaderboard-check	3	python scripts/test_faster_form.py	a number whose runtime has a faster public form says so on every page and in bench compare, until it ran in that form
 leaderboard-check	10	python scripts/test_same_answer.py	two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)
 leaderboard-check	1	python scripts/test_first_step.py	LiteRT-LM's first output token after the prompt, from the engine's clock to the summary
 leaderboard-check	1	python scripts/test_cpu_library.py	which library did the arithmetic of a LiteRT-LM run on the CPU, from its log or the source of its version

@@ -742,7 +742,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # the flags of the runs a measured cell leaves out because their reply failed the text check
                     "text_left_out": "",
                     # a faster public form of the runtime that the cell was not measured in (render_leaderboard.faster_form): its id in
-                    # the table of these forms ("" = none is known), what it is faster at, its mark on this page and the note
+                    # methodology/fastest-forms.tsv ("" = none is known), what it is faster at, its mark on this page and the note
                     "faster_form": "", "faster_form_at": [], "faster_form_mark": "", "faster_form_note": "",
                 }
                 if why and not (sel and why == OVER_LIMIT):  # a file above the phone's limit: no new run, the last number stays
