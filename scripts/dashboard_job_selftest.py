@@ -7655,7 +7655,8 @@ def native_nights(tmp, dj):
     monday = datetime.datetime(2099, 1, 5)      # 2026-12-21
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
-    if not schedule.get("for_now"):
+    if not schedule.get("for_now") or dj.for_now_until(schedule["for_now"]) <= datetime.datetime.now():
+        print("  the change is over: nothing to play")
         return
     ok(schedule["for_now"]["until"] == "2026-12-27T20:00", "the change ends on Sunday 2026-12-27 at 20:00, before the evening step of the next night")
     pinned = str(pinned_tree(tmp, "native-nights"))
