@@ -513,9 +513,9 @@ xcrun devicectl device copy to --device $UDID --domain-type appDataContainer --d
 
 | Row | Bundle (engine `coreai-pipelined`, dynamic export) | Weight bytes | On the Mac | On the iPhone |
 |---|---|---|---|---|
-| `core-ai/qwen3-0.6b-4bit-gpu` | `mlboydaisuke/qwen3-0.6b-CoreAI-official` `macos/qwen3_0_6b_4bit_dynamic.aimodel` (the 27-era re-export, `main.hash` `9752caf7…`; "INT4 (dynamic, 4bit; macOS-27-era export)") | 335,678,144 | `~/Documents/CoreAIModels/qwen3_0_6b_4bit_gpu/`, AOT h16c | not staged — an h18p compile of the same `.aimodel`; the folder on the phone (`qwen3_0_6b_gpu`) is the retired macOS-26-era export that decodes garbage |
-| `core-ai/qwen3-1.7b-gpu` | Mac: local export `qwen3_17b_gpu_dyn` (2026-08-18, `main.hash` `5f58dce7…`); phone: `mlboydaisuke/qwen3-1.7b-CoreAI-official` `ios-gpu/qwen3_1_7b_dynamic.h18p.aimodelc` | 968,606,951 (Mac export) | `qwen3_1_7b_gpu/`, AOT h16c | not staged — a human step |
-| `core-ai/qwen3-4b-gpu` | `mlboydaisuke/qwen3-4b-CoreAI-official` `macos/qwen3_4b_4bit_dynamic.aimodel` (compiled 2026-06-11) | 2,263,457,254 | `qwen3_4b_gpu/`, AOT h16c | not staged — needs an h18p compile of the same export (about 1.6× the Mac size on device) |
+| `core-ai/qwen3-0.6b-4bit-gpu` | `mlboydaisuke/qwen3-0.6b-CoreAI-official` `macos/qwen3_0_6b_4bit_dynamic.aimodel` (the 27-era re-export, `main.hash` `9752caf7…`; "INT4 (dynamic, 4bit; macOS-27-era export)") | 335,678,144 | `~/Documents/CoreAIModels/qwen3_0_6b_4bit_gpu/`, AOT h16c | `qwen3_0_6b_4bit_gpu/`, an h18p compile of the same `.aimodel`; a folder `qwen3_0_6b_gpu` is the retired macOS-26-era export that decodes garbage |
+| `core-ai/qwen3-1.7b-gpu` | local export `qwen3_17b_gpu_dyn` (2026-08-18, `main.hash` `5f58dce7…`); the published `mlboydaisuke/qwen3-1.7b-CoreAI-official` `ios-gpu/` bundle does not load as `coreai-pipelined` (above) | 968,606,951 (Mac export) | `qwen3_1_7b_gpu/`, AOT h16c | `qwen3_1_7b_gpu/`, an h18p compile of the same export |
+| `core-ai/qwen3-4b-gpu` | `mlboydaisuke/qwen3-4b-CoreAI-official` `macos/qwen3_4b_4bit_dynamic.aimodel` (compiled 2026-06-11) | 2,263,457,254 | `qwen3_4b_gpu/`, AOT h16c | `qwen3_4b_gpu/`, an h18p compile of the same export (about 1.6× the Mac size on device) |
 | `core-ai/gemma4-e2b-gpu`, `core-ai/gemma4-e4b-gpu` | `mlboydaisuke/gemma-4-E2B-CoreAI`, `-E4B-CoreAI` (`_tbl` decode graph + PLE tables) | — | excluded | excluded |
 
 ### Staging recipe
@@ -542,12 +542,10 @@ xcrun devicectl device copy to --device <udid> --domain-type appDataContainer \
     --domain-identifier <app> --source <folder> --destination Documents/CoreAIModels/<folder>
 ```
 
-The 1.7B phone bundle is the published `ios-gpu/` folder as is; the 0.6B and
-4B ones are `xcrun coreai-build compile … --platform iOS --preferred-compute
-gpu --architecture h18p` of the `macos/` exports with `assets.main` repointed.
-All three folders were prepared on the bench host on 2026-09-08
-(`qwen3_0_6b_4bit_gpu`, `qwen3_1_7b_gpu`, `qwen3_4b_gpu`; the same layout the 2026-08-26 staging used), so staging is one `copy to`
-per folder over USB. Until a folder is staged its row fails at load on the
+Each phone bundle is `xcrun coreai-build compile … --platform iOS --preferred-compute
+gpu --architecture h18p` of the export the Mac row runs, with `assets.main` repointed.
+Staging is one `copy to` per folder over USB (`qwen3_0_6b_4bit_gpu`, `qwen3_1_7b_gpu`,
+`qwen3_4b_gpu`). Until a folder is staged its row fails at load on the
 phone and stays in the table as the datum.
 
 ### Mirai precheck (github.com/trymirai, 30 minutes on 2026-09-05)
