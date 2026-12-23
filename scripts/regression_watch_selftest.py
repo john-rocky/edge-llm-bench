@@ -381,6 +381,49 @@ def main():
                "one red point fewer on the page: the difference is named")
         else:
             ok(bool(cmp.get("unreadable")), f"{name}: unreadable in the JSON report")
+    print("--- the page starts a new comparison where the model file changed")
+    named = json.loads(json.dumps(page))
+    files = {"old": {"names": ["m.litertlm"], "quant": ["int4"], "sha256": ["aa"]},
+             "new": {"names": ["m.litertlm"], "quant": ["int4"], "sha256": ["bb"]},
+             "none": {"names": ["m.litertlm"], "quant": ["int4"], "sha256": []}}
+
+    def page_with(before, after, prev=None, pct=None, verdict=None):
+        """The page's document with W3 on file `after`, every earlier point of the CPU series on `before`."""
+        d = json.loads(json.dumps(named))
+        for q in series_of(d, S, cpu, "short-chat")["points"]:
+            q["model_file"] = files[after if q["campaign"] == W3 else before]
+            for v in q["vs_prev"].values():
+                if v:
+                    v["prev_campaign"] = None
+        mine = series_of(doc, S, cpu, "short-chat")
+        for q in series_of(d, S, cpu, "short-chat")["points"]:
+            for key, v in q["vs_prev"].items():
+                if v and q["campaign"] == W3:
+                    v.update(prev_campaign=prev, pct=None, verdict=None, regression=False)
+                    if key == "decode_tps":
+                        v.update(pct=pct, verdict=verdict, regression=verdict == "regression")
+                elif v:
+                    v["prev_campaign"] = point(mine, q["campaign"])["vs_prev"][key]["prev_campaign"]
+        for other in d["series"]:
+            for q in other["points"]:
+                for key, v in q["vs_prev"].items():
+                    if v and "prev_campaign" not in v:
+                        v["prev_campaign"] = point(next(x for x in doc["series"] if rw.series_key(x) == rw.series_key(other)),
+                                                   q["campaign"])["vs_prev"][key]["prev_campaign"]
+        return d
+    for i, (name, d, code, said) in enumerate((
+            ("another file, no red point on the page", page_with("old", "new"), 0, "equal (red bench 0, page 0;"),
+            ("a file whose content the page does not know", page_with("none", "none"), 0, "equal (red bench 0, page 0;"),
+            ("the same file, the red point missing", page_with("old", "old"), 1, "DIFFERENT (red bench 1, page 0;"),
+            ("another file, but still red on the page", page_with("old", "new", None, -5.05, "regression"), 1,
+             "DIFFERENT (red bench 0, page 1;"),
+            ("another file, compared with an earlier point of the other one",
+             page_with("old", "new", W1, -9.7, "regression"), 1, "DIFFERENT (red bench 1, page 1;"),
+    )):
+        path = os.path.join(tmp, f"files-{i}.json")
+        write(path, json.dumps(d))
+        p = subprocess.run(cli[:-1] + [path], capture_output=True, text=True)
+        ok(p.returncode == code and said in p.stdout and not p.stderr, f"{name}: exit {p.returncode}, {said} {p.stderr[-200:]}")
     for s in page["series"]:
         for p in s["points"]:
             for v in p["vs_prev"].values():

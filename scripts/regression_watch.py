@@ -35,7 +35,9 @@ records had 100 red drops under the old rule. They now have 26 regressions, 36 w
 --compare reads the page's regression.json and compares the red sets (device, arm, model id,
 task, context, file, campaign, metric), percentages and point counts. Exit 0 requires matching
 meta.regression_rule and matching results. Exit 1 reports a difference, an older rule or an
-unreadable page. The bench response runs independently of the comparison.
+unreadable page. The bench response runs independently of the comparison. A page whose points name
+their model file (model_file) compares a point only with an earlier one of the same file: the
+comparison follows those breaks (with_page_files) and works out everything else itself.
 
 --respond <campaign dir>... is the post step's red segment (scripts/dashboard_post.py runs it on
 the commit's own tree after the page build). --device scopes the red list and the response.
@@ -66,6 +68,7 @@ definition the data cannot meet. Reads the tree (--root), never the page repo bu
 import argparse
 import collections
 import contextlib
+import copy
 import csv
 import datetime
 import fcntl
@@ -422,6 +425,10 @@ def series_key(s):
     return (s["device"], s["arm"], s["model_id"], s["task"], s.get("ctx") or "", s.get("artifact_file") or "")
 
 
+# what apply_verdicts writes into a comparison
+VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "verdict")
+
+
 def red_points(series):
     return list(drop_points(series, ("regression",)))
 
@@ -523,6 +530,58 @@ def page_red(doc, older_rule=False):
                                 "campaign": p.get("campaign"), "metric": metric, "pct": vp.get("pct"),
                                 "engine_changed": vp.get("engine_changed")})
     return out
+
+
+def with_page_files(doc, page_doc, cfg):
+    """The bench's document with the page's model-file breaks -> (the document to compare with the page's, how many
+    comparisons changed). The page compares a point only with an earlier one that ran the same model file, and it knows
+    more of a file published again under its name than the records say. So the earlier sitting is read from the page
+    (vs_prev prev_campaign), and taken only where every nearer sitting this rule would have used is one that the page's own
+    points give another file, or a file without a sha256. The values, percentages, spread and verdicts are worked out here
+    again, so a red point the page gets wrong still differs. A page whose points name no file changes nothing."""
+    pages = {series_key(s): {p["campaign"]: p for p in s["points"]} for s in page_doc["series"]}
+
+    def file_words(a, b):
+        """What the page knows of two points: "same" file, "other" file, or "unknown" (a content without a sha256)."""
+        files = [(p or {}).get("model_file") for p in (a, b)]
+        if not all(isinstance(f, dict) for f in files):
+            return "same"
+        return "unknown" if not all(f.get("sha256") for f in files) else "same" if files[0]["sha256"] == files[1]["sha256"] else "other"
+
+    series, moved = copy.deepcopy(doc["series"]), 0
+    for s in series:
+        theirs, shown = pages.get(series_key(s), {}), [p for p in s["points"] if p["shown"]]
+        for i, p in enumerate(shown):
+            page_point = theirs.get(p["campaign"])
+            for key, vp in p["vs_prev"].items():
+                page_vp = ((page_point or {}).get("vs_prev") or {}).get(key)
+                if not vp or not page_vp or page_vp.get("prev_campaign") == vp["prev_campaign"]:
+                    continue
+                prev, found = None, page_vp.get("prev_campaign") is None
+                for q in reversed(shown[:i]):
+                    if (regression_value(q, key) is None or q["prompt"] != p["prompt"] or q["harness"] != p["harness"]
+                            or (key == "decode_tps" and q["regime"] != p["regime"])):
+                        continue
+                    words = file_words(theirs.get(q["campaign"]), page_point)
+                    if q["campaign"] == page_vp.get("prev_campaign"):
+                        prev, found = q, words != "other"
+                        break
+                    if words == "same":
+                        found = False
+                        break
+                if not found:
+                    continue        # not a break of the model file: stays as it is, and the comparison names it
+                value = regression_value(prev, key)
+                p["vs_prev"][key] = {k: v for k, v in vp.items() if k not in VERDICT_KEYS}
+                p["vs_prev"][key].update(
+                    pct=diff_pct(vp["value"], value, cfg["better"][key] == "higher") if prev else None, regression=False,
+                    prev_campaign=prev["campaign"] if prev else None, prev_value=value,
+                    prev_engine=prev["engine"] if prev else None,
+                    engine_changed=prev["engine"] != p["engine"] if prev else None)
+                moved += 1
+    if moved:
+        apply_verdicts(series, cfg["metric_keys"])
+    return dict(doc, series=series, red=red_points(series)), moved
 
 
 def compare(doc, page_doc, device=None):
@@ -1232,7 +1291,8 @@ def main(argv=None):
         except (OSError, ValueError, RecursionError) as e:
             cmp = {"equal": False, "older_rule": False, "unreadable": str(e)}
         else:
-            cmp = compare(doc, page_doc, ident)
+            followed, moved = (doc, 0) if page_shape_error(page_doc) else with_page_files(doc, page_doc, cfg)
+            cmp = dict(compare(followed, page_doc, ident), file_breaks=moved)
     print(summary_line(doc))
     for x in drop_points(doc["series"]):
         if ident is not None and x["device"] != ident:
@@ -1250,6 +1310,8 @@ def main(argv=None):
               f"harness {b['prev_harness']} -> {b['harness']} (not compared)")
     if cmp is not None:
         print(f"compare with {args.compare}: {compare_line(cmp)}")
+        if cmp.get("file_breaks"):
+            print(f"  the page starts anew where the model file changed: {cmp['file_breaks']} comparisons follow it")
     if cmp is not None and not (cmp["older_rule"] or cmp.get("unreadable")):
         for side, rows in (("only in the bench", cmp["only_bench"]), ("only in the page", cmp["only_page"])):
             for x in rows:
