@@ -120,8 +120,10 @@ def with_version(m):
 
 
 def cut_name(m):
-    """What the limit left out, as a reader names it: a model, a version of a runtime with it, or the model with other files (its second job)."""
-    return f"{m['model']} with each runtime's own file" if m["second"] else f"{with_version(m)} with {m['model']}" if m["version"] else m["model"]
+    """What the limit left out, as a reader names it: a model, a version of a runtime with it, or the model with other files (its second job).
+    The model has the bits or the name of its file behind it where the run has a number of it from another file (label)."""
+    model = f"{m['model']} {m['label']}".strip()
+    return f"{m['model']} with each runtime's own file" if m["second"] else f"{with_version(m)} with {model}" if m["version"] else model
 
 
 def few_runs(count):

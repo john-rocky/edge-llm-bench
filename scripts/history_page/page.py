@@ -1185,7 +1185,7 @@ def not_measured(data):
     for m in data["missing"]:
         if m["cut"]:
             cut[m["device"], cut_name(m), m["why"]].append(m)
-    rows = "".join(f'<tr><td>{esc(of[0]["model"])}<small>{esc(device_words(data, device))}{", with each runtime's own file" if of[0]["second"] else ""}</small></td>'
+    rows = "".join(f'<tr><td>{esc((of[0]["model"] + " " + ("" if of[0]["second"] else of[0]["label"])).strip())}<small>{esc(device_words(data, device))}{", with each runtime's own file" if of[0]["second"] else ""}</small></td>'
                    f'<td>{esc(listing(dict.fromkeys(map(with_version, of))))}<small>{plural(len(of), "row")}</small></td>'
                    f'<td>Not measured in the last run: {esc(why)}.</td></tr>' for (device, _, why), of in cut.items())
     return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}{_rows(data, "Why", [(m, m["why"]) for m in data["missing"] if not m["cut"]], rows)}</section>'

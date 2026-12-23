@@ -2172,18 +2172,20 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(self.digest()[1]["without_number"][0]["processor"], "GPU")
 
     def test_a_file_without_a_number_is_named_where_another_file_of_the_model_has_one(self):
-        """A model's second job fell at the cost limit. "No number: LiteRT-LM with Qwen 3.5 0.8B" cannot stand beside its number."""
+        """A model ran with two files, and one gave no number. "No number: LiteRT-LM with Qwen 3.5 0.8B" cannot stand beside its number."""
         head, whole = "android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu", "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
         ours = ("litert-lm-cpu", "v0.21.0", 31.8, 400, {"source": ("litert-community/Qwen3.5-0.8B", whole)})
         lost = [("litert-lm-gpu", "v0.21.0", 90, 900, {"source": ("litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm")})]
-        for n, (rows, file, task, shown) in enumerate((
+        cases = (
                 ([ours], "Qwen3.5-0.8B_mixed48_h1024.litertlm", "", "Qwen 3.5 0.8B 4-bit"), ([ours], "Qwen3.5-0.8B_new_int4.litertlm", "", "Qwen 3.5 0.8B 4-bit"),
                 ([ours], "Qwen3.5-0.8B_int8_other.litertlm", "", "Qwen 3.5 0.8B (Qwen3.5-0.8B_int8_other.litertlm)"), (lost, whole, "", "Qwen 3.5 0.8B"),
-                ([ours], whole, "long", "Qwen 3.5 0.8B")), 1):
+                ([ours], whole, "long", "Qwen 3.5 0.8B"))
+        for n, (why, (rows, file, task, shown)) in enumerate(((why, case) for why in ("exit code 139", "over the limit of 30 dollars") for case in cases), 1):
             row = f"{head.replace(HEAD, LONG) if task else head} file={file}"
-            self.results.session(f"2026-12-{n:02d}", rows, run=f"{n:04d}", rows_without_number=[{"row": row, "reason": "over the limit of 30 dollars"}])
+            self.results.session(f"2026-12-{n:02d}", rows, run=f"{n:04d}", rows_without_number=[{"row": row, "reason": why}])
             text, changes = self.digest()
-            self.assertIn(f"No number for 1 row: LiteRT-LM with {shown} on the Galaxy S26 (cloud), CPU{' (a long text)' if task else ''}: over the limit of 30 dollars.", text)
+            self.assertIn(f"Not measured in the last run, {why}: {shown} on the Galaxy S26 (cloud)." if n > len(cases) else
+                          f"No number for 1 row: LiteRT-LM with {shown} on the Galaxy S26 (cloud), CPU{' (a long text)' if task else ''}: {why}.", text)
             self.assertEqual([(m["model"], m["file"]) for m in changes["without_number"]], [(shown, file)])
             self.assertIn(f"<tr><td>{shown}<small>", self.page())
 
