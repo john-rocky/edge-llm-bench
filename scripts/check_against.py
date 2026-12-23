@@ -1315,8 +1315,9 @@ def lengths_match(t, o):
 
 def choose(t, candidates):
     """(the row of ours whose conditions are nearest to theirs, the conditions theirs leaves out and in which other rows of
-    ours fit as well). Among equals it is the row a table shows (REGIME), then the newest. The measured numbers are not
-    looked at."""
+    ours fit as well). What theirs leaves out is not known beside any row of ours, so it moves none of them further away.
+    Among equals a file with weights of a width that theirs does not name comes last; then it is the row a table shows (REGIME),
+    then the newest. The measured numbers are not looked at."""
     from_record(t)
     def rank(o):
         from_record(o)
@@ -1327,7 +1328,9 @@ def choose(t, candidates):
             native = str(o.task or "").startswith(PROTOCOL_TASK_PREFIX)
             shown = o.run == ("later" if native or REGIME[o.platform] == "warm" else "first")
         lowered = ceilings_alike([0, 0], o.ceiling) is False  # when theirs says nothing, a free clock is the nearer guess
-        return (bool(differs or out), bool(differs), 2 * len(differs) + len(out) + len(beside), list(states.values()), plain, not shown, lowered)
+        ours_lacks = [f for f in out + beside if getattr(t, f) not in (None, "")]
+        other_width = bool(_widths(t.bits) and set(_widths(o.bits)) - set(_widths(t.bits)))
+        return (bool(differs or out), bool(differs), 2 * len(differs) + len(ours_lacks), list(states.values()), other_width, plain, not shown, lowered)
     ranked = [(rank(o), o) for o in candidates]
     best = min(r for r, _ in ranked)
     fit = [o for r, o in ranked if r == best]

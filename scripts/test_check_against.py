@@ -586,6 +586,22 @@ class Sheets(Case):
         self.assertEqual((code, rows[0]["ours"]), (3, "20.0"))
         self.assertIn("theirs does not say which file, bits, and ours has several; the newest of the nearest is used", rows[0]["note"])
 
+    def test_the_nearest_row_of_ours(self):
+        """What theirs does not say is not known beside any row of ours, so a row that says it is no further away than one that is silent.
+        A file of which we know weights of another width than theirs names is further away."""
+        theirs = line(version="9.9.9", file="x-int4.litertlm", bits="int4", threads="", clock="")
+        mixed = line(file="a-mixed.litertlm", bits="mixed: MLP INT4 block-32 and others INT8", decode=30, date="2026-12-05")
+        plain = line(runtime="litert-lm-cpu-xnnpack", file="b-qwen3.litertlm", bits="", decode=40)
+        for ours in (mixed + plain, plain + mixed):
+            _, text, rows = self.pair(theirs, ours)
+            self.assertEqual({r["ours"] for r in rows if r["number"] == "decode"}, {"40.0"}, text)
+            self.assertIn("backend (not in theirs)", text)
+        # with the same kind of file on both sides the run with the usual backend is taken, and a row that can be compared comes first
+        _, text, rows = self.pair(theirs, line(file="c.litertlm", bits="int4", decode=30) + plain)
+        self.assertEqual({r["ours"] for r in rows if r["number"] == "decode"}, {"30.0"}, text)
+        code, text, rows = self.pair(line(), line(runtime="litert-lm-cpu-xnnpack", decode=40) + line(decode=20.2))
+        self.assertEqual((code, {r["ours"] for r in rows if r["number"] == "decode"}), (0, {"20.2"}), text)
+
     def test_rows_that_a_column_nobody_reads_tells_apart(self):
         """Two rows of another set are never made into one number, whichever side they are on."""
         head, page = SHEET[:-1] + ",Fan\n", os.path.join(self.dir, "p.html")
