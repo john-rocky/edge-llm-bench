@@ -41,6 +41,7 @@ EXTRA_RUNTIMES = ("executorch", "core-ai")
 LITERT_ORGS = ("litert-community", "mlboydaisuke")
 GGUF_ORGS = ("ggml-org", "unsloth", "bartowski", "lmstudio-community")
 MADE_REPO = "mlboydaisuke/edge-llm-bench-files"  # GGUF files made for this bench, a folder per model
+MADE_PTE_REPO = "mlboydaisuke/edge-llm-bench-executorch"  # ExecuTorch files made for this bench, a folder per model
 MADE_MLX_OWNER = "mlboydaisuke"
 MADE_FORMATS = {"mlx-swift": "MLX", "executorch": "ExecuTorch", "core-ai": "CoreAI"}
 SETS = {"w4": ("4", "4", "4"), "w8": ("8", "8", "8"), "w4e8": ("4", "4", "8"), "w4h8": ("4", "8", "8")}
@@ -51,6 +52,7 @@ FORMATS = {"litert-lm": "litertlm", "llama.cpp": "gguf", "mlx-swift": "mlx", "ex
 PTE_BACKENDS = {"XnnpackBackend": "xnnpack", "MLXBackend": "mlx"}
 
 
+@functools.lru_cache(None)
 def norm(name: str) -> str:
     """Letters and digits only; the point of a number stays a letter, so 1.5B is not 15B."""
     return re.sub(r"[^a-z0-9]+", "", re.sub(r"(?<=\d)\.(?=\d)", "p", name.lower()))
@@ -87,6 +89,7 @@ def listing(repo: str) -> dict[str, dict]:
         raise
 
 
+@functools.lru_cache(None)
 def short_name(base: str) -> str:
     """The model's name without its publisher in front and without -BF16, the number format of the source weights:
     nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 is published as Nemotron-3-Nano-4B by others. -FP8 stays: another file."""
@@ -94,6 +97,7 @@ def short_name(base: str) -> str:
     return re.sub(r"-BF16$", "", re.sub(rf"^{re.escape(org)}[-_]", "", name, flags=re.I), flags=re.I)
 
 
+@functools.lru_cache(None)
 def same_model(repo: str, base: str, suffix: str) -> bool:
     """True when the repo's name is the base model's name plus a suffix that says format or bits only."""
     org, name = base.split("/")
@@ -283,12 +287,16 @@ def coreai_bundle(repo: str, folder: str, known: dict | None) -> dict:
 
 
 def executorch_options(repo: str, name: str, commit: str, key: str, bits: dict) -> dict:
-    """The delegate comes from the PTE. The runner also needs the matching export recipe's alias."""
     sidecar = name.removesuffix(".pte") + ".recipe.json"
     if sidecar not in model_bits.hub_files(repo, commit)[1]:
         raise ValueError("no ExecuTorch recipe sidecar")
     with model_bits.open_hub(f"{model_bits.HUB}/{repo}/resolve/{commit}/{urllib.parse.quote(sidecar)}") as src:
         recipe = json.load(src)
+    return recipe_options(recipe, name, key, bits)
+
+
+def recipe_options(recipe: dict, name: str, key: str, bits: dict) -> dict:
+    """The delegate comes from the PTE. The runner also needs the matching export recipe's alias."""
     if recipe["pte_sha256"] != key:
         raise ValueError("ExecuTorch recipe does not describe this .pte")
     backend = PTE_BACKENDS[bits["backend"]]
@@ -299,9 +307,12 @@ def executorch_options(repo: str, name: str, commit: str, key: str, bits: dict) 
     group = args.get("quantization.group_size")
     if not group:
         group = next((m[1] for form in bits["groups"]["body"]["forms"] if (m := re.search(r"group (\d+)", form))), None)
+    recipe_name = f"{mode}-g{group}" if group else None
+    if args.get("quantization.pt2e_quantize") == "xnnpack_dynamic" and mode in (None, "null"):
+        recipe_name = f"dyn{body}"  # one scale per output channel, so no group
     family = "gemma4-" if "gemma4" in recipe.get("model_class", "") else ""
-    alias = f"et{recipe['executorch']}-{family}{backend}-{mode}-g{group}-emb{emb}"
-    if not group or not re.fullmatch(r"[\w.-]+", alias):
+    alias = f"et{recipe['executorch']}-{family}{backend}-{recipe_name}-emb{emb}"
+    if not recipe_name or not re.fullmatch(r"[\w.-]+", alias):
         raise ValueError("unsupported ExecuTorch recipe")
     # The runner needs the export's fixed allocation in the cell id, even if the file was renamed.
     context = re.search(r"(?m)^\s*max_context_length:\s*(\d+)", recipe.get("resolved_config_yaml", ""))
@@ -396,11 +407,13 @@ def sets_of(files: list[dict], known: dict) -> dict:
     return sets
 
 
-def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=(), exclude=frozenset(), mlx_repos=()) -> dict:
-    """`exclude`: refs left out by a rule. Of two LiteRT-LM files with one content the smaller name stays."""
+def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=(), exclude=frozenset(), mlx_repos=(),
+            runtimes=RUNTIMES + EXTRA_RUNTIMES) -> dict:
+    """`exclude`: refs left out by a rule. Of two LiteRT-LM files with one content the smaller name stays. `runtimes`: whose
+    files are read."""
     files, unread = [], []
     for runtime, found in candidates(base, litert_repos, mlx_repos).items():
-        for repo, name in found:
+        for repo, name in found if runtime in runtimes else ():
             ref = f"{repo}/{name}".rstrip("/")
             if ref in exclude:
                 continue

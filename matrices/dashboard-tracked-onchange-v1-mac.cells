@@ -11,9 +11,27 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- Bonsai 2 9B (Q2_0): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- LFM2.5-230M (Q4_K_M) w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- LFM2.5-230M (Q4_K_M) w8 ---
+#   litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200.litertlm revision 10d715087747 content e2a215d8238d
+#   LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0.gguf revision 03502067c64c content 855be8542930
+#   LiquidAI/LFM2.5-230M-MLX-8bit revision aed8079d6d6a content 64ab51a8009f
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-230M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- Granite 4.0 350M w8: no rows, no file that passed the answer check: litert-lm
+# --- Granite 4.0 350M w8 ---
+#   litert-community/granite-4.0-350m-litert-lm/granite-4.0-350m_q8_ekv1280.litertlm revision 6f1e9bce89b1 content c8e9a29493f6
+#   ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0.gguf revision e9eb7109c841 content 9595dafb4ed1
+#   mlx-community/granite-4.0-350m-8bit revision eb6deff30cda content 41e6cfa45690
+mac litert-lm litert-community/granite-4.0-350m-litert-lm long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/granite-4.0-350m-litert-lm native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.0-350m-GGUF/granite-4.0-350m-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/granite-4.0-350m-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-350M (Q4_K_M) w8 ---
 #   litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200.litertlm revision a51120746117 content 86ec4d2d36b3
@@ -334,9 +352,9 @@ mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm; the answer check has not run yet: mlx-swift
 
-# --- Falcon-H1R-7B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Falcon-H1R-7B w8: no rows, the answer check has not run yet: mlx-swift
 
 # --- Ling 3.0 Tiny: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -472,10 +490,10 @@ mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 native-benchmark-
 mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.6-27B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: mlx-swift
+# --- Muse-Glimmer-1.5-30B w4: no rows, the answer check has not run yet: mlx-swift
 
 # --- GLM-4.7-Flash: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Gemma 4 31B w4: no rows, no file that passed the answer check: litert-lm
+# --- Gemma 4 31B w4: no rows, the answer check has not run yet: litert-lm
 
 # --- Qwen3.6 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift

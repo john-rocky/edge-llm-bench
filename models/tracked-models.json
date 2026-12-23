@@ -1,5 +1,14 @@
 {
  "_doc": "The one list of the models this bench follows. Kept with scripts/model_list.py; fields: docs/model-list.md. No speed is stored here.",
+ "week": {
+  "order": "A model without `week` stands behind the models that have it, the newest first, and a limit of money or time drops from the end.",
+  "max_file_bytes": {
+   "android": 4535463776,
+   "ios": 3376000000,
+   "mac": 40000000000
+  },
+  "basis": "android: the Galaxy S26 limit below; ios: what an app may use on an iPhone 16 Pro, 3,376 MB; mac: the limit below"
+ },
  "devices": {
   "m4max": {
    "platform": "mac",
@@ -9,13 +18,13 @@
   "s26": {
    "platform": "android",
    "max_file_bytes": 4535463776,
-   "part_gb": 25,
+   "part_gb": 16,
    "basis": "the largest file that loaded; a larger one was not tried"
   },
   "pixel8a": {
    "platform": "android",
    "max_file_bytes": 2200000000,
-   "part_gb": 13,
+   "part_gb": 10,
    "basis": "8 GB phone: 4B-class files swap, 1.7B at 8 bits runs"
   },
   "pixel11pro": {
@@ -230,6 +239,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int4.litertlm__cpu.json"
@@ -248,6 +259,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int4_v0200.litertlm__cpu.json"
@@ -266,6 +279,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int8.litertlm__cpu.json"
@@ -284,6 +299,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int8_ekv2048.litertlm__cpu.json"
@@ -302,6 +319,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int8_v0200.litertlm__cpu.json"
@@ -331,6 +350,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__LiquidAI_LFM2.5-230M-GGUF_LFM2.5-230M-Q8_0.gguf__cpu.json"
@@ -360,6 +381,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-230M-GGUF_LFM2.5-230M-Q8_0.gguf__cpu.json"
@@ -378,6 +401,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-230M-MLX-8bit__cpu.json"
@@ -505,6 +530,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.0-350m-litert-lm_granite-4.0-350m_q8_ekv1280.litertlm__cpu.json"
@@ -534,6 +561,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__ibm-granite_granite-4.0-350m-GGUF_granite-4.0-350m-Q8_0.gguf__cpu.json"
@@ -563,6 +592,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_granite-4.0-350m-GGUF_granite-4.0-350m-Q8_0.gguf__cpu.json"
@@ -581,6 +612,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_granite-4.0-350m-4bit__cpu.json"
@@ -599,6 +632,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_granite-4.0-350m-8bit__cpu.json"
@@ -705,6 +740,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int4.litertlm__cpu.json"
@@ -723,6 +760,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -741,6 +780,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int4_v0200.litertlm__cpu.json"
@@ -759,6 +800,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int8.litertlm__cpu.json"
@@ -777,6 +820,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int8_ekv2048.litertlm__cpu.json"
@@ -795,6 +840,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int8_v0200.litertlm__cpu.json"
@@ -824,6 +871,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-350M-GGUF_LFM2.5-350M-Q8_0.gguf__cpu.json"
@@ -842,6 +891,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-350M-GGUF_LFM2.5-350M-Q8_0.gguf__cpu.json"
@@ -860,6 +911,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-350M-MLX-8bit__cpu.json"
@@ -878,6 +931,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-350M-MLX-4bit__cpu.json"
@@ -1003,6 +1058,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-700M_LFM2-700M_int4.litertlm__cpu.json"
@@ -1021,6 +1078,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-700M_LFM2-700M_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -1039,6 +1098,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-700M_LFM2-700M_int4_v0200.litertlm__cpu.json"
@@ -1057,6 +1118,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2-700M_LFM2-700M_int8.litertlm__cpu.json"
@@ -1075,6 +1138,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2-700M_LFM2-700M_int8_v0200.litertlm__cpu.json"
@@ -1104,6 +1169,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2-700M-GGUF_LFM2-700M-Q8_0.gguf__cpu.json"
@@ -1133,6 +1200,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2-700M-GGUF_LFM2-700M-Q8_0.gguf__cpu.json"
@@ -1151,6 +1220,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2-700M-4bit__cpu.json"
@@ -1169,6 +1240,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_LFM2-700M-8bit__cpu.json"
@@ -1279,6 +1352,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3-0.6B_Qwen3-0.6B.litertlm__cpu.json"
@@ -1297,6 +1372,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm__cpu.json"
@@ -1315,6 +1392,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__Qwen_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
@@ -1333,6 +1412,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_0.gguf__cpu.json"
@@ -1351,6 +1432,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
@@ -1380,6 +1463,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
@@ -1409,6 +1494,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3-0.6B-GGUF_Qwen_Qwen3-0.6B-Q8_0.gguf__cpu.json"
@@ -1427,6 +1514,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
@@ -1445,6 +1534,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-0.6B-MLX-4bit__cpu.json"
@@ -1463,6 +1554,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-0.6B-MLX-8bit__cpu.json"
@@ -1481,6 +1574,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-0.6B-4bit__cpu.json"
@@ -1499,6 +1594,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-0.6B-8bit__cpu.json"
@@ -1575,7 +1672,44 @@
    ],
    "unread": [],
    "weekly_round": true,
-   "base_revision": "c1899de289a04d12100db370d81485cdf75e47ca"
+   "native_rows": [
+    "android"
+   ],
+   "base_revision": "c1899de289a04d12100db370d81485cdf75e47ca",
+   "cloud_sets": [
+    "w4"
+   ],
+   "week": {
+    "order": 4,
+    "also": {
+     "android": [
+      {
+       "runtime": "executorch",
+       "set": "w4",
+       "repo": "mlboydaisuke/edge-llm-bench-executorch",
+       "file": "Qwen3-0.6B/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte",
+       "revision": "805d4341f548ef772adadfcbd5b5ec71864b4634",
+       "sha256": "39c71d0ca1a58a03abc1a1fe95f92c56bc94821c4bb14a21b4bc063ebd484675",
+       "bytes": 437619072,
+       "backend": "xnnpack",
+       "recipe": "et1.5.1-xnnpack-8da4w-g32-emb4",
+       "tokenizer": {
+        "file": "Qwen3-0.6B/tokenizer.json",
+        "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "bytes": 11422654
+       },
+       "how": {
+        "file": "Qwen3-0.6B/HOW_MADE.md",
+        "sha256": "a45a5ecfd125e258fea2ee72ee894df6e3a962cb27b47d10f3b298345f5126b3"
+       },
+       "made_from": {
+        "repo": "Qwen/Qwen3-0.6B",
+        "revision": "c1899de289a04d12100db370d81485cdf75e47ca"
+       }
+      }
+     ]
+    }
+   }
   },
   {
    "id": "qwen3.5-0.8b",
@@ -1615,6 +1749,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm__cpu.json"
@@ -1633,6 +1769,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_int8.litertlm__cpu.json"
@@ -1651,6 +1789,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm__cpu.json"
@@ -1691,6 +1831,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm__cpu__2026-12-21T225141.783358.json"
@@ -1709,6 +1851,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q4_0.gguf__cpu.json"
@@ -1727,6 +1871,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
@@ -1756,6 +1902,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
@@ -1785,6 +1933,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-0.8B-GGUF_Qwen_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
@@ -1803,6 +1953,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
@@ -1821,6 +1973,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
@@ -1839,6 +1993,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-0.8B-4bit__cpu.json"
@@ -1857,6 +2013,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
@@ -1875,6 +2033,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-0.8B-4bit__cpu.json"
@@ -1963,6 +2123,9 @@
     }
    ],
    "weekly_round": true,
+   "native_rows": [
+    "android"
+   ],
    "base_revision": "2fc06364715b967f1860aea9cf38778875588b17",
    "choose": [
     {
@@ -1983,7 +2146,17 @@
      "ref": "mlx-community/Qwen3.5-0.8B-8bit",
      "why": "the repo the rows have run so far; mlx-community/Qwen3.5-0.8B-MLX-8bit holds the same content"
     }
-   ]
+   ],
+   "week": {
+    "order": 1,
+    "own": {
+     "files": [
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_mixed48_h1024.litertlm",
+      "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf"
+     ],
+     "note": "with each runtime's own, smaller published file, between 4 and 8 bits: the files do not store each weight group at the same number of bits"
+    }
+   }
   },
   {
    "id": "xiaomi-ocr-0",
@@ -2020,6 +2193,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8.litertlm__cpu.json"
@@ -2038,6 +2213,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm__cpu.json"
@@ -2139,6 +2316,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-1B_MiniCPM5-1B_dynamic_wi8_afp32.litertlm__cpu.json"
@@ -2157,6 +2336,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-1B_minicpm_wi4b32_wi8_afp32.litertlm__cpu.json"
@@ -2175,6 +2356,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-1B_minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm__cpu.json"
@@ -2193,6 +2376,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__openbmb_MiniCPM5-1B-GGUF_MiniCPM5-1B-Q8_0.gguf__cpu.json"
@@ -2211,6 +2396,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-1B_MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -2229,6 +2416,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__openbmb_MiniCPM5-1B-MLX__cpu.json"
@@ -2247,6 +2436,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_MiniCPM5-1B-4bit__cpu.json"
@@ -2265,6 +2456,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-1B-8bit__cpu.json"
@@ -2283,6 +2476,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_MiniCPM5-1B-MLX-w4h8__cpu.json"
@@ -2378,6 +2573,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int4.litertlm__cpu.json"
@@ -2396,6 +2593,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int4_gpu.litertlm__cpu.json"
@@ -2414,6 +2613,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int4_v0200.litertlm__cpu.json"
@@ -2432,6 +2633,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int8.litertlm__cpu.json"
@@ -2450,6 +2653,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int8_ekv2048.litertlm__cpu.json"
@@ -2468,6 +2673,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int8_v0200.litertlm__cpu.json"
@@ -2497,6 +2704,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-1.2B-Instruct-GGUF_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
@@ -2526,6 +2735,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-1.2B-Instruct-GGUF_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
@@ -2555,6 +2766,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LiquidAI_LFM2.5-1.2B-Instruct-GGUF_LiquidAI_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
@@ -2573,6 +2786,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-1.2B-Instruct-GGUF_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
@@ -2591,6 +2806,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -2609,6 +2826,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Instruct-MLX-4bit__cpu.json"
@@ -2627,6 +2846,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-Instruct-MLX-8bit__cpu.json"
@@ -2645,6 +2866,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Instruct-MLX-4bit__cpu.json"
@@ -2663,6 +2886,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Instruct-8bit__cpu.json"
@@ -2681,6 +2906,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Instruct-MLX-w4h8__cpu.json"
@@ -2794,6 +3021,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int4.litertlm__cpu.json"
@@ -2812,6 +3041,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int4_gpu.litertlm__cpu.json"
@@ -2830,6 +3061,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int4_v0200.litertlm__cpu.json"
@@ -2848,6 +3081,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int8.litertlm__cpu.json"
@@ -2866,6 +3101,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int8_ekv2048.litertlm__cpu.json"
@@ -2884,6 +3121,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int8_gpu.litertlm__cpu.json"
@@ -2902,6 +3141,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int8_v0200.litertlm__cpu.json"
@@ -2931,6 +3172,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-1.2B-JP-GGUF_LFM2.5-1.2B-JP-Q8_0.gguf__cpu.json"
@@ -2949,6 +3192,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-JP-MLX-4bit__cpu.json"
@@ -2967,6 +3212,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-JP-MLX-8bit__cpu.json"
@@ -2985,6 +3232,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-JP-4bit__cpu.json"
@@ -3003,6 +3252,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-JP-8bit__cpu.json"
@@ -3113,6 +3364,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-JP-202606_LFM2.5-1.2B-JP-202606_int8_ekv2048.litertlm__cpu.json"
@@ -3142,6 +3395,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-1.2B-JP-202606-GGUF_LFM2.5-1.2B-JP-202606-Q8_0.gguf__cpu.json"
@@ -3160,6 +3415,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-JP-202606-MLX-8bit__cpu.json"
@@ -3282,6 +3539,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4.litertlm__cpu.json"
@@ -3300,6 +3559,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_gpu.litertlm__cpu.json"
@@ -3318,6 +3579,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 4,
+       "usable": false,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_v0200.litertlm__cpu.json"
@@ -3336,6 +3599,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int8.litertlm__cpu.json"
@@ -3354,6 +3619,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int8_ekv2048.litertlm__cpu.json"
@@ -3372,6 +3639,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int8_gpu.litertlm__cpu.json"
@@ -3390,6 +3659,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int8_v0200.litertlm__cpu.json"
@@ -3419,6 +3690,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
@@ -3448,6 +3721,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
@@ -3466,6 +3741,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
@@ -3484,6 +3761,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -3502,6 +3781,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-4bit__cpu.json"
@@ -3520,6 +3801,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-8bit__cpu.json"
@@ -3538,6 +3821,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Thinking-4bit__cpu.json"
@@ -3556,6 +3841,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Thinking-8bit__cpu.json"
@@ -3574,6 +3861,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Thinking-MLX-w4h8__cpu.json"
@@ -3771,6 +4060,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM-V-4.7-1B_MiniCPM-V-4.7-1B_int8.litertlm__cpu.json"
@@ -3914,6 +4205,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int8_ekv2048.litertlm__cpu.json"
@@ -3932,6 +4225,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int8_ekv4096.litertlm__cpu.json"
@@ -3950,6 +4245,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm__cpu__2026-12-22T000817.367067.json"
@@ -3968,6 +4265,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv4096.litertlm__cpu__2026-12-22T000807.322363.json"
@@ -3986,6 +4285,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm__cpu__2026-12-22T000729.100495.json"
@@ -4004,6 +4305,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4022,6 +4325,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4037,7 +4342,16 @@
      "shards": 1,
      "bytes": 1057971776,
      "set": null,
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4051,6 +4365,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4069,6 +4385,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
@@ -4087,6 +4405,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM3-1.7B-MLX-8bit__cpu__2026-12-22T180728.321966.json"
@@ -4182,7 +4502,25 @@
    "skip": {},
    "unread": [],
    "weekly_round": true,
-   "base_revision": "f72dfe953f534820b0cbbbff63b003fd2d43ced5"
+   "native_rows": [
+    "android"
+   ],
+   "base_revision": "f72dfe953f534820b0cbbbff63b003fd2d43ced5",
+   "week": {
+    "order": 2,
+    "own": {
+     "files": [
+      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0.gguf"
+     ],
+     "note": "with each runtime's own, smaller published file, between 4 and 8 bits: the files do not store each weight group at the same number of bits"
+    },
+    "pair": [
+     "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+     "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+    ]
+   }
   },
   {
    "id": "hy-mt3-1.8b",
@@ -4221,6 +4559,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-20/litert-lm__litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8.litertlm__cpu.json"
@@ -4239,6 +4579,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm__cpu.json"
@@ -4257,6 +4599,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-20/llama.cpp__tencent_Hy-MT3-1.8B-GGUF_Hy-MT3-1.8B-Q8_0.gguf__cpu.json"
@@ -4275,6 +4619,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Hy-MT3-1.8B-MLX-w8__gpu.json"
@@ -4491,6 +4837,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm__cpu.json"
@@ -4509,6 +4857,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm__cpu.json"
@@ -4527,6 +4877,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__Qwen_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
@@ -4545,6 +4897,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
@@ -4574,6 +4928,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
@@ -4603,6 +4959,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3-1.7B-GGUF_Qwen_Qwen3-1.7B-Q8_0.gguf__cpu.json"
@@ -4621,6 +4979,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
@@ -4639,6 +4999,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-1.7B_Qwen3-1.7B-Q4_0-pure.gguf__cpu.json"
@@ -4657,6 +5019,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-1.7B-MLX-8bit__cpu.json"
@@ -4675,6 +5039,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-1.7B-MLX-4bit__cpu.json"
@@ -4693,6 +5059,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-1.7B-4bit__cpu.json"
@@ -4711,6 +5079,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-1.7B-8bit__cpu.json"
@@ -4787,7 +5157,41 @@
    ],
    "unread": [],
    "weekly_round": true,
-   "base_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+   "native_rows": [
+    "android"
+   ],
+   "base_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+   "week": {
+    "order": 5,
+    "also": {
+     "android": [
+      {
+       "runtime": "executorch",
+       "set": "w4",
+       "repo": "mlboydaisuke/edge-llm-bench-executorch",
+       "file": "Qwen3-1.7B/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte",
+       "revision": "805d4341f548ef772adadfcbd5b5ec71864b4634",
+       "sha256": "f5b0a86096de143d9b5fcd4c3040d008fc1fca4ad97778c4ce721d8f928f0e0f",
+       "bytes": 1167603840,
+       "backend": "xnnpack",
+       "recipe": "et1.5.1-xnnpack-8da4w-g32-emb4",
+       "tokenizer": {
+        "file": "Qwen3-1.7B/tokenizer.json",
+        "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "bytes": 11422654
+       },
+       "how": {
+        "file": "Qwen3-1.7B/HOW_MADE.md",
+        "sha256": "16a7826956febf8c03c5b4da85440a53fd448d448443309860d8ddd1b7d4ab7c"
+       },
+       "made_from": {
+        "repo": "Qwen/Qwen3-1.7B",
+        "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+       }
+      }
+     ]
+    }
+   }
   },
   {
    "id": "lfm3-omni-2b",
@@ -4827,6 +5231,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8.litertlm__cpu.json"
@@ -4845,6 +5251,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8_ekv2048.litertlm__cpu.json"
@@ -4863,6 +5271,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8_gpu.litertlm__cpu.json"
@@ -4892,6 +5302,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__LiquidAI_LFM3-Omni-2B-GGUF_LFM3-Omni-2B-Q8_0.gguf__cpu.json"
@@ -4910,6 +5322,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_LFM3-Omni-2B-GGUF_LFM3-Omni-2B-Q8_0.gguf__cpu.json"
@@ -5062,6 +5476,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8.litertlm__cpu.json"
@@ -5080,6 +5496,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm__cpu.json"
@@ -5098,6 +5516,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8_gpu_composite_v0200.litertlm__cpu.json"
@@ -5127,6 +5547,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_Qwen3.5-2B-GGUF_Qwen3.5-2B-Q8_0.gguf__cpu.json"
@@ -5156,6 +5578,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-2B-GGUF_Qwen_Qwen3.5-2B-Q8_0.gguf__cpu.json"
@@ -5174,6 +5598,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-2B-GGUF_Qwen3.5-2B-Q8_0.gguf__cpu.json"
@@ -5192,6 +5618,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-2B-8bit__cpu.json"
@@ -5210,6 +5638,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-2B-8bit__cpu.json"
@@ -5228,6 +5658,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-2B-4bit__cpu.json"
@@ -5246,6 +5678,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-2B-4bit__cpu.json"
@@ -5368,6 +5802,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-20/litert-lm__litert-community_MiniTranslator-2B_MiniTranslator-2B_int8.litertlm__cpu.json"
@@ -5386,6 +5822,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniTranslator-2B_MiniTranslator-2B_int8_v0200.litertlm__cpu.json"
@@ -5404,6 +5842,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-20/llama.cpp__Caldalis_MiniTranslator-2B-GGUF_MiniTranslator-2B-Q8_0.gguf__cpu.json"
@@ -5422,6 +5862,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_MiniTranslator-2B-MLX-w8__gpu.json"
@@ -5523,6 +5965,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm__cpu.json"
@@ -5541,6 +5985,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_gptq_v0200.litertlm__cpu.json"
@@ -5559,6 +6005,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_v0200.litertlm__cpu.json"
@@ -5577,6 +6025,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int8.litertlm__cpu.json"
@@ -5595,6 +6045,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm__cpu.json"
@@ -5613,6 +6065,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 0,
+       "usable": false,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_MiniCPM5-2B_minicpm_wi4c_wi8_afp32.litertlm__cpu__2026-12-22T062303.305422.json"
@@ -5631,6 +6085,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 0,
+       "usable": false,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_minicpm_wi8_afp32.litertlm__cpu.json"
@@ -5649,6 +6105,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_MiniCPM5-2B-LiteRT_MiniCPM5-2B_int4.litertlm__cpu.json"
@@ -5667,6 +6125,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__mlboydaisuke_MiniCPM5-2B-LiteRT_MiniCPM5-2B_int8.litertlm__cpu.json"
@@ -5685,6 +6145,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__openbmb_MiniCPM5-2B-GGUF_MiniCPM5-2B-Q8_0.gguf__cpu.json"
@@ -5714,6 +6176,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_MiniCPM5-2B-GGUF_MiniCPM5-2B-Q8_0.gguf__cpu.json"
@@ -5732,6 +6196,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0.gguf__cpu.json"
@@ -5750,6 +6216,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__openbmb_MiniCPM5-2B-MLX__cpu.json"
@@ -5768,6 +6236,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-2B-8bit__cpu.json"
@@ -5786,6 +6256,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_MiniCPM5-2B-mlx-4Bit__cpu.json"
@@ -5804,6 +6276,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_MiniCPM5-2B-MLX-w4e8__cpu.json"
@@ -5881,6 +6355,9 @@
    "unread": [],
    "rows_in": "matrices/dashboard-samebits-v1-*.cells",
    "weekly_round": false,
+   "native_rows": [
+    "android"
+   ],
    "follow": [
     {
      "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
@@ -5905,8 +6382,21 @@
      "set": "w4e8",
      "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm",
      "why": "its card names it for the GPU of a Mac; the same bits, with weights fitted by GPTQ where the files of the other runtimes are rounded"
+    },
+    {
+     "on": "android",
+     "set": "w8",
+     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
+     "why": "the file this model's GPU rows on the phones already run; the same bits"
+    },
+    {
+     "on": "android",
+     "set": "w4e8",
+     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
+     "why": "the file this model's GPU rows on the phones already run; the same bits"
     }
-   ]
+   ],
+   "week": 6
   },
   {
    "id": "lfm2-2.6b",
@@ -5944,6 +6434,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int4.litertlm__cpu.json"
@@ -5962,6 +6454,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -5980,6 +6474,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int4_v0200.litertlm__cpu.json"
@@ -5998,6 +6494,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int8.litertlm__cpu.json"
@@ -6016,6 +6514,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int8_v0200.litertlm__cpu.json"
@@ -6045,6 +6545,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2-2.6B-GGUF_LFM2-2.6B-Q8_0.gguf__cpu.json"
@@ -6063,6 +6565,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2-2.6B-4bit__cpu.json"
@@ -6081,6 +6585,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_LFM2-2.6B-8bit__cpu.json"
@@ -6187,6 +6693,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4.litertlm__cpu.json"
@@ -6205,6 +6713,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -6223,6 +6733,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 4,
+       "usable": false,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4_v0200.litertlm__cpu.json"
@@ -6241,6 +6753,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int8.litertlm__cpu.json"
@@ -6259,6 +6773,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int8_v0200.litertlm__cpu.json"
@@ -6288,6 +6804,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2-2.6B-Exp-GGUF_LFM2-2.6B-Exp-Q8_0.gguf__cpu.json"
@@ -6317,6 +6835,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2-2.6B-Exp-GGUF_LFM2-2.6B-Exp-Q8_0.gguf__cpu.json"
@@ -6346,6 +6866,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LiquidAI_LFM2-2.6B-Exp-GGUF_LiquidAI_LFM2-2.6B-Exp-Q8_0.gguf__cpu.json"
@@ -6364,6 +6886,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 4,
+       "usable": false,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2-2.6B-Exp-4bit__cpu.json"
@@ -6382,6 +6906,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_LFM2-2.6B-Exp-8bit__cpu.json"
@@ -6495,6 +7021,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int4.litertlm__cpu.json"
@@ -6513,6 +7041,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int4_v0200.litertlm__cpu.json"
@@ -6531,6 +7061,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int8.litertlm__cpu.json"
@@ -6549,6 +7081,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int8_ekv2048.litertlm__cpu.json"
@@ -6567,6 +7101,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int8_v0200.litertlm__cpu.json"
@@ -6596,6 +7132,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__LiquidAI_LFM2.5-2.6B-GGUF_LFM2.5-2.6B-Q8_0.gguf__cpu.json"
@@ -6625,6 +7163,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LiquidAI_LFM2.5-2.6B-GGUF_LiquidAI_LFM2.5-2.6B-Q8_0.gguf__cpu.json"
@@ -6643,6 +7183,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-2.6B-GGUF_LFM2.5-2.6B-Q8_0.gguf__cpu.json"
@@ -6661,6 +7203,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-2.6B_LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -6690,6 +7234,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-2.6B-MLX-8bit__cpu.json"
@@ -6730,6 +7276,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-2.6B-MLX-w4h8__cpu.json"
@@ -6844,6 +7392,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_G9v3-3B_G9v3-3B_int4.litertlm__cpu.json"
@@ -6862,6 +7412,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_G9v3-3B_G9v3-3B_int8.litertlm__cpu.json"
@@ -6891,6 +7443,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_ai9stars_G9v3-3B-GGUF_ai9stars_G9v3-3B-Q8_0.gguf__cpu.json"
@@ -6909,6 +7463,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_G9v3-3B_G9v3-3B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -6927,6 +7483,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_G9v3-3B-MLX-w4h8__gpu.json"
@@ -6945,6 +7503,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_G9v3-3B-MLX-w8__gpu.json"
@@ -7043,6 +7603,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.0-micro_granite-4.0-micro_int4.litertlm__cpu.json"
@@ -7061,6 +7623,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_granite-4.0-micro_granite-4.0-micro_int8.litertlm__cpu.json"
@@ -7090,6 +7654,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__ibm-granite_granite-4.0-micro-GGUF_granite-4.0-micro-Q8_0.gguf__cpu.json"
@@ -7119,6 +7685,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_granite-4.0-micro-GGUF_granite-4.0-micro-Q8_0.gguf__cpu.json"
@@ -7148,6 +7716,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_ibm-granite_granite-4.0-micro-GGUF_ibm-granite_granite-4.0-micro-Q8_0.gguf__cpu.json"
@@ -7166,6 +7736,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_granite-4.0-micro-GGUF_granite-4.0-micro-Q8_0.gguf__cpu.json"
@@ -7184,6 +7756,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_granite-4.0-micro-8bit__cpu.json"
@@ -7293,6 +7867,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4.litertlm__cpu.json"
@@ -7311,6 +7887,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4_gpu_composite_v0200.litertlm__cpu.json"
@@ -7329,6 +7907,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int8.litertlm__cpu.json"
@@ -7358,6 +7938,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ibm-granite_granite-4.2-3b-GGUF_granite-4.2-3b-Q8_0.gguf__cpu.json"
@@ -7387,6 +7969,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_granite-4.2-3b-GGUF_granite-4.2-3b-Q8_0.gguf__cpu.json"
@@ -7405,6 +7989,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_granite-4.2-3b-GGUF_granite-4.2-3b-Q8_0.gguf__cpu.json"
@@ -7423,6 +8009,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-3b_granite-4.2-3b-Q4_0-emb-Q8_0.gguf__cpu.json"
@@ -7441,6 +8029,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w8__gpu.json"
@@ -7459,6 +8049,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w4e8__gpu.json"
@@ -7561,6 +8153,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm__cpu.json"
@@ -7579,6 +8173,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm__cpu.json"
@@ -7597,6 +8193,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_Ministral-3-3B-Instruct-2512-LiteRT_model.litertlm__cpu.json"
@@ -7615,6 +8213,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__mistralai_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -7633,6 +8233,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -7662,6 +8264,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -7691,6 +8295,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_mistralai_Ministral-3-3B-Instruct-2512-GGUF_mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -7709,6 +8315,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -7727,6 +8335,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-4bit__cpu.json"
@@ -7745,6 +8355,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-8bit__cpu.json"
@@ -7856,6 +8468,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Nemotron-3-Nano-4B_Nemotron-3-Nano-4B_int8.litertlm__cpu__2026-12-22T162053.051620.json"
@@ -7874,6 +8488,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Nemotron-3-Nano-4B-GGUF_Nemotron-3-Nano-4B-Q8_0.gguf__cpu__2026-12-22T162106.682339.json"
@@ -7958,6 +8574,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_NVIDIA-Nemotron-3-Nano-4B-8bit__cpu__2026-12-22T154209.553026.json"
@@ -8069,6 +8687,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3-4B_qwen3_4b_channelwise_int8_float32kv.litertlm__cpu__2026-12-22T062553.970156.json"
@@ -8087,6 +8707,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm__cpu.json"
@@ -8105,6 +8727,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__Qwen_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
@@ -8123,6 +8747,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
@@ -8152,6 +8778,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
@@ -8181,6 +8809,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3-4B-GGUF_Qwen_Qwen3-4B-Q8_0.gguf__cpu.json"
@@ -8199,6 +8829,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
@@ -8217,6 +8849,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure.gguf__cpu.json"
@@ -8235,6 +8869,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-4B-MLX-8bit__cpu.json"
@@ -8253,6 +8889,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-4B-MLX-4bit__cpu.json"
@@ -8271,6 +8909,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-4B-4bit__cpu.json"
@@ -8289,6 +8929,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-4B-8bit__cpu.json"
@@ -8411,6 +9053,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Spark-X2.6-4B_Spark-X2.6-4B_int4.litertlm__cpu.json"
@@ -8429,6 +9073,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Spark-X2.6-4B_Spark-X2.6-4B_int8-kv2048.litertlm__cpu.json"
@@ -8447,6 +9093,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Spark-X2.6-4B_Spark-X2.6-4B_int8.litertlm__cpu.json"
@@ -8465,6 +9113,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__XHToken_Spark-X2.6-4B-GGUF_Spark-X2.6-4B-Q8_0.gguf__cpu.json"
@@ -8494,6 +9144,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Spark-X2.6-4B-GGUF_Spark-X2.6-4B-Q8_0.gguf__cpu.json"
@@ -8596,6 +9248,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Nanbeige4.2-3B_model.litertlm__cpu.json"
@@ -8614,6 +9268,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Nanbeige4.2-3B_model_fp32act.litertlm__cpu.json"
@@ -8643,6 +9299,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Nanbeige_Nanbeige4.2-3B-GGUF_Nanbeige_Nanbeige4.2-3B-Q8_0.gguf__cpu.json"
@@ -8748,6 +9406,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-20/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm__cpu.json"
@@ -8766,6 +9426,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm__cpu.json"
@@ -8784,6 +9446,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm__cpu.json"
@@ -8802,6 +9466,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm__cpu.json"
@@ -8820,6 +9486,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -8838,6 +9506,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-4B-3D-Coder-MLX-w4h8__gpu.json"
@@ -8956,6 +9626,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8.litertlm__cpu.json"
@@ -8974,6 +9646,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8_gpu_composite_v0190.litertlm__cpu.json"
@@ -8992,6 +9666,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8_gpu_composite_v0200.litertlm__cpu.json"
@@ -9010,6 +9686,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4.litertlm__cpu.json"
@@ -9025,7 +9703,16 @@
      "shards": 1,
      "bytes": 2698231808,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -9039,6 +9726,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -9057,6 +9746,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm__cpu.json"
@@ -9075,6 +9766,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__ggml-org_Qwen3.5-4B-GGUF_Qwen3.5-4B-Q8_0.gguf__cpu.json"
@@ -9104,6 +9797,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3.5-4B-GGUF_Qwen3.5-4B-Q8_0.gguf__cpu.json"
@@ -9133,6 +9828,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-4B-GGUF_Qwen_Qwen3.5-4B-Q8_0.gguf__cpu.json"
@@ -9151,6 +9848,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-4B-GGUF_Qwen3.5-4B-Q8_0.gguf__cpu.json"
@@ -9169,6 +9868,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B_Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -9187,6 +9888,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-4bit__cpu.json"
@@ -9205,6 +9908,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-8bit__cpu.json"
@@ -9223,6 +9928,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-4bit__cpu.json"
@@ -9241,6 +9948,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-8bit__cpu.json"
@@ -9259,6 +9968,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-4B-MLX-w4h8__gpu.json"
@@ -9388,6 +10099,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm__cpu__2026-12-22T062348.281100.json"
@@ -9428,6 +10141,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_gemma-4-E2B-it-litert-lm-rope-composite_gemma-4-E2B-it-ropecomposite.litertlm__cpu__2026-12-22T215258.176046.json"
@@ -9443,7 +10158,16 @@
      "shards": 1,
      "bytes": 2841481184,
      "set": null,
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9457,6 +10181,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q8_0.gguf__cpu.json"
@@ -9472,7 +10198,16 @@
      "shards": 1,
      "bytes": 3041378400,
      "set": null,
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9508,6 +10243,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_google_gemma-4-E2B-it-GGUF_google_gemma-4-E2B-it-Q8_0.gguf__cpu.json"
@@ -9526,6 +10263,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q8_0.gguf__cpu.json"
@@ -9544,6 +10283,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e2b-it-4bit__cpu.json"
@@ -9562,6 +10303,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e2b-it-8bit__cpu.json"
@@ -9674,10 +10417,27 @@
     }
    ],
    "weekly_round": true,
+   "native_rows": [
+    "android"
+   ],
    "base_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
    "litert_repos": [
     "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite"
-   ]
+   ],
+   "week": {
+    "order": 3,
+    "files": {
+     "android": [
+      "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
+      "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf"
+     ],
+     "ios": [
+      "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
+      "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf"
+     ]
+    },
+    "note": "With each runtime's own file, about 4 bits: the files do not store each weight group at the same number of bits"
+   }
   },
   {
    "id": "olmo-3-7b-think",
@@ -9712,6 +10472,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Olmo-3-7B-Think_Olmo-3-7B-Think_int4.litertlm__cpu.json"
@@ -9730,6 +10492,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Olmo-3-7B-Think_Olmo-3-7B-Think_int4_c2048.litertlm__cpu.json"
@@ -9748,6 +10512,8 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "right": 3,
+       "usable": false,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Olmo-3-7B-Think_Olmo-3-7B-Think_int8.litertlm__cpu.json"
@@ -9777,6 +10543,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_Olmo-3-7B-Think-GGUF_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
@@ -9806,6 +10574,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_allenai_Olmo-3-7B-Think-GGUF_allenai_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
@@ -9824,6 +10594,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Olmo-3-7B-Think-GGUF_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
@@ -9952,6 +10724,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Falcon-H1R-7B_Falcon-H1R-7B_int4.litertlm__cpu.json"
@@ -9970,6 +10744,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Falcon-H1R-7B_Falcon-H1R-7B_int8.litertlm__cpu.json"
@@ -9999,6 +10775,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__tiiuae_Falcon-H1R-7B-GGUF_Falcon-H1R-7B-Q8_0.gguf__cpu.json"
@@ -10028,6 +10806,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Falcon-H1R-7B-GGUF_Falcon-H1R-7B-Q8_0.gguf__cpu.json"
@@ -10238,6 +11018,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm__cpu__2026-12-22T062456.468233.json"
@@ -10256,6 +11038,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_gemma-4-E4B-it-litert-lm-rope-composite_gemma-4-E4B-it-ropecomposite.litertlm__cpu__2026-12-22T141758.750329.json"
@@ -10285,6 +11069,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q8_0.gguf__cpu.json"
@@ -10336,6 +11122,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_google_gemma-4-E4B-it-GGUF_google_gemma-4-E4B-it-Q8_0.gguf__cpu.json"
@@ -10354,6 +11142,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q8_0.gguf__cpu.json"
@@ -10383,6 +11173,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e4b-it-8bit__cpu__2026-12-22T154327.706603.json"
@@ -10594,6 +11386,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_NVIDIA-Nemotron-3.5-Bolt-E4B_NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm__cpu__2026-12-22T170717.917854.json"
@@ -10623,6 +11417,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/llama.cpp__mlboydaisuke_edge-llm-bench-files_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf__cpu__2026-12-22T180624.246133.json"
@@ -10641,6 +11437,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__lmstudio-community_NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit__cpu__2026-12-22T193102.339951.json"
@@ -10759,6 +11557,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__LiquidAI_LFM2.5-8B-A1B-GGUF_LFM2.5-8B-A1B-Q8_0.gguf__cpu.json"
@@ -10777,6 +11577,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-8B-A1B-GGUF_LFM2.5-8B-A1B-Q8_0.gguf__cpu.json"
@@ -10806,6 +11608,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-8B-A1B-MLX-8bit__cpu__2026-12-22T055400.919150.json"
@@ -10919,6 +11723,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.2-8b_granite-4.2-8b_int4.litertlm__cpu.json"
@@ -10937,6 +11743,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_granite-4.2-8b_granite-4.2-8b_int4_decode-lookup.litertlm__cpu__2026-12-22T064622.373536.json"
@@ -10955,6 +11763,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_granite-4.2-8b-LiteRT_granite-4.2-8b_int8.litertlm__cpu.json"
@@ -10984,6 +11794,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ibm-granite_granite-4.2-8b-GGUF_granite-4.2-8b-Q8_0.gguf__cpu.json"
@@ -11013,6 +11825,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_granite-4.2-8b-GGUF_granite-4.2-8b-Q8_0.gguf__cpu.json"
@@ -11031,6 +11845,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_granite-4.2-8b-GGUF_granite-4.2-8b-Q8_0.gguf__cpu.json"
@@ -11049,6 +11865,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-8b_granite-4.2-8b-Q4_0-emb-Q8_0.gguf__cpu.json"
@@ -11067,6 +11885,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w4e8__cpu.json"
@@ -11085,6 +11905,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w8__cpu.json"
@@ -11212,6 +12034,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_NVIDIA-Nemotron-Nano-9B-v2_NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm__cpu.json"
@@ -11230,6 +12054,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_NVIDIA-Nemotron-Nano-9B-v2_NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm__cpu.json"
@@ -11259,6 +12085,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF_nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf__cpu.json"
@@ -11277,6 +12105,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8__cpu.json"
@@ -11295,6 +12125,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w8__cpu.json"
@@ -11395,6 +12227,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512_int4.litertlm__cpu.json"
@@ -11413,6 +12247,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512_int8.litertlm__cpu.json"
@@ -11431,6 +12267,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__mistralai_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -11449,6 +12287,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -11478,6 +12318,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -11507,6 +12349,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_mistralai_Ministral-3-8B-Instruct-2512-GGUF_mistralai_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -11525,6 +12369,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
@@ -11543,6 +12389,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf__cpu.json"
@@ -11572,6 +12420,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-8B-Instruct-2512-8bit__cpu.json"
@@ -11590,6 +12440,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-23/mlx-swift__mlboydaisuke_Ministral-3-8B-Instruct-2512-MLX-w4e8__cpu.json"
@@ -11676,6 +12528,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_K2-Horizon-7B_K2-Horizon-7B.litertlm__cpu__2026-12-22T064736.602946.json"
@@ -11694,6 +12548,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_K2-Horizon-7B-LiteRT_K2-Horizon-7B_int8.litertlm__cpu.json"
@@ -11712,6 +12568,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__IFM_K2-Horizon-7B-GGUF_K2-Horizon-7B-Q8_0.gguf__cpu.json"
@@ -11741,6 +12599,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_K2-Horizon-7B-GGUF_K2-Horizon-7B-Q8_0.gguf__cpu.json"
@@ -11770,6 +12630,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_K2-Horizon-7B-8bit__cpu__2026-12-22T042803.162475.json"
@@ -11911,6 +12773,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_MiMo-V2.6-Distill-Qwen-9B-GGUF_MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf__cpu.json"
@@ -11940,6 +12804,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_MiMo-V2.6-Distill-Qwen-9B-GGUF_MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf__cpu.json"
@@ -12041,6 +12907,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_int8.litertlm__cpu.json"
@@ -12059,6 +12927,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_int8_gpu_composite_v0190.litertlm__cpu.json"
@@ -12077,6 +12947,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm__cpu.json"
@@ -12095,6 +12967,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4.litertlm__cpu.json"
@@ -12113,6 +12987,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -12131,6 +13007,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm__cpu.json"
@@ -12149,6 +13027,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__ornith-ai_Ornith-1.5-9B-GGUF_Ornith-1.5-9B-Q8_0.gguf__cpu.json"
@@ -12178,6 +13058,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Ornith-1.5-9B-GGUF_Ornith-1.5-9B-Q8_0.gguf__cpu.json"
@@ -12207,6 +13089,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__ornith-ai_Ornith-1.5-9B-MLX-4bit__cpu.json"
@@ -12225,6 +13109,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__ornith-ai_Ornith-1.5-9B-MLX-8bit__cpu.json"
@@ -12338,6 +13224,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8.litertlm__cpu.json"
@@ -12356,6 +13244,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8_gpu_composite_v0190.litertlm__cpu.json"
@@ -12374,6 +13264,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8_gpu_composite_v0200.litertlm__cpu.json"
@@ -12392,6 +13284,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4.litertlm__cpu.json"
@@ -12410,6 +13304,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm__cpu.json"
@@ -12428,6 +13324,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm__cpu.json"
@@ -12457,6 +13355,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_Qwen3.5-9B-GGUF_Qwen3.5-9B-Q8_0.gguf__cpu.json"
@@ -12486,6 +13386,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-9B-GGUF_Qwen_Qwen3.5-9B-Q8_0.gguf__cpu.json"
@@ -12504,6 +13406,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-9B-GGUF_Qwen3.5-9B-Q8_0.gguf__cpu.json"
@@ -12522,6 +13426,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-9B_Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -12540,6 +13446,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-4bit__cpu.json"
@@ -12558,6 +13466,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-8bit__cpu.json"
@@ -12576,6 +13486,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-4bit__cpu.json"
@@ -12594,6 +13506,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-8bit__cpu.json"
@@ -12612,6 +13526,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-9B-MLX-w4h8__gpu.json"
@@ -12730,6 +13646,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_gemma-4-12B-it-litert-lm_gemma-4-12B-it.litertlm__cpu.json"
@@ -12748,6 +13666,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q4_0.gguf__cpu.json"
@@ -12766,6 +13686,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q8_0.gguf__cpu.json"
@@ -12784,6 +13706,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_gemma-4-12b-it-GGUF_gemma-4-12b-it-Q4_0.gguf__cpu.json"
@@ -12802,6 +13726,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_gemma-4-12b-it-GGUF_gemma-4-12b-it-Q8_0.gguf__cpu.json"
@@ -12831,6 +13757,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q8_0.gguf__cpu.json"
@@ -12849,6 +13777,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q8_0.gguf__cpu.json"
@@ -12867,6 +13797,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_gemma-4-12B-it-4bit__cpu.json"
@@ -12885,6 +13817,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-12B-it-8bit__cpu.json"
@@ -12984,6 +13918,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__openbmb_MiniCPM5-15B-A2.5B-GGUF_MiniCPM5-15B-A2.5B-Q8_0.gguf__cpu.json"
@@ -13013,6 +13949,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_MiniCPM5-15B-A2.5B-GGUF_MiniCPM5-15B-A2.5B-Q8_0.gguf__cpu.json"
@@ -13149,6 +14087,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it.litertlm__cpu.json"
@@ -13167,6 +14107,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-26B-A4B-it-GGUF_gemma-4-26B-A4B-it-Q4_0.gguf__cpu.json"
@@ -13185,6 +14127,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-26B-A4B-it-GGUF_gemma-4-26B-A4B-it-Q8_0.gguf__cpu.json"
@@ -13203,6 +14147,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-26B-A4B-it-GGUF_gemma-4-26B-A4B-it-Q8_0.gguf__cpu.json"
@@ -13232,6 +14178,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_google_gemma-4-26B-A4B-it-GGUF_google_gemma-4-26B-A4B-it-Q8_0.gguf__cpu.json"
@@ -13250,6 +14198,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_gemma-4-26B-A4B-it-GGUF_gemma-4-26B-A4B-it-Q8_0.gguf__cpu.json"
@@ -13268,6 +14218,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure.gguf__cpu.json"
@@ -13286,6 +14238,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-26b-a4b-it-4bit__cpu.json"
@@ -13304,6 +14258,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-26b-a4b-it-8bit__cpu.json"
@@ -13367,7 +14323,8 @@
    "skip": {},
    "unread": [],
    "weekly_round": true,
-   "base_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
+   "base_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
+   "week": 7
   },
   {
    "id": "inkling-2-mini",
@@ -13402,6 +14359,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Inkling-2-Mini_Inkling-2-Mini_int8.litertlm__cpu__2026-12-22T065318.730035.json"
@@ -13420,6 +14379,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Inkling-2-Mini_Inkling-2-Mini_mixed_int4_gpu.litertlm__cpu__2026-12-22T065255.770785.json"
@@ -13449,6 +14410,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Inkling-2-Mini_Inkling-2-Mini_mixed_int4_moe_gpu.litertlm__cpu__2026-12-22T071902.292648.json"
@@ -13467,6 +14430,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Inkling-2-Mini-GGUF_Inkling-2-Mini-Q8_0.gguf__cpu.json"
@@ -13496,6 +14461,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_Inkling-2-Mini-GGUF_Inkling-2-Mini-Q8_0.gguf__cpu.json"
@@ -13514,6 +14481,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_Inkling-2-Mini-GGUF_Inkling-2-Mini-Q8_0.gguf__cpu.json"
@@ -13639,6 +14608,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-23",
        "record": "results/answer-check/2026-12-23/litert-lm__mlboydaisuke_Qwen3.6-27B-LiteRT_Qwen3.6-27B_int8.litertlm__cpu.json"
@@ -13657,6 +14628,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Qwen3.6-27B-GGUF_Qwen3.6-27B-Q8_0.gguf__cpu.json"
@@ -13686,6 +14659,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_Qwen3.6-27B-GGUF_Qwen3.6-27B-Q8_0.gguf__cpu.json"
@@ -13715,6 +14690,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_Qwen_Qwen3.6-27B-GGUF_Qwen_Qwen3.6-27B-Q8_0.gguf__cpu.json"
@@ -13733,6 +14710,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_Qwen3.6-27B-GGUF_Qwen3.6-27B-Q8_0.gguf__cpu.json"
@@ -13762,6 +14741,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-23/mlx-swift__mlx-community_Qwen3.6-27B-8bit__cpu.json"
@@ -13872,6 +14853,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-20/litert-lm__litert-community_Qwen3.8-27B_Qwen3.8-27B_mixed_int4.litertlm__cpu.json"
@@ -13890,6 +14873,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.8-27B_Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm__cpu__2026-12-22T001346.453624.json"
@@ -13908,6 +14893,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.8-27B_Qwen3.8-27B_wi4b32_32k.litertlm__cpu.json"
@@ -13926,6 +14913,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Qwen3.8-27B-GGUF_Qwen3.8-27B-Q8_0.gguf__cpu.json"
@@ -13955,6 +14944,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_Qwen3.8-27B-GGUF_Qwen3.8-27B-Q8_0.gguf__cpu.json"
@@ -13984,6 +14975,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_Qwen3.8-27B-GGUF_Qwen3.8-27B-Q8_0.gguf__cpu.json"
@@ -14002,6 +14995,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_Qwen3.8-27B-GGUF_Qwen3.8-27B-Q8_0.gguf__cpu.json"
@@ -14020,6 +15015,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
@@ -14038,6 +15035,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-pure.gguf__cpu.json"
@@ -14056,6 +15055,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.8-27B-4bit__cpu.json"
@@ -14085,6 +15086,8 @@
      "answers": {
       "gpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Apple M4 Max",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.8-27B-MLX-w4h8__gpu.json"
@@ -14154,7 +15157,8 @@
    "skip": {},
    "unread": [],
    "weekly_round": true,
-   "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
+   "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+   "week": 8
   },
   {
    "id": "muse-glimmer-1.5-30b",
@@ -14193,6 +15197,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Muse-Glimmer-1.5-30B_muse-glimmer-1.5-30b.litertlm__cpu.json"
@@ -14211,6 +15217,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__meta-models_Muse-Glimmer-1.5-30B-GGUF_Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf__cpu.json"
@@ -14229,6 +15237,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Muse-Glimmer-1.5-30B-GGUF_Muse-Glimmer-1.5-30B-Q8_0.gguf__cpu.json"
@@ -14247,6 +15257,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_Muse-Glimmer-1.5-30B-GGUF_Muse-Glimmer-1.5-30B-Q8_0.gguf__cpu.json"
@@ -14276,6 +15288,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_Muse-Glimmer-1.5-30B-GGUF_Muse-Glimmer-1.5-30B-Q8_0.gguf__cpu.json"
@@ -14294,6 +15308,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_Muse-Glimmer-1.5-30B-GGUF_Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf__cpu.json"
@@ -14405,6 +15421,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_GLM-4.7-Flash-GGUF_GLM-4.7-Flash-Q8_0.gguf__cpu.json"
@@ -14434,6 +15452,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_GLM-4.7-Flash-GGUF_GLM-4.7-Flash-Q8_0.gguf__cpu.json"
@@ -14463,6 +15483,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_zai-org_GLM-4.7-Flash-GGUF_zai-org_GLM-4.7-Flash-Q8_0.gguf__cpu.json"
@@ -14481,6 +15503,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_GLM-4.7-Flash-GGUF_GLM-4.7-Flash-Q8_0.gguf__cpu.json"
@@ -14621,6 +15645,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q4_0.gguf__cpu.json"
@@ -14639,6 +15665,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
@@ -14657,6 +15685,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q4_0.gguf__cpu.json"
@@ -14675,6 +15705,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
@@ -14704,6 +15736,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_google_gemma-4-31B-it-GGUF_google_gemma-4-31B-it-Q8_0.gguf__cpu.json"
@@ -14722,6 +15756,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
@@ -14751,6 +15787,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-31b-it-4bit__cpu__2026-12-22T161501.964437.json"
@@ -14850,6 +15888,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.6-35B-A3B_qwen36_35b_a3b_int8_gpu_afp32_ekv4096.litertlm__cpu__2026-12-22T072816.405051.json"
@@ -14868,6 +15908,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.6-35B-A3B_qwen36_35b_a3b_int8_gpu_ekv4096.litertlm__cpu__2026-12-22T072929.026817.json"
@@ -14886,6 +15928,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.6-35B-A3B_qwen36_35b_a3b_mixed_int8_cpu_ekv4096.litertlm__cpu__2026-12-22T072512.297400.json"
@@ -14904,6 +15948,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.6-35B-A3B_qwen36_35b_a3b_mixed_int8_gpu_ekv4096.litertlm__cpu__2026-12-22T073115.972083.json"
@@ -14922,6 +15968,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Qwen3.6-35B-A3B-GGUF_Qwen3.6-35B-A3B-Q8_0.gguf__cpu.json"
@@ -14940,6 +15988,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_Qwen3.6-35B-A3B-GGUF_Qwen3.6-35B-A3B-Q8_0.gguf__cpu.json"
@@ -14969,6 +16019,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_Qwen_Qwen3.6-35B-A3B-GGUF_Qwen_Qwen3.6-35B-A3B-Q8_0.gguf__cpu.json"
@@ -14987,6 +16039,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_Qwen3.6-35B-A3B-GGUF_Qwen3.6-35B-A3B-Q8_0.gguf__cpu.json"
@@ -15139,6 +16193,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen4-35B-A3B_qwen4-35b-a3b-q2.litertlm__cpu__2026-12-21T230459.884862.json"
@@ -15157,6 +16213,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen4-35B-A3B_qwen4-35b-a3b-q3.litertlm__cpu__2026-12-21T231355.455459.json"
@@ -15175,6 +16233,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen4-35B-A3B_qwen4-35b-a3b.litertlm__cpu__2026-12-21T232103.542175.json"
@@ -15215,6 +16275,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_Qwen4-35B-A3B-GGUF_Q8_0_Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf__cpu.json"
@@ -15230,7 +16292,16 @@
      "shards": 1,
      "bytes": 32171284768,
      "set": null,
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/llama.cpp__bartowski_Qwen4-35B-A3B-GGUF_Qwen4-35B-A3B-Q4_0.gguf__cpu__2026-12-23T100126.880947.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -15244,6 +16315,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_Qwen4-35B-A3B-GGUF_Qwen4-35B-A3B-Q8_0_Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf__cpu.json"
@@ -15262,6 +16335,8 @@
      "answers": {
       "cpu": {
        "result": "pass",
+       "right": 4,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_Qwen4-35B-A3B-GGUF_Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf__cpu.json"
@@ -15377,7 +16452,10 @@
    "skip": {},
    "unread": [],
    "weekly_round": true,
-   "base_revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8"
+   "base_revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8",
+   "week": {
+    "skip": "its two files for a Mac passed the answer check and are 61.6 GB, so the week on a Mac leaves it out; each of its files is too large for the phones"
+   }
   }
  ]
 }

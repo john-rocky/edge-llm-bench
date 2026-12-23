@@ -1,0 +1,43 @@
+{
+ "ref": "Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048",
+ "runtime": "executorch",
+ "sha256": "f5b0a86096de143d9b5fcd4c3040d008fc1fca4ad97778c4ce721d8f928f0e0f",
+ "sha256_method": "answer_check.content_key of the .pte",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "072100.901494",
+ "token_limit": 1024,
+ "engine": "executorch v1.5.1 llama_main (XNNPACK)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "12 plus 30 is 42.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

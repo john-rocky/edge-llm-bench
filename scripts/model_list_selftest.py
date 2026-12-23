@@ -6,6 +6,7 @@ name rule and the list's checks are run on cases made to fail. Exit 1 on the fir
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import io
@@ -14,6 +15,7 @@ import re
 import struct
 import sys
 import tempfile
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -104,6 +106,24 @@ def litertlm_cases() -> None:
            lambda: read(tf_lite_embedder=[w(table, 4, mb.OP_GATHER)], tf_lite_prefill_decode=body, other=body), "role")
     raises("a weight no operator reads stops the read", lambda: read(tf_lite_prefill_decode=[w(table, 4)]), "no operator")
     raises("a decoder without a token embedding stops the read", lambda: read(tf_lite_prefill_decode=body), "embedding")
+
+
+def add_cases() -> None:
+    """`add` with a name the Hub does not have, or with no Hub: one sentence, exit 1, nothing written."""
+    def said(error, *argv):
+        def hub(path):
+            raise error(path)
+        with patch.object(mb, "hub_json", hub), patch.object(sys, "argv", ["model_list.py", "add", *argv, "--why", "named"]), \
+                patch.object(mf, "write_text", side_effect=AssertionError("a file was written")), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            return ml.main(), err.getvalue()
+    def missing(path):
+        return urllib.error.HTTPError(f"{mb.HUB}/api/{path}", 401, "Unauthorized", {}, io.BytesIO())
+    eq(said(missing, "test/typo"), (1, "nothing written: test/typo: the Hugging Face Hub has no such model, or it is gated (HTTP 401)\n"),
+       "add: a mistyped name ends in one sentence")
+    eq(said(missing, "test/Toy", "--mlx-repo", "other/Toy-4bit")[1].split(": ")[1], "other/Toy-4bit", "... a mistyped --mlx-repo too, by its own name")
+    code, words = said(lambda path: urllib.error.URLError("no route to host"), "test/toy")
+    eq((code, "did not answer" in words and "run the command again" in words, words.count("\n")), (1, True, 1), "add: no network is said as that")
 
 
 def intake_cases() -> None:
@@ -251,17 +271,27 @@ def gpu_form_cases(d: dict) -> None:
     plain, form = "Qwen3.5-4B_int8.litertlm", "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm"
     eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
        [form, plain, plain, plain, plain], "only a Mac GPU row takes the GPU form")
-    next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"]["result"] = "fail"
+    next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"].update(result="fail", right=0, usable=False)
     eq(name(platform="mac"), plain, "a GPU form that failed its answers falls back to the plain file")
-    next(f for f in m["files"] if f["file"] == plain)["answers"]["cpu"]["result"] = "fail"
+    next(f for f in m["files"] if f["file"] == plain)["answers"]["cpu"].update(result="fail", right=0, usable=False)
     eq([ml.pick(m, "w8", "litert-lm", platform=p) for p in ("mac", None)], [None, None], "and never to a v0190 file")
+    m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3.5-4B"))
+    plain_file = next(f for f in m["files"] if f["file"] == plain)
+    plain_file["answers"]["cpu"].update(result="fail", right=3)
+    eq((ml.passed(plain_file), ml.all_right(plain_file)), (True, False), "a file with a wrong answer stays in, and is not all right")
+    others = [f for f in m["files"] if f["runtime"] == "litert-lm" and f["set"] == "w8" and f is not plain_file and "gpu" not in f["file"]]
+    m["files"] = [f for f in m["files"] if f not in others]
+    eq(name(platform="ios") == plain, False, "a file with every answer right goes before it")
+    m["files"] = [f for f in m["files"] if f["runtime"] != "litert-lm" or f is plain_file]
+    eq(name(platform="ios"), plain, "and it runs where it is the only one")
     m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "LiquidAI/LFM2.5-1.2B-Instruct"))
     plain, form = "LFM2.5-1.2B-Instruct_int8.litertlm", "LFM2.5-1.2B-Instruct_int8_v0200.litertlm"
     eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
        [form, plain, plain, plain, plain], "a _v0200 file is a GPU form of the pinned engine too")
-    next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"]["result"] = "fail"
+    next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"].update(result="fail", right=0, usable=False)
     eq(name(platform="mac"), plain, "a _v0200 file that failed its answers falls back too")
     choose_cases(d)
+    week_cases(d)
 
 
 def choose_cases(d: dict) -> None:
@@ -312,13 +342,14 @@ def choose_cases(d: dict) -> None:
        [["b.pte"], ["a.pte"]], "a choice reaches the optional runtimes, on its platform only")
     m["rows_in_sets"] = ["w9"]
     eq(len(mine()), 1, "check stops an unknown set in rows_in_sets")
-    next(f for f in m["files"] if f["file"] == gptq)["answers"]["cpu"]["result"] = "fail"
+    next(f for f in m["files"] if f["file"] == gptq)["answers"]["cpu"].update(result="fail", right=0, usable=False)
     eq(name(platform="mac"), form, "a chosen file that failed its answers is not run")
 
 
 def extra_runtime_cases(d: dict, root: Path) -> None:
     """Use a real checked set, a small Hub and the usual answer-record loader and cell validator."""
     m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-0.6B"))
+    m["week"].pop("also")   # its answers stand with the real records
     d = {**d, "models": [m]}
     lit, gguf_file, mlx_file = [ml.pick(m, "w8", r) for r in mf.RUNTIMES]
     known = json.loads(mf.BITS_FILE.read_text())
@@ -331,6 +362,15 @@ def extra_runtime_cases(d: dict, root: Path) -> None:
     et_sha = hashlib.sha256(b"pte").hexdigest()
     recipe = {"pte_sha256": et_sha, "executorch": "1.5.1",
               "export_args": {"quantization.qmode": "8da8w", "quantization.group_size": 32}}
+    whole = {"backend": "XnnpackBackend", "groups": {"body": {"width": "8", "forms": {"qint8, one scale per channel": 1.0}},
+                                                     "embedding": {"width": "8", "forms": {}}}}
+    for args, alias in (({"quantization.pt2e_quantize": "xnnpack_dynamic", "quantization.qmode": "null"},
+                         "et1.5.1-xnnpack-dyn8-emb8"), ({"quantization.qmode": "null"}, "unsupported ExecuTorch recipe")):
+        try:
+            got = mf.recipe_options({**recipe, "export_args": args}, pte, et_sha, whole)["recipe"]
+        except ValueError as exc:
+            got = str(exc)
+        eq(got, alias, "weights without a group size need the export's own word for how they were made")
     bundle = {"metadata.json": b"{}", "main.aimodel/main.mlirb": b"asset", "tokenizer/metadata.json": b"tok"}
     blobs = {et: {pte: b"pte", stem + ".recipe.json": json.dumps(recipe).encode()},
              core: {**{folder + "/" + n: v for n, v in bundle.items()}, "README.md": b"outside"}}
@@ -396,7 +436,7 @@ def extra_runtime_cases(d: dict, root: Path) -> None:
         answers = [{"question": q, "text": t, "hit_the_limit": False}
                    for (q, _), t in zip(ac.QUESTIONS, ("Paris", "42", "Tuesday", "H₂O"))]
         if fail:
-            answers[0]["text"] = "London"  # a claimed pass must be judged again
+            answers[0]["text"] = ""  # a claimed pass must be judged again
         (checks / (runtime + ".json")).write_text(json.dumps(
             dict(runtime=runtime, ref=ref, sha256=sha, backend="cpu", date=today, on="Linux",
                  answers=answers, result="pass")))
@@ -457,7 +497,7 @@ def extra_runtime_cases(d: dict, root: Path) -> None:
             eq([f["runtime"] for f in ml.platform_rows(d, "mac")[1]].count("mlx-swift"), 2,
                "an oversized extra cannot suppress required rows")
         record("executorch", et + "/" + pte, et_sha, fail=True)
-        eq(refresh(), ["core-ai"], "a wrong answer keeps just that extra out of the tracked set")
+        eq(refresh(), ["core-ai"], "an empty answer keeps just that extra out of the tracked set")
         eq(extras(ml.table(d, "mac", True)), ["core-ai"], "the other extra still runs")
         eq(set(ml.export(d)[0]["files"]), {*mf.RUNTIMES, "core-ai"}, "a failed extra leaves the set exportable")
         record("executorch", et + "/" + pte, et_sha)
@@ -468,6 +508,39 @@ def extra_runtime_cases(d: dict, root: Path) -> None:
         eq(refresh(), [], "two passing extras cannot complete a set missing LiteRT-LM")
         eq((ml.export(d), ml.k_rungs(d), [extras(ml.table(d, p, True)) for p in ml.PLATFORMS]),
            ([], {}, [[], [], []]), "no export, rungs or extra rows for an incomplete set")
+
+
+def native_cases(d: dict) -> None:
+    """native_rows: the forced 1,024 / 256 task in the weekly Android table."""
+    def rows(m, weekly=True, platform="android", native=True):
+        return [x.split() for x in ml.platform_rows({**d, "models": [m]}, platform, weekly)[0]
+                if x.startswith(platform) and (x.split()[3] == ml.NATIVE_TASK) == native]
+
+    on = [copy.deepcopy(m) for m in d["models"] if m.get("native_rows")]
+    have = [m for m in on if rows(m)]
+    eq(len(have) > 1, True, "the list has models with native_rows whose sets run")
+    for m in have:
+        mine = rows(m)
+        sets = {s for s in mf.SETS if ml.set_state(m, s) == "complete" and all(ml.pick(m, s, r) for r in mf.RUNTIMES)}
+        eq([(w[1], w[4] if w[1] == "litert-lm" else "") for w in mine],
+           [("litert-lm", "backend=cpu"), ("litert-lm", "backend=gpu"), ("llama.cpp", "")] * (len(mine) // 3),
+           f"{m['id']}: LiteRT-LM on both backends, then llama.cpp, set by set")
+        eq(0 < len(mine) // 3 <= len(sets), True, f"{m['id']}: complete sets only")
+        eq({("regime=warm" in w, "context-tokens=2048" in w) for w in mine if w[1] == "litert-lm"}, {(True, True)}, "LiteRT-LM warm")
+        eq({("regime=warm" in w, "context-tokens=2048" in w) for w in mine if w[1] == "llama.cpp"}, {(False, False)},
+           "llama-bench has its own passes and context")
+        eq(rows(m, weekly=False), [], "not in the table of new models and versions")
+        before = rows(m, native=False)
+        off = {k: v for k, v in m.items() if k != "native_rows"}
+        eq((rows(off), rows(off, native=False)), ([], before), "without the field: no such row, and every other row as it was")
+        held = {**m, "weekly_round": False, "rows_in": "matrices/x.cells"}
+        held.pop("rows_in_sets", None)
+        eq(rows(held), mine, "also outside the weekly round and beside a hand-written table")
+        follow = [w for w in rows(held, native=False) if "gpu" not in " ".join(w)]
+        eq(follow, [], "which bring no other row in but the followed files, all on the GPU")
+    wrong = copy.deepcopy(d)
+    next(m for m in wrong["models"] if m.get("native_rows"))["native_rows"] = ["mac"]
+    eq(any("native_rows" in e for e in ml.validate(wrong)), True, "native_rows is for Android")
 
 
 def cut_cases(d: dict) -> None:
@@ -520,6 +593,13 @@ def cut_cases(d: dict) -> None:
 
 
 def rung_cases(d: dict) -> None:
+    kept = {repo: files for where in ("android", "ios")
+            for repo, files in json.loads((ml.ROOT / "matrices" / f"{ml.WEEK[where][0]}.files.json").read_text()).items()}
+    with patch.object(ml, "mlx_folder", lambda repo, revision: kept[repo]):  # the tests read no network
+        rung_cases_on(d)
+
+
+def rung_cases_on(d: dict) -> None:
     rows = [f"mac litert-lm model-{i} long-context-1024-gen256 runs=4 cooldown=60" for i in range(3)]
     eq(ml.k_rung_groups({"params_b": 12, "mac_row_minutes": 12}, rows),
        [(rows[:2], 1800), (rows[2:], 1020)], "two rows fit exactly at the budget, the next starts a rung")
@@ -642,6 +722,18 @@ def rung_cases(d: dict) -> None:
             eq(changed.replace(', "rungs": ' + new_list, '', 1), no_rungs,
                "inserting a rungs member preserves every previous byte")
 
+            named = [p.relative_to(root).as_posix() for p in ml.android_cuts(d)]
+            said = []
+            for cells in (named, [*named, "matrices/dashboard-tracked-v1-android-98.cells"]):
+                own = json.loads(source)
+                own["devices"]["s26"] = {"extra_cells": [{"cells": c} for c in cells]}
+                schedule.write_text(json.dumps(own))
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    ml.write(copy.deepcopy(d), known)
+                said.append(err.getvalue())
+            eq((said[0], "s26" in said[1] and "android-98.cells" in said[1]), ("", True),
+               "write says when a phone's schedule names a part the list no longer makes")
+
     with tempfile.TemporaryDirectory() as t:
         root = Path(t)
         schedule = root / "schedule.json"
@@ -672,6 +764,189 @@ def rung_cases(d: dict) -> None:
         rung.write_text("\n".join([*running, running[-1]]) + "\n")
         eq(any("extra" in e for e in vc.check_rungs(["k"], schedule, root)), True,
            "a runnable beside row counted twice fails")
+
+
+def also_cases(d: dict, small: dict) -> None:
+    """An ExecuTorch file of `also` gets one CPU row in the cloud week's job of its model, and stands in no other table."""
+    def job(change: dict, where: str = "android"):
+        models = [{**m, "week": {**ml.week_plan(m), **change}} if m is small else m for m in d["models"]]
+        return next(j for j in ml.week(where, {**d, "models": models})["jobs"] if j["model"] == small["id"])
+    one = small["week"]["also"]["android"][0]
+    with_it, without = job({}), job({"also": {}})
+    runs = [x.split()[1] for x in with_it["rows"]]
+    eq(runs, ["litert-lm", "llama.cpp", "executorch", "litert-lm", "llama.cpp"], "week also: the row stands with the CPU rows")
+    row = with_it["rows"][2]
+    eq([x for x in ("native-benchmark-1024x256", "backend=xnnpack", "runs=3", "context-tokens=2048", "turns=qwen3-0.6b",
+                    "file=" + one["file"].split("/")[1], "recipe=" + one["recipe"]) if x not in row.split()], [], "week also: the row's words")
+    eq([x for x in with_it["rows"] if x != row], without["rows"], "week also: the other rows are the same with and without it")
+    eq([(j["set"], j["compare"], j["missing"]) for j in (with_it, without)], [("w4", True, {})] * 2, "week also: and so is the job")
+    eq([x for x in job({"set": {"android": "w8"}, "also": {"android": [one]}})["rows"] if " executorch " in x], [],
+       "week also: no row in a job with other bits")
+    eq([x for w in ("mac", "ios") for x in job({}, w)["rows"] if " executorch " in x], [], "week also: android alone")
+    tables = {p.name: t for p, t in ml.generated(d).items() if one["file"].split("/")[1] in t}
+    eq(sorted(tables), ["ddp-weekly-v1.cells", "ddp-weekly-v1.files.json"], "week also: the file stands in the cloud week's list alone")
+    entry = json.loads(tables["ddp-weekly-v1.files.json"])[row.split()[2]][one["file"].split("/")[1]]
+    eq((entry["repo"], entry["revision"], entry["sha256"], entry["tokenizer"], entry["made_from"]["repo"]),
+       (one["repo"], one["revision"], one["sha256"], one["tokenizer"], small["base"]), "week also: with all that the row needs")
+    plain = {**d, "models": [{**m, "week": {k: v for k, v in ml.week_plan(m).items() if k != "also"}} if ml.week_plan(m).get("also") else m
+                             for m in d["models"]]}
+    runs = lambda text: [x for x in text.splitlines() if x and not x.startswith("#")]  # noqa: E731
+    eq(runs(tables["ddp-weekly-v1.cells"]), runs(ml.week_table(plain, "android")), "week also: the list runs the same rows as without it")
+    eq([x for x in tables["ddp-weekly-v1.cells"].splitlines() if x == f"{ml.WEEK_ASKED} {row}"] != [], True, "week also: its row waits for a word")
+    other = next(f for f in small["files"] if f["runtime"] == "llama.cpp" and f["set"] == "w4")
+    for change, word in (({"runtime": "llama.cpp"}, "an ExecuTorch file for the CPU"), ({"backend": "vulkan"}, "an ExecuTorch file for the CPU"),
+                         ({"repo": "example/other"}, "stand in"), ({"revision": "main"}, "40-digit"), ({"set": "w8"}, "bits"),
+                         ({"sha256": "0" * 64}, "bits"), ({"sha256": other["sha256"]}, "bits"), ({"sha256": "0" * 64}, "no usable answers"),
+                         ({"made_from": {"repo": "example/x", "revision": "0"}}, "was made from")):
+        got = ml.also_errors(small, {"android": [{**one, **change}]}, None)
+        eq(any(word in e for e in got), True, f"week also: refused, {word}: {change}")
+    eq((ml.also_errors(small, {"android": [one]}, None), ml.also_errors(small, {"mac": [one]}, None)), ([], ["a list of files for android"]),
+       "week also: a right file, and a platform it has not")
+
+
+def size_cases(d: dict, model: dict) -> None:
+    """A reason that names a size is about the files with the same bits, and says so of a LiteRT-LM file that passed and would fit."""
+    ok = {"cpu": {"result": "pass", "usable": True, "right": 4}}
+    lm, gguf_, mlx_ = mf.RUNTIMES
+
+    def said(where: str, *files: tuple) -> str:
+        """The reason of a model with these files: (runtime, set, GB)."""
+        made = [{"runtime": r, "set": s, "repo": f"example/{r}-{n}", "file": f"{n}.bin", "bytes": int(gb * 1e9), "sha256": f"{n + 1:064x}",
+                 "revision": "0" * 40, "answers": ok} for n, (r, s, gb) in enumerate(files)]
+        return ml.week_files(d, {**model, "files": made}, where)[3]
+
+    alone = "; its LiteRT-LM file of 3.5 GB passed the answer check, but is at the bits of no set this run compares"
+    # Gemma 4 E4B, K2 Horizon 7B and Inkling 2 Mini with the sizes of 2026-12-23: only E4B has a file that fits, on Android
+    for name, files, android, ios in (
+            ("Gemma 4 E4B", ((lm, None, 3.486), (lm, "w8", 8.21), (gguf_, "w8", 8.03), (mlx_, "w8", 8.88)), ("8.2", alone), ("8.9", "")),
+            ("K2 Horizon 7B", ((lm, None, 6.66), (lm, "w8", 9.07), (gguf_, "w8", 9.57), (mlx_, "w8", 9.56)), ("9.6", ""), ("9.6", "")),
+            ("Inkling 2 Mini", ((lm, None, 19.91), (lm, "w8", 27.74), (gguf_, "w8", 27.82)), ("27.8", ""), ("27.8", ""))):
+        for where, limit, (size, more) in (("android", "4.5", android), ("ios", "3.4", ios)):
+            eq(said(where, *files), f"its files with the same bits are {size} GB; this run takes files of up to {limit} GB{more}",
+               f"week {where}: the reason of {name} names its files by what they are")
+    eq("no set" in said("android", (lm, "w4", 3.0), (gguf_, "w4", 5.0)), False, "week: a file of a set is not said to be of none")
+    for where in ml.WEEK:   # every size in the list's own reasons, held against its files
+        limit = d["week"]["max_file_bytes"][where]
+        for m in ml.week_order(d):
+            why = "" if "skip" in ml.week_plan(m) else ml.week_files(d, m, where)[3] or ""
+            sizes = {f"{f['bytes'] / 1e9:.1f}" for f in m["files"]} | {f"{limit / 1e9:.1f}"}
+            eq(set(re.findall(r"([\d.]+) GB", why)) - sizes, set(), f"week {where}: every size in the reason of {m['name']} is that of a file it has")
+
+
+def week_cases(d: dict) -> None:
+    """The weekly run is read from the list alone: a model added there is in the next one, in its place, with its files."""
+    order = ["qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7b"]
+    for where in ml.WEEK:
+        got = ml.week(where, d)
+        names = [j["model"] for j in got["jobs"]]
+        eq([n for n in names if n in order], [n for n in order if n in names], f"week {where}: the numbered models stand first, in order")
+        eq(sorted(names + [x["model"] for x in got["not_yet"]]), sorted(m["id"] for m in d["models"] if not m.get("retired")),
+           f"week {where}: every model has a job or a reason")
+        eq([j["label"] for j in got["jobs"] if len(j["label"]) > ml.WEEK_LABEL or not j["files"] or not j["rows"]], [],
+           f"week {where}: a label fits, and a job has files and rows")
+        limit = d["week"]["max_file_bytes"][where]
+        known = {ml.ref_of(f): f for m in d["models"] for f in m["files"]}
+        known |= {ml.ref_of(f): {**f, "answers": ml.stored_answers(f)} for m in d["models"]
+                  for f in ml.week_plan(m).get("also", {}).get(where, [])}
+        refs = [(j, known[f["repo"] + ("/" + f["file"] if f["file"] else "")]) for j in got["jobs"] for f in j["files"]]
+        eq([ml.ref_of(f) for j, f in refs if not ml.passed(f) or f["bytes"] > limit or (j["set"] and f["set"] != j["set"])], [],
+           f"week {where}: every file passed its answer check, fits, and is of the job's set")
+    listed = {e["id"] for v in json.loads(ml.catalog(d)).values() if isinstance(v, list) for e in v} | set(ml.compiled_ids().values())
+    for where in ("mac", "ios"):
+        eq(sorted({x.split()[2] for j in ml.week(where, d)["jobs"] for x in j["rows"] if " exclude=" not in x} - listed), [],
+           f"week {where}: the app and the Mac runner know every id of the rows")
+    old = next(m for m in d["models"] if m["id"] == "lfm3-1.7b")
+    late = {**copy.deepcopy(old), "id": "new-model-1b", "name": "New Model 1B", "base": "example/New-Model-1B", "released": "2099-01-01",
+            "why": ["named"]}
+    late.pop("week")
+    more = {**d, "models": [*d["models"], late]}
+    numbered = {m["id"] for m in d["models"] if "week" in m}
+    for where in ml.WEEK:
+        names = [j["model"] for j in ml.week(where, more)["jobs"]]
+        eq(names.index("new-model-1b"), len([n for n in names if n in numbered]), f"week {where}: a new model is the first after the numbered ones")
+
+    def reason(change: dict, where: str = "android"):
+        got = ml.week(where, {**d, "models": [*d["models"], {**late, **change}]})
+        return next((x["reason"] for x in got["not_yet"] if x["model"] == "new-model-1b"), None)
+
+    eq(reason({}), None, "week: a checked model is in")
+    eq("licence" in reason({"licence": {**late["licence"], "read": None, "declared": None}}), True, "week: an unread licence keeps a model out")
+    eq("LiteRT-LM file" in reason({"files": [f for f in late["files"] if f["runtime"] != "litert-lm"]}), True,
+       "week: no LiteRT-LM file, no job")
+    lm = [f for f in late["files"] if f["runtime"] == "litert-lm"]
+    others = [f for f in late["files"] if f["runtime"] != "litert-lm"]
+    ok, no = ({"cpu": {"result": r, "usable": r == "pass", "right": n}} for r, n in (("pass", 4), ("fail", 0)))
+    of = lambda **change: {"files": others + [{**f, "sha256": f"{n:064x}", **change} for n, f in enumerate(lm)]}  # noqa: E731
+    eq(reason(of(answers={})), "the answer check of its LiteRT-LM files has not run yet", "week: a file nobody asked did not fail")
+    eq(reason(of(answers=no)), "no LiteRT-LM file that passed the answer check", "week: files that failed")
+    eq(reason(of(answers=ok, set=None)), "its LiteRT-LM files passed the answer check, but none is at the bits of a set this run "
+       "compares (w4, w4e8, w4h8, w8)", "week: files that passed at other bits are not said to have failed")
+    eq(reason(of(answers=ok, set=None, bytes=22_000_000_000)).partition("; ")[2], "the smallest is 22.0 GB, over the 4.5 GB of this run",
+       "week: and a file too large for the phone says so")
+    size_cases(d, late)
+    for where in ml.WEEK:   # the list's own reasons, held against its answers
+        for x in ml.week(where, d)["not_yet"]:
+            files = [f for m in d["models"] if m["id"] == x["model"] for f in m["files"] if f["runtime"] == "litert-lm"]
+            eq("no LiteRT-LM file that passed" in x["reason"] and (any(map(ml.passed, files)) or ml.not_asked(files)), False,
+               f"week {where}: {x['name']} is not said to have failed when it did not")
+    eq("not chosen" in reason({"why": ["pipeline"]}), True, "week: a model with no `why` but `pipeline` needs a place by hand")
+    eq(reason({"why": ["pipeline"], "week": 99}), None, "week: and has a job once it has one")
+    eq(reason({"week": {"skip": "not wanted"}}), "not wanted", "week: skip keeps a model out with its reason")
+    alone = {**late, "files": [f for f in late["files"] if f["runtime"] != "llama.cpp"]}
+    job = next(j for j in ml.week("ios", {**d, "models": [*d["models"], alone]})["jobs"] if j["model"] == "new-model-1b")
+    eq((job["compare"], job["missing"]), (False, {"llama.cpp": "no public file with the same bits"}),
+       "week: a runtime without a file is named, and the job is not ranked between runtimes")
+    eq([x.split()[1:5] for x in job["rows"] if " exclude=" in x],
+       [["llama.cpp", "example/New-Model-1B", "native-benchmark-1024x256", "exclude=no-public-file-with-the-same-bits"]],
+       "week: and has an excluded row that says why")
+    count = lambda where, *has: {x.split("runs=")[1].split()[0] for j in ml.week(where, d)["jobs"] for x in j["rows"]  # noqa: E731
+                                 if "runs=" in x and all(h in x for h in has)}
+    eq([count("ios"), count("mac"), count("android", " litert-lm "), count("android", " llama.cpp ", " backend=gpu ", " long-context-"),
+        count("android", " llama.cpp ", " native-benchmark-")], [{"4"}, {"4"}, {"4"}, {"4"}, {"3"}],
+       "week: three starts of each side count, and one more where the first does not")
+    second = {(where, j["model"]): j["second"] for where in ml.WEEK for j in ml.week(where, d)["jobs"] if j["second"]}
+    eq([key for key in second], [("android", "qwen3.5-0.8b"), ("android", "lfm3-1.7b")],
+       "week: two models have a second job, on the cloud Android phones alone")
+    words = lambda row: [w for w in row.split()[1:] if w.startswith(("litert-lm", "llama.cpp", "backend=", "file=", "pair="))]  # noqa: E731
+    eq([" ".join(words(x)) for x in second["android", "lfm3-1.7b"]["rows"]], [
+        "litert-lm backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm", "llama.cpp file=LFM3-1.7B-Q4_0.gguf",
+        "litert-lm backend=gpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm pair=lfm3-1.7b-files",
+        "litert-lm backend=gpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm pair=lfm3-1.7b-files",
+        "llama.cpp backend=gpu file=LFM3-1.7B-Q4_0.gguf"],
+       "week: the file for the GPU has gpu in its name, and beside it stands the older file of the pair")
+    eq(sorted({f["repo"] for job in second.values() for f in job["files"] if f["runtime"] == "llama.cpp"}),
+       ["bartowski/LFM3-1.7B-GGUF", "ggml-org/Qwen3.5-0.8B-GGUF"], "week: llama.cpp's files of the second jobs come from these two repositories")
+    one = next(m for m in d["models"] if m["id"] == "lfm3-1.7b")
+    for ref in (one["week"]["pair"][0], one["week"]["own"]["files"][-1]):
+        gone = {**one, "files": [{**f, "answers": no} if ml.ref_of(f) == ref else f for f in one["files"]]}
+        eq([j["second"] for j in ml.week("android", {**d, "models": [gone]})["jobs"]], [None],
+           "week: no second job while a file of it has not passed its answer check")
+    small = next(m for m in d["models"] if m["id"] == "qwen3-0.6b")
+    also_cases(d, small)
+    here = [x for x in ml.platform_rows(d, "android")[0] if "Qwen3-0.6B-Q4_0" in x and x.startswith("android ") and " anchor=" not in x]
+    eq((here, [x for x in next(j for j in ml.week("android", d)["jobs"] if j["model"] == "qwen3-0.6b")["rows"] if "Q4_0" in x] != []),
+       ([], True), "a set of cloud_sets has its rows in the cloud phones' week, none in the table of the phones here")
+    wrong = {**d, "models": [{**m, "cloud_sets": ["w8"]} if m is small else m for m in d["models"]]}
+    eq(sum("cloud_sets" in e for e in ml.check(wrong)), 1, "check stops a set of cloud_sets that no cloud week runs")
+    eq(ml.week_errors(d), [], "week: the list's own places are right")
+    for bad, what in ((True, "true"), ({"skip": "x", "order": 99}, "skip beside a place"), ({"order": 0}, "place 0"),
+                      ({"set": {"ios": "w5"}}, "a set of no list"), ({"files": {"mac": ["example/none"]}, "note": "x"}, "a file that is not listed"),
+                      ({"order": 99, "own": {"files": ["example/none"], "note": "x"}}, "an own file that is not listed"),
+                      ({"order": 99, "pair": one["week"]["pair"]}, "a pair without its second job"),
+                      (1, "a place given twice")):
+        eq(len(ml.week_errors({**d, "models": [*d["models"], {**late, "week": bad}]})), 1, f"week: {what} is an error")
+    moved = copy.deepcopy(d)
+    folder = next(f for m in moved["models"] if m["id"] == "lfm3-1.7b" for f in m["files"] if f["repo"] == "LiquidAI/LFM3-1.7B-MLX-8bit")
+    folder["revision"] = "0" * 40
+    raises("week: an MLX folder at a revision not read yet stops the check", lambda: ml.week_file_table(moved, "ios"), "run scripts/model_list.py write")
+    listing = {"config.json": {"size": 2, "sha256": None}, "README.md": {"size": 9, "sha256": None},
+               "model.safetensors": {"size": 7, "sha256": "a" * 64}}
+    with patch.object(ml.model_bits, "hub_files", lambda repo, revision: (revision, listing)), \
+            patch.object(ml.model_bits, "open_hub", lambda url: io.BytesIO(b"{}")):
+        got = json.loads(ml.week_file_table(moved, "ios", True))[folder["repo"]]
+    eq(got, {"config.json": {"bytes": 2, "sha256": hashlib.sha256(b"{}").hexdigest(), "revision": "0" * 40},
+             "model.safetensors": {"bytes": 7, "sha256": "a" * 64, "revision": "0" * 40}},
+       "week: write reads it once, every file but the texts, small ones hashed from their bytes")
 
 
 def main() -> int:
@@ -822,6 +1097,15 @@ def main() -> int:
         ("mlx-swift", "ValueError: Received 1 parameters not in model: \nmodel.nrom.weight", None), ("litert-lm", "ValueError: Model type x not supported.", None),
         ("mlx-swift", "ValueError: Model type lfm3 not supported.", four("", "")))],
        ["not loaded"] * 3 + ["fail"] * 4, "a folder mlx-lm cannot load has no verdict; every other error is a fail")
+    said = lambda *texts, **kw: {"runtime": "llama.cpp", "answers": [{"question": q, "text": x, "hit_the_limit": False}
+                                                                    for (q, _), x in zip(ac.QUESTIONS, texts)], **kw}
+    prose = " ".join(f"word{i} and" for i in range(40)) + " Paris"
+    cases = (("Paris", "42", "Tuesday", "H2O"), ("Paris", "42", "Monday", "H2O"), (prose, "42", "Monday", "H2O"), ("Rome", "7", "Monday", "H2O"),
+             ("Paris", "42", "", "H2O"), ("Paris " * 40, "42", "Tuesday", "H2O"), ("<think>Paris", "42", "Tuesday", "H2O"), ("Paris", "42", "Tuesday"))
+    eq([(ac.right(said(*x)), ac.usable(said(*x))) for x in cases],
+       [(4, True), (3, True), (3, True), (1, False), (3, False), (4, False), (3, False), (3, False)],
+       "a wrong answer leaves a file usable; none, a loop, an open thought, a missing question or most wrong do not")
+    eq(ac.usable(said("Paris", "42", "Tuesday", "H2O", error="stopped")), False, "a run that ended with an error is not usable")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
     for line in ("Copyright 2026 Acme. Distribution is limited exclusively to universities.",
@@ -876,6 +1160,7 @@ def main() -> int:
     ran = unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.loadTestsFromModule(model_bits_selftest))
     eq((ran.testsRun > 0, ran.wasSuccessful()), (True, True), "model_bits_selftest.py")
     cut_cases(d)
+    native_cases(d)
     rung_cases(d)
     with tempfile.TemporaryDirectory() as tmp:
         try:
@@ -883,9 +1168,10 @@ def main() -> int:
             extra_runtime_cases(d, Path(tmp))
         finally:
             ml.records.cache_clear()
+    add_cases()
     intake_cases()
     conversion_cases()
-    failed = {sha for (_, sha, _), got in ml.records().items() if any(a["result"] == "fail" for a in got.values())}
+    failed = {sha for (_, sha, _), got in ml.records().items() if not all(ml.can_use(a) for a in got.values())}
     i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS]
              and not m.get("rows_in") and not any(f["sha256"] in failed for f in m["files"]))
     s = next(s for s in mf.SETS if ml.set_state(d["models"][i], s) == "complete")

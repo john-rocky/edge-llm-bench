@@ -7,7 +7,16 @@
 
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
-# --- Qwen3-0.6B w4: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3-0.6B w4 ---
+#   litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm revision 8d42ab5f1db1 content bf1aba9ce8d9
+#   ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf revision afe8ad3577aa content da2572f16c06
+#   Qwen/Qwen3-0.6B-MLX-4bit revision 173234aa840d content e32b8ff02c20
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift Qwen/Qwen3-0.6B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- Qwen3-0.6B w8 ---
 #   litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm revision 8d42ab5f1db1 content c5f39b419192

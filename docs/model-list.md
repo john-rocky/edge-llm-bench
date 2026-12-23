@@ -1,5 +1,8 @@
 # The model list
 
+This page is for people who keep the list. To see the models that your computer can compare, run
+`./bench compare --list`.
+
 `models/tracked-models.json` is the one list of the models this bench follows: why each is there, its file for
 each runtime, how many bits each weight group of that file is stored at, whether the file answers, and which device
 cannot hold it. Tables that measure these models are generated from it. No speed is stored in it.
@@ -16,6 +19,9 @@ python3 scripts/model_list.py answer results/answer-check/DATE/*.json   # take t
 python3 scripts/model_list.py write                                   # regenerate the tables and the catalog
 python3 scripts/model_bits.py --compare FILE_A FILE_B                 # two files, group by group
 ```
+
+Run them in a checkout that has `results/`. Without it, as after a sparse clone that leaves `results/` out, `check`
+reports answers that are missing and `add` rewrites the generated lists without them.
 
 ## Why a separate set of same-bits rows
 
@@ -54,11 +60,11 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 |---|---|
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
 | `base_revision` | the commit SHA (40 hex digits) the Hub reported for `base` when `add` last read it. Older entries may lack it until the next read |
-| `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (initially the 2026-12-21 part k sitting). |
+| `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (first taken from the runs of 2026-12-21). |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (picked one by one), `pipeline` (a conversion that passed its checks) |
 | `licence` | the Hub tag, the licence and policy files and their hashes (a changed or added one ends an approval), and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the Hub tag says Apache-2.0 or MIT and the repo ships no file: enough to measure files others published, not to make or host one). When the publisher's card or README says Apache-2.0 or MIT in a sentence of its own, not only in the tag, a person quotes that sentence and the revision with `licence --note`, which sets `read`: a made file may then be made and hosted, its card quoting the same sentence beside the standard text |
 | `files` | per file: runtime, repo, file, revision, content hash (for an MLX folder it covers the config, the tokenizer and the template too), size, the set it belongs to, and `answers` |
-| `files[].answers` | per backend: pass or fail, the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
+| `files[].answers` | per backend: pass (all four right) or fail, how many are right (`right`), whether a table may run the file (`usable`), the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
 | `sets` | per set and runtime: the files in it, or `missing` with the reason and the nearest files |
 | `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
 | `mlx_repos` | MLX repos of accounts the search does not read for MLX, each read by a person (`add --mlx-repo`); the name must still be the model's |
@@ -68,7 +74,9 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `thinking` | the `enable_thinking` value passed to llama.cpp's template; null passes nothing |
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
 | `weekly_round` | which table the rows go to. Meant for: true, once a week; false, when the model enters the list and when a runtime's version changes |
+| `native_rows` | `["android"]`: the weekly Android table also runs this model's complete sets on `native-benchmark-1024x256` (each runtime's own benchmark, 1,024 tokens in and 256 out, forced), in the weekly round or not, and also for a set whose other rows are in `rows_in`. LiteRT-LM runs it warm (`regime=warm`: the record is the second iteration of one process), on the CPU and the GPU; llama.cpp by `llama-bench` on the CPU. The Mac and iPhone tables have this task for every model |
 | `retired` | the date and the reason a model left the rounds; it gets no rows, and its entry and results stay |
+| `cloud_sets` | the set of this model that only the cloud phones' week runs: the project's own phones have no time left for its rows in their week |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
 | `rows_in_sets` | the sets that table covers (optional; all of them when absent). The other sets get generated rows |
 | `choose` | files a person named for one platform (`on`) and one `set`, each with its reason (`why`), printed in the table; at most one per runtime. The rows of LiteRT-LM on a CPU keep the usual order, and so does every row whose named file has not passed the answer check. `export` does not read this field |
@@ -79,7 +87,7 @@ A set's rows go into `matrices/dashboard-tracked-v1-<platform>.cells` (`weekly_r
 `matrices/dashboard-tracked-onchange-v1-<platform>.cells` (false) when all of these hold:
 
 1. every runtime has a file at the same bits;
-2. one file of every runtime passed the answer check and failed it on no backend (an Android table runs two of the three runtimes, and waits for all three);
+2. every runtime has a file whose answers can be used, on every backend it was asked on: each of the four questions got an answer that ends, is not empty and does not loop, and at least two are right. The list says how many are right (`right`); a file with all four right is taken first (an Android table runs two of the three runtimes, and waits for all three);
 3. the licence was read, or is a declared Apache-2.0 or MIT;
 4. the device holds the largest file the table runs (`devices` gives each limit and where it comes from). An Android
    row excludes a device that does not; a Mac or iPhone table, whose rows take no such exclusion, has no row then.
@@ -105,7 +113,45 @@ free space with the copies of the other weekly runs gone, less the free-space fl
 in table order until the next set would take a phone over its `part_gb`; each file counts once, and a file LiteRT-LM
 runs on the CPU once more, for the weight cache it writes beside it. A set is never cut: its rows are compared with each
 other and run in one session. Each part starts with the session anchor. The schedule names the parts, all of them, as
-extra files of a phone in place of the whole table; `check` says when a phone has only some.
+extra files of a phone in place of the whole table; `write` and `check` say when a phone has only some, or one that is gone.
+
+## The weekly run
+
+`./bench cloud-week` measures one job per model on each kind of device. Its lists are read from this one by one function,
+`week()` in `scripts/model_list.py`; no other place picks a model or a file for it.
+
+| Device | Generated by `write` |
+|---|---|
+| cloud Android phones | `matrices/ddp-weekly-v1.cells`, `matrices/ddp-weekly-v1.files.json` |
+| cloud iPhones | `matrices/ddp-iphone-weekly-v1.cells`, `matrices/ddp-iphone-weekly-v1.files.json` |
+| a Mac | `matrices/mac-weekly-v1.cells` (`scripts/cloud_week/mac_list.py write`) |
+
+A model has a job when its licence is read and a LiteRT-LM file at the bits of one of the sets has usable answers. Until
+then the list ends with its name and the reason; a file that nobody has asked yet is not one that failed. The job takes the set with the most runtimes, and of those the one with the fewest bits. A runtime
+without a file at the same bits has an excluded row with the reason, and the job's rows are then followed from release to
+release but not ranked between runtimes.
+
+**Order.** A model without `week` stands behind the models that have it, the newest first, and a limit of money or time drops
+from the end. `week` of a model is one of:
+
+- a number: its place;
+- `{"skip": "why"}`: it is not in the weekly run;
+- `{"order": 3, "set": {"mac": "w8"}}`: a set chosen by hand for a platform;
+- `{"order": 3, "files": {"android": [REF, REF]}, "note": "how their bits differ"}`: files that are no set, never ranked;
+- `{"order": 4, "also": {"android": [FILE]}}`: an ExecuTorch file that only the cloud phones run, and only with `"executorch": true` in the
+  settings of `./bench cloud-week`: one row on the CPU beside the job's others, in the list behind the word `#executorch:`. It must have the bits of its set and answers that passed. A job whose set has other bits leaves it out. `week` names it in
+  full: repository, revision, sha256 and size of the file and of its tokenizer, the recipe, and the page that says how it was made.
+- `{"order": 1, "own": {"files": [REF, REF], "note": "with …"}}`: its job, and a second one with each runtime's own published
+  file, whatever its bits; LiteRT-LM may have two, one for the CPU and one with `gpu` in its name. The second jobs stand at the
+  end of the list. They run on the first Android phone of a week alone, count as no model, and are the first to be
+  left out when a week would pass its cost limit;
+- `"pair": [REF, REF]` beside `own`: two LiteRT-LM files of the model, the older one first, and the newer one is the file of `own`
+  for the GPU. In the second job both start in turns. When the newer file has proved itself, take the pair out.
+
+A model whose `why` is `pipeline` alone needs a `week` to be in.
+
+To put your own model in: `python3 scripts/model_list.py add ORG/NAME --why named`, then the answer check of each file
+([Adding a model](#adding-a-model)), then `python3 scripts/model_list.py write`.
 
 ## Adding a model
 `intake` proposes and writes nothing: it reads the Hub as below on a copy of the list and prints (or writes with
@@ -123,7 +169,7 @@ and the list passes its checks; otherwise it ends with exit code 1, and its prop
 A licence is read without a person only when it is the standard Apache-2.0 or MIT text, no other licence or policy file
 stands beside it, and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). A person's reading
 covers the licence and policy files by their hashes; terms written only on a model card are not watched. An answer
-belongs to a file's content under any name: a failing record of that content keeps every file with it out of the rows.
+belongs to a file's content under any name: a record whose answers cannot be used keeps every file of that content out of the rows.
 A file's answers are not kept by hand: they are what the records in `results/answer-check` say for its content.
 
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
@@ -142,14 +188,19 @@ the tied table stores the embedding's width, so such a file would be a w4h8 one.
 converted, not from the source's config; a model with no such file is tried, and the made file is read like any other.
 
 `gaps --runtime litert-lm` uses the same model and licence rules. It lists a set once when it has no LiteRT-LM file
-and a llama.cpp or MLX file whose content has no failing answer check. As in `pick`, it reads the verdicts the list
+and a llama.cpp or MLX file whose content has no answer check that makes it unusable. As in `pick`, it reads the verdicts the list
 holds and the newest record of each ref, content, runtime and backend: a check run again after a fix replaces the
-earlier verdict once `answer` has taken its record into the list, and a content that fails under any ref or on any
+earlier verdict once `answer` has taken its record into the list, and a content whose answers cannot be used under any ref or on any
 backend is left out. `against` gives the ref chosen by `pick`, trying
 llama.cpp first, then MLX, with `against_checked` true; when the list records no pass yet, the first llama.cpp file, else the
 first MLX file, with `against_checked` false (a check may have passed on disk and not yet been taken in with `answer`; the LiteRT-LM file can be made meanwhile). A same-bits
-row is written only when a file of every runtime of the set passed. Both commands leave out retired models and give
+row is written only when a file of every runtime of the set has usable answers. Both commands leave out retired models and give
 `base_revision`, the base repository's commit as the Hub reported it when `add` last read the repository's
 information, or null if the list has no revision yet; it does not establish which snapshot an existing conversion used.
 
 A made file enters the list like any other, through `add` and the answer check.
+
+The long-input lists (`matrices/dashboard-longinput-v1-*.cells`, once a month: `docs/dashboard-recurring-job-v1.md`, "Lists
+that run once a month") are generated with these tables, for the two models and sets named in `scripts/long_inputs.py`,
+from the same files. When a table changes to another LiteRT-LM file, its rows here are excluded until that file's context
+length is in `long_inputs.FILES`; `python3 scripts/litertlm_context.py <repo/file>` reads it without a full download.

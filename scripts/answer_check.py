@@ -29,6 +29,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cell_gate  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_bits  # noqa: E402
 
 QUESTIONS = (
@@ -187,6 +190,30 @@ def verdict(record: dict) -> str:
     ok = [x.get("question") for x in got] == [q for q, _ in QUESTIONS] and all(
         judge(x.get("text") or "", want) and x.get("hit_the_limit") is False for x, (_, want) in zip(got, QUESTIONS))
     return "pass" if ok and not record.get("error") else "fail"
+
+
+LOOP_RATIO = cell_gate.DEGENERATE_RATIO  # the one line of the bench for a reply that repeats itself
+
+
+def right(record: dict) -> int:
+    """How many of the questions the stored texts answer rightly."""
+    return sum(judge(x.get("text") or "", want) for x, (_, want) in zip(record.get("answers") or [], QUESTIONS))
+
+
+def usable(record: dict) -> bool:
+    """A file whose answers can be read: every question was asked and got an answer that ends, holds no loop and is not empty,
+    and at least half are right (a file that breaks its weights answers none). A small model's wrong answer is a fact about
+    the file, told by right(), and no reason to leave the file out of a table."""
+    got = record.get("answers") or []
+    if record.get("error") or [x.get("question") for x in got] != [q for q, _ in QUESTIONS]:
+        return False
+    for x in got:
+        text = x.get("text") or ""
+        answer = re.split(r"</(?:[A-Za-z0-9_]+\|)?think>", unmarked(text))[-1]
+        if (x.get("hit_the_limit") is not False or not answer.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer)
+                or cell_gate.degenerate(answer, LOOP_RATIO) or (record.get("runtime") == "litert-lm" and len(text.encode()) >= LIMIT)):
+            return False
+    return 2 * right(record) >= len(QUESTIONS)
 
 
 def main() -> int:

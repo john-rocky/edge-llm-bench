@@ -151,7 +151,7 @@
    "files": [
     "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
    ],
-   "note": "Android rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the GPU-composite export with external weights (Hub 2670e142, 2026-10-31T04:49Z), sha256 bf1aba9c; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "note": "Android rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the GPU-composite export (Hub 2670e142, 2026-10-31T04:49Z), sha256 bf1aba9c; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 343490560,
    "checked": "2026-11-03",
    "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
@@ -172,7 +172,7 @@
    "files": [
     "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
    ],
-   "note": "Android rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the GPU-composite export with external weights (Hub 2670e142, 2026-10-31T04:49Z), sha256 bf1aba9c; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "note": "Android rows of Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm captured since 2026-10-31 (UTC): the GPU-composite export (Hub 2670e142, 2026-10-31T04:49Z), sha256 bf1aba9c; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 343490560,
    "checked": "2026-11-03",
    "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
@@ -250,7 +250,7 @@
    "files": [
     "Qwen3_1.7B.litertlm"
    ],
-   "note": "Android rows of Qwen3_1.7B.litertlm captured since 2026-10-31 (UTC): the dynamic_wi8_afp32 GPU-composite export with external weights (Hub ebb4eef4, 2026-10-31T04:56Z), sha256 e4059962; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "note": "Android rows of Qwen3_1.7B.litertlm captured since 2026-10-31 (UTC): the dynamic_wi8_afp32 GPU-composite export (Hub ebb4eef4, 2026-10-31T04:56Z), sha256 e4059962; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 1754890240,
    "checked": "2026-11-03",
    "revision": "ebb4eef4c07c0ecf019fa3cf7b501771d44ca21f",
@@ -271,7 +271,7 @@
    "files": [
     "Qwen3_1.7B.litertlm"
    ],
-   "note": "Android rows of Qwen3_1.7B.litertlm captured since 2026-10-31 (UTC): the dynamic_wi8_afp32 GPU-composite export with external weights (Hub ebb4eef4, 2026-10-31T04:56Z), sha256 e4059962; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "note": "Android rows of Qwen3_1.7B.litertlm captured since 2026-10-31 (UTC): the dynamic_wi8_afp32 GPU-composite export (Hub ebb4eef4, 2026-10-31T04:56Z), sha256 e4059962; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 1754890240,
    "checked": "2026-11-03",
    "revision": "ebb4eef4c07c0ecf019fa3cf7b501771d44ca21f",
@@ -349,7 +349,7 @@
    "files": [
     "qwen3_4b_mixed_int4.litertlm"
    ],
-   "note": "Android rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the dynamic wi4b32 GPU-composite export with external weights (Hub 965e091f, 2026-10-31T05:08Z), sha256 4877b236; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "note": "Android rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the dynamic wi4b32 GPU-composite export (Hub 965e091f, 2026-10-31T05:08Z), sha256 4877b236; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 2272935936,
    "checked": "2026-11-03",
    "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
@@ -370,7 +370,7 @@
    "files": [
     "qwen3_4b_mixed_int4.litertlm"
    ],
-   "note": "Android rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the dynamic wi4b32 GPU-composite export with external weights (Hub 965e091f, 2026-10-31T05:08Z), sha256 4877b236; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
+   "note": "Android rows of qwen3_4b_mixed_int4.litertlm captured since 2026-10-31 (UTC): the dynamic wi4b32 GPU-composite export (Hub 965e091f, 2026-10-31T05:08Z), sha256 4877b236; the file was replaced in place under the same name, so the entry is scoped by file and date (bench_common.artifact_entry)",
    "bytes": 2272935936,
    "checked": "2026-11-03",
    "revision": "965e091f07b566834b6af1dfe92b143dc92f46e7",
@@ -935,7 +935,7 @@
    "files": [
     "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
    ],
-   "note": "Mac Studio rows captured since 2026-10-31 (UTC) carry revisions bd472017, 8768ea43 or 8d42ab5f, whose snapshots resolve to the GPU-composite export with external weights (Hub 2670e142, 2026-10-31T04:49Z). SHA-256 bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0 was verified in the local Hugging Face cache on 2026-12-06. Streamed bytes reuse the 2026-11-03 measurement of the same content in the Android entries.",
+   "note": "Mac Studio rows captured since 2026-10-31 (UTC) carry revisions bd472017, 8768ea43 or 8d42ab5f, whose snapshots resolve to the GPU-composite export (Hub 2670e142, 2026-10-31T04:49Z). SHA-256 bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0 was verified in the local Hugging Face cache on 2026-12-06. Streamed bytes reuse the 2026-11-03 measurement of the same content in the Android entries.",
    "bytes": 343490560,
    "checked": "2026-12-06",
    "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
