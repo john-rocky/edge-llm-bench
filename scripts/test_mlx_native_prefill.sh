@@ -17,7 +17,7 @@ swiftc -I . -emit-library -static -emit-module -module-name MLXLMCommon \
 cat > main.swift <<'SWIFT'
 import MLXLMCommon
 
-for p in [1, 2, 1024, 1124, 2048, 4096, 32768] {
+for p in [1, 2, 1024, 1025, 1124, 2048, 4096, 32768] {
     let capture = MLXNativePrefill(promptCount: p)
     let parameters = capture.parameters
     // LLMModel.prepare takes this fast path for prompts at or below the ceiling.
@@ -28,7 +28,8 @@ for p in [1, 2, 1024, 1124, 2048, 4096, 32768] {
         precondition(prefix == (p == 1 ? [] : [0..<(p - 1)]))
     } else {
         precondition(!prefix.isEmpty)
-        precondition(prefix.allSatisfy { $0.count <= MLXNativePrefill.maxStepSize })
+        // A chunk of 1024 or more can fail on an M5 GPU (MLXNativePrefill.maxStepSize).
+        precondition(prefix.allSatisfy { $0.count < 1024 })
     }
     precondition(p - processed == 1)
     // TokenIterator reports the remaining forward after model.prepare returns .tokens.

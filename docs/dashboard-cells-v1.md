@@ -289,7 +289,7 @@ an `mlx-lm` entry of `ops/beside-pins.json` (0.33.0, venv `~/venvs/mlx0330`, the
 differ in the core alone). Each entry names its venv, its package versions and the sha256 of the engine libraries
 (`mlx/core`, `libmlx.dylib`, `mlx.metallib`, the PyPI macOS 27 wheels); the venvs' package sets are
 `tools/python-envs/mlx0325.requirements.txt` and `mlx0330.requirements.txt`. This arm is not the Swift arm
-(`mlx-swift`): mlx-swift 0.33.0 carries MLX core 0.32.5.
+(`mlx-swift`): mlx-swift 0.33.0 carries MLX core 0.32.4 (commit 36969c094); 0.33.1 carries 0.32.5.
 
 ```
 mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<40-hex> runs=3

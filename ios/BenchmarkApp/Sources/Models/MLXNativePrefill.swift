@@ -4,10 +4,16 @@ import Synchronization
 
 /// Configure one native benchmark call and keep the boundaries reported by model.prepare.
 final class MLXNativePrefill: Sendable {
-    /// Upper bound on a single MLX prefill chunk. Uncapped >= 2048-token dispatches fail
-    /// Metal shader compilation in mlx-swift's `attention_nax_dsplit` on M5 Max, while
-    /// <= 1024 preserves single-chunk prefill for 1K prompts (`[1023, 1]`).
+    /// Upper bound on a single MLX prefill chunk. The MLX core in mlx-swift 0.33.0 takes its
+    /// `attention_nax_dsplit` shader for a chunk of 1024 tokens or more when the model's
+    /// head dimension is 256 and the GPU has neural accelerators (M5), and that shader fails
+    /// to compile there (ml-explore/mlx#4832, repaired in mlx-swift 0.33.1). So the Mac stays
+    /// one token below; a 1K prompt is still one chunk (`[1023, 1]`).
+    #if os(macOS)
+    static let maxStepSize = 1023
+    #else
     static let maxStepSize = 1024
+    #endif
 
     let stepSize: Int
     private let progress = Mutex((processed: 0, chunks: [Int]()))
