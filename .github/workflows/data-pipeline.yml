@@ -160,6 +160,9 @@ jobs:
       - name: no stored Windows row changes its number without a new record
         if: ${{ !cancelled() }}
         run: python scripts/test_windows_rows_stay.py
+      - name: a number whose runtime has a faster public form says so on every page, until it ran in that form
+        if: ${{ !cancelled() }}
+        run: python scripts/test_faster_form.py
       - name: two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)
         if: ${{ !cancelled() }}
         run: python scripts/test_same_answer.py

@@ -326,6 +326,13 @@ def ranking(row, metric):
     return judge.ranks(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items()}, metric, decimals(points.values(), metric))
 
 
+def faster_form(point):
+    """The faster public form of its runtime that a point's numbers were not measured in, or None (render_leaderboard.faster_form)."""
+    if "faster_form" not in point:
+        point["faster_form"] = judge.faster_form(point["platform"], point["task"], point["arm"], point["a"])
+    return point["faster_form"]
+
+
 def order(one, other, metric):
     """-> ('ahead' / 'behind' / 'level' of `one` against `other`, []), or (None, reasons) where neither runtime may be called
     faster, or (None, []) when one of them has no number. A reason is (why, the words of one, the words of the other). An order

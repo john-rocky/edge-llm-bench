@@ -36,6 +36,7 @@ Q4_0 = {"model_id": "unsloth/Qwen3-1.7B-GGUF", "model_file": "Qwen3-1.7B-Q4_0.gg
 EIGHT = {"model_id": "unsloth/Qwen3-1.7B-GGUF/Q8_0", "model_file": "Qwen3-1.7B-Q8_0.gguf"}
 UNREAD = {"model_id": "org/m", "model_file": "m-4bit.gguf"}
 NATIVE, SHORT, LONG = "native-benchmark-1024x256", "short-chat", "long-context-1024-gen256"
+board.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 FIRST, START_UP, FULL, NEW = board.FIRST_PASS, board.START_UP_RUN, board.FULL_PASS, board.NEW_ENGINE
 
 

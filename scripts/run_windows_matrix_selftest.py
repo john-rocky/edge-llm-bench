@@ -27,6 +27,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import fastest_forms  # noqa: E402
 import build_summary  # noqa: E402
 import hide_windows_account  # noqa: E402
 import render_dashboard  # noqa: E402
@@ -42,6 +43,7 @@ LITERT_PINS = {LITERT_LABEL: {
     "litert_lm_advanced_main_windows_sha256": "00000000000000000000000000000000000000000000000000000000000000a1",
     "dll_files": {"webgpu_dawn.dll": "00000000000000000000000000000000000000000000000000000000000000a2"},
 }}
+fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 TASK = "native-benchmark-1024x256"
 LITERT_FILE = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
 GGUF = "Qwen3-0.6B-Q4_K_M.gguf"

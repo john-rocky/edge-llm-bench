@@ -92,6 +92,9 @@ LIBRARY_FIELDS = ["cpu_library"]
 LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
 
 
+render_leaderboard.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
+
+
 def setUpModule():
     # the scripts under test read with json.load(open(...)) and leave the file to the
     # collector; unittest's default filter would print a ResourceWarning per fixture
@@ -833,10 +836,10 @@ class Dashboard(unittest.TestCase):
         # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
         # and what the replies say of the number
-        self.assertEqual(render_dashboard.CSV_FIELDS[-13:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        self.assertEqual(render_dashboard.CSV_FIELDS[-14:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
-                                                             "reply_note", "text_left_out"])
+                                                             "reply_note", "text_left_out", "faster_form"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")

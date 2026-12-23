@@ -82,7 +82,8 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
+import fastest_forms  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, note_beside, runtime_name,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -472,6 +473,7 @@ def grid_text(c):
         t += " " + left_out_mark(c)
     if pass_mark(c):
         t += " " + pass_mark(c)
+    t += form_mark(c)
     if c["bw_util_pct"] is not None:
         t += f" · bw {fmt_bw(bw_of(c))}"
     if c["stale"]:
@@ -579,6 +581,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "reply_note": "",
                     # the flags of the runs a measured cell leaves out because their reply failed the text check
                     "text_left_out": "",
+                    # a faster public form of the runtime that the cell was not measured in (render_leaderboard.faster_form): its id in
+                    # the table of these forms ("" = none is known), what it is faster at, its mark on this page and the note
+                    "faster_form": "", "faster_form_at": [], "faster_form_mark": "", "faster_form_note": "",
                 }
                 if why:
                     rec.update(status="excluded", reason=why)
@@ -666,7 +671,27 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     for (plat, _, _, task), line in beside.items():
         for i, mark in unlike_marks(plat, task, line).items():
             out_cells[i]["state_mark"] = " ".join(filter(None, (mark, beside_mark(plat, *line[i]))))
+    forms = fastest_forms.Notes()
+    for i, (arm, a) in read.items():
+        rec = out_cells[i]
+        if form := faster_form(rec["platform"], rec["task"], arm, a):
+            rec.update(faster_form=form.line["id"], faster_form_at=[m for m in fastest_forms.METRICS if m in form.gains],
+                       faster_form_mark=forms.mark(form, runtime_name(arm)).strip(), faster_form_note=fastest_forms.sentence(form, runtime_name(arm)))
     return out_cells, cells
+
+
+FORM_LEGEND = "a faster public form of the runtime is known; the list at the end of the page names it"      # only on a page that has the mark
+
+
+def form_mark(c, metric=None):
+    """The mark of a cell whose runtime has a faster public form, behind the number of a metric only where it is faster at that."""
+    return " " + c["faster_form_mark"] if c.get("faster_form_mark") and (not metric or metric in c["faster_form_at"]) else ""
+
+
+def form_notes(cells):
+    """[(mark, note)] of the marks that occur, each once, in their order."""
+    return sorted({(c["faster_form_mark"], c["faster_form_note"]) for c in cells if c.get("faster_form_mark")},
+                  key=lambda found: int(found[0].removeprefix(fastest_forms.MARK)))
 
 
 def _cells_title(cells_path):
@@ -740,6 +765,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "`the reply repeats itself`, `the reply never mentions what was asked` = why the number beside it is in no order; "
              "where every runtime of a line has the same words, the model does it and the order stands. "
              f"{MARK_LEGEND} "
+             f"{f'`{fastest_forms.MARK}1` = {FORM_LEGEND}. ' if form_notes(out_cells) else ''}"
              "On Windows a text-task launch of four or five passes reads the middle one of its passes 2 to 4, marked "
              "`(warm)`, with the first beside it as the cold number. A launch of fewer passes reads its first one; a "
              "llama.cpp record before 2026-12-23 holds one pass, after its own two-token run at load. "
@@ -845,13 +871,14 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         dec += " " + rising_mark(c)
                     if cache_mark(c):
                         dec += " " + cache_mark(c)
-                    dec += note_beside(c["reply_note"])
+                    dec += note_beside(c["reply_note"]) + form_mark(c, "decode_tps")
                     row = head + [
                         c["quant"], c["engine"], dec, fmt(c["spread_pct"]),
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
-                        fmt(c["prefill_tps"]), fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]), fmt(c["mem_mb"], 0),
+                        fmt(c["prefill_tps"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
+                        fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""), fmt(c["mem_mb"], 0),
                         fmt(c["mem_peak_mb"], 0), c["thermal_initial"] or "—",
                         f"{c['captured']}{' (stale)' if c['stale'] else ''}",
                         f"`{os.path.basename(c['campaign'])}`"]
@@ -875,6 +902,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
             L.append("")
             L.append("</details>")
             L.append("")
+    L += fastest_forms.listed(form_notes(out_cells))
     return "\n".join(L) + "\n"
 
 
@@ -885,7 +913,7 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
               "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
-              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out"]
+              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):

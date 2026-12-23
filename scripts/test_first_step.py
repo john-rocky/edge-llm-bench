@@ -180,7 +180,7 @@ class Summary(unittest.TestCase):
         self.assertEqual((md.count(why), page.count(why)), (1, 2))
         self.assertEqual({(h["model_id"], h["ttft_left_out"]) for h in history}, {("org/none", why), ("org/one", "")})
         source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
-        self.assertIn("{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])} |", source)
+        self.assertIn("{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} |", source)
 
     def test_no_other_runtime_has_one(self):
         self.assertEqual(self.first(TWO, runtime="llama.cpp-gpu"), (None, None, None))

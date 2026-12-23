@@ -29,6 +29,7 @@ import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
 
+judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 HEAD, LONG = "native-benchmark-1024x256", "long-context-1024-gen256"
 PHONE = {"modelIdentifier": "SM-S942U1", "systemName": "Android", "systemVersion": "16", "ddp": {"deviceId": "m1q-36"}}
 # two files whose bits models/file-bits.json knows, 4 in every group, and one whose bits neither it nor its name tells

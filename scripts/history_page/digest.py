@@ -186,7 +186,7 @@ def headline(data):
                  else [(rt, rt) for rt in sorted(filter(None, count), key=lambda rt: (-count[rt], rt))])
         words = [f"{word} {count[key]}" for key, word in named] + ([f"not ranked in {count[None]}"] if count[None] else [])
         parts.append(f"{METRIC[metric][0].lower()} {', '.join(words)}")
-    return f"With {task}, {who_counts(subject)} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}"
+    return f"With {task}, {who_counts(subject)} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}{_faster_count(rows)}"
 
 
 def who_counts(subject):
@@ -235,7 +235,28 @@ def case_words(data, row):
     drop = max((line["current"]["capped"][1] or 0 for line in row["cells"].values() if row["processor"] == "CPU"), default=0)
     return (f"{(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}: {', '.join(parts)}"
             + " tokens per second" + (f" (CPU clock up to {drop:.0f} % down)" if drop else "")
-            + (f"; {reasons[0]}" if same and reasons[0] else ""))
+            + (f"; {reasons[0]}" if same and reasons[0] else "") + _faster_words(row))
+
+
+def not_fastest(row):
+    """The runtimes a sentence about a row names whose number was not measured in a faster public form of the runtime that is known."""
+    return [rt for rt in S.named(row) if (form := S.faster_form(row["cells"][rt]["current"])) and set(form.gains) & set(S.SPEEDS)]
+
+
+def _faster_words(row):
+    """'; a faster public form of llama.cpp is known', '' where there is none."""
+    names = not_fastest(row)
+    return f"; a faster public form of {listing(names)} is known" if names else ""
+
+
+def _faster_count(rows):
+    """The same for rows that are only counted: ' In 3 of them a faster public form of a runtime is known: llama.cpp in 3 and MLX in 1.'"""
+    found = [not_fastest(row) for row in rows]
+    count = collections.Counter(rt for names in found for rt in names)
+    if not count:
+        return ""
+    named = listing(f"{rt} in {n}" for rt, n in sorted(count.items(), key=lambda kv: (-kv[1], kv[0])))
+    return f" In {sum(map(bool, found))} of them a faster public form of a runtime is known: {named}."
 
 
 def _without_order(row, metric, others):

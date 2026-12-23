@@ -41,9 +41,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, grid_sections, left_out_mark, load_admission, pass_mark,
+                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
                               rel, rising_mark, same_file)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD  # noqa: E402
+import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
                                 run_ended_reason, text_fail_reason, ttft_note, would_pool)
 
@@ -298,6 +299,8 @@ def grid_entry(c, dmax):
         flags.append(f"<span class=\"flag\">{esc(c['reply_note'])}</span>")
     if c["state_mark"]:
         flags.append(f"<span class=\"flag\">{esc(c['state_mark'])}</span>")
+    if form_mark(c):
+        flags.append(f"<span class=\"flag\">{esc(c['faster_form_mark'])} a faster public form is known</span>")
     if c["stale"]:
         flags.append("<span class=\"flag stale\">stale</span>")
     if flags:
@@ -361,6 +364,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              f"engine ran on more than {CAP_LINE} below its hardware maximum: the number is the middle of those launches and stands in no order "
              f"· ⚠ {esc(CACHE_NOTE)} = the same for a cell with no other launches "
              f"· ⚠ {esc(LOGIN_NOTE)} = the same for a cell with no other launches "
+             f"{f'· {fastest_forms.MARK}1 = {FORM_LEGEND} ' if form_notes(cells) else ''}"
              "· ✕ left out = that many of the session's runs ended badly, were not the run the cell asks for (a crash, "
              "a timeout, other token counts, another device) or printed a reply that failed the text check, so the number is "
              "over the others, and no valid run: "
@@ -490,11 +494,11 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else "n/a"
                     L.append(
                         lead + f"<td>{esc(c['quant'])}</td><td><code>{esc(c['engine'])}</code></td>"
-                        f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or ''))}</td>"
+                        f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + form_mark(c, 'decode_tps'))}</td>"
                         f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
-                        f"<td class=\"n\">{fmt(c['prefill_tps'])}</td>"
-                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
+                        f"<td class=\"n\">{fmt(c['prefill_tps'])}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
+                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
                         f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
                         f"<td>{esc(c['captured'])}{' (stale)' if c['stale'] else ''}</td>"
@@ -512,6 +516,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
             L.append("</details>")
         L.append("</section>")
 
+    if found := fastest_forms.listed(form_notes(cells)):
+        L.append(f"<p>{marked(found[0])}</p><ul>" + "".join(f"<li>{marked(line.removeprefix('- '))}</li>" for line in found[2:-1]) + "</ul>")
     L.append("<footer>")
     L.append("<p>Source: results/summary/device-runs.csv (one row per run; every run has its stored log and JSON record under "
              "results/raw/&lt;campaign&gt;/). Dates are the record's UTC date. Machine-readable copies of this page: .dashboard/dashboard-v1.csv / .json (latest session per cell) "

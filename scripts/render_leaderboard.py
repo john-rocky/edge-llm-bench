@@ -50,6 +50,8 @@ from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT
                           bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
+import fastest_forms  # noqa: E402
+from fastest_forms import one_model as _one_model  # noqa: E402
 import measured_files  # noqa: E402
 import model_bits  # noqa: E402
 import prompt_clock  # noqa: E402
@@ -685,10 +687,15 @@ def _short_prompt(task):
     return task == "short-chat" or bool(said) and int(said[1]) < 64
 
 
+def _commands(a):
+    """The engine's command of every launch of a number, "" for a record that is not here or names none."""
+    files = [(_raw_file(source) or {}).get(key) or {} for source, key in a["records"] if source]
+    return [str((d.get("conditions") or {}).get("engineCommand") or "") for d in files]
+
+
 def _own_prompt_step(a):
     """Did a launch of this number set llama.cpp's prompt step itself? Its record holds the command."""
-    files = [(_raw_file(source) or {}).get(key) or {} for source, key in a["records"] if source]
-    return any(re.search(r" (-ub|--ubatch-size) \d", str((d.get("conditions") or {}).get("engineCommand") or "")) for d in files)
+    return any(re.search(r" (-ub|--ubatch-size) \d", command) for command in _commands(a))
 
 
 def build_note(plat, task, arm, a):
@@ -1281,11 +1288,6 @@ def _release(version):
     return got and tuple(map(int, got.groups()))
 
 
-def _one_model(name):
-    """"Qwen 3 0.6B" and "Qwen3-0.6B" are one model."""
-    return re.sub(r"[\s-]+", "", name).lower()
-
-
 def _covers(which, cell):
     """Do all filters of a line match a cell? A cell without a field that a filter asks for is an error (KeyError)."""
     if any(cell[field] not in which[k] for k, field in QUESTION_FILTERS.items() if k in which and k != "models"):
@@ -1332,6 +1334,11 @@ ENGINES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX
            "onnxruntime-genai": "ONNX Runtime"}     # the name a reader knows, by how its arms begin
 
 
+def runtime_name(arm):
+    """The name a reader knows of the runtime of an arm, the arm itself where it has no other."""
+    return next((name for start, name in ENGINES.items() if arm.startswith(start)), arm)
+
+
 def question_cell(plat, task, arm, a):
     """The fields that the filters of an open question ask for, from one number (arm, arm_row result `a`). Most are the summary's. What
     stands for the others:
@@ -1345,13 +1352,33 @@ def question_cell(plat, task, arm, a):
     entry, quant = _bits(a), a["quant"].removesuffix("†")
     label = re.match(r"(?:UD-|QAT )?(?:INT|Q|w)?([48])(?:[-_ ]?bit|_|\b)", quant, re.I)
     body = str(model_bits.group_width(entry, "body")) if entry else ""
-    return {"runtime": next((name for start, name in ENGINES.items() if arm.startswith(start)), arm), "platform": plat,
+    return {"runtime": runtime_name(arm), "platform": plat,
             "device_display": _shown_devices().get(a["device"], device_name(a["device"])), "backend": place(plat, arm).removeprefix("integrated "),
             "task": task, "model": logical_model(a["model_id"]).split(" (")[0], "model_id": a["model_id"], "engine": a["engine"], "captured": a["date"],
             "regime": "warm" if _reads_warm(plat, task, a) else "cold", "quant": quant,
             "bits": body if body in ("4", "8") else label[1] if label else "mixed", "source": "records",
             "in_turn": "yes" if _on_phone_cpu(plat, arm) else "", "decode_from_empty": a["empty_context"],
             "reply_past_limit": bool(a["gen_tokens_most"]) and a["gen_tokens_most"] > _budgets().get(task, math.inf)}
+
+
+def form_row(plat, task, arm, a):
+    """A number (arm, arm_row result `a`) as fastest_forms reads it, and the lines of its place. What a column of the table's `shows` is
+    called here: the summary's names, and "engine_command" for the command in the records, where every launch has to have it."""
+    where = plat, place(plat, arm), fastest_forms.engine(arm)
+    lines = [x for x in fastest_forms.table() if fastest_forms.place_of(x) == where]
+    row = {"place": where, "platform": plat, "runtime": arm, "task": task, "day": a["date"] or "", "model_id": a["model_id"], "model_file": a["model_file"],
+           "model": logical_model(a["model_id"]).split(" (")[0], "shown": _shown_devices().get(a["device"], device_name(a["device"])),
+           "quantization": a["quant"], "engine_version": a["engine"], "harness_stamp": " ".join(a["stamps"])}
+    asked = [text for x in lines for group in x["shows"] for column, _, text in group if column == "engine_command"]
+    if asked:
+        commands = [c.lower() for c in _commands(a)]
+        row["engine_command"] = " ".join(text for text in asked if commands and all(text in c for c in commands))
+    return row, lines
+
+
+def faster_form(plat, task, arm, a):
+    """The faster public form of its runtime that a number was not measured in, None where none is known (fastest_forms.known)."""
+    return fastest_forms.known(*form_row(plat, task, arm, a))
 
 
 def with_questions(a, cell, questions):
@@ -1880,6 +1907,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "builds": len({(r["engine_version"], r.get("engine_artifact")) for r in p_runs}),
         "programs": sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs}),
         "systems": sorted({r.get("os_version") or "" for r in p_runs}),
+        "stamps": sorted({r.get("harness_stamp") or "" for r in p_runs}),
         "thermal_initial": sorted({r.get("thermal_initial") or "" for r in meas}),
         "prefill": prompt,
         # of the same runs as prefill, as "spread" is of the warm decode
@@ -2205,6 +2233,15 @@ def generate():
         *(f"- {line}" for line in KNOWN_WRONG),
         "",
     ]
+    forms, states, head = fastest_forms.Notes(), {}, len(lines)
+
+    def form_of(plat, arm, a):
+        """faster_form for a row with a number, counted for the sentence at the head."""
+        row, known = form_row(plat, HEADLINE_TASK, arm, a)
+        found = fastest_forms.state(row, known)
+        states[found] = states.get(found, 0) + 1
+        return fastest_forms.known(row, known)
+
     for plat in ("mac", "ios", "android"):
         keys = sorted(k for k in tree if k[0] == plat)
         if not keys and plat not in excl:
@@ -2266,10 +2303,17 @@ def generate():
                             warm_txt += f" {mark}"
                         else:
                             cold_txt += f" {mark}"
+                    form, by = form_of(plat, rt, a) if headline else None, runtime_name(rt)
+                    at = {m: forms.mark(form, by, m) for m, number in (("decode_tps", headline), ("prefill_tps", a["prefill"]), ("ttft_ms", a["ttft"])) if number}
+                    if plat != "android":
+                        warm_txt += at.get("decode_tps", "")
+                    else:
+                        cold_txt += at.get("decode_tps", "")
                     bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"]))
                     lines.append(
                         f"| {rt} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
-                        f"{cold_txt} | {bw} | {fmt(a['prefill'])} | {fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])} | "
+                        f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "
+                        f"{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} | "
                         f"{fmt(a['mem'])} | {qtxt} | {a['date']}{left_out_note(a)} |")
                 lines.append("")
             if single:
@@ -2288,9 +2332,12 @@ def generate():
                             warm_txt += f" ⚠spread {a['spread']:.0f}%"
                         if a["warm"] and beside_mark(plat, rt, a):
                             warm_txt += f" {beside_mark(plat, rt, a)}"
+                        # this table has no column for the prompt: the mark stands at the reply whatever the form is faster at, and its note says what
+                        headline = a["warm"] if plat != "android" else a["cold_median"]
+                        at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
                         lines.append(f"| {model} | {rt} | `{mid}` | {a['quant']} | {a['engine']} | "
-                                     f"{warm_txt}{note_beside(beside_words(a, 'warm'))} | {fmt(a['cold_median'])}"
-                                     f"{note_beside(beside_words(a, 'cold'))} | {a['date']}{left_out_note(a)} |")
+                                     f"{warm_txt}{note_beside(beside_words(a, 'warm'))}{at if plat != 'android' else ''} | {fmt(a['cold_median'])}"
+                                     f"{note_beside(beside_words(a, 'cold'))}{at if plat == 'android' else ''} | {a['date']}{left_out_note(a)} |")
                 lines.append("")
                 lines.append("</details>")
                 lines.append("")
@@ -2300,6 +2347,9 @@ def generate():
             for rt, mid, task, reason in sorted(excl[plat]):
                 lines.append(f"- `{rt} {mid} {task}` — {reason}")
             lines.append("")
+    lines += forms.lines()
+    if said := fastest_forms.count_words(states):
+        lines[head:head] = [said, ""]
     lines.append(END)
     return "\n".join(lines) + "\n"
 
@@ -2307,8 +2357,8 @@ def generate():
 HEADER = """# Leaderboard — current standings per platform
 
 Neutral, reproducible standings for local LLM runtimes on-device. Every number
-carries its recipe (quantization + engine build): arms run at their own best
-available build, which is only a fair comparison when the recipe is visible.
+carries its recipe (quantization + engine build), because a comparison is only
+fair when the recipe is visible.
 Method and rules: `methodology/fairness-rules.md`. Raw records: `results/`.
 Regenerate: `python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py`.
 
@@ -2324,6 +2374,9 @@ def main():
         current = open(TARGET).read()
         if BEGIN in current and END in current:
             head, _, rest = current.partition(BEGIN)
+            # a page that an earlier version began keeps its head, and that one said of every row what does not hold for every row
+            head = head.replace(": arms run at their own best\navailable build, which is only a fair comparison when the recipe is visible.",
+                                ", because a comparison is only\nfair when the recipe is visible.")
             _, _, tail = rest.partition(END)
             new = head + block.rstrip("\n").replace(BEGIN + "\n", BEGIN + "\n", 1) + tail
             new = head + block + tail.lstrip("\n")

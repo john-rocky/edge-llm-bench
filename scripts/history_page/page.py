@@ -13,6 +13,7 @@ import re
 
 import cpu_library
 import digest
+import fastest_forms
 import records
 import render_leaderboard as judge
 from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
@@ -214,6 +215,13 @@ class Notes:
             return ""
         more = "" if len(why) == 1 else ", and other reasons: see the model's entry below"
         return self.mark(sentence(why_no_order(why[:1], row["against"], runtime) + more), f"{row['against']} and {runtime} are not ranked")
+
+    def faster_form(self, point, metric):
+        """The mark at a number whose runtime has a faster public form that is faster at this, or ''."""
+        form = S.faster_form(point)
+        if not form or metric not in form.gains:
+            return ""
+        return self.mark(fastest_forms.sentence(form, judge.runtime_name(point["arm"])), "Not measured in the fastest public form")
 
     def html(self):
         groups = {}
@@ -575,7 +583,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
     small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
-    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
+    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
         share = share_of_bandwidth(point, notes)
@@ -926,7 +934,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     gpu = f'<small class="gpu">{esc(gpu_words(row, line))}</small>' if metric == "mem_peak_mb" and row["processor"] == "GPU" else ""
     if value is None:
         return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric))) + gpu
-    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "")
+    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric)
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
