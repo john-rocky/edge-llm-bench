@@ -56,15 +56,22 @@ def groups(cells):
     return out
 
 
-def legs(runs):
-    """The launches in order, [(round, row index)]; runs = each row's number of runs. A row with fewer runs joins in a
-    later round: the first launch of a row with one more builds its engine's file cache and does not count (record.py),
-    so the launches that count stand side by side."""
-    out, rounds = [], max(runs)
-    for r in range(1, rounds + 1):
-        rows = [i for i, n in enumerate(runs) if n > rounds - r]
-        out += [(r, i) for i in (rows if r % 2 else reversed(rows))]
-    return out
+def first_builds(cell):
+    """Does the first launch of this row build its engine's file cache? Then it does not count (record.py)."""
+    runtime = cell.get("runtime", "litert-lm")
+    return runtime == "litert-lm" or bool(runtime != "executorch" and cell.get("engineBuild") and cell["backend"] == "gpu"
+                                          and cell.get("binname") != "llama-bench")
+
+
+def legs(runs, idle=()):
+    """The launches in order, [(round, row index)]; runs = each row's number of runs, idle = which rows have a first launch that
+    does not count (first_builds). Those launches are the first round. The others follow in rounds, every second round of the
+    job in the reverse order. A row with more launches than the others runs on alone at the end, so the launches that count stand
+    side by side from the first one on: with the odd one in front, no two of them would (A | A B | B A)."""
+    first = [i for i, builds in enumerate(idle) if builds]
+    left = [n - (i in first) for i, n in enumerate(runs)]
+    rounds = [first] * bool(first) + [[i for i, n in enumerate(left) if n > done] for done in range(max(left))]
+    return [(r, i) for r, rows in enumerate(rounds, 1) for i in (rows if r % 2 else reversed(rows))]
 
 
 def token_counts(task):

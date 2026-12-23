@@ -1514,9 +1514,9 @@ def check_turns(tmp):
         job = plan["jobs"][0]
         letters = "abcdefg"
         ok(len(plan["jobs"]) == 1 and not plan["skips"] and len(job["cells"]) == 7 and job["turns"] == "q35"
-           and job["legs"] == ["1:a", "1:c", "1:e"] + ["2:" + x for x in "fedcba"] + ["3:" + x for x in letters],
-           f"seven rows of three builds and three run counts are one job; a row with fewer runs joins later, the second "
-           f"round runs backwards ({job['legs']})")
+           and job["legs"] == ["1:a", "1:b"] + ["2:" + x for x in "gfedcba"] + ["3:" + x for x in "acdef"] + ["4:e", "4:c"],
+           f"seven rows of three builds and three run counts are one job; first the launches that do not count, then every second round "
+           f"runs backwards, and a row with more launches runs on alone ({job['legs']})")
         kinds = [f["kind"] for f in job["push"]]
         ok(kinds.count("pack") == 4 and "engine" not in kinds and kinds.count("model") == 4 and kinds.count("turns") == 1
            and not any("quantize" in m["name"] for f in job["push"] for m in f.get("files", [])),
@@ -1635,7 +1635,7 @@ def check_turns(tmp):
            and len({q["id"] for q in recs}) == len(recs), "a record says which launch of the job it was; ids are distinct")
         marks = {x: [(q["conditions"]["ddp"]["turnsLeg"], bool(q["metrics"].get("firstEver"))) for q in by_row[x]] for x in "abc"}
         ok(marks["a"] == [("1", True), ("9", False), ("10", False)] and not any(first for _, first in marks["c"])
-           and sorted(marks["b"]) == [("11", False), ("11", False), ("8", True), ("8", True)],
+           and sorted(marks["b"]) == [("2", True), ("2", True), ("8", False), ("8", False)],
            f"a row's first launch, which builds LiteRT-LM's file cache, is marked with all its passes and does not count ({marks})")
         bench = by_row["c"][0]
         ok(bench["metrics"].get("promptTokensPerSecond") == 61.5 and bench["metrics"].get("decodeTokensPerSecond") == 21.5
@@ -1648,24 +1648,26 @@ def check_turns(tmp):
         ok(any("failed" in n and "run 3" in n for n in notes) and any("time limit" in n for n in notes),
            "the reasons of the runs that were not started are in the notes")
 
-        # a job that runs out of time stops between two rounds, so every row keeps the same number of runs
+        # a job that runs out of time stops between two rounds, so every row keeps the same number of runs that count: the first one of
+        # LiteRT-LM builds its file cache and does not
         for f in glob.glob(os.path.join(dev, "ddp-out", "**", "*"), recursive=True):
             if os.path.isfile(f):
                 os.remove(f)
         short = make_plan([rows[0], rows[2]])["jobs"][0]
         text = next(f["text"] for f in short["push"] if f["kind"] == "turns").replace(run_cell.DEV_DIR, dev)
-        text = re.sub(r"_NEED=\d+", "_NEED=9", text)
-        write(os.path.join(dev, "turns.sh"), text)
+        # a rest of 4 s between two launches: after two rounds 12 s are gone on the fastest host, and the 50 s of the next no longer fit in 60
+        write(os.path.join(dev, "turns.sh"), re.sub(r"_REST=\d+", "_REST=4", re.sub(r"_NEED=\d+", "_NEED=25", text)))
         def run_short(out, **change):
             argv = [next((f"--{k}={v}" for k, v in change.items() if a.startswith(f"--{k}=")), a).replace(run_cell.DEV_DIR, dev)
                     for a in short["args"] if not a.startswith("--output_dir=")] + [f"--output_dir={out}"]
             return subprocess.run(["sh", run_ddp.WRAPPER] + argv, env=dict(env, FAKE_THERMAL="1"), capture_output=True,
                                   text=True, timeout=120)
-        r = run_short(out_dir, budget=24)
+        r = run_short(out_dir, budget=60)
         runs = {x: len(glob.glob(os.path.join(out_dir, x, "run?.exit"))) for x in "ab"}
-        ok(r.returncode == 0 and runs["a"] == runs["b"] and 1 <= runs["a"] < 3
+        ok(r.returncode == 0 and runs["a"] - 1 == runs["b"] and 1 <= runs["b"] < 3
            and os.path.isfile(os.path.join(out_dir, "a", "run3.skipped")) and os.path.isfile(os.path.join(out_dir, "b", "run3.skipped")),
-           f"out of time, the job stops between two rounds: both rows have {runs['a']} runs")
+           f"out of time, the job stops between two rounds: both rows have the same number of runs that count ({runs})")
+        write(os.path.join(dev, "turns.sh"), text)
         warm = os.path.join(dev, "warm-out")
         r = run_short(warm, thermal_wait=30, wait_total=3)
         waits = [int(record.parse_state(record.read(p))["gate"]["thermal_gate_waited_s"])

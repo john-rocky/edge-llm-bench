@@ -45,6 +45,7 @@ import gpu_memory  # noqa: E402
 import parsers  # noqa: E402
 import run_cell  # noqa: E402
 import scrub  # noqa: E402
+import turns  # noqa: E402
 from device_probe import THERMAL_NAMES  # noqa: E402
 
 HARNESS = "android/ddp/run_ddp.py"
@@ -337,7 +338,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             prompt_text = fh.read()
     # D10: every job starts on a clean unit; as on the attached-phone route, every run until the first
     # clean exit is (or may be finishing) the cache build (litert-lm, or llama.cpp GPU side build)
-    cache_built = not (runtime == "litert-lm" or (engine_dir and job["backend"] == "gpu" and binname != "llama-bench"))
+    cache_built = not turns.first_builds(job)
     for i in range(1, job["runs"] + 1):
         run_missing = list(missing)
         launches = []

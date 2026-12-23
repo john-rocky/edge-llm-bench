@@ -895,7 +895,7 @@ def file_jobs(jobs, campaign):
 
 def turns_job(cells, label, campaign):
     """One job from the ordinary plans of the rows of turns=<label>."""
-    order = turns.legs([c["runs"] for c in cells])
+    order = turns.legs([c["runs"] for c in cells], [turns.first_builds(c) for c in cells])
     push = {}
     for f in [f for c in cells for f in c["push"]]:
         if push.setdefault(f["device"], f)["object"] != f["object"]:
