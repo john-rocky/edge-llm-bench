@@ -1494,6 +1494,34 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
         self.assertEqual(decode["groups"][0]["words"], words.MATMUL)
         self.assertAlmostEqual(decode["groups"][0]["share"], 1, delta=.01)
 
+    def test_a_dry_run_on_linux_goes_past_perf_and_downloads_nothing(self):
+        import phone
+        import run_linux_cpu as runner
+        self.program("perf", "import sys; sys.exit(255)")
+        self.patch(self.host.platform, "system", lambda: "Linux")
+        self.patch(runner, "machine", lambda: ({}, {"cpuThreads": 2, "cpusAllowedList": "0,1"}))
+        self.patch(runner.engines, "releases", lambda: {"llama.cpp": {"tag": "b13368"}, "litert-lm": {"tag": "v0.21.0"}})
+        self.patch(runner.engines, "install", lambda *a: self.fail("a dry run downloads an engine"))
+        self.patch(phone, "own_model", lambda side, given: "/models/" + side["file"])
+        rec = record("llama.cpp", "b13368", "unsloth/Qwen3-0.6B-GGUF", "q.gguf")
+        rec["device"] = {"modelIdentifier": "Xeon", "systemName": "Linux"}
+        sides, said = self.host.sides_for(rec, [], []), io.StringIO()
+        with contextlib.redirect_stdout(said):
+            self.host.main(sides, self.args("--dry-run"), "/nowhere/run")
+        self.assertRegex(said.getvalue(), r"control and profile of: taskset -c 0,1 llama-b13368/llama-server -m /models/\S*q.gguf")
+        self.assertRegex(said.getvalue(), r"First, on this computer: .*sudo sysctl kernel.perf_event_paranoid=2")
+        with self.assertRaisesRegex(self.host.CannotProfile, "perf_event_paranoid"):         # the run itself stops
+            self.host.linux(self.host.sides_for(rec, [], []), self.args(), None)
+
+    def test_doctor_names_the_setting(self):
+        import doctor
+        self.patch(doctor, "_RESULTS", [])
+        for code, status in ((255, doctor.WARN), (0, doctor.OK)):
+            self.program("perf", f"import sys; sys.exit({code})")
+            doctor.check_perf()
+            self.assertEqual(doctor._RESULTS[-1][0], status)
+        self.assertIn("sudo sysctl kernel.perf_event_paranoid=2", doctor._RESULTS[0][2])
+
     def test_a_row_of_another_system(self):
         rec = record()
         for system, message in (("iOS", "Instruments over USB"), ("macOS" if sys.platform != "darwin" else "Linux", "run this on such a machine")):

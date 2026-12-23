@@ -106,7 +106,7 @@ Galaxy S26. Example: `matrices/profile-example-android.cells`.
 | Android, device lab | has run from start to end on a lab Pixel 8a (CPU rows) |
 | Android, attached phone, and a cells file | the same script on the phone; tested with a stand-in for `adb`, not yet on a phone |
 | Mac | does not work yet: the launch under Instruments did not end within its time limit in either of two tries. The launch without a profiler works. There is no table by operation: the Mac program (`yardstick`) calls the engine through its C API, which has no profiling call |
-| Linux | tested on stored profiler output, not yet end to end. Where the system forbids `perf`, the command prints the setting that allows it |
+| Linux | tested on stored profiler output, not yet end to end. Many systems let only root record with `perf`: `./bench doctor` and `--dry-run` say so and name the setting |
 | iPhone | not covered; `skills/profile-litert-lm-system/SKILL.md` has the way by hand |
 
 Pairs captured before 2026-12-23 are a control and a `--enable_profiling` twin

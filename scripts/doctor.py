@@ -347,6 +347,14 @@ def check_ddp(required):
         check(lvl, "ddp engine files", f"android/ddp/run_ddp.py did not load: {e!r}")
 
 
+def check_perf():
+    """`./bench profile` records with perf here, and many systems let no user do that."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts", "why_slow"))
+    import host
+    refused = host.perf_allowed()
+    check(WARN if refused else OK, "perf (./bench profile)", refused or "")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="./bench doctor", description="Say what is missing on this computer, and the command that "
                                                                     "fixes it.")
@@ -358,6 +366,8 @@ def main():
     req = set(args.platform or [])
 
     check_common()
+    if sys.platform.startswith("linux"):
+        check_perf()
     measured = sys.platform == "darwin"  # is this computer one that compare measures?
     if sys.platform.startswith("linux") and "mac" not in req:
         measured = check_linux()

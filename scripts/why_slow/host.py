@@ -280,7 +280,7 @@ def linux(sides, args, keep):
     import phone
     import run_linux_cpu as runner
     refused = perf_allowed()
-    if refused:
+    if refused and not args.dry_run:
         raise CannotProfile(refused)
     given = dict(zip((s["key"] for s in sides), args.model_file or []))
     releases = runner.engines.releases()
@@ -301,14 +301,17 @@ def linux(sides, args, keep):
             path = phone.own_model({"modelId": model["id"], "repo": model.get("hfRepoId"), "file": side["file"], "modelSha256": model.get("sha256"), "modelBytes": None}, given.get(side["key"]))
             if not path:
                 raise CannotProfile(f"{side['label']}: {side['file']} is not on this computer: --model-file <path>")
-            folder = runner.Path(tmp) / side["key"]
-            folder.mkdir()
-            program, _ = runner.engines.install(side["runtime"], asset, folder)
-            side["env"] = runner.engines.engine_env(side["runtime"], program)
+            if args.dry_run:        # says what would run; the engine is not downloaded for that
+                program = runner.Path(f"llama-{asset['tag']}") / "llama-server"
+            else:
+                folder = runner.Path(tmp) / side["key"]
+                folder.mkdir()
+                program, _ = runner.engines.install(side["runtime"], asset, folder)
+                side["env"] = runner.engines.engine_env(side["runtime"], program)
             side["argv"] = pinned + ([str(program), "-m", path, "-t", threads, "-tb", threads] if side["runtime"] == runner.engines.LLAMA
                                      else [sys.executable, str(runner.INSTRUMENT), "--model", path, "--threads", threads])
         if args.dry_run:
-            return
+            return refused
         for kind in ("control", "functions"):
             for side in sides:
                 time.sleep(args.cool)
@@ -363,8 +366,10 @@ def main(sides, args, out):
     end_cleanly()
     run = check(sides)
     keep = None if args.dry_run else Keep(out)
-    run(sides, args, keep)
+    first = run(sides, args, keep)
     if args.dry_run:
         for side in sides:
             print(f"{side['label']}: control and profile of: {shlex.join(side['argv'])}")
         print(f"would be kept in {out}")
+        if first:
+            print(f"First, on this computer: {first}")
