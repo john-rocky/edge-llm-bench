@@ -1034,20 +1034,23 @@ def beside_mark(plat, arm, a):
                     for why, _, _, behind in held_back(plat, "", (arm, a), "decode_tps") if why != rising_reason(a, "decode_tps"))
 
 
-# A program that we built ourselves and that is slower than its maker's own package: its numbers have no order there, whatever the model, and
-# the words stand beside each of them. The record names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any
-# other program is not held.
+# A program that we built ourselves where its maker has a package of his own. By the place of the number: the words beside it, and whether it has no
+# order for that: none where a trial showed the package ahead, whatever the model; where nobody has measured the package the order stays. The record
+# names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any other program has neither.
+_NOT_TRIED = "our own build; Google's Windows package has not been measured on this GPU yet"
 OUR_BUILDS_LACK = {
     # LiteRT-LM v0.21.0 for Windows, built with Microsoft's compiler and without the CPU library YNNPACK; the package is PyPI's litert-lm-api
     # 0.21.0. With that library switched off the package still replied faster (Qwen3 0.6B, 24 December 2026), so no model is left out.
-    "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68": ("CPU", (
-        "Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast and read a "
-        "1,024-token prompt 1.3 times as fast."))}
+    "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68": {
+        "CPU": ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
+                "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.", True),
+        "GPU": (_NOT_TRIED, False), "integrated GPU": (_NOT_TRIED, False)}}
 
 
 def _build_lacks(plat, arm, programs):
-    """What is known against the program behind a number at this place (OUR_BUILDS_LACK), "" = nothing."""
-    return next((words for where, words in (OUR_BUILDS_LACK[s] for s in programs if s in OUR_BUILDS_LACK) if place(plat, arm) == where), "")
+    """(the words for the program behind a number at this place, has it no order for that?) of OUR_BUILDS_LACK, ("", False) = nothing."""
+    where = place(plat, arm)
+    return next((OUR_BUILDS_LACK[s][where] for s in programs if where in OUR_BUILDS_LACK.get(s, ())), ("", False))
 
 
 def _blocked(plat, task, one, other, metric):
@@ -1078,7 +1081,7 @@ def _blocked(plat, task, one, other, metric):
         out.append(LOGIN_NOTE.replace("these launches", "the launches of one side"))
     if max(a["builds"], b["builds"]) > 1:
         out.append("the launches of one side are not one build")
-    out += dict.fromkeys(filter(None, (_build_lacks(plat, arm, a["programs"]) for arm, a in (one, other))))
+    out += dict.fromkeys(words for words, held in (_build_lacks(plat, arm, a["programs"]) for arm, a in (one, other)) if held)
     if metric == "decode_tps" and None in (_bits_a_step(a, b) or ()):
         out.append("a mixture of experts with weights of more than one width: how many bits a step reads is not known")
     if a["campaign"] != b["campaign"] and (a["systems"] != b["systems"] or len(a["systems"]) != 1 or not a["systems"][0]):
@@ -1925,7 +1928,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
            for side, flag in (("warm", "False"), ("cold", "True"))
            for what, words in (("told", run_flags.told_words), ("noted", run_flags.noted_words), ("stopped", run_flags.stopped_words))},
         # and of the program behind the one that the row headlines (OUR_BUILDS_LACK)
-        **{f"{side}_build": _build_lacks(p_runs[0].get("platform"), p_runs[0]["runtime"], programs) if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
+        **{f"{side}_build": _build_lacks(p_runs[0].get("platform"), p_runs[0]["runtime"], programs)[0] if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
            for side, value in (("warm", wmed), ("cold", cmed))},
         # [lowest, highest, count] of the runs behind each number an order is read from, None without a run
         "ranges": {"decode_tps": ([min(cold), max(cold), len(cold)] if cold else None) if p_regime == "cold" else warm_ends,

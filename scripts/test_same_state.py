@@ -1729,8 +1729,8 @@ class FirstFullPassTest(unittest.TestCase):
                     engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
         def pair(model, program=ours, arm="litert-lm-cpu", rival="llama.cpp", fast=50):
             return [side(arm, fast, model, program), side(rival, 20, model, "00ff")]
-        words = ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast and read a "
-                 "1,024-token prompt 1.3 times as fast.")
+        words = ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
+                 "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.")
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
             for model in ("Qwen3-0.6B", "Qwen3-4B", "gemma-4-E4B-it"):
                 for fast in (50, 9):    # ahead or behind
@@ -1745,8 +1745,19 @@ class FirstFullPassTest(unittest.TestCase):
         self.assertEqual(board._ends("windows", LONG, pair("Qwen3-4B")[0], metric)[0][0], 50)    # the number stays
         said = lambda one: [board.beside_words(one[1], side) for side in ("warm", "cold")]  # noqa: E731
         self.assertEqual(said(pair("gemma-4-E2B-it")[0]), [words, ""])    # and says why, once in its row
-        for free in (pair("gemma-4-E2B-it")[1], pair("Qwen3-0.6B", program="a1")[0], pair("Qwen3-0.6B", arm="litert-lm-gpu")[0]):
+        for free in (pair("gemma-4-E2B-it")[1], pair("Qwen3-0.6B", program="a1")[0], pair("Qwen3-0.6B", arm="litert-lm-npu")[0]):
             self.assertEqual(said(free), ["", ""])
+        # on the two GPUs nobody has measured the package: the order is the one that any other program has, and only the row says it
+        note = "our own build; Google's Windows package has not been measured on this GPU yet"
+        for arm, rival in (("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-gpu-igpu", "llama.cpp-gpu-igpu")):
+            self.assertEqual(board.place("windows", arm), board.place("windows", rival))
+            for fast, ahead in ((50, 0), (9, 1)):
+                for metric in ("decode_tps", "prefill_tps"):
+                    mine, other = (pair("Qwen3-0.6B", program=p, arm=arm, rival=rival, fast=fast) for p in (ours, "a1"))
+                    self.assertEqual(board.order("windows", LONG, *mine, metric)[0], ahead, (arm, metric))
+                    self.assertEqual(board.order("windows", LONG, *mine, metric), board.order("windows", LONG, *other, metric))
+                    self.assertEqual(board.not_ranked("windows", LONG, *mine, metric), board.not_ranked("windows", LONG, *other, metric))
+            self.assertEqual([said(mine[0]), said(mine[1]), said(other[0])], [[note, ""], ["", ""], ["", ""]])
 
     def test_the_first_full_pass_never_counts(self):
         """What an engine does at load is no full pass, and a cell that holds both kinds is not sure."""

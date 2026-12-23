@@ -632,8 +632,9 @@ between them.
      sittings of one row on that device, place and task, for a first pass or for a later one as each side has it
      (`devices/sittings-differ.json`, with how it was counted). What is not in that table has no order between sittings. Both
      sides come from one version of the system. In one set of runs or in two, the launches of a side are one build of its engine.
-     A program that we built ourselves has no order where its maker's own package is known to be faster and has not been measured
-     here (`OUR_BUILDS_LACK`: LiteRT-LM v0.21.0 on the Windows CPU, every model); its number stays, and the row says why;
+     A program that we built ourselves has no order where a trial showed its maker's own package ahead (`OUR_BUILDS_LACK`: LiteRT-LM
+     v0.21.0 on the Windows CPU, a trial with two Qwen3 models). Its number stays, and the row says why. Where the package has not been
+     measured, on that laptop's GPUs, the order stays too, and the row says that;
   8. an order that holds for the whole span of the open questions (below).
 - The number of a launch is the middle one of its passes 2 to 4 (on Android one pass counts, because the phone rests before
   it), and the number of a row the middle one of its launches' numbers, for the reply, the prompt and the first token alike.
