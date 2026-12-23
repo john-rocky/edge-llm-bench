@@ -28,6 +28,11 @@ class Reasons(unittest.TestCase):
                           ("the size of a model file is not known, and a large one heats the machine", "sitting"),
                           ("the speeds of one side do not fit the time its runs took", "sitting"),
                           ("the launches of one side are not one build", "sitting"),
+                          ("a release that reads a long prompt too slowly on this phone (microsoft/onnxruntime#33196)", "cannot"),
+                          ("more threads than cores (9 on 4)", "cannot"),
+                          ("a mixture of experts with weights of more than one width: how many bits a step reads is not known", "cannot"),
+                          ("not known to be measured inside one job on one phone of the lab (another job / another job)", "sitting"),
+                          ("the lab's phone started with its big cores' clock ceiling at 80 % of the maximum", "sitting"),
                           ("one side had a helper model (a / b)", "cannot"),
                           ("one side took the likeliest token each time (a / b)", "cannot"),
                           ("the model files have different bits (body 4 vs 8)", "cannot"),
@@ -41,6 +46,12 @@ class Reasons(unittest.TestCase):
                           ("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart", "sitting"),
                           ("a reason nobody has written down", "unknown")):
             self.assertEqual(remeasure.classify(why)[0], kind, why)
+
+    def test_the_notes_of_the_judge_are_known(self):
+        """What render_leaderboard keeps as a sentence of its own: a new one needs a line in REASONS."""
+        notes = [getattr(judge, name, "") for name in ("CACHE_NOTE", "LOGIN_NOTE", "CEILING_NOTE")]
+        for why in filter(None, [*notes, *(words for places in getattr(judge, "OUR_BUILDS_LACK", {}).values() for words, _ in places.values())]):
+            self.assertNotEqual(remeasure.classify(why)[0], "unknown", why)
 
     def test_a_state_is_settled_only_where_both_would_be_timed_alike(self):
         self.assertEqual(remeasure.classify("not timed in the same state (a / b)", True)[0], "sitting")
