@@ -86,6 +86,13 @@ LITERT_ONE = """  Init Phases (1):
 --------------------------------------------------"""
 
 
+# The phone's grep: the engine holds the same memory in every run. The real number would be that of a small process of this computer, and the
+# bench looks for the newest process with the engine's name, which can belong to another test.
+GREP = """#!/bin/sh
+case "$*" in *VmRSS*) printf "VmRSS:\\t900000 kB\\nVmHWM:\\t900000 kB\\nCpus_allowed_list:\\t0-7\\n" ;; *) exec /usr/bin/grep "$@" ;; esac
+"""
+
+
 def bench_json(prompt, reply, rate, passes, gpu):
     return json.dumps([{"n_prompt": prompt, "n_gen": reply, "n_depth": 0 if prompt else 1024, "avg_ts": rate, "stddev_ts": 0,
                         "samples_ts": [rate] * passes, "devices": "GPUOpenCL" if gpu else "", "gpu_info": "",
@@ -122,7 +129,7 @@ class Fake:
         self.bin, self.out, tools = self.folder / "bin", self.folder / "output", self.folder / "tools"
         for path in (self.bin, self.out, tools):
             path.mkdir(parents=True)
-        for name, text in {**selftest().FAKE_DEVICE_TOOLS, "gcloud": "#!/bin/sh\necho made-up-token\n"}.items():
+        for name, text in {**selftest().FAKE_DEVICE_TOOLS, "gcloud": "#!/bin/sh\necho made-up-token\n", "grep": GREP}.items():
             (tools / name).write_text(text)
             (tools / name).chmod(0o755)
         self.tools, self.pins = tools, {"android_pins": {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, "litert-lm": {}, "llama.cpp": {}}
