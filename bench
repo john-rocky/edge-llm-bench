@@ -63,6 +63,9 @@ if sys.version_info < (3, 9):
     sys.exit("bench needs Python 3.9 or newer and this is {}.{} ({}). On a Mac: /usr/bin/python3 ./bench ...".format(
         sys.version_info[0], sys.version_info[1], sys.executable))
 
+if sys.platform == "win32" and sys.argv[1:2] in (["setup"], ["compare"], ["doctor"]):
+    sys.exit("bench: this does not run on a Windows computer yet. How a Windows PC is measured over SSH: windows/README.md")
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 if not shutil.which("gtimeout"):  # GNU coreutils' name on a Mac; every command below finds the stand-in
