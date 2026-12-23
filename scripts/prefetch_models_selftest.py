@@ -249,6 +249,13 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
     with patch.dict(os.environ, {"HOME": str(root), "BENCH_EXTRA_CATALOG": str(extra), "HF_HOME": str(root),
                                  "HF_HUB_CACHE": str(cache)}, clear=True):
         catalog = p.catalogs()
+        # an entry whose list stands on three lines names its three files, not the whole repository; 32_898 is 32,898 MB
+        shards = catalog["llama.cpp", "ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M"]
+        assert shards["hfFilePatterns"] == [f"Qwen4-35B-A3B-Q4_K_M-0000{i}-of-00003.gguf" for i in (1, 2, 3)]
+        assert shards["onDiskSizeMB"] == 32898
+        whole = [key for key, entry in catalog.items() if key[0] == "llama.cpp" and "*" in entry["hfFilePatterns"]]
+        assert not whole, whole
+        print("PASS a file list on several lines, and no GGUF entry asks for its whole repository")
         rows = p.resolve_rows(cells, "mac", catalog)
         assert p.cache_dir() == cache.resolve()
         assert [row.line for row in rows] == ["2", "3", "4", "5", "6", "10"]
@@ -331,7 +338,13 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
             assert rc == 3 and not calls and "26 unique bytes needed" in out and "50 GB" in err
             assert f"{lite.primary}\tcached\t0" in out and "\tlocal\t0" in out
             print("PASS cache completeness and 50 GB guard (one byte below boundary, no downloads)")
-            rc, out, err = run(p.MIN_FREE + need)
+            with patch.object(p, "MAX_FETCH", str(need - 1)):
+                rc, out, err = run(p.MIN_FREE + need)
+            assert rc == 3 and not calls and "26 bytes are not here yet" in err, (out, err)
+            del queries[-3:]  # the counts below are of the runs without a limit
+            print("PASS a sitting that may not download stops before the first byte")
+            with patch.object(p, "MAX_FETCH", str(need)):
+                rc, out, err = run(p.MIN_FREE + need)
             assert rc == 0, (out, err)
             assert [(call["allow_patterns"], call["force_download"]) for call in calls] == [
                 ([gguf.primary], False), (["model-00002-of-00002.safetensors"], True), (["tokenizer.json"], False)]

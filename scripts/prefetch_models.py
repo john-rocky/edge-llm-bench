@@ -24,6 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # The reserve every volume keeps after the sitting's downloads and runtime caches; a host with a higher floor
 # for its own disk names it in BENCH_PREFETCH_MIN_FREE (bytes).
 MIN_FREE = int(os.environ.get("BENCH_PREFETCH_MIN_FREE") or 50_000_000_000)
+# The most a run may download, in bytes, for a sitting whose files were fetched beforehand: a timing slot is not spent on a
+# download. Empty = no limit.
+MAX_FETCH = os.environ.get("BENCH_PREFETCH_MAX_FETCH", "")
 # MLX loads weights, configuration and tokenizer assets via HubDownloaderBridge.
 # The MLX tokenizer uses tokenizer.json; merges.txt is not requested.
 MLX_PATTERNS = ("*.safetensors", "*.json", "*.model", "*.tiktoken", "*.jinja")
@@ -97,10 +100,13 @@ def catalogs(extra_catalog=None):
             fields = dict(re.findall(r'^\s*(id|hfRepoId|primaryFile): "([^"]*)"', entry, re.M))
             if "id" not in fields or "hfRepoId" not in fields:
                 raise ValueError(f"Cannot read compiled {runtime} ModelInfo: {entry}")
-            patterns = re.search(r'^\s*hfFilePatterns: (\[[^\n]*\])', entry, re.M)
-            size = re.search(r'^\s*onDiskSizeMB: ([\d.]+)', entry, re.M)
-            fields["hfFilePatterns"] = json.loads(patterns[1]) if patterns else ["*"]
-            fields["onDiskSizeMB"] = float(size[1]) if size else None
+            # A list may stand on several lines, with a comma after its last name, and a number may be written 32_898.
+            patterns = re.search(r'^\s*hfFilePatterns: \[(.*?)\]', entry, re.M | re.S)
+            size = re.search(r'^\s*onDiskSizeMB: ([\d._]+)', entry, re.M)
+            if (patterns is None) != ("hfFilePatterns" not in entry) or (size is None) != ("onDiskSizeMB" not in entry):
+                raise ValueError(f"Cannot read hfFilePatterns or onDiskSizeMB of {runtime} {fields['id']}")
+            fields["hfFilePatterns"] = json.loads(f"[{patterns[1].strip().rstrip(',')}]") if patterns else ["*"]
+            fields["onDiskSizeMB"] = float(size[1].replace("_", "")) if size else None
             result[runtime, fields["id"]] = fields
     extra = Path(extra_catalog or os.environ.get("BENCH_EXTRA_CATALOG") or ROOT / "models/extra-catalog.json").expanduser()
     for runtime, entries in read_json(extra).items():
@@ -624,6 +630,10 @@ def prefetch(rows, cache, api, download, staged):
     for (base, _, _, _), size in unique.items():
         downloads[base] += size
     if not report_volumes(downloads, extras):
+        return 3
+    if MAX_FETCH and sum(downloads.values()) > int(MAX_FETCH):
+        print(f"STOP: {sum(downloads.values())} bytes are not here yet, and this run may download {MAX_FETCH} at most "
+              "(BENCH_PREFETCH_MAX_FETCH): fetch them before the sitting", file=sys.stderr)
         return 3
 
     # Group requests by repo/revision, including overlapping rows and patterns.
