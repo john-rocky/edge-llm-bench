@@ -177,16 +177,15 @@ def records(campaign_dir):
 
 
 def postprocess():
-    from phone_host_gate import host_stage
-
-    with host_stage("summary rebuild"):
-        rc = run([PY, os.path.join(ROOT, "scripts", "build_summary.py")])
+    if os.environ.get("BENCH_SUMMARY_LATER"):
+        # the job holds a phone meanwhile: it builds the summary itself once the phone is given back (dashboard_job.py)
+        print("\nsummary and leaderboard: left to the job, after the phone is given back")
+        return 0
+    rc = run([PY, os.path.join(ROOT, "scripts", "build_summary.py")])
     rr = os.path.join(ROOT, "scripts", "render_results.py")
     if os.path.exists(rr):  # archive repo only; the harness repo has no RESULTS.md
-        with host_stage("results render"):
-            rc |= run([PY, rr])
-    with host_stage("leaderboard render"):
-        rc |= run([PY, os.path.join(ROOT, "scripts", "render_leaderboard.py")])
+        rc |= run([PY, rr])
+    rc |= run([PY, os.path.join(ROOT, "scripts", "render_leaderboard.py")])
     return rc
 
 

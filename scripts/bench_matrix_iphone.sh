@@ -38,6 +38,11 @@
 #     its row, and a later sitting takes the cell (docs/dashboard-recurring-job-
 #     v1.md §11). An anchor row's re-run is never deferred.
 #
+# No step of this runner waits for the host's measurement window (scripts/phone_host_gate.py): the phone is held while it
+# runs, and all of them are light (LIGHT_CPU_S; a pull copies far less than MIN_TRANSFER, or it is marked as a transfer and
+# waits). Their CPU seconds are in the log. What is heavy, the summary and the pages built from it, comes after the phone is
+# given back (dashboard_job.py).
+#
 # Native llama.cpp, mlx-swift and litert-lm tasks write one device record per call.
 # Pull after each launch (even on a teardown abort) and once before reporting.
 # import_iphone_native.py fills individual missing runs from the console when their
@@ -115,10 +120,18 @@ dry_plan(){ # "<runtime> <model-id> <task>" <field: 2 first seconds, 3 first ver
 }
 
 STAMP(){ echo "$OUT/.campaign_start"; }
+light(){ # <step> <command...>: a step beside the host's own measurements, its CPU seconds in the log
+  if [ "${DRY_RUN:-0}" != 1 ] && [ -n "${BENCH_PHONE_WAIT_TOOL:-}" ]; then
+    python3 "$REPO/scripts/phone_host_gate.py" light "$@"
+  else
+    "${@:2}"
+  fi
+}
+
 pull_new(){ # records (*.json) + endurance turn sidecars (*.turns.ndjson, next to their record)
   local tmp; tmp="$(mktemp -d)"
   if [ "${DRY_RUN:-0}" != 1 ] && [ -n "${BENCH_PHONE_WAIT_TOOL:-}" ]; then
-    python3 "$REPO/scripts/phone_host_gate.py" iphone-pull "$DEV" "$APP" "$tmp" || true
+    python3 "$REPO/scripts/phone_host_gate.py" iphone-pull "$DEV" "$APP" "$tmp" ${PULL_MEMORY:+"$PULL_MEMORY"} || true
   else
     xcrun devicectl device copy from --device "$DEV" --domain-type appDataContainer \
       --domain-identifier "$APP" --source Documents/results --destination "$tmp" >/dev/null 2>&1
@@ -263,7 +276,6 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   pulled="$(pull_new)"
   echo "pulled $pulled new files after $arm $mid $task"
   if [ "$rt" = core-ai ]; then
-    host_step_wait "iPhone native record import"
     native_import "$arm" "$mid" "$logf" "$task"
   else
     reconcile_native --last
@@ -316,9 +328,10 @@ native_import(){ # <arm> <model-id> <console log> <task> -> schema-v1 records in
   esac
   # every launch of the console so far, again: the importer numbers a console's lines 1..N, so the
   # records of a later launch land beside the earlier ones (same files rewritten, new ids)
-  python3 "$REPO/scripts/import_native_benchmark.py" --schema-v1 "$logf" --out "$OUT/app-path-native" \
+  light "iPhone native record import" bash -c '"$@" 2>> "$0"' "$OUT/native_import.log" \
+    python3 "$REPO/scripts/import_native_benchmark.py" --schema-v1 "$logf" --out "$OUT/app-path-native" \
     --like "$like" --launch-times "$(paste -sd, "$logf.launch_times")" --instrument "$instrument" \
-    --device "$dev" 2>> "$OUT/native_import.log" || rc=$?
+    --device "$dev" || rc=$?
   if [ "$rc" = 0 ]; then
     echo "NATIVE_IMPORTED $(basename "$logf") -> app-path-native/ (--like $(basename "$like"))"
   else
@@ -367,6 +380,7 @@ cmd_run(){
   python3 "$REPO/scripts/validate_cells.py" "$cells_file"
   preflight "$cells_file"
   mkdir -p "$OUT/device-jsonl"
+  PULL_MEMORY="$(mktemp)"; trap 'rm -f "$PULL_MEMORY"' EXIT   # what the newest pull held (phone_host_gate.py iphone_pull)
   [ -f "$(STAMP)" ] || touch "$(STAMP)"
   xcrun devicectl device info details --device "$DEV" 2>/dev/null \
     | grep -E "OS Build Update|OS Version" >> "$OUT/session_provenance.txt"
@@ -506,16 +520,9 @@ cmd_run(){
   cmd_report
 }
 
-host_step_wait(){
-  if [ "${DRY_RUN:-0}" != 1 ] && [ -n "${BENCH_PHONE_WAIT_TOOL:-}" ]; then
-    python3 "$REPO/scripts/phone_host_gate.py" wait-step "$1"
-  fi
-}
-
 reconcile_native(){
   [ -f "$OUT/native_launches.tsv" ] || return 0
-  host_step_wait "iPhone record reconciliation"
-  python3 "$REPO/scripts/import_iphone_native.py" "$OUT" "$@" | tee -a "$OUT/native_pull.log" ||
+  light "iPhone record reconciliation" python3 "$REPO/scripts/import_iphone_native.py" "$OUT" "$@" | tee -a "$OUT/native_pull.log" ||
     echo "NATIVE_IMPORT_PENDING reconciliation failed for $OUT (see console)" | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
 }
 
@@ -530,8 +537,8 @@ cmd_pull(){
 }
 
 cmd_report(){
-  host_step_wait "iPhone results report"
-  OUT="$OUT" python3 - <<'PY'
+  export OUT
+  light "iPhone results report" python3 - <<'PY'
 import json, glob, os, statistics, collections
 out = os.environ["OUT"]
 cells = collections.defaultdict(list)

@@ -36,6 +36,9 @@ gate's lines):
 - any other run (the Mac and iPhone runners print no rounds) counts as a whole: its length in the
   device's recent logs, else the device's expected_hours (schedule.json) shared out;
 - a stage that runs past its length is taken to end now: the time slips as it overruns;
+- what the phone spent waiting for this host (`phone host <step>: waited N s`, scripts/phone_host_gate.py) is in no
+  length: a night is planned with the time the phone works (2026-12-18, iPhone 18 Pro: 61 of the 174 minutes on
+  record for its second part were such waits, and the next night read it as too long to start);
 - a device with a release_by (schedule.json, docs/dashboard-recurring-job-v1.md §11): a run not yet
   started whose end would pass it is not started (dashboard_job.attempt), so the time ends with the
   runs before it and the basis names the runs left for a later firing (Sitting.start_length is the
@@ -70,9 +73,9 @@ RELEASE_FMT = "%Y-%m-%d %H:%M"
 # android/bench/run_campaign.py GATE_COOLDOWN: the wait before each block re-run
 GATE_COOLDOWN_S = 180
 # release_by less this is the runner's BENCH_GATE_DEADLINE (dashboard_job.attempt): after the runner's last line
-# `bench matrix` rebuilds the summary and the job reads the phone's storage, writes SESSION.json and renders the
-# dashboard before it gives the hold back (2026-11-02 Galaxy S26: the runner's last run ended about 08:07:40,
-# `bench matrix exit` 08:07:50, hold released 08:07:52)
+# the job reads the phone's storage, judges the session and writes SESSION.json before it gives the hold back
+# (2026-11-02 Galaxy S26, the summary and the dashboard still among these steps: the runner's last run ended about
+# 08:07:40, `bench matrix exit` 08:07:50, hold released 08:07:52)
 GATE_RESERVE_S = 120
 # android/bench/run_cell.py CPUCAP_WAIT: the longest a launch waits for the CPU cap to lift. A run that follows a
 # payload run starts on a phone the run before it left hot (2026-11-02 S26 b1 after a: 90 s; 2026-10-14 b2: 100 s),
@@ -115,6 +118,8 @@ IOS_COOL = re.compile(r"^=== cooldown (\d+)s ===$")
 IOS_PAUSE = re.compile(r"^=== previous capture saw serious/critical thermal — pausing (\d+)s more before this cell ===$")
 IOS_GATE = re.compile(r"^=== gate: (.*?) — quarantine flagged capture, cooldown (\d+)s, re-run once ===$")
 IOS_DEFER = re.compile(r"^=== gate: .* re-run deferred")
+# a step that waited for this host's measurement window while the phone was held (phone_host_gate.wait_for_step)
+HOST_WAIT = re.compile(r"^(?:WARN )?phone host .+?(?:: waited | after )(\d+(?:\.\d+)?) s(?:, continuing)?$")
 IOS_VERDICT = re.compile(r"^pulled=\d+ verdict=(.*)$")
 # scripts/bench_matrix_iphone.sh THERMAL_COOLDOWN / SERIOUS_COOLDOWN: the wait before an iPhone re-run
 IOS_GATE_COOLDOWN_S, IOS_SERIOUS_S = 240, 600
@@ -149,13 +154,17 @@ def _serious(verdict):
 
 
 class Launch:
-    __slots__ = ("label", "start", "runs", "end", "rerun", "tail", "before_gate")
+    __slots__ = ("label", "start", "runs", "end", "rerun", "tail", "before_gate", "waited")
 
     def __init__(self, label, start, runs, rerun, tail=False):
         self.label, self.start, self.runs, self.rerun = label, start, runs, rerun
         self.tail = tail           # a gate re-run after the last round (not an anchor row's)
         self.end = None
         self.before_gate = False   # its end is the gate's start, not a launch's: no length
+        self.waited = 0.0          # of it, the phone waited for this host
+
+    def seconds(self):
+        return max((self.end - self.start).total_seconds() - self.waited, 0.0)
 
     @property
     def key(self):
@@ -181,6 +190,8 @@ class Stage:
         self.deferred_late = 0      # of them, announced first (deferred after the cooldown)
         self.anchor_gate = False    # an anchor row's re-run announced before the rounds: its block is next
         self.in_gate = False
+        self.waited = 0.0           # seconds the phone waited for this host (HOST_WAIT), all of the run
+        self.lead_waited = self.gate_waited = 0.0   # of them, before its first launch / in the gate's re-runs after the rounds
         # an iPhone run, counted whole (rows None): its CELL lines and gate re-runs as the runner prints them
         self.ios = False            # the plan's: an iPhone matrix run (plan_stages)
         self.ios_cells = 0          # CELL lines, re-runs aside
@@ -280,9 +291,10 @@ class Sitting:
             except ValueError:
                 return False
             self._tick(t)
+            self._host_wait(m.group(2))
             return self._job_line(m.group(2), t)
         st = self.current
-        if st is None:
+        if st is None or self._host_wait(line):
             return False
         moved = self._ios_line(st, line) if st.ios else None
         if moved is not None:
@@ -356,6 +368,24 @@ class Sitting:
             return True
         return False
 
+    def _host_wait(self, line):
+        """Count a finished wait of the phone for this host off the lengths -> whether the line says one."""
+        m = HOST_WAIT.match(line)
+        st = self.current
+        if m is None or st is None:
+            return m is not None
+        s = float(m.group(1))
+        st.waited += s
+        if st.ios_open is not None and st.ios_open.get("start") is not None:
+            st.ios_open["waited"] = st.ios_open.get("waited", 0.0) + s
+        if not st.launches:
+            st.lead_waited += s
+        elif st.launches[-1].end is None:
+            st.launches[-1].waited += s
+        if st.in_gate:
+            st.gate_waited += s
+        return True
+
     def _ios_anchor(self, st, label):
         """Whether `label` is an anchor row (an anchor row's re-run is never deferred, so its time is the run's
         own): any row of the anchor phase (matrices/anchors.cells, whatever id a row had then: the 17 Pro's
@@ -380,7 +410,7 @@ class Sitting:
         if not o or o.get("start") is None or end is None or o["anchor"]:
             return
         caused = pause if (_serious(o.get("retry") or "") and not _serious(o["first"])) else 0
-        st.ios_rerun_s += o["cool"] + max((end - o["start"]).total_seconds(), 0.0) + caused
+        st.ios_rerun_s += o["cool"] + max((end - o["start"]).total_seconds() - o.get("waited", 0.0), 0.0) + caused
 
     def _ios_line(self, st, line):
         """An iPhone runner line (bench_matrix_iphone.sh) -> True / False as feed() returns, None when it is not
@@ -484,7 +514,7 @@ class Sitting:
         for st in self.stages:
             for l in st.launches:
                 if l.end is not None and not l.before_gate:
-                    out[l.key].append((l.end - l.start).total_seconds())
+                    out[l.key].append(l.seconds())
         return out
 
     def _known(self, key, own):
@@ -534,13 +564,13 @@ class Sitting:
             if st.start is None:
                 return whole, 0.0, "", False
             gone = (now - st.start).total_seconds()
-            return max(whole - gone, 0.0), 0.0, f"{fmt_span(gone)} in", False
+            return max(whole - (gone - st.waited), 0.0), 0.0, f"{fmt_span(gone)} in", False
         done = st.made()
         left = sum(max(n - done[key], 0) * self.length(key, own) for key, n in st.owed().items())
         gate = 0.0
         cur = st.launches[-1] if st.launches else None
         if cur is not None and cur.end is None:
-            cur_left = max(self.length(cur.key, own) - (now - cur.start).total_seconds(), 0.0)
+            cur_left = max(self.length(cur.key, own) - ((now - cur.start).total_seconds() - cur.waited), 0.0)
             if cur.tail:
                 gate += cur_left
             else:
@@ -605,12 +635,12 @@ class Sitting:
         if o is not None and not o["anchor"]:
             # the re-run under way: its cooldown began at the gate line (its CELL line less the cooldown)
             began = (o["start"] - datetime.timedelta(seconds=o["cool"])) if o.get("start") else self.clock
-            spent += max((now - began).total_seconds(), 0.0) if began else 0.0
+            spent += max((now - began).total_seconds() - o.get("waited", 0.0), 0.0) if began else 0.0
         words = f"{fmt_span(gone)} in, {st.ios_cells} cell{'' if st.ios_cells == 1 else 's'}"
         if st.ios_reruns or st.deferred:
             words += (f", {st.ios_reruns} gate re-run{'' if st.ios_reruns == 1 else 's'}"
                       + (f", {st.deferred} deferred (release_by)" if st.deferred else ""))
-        return max(base - (gone - spent), 0.0), max(gate_all - spent, 0.0), words, True
+        return max(base - (gone - st.waited - spent), 0.0), max(gate_all - spent, 0.0), words, True
 
     def follows_payload(self, st):
         """Whether a payload run of this sitting comes before `st` (the anchor phase is no payload run)."""
@@ -718,7 +748,8 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     dated before `before` when given) -> {"launches": {"<label>|<runs>": [s, ...]},
     "stages": {"<kind>|<cells>": [s, ...]}, "leads": {...}, "rounds": {"<kind>|<cells>": [s, ...]}},
     newest first ("rounds": a run to the end of its last round, its gate re-runs left out; "made": the
-    launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them). Only runs
+    launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them), each without the
+    time the phone waited for this host (HOST_WAIT). Only runs
     that exited 0 count; a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
     the caller plans; one the n newest logs have no length of is looked for in older logs, up to `deep`
     logs in all, so a part that ran last more than n logs ago still starts by its measured length
@@ -748,24 +779,25 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
                 continue
             if missing is not None and st.key not in missing:
                 continue
-            out["stages"][st.key].append((st.end - st.start).total_seconds())
+            worked = max((st.end - st.start).total_seconds() - st.waited, 0.0)
+            out["stages"][st.key].append(worked)
             if st.ios:
                 # an iPhone run: its cells without the gate's re-runs of its payload rows (each re-run follows
                 # its cell at once, bench_matrix_iphone.sh), which BENCH_GATE_DEADLINE bounds
-                out["rounds"][st.key].append(max((st.end - st.start).total_seconds() - st.ios_rerun_s, 0.0))
+                out["rounds"][st.key].append(max(worked - st.ios_rerun_s, 0.0))
                 continue
             # to the end of the last round: the first re-run after it began GATE_COOLDOWN_S before its launch
             tail = next((l for l in st.launches if l.tail), None)
             rounds_end = min(tail.start - datetime.timedelta(seconds=GATE_COOLDOWN_S), st.end) if tail else st.end
-            out["rounds"][st.key].append(max((rounds_end - st.start).total_seconds(), 0.0))
+            out["rounds"][st.key].append(max((rounds_end - st.start).total_seconds() - (st.waited - st.gate_waited), 0.0))
             out["made"][st.key].append({f"{label}|{runs}": n for (label, runs), n in st.made().items()})
             if missing is not None:
                 continue    # an older log: the run's own lengths only, the launches' stay the newest logs'
             if st.launches:
-                out["leads"][st.key].append((st.launches[0].start - st.start).total_seconds())
+                out["leads"][st.key].append(max((st.launches[0].start - st.start).total_seconds() - st.lead_waited, 0.0))
             for l in reversed(st.launches):
                 if l.end is not None and not l.before_gate:
-                    out["launches"][f"{l.label}|{l.runs}"].append((l.end - l.start).total_seconds())
+                    out["launches"][f"{l.label}|{l.runs}"].append(l.seconds())
     return {k: dict(v) for k, v in out.items()}
 
 

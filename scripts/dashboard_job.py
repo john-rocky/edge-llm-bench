@@ -87,6 +87,10 @@ exit 2 when the pid is dead or the hold names another pid.
 campaign dir of the sitting as compare.json before its first record, so scripts/build_summary.py leaves
 the sitting out of the public summary; it is admitted and counted by the same rules as any other.
 
+Nothing heavy runs on this host while a phone is held (§14): `bench matrix` leaves the summary to this job
+(SUMMARY_LATER), the admission reads the sitting's own records, and once the phone is given back the summary, the pages
+built from it and the post wait for this host's measurement window (after_phone).
+
 After the ledger line, outside the hold, a sitting that exits 0 is handed to
 scripts/dashboard_post.py (docs/dashboard-autopilot-v1.md): it commits the sitting's
 campaign dirs locally when every one passes scripts/session_check.py, rebuilds
@@ -135,6 +139,7 @@ import contextlib
 import csv
 import datetime
 import fcntl
+import functools
 import glob
 import hashlib
 import importlib.util
@@ -170,7 +175,7 @@ import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
 import running_script  # noqa: E402
-from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
+from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 import switches  # noqa: E402
@@ -2771,9 +2776,37 @@ def phone_gate_env(dev, args, *, after_release=False):
     return settings
 
 
-def phone_host_step(step, gate, func, *args, **kwargs):
-    with host_stage(step, env=gate, logger=log):
-        return func(*args, **kwargs)
+# set for `bench matrix` / `bench profile` on a phone: build no summary now, the job does it once the phone is given back
+SUMMARY_LATER = "BENCH_SUMMARY_LATER"
+# what the phones' sittings of this firing left to do on this host: [(step, its gate settings, what runs and says how it went)]
+_AFTER = []
+
+
+def leave_summary(gate):
+    """A phone's sitting writes records: the summary and the pages built from it are due once the phone is given back."""
+    def build(step, script):
+        rc, out = sh([PY, os.path.join(ROOT, "scripts", script)], timeout=600)
+        log(f"{step} exit {rc}" + (f": {one_line(out, 300)}" if rc else ""))
+    steps = (("summary rebuild", "build_summary.py"), ("leaderboard render", "render_leaderboard.py"),
+             ("dashboard render", "render_dashboard.py"))
+    # all three once, before the posts, also when an earlier sitting's were left halfway
+    _AFTER[:] = ([(step, gate, functools.partial(build, step, script)) for step, script in steps]
+                 + [left for left in _AFTER if left[0] not in dict(steps)])
+
+
+def after_phone(more=False):
+    """Run what the sittings left (_AFTER), in order, with no phone held: these steps read and render all of results/raw,
+    so each waits for this host's measurement window (host_stage). `more`: the firing goes on with the phone, which waits
+    for none of it: what the window keeps from starting now is left for the next gap, or for the firing's end."""
+    while _AFTER:
+        step, gate, run = _AFTER[0]
+        if more and window_open(gate):
+            log(f"{step}: a measurement runs on this host; left for later, the phone goes on "
+                f"({len(_AFTER)} step{'s' if len(_AFTER) > 1 else ''} left)")
+            return
+        _AFTER.pop(0)
+        with host_stage(step, env=gate, logger=log):
+            run()
 
 
 def ancestors(pid=None):
@@ -2962,13 +2995,17 @@ def run_matrix(cells, platform, campaign, env, timeout_s, dry, ddp=None, watch=N
     log("$ " + " ".join(cmd) + "   env: " + " ".join(f"{k}={v!r}" for k, v in env.items()))
     if dry:
         return 0
+    if env.get(SUMMARY_LATER):
+        leave_summary({k: env[k] for k in (WAIT_TOOL, "QUIET_RANKS", "QUIET_LOCK") if k in env})
     e = dict(os.environ)
     e.update(env)
     # the runners' progress lines (cells, rounds, gate verdicts) go to the job
     # log through a pipe; unbuffered, or they arrive in 8 KB chunks hours late
     # (first S26 run, 2026-09-08: round markers invisible until exit)
     e["PYTHONUNBUFFERED"] = "1"
-    rc = run_logged(cmd, e, watch) if hold is None else run_on_phone(hold, cmd, e, watch)
+    # every step of a phone's run on this host in one number: they run beside this host's measurements
+    with light_step(f"{os.path.basename(cells)}, all steps of the run", env=env, logger=log, limit=None):
+        rc = run_logged(cmd, e, watch) if hold is None else run_on_phone(hold, cmd, e, watch)
     log(f"bench matrix exit {rc}")
     if watch is not None:
         watch.update()
@@ -3039,10 +3076,36 @@ def campaign_rel(campaign, platform):
 
 # ---------------------------------------------------------------- admission
 
-def load_rows(path=SUMMARY_CSV):
+# how far back load_rows looks for sittings of the job that the summary does not hold yet: a week and a day
+UNSUMMARIZED_DAYS = 8
+
+
+def load_rows(path=None):
+    """The summary's rows, plus those of the job's own sittings of the last days that it does not hold: its rebuild
+    waits for this host's measurement window (after_phone), and a firing that is ended before it leaves none."""
+    path = SUMMARY_CSV if path is None else path
     if not os.path.exists(path):
         return []
-    return list(csv.DictReader(open(path)))
+    with open(path) as fh:
+        rows = list(csv.DictReader(fh))
+    if path != SUMMARY_CSV:
+        return rows
+    known, built = {r["campaign"] for r in rows}, os.stat(path).st_mtime
+    raw = os.path.join(ROOT, "results", "raw")
+    since = (datetime.date.today() - datetime.timedelta(days=UNSUMMARIZED_DAYS)).isoformat()
+    for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else ():
+        rel_path = f"results/raw/{name}"
+        if "-dashboard-v1-" not in name or name < since:
+            continue
+        try:
+            ended = os.stat(os.path.join(raw, name, "SESSION.json")).st_mtime
+        except OSError:
+            continue
+        # another phone's sitting may rebuild the summary while this one still writes records
+        if rel_path in known and ended <= built or os.path.exists(os.path.join(raw, name, "compare.json")):
+            continue
+        rows = [r for r in rows if r["campaign"] != rel_path] + campaign_rows(rel_path)
+    return rows
 
 
 def mark_comparison(rel_path, manifest):
@@ -3053,21 +3116,27 @@ def mark_comparison(rel_path, manifest):
     shutil.copyfile(manifest, os.path.join(directory, "compare.json"))
 
 
-def sitting_rows(dirs):
-    """The summary's rows, plus those of the campaign dirs in `dirs` that hold compare.json: the summary leaves
-    a comparison out, and the sitting that wrote it still reads its own anchor and cells."""
-    rows = load_rows()
-    for rel_path in dirs:
-        directory = os.path.join(ROOT, rel_path)
-        if os.path.isfile(os.path.join(directory, "compare.json")):
-            screens, own = {}, []
-            for source, record, _ in run_mac_matrix.campaign_records(Path(directory)):
-                row = build_summary.device_row(source, record, screens, campaign=rel_path)
-                if row is not None:
-                    own.append(build_summary.as_csv_row(row))
-            build_summary.mark_first_ever_launches(own)
-            rows += own
+def campaign_rows(rel_path):
+    """The rows build_summary.py writes for one campaign dir, read from the dir's records alone."""
+    screens, rows = {}, []
+    for source, record, key in run_mac_matrix.campaign_records(Path(os.path.join(ROOT, rel_path))):
+        row = build_summary.device_row(source, record, screens, campaign=rel_path)
+        if row is not None:
+            rows.append(build_summary.as_csv_row(dict(row, source_record=key)))
+    build_summary.mark_first_ever_launches(rows)
     return rows
+
+
+def sitting_rows(dirs):
+    """The summary's rows with those of the campaign dirs in `dirs` read from the records themselves: a sitting reads
+    its own anchor and cells before any summary holds them (the rebuild comes after the phone is given back, and
+    leaves a comparison out)."""
+    own = {}
+    for rel_path in dirs:
+        rows = campaign_rows(rel_path)
+        if rows:
+            own[rel_path] = rows
+    return [r for r in load_rows() if r["campaign"] not in own] + [r for rows in own.values() for r in rows]
 
 
 def session_stats(rows, regime):
@@ -4027,7 +4096,19 @@ def whole_parts(dirs):
     return [d for d in dirs if d in whole or d not in parts] if whole else []
 
 
-def post_sitting(code, dirs, dry, extra=(), *, gate=None, whole_only=False):
+def leave_post(dev, args, code, dirs):
+    """The post of a sitting (post_sitting): a phone's is left for after_phone, behind the summary. After another exit
+    code than 0 there is one when a part came home whole."""
+    if not dirs or (code != EXIT_OK and not whole_parts(dirs)):
+        return
+    post = functools.partial(post_sitting, code, dirs, args.dry_run, post_args(args, dirs))
+    if args.dry_run or NO_POST or dev["platform"] not in FIRING_PLATFORMS:
+        post()
+    else:
+        _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True), post))
+
+
+def post_sitting(code, dirs, dry, extra=(), *, whole_only=False):
     """Hand a sitting to scripts/dashboard_post.py over the campaign dirs it wrote SESSION.json in
     (docs/dashboard-autopilot-v1.md) -> the command, or None when there is nothing to hand over.
     A sitting that exited 0 goes as one. After another exit code, and when the check holds the
@@ -4049,10 +4130,8 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None, whole_only=False):
     if dry or NO_POST:
         return cmd
     try:
-        with host_stage("post-sitting", env=gate or {}, logger=log):
-            p = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
-                               timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1"))
-        rc = p.returncode
+        rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
+                            timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1")).returncode
     except subprocess.TimeoutExpired:
         rc = 124
     except OSError as e:
@@ -4066,7 +4145,7 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None, whole_only=False):
         short = [d for d in dirs if d not in whole_parts(dirs)]
         if len(short) < len(dirs) and any(os.path.exists(os.path.join(ROOT, d, "REVIEW.md")) for d in short):
             log(f"held with a part that came home short ({', '.join(map(os.path.basename, short))}): the whole ones go without it")
-            post_sitting(code, dirs, dry, extra, gate=gate, whole_only=True)
+            post_sitting(code, dirs, dry, extra, whole_only=True)
     return cmd
 
 
@@ -4123,6 +4202,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     dry = args.dry_run
     gate = phone_gate_env(dev, args)
     env.update(gate)
+    if platform in FIRING_PLATFORMS and not dry:
+        env[SUMMARY_LATER] = "1"
     started = time.strftime("%F %T")
     log(f"=== slot {key} ({dev['display']}, {platform}) attempt {attempt_no} campaign base {base}"
         + (" [dry-run]" if dry else ""))
@@ -4275,8 +4356,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                            "device_key": key, "started": started,
                                            "ended": time.strftime("%F %T")})
                 return EXIT_TIMEOUT, "anchor phase timed out", anchor_rel, sitting_dirs()
-            admitted, reason, details = phone_host_step(
-                "admission scan", gate, admit, schedule, dev, anchor_rel, platform, sitting=created)
+            with light_step("admission scan", env=gate, logger=log):
+                admitted, reason, details = admit(schedule, dev, anchor_rel, platform, sitting=created)
             write_session(anchor_rel, {"campaign": anchor_rel, "phase": "anchor",
                                        "cells": schedule["anchors"], "device_key": key,
                                        "device_display": dev["display"],
@@ -4481,8 +4562,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     f"{'s' if len(deferred) > 1 else ''} left for a later firing this week (the rerun run)")
             # the payload session runs its own anchor row first; re-judge it
             # so a contention that began after phase A is not admitted blindly
-            own_ok, own_reason, own_details = phone_host_step(
-                "admission scan", gate, admit, schedule, dev, rel_path, platform, sitting=created)
+            with light_step("admission scan", env=gate, logger=log):
+                own_ok, own_reason, own_details = admit(schedule, dev, rel_path, platform, sitting=created)
             unknown += own_details.get("unknown_flags", [])
             verdict = "TIMEOUT" if rc == 124 else "COMPLETED"
             # the iPhone runner ends a session whose phone stopped accepting
@@ -4522,9 +4603,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 worst = max(worst, EXIT_DEVICE)
             elif not own_ok:
                 worst = max(worst, EXIT_ABORTED)
-        if not dry:
-            rc = phone_host_step("dashboard render", gate, sh,
-                                 [PY, os.path.join(ROOT, "scripts", "render_dashboard.py")], timeout=300)[0]
+        if not dry and platform not in FIRING_PLATFORMS:
+            rc = sh([PY, os.path.join(ROOT, "scripts", "render_dashboard.py")], timeout=300)[0]
             log(f"render_dashboard exit {rc}")
         if out[NO_SPACE] and not one_part:
             worst = max(worst, EXIT_DEVICE)     # an own firing goes on with its other parts: its reason says it
@@ -4626,8 +4706,9 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
     groups = retake_groups(key, dev, write=not args.dry_run)
     codes = []
     for i, (catalog, group) in enumerate(groups.items()):
-        code = retake_group(schedule, key, dev, args, group, catalog,
-                            weekly_follows=weekly_follows and i == len(groups) - 1)
+        last = i == len(groups) - 1
+        code = retake_group(schedule, key, dev, args, group, catalog, weekly_follows=weekly_follows and last,
+                            more=weekly_follows or not last)
         if code is not None:
             codes.append(code)
         if code in (EXIT_BUSY, EXIT_DEVICE):
@@ -4657,8 +4738,8 @@ def retake_result(code, reason, sessions):
     return code, reason
 
 
-def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=False):
-    """One retake sitting for rows that share the same entry catalog."""
+def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=False, more=False):
+    """One retake sitting for rows that share the same entry catalog. more: the firing measures on after it."""
     suffix = catalog_suffix(catalog)
     # the day of the job's clock: the evening before wrote the same name (night_runs)
     made = retake_file(schedule, key, dev, catalog, entries, datetime.datetime.now().date().isoformat())
@@ -4697,8 +4778,8 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
                 "verdict": VERDICT_NAME.get(code, str(code)), "reason": f"retake {', '.join(ids)}: {reason}",
                 "exit": code, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
     log(f"=== retake done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-    post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
-                 gate=phone_gate_env(dev, args, after_release=True) if sitting and not NO_POST else {})
+    leave_post(dev, args, code, sitting)
+    after_phone(more=more)
     return code
 
 
@@ -6298,13 +6379,20 @@ def payload_dirs(dirs):
 
 
 def own_firing(schedule, args):
+    """A phone's own firing (own_sittings), then what its sittings left for this host -> its exit code."""
+    code = own_sittings(schedule, args)
+    after_phone()
+    return code
+
+
+def own_sittings(schedule, args):
     """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code.
 
     One sitting per part. Each sitting joins the phone's line through a keeper at the bench rank (line_join, in
     attempt()), takes the phone in its turn, runs the anchor phase and one part (args one_part) and gives the phone
     back; then the firing chooses again and joins the line for the next part, while a part is left this week and
     the release_by leaves room for the anchor phase and that part (line_room). Each sitting writes its ledger line
-    and goes to the post, as a sitting of main()'s loop does; a pending retake runs first, in the line too. A run
+    and leaves its post for the time the phone is not held (after_phone); a pending retake runs first, in the line too. A run
     this firing made, whatever came of it, or gave up (side build, storage) is not made again by it (args
     skip_tonight, attempt()).
 
@@ -6422,8 +6510,8 @@ def own_firing(schedule, args):
                     "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason, "exit": code,
                     "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
         log(f"=== sitting done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-        post_sitting(code, sitting, False, post_args(largs, sitting),
-                     gate=phone_gate_env(dev, largs, after_release=True) if sitting and not NO_POST else {})
+        leave_post(dev, largs, code, sitting)
+        after_phone(more=True)      # the last of it after the loop (own_firing)
         _unlock(f".job.lock.{k}")
         open_log("auto")
         if noroom or left_none:
@@ -6628,8 +6716,8 @@ def main():
     def post_cut():
         """The whole parts of an attempt that another one follows go to the post before it starts."""
         nonlocal sitting
-        post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
-                     gate=phone_gate_env(dev, args, after_release=True) if sitting and not NO_POST else {})
+        leave_post(dev, args, code, sitting)
+        after_phone(more=True)
         sitting = []
 
     started = time.strftime("%F %T")
@@ -6799,8 +6887,8 @@ def main():
     log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
     # after the ledger line and outside the hold (attempt() released it): the sitting's
     # campaign dirs to the post step; nothing it does changes `code` or the line above
-    post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
-                 gate=phone_gate_env(dev, args, after_release=True) if sitting and not NO_POST else {})
+    leave_post(dev, args, code, sitting)
+    after_phone()
     if auto and not args.no_ddp and args.only is None:
         # the lab units after the attached device's sitting: that device is free again first (the shared
         # firing only: a phone's own firing runs none, §12)

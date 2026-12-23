@@ -39,7 +39,7 @@ stops where a human is needed:
 | phase A | `./bench matrix matrices/anchors.cells --platform P --campaign <base>-anchor` | timeout → exit 6 |
 | admission | the fresh primary anchor against the newest **admitted** session's anchor on the same device and the same engine build (§4) | not admitted → exit 4, retried once after a cooldown |
 | phase B | `./bench matrix matrices/dashboard-text-v1.cells --platform P --campaign <base>` — or one run per storage half on a phone whose free space is below the whole set (§3) — then the device's extra files, one session each (§3, "Per-device extra files") | runner exit codes are recorded, never fatal: failed cells stay (`FAILURES.txt`) |
-| close | `SESSION.json` in every campaign dir it created, one line in `logs/dashboard-job/ledger.tsv`, `DASHBOARD.md` re-rendered, hold released | — |
+| close | `SESSION.json` in every campaign dir it created, hold released, one line in `logs/dashboard-job/ledger.tsv`; then, for a phone (§14; for the Mac before it gives its window back), the summary, `LEADERBOARD.md` and `DASHBOARD.md` | — |
 | post (exit 0 only) | after the ledger line, outside the hold: `scripts/dashboard_post.py <the dirs with SESSION.json>` (`docs/dashboard-autopilot-v1.md`) — session checker, local commit of the dirs + `results/summary` rebuilt from the git index, the dashboard page and its checks, push / publish behind the switch | held or failed → `REVIEW.md` in the dirs, a line in `logs/dashboard-job/autopilot-ledger.tsv`; the sitting's exit code and ledger line stand |
 
 Campaign names follow the first pass: `<date>-dashboard-v1-<device>[-<half>]-<platform>`
@@ -262,7 +262,7 @@ by side; `auto` holds `.choose.lock` for the seconds of its choice so two
 autos never pick the same device). Until 2026-09-08 the lock was one per
 host, which serialized independent devices for no measurement reason: a
 phone sitting is adb traffic on the host while the Mac measures itself. What
-two concurrent sittings share is only the derived files they regenerate at
+two concurrent sittings share is only the derived files they regenerate after
 their close (`results/summary/*`, `DASHBOARD.md`), and those are written
 atomically (temp file + rename) and rebuilt from raw, so the last writer wins
 without a torn file. `./bench dashboard-job auto --dry-run` prints the
@@ -1066,8 +1066,8 @@ What the job does (`scripts/dashboard_job.py`):
 - The gate's block re-runs come after a run's last round, inside the runner
   (`run_campaign.py`). On an Android device the job hands the runner
   `BENCH_GATE_DEADLINE`, release_by less 2 min (`hold_eta.GATE_RESERVE_S`:
-  after the runner's last line the job rebuilds the summary, writes
-  SESSION.json and renders before it gives the hold back). The runner starts
+  after the runner's last line the job judges the session and writes
+  SESSION.json before it gives the hold back). The runner starts
   a re-run only when its 180 s cooldown and block (the cell's runs at its
   longest one-run launch this session, with their cooldowns) end by then. A
   later one is deferred: the flagged capture is quarantined as before
@@ -1347,9 +1347,10 @@ and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
   sitting (`--hold-held-by`) holds the phone already and does not read the
   line.
 
-The Mac's measurement window is unchanged: a phone sitting's host steps
-(pushes, scans, the page) wait for an open window as before (`host_stage`),
-whichever firing started the sitting.
+The Mac's measurement window is unchanged: a phone sitting's heavy host steps
+(pushes, hashes, the summary, the page) wait for an open window as before
+(`host_stage`), whichever firing started the sitting. Which of them run while the
+phone is held is §14.
 
 **Installing.** `python3 scripts/dashboard_plists.py --out <folder>` writes one
 plist per firing from the slots and the template
@@ -1755,3 +1756,46 @@ beside the pinned rows", "the room on the phone", "the evening before a retake",
 `device_hold.py` and `hold_cli.py`: the folder `EDGE_LLM_BENCH_LINE_TOOLS`
 names, or the one of `schedule.json`'s `hold_cli`. They run on macOS and Linux
 and are skipped where neither has the tools.
+
+## 14. What this host does during a phone's sitting (2026-12-23)
+
+This host measures itself at night too, and a heavy step waits until its timing
+window opens (`host_stage`). A phone that is held meanwhile does nothing. From
+2026-12-03 to 12-21 the iPhone waited 333 minutes like this inside its sittings
+and the Android phones 226 minutes for the summary alone. On 2026-12-18 the waits
+made one part 61 minutes longer. The next nights read that length and found the
+part too long to start.
+
+**While a phone is held, only light steps run, and none of them waits.** Light
+means under one CPU second in one process and under 64 MB of files. These are:
+
+| step | CPU seconds (bench host, 2026-12-23) |
+|---|---|
+| copying the iPhone's records after a cell | 0.2 in this job's processes |
+| matching or importing its native records | 0.07 |
+| the runner's report | 0.04 |
+| the admission of a session | 0.8 |
+
+- Each writes its CPU seconds into the job's log (`phone host <step>: N CPU s`),
+  and each run of a phone the sum of all of its steps. A step over the limit
+  leaves a `WARN` there.
+- The records are a few MB. The phone is asked once a session how large they are;
+  after that the last copy says it. If the phone does not answer, the copy gets 90
+  seconds and is not waited for. A copy of 64 MB or more waits for the window as
+  before.
+- Admission reads the session's own records. It no longer needs the summary.
+
+**The rest comes after the phone is given back**: the summary, the leaderboard, the
+dashboard and the post, in this order, after the ledger line. Each waits for the
+window (`after_phone`). `bench matrix` leaves its summary to the job when the job
+sets `BENCH_SUMMARY_LATER`; run by hand it builds the summary itself.
+
+- When the firing goes on with the phone's next part and a timing runs on this
+  host, these steps are left for the next gap, or for the end of the firing.
+- Until the summary is rebuilt, the job reads the last days' sittings that it lacks
+  from their own records (`load_rows`). So a firing that is killed before the
+  rebuild loses nothing of the week.
+
+**A length on record is the time the phone worked.** `hold_eta` takes the waits in a
+log (`phone host <step>: waited N s`) out of every length, also in logs written
+before this change.

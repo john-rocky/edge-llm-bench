@@ -24,7 +24,13 @@ args = sys.argv[1:]
 phone = pathlib.Path(os.environ["FAKE_RESULTS"])
 def arg(key):
     return args[args.index(key) + 1]
-if "info" in args:
+if "files" in args:
+    with open(os.environ["FAKE_LISTED"], "a") as seen:
+        seen.write("listed\n")
+    rows = [dict(relativePath=f.name, resources=dict(isDirectory=False), metadata=dict(size=f.stat().st_size))
+            for f in phone.iterdir()]
+    pathlib.Path(arg("-j")).write_text(json.dumps(dict(result=dict(files=rows))))
+elif "info" in args:
     print("OS Version: fixture")
 elif "launch" in args:
     rt, task, model = arg("--runtime"), arg("--task"), arg("--model-id")
@@ -157,7 +163,7 @@ class AttachedNative(unittest.TestCase):
             scripts = root / "scripts"
             (scripts / "lib").mkdir(parents=True)
             for f in ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                      "import_native_benchmark.py", "import_iphone_native.py"):
+                      "import_native_benchmark.py", "import_iphone_native.py", "phone_host_gate.py"):
                 shutil.copy2(SCRIPTS / f, scripts / f)
             phone = root / "phone"
             phone.mkdir()
@@ -171,12 +177,22 @@ class AttachedNative(unittest.TestCase):
                               "".join(f"ios {rt} org/m {TASK} runs=2 {backend}\n" for rt, backend in
                                       (("llama.cpp", ""), ("llama.cpp", "backend=cpu"), ("mlx-swift", ""),
                                        ("litert-lm", ""), ("litert-lm", "backend=cpu"))))
+            # a measurement runs on the host all the while: the wait tool would never return
+            asked, listed = root / "asked", root / "listed"
+            tool = root / "quiet_wait.py"
+            tool.write_text(f"import pathlib, time\npathlib.Path({str(asked)!r}).touch()\ntime.sleep(600)\n")
+            ranks = root / "ranks"
+            ranks.write_text("slot 0-24 0-60\n")
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
-                       BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, DRY_RUN="0",
-                       BASE_COOLDOWN="0", THERMAL_COOLDOWN="0", FAKE_RESULTS=str(phone))
+                       BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(listed),
+                       BASE_COOLDOWN="0", THERMAL_COOLDOWN="0", FAKE_RESULTS=str(phone),
+                       BENCH_PHONE_WAIT_TOOL=str(tool), QUIET_RANKS=str(ranks), BENCH_PHONE_RELEASE_BY="")
             result = subprocess.run(["bash", str(scripts / "bench_matrix_iphone.sh"), "run", str(matrix)],
                                     env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(asked.exists(), "the phone waited for the host's measurement window")
+            self.assertEqual(listed.read_text(), "listed\n", "the phone's records are listed once a session")
+            self.assertFalse([p.name for p in root.glob("tmp.*") if p.is_file()], "the pull's memory is left behind")
             out = root / "results/raw/fixture"
             self.assertTrue((out / "native_pull.log").is_file(), result.stdout + result.stderr)
             audit = (out / "native_pull.log").read_text()

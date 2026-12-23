@@ -41,6 +41,8 @@ import fnmatch
 import functools
 import glob
 import hashlib
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -243,7 +245,12 @@ def read_rows_once(dj):
     repository's own: every caller gets rows of its own."""
     real, read = dj.load_rows, {}
 
-    def load_rows(path=dj.SUMMARY_CSV):
+    home = dj.SUMMARY_CSV, dj.ROOT
+
+    def load_rows(path=None):
+        if path is None and (dj.SUMMARY_CSV, dj.ROOT) != home:
+            return real()       # a case with a repository of its own
+        path = path or dj.SUMMARY_CSV
         try:
             state = (path, os.stat(path).st_mtime_ns, os.stat(path).st_size)
         except OSError:
@@ -577,9 +584,7 @@ def android_prune_cases(tmp, dj):
                                     "hold_acquire": acquire, "hold_release": release,
                                     "run_matrix": run, "release_estimate": lambda *a: None,
                                     "admit": lambda *a, **kw: (admitted, "fake admission", {}),
-                                    "cells_with_records": lambda *a: (1, 1), "write_session": lambda *a: None,
-                                    "phone_host_step": lambda step, gate, func, *a, **kw: (
-                                        (0, "") if step == "dashboard render" else func(*a, **kw))}.items():
+                                    "cells_with_records": lambda *a: (1, 1), "write_session": lambda *a: None}.items():
                     stack.enter_context(mock.patch.object(dj, attr, value))
                 # the fake phone's files have no contents to read: its tool counts as the pinned one
                 stack.enter_context(mock.patch.object(dj.phone_runner(), "side_build_witness", lambda *a: None))
@@ -2905,6 +2910,210 @@ def comparison_sitting_cases(tmp, dj):
     ok(count == 9, f"comparison: the same dirs without compare.json would enter the public summary ({count} rows)")
 
 
+def own_records_cases(tmp, dj):
+    """A phone's sitting is judged, and its week read, from the records themselves (§14): the summary is rebuilt only once
+    the phone is given back, and a firing that ends before that leaves a summary without the sitting."""
+    print("--- a sitting the summary does not hold yet: judged and counted by its own records")
+    root = Path(tmp) / "own-records"
+    raw, summary = root / "results/raw", root / "results/summary"
+    (root / "matrices").mkdir(parents=True)
+    summary.mkdir(parents=True)
+    anchor = "ios mlx-swift m/anchor short-chat anchor=1 runs=3"
+    (root / "matrices/anchors.cells").write_text(anchor + "\n")
+    (root / "matrices/set.cells").write_text(f"{anchor}\nios llama.cpp m/A long-context-1024-gen256 runs=3\n")
+    schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/set.cells"}
+    dev = {"platform": "iphone", "display": "Fake iPhone", "identifier": "iPhone0,0", "udid": "FAKE", "app": "x.y"}
+    seen, real_rows = [], dj.load_rows
+
+    def records(out, camp, cells, runs):
+        (out / "device-jsonl").mkdir(parents=True, exist_ok=True)
+        for line in (root / cells).read_text().splitlines():
+            _, runtime, model, task, *_ = line.split()
+            for run in runs:
+                (out / "device-jsonl" / f"{runtime}-{run}.json").write_text(json.dumps(
+                    {"id": f"{camp}-{runtime}-{run}", "runtime": runtime, "engineVersion": "v1", "task": task,
+                     "timestamp": f"{datetime.date.today():%Y-%m-%d}T00:00:0{run}Z", "model": {"id": model},
+                     "device": {"systemName": "iOS", "modelIdentifier": "iPhone0,0"},
+                     "metrics": {"decodeTokensPerSecond": 50 + run, "promptTokensPerSecond": 500,
+                                 "coldRun": run == 0, "initialThermalState": "nominal"}}))
+
+    def run_matrix(cells_file, platform, camp, env, *args, **kwargs):
+        seen.append(env.get(dj.SUMMARY_LATER))
+        out = root / dj.campaign_rel(camp, platform)
+        records(out, camp, cells_file, range(2))
+        if cells_file != schedule["anchors"]:
+            # another phone's sitting rebuilds the summary while this one is half through
+            dj.build_summary.build_device(out_dir=str(summary))
+        records(out, camp, cells_file, range(3))
+        return 0
+
+    def summary_rows():
+        with open(csv_path, encoding="utf-8") as fh:
+            return list(dj.csv.DictReader(fh))
+
+    csv_path = summary / "device-runs.csv"
+    csv_path.write_text(",".join(dj.build_summary.DEVICE_FIELDS) + "\n")
+    with (comparison_host(dj, root, run_matrix, real_rows), mock.patch.object(dj, "SUMMARY_CSV", str(csv_path)),
+          mock.patch.object(dj.build_summary, "ROOT", str(root))):
+        args = argparse.Namespace(suffix=None, dry_run=False, cells=None)
+        code, _, _, dirs = dj.attempt(schedule, "phone", dev, 1, args)
+        docs = [dj.read_session_json(d) for d in dirs]
+        os.utime(csv_path, (time.time() - 60, time.time() - 60))    # a second or more before the session's end
+        rows = dj.load_rows()
+        summarized = summary_rows()
+        old = raw / f"{datetime.date.today() - datetime.timedelta(days=30):%Y-%m-%d}-dashboard-v1-phone-ios"
+        shutil.copytree(root / dirs[1], old)
+        beside = raw / f"{datetime.date.today():%Y-%m-%d}-dashboard-v1-phone-compare-ios"
+        shutil.copytree(root / dirs[1], beside)
+        (beside / "compare.json").write_text("{}")
+        again = dj.load_rows()
+        for d in (old, beside):
+            shutil.rmtree(d)
+        _, count = dj.build_summary.build_device(out_dir=str(summary))
+        built = summary_rows()
+    ok(seen == ["1", "1"], f"own records: `bench matrix` on a phone is told to leave the summary to the job ({seen})")
+    ok(code == dj.EXIT_OK and [d.get("admitted") for d in docs] == [True, True]
+       and docs[0]["anchor"]["anchors"][0]["n"] == 2
+       and (docs[1].get("cells_expected"), docs[1].get("cells_with_records")) == (2, 2),
+       f"own records: both runs admitted and counted with a summary that does not hold them "
+       f"({code}, {[d.get('reason') for d in docs]})")
+    ok(len(summarized) == 7 and len(rows) == len(again) == 9 and {r["campaign"] for r in rows} == set(dirs),
+       f"own records: the week reads the sitting whole though the summary holds a part of it, and neither an old sitting "
+       f"nor a comparison ({len(summarized)} rows in the summary, {len(rows)}, {len(again)})")
+    ok(count == 9 and sorted(map(str, rows)) == sorted(map(str, built)),
+       f"own records: the same rows as the summary's own rebuild ({count})")
+
+
+def host_wait_cases(tmp, dj):
+    """A length on record is the time the phone worked (hold_eta.HOST_WAIT): what it spent waiting for this host's
+    measurement window is in no run's, launch's or lead's length, nor in the estimate of the run under way."""
+    print("--- lengths without the phone's waits for this host")
+    eta, day = dj.hold_eta, "2099-01-05"
+    logs = os.path.join(tmp, "host-waits")
+    os.makedirs(logs)
+
+    def ios(cell, at, cool=100):
+        return f"=== cooldown {cool}s ===\n=== CELL llama.cpp / m/{cell} / short-chat runs=3 cool ({at}) ===\n"
+    run = f"[{day} 05:00:00] $ gtimeout --kill-after=60 9000 /x/bench matrix m/p.cells --platform iphone --campaign c   env: \n"
+    phone = (run
+             + ios("A", "05:02:00") + "phone host iPhone results pull: waited 600.500 s\npulled=3 verdict=OK\n"
+             + ios("B", "05:20:00") + "phone host iPhone results pull: waited 0.100 s\npulled=3 verdict=GATE_FAIL HOT\n"
+             + "=== gate: GATE_FAIL HOT \u2014 quarantine flagged capture, cooldown 240s, re-run once ===\n"
+             + ios("B", "05:30:00", 240) + "WARN phone host iPhone results pull: release_by ended wait, continuing after 299.400 s\n"
+             + "pulled=3 verdict=OK\n" + ios("C", "05:40:00") + "phone host iPhone results pull: marked 70000000 bytes for 9.000 s\n"
+             + "pulled=3 verdict=OK\n")
+    end = f"phone host summary rebuild: waited 1200.000 s\n[{day} 06:20:00] bench matrix exit 0\n"
+    droid = (f"[{day} 02:00:00] $ gtimeout --kill-after=60 9000 /x/bench matrix m/q.cells --platform android --campaign c   env: \n"
+             "phone host push a.litertlm: waited 100.000 s\n"
+             "=== llama.cpp m/A short-chat (02:05:00)\nrun 1/1\n"
+             "phone host push b.litertlm: waited 60.000 s\n"
+             "=== llama.cpp m/B short-chat (02:10:00)\nrun 1/1\n--- round 1/1 complete\n"
+             "gate plan: re-run 1 of 2 payload cells: llama.cpp m/B short-chat\n"
+             "gate: llama.cpp m/B short-chat HOT, cooldown, re-run once\n"
+             "=== llama.cpp m/B short-chat (02:20:00)\nrun 1/1\nphone host push c.litertlm: waited 30.000 s\n"
+             f"[{day} 02:30:00] phone host admission scan: waited 5.000 s\n[{day} 02:30:00] bench matrix exit 0\n")
+    for key, text in (("ph", phone + end), ("dr", droid)):
+        with open(os.path.join(logs, f"{day}-{key}.log"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+    h = eta.history(logs, "ph")
+    whole, rounds = h["stages"]["matrix|m/p.cells"], h["rounds"]["matrix|m/p.cells"]
+    # 80 min in all less 600.5 + 0.1 + 299.4 + 1200 s waited; the re-run: 240 s and 05:30:00-05:38:20 less its 299.4 s
+    rerun = 240 + 500 - 299.4
+    ok(whole == [4800 - 2100] and abs(rounds[0] - (2700 - rerun)) < 0.01,
+       f"host waits: an iPhone run's length and its cells' without the {2100 / 60:.0f} min the phone waited, a wait in a "
+       f"re-run taken off once ({whole}, {rounds})")
+    d = eta.history(logs, "dr")
+    ok(d["stages"]["matrix|m/q.cells"] == [1800 - 195] and d["rounds"]["matrix|m/q.cells"] == [1200 - 180 - 160]
+       and d["leads"]["matrix|m/q.cells"] == [200] and d["launches"]["llama.cpp m/A short-chat|1"] == [240],
+       f"host waits: an Android run's length, its rounds, lead and launches the same ({ {k: v for k, v in d.items()} })")
+    st = eta.Stage("matrix", "m/p.cells", "p", expected=3600.0)
+    st.ios = True
+    s = eta.Sitting([st], h)
+    for ln in phone.splitlines():
+        s.feed(ln)
+    now = datetime.datetime(2099, 1, 5, 5, 45)
+    # 45 min in, of them 15 waited and the re-run
+    left = s.stage_split(st, now, {})[0]
+    ok(abs(left - (rounds[0] - (2700 - 900 - rerun))) < 0.01,
+       f"host waits: the time left of a run under way does not count its waits as progress ({left:.0f} s)")
+
+
+def host_step_cases(tmp, dj):
+    """What a phone's firing does on this host (§14): while the phone is held no step waits for the host's measurement
+    window and nothing heavy runs; the summary, the pages and the posts follow once the phone is given back. Between two
+    sittings a measurement on the host keeps them, never the phone."""
+    print("--- this host's own steps: none while the phone is held, none the phone waits for")
+    matrix, bench = dj.run_matrix, os.path.join(ROOT, "bench")
+    nb = NightBench(tmp, dj, "host-steps")
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    night = datetime.datetime(2099, 1, 1, 3)
+    heavy = ["build_summary.py", "render_leaderboard.py", "render_dashboard.py"]
+    steps = []
+
+    def note(what):
+        steps.append((what, os.path.exists(nb.dev["hold"])))
+
+    def sh(cmd, **kw):
+        script = os.path.basename(cmd[1]) if len(cmd) > 1 and cmd[0] == dj.PY else ""
+        if script in heavy:
+            note(script)
+            return 0, ""
+        return nb.phone.sh(cmd, **kw)
+
+    @contextlib.contextmanager
+    def waits(step, size=None, *, env=None, logger=None):
+        note(f"wait: {step}")
+        yield
+
+    def on_phone(hold, cmd, env=None, watch=None, **kw):
+        note("run")
+        return nb.run(cmd[cmd.index("matrix") + 1], "android", cmd[cmd.index("--campaign") + 1], env, 0, False)
+
+    def fire(windows, waiting):
+        steps.clear()
+        asked = iter(windows)
+        code, made, _ = nb.fire(night, run_matrix=matrix, run_on_phone=on_phone, sh=sh, host_stage=waits,
+                                window_open=lambda gate: next(asked, False), line_waiting=lambda d: waiting,
+                                post_sitting=lambda *a, **k: note("post"))
+        return code, made, [s for s, held in steps if s != "run" and not s.startswith("wait")]
+
+    everything = heavy + ["post"]
+    code, made, work = fire((), "")
+    held = [s for s, h in steps if h and s != "run"]
+    ok(code == dj.EXIT_OK and made == ["anchors", "a", "b", "x"] and not held and work == everything
+       and [s for s, _ in steps if s.startswith("wait")] == [
+           "wait: summary rebuild", "wait: leaderboard render", "wait: dashboard render", "wait: post-sitting"],
+       f"host steps: one summary, the pages and the post, each waiting for this host, all after the phone went back "
+       f"({made}; while it was held: {held or 'none'}; {work})")
+    code, made, work = fire((), "another run")
+    ok(code == dj.EXIT_OK and [m for m in made if m != "anchors"] == ["a", "b", "x"] and work == everything * 3
+       and not [s for s, h in steps if h and s != "run"],
+       f"host steps: with this host free they run between two sittings ({made}; {len(work)} steps)")
+    code, made, work = fire([True], "another run")
+    ok(code == dj.EXIT_OK and [m for m in made if m != "anchors"] == ["a", "b", "x"]
+       and work == heavy + ["post", "post"] + heavy + ["post"] and [s for s, _ in steps][:4] == ["run"] * 4,
+       f"host steps: a measurement on this host is not waited for between two sittings: the next one starts, the work "
+       f"follows at the next gap ({made}; {[s for s, _ in steps][:4]}; {work})")
+    code, made, work = fire([False, True], "another run")
+    ok(work == heavy[:1] + heavy + ["post", "post"] + heavy + ["post"],
+       f"host steps: a measurement that begins between two of them keeps the rest: the pages are built again after the next "
+       f"sitting's summary, before the posts ({work})")
+    code, made, work = fire([True] * 9, "another run")
+    ok(work == heavy + ["post"] * 3 and [s for s, _ in steps][:6] == ["run"] * 6 and not dj._AFTER,
+       f"host steps: or at the firing's end, one summary for all of it ({work})")
+    with mock.patch.dict(os.environ, {dj.SUMMARY_LATER: "1"}), contextlib.redirect_stdout(io.StringIO()) as said:
+        loader = importlib.machinery.SourceFileLoader("bench_entry", bench)
+        entry = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_entry", loader))
+        loader.exec_module(entry)
+        ran = []
+        entry.run = lambda cmd, env=None: ran.append(os.path.basename(cmd[1])) or 0
+        later = entry.postprocess()
+        os.environ.pop(dj.SUMMARY_LATER)
+        now = entry.postprocess()
+    ok(later == now == 0 and ran == heavy[:2] and "left to the job" in said.getvalue(),
+       f"host steps: `bench matrix` leaves the summary to the job when it says so, and builds it by hand ({ran})")
+
+
 def parts_cases(tmp, dj):
     """A device whose weekly set is in parts (schedule.json "parts": the Mac since 2026-10-28, design §3
     "The Mac set in two parts"): the week is done when every part has an admitted session this week, and
@@ -5143,8 +5352,7 @@ class NightBench:
                       "load_admission": lambda: {}, "load_session_cells": lambda: {}, "load_session_gate": lambda: {},
                       "admit": lambda *a, **k: (True, "nominal", {"anchors": []}), "run_matrix": self.run,
                       "cells_with_records": lambda rel, f, *a: self.records.get(f, (1, 1)),
-                      "phone_host_step": lambda step, gate, func, *a, **k: (0, "") if step == "dashboard render"
-                      else func(*a, **k), "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
+                      "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
                       "line_join": self.join, "check_holds": lambda *a, **k: None, "line_waiting": lambda d: "",
                       "pgrep": lambda p: [], **patches}
         for name, value in everything.items():
@@ -7922,13 +8130,13 @@ GROUPS = {
     "line": (own_firing_cases, line_cases, hold_cases),
     "side-builds": (side_build_cases,),
     "ios": (ios_gate_cases, missing_id_cases),
-    "pause": (pause_cases, told_cases),
+    "pause": (pause_cases, told_cases, host_step_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
                night_cases),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
-              cache_marker_cases, unknown_flag_cases),
+              cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),
 }
 

@@ -55,13 +55,25 @@ marks = list(lock.parent.glob(lock.name + ".transfers/[0-9]*"))
 if args[:4] == ["devicectl", "device", "info", "files"]:
     assert args[args.index("--subdirectory") + 1] == "Documents/results"
     assert not marks
+    if os.environ.get("FAKE_LISTINGS"):
+        with open(os.environ["FAKE_LISTINGS"], "a") as seen:
+            seen.write("listed\\n")
+    if os.environ.get("FAKE_LISTING_FAILS"):
+        sys.exit(1)
     sizes = [1024, int(os.environ["FAKE_RESULTS_SIZE"]) - 1024]
     entries = [{"relativePath": f"file{i}", "resources": {"isDirectory": False},
                 "metadata": {"size": size}} for i, size in enumerate(sizes)]
     Path(args[args.index("-j") + 1]).write_text(json.dumps({"result": {"files": entries}}))
 elif args[:4] == ["devicectl", "device", "copy", "from"]:
     waited = Path(os.environ["WAIT_EVENTS"]).is_file()
-    assert waited == (int(os.environ["FAKE_RESULTS_SIZE"]) >= 64 * 1024 * 1024)
+    if "--timeout" in args:
+        assert not waited and os.environ.get("FAKE_LISTING_FAILS")
+        if os.environ.get("FAKE_COPY_SLOW"):
+            sys.exit(1)
+    elif os.environ.get("FAKE_LISTING_FAILS"):
+        assert waited
+    else:
+        assert waited == (int(os.environ["FAKE_RESULTS_SIZE"]) >= 64 * 1024 * 1024)
     assert args[args.index("--source") + 1] == "Documents/results"
     result = Path(args[args.index("--destination") + 1]) / "copy-observed"
     result.write_text(marks[0].read_text() if marks else "null")
@@ -269,9 +281,10 @@ class PhoneHostGateTest(unittest.TestCase):
         with (patch.object(dashboard_job, "ROOT", str(self.root)), patch.object(dashboard_job, "POST", str(post)),
               patch.object(dashboard_job, "log") as log,
               patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() - 10)})):
-            settings = dashboard_job.phone_gate_env(dev, args, after_release=True)
-            self.assertNotIn(gate.RELEASE_BY, settings)
-            dashboard_job.post_sitting(dashboard_job.EXIT_OK, ["fixture"], False, gate=settings)
+            self.assertNotIn(gate.RELEASE_BY, dashboard_job.phone_gate_env(dev, args, after_release=True))
+            dashboard_job.leave_post(dev, args, dashboard_job.EXIT_OK, ["fixture"])
+            self.assertFalse(ran.exists())
+            dashboard_job.after_phone()
         self.assertTrue(ran.is_file())
         self.assertNotIn("--max-wait", json.loads(self.events.read_text())["argv"])
         self.assertEqual(sum(call.args[0].startswith("WARN phone host post-sitting") for call in log.call_args_list), 1)
@@ -326,6 +339,70 @@ class PhoneHostGateTest(unittest.TestCase):
                     self.assertEqual(observed["bytes"], size)
                     self.assertEqual(observed["stage"], "iPhone results pull")
                     self.assertFalse(list(self.marks.iterdir()))
+
+    def pull(self, name, memory=None, **env):
+        xcrun = self.root / "xcrun"
+        xcrun.write_text(f"#!{sys.executable}\n" + FAKE_XCRUN)
+        xcrun.chmod(0o755)
+        dest = self.root / name
+        dest.mkdir()
+        with patch.dict(os.environ, {"PATH": str(self.root) + os.pathsep + os.environ["PATH"], "FAKE_RESULTS_SIZE": "4096",
+                                     "FAKE_LISTINGS": str(self.root / "listings"), **env}):
+            self.assertEqual(gate.iphone_pull("fake", "org.fixture", str(dest), memory), 0)
+        self.assertTrue((dest / "copy-observed").is_file())
+        listings = self.root / "listings"
+        return len(listings.read_text().splitlines()) if listings.is_file() else 0
+
+    def test_iphone_pull_lists_the_records_once_a_session(self):
+        self.window({"state": "open", "rank": 1, "wait_s": 5})
+        memory = self.root / "memory"
+        memory.touch()
+        self.assertEqual([self.pull(name, str(memory)) for name in ("first", "second", "third")], [1, 1, 1])
+        self.assertEqual(int(memory.read_text()), len("null"))
+        self.assertFalse(self.events.exists())
+        memory.write_text(str(gate.MIN_TRANSFER))   # what the last copy held is a large transfer: it waits and is marked
+        with patch.object(gate, "wait_for_step") as waited:
+            self.pull("grown", str(memory), FAKE_LISTING_FAILS="", WAIT_EVENTS=str(self.log_file("waited")),
+                      FAKE_RESULTS_SIZE=str(gate.MIN_TRANSFER))
+        waited.assert_called_once()
+
+    def log_file(self, name):
+        path = self.root / name
+        path.touch()
+        return path
+
+    def test_iphone_pull_of_unknown_size_does_not_wait_unless_it_is_long(self):
+        self.window({"state": "open", "rank": 1, "wait_s": 5})
+        start = time.monotonic()
+        self.assertEqual(self.pull("unknown", FAKE_LISTING_FAILS="1"), 2)
+        self.assertLess(time.monotonic() - start, 5)
+        self.assertFalse(self.events.exists())
+        self.window({"state": "waiting", "rank": 2, "wait_s": 0})
+        self.pull("slow", FAKE_LISTING_FAILS="1", FAKE_COPY_SLOW="1")
+        self.assertTrue(self.events.is_file())
+        self.assertIn("again as a large copy", self.log.getvalue())
+
+    def test_light_step_never_waits_and_says_when_it_is_not_light(self):
+        self.window({"state": "open", "rank": 1, "wait_s": 5})
+        for used, warned in ((gate.LIGHT_CPU_S, False), (gate.LIGHT_CPU_S + 0.1, True)):
+            with self.subTest(used=used), patch.object(gate, "cpu_seconds", side_effect=[7.0, 7.0 + used]):
+                with gate.light_step("admission scan"):
+                    pass
+                self.assertEqual("WARN phone host admission scan" in self.log.getvalue(), warned)
+        self.assertFalse(self.events.exists())
+
+    def test_window_open_asks_without_waiting(self):
+        self.window({"state": "waiting", "rank": 2, "wait_s": 0, "rc": 75})
+        self.assertTrue(gate.window_open())
+        argv = json.loads(self.events.read_text())["argv"]
+        self.assertEqual(argv[argv.index("--max-wait") + 1], "1")
+        self.window(None)
+        self.assertFalse(gate.window_open())
+        self.window({"state": "waiting", "rank": 2, "wait_s": 0, "rc": 75})
+        self.at(12)     # outside the host's measurement bands nothing waits (host_stage)
+        self.assertFalse(gate.window_open())
+        self.at(7)
+        self.assertFalse(gate.window_open({}))
 
     def test_timed_android_launch_and_sampler_do_not_use_host_gate(self):
         android = Path(__file__).resolve().parents[1] / "android" / "bench"
