@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The order of a phone campaign's launches (run_campaign.round_order): every second round runs backwards. No device, no adb."""
+"""The order of a phone campaign's launches (run_campaign.round_order: every second round runs backwards) and the rest before
+each (run_campaign.rest_before). No device, no adb."""
 import contextlib
 import io
 import json
@@ -25,20 +26,26 @@ def row(name, more=""):
 
 
 class OrderTests(unittest.TestCase):
-    def campaign(self, *rows, dry=False):
-        """run_campaign.main on a list of these rows -> ([(model or release, place in the round)] as launched, what it printed)."""
-        launched, printed = [], io.StringIO()
+    def campaign(self, *rows, dry=False, fails=()):
+        """run_campaign.main on a list of these rows -> ([(model or release, place in the round)] as launched, what it printed).
+        self.rests = [(name, seconds slept before the launch, whose cooldown= that was)]; `fails`: rows whose launches fail."""
+        launched, printed, slept = [], io.StringIO(), []
+        self.rests = []
 
         def launch(c, _out, _runs, *_a, **_k):
             launched.append((c["opts"].get("beside") or c["model_id"][2:], json.loads(os.environ.get("BENCH_ROUND_PLACE", "null"))))
-            return 0
+            if launched[-1][1]:
+                self.rests.append((launched[-1][0], sum(slept), json.loads(os.environ.get("BENCH_REST_BEFORE", "{}"))))
+            slept.clear()
+            return int(c["model_id"][2:] in fails)
 
         with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:
             cells = Path(tmp, "list.cells")
             cells.write_text("\n".join(rows) + "\n")
             env = {"BENCH_RAW_ROOT": tmp, "BENCH_LOCK_DIR": tmp, "CAMPAIGN": "order"}
             with patch.dict(os.environ, env), patch.object(sys, "argv", ["run_campaign.py", str(cells)] + ["--dry-run"] * dry), \
-                 patch.object(campaign, "SERIAL", "NEVER-CONNECT"), patch.object(campaign.time, "sleep"), \
+                 patch.object(campaign, "SERIAL", "NEVER-CONNECT"), patch.object(campaign.time, "sleep", slept.append), \
+                 patch.object(campaign, "COOLDOWN", 120), \
                  patch.object(campaign, "wait_nominal", return_value="nominal"), patch.object(campaign, "GATE_RETRY", False), \
                  patch.object(campaign, "run_cell_once", side_effect=launch), \
                  patch.object(campaign, "apply_gate", side_effect=lambda c, *_a, **_k: launch(c, None, None)), \
@@ -98,6 +105,32 @@ class OrderTests(unittest.TestCase):
                     validate_cells.main()
                 self.assertEqual("first=1 is an option of android payload rows" in out.getvalue(), wrong, line + out.getvalue())
 
+    def rested(self, *rows, **kw):
+        """The rest before each payload launch, "A120" its own and "A300<" that of the row before it."""
+        self.campaign(*rows, **kw)
+        for name, slept, said in self.rests:
+            self.assertEqual(said.get("seconds"), slept, f"{name} slept {slept} s, its record says {said}")
+        return " ".join(f"{name}{slept}{'<' if said['from'] == 'neighbour' else ''}" for name, slept, said in self.rests)
+
+    def test_a_small_model_after_a_large_one_rests_as_long(self):
+        small, large = row("a"), row("B", "cooldown=300")
+        self.assertEqual(self.rested(ANCHOR, small, large), "a120 B300 B300 a300< a120 B300")
+        self.assertEqual(self.rested(ANCHOR, large, small), "B300 a300< a120 B300 B300 a300<")
+        self.assertEqual(self.rested(row("c", "cooldown=60"), small), "c60 a120 a120 c120< c60 a120")  # no anchor before the first
+
+    def test_a_row_left_out_or_failed_does_not_hide_the_large_one_before_it(self):
+        large, last = row("B", "cooldown=300 runs=1"), row("c", "runs=1")
+        self.assertEqual(self.rested(large, row("x", "runs=1 exclude=no-time"), last), "B300 c300<")
+        self.assertEqual(self.rested(large, row("x", "runs=1"), last, fails=("x",)), "B300 x300< c300<")
+        self.assertEqual(self.rested(row("a", "runs=1"), large, last, fails=("B",)), "a120 B300 c300<")  # it may have run and failed
+
+    def test_the_dry_run_prints_the_rests(self):
+        rows = [ANCHOR, row("a"), row("B", "cooldown=300")]
+        plan = [json.loads(line) for line in self.campaign(*rows, dry=True)[1].splitlines()]
+        self.campaign(*rows)
+        self.assertEqual([(p["cooldownSeconds"], p.get("cooldownFrom")) for p in plan],
+                         [(0, None)] + [(slept, said["from"]) for _, slept, said in self.rests])
+
     def test_the_dry_run_prints_the_order(self):
         launched, printed = self.campaign(ANCHOR, row("A"), row("B"), dry=True)
         self.assertEqual(launched, [])
@@ -106,8 +139,8 @@ class OrderTests(unittest.TestCase):
                          [(0, 1, "anchor"), (1, 2, "A"), (1, 3, "B"), (2, 4, "B"), (2, 5, "A"), (3, 6, "A"), (3, 7, "B")])
 
     def test_the_record_says_which_launch_of_which_round_it_was(self):
-        place = {"round": 2, "place": 1, "of": 3}
-        for given in (place, None):
+        said = {"BENCH_ROUND_PLACE": {"round": 2, "place": 1, "of": 3}, "BENCH_REST_BEFORE": {"seconds": 300, "from": "neighbour"}}
+        for given in (said, {}):
             with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:
                 model = Path(tmp, "m.gguf")
                 model.write_bytes(b"offline fixture")
@@ -125,12 +158,13 @@ class OrderTests(unittest.TestCase):
                      patch.object(cell, "screen_conditions", return_value={}), patch.object(cell, "cpu_policies", return_value={}), \
                      patch.object(cell, "battery", return_value={"batteryLevel": 0.9, "batteryState": "charging"}), \
                      patch.object(cell, "run_once", return_value=(console, 0, 371.0)), contextlib.redirect_stdout(io.StringIO()):
-                    os.environ.pop("BENCH_ROUND_PLACE", None)
-                    if given:
-                        os.environ["BENCH_ROUND_PLACE"] = json.dumps(given)
+                    for name in said:
+                        os.environ.pop(name, None)
+                    os.environ.update({name: json.dumps(value) for name, value in given.items()})
                     cell.main()
                 (record,) = [json.loads(p.read_text()) for p in Path(tmp).glob("*.json")]
-                self.assertEqual(record["conditions"].get("roundPlace"), given)
+                self.assertEqual([record["conditions"].get(key) for key in ("roundPlace", "restBeforeLaunch")],
+                                 [given.get(name) for name in said])
 
 
 if __name__ == "__main__":

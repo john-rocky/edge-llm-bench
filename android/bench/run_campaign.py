@@ -12,6 +12,8 @@ Order and discipline (fairness rules as code):
     first=1 row stays at the head of every round.
   - >=COOLDOWN s between runs; the thermal gate waits for status 0 (nominal)
     up to THERMAL_WAIT s and records the state either way.
+    A payload launch waits its own row's cooldown= or that of the row that ran just before it, whichever is
+    longer (rest_before): a small model after a large one starts as rested as the large one.
   - a llama.cpp row with backend=npu|gpu engine-build=<tag> runs that side build
     from the device's engines dir (run_cell.py --backend --engine-build; arm
     llama.cpp-npu / llama.cpp-gpu); a row without backend= is the CPU arm. A
@@ -497,6 +499,18 @@ def round_schedule(anchors, payload, rounds):
             yield rnd, launch, cell
 
 
+def own_rest(cell):
+    """The seconds a row asks for before its launch: its cooldown=, else COOLDOWN."""
+    return int(cell["opts"].get("cooldown", COOLDOWN))
+
+
+def rest_before(cell, neighbour):
+    """(seconds to rest before a payload launch, whose they are): the longer of the row's own and `neighbour`, the seconds of the
+    launch just before it (0: none). A large model's heat is the same for whichever row comes next."""
+    own = own_rest(cell)
+    return (own, "own") if own >= neighbour else (neighbour, "neighbour")
+
+
 def planned_command(cell, own_link=True, bench_phase=None):
     """Pure command construction: no downloads, probes, locks or device calls. own_link=False
     keeps a LiteRT-LM cpu / gpu side build on the flat model path (the DDP route: one job = one
@@ -550,7 +564,13 @@ def main():
             print(json.dumps({"skip": cell_id(cell), "reason": reason}))
         for cell, key, reason in skipped_on:
             print(json.dumps({"skip": cell_id(cell), "excludeOn": key, "reason": reason}))
+        before = 0
         for rnd, launch, cell in round_schedule(anchors, payload, rounds):
+            if rounds is None and rnd:
+                rest, whose = rest_before(cell, before)
+            else:  # ROUNDS and the anchor rows: COOLDOWN before every launch but the first
+                rest, whose = COOLDOWN if launch > 1 else 0, None
+            before = own_rest(cell)
             command, binary, sampler = planned_command(cell)
             # a llama-bench row's run = two launches (run_cell.LLAMA_BENCH_PHASES): command = the first
             launches = ([{"phase": phase, "command": planned_command(cell, bench_phase=phase)[0]}
@@ -560,7 +580,8 @@ def main():
                               "anchor": cell["opts"].get("anchor") == "1",
                               "command": launches[0]["command"] if launches else command,
                               "binary": binary, "sampler": sampler,
-                              "cooldownSeconds": COOLDOWN, "gateAutoRetry": rounds is None and GATE_RETRY,
+                              "cooldownSeconds": rest, **({"cooldownFrom": whose} if whose else {}),
+                              "gateAutoRetry": rounds is None and GATE_RETRY,
                               **({"launches": launches, "launchCooldownSeconds": launch_cooldown(cell, rounds is not None)}
                                  if launches else {}),
                               **({"excludeOn": cell["opts"]["exclude-on"]}
@@ -733,16 +754,22 @@ def main():
 
     # payload: interleave per round, every second round backwards (round_order)
     schedule = list(payload_schedule(payload))
+    before = own_rest(anchors[-1]) if anchors else 0
     for rnd, place, of, cell in schedule:
-        time.sleep(int(cell["opts"].get("cooldown", COOLDOWN)))
+        rest, whose = rest_before(cell, before)
+        time.sleep(rest)
         wait_nominal(out_dir)
         os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": place, "of": of})  # conditions.roundPlace
-        run_cell_once(cell, out_dir, 1)
+        os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
+        rc = run_cell_once(cell, out_dir, 1)
+        # a launch that failed may have stopped before the engine ran: then the heat of the one before it still counts
+        before = max(before, own_rest(cell)) if rc else own_rest(cell)
         if rnd == int(cell["opts"].get("runs", "3")):
             gate_ahead(cell, out_dir, rnd)
         if place == of:
             print(f"--- round {rnd}/{schedule[-1][0]} complete (publish every round)")
-    os.environ.pop("BENCH_ROUND_PLACE", None)  # a block re-run stands in no round
+    for name in ("BENCH_ROUND_PLACE", "BENCH_REST_BEFORE"):  # a block re-run stands in no round and has a rest of its own
+        os.environ.pop(name, None)
     gate_plan(payload, out_dir)
     for cell in payload:  # a payload cell is complete only after its last round
         apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")), deadline=GATE_DEADLINE)

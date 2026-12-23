@@ -221,7 +221,8 @@ Therefore:
   second round around (A B C, C B A, A B C): no arm always follows the same other arm, whose heat it
   would then always start with.
 - **Cool down between every run** (tens of seconds for a 30B-class model on a Mac; §2's
-  ≥100 s guard for warm campaigns).
+  ≥100 s guard for warm campaigns). On Android the rest before a launch is the longer of its own and the
+  one of the row that ran just before it: a large model's heat is the same for whichever row follows.
 - **Publish every round**, so the reader can see the order effects that remain.
 - First-position cache effects are real too: the first run after another arm has pulled a
   multi-GB model through the page cache can read far below true (measured: 41 % below).
