@@ -3753,6 +3753,10 @@ class CompareTest(unittest.TestCase):
         self.assertIn('\nWrong answer: litert-lm said "36" to "What is 12 plus 30? Answer with the number only." A small model can miss one, '
                       "so the row keeps its speed.\n", output)
         self.assertEqual(len(lines), 2)
+        # A thought that goes round in circles and ends takes nothing from a right answer after it.
+        output, lines = self.linux_order(answers={"litert-lm": ("Wait, no. " * 40 + "</think>Paris.", *self.RIGHT[1:])})
+        self.assertNotIn("Wrong answer", output)
+        self.assertEqual(len(lines), 2)
         # The report judges the kept answers again, and needs them.
         self.linux_run("test/toy")
         directory = self.private_record_dir()

@@ -252,6 +252,13 @@ def wrong(record: dict) -> dict[str, tuple[str, str]]:
     return out
 
 
+def unreadable(record: dict, answer: dict, want: str) -> bool:
+    """Is what follows the thought no answer to read: cut by the limit, empty, a thought that never closed, or a loop?"""
+    said = re.split(THOUGHT_END, unmarked(answer.get("text") or ""))[-1]
+    return bool(was_cut(record, answer, want) or not said.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", said)
+                or cell_gate.degenerate(said, LOOP_RATIO))
+
+
 def usable(record: dict) -> bool:
     """A file whose answers can be read: every question was asked and got an answer that ends, holds no loop and is not empty,
     and at least half are right (a file that breaks its weights answers none). A small model's wrong answer is a fact about
@@ -259,12 +266,7 @@ def usable(record: dict) -> bool:
     got = record.get("answers") or []
     if record.get("error") or [x.get("question") for x in got] != [q for q, _ in QUESTIONS]:
         return False
-    for x, (_, want) in zip(got, QUESTIONS):
-        answer = re.split(THOUGHT_END, unmarked(x.get("text") or ""))[-1]
-        if (was_cut(record, x, want) or not answer.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer)
-                or cell_gate.degenerate(answer, LOOP_RATIO)):
-            return False
-    return 2 * right(record) >= len(QUESTIONS)
+    return not any(unreadable(record, x, want) for x, (_, want) in zip(got, QUESTIONS)) and 2 * right(record) >= len(QUESTIONS)
 
 
 def main() -> int:

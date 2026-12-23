@@ -24,7 +24,6 @@ REPLY_TOKENS = 32      # an engine whose reply is shorter is not called faster o
 # to more than the run took.
 CLOCK_APART, CLOCK_SPARE = 1.5, 0.3
 NO_CONTEXT = "LiteRT-LM's log does not say how long a context it made"  # it may be another one than the other engine's: no order
-LOOP_RATIO = 0.5       # cell_gate.py's own limit for a text that repeats itself
 
 
 def in_turns(engines, number):
@@ -151,28 +150,31 @@ def said(answer, letters=60):
 
 def one_answer(texts):
     """Is every answer the same text, though the questions are not? An engine whose chat template leaves the question out does that."""
-    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], LOOP_RATIO)
+    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], cell_gate.DEGENERATE_RATIO)
 
 
 def wrong_answer(mine, cpu):
     """Why a row has no speed, however fast it was; None when its answers can be used. mine, cpu: {question: answer} of the
     row, and of the same file on the CPU when the row ran on a GPU. A small file can answer a question wrongly on every
-    processor, and that says nothing of the engine. So every answer has to end, without a loop, and two of the four have to
-    be right. And what the file answers rightly on the CPU has to be right on the GPU too."""
+    processor, and that says nothing of the engine: answer_check.usable decides, as for the model list. And what the file
+    answers rightly on the CPU has to be right on the GPU too."""
     for question, answer in mine.items():
         if not answer["right"] and cpu.get(question, {}).get("right"):
             return f'the answer was wrong: {said(answer)} to "{question}" On the CPU this file says {said(cpu[question])}'
     if one_answer([answer["text"] for answer in mine.values()]):
         return (f"all {len(mine)} answers are the same: {said(next(iter(mine.values())))} The question did not reach the model. Check the chat "
                 "template in the file.")
-    few = 2 * sum(answer["right"] for answer in mine.values()) < len(mine)
+    if answer_check.usable({"answers": list(mine.values())}):
+        return None
     for question, answer in mine.items():
-        if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], LOOP_RATIO):  # nobody saw its end
-            return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
-        if answer["hit_the_limit"] or not answer["text"].strip() or cell_gate.degenerate(answer["text"], LOOP_RATIO) or (
-                few and not answer["right"]):
+        if answer_check.unreadable({}, answer, answer["expects"]):
+            if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], cell_gate.DEGENERATE_RATIO):  # nobody saw its end
+                return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
             return f'the answer was wrong: {said(answer)} to "{question}"'
-    return None
+    for question, answer in mine.items():
+        if not answer["right"]:
+            return f'the answer was wrong: {said(answer)} to "{question}"'
+    return f"it was asked {len(mine)} of the {len(answer_check.QUESTIONS)} short questions"
 
 
 # ---------------------------------------------------------------- what the report says

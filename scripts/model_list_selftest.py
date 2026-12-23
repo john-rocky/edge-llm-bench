@@ -1420,6 +1420,11 @@ def main() -> int:
         (Path(tmp) / "litert-lm.answers.json").write_text(json.dumps({"answers": texts}))
         eq([x["right"] for x in compare_starts.answers_kept(Path(tmp))["litert-lm"].values()], [True, False, True, True],
            "the report of a comparison counts from the texts too")
+    asked = [r for r in kept if not r.get("error") and [x["question"] for x in r["answers"]] == [q for q, _ in ac.QUESTIONS]]
+    apart = [(r["ref"], why) for r in asked for why in [compare_starts.wrong_answer(
+        {x["question"]: {**x, "right": ac.judge(x["text"], x["expects"]), "hit_the_limit": ac.was_cut(r, x, x["expects"])}
+         for x in r["answers"]}, {})] if (why is None) != ac.usable(r)]
+    eq((len(asked) > 400, apart), (True, []), "a comparison and the model list say the same of every stored record's answers")
     eq([ac.judge(x, ac.QUESTIONS[i][1]) for i, x in ((0, "Lyon, not _Paris_."), (2, "Wednesday, not _Tuesday_."),
                                                       (0, "$\\text{Paris}$"))],
        [False, False, True], "the other word answers are judged as before")
