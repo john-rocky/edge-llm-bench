@@ -554,6 +554,24 @@ class HistoryPage(unittest.TestCase):
             (search,) = [one for one in whole.splitlines() if "bench bisect" in one]
             self.assertIn(shown, search)
 
+    def test_every_runtime_of_a_case_has_its_word(self):
+        """A, which the row is read from, has no order; B is ahead of C, and D has none for a reason of its own. A reason that several share stands once."""
+        repeats, busy, first = ("the reply repeats itself", "", ""), ("other programs ran beside a launch", "", ""), ("not timed in the same state", "first pass", "after a full pass")
+        points = {rt: {"decode_tps": speed} for rt, speed in zip("ABCD", (90, 80, 60, 70))}
+
+        def said(mine, **theirs):
+            """mine: A against each of the others; theirs: B against C and D."""
+            by_speed = {60: theirs.get("C", (None, [busy])), 70: theirs.get("D", (None, [busy]))}
+            with unittest.mock.patch.multiple(standings, settled=lambda row: points, stands=lambda row, rt, metric: mine[rt],
+                                              order=lambda one, other, metric: by_speed[other["decode_tps"]]):
+                return digest._judged({"against": "A"}, "decode_tps", list("BCD"))
+        none = dict.fromkeys("BCD", (None, [repeats]))
+        self.assertEqual(said(none, C=("ahead", [])), "A not ranked: the reply repeats itself; B is ahead of C; D not ranked: other programs were busy beside a run")
+        self.assertEqual(said(none, C=("ahead", []), D=("level", [])), "A not ranked: the reply repeats itself; B is ahead of C; no clear difference to D")
+        self.assertEqual(said(none), "not ranked: the reply repeats itself")
+        self.assertEqual(said({"B": ("ahead", []), **dict.fromkeys("CD", (None, [first]))}), "A is ahead of B; C and D not ranked: A timed on its first run, C and D on a later run")
+        self.assertEqual(said(dict.fromkeys("BCD", ("level", []))), "no clear difference")
+
     def regress(self, rows, *more, rc=0, runs=3, day="2026-12-10", notes=(), cells=()):
         """./bench regress with a stand-in for the measuring -> (exit code, printed text). The folder is as ./bench matrix leaves it."""
         loader = importlib.machinery.SourceFileLoader("bench_command", os.path.join(records.ROOT, "bench"))

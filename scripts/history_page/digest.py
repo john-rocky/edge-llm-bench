@@ -321,25 +321,36 @@ def _faster_count(rows):
 def _judged(row, metric, others):
     """What the judge says of the row's reference and these runtimes, where it does not stand one way to them all: 'no clear difference',
     'not ranked: ...', 'LiteRT-LM is ahead of llama.cpp; ExecuTorch not ranked: ...'."""
-    first, points, ways, unranked = row["against"], S.settled(row), collections.defaultdict(list), collections.defaultdict(list)
-    for rt in others:
-        way, why = S.stands(row, rt, metric)
-        if way:
-            ways[way].append(rt)
-        elif why:
-            unranked[why_no_order(why[:1], first, rt, own_files=False)].append(rt)
-    if unranked and not ways:       # the others may have an order among themselves
+    first, points, held = row["against"], S.settled(row), {rt: S.stands(row, rt, metric) for rt in others}
+    ways, unranked = {way for way, _ in held.values()}, _unranked(first, held)
+    if unranked and ways == {None}:       # the others may have an order among themselves
         head = max(others, key=lambda rt: points[rt][metric])
-        behind = [rt for rt in others if rt != head and S.order(points[head], points[rt], metric)[0] == "ahead"]
-        if behind:
-            return f"{first} not ranked: {next(iter(unranked))}; {head} is ahead of {listing(behind)}"
+        among = {rt: S.order(points[head], points[rt], metric) for rt in others if rt != head}
+        if "ahead" in {way for way, _ in among.values()}:
+            return f"{first} not ranked: {next(iter(unranked))}; {_stood(head, among)}"
         if len(unranked) == 1:
             return f"not ranked: {next(iter(unranked))}"
-    if ways["level"] == others:
-        return NO_DIFFERENCE if others else ""
-    stood = " and ".join(f"{word} {listing(ways[way])}" for way, word in WAYS.items() if ways[way])
-    return "; ".join(filter(None, (f"{first} is {stood}" if stood else "", f"{NO_DIFFERENCE} to {listing(ways['level'])}" if ways["level"] else "",
-                                   *(f"{listing(names)} not ranked: {why}" for why, names in unranked.items()))))
+    return (NO_DIFFERENCE if others else "") if ways <= {"level"} else _stood(first, held)
+
+
+def _stood(one, held):
+    """held: {runtime: standings.order of `one` against it}. A word for each of them: 'LiteRT-LM is ahead of llama.cpp; no clear difference to MLX;
+    ExecuTorch not ranked: ...'."""
+    names = {way: [rt for rt, (found, _) in held.items() if found == way] for way in (*WAYS, "level")}
+    stood = " and ".join(f"{word} {listing(names[way])}" for way, word in WAYS.items() if names[way])
+    return "; ".join(filter(None, (f"{one} is {stood}" if stood else "", f"{NO_DIFFERENCE} to {listing(names['level'])}" if names["level"] else "",
+                                   *(f"{listing(rts)} not ranked: {why}" for why, rts in _unranked(one, held).items()))))
+
+
+def _unranked(one, held):
+    """{the first reason against an order with `one`, in short words: [the runtimes that it holds for]}: said once, also where it names both sides."""
+    alike, out = collections.defaultdict(list), collections.defaultdict(list)
+    for rt, (way, why) in held.items():
+        if why and not way:
+            alike[(why[0][0], *("" if side == S.HIGHER else side for side in why[0][1:]))].append(rt)
+    for why, names in alike.items():
+        out[why_no_order([why], one, listing(names), own_files=False)] += names
+    return out
 
 
 NO_DIFFERENCE = "no clear difference"
