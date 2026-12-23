@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -328,14 +329,18 @@ PAIRED = {"runtime": "litert-lm", "model_id": "litert-community/Qwen3-0.6B", "ta
 STEM = cell.capture_stem("litert-lm", "gpu", PAIRED["model_id"], TASK, PAIRED["opts"]["file"], CTX)
 
 
+STATES = itertools.repeat("nominal")     # the thermal state each launch starts in
+
+
 def write_launch(folder, minute, cold, warm, tag):
     """One launch as run_cell's context-prompt path stores it: two records, iteration 1
     cold and iteration 2 warm, one stem, one stamp."""
+    state = next(STATES)
     for iteration, rate in ((1, cold), (2, warm)):
         rec = {"schemaVersion": 1, "task": TASK, "timestamp": f"2026-10-06T01:{minute:02d}:00Z",
                "capture": tag,
                "metrics": {"decodeTokensPerSecond": rate, "coldRun": iteration == 1,
-                           "initialThermalState": "nominal", "promptTokenCount": 1339,
+                           "initialThermalState": state, "promptTokenCount": 1339,
                            "generatedTokenCount": 256},
                "conditions": {"iterationIndex": iteration, "regime": "cold" if iteration == 1 else "warm"}}
         name = f"{STEM}_2026-10-06T01-{minute:02d}-00.000000_run1_iter{iteration}.json"
@@ -400,6 +405,16 @@ class PairedGate(unittest.TestCase):
             [(30.0, 30.0), (30.0, 30.0), (9.0, 30.0)], [(12.0, 30.0), (12.0, 30.0), (13.0, 30.0)])
         self.assertEqual((relaunched, len(quarantined), len(live)), (1, 6, 6))
         self.assertIn("retry='LEVEL 40'", flagged)
+
+    def test_a_retry_far_under_its_level_is_not_only_hot_or_uneven(self):
+        first = [(20.0, 20.0), (20.0, 20.0), (4.0, 20.0)]
+        for retry, states, said in (
+                ([(2.0, 20.0), (2.2, 20.0), (1.8, 20.0)], ("nominal", "light", "light"), "LEVEL 10"),
+                ([(19.0, 20.0), (3.0, 20.0), (2.0, 20.0)], ("nominal",) * 3, "LEVEL 15"),
+                ([(19.0, 20.0), (18.0, 20.0), (18.5, 20.0)], ("nominal", "light", "light"), "HOT nominal,light,light"),
+                ([(19.0, 20.0), (18.0, 20.0), (4.0, 20.0)], ("nominal",) * 3, "COLLAPSE 22")):
+            with self.subTest(said), patch.object(sys.modules[__name__], "STATES", iter(["nominal"] * 3 + list(states))):
+                self.assertIn(f"retry='{said}'", self.gated(first, retry)[2])
 
     def test_gate_command_carries_the_basis_only_for_two_record_launches(self):
         cases = [

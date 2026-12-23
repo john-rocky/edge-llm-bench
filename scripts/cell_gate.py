@@ -43,7 +43,9 @@ spread-rule, same 5% bar as render_leaderboard):
                    previous week; this is the cross-capture check the
                    within-capture rules cannot make. <pct> = retry median /
                    reference x 100. Same basis as the retry (warm runs when
-                   the regime has them, else cold).
+                   the regime has them, else cold). Judged before HOT, SPREAD
+                   and COLLAPSE are said: those three let the number stand, and
+                   a retry at a tenth of the level must not read only HOT.
   OK
 
 Input: schema-v1 records — --jsonl <cell.jsonl> (mac runner) or positional
@@ -165,11 +167,11 @@ def main():
         print(f"DEGENERATE {degen}")
         return 1
 
+    flagged = ""    # said after LEVEL: a re-run far under what it replaces is not only hot or uneven
     ok = set(a.ok_thermal.split(",")) | {"", None}
     states = [r.get("metrics", {}).get("initialThermalState") for r in recs]
     if any(s not in ok for s in states):
-        print("HOT " + ",".join(str(s) for s in states))
-        return 1
+        flagged = "HOT " + ",".join(str(s) for s in states)
 
     warm = [m["decodeTokensPerSecond"] for r in recs
             for m in [r.get("metrics", {})]
@@ -178,8 +180,7 @@ def main():
         med = statistics.median(warm)
         spread = (max(warm) - min(warm)) / med * 100 if med else 0.0
         if spread > a.spread_flag:
-            print(f"SPREAD {spread:.1f}")
-            return 1
+            flagged = flagged or f"SPREAD {spread:.1f}"
     if not warm:
         cold = [r["metrics"]["decodeTokensPerSecond"] for r in recs]
         if len(cold) > 1:
@@ -189,8 +190,7 @@ def main():
                 # fastest: the same signature seen from either side
                 low = min(min(cold) / med, med / max(cold))
                 if low < 0.5:
-                    print(f"COLLAPSE {low * 100:.0f}")
-                    return 1
+                    flagged = flagged or f"COLLAPSE {low * 100:.0f}"
     if a.previous:
         # a retry judged on its own runs passes when it is uniformly slow;
         # its level is judged once, here, on the capture it replaces
@@ -210,8 +210,8 @@ def main():
             if cur_med < ref / 2:
                 print(f"LEVEL {cur_med / ref * 100:.0f}")
                 return 1
-    print("OK")
-    return 0
+    print(flagged or "OK")
+    return 1 if flagged else 0
 
 
 if __name__ == "__main__":
