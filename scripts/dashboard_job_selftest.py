@@ -3329,6 +3329,85 @@ def long_list_cases(tmp, dj):
        f"{h.get('stopped')})")
 
 
+def long_night_cases(tmp, dj):
+    """A list no night holds holds up no other; after one slow run it starts once more, first in its night, and is stopped
+    in time for release_by."""
+    print("--- a list too long for a night: the others run; after one slow run it starts once more, first")
+    D, H = datetime.datetime, 3600.0
+    night = D(2099, 1, 1, 2, 0)
+    nb = NightBench(tmp, dj, "long")
+    nb.dev["timeout_hours"] = 16
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    limits = {}
+
+    def rounds(a, b=(1.0,), x=(0.5,), **more):
+        nb.lengths.update({"rounds": {f"matrix|{f}": [h * H for h in v] for f, v in ((nb.a, a), (nb.b, b), (nb.x, x))},
+                           "stopped": {}, **more})
+
+    def timed(cells, platform, camp, env, timeout_s, dry, **k):
+        limits[os.path.basename(cells)] = timeout_s
+        return NightBench.run(nb, cells, platform, camp, env, timeout_s, dry, **k)
+    rounds((7, 7, 3))
+    code, made, reasons = nb.fire(night)
+    said = "; ".join(reasons)
+    ok(code == dj.EXIT_OK and made == ["anchors", "b", "x"] and said.count("a: too long for a night") == 1
+       and "split the list" in said,
+       f"too long: twice running, a does not start, the line names the split, b and x run ({code}; {made}; {said})")
+    rounds((1,), b=(7, 3, 3))
+    code, made, reasons = nb.fire(night, run_matrix=timed)
+    ok(code == dj.EXIT_OK and made == ["anchors", "b", "a", "x"] and 5 * H < limits["night-android-b.cells"] <= 6 * H - 120
+       and limits["night-android-a.cells"] == 8 * H,
+       f"too long: one slow run of b, its median fits: it starts once more, before a, with a limit that ends by 08:00 "
+       f"({code}; {made}; {limits})")
+    nb.runs = {"b": lambda: setattr(nb.clock, "at", D(2099, 1, 1, 7, 58)) or 124}
+    code, made, reasons = nb.fire(night)
+    ok(code == dj.EXIT_TIMEOUT and made == ["anchors", "b"] and "b was too long twice running" in reasons[-1],
+       f"too long: stopped the second time, its line says that it waits ({code}; {made}; {reasons})")
+    nb.runs = {}
+    rounds((3,), b=(7, 3, 3), stopped={f"matrix|{nb.b}": 1})
+    code, made, reasons = nb.fire(night)
+    ok(code == dj.EXIT_OK and made == ["anchors", "a", "x"], f"too long: and the night after it waits ({code}; {made})")
+    rounds((7, 3, 3), b=(7, 3, 3))
+    _, made, reasons = nb.fire(night)
+    ok(made == ["anchors", "a", "x"] and "b: too long last time" in "; ".join(reasons),
+       f"too long: two such lists take a night each ({made}; {reasons})")
+    rounds((7, 7), b=(7,), x=(9,))
+    code, made, reasons = nb.fire(night)
+    ok(code == dj.EXIT_BUSY and not made and len(reasons) == 1 and reasons[0].count("split the list") == 3,
+       f"too long: with nothing else left the phone is not taken and the line says why ({code}; {made}; {reasons})")
+    rounds((7, 7, 3))
+    out, made = nb.sit(D(2099, 1, 1, 10, 0))
+    ok(made == ["anchors", "a", "b", "x"], f"too long: a sitting in the day that has the time runs it ({out}; {made})")
+    slots = nb.schedule.pop("slots")
+    out, made = nb.sit(D(2099, 1, 1, 6, 0))
+    nb.schedule["slots"] = slots
+    ok(made == [] and isinstance(out, dj.TooLate) and "would end" in str(out),
+       f"too long: without a firing's time no list is called too long for a night, only too late for this one ({out}; {made})")
+    nb.phone = FakePhone()
+    _, sent, _ = nb.evening(D(2099, 1, 1, 21, 0))
+    names = sorted(os.path.basename(n) for n, _ in sent)
+    ok(any("b1" in n for n in names) and any("x1" in n for n in names) and not any("a1" in n or "a2" in n for n in names),
+       f"too long: the evening sends the files of the lists behind it, not its own ({names})")
+    import night_report
+    args = argparse.Namespace(suffix=None, dry_run=False, cells=None, part=None)
+    known = {"rows": [], "admitted": {}, "skip": set(), "session_cells": {}, "session_gate": {}}
+    rounds((1,), b=(7, 3, 3))
+    with nb.on(night), mock.patch.object(night_report, "job", dj), mock.patch.object(night_report, "ARGS", args):
+        first = [p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, set())]
+        rounds((7, 7), b=(3,))
+        second = [p.tag for p, _ in night_report.night_runs(nb.schedule, "nb", nb.dev, night, known, {nb.x})]
+    ok(first == ["b", "a", "x"] and second == ["b"], f"too long: the week run forward says the same ({first}; {second})")
+    parts = [{"tag": t, "cells": f} for t, f in (("a", nb.a), ("b", nb.b), ("x", nb.x))]
+    dev = {k: v for k, v in nb.dev.items() if k not in ("split", "extra_cells")} | {"parts": parts}
+    got = []
+    for a, b, tried in (((7, 7, 3), (1,), ()), ((3,), (7, 3, 3), ()), ((3,), (7, 3, 3), (nb.b,)), ((7, 3, 3), (1,), (nb.x,))):
+        rounds(a, b=b)
+        with nb.on(night):
+            got.append(dj.sitting_part(nb.schedule, "nb", dev, argparse.Namespace(**dict(vars(args), skip_tonight=set(tried))),
+                                       now=night.astimezone(), **known)[0]["tag"])
+    ok(got == ["b", "b", "a", "b"], f"too long: a phone whose set is in parts takes the next part the same way ({got})")
+
+
 def release_by_cases(tmp, dj):
     """A device's release_by (schedule.json "HH:MM", design §11): the deadline is the first such time after the
     invocation began; the week is done only when every run of the plan (the set or each of its halves, each extra
@@ -5570,14 +5649,14 @@ def part_cases(tmp, dj):
        f"phone takes any other part that names a model file for an engine start and refuses it ({sorted(tools)})")
     nb.phone = FakePhone()
 
-    # --- a run that cannot start does not hold up the one that can (#10): a is 8 h long and not on the phone
-    nb.lengths["rounds"] = {f"matrix|{nb.a}": [8 * 3600.0], f"matrix|{nb.b}": [3600.0], f"matrix|{nb.x}": [1800.0]}
+    # --- a run that cannot start does not hold up the one that can (#10): a is 5 h long and not on the phone
+    nb.lengths["rounds"] = {f"matrix|{nb.a}": [5 * 3600.0], f"matrix|{nb.b}": [3600.0], f"matrix|{nb.x}": [1800.0]}
     nb.stage(nb.anchors, nb.b)
     out, made = nb.sit(night)
     ok(isinstance(out, tuple) and out[0] == dj.EXIT_OK and made == ["anchors", "b"]
        and " b ~1h" in nb.turns[0][1] and D(2099, 1, 1, 6, 0) < nb.turns[0][0] < D(2099, 1, 1, 7, 0)
        and "not started, model copies not on the phone in the no-send window: a, x" in out[1],
-       f"what can start: with a (8 h) and x not on the phone in the no-send window, the turn is waited for and taken for "
+       f"what can start: with a (5 h) and x not on the phone in the no-send window, the turn is waited for and taken for "
        f"b alone, and b runs ({out}; {made}; {nb.turns})")
     read = []
 
@@ -5591,7 +5670,7 @@ def part_cases(tmp, dj):
     ok(len(read) == 2 and all(tags == ["anchor", "b"] and D(2099, 1, 1, 4, 0) < end < D(2099, 1, 1, 5, 0)
                               and "not started" not in basis for tags, end, basis in read) and nb.made == ["anchors", "b"],
        f"what can start: the hold's release estimate counts b alone from the start, and a dry run plans b, not a sitting "
-       f"that a (8 h) closes ({read}; {nb.made})")
+       f"that a (5 h) closes ({read}; {nb.made})")
     late, made = night.replace(hour=6, minute=41), []       # b ends 07:56:30 as the first run, past 08:00 as a second
     for dry in (False, True):
         nb.sit(late, args=argparse.Namespace(**dict(vars(plan), dry_run=dry, skip_tonight=set(), started_at=late)))
@@ -5653,8 +5732,8 @@ def part_cases(tmp, dj):
        f"evening sent ahead for a later run of tonight stays ({made}; {gone})")
     nb.phone = FakePhone(12.0)
     nb.stage(nb.anchors, nb.b, nb.x)
-    nb.lengths["rounds"][f"matrix|{nb.a}"] = [11 * 3600.0]
-    out, made = nb.sit(day.replace(hour=22))
+    nb.lengths["rounds"][f"matrix|{nb.a}"] = [5 * 3600.0]
+    out, made = nb.sit(day.replace(hour=7, minute=1))
     ok(made == [] and isinstance(out, dj.TooLate) and nb.phone.removed == [],
        f"room: a run that does not start (it would end past release_by) costs no copy ({str(out)[:70]}; "
        f"{nb.phone.removed})")
@@ -8870,7 +8949,7 @@ GROUPS = {
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, gate_deadline_cases),
-    "long": (long_list_cases,),
+    "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases),
 }
 

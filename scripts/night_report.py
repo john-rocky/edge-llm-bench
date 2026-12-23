@@ -644,16 +644,15 @@ def night_runs(schedule, key, dev, start, known, made):
     sessions = job.device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
     if job.week_state(schedule, dev, sessions, known["session_cells"], job.week_start(at), known["session_gate"])[0]:
         return []
-    args = argparse.Namespace(**dict(vars(ARGS), cells=None, one_part=True, skip_tonight=set(made)))
+    args = argparse.Namespace(**dict(vars(ARGS), cells=None, one_part=True, skip_tonight=set(made), nights_before=set(made)))
     args.part_entry = job.sitting_part(schedule, key, dev, args, now=at, **known)[0]
     args.week_left = job.sitting_left(schedule, key, dev, args, now=at, **known)
     args.rerun_files = job.week_reruns(schedule, key, dev, args.week_left, start.date().isoformat())
     info = {"window_halves": True, "side_build_missing": {}} if dev.get("split") else {"side_build_missing": {}}
-    plan = job.payload_plan(schedule, dev, args, info)
-    s = job.planned_sitting(schedule, key, dev, args, info, send=False)
     deadline, t, out = job.release_deadline(dev, start), start, []
-    for p in plan:
-        if p.cells in made:
+    s = job.planned_sitting(schedule, key, dev, args, info, deadline, send=False, start=start)
+    for p in job.payload_plan(schedule, dev, args, info):
+        if p.cells in made or p.cells in info.get("long", ()):      # too long for a night: the others run
             continue
         t += datetime.timedelta(seconds=sum(job.first_need(s, p.cells)) + hold_eta.GATE_RESERVE_S)
         if deadline is not None and t > deadline:

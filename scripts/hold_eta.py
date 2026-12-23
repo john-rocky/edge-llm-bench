@@ -180,6 +180,7 @@ class Stage:
         self.expected = expected    # seconds, a run counted whole
         self.start = self.end = self.rc = None
         self.skipped = False
+        self.again = False          # started once more after one slow run (dashboard_job.long_list): counts by its median
         self.launches = []
         self.rounds = self.rounds_total = 0
         self.ahead = []             # cells the runner said the gate will re-run (`gate ahead:`)
@@ -661,7 +662,8 @@ class Sitting:
         2026-10-26), and a median of both is neither. A history without rounds lengths (written before
         2026-11-02) gives its newest whole length."""
         cap = CAP_WAIT_S if st.rows is not None and st.kind == "matrix" and self.follows_payload(st) else 0.0
-        return self.run_lengths(st, own)[0] + cap + self.send.get(st.key, 0.0)
+        lengths = self.run_lengths(st, own)
+        return (_median(lengths[:3]) if st.again else lengths[0]) + cap + self.send.get(st.key, 0.0)
 
     def run_lengths(self, st, own=None):
         """[seconds], newest first: what the file's runs on record say its rounds take, each as start_length counts the
@@ -910,7 +912,7 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
 def night_holds(needs, room):
     """How many of the runs a phone's firing makes in their order, one session each, end within `room` seconds of its
     start (None: no end): `needs` = the seconds of each with its anchor phase, GATE_RESERVE_S on top of each. It stops
-    at the first that does not fit: a run too long for a night holds up those after it."""
+    at the first that does not fit; the firing itself passes over a run no night holds (dashboard_job.long_list)."""
     t = 0.0
     for n, need in enumerate(needs):
         t += need + GATE_RESERVE_S

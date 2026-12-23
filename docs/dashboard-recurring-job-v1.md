@@ -623,13 +623,14 @@ What can still go wrong:
   (60 min with their cooldowns and the pause one of them caused) held the phone to 08:06:21. Since
   then the job hands the iPhone runner `BENCH_GATE_DEADLINE` too, and the runner starts a re-run
   only when it and the cells after it end by then (§11). A part's own cells can still run past
-  08:00 if they take longer than on record (a run under way is never stopped).
+  08:00 if they take longer than on record (a run under way is not stopped, but for the one of "A list too long for a
+  night", §11).
 - The start test reads a part's newest run on record, apart from its gate re-runs
   (`hold_eta.history` "rounds": an iPhone run less what its payload rows' re-runs took, from the
   runner's CELL, cooldown and gate lines). 2026-11-06's part b: 2h28m, 1h43m of cells; 2026-11-07's
   part a: 2h33m, 1h33m of cells. A part whose cells alone take more than about 2.45 h (08:00 less
-  the 05:30 firing and the anchor phase) is `TooLate` at every 05:30 firing until a shorter run of
-  it is on record, and only a sitting by hand in the day writes one (`./bench dashboard-job
+  the 05:30 firing and the anchor phase) starts once more or waits for its split ("A list too long for a night", §11),
+  and the next part takes the firing. A sitting by hand in the day runs it (`./bench dashboard-job
   iphone18pro --part <tag> --release-by none`).
 - Both 05:30 firings of the week are needed. A week with one (a lab unit's sitting that follows a
   Mac part past 05:30, the S26's third sitting, a Mac part that started late) measures part b only,
@@ -1058,8 +1059,9 @@ What the job does (`scripts/dashboard_job.py`):
   release_by and the device has halves: the same rows, one session each, so
   the sitting can stop between them.
 - Before each later run (a half, an extra file): a run expected to end past
-  release_by is not started, nor any run after it. A run under way is never
-  stopped, so the overshoot is at most that run's estimate error. The length
+  release_by is not started, nor any run after it. A run under way is not
+  stopped (one is: "A list too long for a night"), so the overshoot is at most
+  that run's estimate error. The length
   tested is `hold_eta.Sitting.start_length`: the launches the run's rows owe,
   or the newest length of its rounds in the job logs when that is longer (a
   median would mix set versions), plus 5 min (`CAP_WAIT_S`, the most one
@@ -1478,7 +1480,8 @@ into the file that was read, so it can never land on a hold another process has
 taken meanwhile.
 
 **Which run can start.** `part_state` answers for one run: it can start, or it
-was made or given up earlier in this firing, or a side build is missing or
+was made or given up earlier in this firing, or it is too long for a night
+(§11), or a side build is missing or
 differs from `android/engine-pins.json`, or its model files are not on the
 phone in the no-send window, or the free space is too small for it, or it would
 take the phone below its floor. The same answer
@@ -1811,6 +1814,21 @@ sets `BENCH_SUMMARY_LATER`; run by hand it builds the summary itself.
 - Until the summary is rebuilt, the job reads the last days' sittings that it lacks
   from their own records (`load_rows`). So a firing that is killed before the
   rebuild loses nothing of the week.
+
+**A list too long for a night.** Neither a whole night (from the phone's firing to
+`release_by`, less the anchor phase) nor the time left holds the list by its newest
+length. `long_list` in `scripts/dashboard_job.py` is the one place that says what
+follows. Either way the other lists run, and the evening step sends their files.
+
+- Its newest run was too long, but the median of its newest three fits: it starts once
+  more, as the first list of a night and by that median. This run is stopped two minutes before
+  `release_by`, however far it is, so the phone goes back in time. A stopped run ends
+  as `TIMEOUT` and is not posted by itself.
+- Too long twice running (a stopped run counts), or by its median too: it waits, and
+  the ledger line says `too long for a night (...): it waits, the next step is to
+  split the list`. A list with one run on record that was too long waits as well.
+  Shorter lists get their own length on record; `--release-by none` or `--cells` by
+  hand runs it as it is.
 
 **A list that came home short.** A list that ran is over for the week when each of
 its rows has a number or a reason known beforehand (an excluded row, a row the

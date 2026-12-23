@@ -2008,8 +2008,8 @@ def week_reruns(schedule, key, dev, left, date):
 def payload_plan(schedule, dev, args, info):
     """The payload runs a sitting makes after its anchor phase, in order -> [Part]: the rerun runs (args.rerun_files),
     then phase B's files (phase_b_plan: the storage halves, the set, the sitting's part or the --cells file) and the
-    device's extra files, those with a line of a newer release before the others (hold_eta.release_first). Every step
-    that asks what a sitting runs asks here."""
+    device's extra files, those with a line of a newer release before the others (hold_eta.release_first); before them
+    all the one that info "again" names (planned_sitting). Every step that asks what a sitting runs asks here."""
     halves = phase_b_halves(dev, args, info)
     plan, extras = phase_b_plan(schedule, dev, args, halves)
     part = getattr(args, "part_entry", None)
@@ -2021,12 +2021,14 @@ def payload_plan(schedule, dev, args, info):
             return os.path.basename(f).replace(".cells", "")
         return part["tag"] if part else "set"
     reruns = {} if args.cells else getattr(args, "rerun_files", None) or {}
-    return ([Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)), RERUN)
+    plan = ([Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)), RERUN)
              for f, rows in reruns.items()]
             + hold_eta.release_first(
                 [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
                 + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()],
                 device_key_of(dev), ROOT, lambda p: p.cells))
+    # a list that starts once more after one slow run goes first (long_lists)
+    return sorted(plan, key=lambda p: p.cells != info["again"]) if info.get("again") else plan
 
 
 class PhoneNow:
@@ -2150,6 +2152,7 @@ def part_takes(schedule, dev, part, phone):
 # what part_state answers. The first is the run that starts; NO_SEND passes with the window or an evening's send, the
 # others stand for the night
 RUNS, SKIPPED, NO_BUILD, HELD_BACK, NO_SPACE, UNDER_FLOOR = "runs", "skipped", "no side build", "no-send", "storage", "floor"
+TOO_LONG = "too long"
 PartState = collections.namedtuple("PartState", "word why drops")
 
 
@@ -2159,7 +2162,8 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
     first_part_gate) and before each run (attempt). It changes nothing. `later`: the runs of the sitting after it;
     `phone`: PhoneNow, None for a device with no adb storage.
 
-    SKIPPED: this firing ran it or gave it up (args.skip_tonight). NO_BUILD: preflight found a side build it launches
+    SKIPPED: this firing ran it or gave it up (args.skip_tonight). TOO_LONG: no night holds it, or only one that begins
+    with it (info "long": planned_sitting). NO_BUILD: preflight found a side build it launches
     missing. HELD_BACK: the no-send window (send_block). NO_SPACE: too little free space for the run itself. UNDER_FLOOR:
     the run would take the phone below its free-space floor (free_floor_gb; free space unread: below). RUNS otherwise:
     `drops` are the entries of models/ that must go first (android_drop) to make the room (copies_for_room), for the run
@@ -2168,6 +2172,8 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
     that these would not save drops nothing."""
     if part.cells in (getattr(args, "skip_tonight", None) or ()):
         return PartState(SKIPPED, "ran or was skipped earlier this firing; not tried again tonight", [])
+    if part.cells in info.get("long", ()):
+        return PartState(TOO_LONG, info["long"][part.cells], [])
     tools = info.get("side_build_missing", {}).get(part.cells)
     if tools:
         return PartState(NO_BUILD, f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
@@ -2306,7 +2312,8 @@ def first_part_gate(schedule, key, dev, args, info, dry):
         log(f"no part left to run now: {said} [dry-run: the plan goes on as if one could]")
         return None
     words = {s.word for _, s in states}
-    kind = FloorShort if words & {NO_SPACE, UNDER_FLOOR} else NoSend if HELD_BACK in words else NotReady
+    kind = (FloorShort if words & {NO_SPACE, UNDER_FLOOR} else NoSend if HELD_BACK in words else
+            TooLate if TOO_LONG in words else NotReady)
     raise kind(f"no part left to run now: {said}: nothing started")
 
 
@@ -2314,9 +2321,9 @@ def sitting_runs(schedule, dev, args, info):
     """The runs a sitting makes once it holds the device, in order, for the release estimate and the start tests
     (scripts/hold_eta.py) -> [(kind, cells file, tag)]: the anchor phase, then its payload runs (payload_plan) less a
     file whose side build preflight found missing, those that cannot start as the phone reads with every hold taken
-    (first_part_gate, info not_now) and those this firing has made or given up (args.skip_tonight), a retake file
-    followed by its profile pair."""
-    out = (set(info.get("side_build_missing", {})) | set(info.get("not_now", ()))
+    (first_part_gate, info not_now), those too long for tonight (info long) and those this firing has made or given up
+    (args.skip_tonight), a retake file followed by its profile pair."""
+    out = (set(info.get("side_build_missing", {})) | set(info.get("not_now", ())) | set(info.get("long", ()))
            | set(getattr(args, "skip_tonight", None) or ()))
     runs = [("matrix", schedule["anchors"], "anchor")]
     for p in payload_plan(schedule, dev, args, info):
@@ -2337,10 +2344,12 @@ def run_keys(schedule, dev, args, info):
     return keys
 
 
-def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True):
+def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, start=None):
     """hold_eta.Sitting of the runs a sitting makes (sitting_runs), each with its length: measured where the job logs
     have one, with the time its missing model copies take to send (`send`; not for a night whose copies are sent
-    ahead)."""
+    ahead). With a `deadline` it also says which lists are too long to start by it (long_lists): neither a whole night nor
+    the time from `start` (default now) holds them. They go into info "long" with the reason, for part_state, and the one
+    that starts once more goes first (info "again", for payload_plan). A --cells file is a person's or a retake's: never."""
     lengths = hold_eta.history(LOG_DIR, key, want=run_keys(schedule, dev, args, info))
     # the device's expected_hours is the weekly set's (a part's, on a device whose set is in parts):
     # a --cells sitting (a retake) is not shared it
@@ -2348,7 +2357,14 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True):
     runs = sitting_runs(schedule, dev, args, info)
     stages = hold_eta.plan_stages(runs, dev, key, lengths, platform_token=PLATFORM_TOKEN[dev["platform"]],
                                   budget_s=budget)
-    return hold_eta.Sitting(stages, lengths, deadline=deadline, send=send_seconds(key, dev, runs) if send else {})
+    s = hold_eta.Sitting(stages, lengths, deadline=deadline, send=send_seconds(key, dev, runs) if send else {})
+    if deadline is not None and not args.cells:
+        left = (deadline - (start or datetime.datetime.now())).total_seconds() - s.start_length(s.stages[0]) - hold_eta.GATE_RESERVE_S
+        ran = set(getattr(args, "skip_tonight", None) or ()) - set(getattr(args, "nights_before", None) or ())
+        night = whole_night(schedule, key, dev, s)      # None: what is left of this one says nothing of a whole one
+        info.setdefault("long", {}).update(long_lists(s, None if night is None else max(night, left), not ran))
+        info.update({"again": st.cells for st in s.stages if st.again})
+    return s
 
 
 def half_limit(dev, plan):
@@ -2469,6 +2485,23 @@ def long_list(sitting, stage, night):
     return "waits" if twice or statistics.median(lengths[:3]) > night else "again"
 
 
+def long_lists(sitting, night, first):
+    """{cells file: why}: the payload runs of `sitting` that do not start tonight because of their length (long_list). Of
+    those that start once more, one does: with nothing run yet tonight (`first`) the first of them is marked (Stage.again)
+    and goes before every other run."""
+    out = {}
+    for st in [st for st in sitting.stages[1:] if st.kind == "matrix"]:
+        word = long_list(sitting, st, night)
+        if word == "again" and first:
+            st.again, first = True, False
+            sitting.stages.insert(1, sitting.stages.pop(sitting.stages.index(st)))
+        elif word:
+            took = f"~{hold_eta.fmt_span(sitting.run_lengths(st)[0])}, a night has {hold_eta.fmt_span(night)}"
+            out[st.cells] = (f"too long for a night ({took}): it waits, the next step is to split the list" if word == "waits"
+                             else f"too long last time ({took}): once more as the first list of a night")
+    return out
+
+
 def window_plan(schedule, key, dev, args, info, deadline, now=None):
     """Before the hold, a sitting of a device with a release_by (`deadline`, release_deadline) -> the
     hold_eta.Sitting of its runs, which the cut between runs reads where the hold's own estimate is not
@@ -2492,7 +2525,11 @@ def window_plan(schedule, key, dev, args, info, deadline, now=None):
                 "session each, so the sitting can stop between them)")
             s = planned_sitting(schedule, key, dev, args, info, deadline)
     phone = PhoneNow(dev, free=info.get("free_gb")) if dev["platform"] == "android" else None
-    first = first_part(part_states(schedule, key, dev, args, info, phone), final=False)
+    states = part_states(schedule, key, dev, args, info, phone)
+    first = first_part(states, final=False)
+    long = [f"{p.tag}: {st.why}" for p, st in states if st.word == TOO_LONG]
+    if first is None and long:
+        raise TooLate(f"no list left that a night holds: {'; '.join(long)}: nothing started")
     info["first_part"] = first.cells if first is not None else None
     if first is not None:
         window_test(s, first, dev, args, deadline, now)
@@ -2723,6 +2760,7 @@ def line_room(schedule, key, dev, args, deadline, now=None):
         why = send_block(key, phone, schedule["anchors"], now)
         if why:
             raise NoSend(f"the anchors: {why}: the line not joined")
+    s = planned_sitting(schedule, key, dev, args, info, deadline, start=now) if deadline is not None else None
     states = part_states(schedule, key, dev, args, info, phone, now)
     first = first_part(states, final=False)
     if first is None:
@@ -2732,13 +2770,15 @@ def line_room(schedule, key, dev, args, deadline, now=None):
         lacks = [f"{p.tag}: {s.why}" for p, s in states if s.word == NO_BUILD]
         if lacks:       # not "nothing left": the week still lacks these
             raise BuildShort(f"no part left to run now: {'; '.join(lacks)}: the line not joined")
+        long = [f"{p.tag}: {s.why}" for p, s in states if s.word == TOO_LONG]
+        if long:
+            raise NoRoom(f"no list left that a night holds: {'; '.join(long)}: the line not joined")
         return now, 0.0, NOTHING_LEFT, None
     if deadline is None:
         window = float(schedule.get("retry", {}).get("busy_window_minutes", 120)) * 60
         return (now + datetime.timedelta(seconds=window), window / 60,
                 f"no release_by: the busy window of {window / 60:.0f} min", first.tag)
-    anchor, part = first_need(planned_sitting(schedule, key, dev, args, info, deadline), first.cells,
-                              profile=getattr(args, "profile", False) and dev["platform"] == "android")
+    anchor, part = first_need(s, first.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
     need = anchor + part + hold_eta.GATE_RESERVE_S
     return (deadline - datetime.timedelta(seconds=need), need / 60,
             f"release_by {deadline:%H:%M} less the anchor phase ~{hold_eta.fmt_span(anchor)} and {first.tag} "
@@ -4900,7 +4940,16 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             try:
                 if platform == "android" and not dry:
                     send_first(hold, dev, phone, cells_file, run_env, session_timeout)
-                rc = run_matrix(cells_file, platform, camp, run_env, session_timeout, dry, watch=eta, hold=hold)
+                limit = session_timeout
+                if deadline is not None and cells_file == info.get("again"):
+                    # its last run was too long: this one ends by release_by, however far it is
+                    limit = min(limit, max((deadline - (at if dry else datetime.datetime.now())).total_seconds()
+                                           - hold_eta.GATE_RESERVE_S, 60.0))
+                    log(f"{tag}: too long for a night last time, once more as the first list; stopped after "
+                        f"{hold_eta.fmt_span(limit)}, for release_by")
+                rc = run_matrix(cells_file, platform, camp, run_env, limit, dry, watch=eta, hold=hold)
+                if rc == 124 and cells_file == info.get("again"):
+                    cuts += f"; {tag} was too long twice running and was stopped: it waits, the next step is to split the list"
                 if getattr(args, "profile", False) and platform == "android" and rc != 124:
                     # a retake's native-benchmark row: the per-op pair in the same campaign, under the hold
                     prof_rc = run_profile(cells_file, camp, run_env, PROFILE_TIMEOUT_S, dry, watch=eta, hold=hold)
@@ -5028,6 +5077,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if out[word]:
                 reason += f"; {said}: " + ", ".join(os.path.basename(p.cells) if word == NO_BUILD else p.tag
                                                     for p in out[word])
+        reason += "".join(f"; not started, {p.tag}: {info['long'][p.cells]}" for p in out[TOO_LONG])
         if came_short:
             reason += f"; rows without a number, due again this week: {', '.join(came_short)}"
         if errors:
@@ -5790,10 +5840,12 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     if pending:
         done = [f"{p['tag']} admitted {covered[p['tag']][0][0]:%F %H:%M}" for p in parts
                 if p["tag"] not in pending]
-        # a part this firing made or gave up is not its next one (all of them: the first, which part_state skips)
-        tried = getattr(args, "skip_tonight", None) or ()
+        # a part this firing made or gave up is not its next one, nor one too long for a night (all of them: the first,
+        # which part_state skips); one that starts once more goes first
         left = [p for p in parts if p["tag"] in pending]
-        return (next((p for p in left if p["cells"] not in tried), left[0]),
+        again, long = long_parts(schedule, key, dev, args, left, now.replace(tzinfo=None))
+        tried = set(getattr(args, "skip_tonight", None) or ()) | set(long)
+        return (next((p for p in sorted(left, key=lambda p: p["cells"] != again) if p["cells"] not in tried), left[0]),
                 f"the first part pending this week (pending: {', '.join(pending)}"
                 + (f"; {', '.join(done)}" if done else "") + ")")
     rerun = week_rerun(sessions, session_cells, week_start(now),
@@ -5804,6 +5856,20 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     part = min((p for p in parts if not p.get("every")), key=lambda p: covered[p["tag"]][0][0])
     return part, (f"every part admitted this week; the one whose newest session is the oldest "
                   f"({covered[part['tag']][0][0]:%F %H:%M})")
+
+
+def long_parts(schedule, key, dev, args, parts, now):
+    """(the cells file of the part that starts once more or None, those of the parts too long to start at `now`): what
+    planned_sitting says of a sitting of each."""
+    deadline = release_deadline(dev, now, getattr(args, "release_by", None))
+    again, long = None, []
+    for p in parts if deadline is not None else ():
+        info = {}
+        planned_sitting(schedule, key, dev, argparse.Namespace(**dict(vars(args), part_entry=p, rerun_files={})), info, deadline,
+                        send=False, start=now)
+        again = again or info.get("again")
+        long += [f for f in info["long"] if f == p["cells"]]
+    return again, long
 
 
 def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None):
@@ -6408,6 +6474,7 @@ def night_runs(schedule, key, dev, args, start, builds):
             rargs = argparse.Namespace(**dict(vars(largs), cells=made[0],
                                               profile=regression_watch.profile_plan(dev["platform"], entries)[0]))
             sittings.append((rargs, [Part(made[0], 0.0, "retake" + catalog_suffix(catalog), RETAKE)]))
+            largs.skip_tonight = largs.skip_tonight | {made[0]}     # the week's lists are not the first of the night then
     if not week_state(schedule, dev, sessions, known["session_cells"], week_start(at), known["session_gate"])[0]:
         largs.part_entry = sitting_part(schedule, key, dev, largs, now=at, **known)[0]
         largs.week_left = sitting_left(schedule, key, dev, largs, now=at, **known)
@@ -6425,8 +6492,12 @@ def night_runs(schedule, key, dev, args, start, builds):
                 + " (by hand: android/README.md, 'Side builds')")
     out = []
     for sargs, plan in sittings:
-        s = planned_sitting(schedule, key, dev, sargs, info, send=False)
-        for p in plan:
+        s = planned_sitting(schedule, key, dev, sargs, info, release_deadline(dev, start), send=False, start=start)
+        for p in [p for p in plan if p.cells in info.get("long", ())]:
+            log(f"{p.tag}: not run tonight, nothing sent for it: {info['long'][p.cells]}")
+        for p in sorted(plan, key=lambda p: p.cells != info.get("again")):
+            if p.cells in info.get("long", ()):
+                continue
             if p.cells in info["side_build_missing"]:
                 out += [(p, 7 * 86400.0)] if p.kind == RETAKE else []
                 continue
