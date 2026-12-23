@@ -97,9 +97,9 @@ In a week with a new version, each row that both versions run on an Android phon
 
 On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
 
-To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secrets `TELL_TO` and `HF_TOKEN`. The bucket stays, and Google bills its storage until you delete it.
+To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. A job that you cancel on GitHub leaves the phones running, and its run goes on with the next start, 16 minutes later at the earliest. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secrets `TELL_TO` and `HF_TOKEN`. The bucket stays, and Google bills its storage until you delete it.
 
-In a private repository GitHub counts the minutes of the job against your plan. The job waits while the phones measure, at most 350 minutes a start.
+In a private repository GitHub counts the minutes of the job against your plan. The job waits while the phones measure: about 90 minutes for the default week, by the estimate, and at most 350 a start. [GitHub Free](https://docs.github.com/en/billing/concepts/product-billing/github-actions) includes 12 dollars a month. At 0.006 dollars a minute these are 2,000 minutes, and a month of weekly runs with the daily starts between them needs about 500.
 
 ## ExecuTorch beside them
 
@@ -119,7 +119,7 @@ We build LiteRT-LM for Android from the tag of its release. A new release is mea
 
 ## Settings
 
-A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. In a fork of this repository git ignores the file, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
+A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. Without it a run measures the default week. If nothing may start when the file is missing, give it another name, for example `phones.json`, and write that name into weekly-phones.yml, below `uses:`, as `with: {settings: phones.json}`. A run that does not find it then ends with exit code 2 and costs nothing. In a fork of this repository git ignores the file, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
 
 | Setting | Default | |
 |---|---|---|
@@ -127,7 +127,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `devices` | `["m1q-36", "iphone16pro-18-3", "tokay-35"]` | Device Run's ids; these are a Galaxy S26, an iPhone 16 Pro and a Pixel 9 |
 | `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
-| `days_between_runs` | `7` | |
+| `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing |
 | `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own |
 | `models` | `5` | how many models of our list, from its top |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
