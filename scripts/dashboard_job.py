@@ -4418,8 +4418,10 @@ def leave_post(key, dev, args, code, dirs):
     code than 0 there is one when a part came home whole."""
     if not dirs or (code != EXIT_OK and not whole_parts(dirs)):
         return
-    if args.dry_run or NO_POST or dev["platform"] not in FIRING_PLATFORMS:
+    if args.dry_run or NO_POST:
         post_sitting(code, dirs, args.dry_run, post_args(args, dirs))
+    elif dev["platform"] not in FIRING_PLATFORMS:
+        post_noted(key, dirs, post_args(args, dirs))
     else:
         _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
                        functools.partial(post_noted, key, dirs, post_args(args, dirs), code)))
@@ -4467,7 +4469,8 @@ def post_sitting(code, dirs, dry, extra=(), *, whole_only=False):
 
 
 # What still owes its post. A sitting is measured once a week, so one whose firing ended before its post did (a restart or a
-# kill while the post waited for this machine's timing, a post that gave up behind another one) would never become public. The
+# kill while the post waited for this machine's timing, a post that gave up behind another one) would never become public. A
+# post that gives up is not made to wait longer: a phone's firing stands still behind its post, and the next firing posts. The
 # note is written before anything says that the sitting is done, and goes when a commit holds it or a post gave it to a person
 # (REVIEW.md). A sitting measured with --no-post gets no note: whoever ran it posts it by hand.
 POST_TRIES = 3      # firings that try one sitting's post before a person has to
@@ -4506,7 +4509,7 @@ def owe_post(key, dirs, extra=()):
 
 
 def post_noted(key, dirs, extra=(), code=EXIT_OK):
-    """The post of a phone's sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
+    """The post of a sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
     gives the sitting to a person, in a line of its own, once."""
     t0, started = time.time(), time.strftime("%F %T")
     _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
@@ -4520,16 +4523,16 @@ def post_noted(key, dirs, extra=(), code=EXIT_OK):
 
 
 def owing_phones(schedule, key, own=None):
-    """The phones whose owed posts main() takes up: the one it measured, and for the shared firing (`own`: own_firings()) every
-    one without a loaded firing of its own, whichever it chose."""
+    """The devices whose owed posts main() takes up: the one it measured, and for the shared firing (`own`: own_firings())
+    every one without a loaded firing of its own, whichever it chose."""
     return [k for k in schedule["devices"] if k == key or (own is not None and not own.get(k, {}).get("loaded"))]
 
 
 def take_owed(key, dev, args):
-    """What earlier firings of this phone still owe goes to this firing's own work after the phone (after_phone). None while the
+    """What earlier firings of this device still owe goes to this firing's own work after it (after_phone). None while the
     firing that owes it is still at it: that one keeps .post.lock.<key> until its process ends, however it ends."""
     name = f".post.lock.{key}"
-    if args.dry_run or NO_POST or dev.get("platform") not in FIRING_PLATFORMS or (name not in _LOCKS and _try_lock(name) is not None):
+    if args.dry_run or NO_POST or (name not in _LOCKS and _try_lock(name) is not None):
         return
     for owed in owed_posts(key):
         if owed["tries"] < POST_TRIES:
@@ -4555,7 +4558,7 @@ def attempt(schedule, key, dev, attempt_no, args):
     with stoppable(dev["platform"] in FIRING_PLATFORMS and not args.dry_run):
         try:
             got = sitting_of(schedule, key, dev, attempt_no, args, desk)
-            if got[0] == EXIT_OK and not args.dry_run and dev["platform"] in FIRING_PLATFORMS:
+            if got[0] == EXIT_OK and not args.dry_run:
                 owe_post(key, got[3], post_args(args, got[3]))      # before the ledger says that it is done
             return got
         finally:
@@ -5516,13 +5519,15 @@ def ddp_slot(schedule, key, dev, args, cells=None, suffix=None):
         code, reason = EXIT_CONFIG, str(e)
         log(f"CONFIG: {e}")
     if not args.dry_run:
+        if code == EXIT_OK:
+            owe_post(key, sitting, post_args(args, sitting))      # before the ledger says that it is done
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": camp or "",
                 "verdict": VERDICT_NAME.get(code, str(code)), "exit": code,
                 # room for unknown run flags: each names a record by its path
                 "reason": one_line(reason, 4000),
                 "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
     log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-    post_sitting(code, sitting, args.dry_run, post_args(args, sitting))
+    leave_post(key, dev, args, code, sitting)
     return code
 
 

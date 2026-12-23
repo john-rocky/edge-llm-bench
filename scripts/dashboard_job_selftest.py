@@ -8379,6 +8379,36 @@ def owed_cases(tmp, dj):
     other.wait()
     after = fire(nb, commits, **done)[0]
     dj._unlock(".post.lock.nb")
+    # --- a Mac's sitting and a lab unit's owe their post as a phone's does
+    nb = bench("others")
+    here = argparse.Namespace(dry_run=False, post_page_out=None, no_page_commit=False, started_at=night)
+    units, kept = {"mac": {"platform": "mac"}, "lab": {"platform": "ddp", "display": "Lab", "ddp_id": "u-1"}}, {}
+    for key, dev in units.items():
+        rel, posts = f"results/raw/2099-01-01-dashboard-v1-{key}-x", []
+        os.makedirs(os.path.join(nb.base, rel))
+        Path(nb.base, rel, "SESSION.json").write_text("{}")
+
+        def sent(code, dirs, dry, extra=(), gives_up=lambda: not posts):
+            """A post that gives up behind another one leaves no commit; the one after it goes through."""
+            if not gives_up():
+                commits(nb, dirs)
+            posts.append(list(dirs))
+        made = (dj.EXIT_OK, "ok", rel, [rel])
+        with nb.on(night, post_sitting=sent, sitting_of=lambda *a: made, ddp_sitting=lambda *a: made):
+            if key == "lab":
+                dj.ddp_slot({"devices": units}, key, dev, here)
+            else:
+                code, _, _, dirs = dj.attempt({"devices": units}, key, dev, 1, here)
+                noted = [o["dirs"] for o in dj.owed_posts(key)]
+                dj.leave_post(key, dev, here, code, dirs)
+            for _ in range(2):
+                dj.take_owed(key, dev, here)
+                dj.after_phone()
+            dj._unlock(f".post.lock.{key}")
+        kept[key] = len(posts), dj.owed_posts(key)
+    ok(noted == [["results/raw/2099-01-01-dashboard-v1-mac-x"]] and kept == {"mac": (2, []), "lab": (2, [])},
+       f"owed post: a Mac's sitting and a lab unit's whose post gave up behind another one are posted by the next firing, once "
+       f"({noted}; {kept})")
     three = {"devices": {"p1": {}, "p2": {}, "mac": {}}}
     asked = [dj.owing_phones(three, *x) for x in (("p1", None), (None, {"p1": {"loaded": True}, "p2": {"loaded": False}}), (None, None))]
     ok(asked == [["p1"], ["p2", "mac"], []],

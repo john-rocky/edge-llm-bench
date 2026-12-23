@@ -1832,11 +1832,11 @@ whole plan, by the anchor folder beside it, and at a lab unit by the campaign's 
 A lab unit's sitting that was cut after it had started cloud sessions waits for a
 person, as one that was not admitted does.
 
-**A sitting that owes its post.** Before the ledger says that a phone's sitting is
-done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
+**A sitting that owes its post.** Before the ledger says that a sitting is done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
 come. The note goes when a commit holds the sitting's dirs, or a post gave them to a
 person (`REVIEW.md`). When the firing ends before its post did (a kill, a restart),
-the next firing of that phone posts the sitting, also when it finds nothing to
+or the post gave up after 30 minutes behind other posts,
+the next firing of that device posts the sitting, also when it finds nothing to
 measure; the shared firing does it for a phone without a firing of its own. After three posts that left no commit one ledger line names the command for
 a person. A sitting measured with `--no-post` gets no note.
 
