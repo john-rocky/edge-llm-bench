@@ -455,8 +455,12 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         if two_pass:
             passes, launch_checks = run_cell.two_pass_launch(
                 console, runtime, None if job["backend"] == "npu" and runtime == "litert-lm" else job["ctxNote"], budget,
-                job["secondPassRest"], mask=job["mask"], count=job.get("passes", 2))
+                job["secondPassRest"], mask=job["mask"], count=job.get("passes", 2), et=et)
             iteration_metrics = [one["metrics"] for one in passes]
+            if et:
+                et_fields = run_cell.executorch_pass_fields(passes, et, budget, job["contextTokens"],
+                                                            run_cell.phone_settings.threads(runtime, job["backend"]))
+                launch_checks["protocolFlags"] += et_fields["flags"]
             metrics = iteration_metrics[0]
         elif paired or litert_chat:
             iteration_metrics, launch_checks = parsers.context_prompt_results(console, job["contextTokens"], budget)
@@ -595,7 +599,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line)
         if exit_code != 0:
             launch_checks["protocolFlags"].append(f"engine-exit-{exit_code}")
-        stamp_suffix = (run_cell.executorch_stamp(job["backend"]) if et
+        stamp_suffix = (run_cell.executorch_stamp(job["backend"]) + (run_cell.TWO_PASS_STAMP if two_pass else "") if et
                         else run_cell.LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
                         else run_cell.TWO_PASS_STAMP if two_pass else "")
         metrics.update({"coldRun": cold, "harnessStamp": HARNESS_STAMP + stamp_suffix,

@@ -3711,7 +3711,7 @@ def run_logged(cmd, env, watch=None):
 
 
 # the engines this bench starts on a phone, as `ps -A` names them
-ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_bench|gemma4_e2e_runner")
+ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_|et_gemma4_|gemma4_e2e_")
 # seconds an engine left on the phone gets to end by itself, then after a TERM, then after a KILL: together well inside the
 # 20 s launchd gives a job it ends
 ENGINE_END_S = 3

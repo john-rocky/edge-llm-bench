@@ -1736,11 +1736,11 @@ def choice_cases(tmp, dj, state):
                     "android executorch own-export/Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048 short-chat "
                     "backend=qnn local=1 file=Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048.pte exclude=gone")
     ok(dj.side_build_tools(et) == [
-        "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/llama_main",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/et_native_bench",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/gemma4_e2e_runner",
-        "/data/local/tmp/llmbench/executorch-v1.5.1/llama_main"],
-       "an ExecuTorch row's runner counts as its file's tool: the family's runner under executorch-<tag>[-<backend>]/, "
+        "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/et_llama_passes",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_gemma4_passes",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_llama_passes",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_native_bench"],
+       "an ExecuTorch row's program counts as its file's tool: the family's program of two passes under executorch-<tag>[-<backend>]/, "
        "et_native_bench for a native-benchmark row; none for the anchor row or an excluded row (its qnn folder is absent)")
     ort = cells_file("ort-android-x.cells",
                      "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
@@ -6882,6 +6882,26 @@ def programs_that_changed(nb, dj, bins, phones):
            and on == {**old, **{f"{rc.ORTGENAI_FOLDER}/{n}": b for n, b in new.items()}},
            f"programs: a phone with ONNX Runtime GenAI's folder of before gets the new one whole and its {task} row runs; the old "
            f"folder stays as it is ({before}; {copies}; {after}; {sorted(on)})")
+    # ExecuTorch: its rows start two programs more, which the folder of before lacks
+    tag = "v1.5.1"
+    makers = {n: f"et {n}".encode() for n in ("llama_main", "gemma4_e2e_runner", "et_native_bench")}
+    ours = {n: f"et {n}".encode() for n in rc.parsers.EXECUTORCH_PASS_PROGRAMS.values()}
+    folder = f"executorch-{tag}"
+    pins = {"android_pins": real["android_pins"], "executorch": {tag: {f"{n}_sha256": sha(b) for n, b in {**makers, **ours}.items()}}}
+    host(folder, {**makers, **ours})
+    for model in ("Qwen3-0.6B", "gemma-4-E2B-it"):
+        there = {f"{folder}/{n}": b for n, b in makers.items()}
+        before, copies, after, on = filled(nb, dj, bins, phones, pins, f"android executorch own-export/{model}-ET1.5.1-x short-chat "
+                                           f"backend=xnnpack local=1 file={model}-ET1.5.1-x.pte recipe=x", there)
+        ok(list(before.values()) == [dj.NO_TOOL_THERE] and [c[0] for c in copies] == [f"/data/local/tmp/llmbench/{folder}"]
+           and after == {} and on == {**there, **{f"{folder}/{n}": b for n, b in ours.items()}},
+           f"programs: a phone whose ExecuTorch folder lacks the programs that make two passes gets them, the others stay, and the "
+           f"row of {model} runs ({before}; {copies}; {after}; {sorted(on)})")
+    # what a run cut short may leave on the phone: every program the rows start, by its name or the 15 characters the kernel keeps
+    names = {*map(os.path.basename, rc.KEY_BY_BIN), *makers, *ours}
+    unseen = sorted(n for n in names if not (dj.ENGINES_RE.search(n) and dj.ENGINES_RE.search(n[:15])))
+    ok(not unseen and not dj.ENGINES_RE.search("sh"),
+       f"programs: the job and the guard of the new releases know every engine on the phone by its name (not known: {unseen})")
 
 
 def hold_cases(tmp, dj):

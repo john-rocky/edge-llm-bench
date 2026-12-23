@@ -700,7 +700,7 @@ outputs under `automation/sessions/`).
   runners refuse the `spm-lite` flavor; always build via
   `scripts/build_yardstick_mac.sh`.
 - **Android text tasks count the second pass of a launch**
-  (LiteRT-LM, llama.cpp and ONNX Runtime GenAI; ExecuTorch still makes one).
+  (LiteRT-LM, llama.cpp, ONNX Runtime GenAI and ExecuTorch).
   A record of two passes names it in `conditions.countedPass`.
   A phone needs `llama-server` beside `llama-cli` for it (`android/README.md`);
   every deviation is listed in `methodology/android.md`.

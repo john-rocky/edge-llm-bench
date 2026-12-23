@@ -571,7 +571,7 @@ def parse_ortgenai(text):
 
 RE_ORTGENAI_PASS = re.compile(r"^ORTGENAI_PASS (.*)$", re.M)
 RE_ORTGENAI_PASSES_END = re.compile(r"^ORTGENAI_PASSES_END ", re.M)
-RE_FIRST_TOKEN_AT = re.compile(r"^ORTGENAI_PASS pass=1 .*\bfirst_token_at=(\d+\.\d+)", re.M)
+RE_FIRST_TOKEN_AT = re.compile(r"^(?:ORTGENAI_PASS|ET_PASS_END) pass=1 .*\bfirst_token_at=(\d+\.\d+)", re.M)
 
 
 def own_pass_first_token_at(console):
@@ -1768,6 +1768,74 @@ def parse_gemma4_runner(stdout, stderr=""):
     if "promptTokenCount" not in m or "generatedTokenCount" not in m:
         out["flags"].append("stats-report-incomplete")
     return out
+
+
+# The program that makes several passes over the library of a maker's one-pass program (android/executorch/); its output between
+# two ET_PASS lines is the maker's program's, so the maker's program's reader reads each pass.
+EXECUTORCH_PASS_PROGRAMS = {"llama_main": "et_llama_passes", "gemma4_e2e_runner": "et_gemma4_passes"}
+RE_ET_PASS = re.compile(r"^ET_PASS (.*)\n", re.M)
+RE_ET_PASS_END = re.compile(r"^ET_PASS_END (.*)$", re.M)
+RE_ET_PASSES_END = re.compile(r"^ET_PASSES_END ", re.M)
+
+
+def _executorch_blocks(stream):
+    """One output stream of a several-pass program -> (what stands before pass 1, [(ET_PASS's values, the pass's output,
+    ET_PASS_END's values or None: the pass did not end)])."""
+    marks = list(RE_ET_PASS.finditer(stream))
+    blocks = []
+    for n, mark in enumerate(marks):
+        text = stream[mark.end():marks[n + 1].start() if n + 1 < len(marks) else len(stream)]
+        end = RE_ET_PASS_END.search(text)
+        blocks.append((_key_values(mark.group(1)), text[:end.start()] if end else text,
+                       _key_values(end.group(1)) if end else None))
+    return stream[:marks[0].start()] if marks else stream, blocks
+
+
+def parse_executorch_passes(stdout, stderr, runner, prompt=None, logged=True):
+    """stdout and stderr of et_llama_passes or et_gemma4_passes with --passes N (N > 1); runner = the maker's program it stands
+    for -> (passes, launch), as parse_ortgenai_passes. Each pass has "parsed": parse_executorch's or parse_gemma4_runner's dict
+    of its own part of the two streams (the log before pass 1, threads and metadata, belongs to every pass), and metrics from it;
+    et_gemma4_passes prints its times unrounded and those are taken. A pass's flags: not-from-an-empty-cache (the library's
+    log: the positions filled after the prompt are not the prompt's tokens), empty-cache-witness-missing (no such line; not asked
+    for with logged=False, a build without the library's log, as the Mac's release build)."""
+    _, said = _executorch_blocks(stdout)
+    before, log_blocks = _executorch_blocks(stderr)
+    launch = {"startedAt": said[0][0].get("process_started_at") if said else None, "readyAt": None, "firstWordAt": None,
+              "why": "ok" if RE_ET_PASSES_END.search(stdout) else "the launch was cut"}
+    passes = []
+    for n, (_, text, end) in enumerate(said):
+        log = before + (log_blocks[n][1] if n < len(log_blocks) else "")
+        parsed = parse_executorch(text, log, prompt) if runner == "llama_main" else parse_gemma4_runner(text, log)
+        metrics, flags = dict(parsed["metrics"]), []
+        times = end or {}
+        if runner == "llama_main" and logged:
+            filled = RE_ET_MAX_NEW.findall(log)
+            if not filled:
+                flags.append("empty-cache-witness-missing")
+            elif filled[-1][1] != filled[-1][2]:
+                flags.append("not-from-an-empty-cache")
+        for rate, tokens, ms in (("promptTokensPerSecond", "prompt_tokens", "prefill_ms"),
+                                 ("decodeTokensPerSecond", "generated_tokens", "generation_ms")):
+            if times.get(ms) and tokens in times:
+                metrics[rate] = times[tokens] / times[ms] * 1000
+        if times.get("prefill_ms"):
+            metrics["firstTokenLatencyMS"] = times["prefill_ms"]
+        first = [times.get(k) for k in ("started_at", "first_token_at")]     # the call and the first token, the tokenizer between them
+        passes.append({"metrics": metrics, "reply": parsed["text"] or "", "flags": flags + parsed["flags"], "parsed": parsed,
+                       "questionToFirstTokenMS": round((first[1] - first[0]) * 1000, 3) if None not in first else None,
+                       "startedAt": times.get("started_at"), "firstTokenAt": times.get("first_token_at"),
+                       "endedAt": times.get("ended_at")})
+    if passes:
+        launch["firstWordAt"] = passes[0]["firstTokenAt"]
+        load = passes[0]["metrics"].get("loadTimeSeconds")
+        launch["readyAt"] = launch["startedAt"] + load if None not in (load, launch["startedAt"]) else None
+    return passes, launch
+
+
+def executorch_two_pass_results(stdout, stderr, runner, prompt, context_tokens, budget, expected=2, logged=True):
+    """An et_llama_passes or et_gemma4_passes launch -> (iterations, checks, passes, launch) (_several_pass_results)."""
+    passes, launch = parse_executorch_passes(stdout, stderr, runner, prompt, logged)
+    return _several_pass_results(passes, launch, stdout, context_tokens, budget, expected)
 
 
 def _sha256(path):

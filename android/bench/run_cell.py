@@ -1098,7 +1098,8 @@ def side_build_pins(build, pins):
     entry = pins.get(build.engine, {}).get(build.label, {})
     if build.engine == "executorch":
         backend = os.path.basename(build.path)[len(f"executorch-{build.label}"):].replace("-", "_")
-        return {r: entry[f"{r}{backend}_sha256"] for r in EXECUTORCH_RSS_NOTE if f"{r}{backend}_sha256" in entry}
+        return {r: entry[f"{r}{backend}_sha256"] for r in (*EXECUTORCH_RSS_NOTE, *parsers.EXECUTORCH_PASS_PROGRAMS.values())
+                if f"{r}{backend}_sha256" in entry}
     tools, libs = SIDE_DIRS[build.engine]
     return {**{os.path.join(tools, os.path.basename(t)): entry[field] for t, (engine, field) in KEY_BY_BIN.items()
                if engine == build.engine and field in entry and t != "litert_lm_endurance_main"},
@@ -1461,18 +1462,40 @@ def second_pass_rest(runtime, backend, engine_build=None):
 
 
 # The runtimes whose passes a program of the bench's makes over the engine's own library, because the maker's program makes one:
-# ortgenai_run (android/ortgenai/).
-OWN_PASS_RUNTIMES = ("onnxruntime-genai",)
+# ortgenai_run (android/ortgenai/), et_llama_passes and et_gemma4_passes (android/executorch/; XNNPACK build only).
+OWN_PASS_RUNTIMES = ("onnxruntime-genai", "executorch")
 
 
 def own_pass_flags(runtime, backend):
     """--passes and --rest of those programs, with the space before them."""
-    return f" --passes {PASSES} --rest {second_pass_rest(runtime, backend)}"
+    between = "=" if runtime == "executorch" else " "
+    return f" --passes{between}{PASSES} --rest{between}{second_pass_rest(runtime, backend)}"
 
 
-def own_pass_results(console, context_tokens, budget, count):
-    """The passes of a launch of those programs -> (iterations, checks, passes, launch), as parsers.llama_two_pass_results."""
+def own_pass_results(console, runtime, context_tokens, budget, count, et=None):
+    """The passes of a launch of those programs -> (iterations, checks, passes, launch), as parsers.llama_two_pass_results.
+    et = parsers.executorch_inputs', for an executorch launch."""
+    if runtime == "executorch":
+        return parsers.executorch_two_pass_results(*executorch_streams(console), et["runner"], et["promptText"],
+                                                   context_tokens, budget, count)
     return parsers.ortgenai_two_pass_results(console, context_tokens, budget, count)
+
+
+def executorch_pass_fields(passes, et, budget, declared_context, cpu_threads=None):
+    """executorch_fields of a launch of several passes (two_pass_launch): the counted pass's, with the flags of every pass.
+    A pass's metrics get what the record fields add to them (the runner's own peak memory)."""
+    fields = []
+    for one in passes:
+        parsed = one["read"].get("parsed") or (  # a pass that did not come: an empty report
+            parsers.parse_executorch("", "", et["promptText"]) if et["runner"] == "llama_main" else parsers.parse_gemma4_runner(""))
+        fields.append(parsers.executorch_record_fields(parsed, et, budget, declared_context, cpu_threads))
+        one["metrics"].update({k: v for k, v in fields[-1]["metrics"].items() if one["metrics"] and k not in one["metrics"]})
+        # the parser's own flags of a pass stand in the launch's checks already (parsers.executorch_two_pass_results)
+        fields[-1]["flags"] = [flag for flag in fields[-1]["flags"] if flag not in parsed["flags"]] if one["read"] else []
+    counted = fields[1]
+    counted["conditions"]["passProgram"] = parsers.EXECUTORCH_PASS_PROGRAMS[et["runner"]]
+    counted["flags"] = list(dict.fromkeys(flag for one in fields for flag in one["flags"]))
+    return counted
 
 
 def llama_request_path(prompt_dev, model):
@@ -1901,13 +1924,13 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                      f"--prefill_tokens={p} --decode_tokens={d}{threads} 2>{EXECUTORCH_STDERR}")
             return f"sh -c {shlex.quote(inner)}", binname, parsers.EXECUTORCH_NATIVE_SAMPLER, \
                 context_tokens or "export-fixed"
-        binname = executorch_binname(backend, runner, engine_build)
+        binname = executorch_binname(backend, parsers.EXECUTORCH_PASS_PROGRAMS[runner] if two_pass else runner, engine_build)
         tokenizer_dev, rendered_dev = executorch_device_paths(model_dev, task)
         prompt_arg = (f"--prompt_file={rendered_dev}" if runner == "llama_main"
                       else f'--prompt="$(cat {prompt_dev})"')
         inner = (f"exec ./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
-                 f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}{threads} "
-                 f"2>{EXECUTORCH_STDERR}")
+                 f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}{threads}"
+                 f"{own_pass_flags(runtime, backend) if two_pass else ''} 2>{EXECUTORCH_STDERR}")
         return f"sh -c {shlex.quote(inner)}", binname, parsers.EXECUTORCH_SAMPLER, \
             context_tokens or "export-fixed"
     if runtime == "onnxruntime-genai":
@@ -1960,6 +1983,8 @@ def tool_in_own_folder(runtime, model_id, task, opts):
         runner = parsers.executorch_runner_for(opts.get("file") or model_id)
         if native:      # forced counts run et_native_bench over llama_main's parts, Qwen 3 only
             runner = parsers.EXECUTORCH_NATIVE_RUNNER if runner == "llama_main" else None
+        elif runner and counts_second_pass(runtime, task):
+            runner = parsers.EXECUTORCH_PASS_PROGRAMS[runner]
         return f"{DEV_DIR}/{executorch_binname(opts.get('backend', 'xnnpack'), runner, tag)}" if runner else None
     if runtime == "onnxruntime-genai":
         return f"{ORTGENAI_DIR}/{'model_benchmark' if native else 'ortgenai_run'}"
@@ -2013,12 +2038,17 @@ def executorch_stderr(serial):
                serial, retries=1)
 
 
+def executorch_streams(console):
+    """The runner's (stdout, stderr) out of a launch's console (executorch_fields)."""
+    engine = console.split("===ENGINE_OUTPUT===\n", 1)[-1]
+    stdout, _, stderr = engine.partition("\n===ENGINE_STDERR===\n")
+    return stdout[:stdout.rfind("EXIT_CODE=")] if "EXIT_CODE=" in stdout else stdout, stderr
+
+
 def executorch_fields(console, et, budget, declared_context, cpu_threads=None):
     """One executorch launch's console (run_once's, with the runner's stderr appended after
     ===ENGINE_STDERR===) -> parsers.executorch_record_fields. cpu_threads = the count its command asked for."""
-    engine = console.split("===ENGINE_OUTPUT===\n", 1)[-1]
-    stdout, _, stderr = engine.partition("\n===ENGINE_STDERR===\n")
-    stdout = stdout[:stdout.rfind("EXIT_CODE=")] if "EXIT_CODE=" in stdout else stdout
+    stdout, stderr = executorch_streams(console)
     if et["runner"] == parsers.EXECUTORCH_NATIVE_RUNNER:
         parsed = parsers.parse_et_native_bench(stdout, stderr, *et["native"])
     elif et["runner"] == "llama_main":
@@ -2432,7 +2462,7 @@ def start_to_first_word(console, runtime):
     return {"startToFirstWordMS": round((first - start) * 1000, 1), "startToFirstWordBasis": basis}
 
 
-def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None):
+def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None, et=None):
     """A text launch of two passes (counts_second_pass) -> (passes, checks): passes = {"metrics", "conditions", "reply",
     "capped", "flags"} of each, in order, count (PASSES) at least; checks = the launch's flags. context_tokens = the context the command asked
     for, None where it asked for none (the NPU). Read by main() and by android/ddp/record.py.
@@ -2441,14 +2471,15 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     on every later pass, restBeforePassSeconds (from the engine's own times), loadSeconds, passStartedAt and
     pass_cpu_conditions'. A pass that did not come keeps an empty place: its record says what is missing, and nothing is
     filled from the other. A pass after the counted one (a trial's) carries a flag that keeps it out of every number.
-    "read" of a pass = what the reader of the bench's own programs gives beside that, {} for the other engines."""
+    et = parsers.executorch_inputs' of an executorch launch. "read" of a pass = what the reader of the bench's own programs
+    gives beside that (own_pass_results), {} for the other engines."""
     count, read = count or PASSES, []
     if not isinstance(context_tokens, int):     # a word (bundle-default, export-fixed): the command named no length
         context_tokens = None
     if runtime == "llama.cpp" or runtime in OWN_PASS_RUNTIMES:
         metrics, checks, read, launch = (
             parsers.llama_two_pass_results(console, context_tokens, budget, count) if runtime == "llama.cpp"
-            else own_pass_results(console, context_tokens, budget, count))
+            else own_pass_results(console, runtime, context_tokens, budget, count, et))
         times, replies = [(p["startedAt"], p["endedAt"]) for p in read], [p["reply"] for p in read]
         load = (launch["readyAt"] - launch["startedAt"]
                 if None not in (launch["readyAt"], launch["startedAt"]) else None)
@@ -2993,9 +3024,11 @@ def main():
         if paired or litert_chat:
             if two_pass:
                 passes, launch_checks = two_pass_launch(console, args.runtime, None if litert_npu else ctx_note,
-                                                        args.max_tokens or budget, rest, mask)
+                                                        args.max_tokens or budget, rest, mask, et=et)
                 iteration_metrics = [one["metrics"] for one in passes]
-                if ort:
+                if et:
+                    et_fields = executorch_pass_fields(passes, et, args.max_tokens or budget, args.context_tokens, cpu_threads)
+                elif ort:
                     ort_report, ort_loaded = (passes[1]["read"].get(k) for k in ("report", "libraries"))
                     ort_text = passes[1]["reply"]
             else:
@@ -3153,7 +3186,7 @@ def main():
         if high_water:
             metrics["memoryPeakResidentMB"] = max(high_water) / 1024
         if et:
-            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend)
+            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend) + (TWO_PASS_STAMP if two_pass else "")
             engine_peak = metrics.get("memoryPeakEngineReportedMB")
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak

@@ -23,6 +23,11 @@
 # (et_native_bench.cpp + its CMake glue, linking what llama_main links), with the NDK toolchain.
 # Like gemma4_e2e_runner it is built for ET_BACKEND=xnnpack.
 #
+# et_llama_passes and et_gemma4_passes (android/executorch/, on request too) run one prompt several times in one process:
+# llama_main's and gemma4_e2e_runner's own main() with a loop. They come out of the same two CMake projects as the maker's
+# program beside them (android/executorch/passes.cmake: its sources, options and libraries, our main()), so their stage is
+# that program's stage. ET_BACKEND=xnnpack only.
+#
 # A runner already in the output directory is replaced only by identical bytes or with
 # ET_REPLACE=1: the pin registry holds its sha256, and a rebuild that differs would stamp
 # every later record 'unknown'. BUILD_INFO.json keeps one entry per runner (runners.<name>)
@@ -51,7 +56,8 @@
 #   GLSLC           vulkan only (default: glslc on PATH)
 #   ET_JOBS         parallel build jobs (default: 16, as in the README)
 #   ET_RUNNERS      runners to build (default: "llama_main gemma4_e2e_runner" for xnnpack,
-#                   "llama_main" for vulkan; et_native_bench on request, xnnpack only)
+#                   "llama_main" for vulkan; et_native_bench, et_llama_passes and et_gemma4_passes on
+#                   request, xnnpack only)
 #   ET_STAGE1_EXTRA extra stage-1 CMake flags, space-separated (recorded in stage1_flags), e.g.
 #                   -DKLEIDIAI_SOURCE_DIR=<a KleidiAI source of the same XNNPACK pin>: XNNPACK
 #                   otherwise downloads KleidiAI into every new build directory, slowly
@@ -93,12 +99,17 @@ for runner in "${RUNNERS[@]}"; do
     et_native_bench)
       [[ "$BACKEND" == xnnpack ]] || {
         echo "ERROR: et_native_bench links the XNNPACK build only (scripts/executorch/native_bench)" >&2; exit 2; } ;;
-    *) echo "ERROR: ET_RUNNERS takes llama_main, gemma4_e2e_runner and et_native_bench (got '$runner')" >&2; exit 2 ;;
+    et_llama_passes|et_gemma4_passes)
+      [[ "$BACKEND" == xnnpack ]] || {
+        echo "ERROR: $runner links the XNNPACK build only (android/executorch)" >&2; exit 2; } ;;
+    *) echo "ERROR: ET_RUNNERS takes llama_main, gemma4_e2e_runner, et_native_bench, et_llama_passes and" \
+         "et_gemma4_passes (got '$runner')" >&2; exit 2 ;;
   esac
 done
 wants() { [[ " ${RUNNERS[*]} " == *" $1 "* ]]; }
 GLUE="$REPO_ROOT/scripts/executorch/gemma4_runner"
 NB_GLUE="$REPO_ROOT/scripts/executorch/native_bench"
+PASSES="$REPO_ROOT/android/executorch"
 
 if [[ ! -f "$SRC/CMakeLists.txt" ]]; then
   cat >&2 <<EOF
@@ -174,6 +185,9 @@ STAGE2=(-DPYTHON_EXECUTABLE="$PY" -DEXECUTORCH_BUILD_XNNPACK=ON
 # as examples/models/llama does (<install>/third-party/gflags, CMAKE_FIND_ROOT_PATH)
 STAGE3=(-DEXECUTORCH_ROOT="$SRC" -DET_CMAKE_OUT="$SRC/$BUILD_DIR")
 
+STAGE2_PASSES=(-DCMAKE_PROJECT_llama_runner_INCLUDE="$PASSES/passes.cmake")
+STAGE3_PASSES=(-DCMAKE_PROJECT_gemma4_e2e_runner_INCLUDE="$PASSES/passes.cmake")
+
 G4_DIR="$BUILD_DIR/examples/models/gemma4_e2e_runner"
 NB_DIR="$BUILD_DIR/examples/models/et_native_bench"
 # per runner (bash 3.2 has no associative arrays): the built binary, its stage's flags, the recipe
@@ -182,11 +196,15 @@ runner_bin() {
     llama_main) echo "$SRC/$BUILD_DIR/examples/models/llama/llama_main" ;;
     gemma4_e2e_runner) echo "$SRC/$G4_DIR/gemma4_e2e_runner" ;;
     et_native_bench) echo "$SRC/$NB_DIR/et_native_bench" ;;
+    et_llama_passes) echo "$SRC/$BUILD_DIR/examples/models/llama/et_llama_passes" ;;
+    et_gemma4_passes) echo "$SRC/$G4_DIR/et_gemma4_passes" ;;
   esac
 }
 runner_flags() {
   case "$1" in
     llama_main) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE2[@]}" ;;
+    et_llama_passes) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE2[@]}" "${STAGE2_PASSES[@]}" ;;
+    et_gemma4_passes) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE3[@]}" "${STAGE3_PASSES[@]}" ;;
     gemma4_e2e_runner|et_native_bench) printf '%s\n' "${TOOLCHAIN[@]}" "${STAGE3[@]}" ;;
   esac
 }
@@ -202,6 +220,11 @@ runner_recipe() {
       echo "README Step 4 stage 1, then scripts/executorch/native_bench/CMakeLists.txt (sha256" \
            "$(shasum -a 256 "$NB_GLUE/CMakeLists.txt" | cut -d' ' -f1)) over et_native_bench.cpp (sha256" \
            "$(shasum -a 256 "$NB_GLUE/et_native_bench.cpp" | cut -d' ' -f1)): the tag's runner components, unchanged" ;;
+    et_llama_passes|et_gemma4_passes)
+      echo "README Step 4, the stage of $([[ $1 == et_llama_passes ]] && echo llama_main || echo gemma4_e2e_runner) with" \
+           "android/executorch/passes.cmake (sha256 $(shasum -a 256 "$PASSES/passes.cmake" | cut -d' ' -f1)):" \
+           "$1.cpp ($(shasum -a 256 "$PASSES/$1.cpp" | cut -d' ' -f1)) and passes.h" \
+           "($(shasum -a 256 "$PASSES/passes.h" | cut -d' ' -f1)) in place of its main(), the tag's sources unchanged" ;;
   esac
 }
 
@@ -209,15 +232,19 @@ cd "$SRC"
 echo "== stage 1: ExecuTorch -> $SRC/$BUILD_DIR (install)"
 cmake "${TOOLCHAIN[@]}" "${STAGE1[@]}" -B"$BUILD_DIR" .
 cmake --build "$BUILD_DIR" -j"$JOBS" --target install --config Release
-if wants llama_main; then
+if wants llama_main || wants et_llama_passes; then
   echo "== stage 2: examples/models/llama -> $SRC/$BUILD_DIR/examples/models/llama"
-  cmake "${TOOLCHAIN[@]}" "${STAGE2[@]}" -B"$BUILD_DIR/examples/models/llama" examples/models/llama
+  wants et_llama_passes || STAGE2_PASSES=(-UCMAKE_PROJECT_llama_runner_INCLUDE)
+  cmake "${TOOLCHAIN[@]}" "${STAGE2[@]}" "${STAGE2_PASSES[@]}" -B"$BUILD_DIR/examples/models/llama" examples/models/llama
   cmake --build "$BUILD_DIR/examples/models/llama" -j"$JOBS" --config Release
 fi
-if wants gemma4_e2e_runner; then
+if wants gemma4_e2e_runner || wants et_gemma4_passes; then
   echo "== stage 3: scripts/executorch/gemma4_runner (examples/models/gemma4) -> $SRC/$G4_DIR"
-  cmake "${TOOLCHAIN[@]}" "${STAGE3[@]}" -S "$GLUE" -B"$G4_DIR"
-  cmake --build "$G4_DIR" --target gemma4_e2e_runner -j"$JOBS" --config Release
+  wants et_gemma4_passes || STAGE3_PASSES=(-UCMAKE_PROJECT_gemma4_e2e_runner_INCLUDE)
+  cmake "${TOOLCHAIN[@]}" "${STAGE3[@]}" "${STAGE3_PASSES[@]}" -S "$GLUE" -B"$G4_DIR"
+  for runner in gemma4_e2e_runner et_gemma4_passes; do
+    wants "$runner" && cmake --build "$G4_DIR" --target "$runner" -j"$JOBS" --config Release
+  done
 fi
 if wants et_native_bench; then
   echo "== stage 4: scripts/executorch/native_bench -> $SRC/$NB_DIR"
@@ -290,7 +317,8 @@ entry = {
     "requested_tag": tag, "observed": observed, "commit": commit, f"{runner}_sha256": sha,
     "size_bytes": os.path.getsize(built), "needed": needed.split(), "recipe": recipe,
     "stage1_flags": stage1.split("\n"),
-    {"llama_main": "stage2_flags", "gemma4_e2e_runner": "stage3_flags"}.get(runner, "stage4_flags"):
+    {"llama_main": "stage2_flags", "gemma4_e2e_runner": "stage3_flags", "et_llama_passes": "stage2_flags",
+     "et_gemma4_passes": "stage3_flags"}.get(runner, "stage4_flags"):
         stage_flags.split("\n"),
     "configured": {k: cache(k) for k in (
         "EXECUTORCH_PAL_DEFAULT", "EXECUTORCH_ENABLE_LOGGING", "EXECUTORCH_LOG_LEVEL",

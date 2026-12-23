@@ -365,6 +365,8 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
         runner = executorch_runner(cell)
         if not runner:
             raise SystemExit(f"executorch: no runner for {opts['file']}")
+        if run_cell.counts_second_pass(rt, cell.get("task") or ""):
+            runner = run_cell.parsers.EXECUTORCH_PASS_PROGRAMS[runner]
         binname = run_cell.executorch_binname(opts.get("backend"), runner, etag)
         field = f"{runner}_sha256" if opts.get("backend") == "xnnpack" else f"{runner}_{opts.get('backend')}_sha256"
         entry = pins.get("executorch", {}).get(etag) or {}
@@ -631,7 +633,8 @@ def plan(cells_file, device_id, campaign, args):
             core = (f"./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
                     + (f"--prefill_tokens={et['native'][0]} --decode_tokens={et['native'][1]}" if et["native"] else
                        f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}")
-                    + run_cell.executorch_threads_flag(opts.get("backend")))
+                    + run_cell.executorch_threads_flag(opts.get("backend"))
+                    + (run_cell.own_pass_flags(rt, opts.get("backend")) if two_pass else ""))
             ctx_note = ctx or "export-fixed"
             err_file = run_cell.EXECUTORCH_STDERR
         elif two_launch:

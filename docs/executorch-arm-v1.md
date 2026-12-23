@@ -87,6 +87,26 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   size, the tokenizer it was exported with, the host. The runners refuse an artifact whose
   sha256, tokenizer or recipe facts disagree with it.
 
+## Several passes in one process
+
+`llama_main` and `gemma4_e2e_runner` make one timed pass per process (`llama_main --warmup` runs a full pass before it, prints
+no numbers of that pass and cannot rest after it). For tasks whose second pass counts, `android/executorch/` has two programs:
+`et_llama_passes` and `et_gemma4_passes`, the maker's `main()` with a loop around the library's `generate()` /
+`generate_text()`. No line of ExecuTorch changes: `android/executorch/passes.cmake` adds each to the maker's own CMake project
+beside the maker's program, from the same objects, options and libraries
+(`ET_RUNNERS="et_llama_passes et_gemma4_passes" android/scripts/build_executorch_llama_main.sh`).
+
+- `--passes N --rest S`: the prompt N times on the loaded model, S seconds apart. Each pass prints what the maker's program
+  prints, between an `ET_PASS` and an `ET_PASS_END` line with the pass's times. With one pass the output is the maker's program's.
+- The clock is the library's own in every pass. Qwen 3: the prompt from before its tokens are made to the first output token.
+  Gemma 4: from just before the model runs over the prompt until its scores are there.
+- Nothing of one pass is used by the next. Qwen 3: `TextLLMRunner::reset()` sets the position to 0, the prompt is run whole, and
+  the library's log says for each pass how many positions it filled (`given pos_ P, num_prompt_tokens P`);
+  `parsers.executorch_two_pass_results` flags a pass where the two differ. Gemma 4: `generate_text()` numbers its positions from
+  0 and the decoder reads only the positions written so far. `Gemma4Runner::reset()` does nothing in v1.5.1:
+  it calls `Module::load_method`, which returns at once for a loaded method.
+- `--first_prompt_file` (a diagnostic) gives pass 1 another text.
+
 ## Recipes
 
 | Cells `recipe=` | Runner | Record label (`model.quantization`) |
@@ -163,10 +183,11 @@ Clock: std::chrono::steady_clock; the report prints ms with one decimal under 1 
 |---|---|
 | `runtime`, `engineVersion`, `engineArtifact` | `executorch-<backend>`; the tag whose pin holds the runner binary's sha256; the sha256 (Mac: `<runner> sha256:<hex>`) |
 | `metrics.promptTokensPerSecond`, `decodeTokensPerSecond`, `firstTokenLatencyMS` | the definitions above; a rate whose window is 0 ms stays absent |
+| `metrics.questionToFirstTokenMS` | launches of several passes: the generate call to the first token, tokenization included. Qwen 3: the window of `firstTokenLatencyMS`; Gemma 4: longer than it by the tokenizer and the pick of the first token |
 | `metrics.promptTokenCount`, `generatedTokenCount` | the runner's counts (llama_main: the decode loop's, the reply has one more; gemma4_e2e_runner: the reply's) |
 | `metrics.loadTimeSeconds` | the runner's model load, outside every rate's window |
 | `metrics.memoryPeakResidentMB` | Mac: `os.wait4` ru_maxrss of the runner process / 2^20 (MiB, load included). Android: the larger of the sampler's VmHWM reads (`provenance.rssBasis`) and the runner's own peak, `memoryPeakEngineReportedMB` (llama_main: ru_maxrss at the end of generation; gemma4_e2e_runner: its largest VmRSS read per decode step) — a launch can end between two 0.5 s reads |
-| `metrics.coldRun`, `conditions.warm` | run 1 of a Mac cell and every Android run: cold; Mac runs 2..N (llama_main `--warmup`): warm |
+| `metrics.coldRun`, `conditions.warm` | run 1 of a Mac cell, an Android launch of one pass and the first of two passes: cold; Mac runs 2..N (llama_main `--warmup`) and the second pass of an Android launch (`conditions.countedPass`; `passProgram` names the program): warm |
 | `conditions.contextTokens` / `contextBudget`, `contextSource` | 2048; Android llama_main: the runner's own log (`Metadata: get_max_context_len`), else the recipe.json (Gemma 4's `.pte` has no metadata method; its KV cache buffers were read as `[1, 1, 2048, …]` when the export was inspected) |
 | `conditions.chatMode`, `thinkingPolicy` | llama_main: the prompt rendered once on the host with the model's chat template (HF `apply_chat_template(add_generation_prompt=True)`, template defaults: Qwen 3 thinks); gemma4_e2e_runner: the repository prompt as `--prompt`, the runner's built-in turn template, no thinking control |
 | `conditions.cpuThreads`, `cpuThreadsPolicy` | Android: `--cpu_threads=4`, the count ExecuTorch's FAQ names for mobile CPUs (`android/bench/phone_settings.py`; the stamp of these records ends in `+threads-4`), and the build logs the pool size: another one flags the run `cpu-threads-mismatch`. In records without that stamp, and on the Mac: not passed, the engine's heuristic (cpuinfo `get_num_performant_cores`), which gave 8 on the Galaxy S26 and 9 on the Pixel 8a (on both phones the log shows the per-CPU `midr_el1` fallback of `extension/threadpool/cpuinfo_utils.cpp`, whose efficiency-core list (A520 / A53 / A55 / A57) has no A510). The Mac stock build logs nothing; a logging build of the same source read 16 on the M4 Max (it counts no efficiency core) |

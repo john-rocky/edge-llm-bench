@@ -317,8 +317,8 @@ class Commands(unittest.TestCase):
 
     def test_other_tasks_and_engines_are_not_touched(self):
         for runtime, task in (("litert-lm", "native-benchmark-1024x256"), ("litert-lm", "endurance-chat-30m"),
-                              ("llama.cpp", "native-benchmark-1024x256"), ("executorch", "short-chat"),
-                              ("onnxruntime-genai", "endurance-chat-30m")):
+                              ("llama.cpp", "native-benchmark-1024x256"), ("executorch", "native-benchmark-1024x256"),
+                              ("onnxruntime-genai", "endurance-chat-30m"), ("mlx-swift", "short-chat")):
             self.assertFalse(cell.counts_second_pass(runtime, task), (runtime, task))
         with patch.object(cell, "TWO_PASS", False):
             self.assertFalse(cell.counts_second_pass("llama.cpp", "short-chat"))
@@ -557,7 +557,7 @@ class Gate(unittest.TestCase):
 
     def test_the_campaign_asks_for_it(self):
         for runtime, task, basis in (("llama.cpp", "short-chat", "counted"), ("litert-lm", LONG, "counted"),
-                                     ("llama.cpp", "native-benchmark-1024x256", None), ("executorch", "short-chat", None)):
+                                     ("llama.cpp", "native-benchmark-1024x256", None), ("executorch", "short-chat", "counted")):
             row = {"runtime": runtime, "model_id": "o/m", "task": task,
                    "opts": {"file": "x", "context-tokens": "2048", **({"backend": "cpu"} if runtime == "litert-lm" else {})}}
             with tempfile.TemporaryDirectory() as tmp, \

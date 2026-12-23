@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline checks of the programs that run a prompt several times in one process: ONNX Runtime GenAI (ortgenai_run --passes,
-android/ortgenai/). What is read from a launch, and what is flagged. No phone and no engine.
+android/ortgenai/) and ExecuTorch (et_llama_passes, et_gemma4_passes, android/executorch/). What is read from a launch, and what is
+flagged. No phone and no engine.
 
   python3 android/bench/test_own_passes.py
 """
@@ -16,6 +17,7 @@ DATA = pathlib.Path(__file__).resolve().parent / "testdata"
 # ortgenai_run --passes 2 on a Linux host (GenAI 0.17.0, ONNX Runtime 1.30.0, Qwen3 0.6B, one thread); only the folders of the
 # ORTGENAI_LIBS lines were changed, to a phone's
 ORT_LOG = (DATA / "ortgenai/linux-x86_64-0.17.0-two-pass-qwen3-0.6b-short-chat.console.txt").read_text(encoding="utf-8")
+ET = DATA / "executorch"
 
 
 def ort(console, context=2048, budget=128, expected=2):
@@ -74,6 +76,47 @@ class OrtGenAI(unittest.TestCase):
                          ["iteration-1-output-budget-exceeded", "iteration-2-output-budget-exceeded"])
         self.assertEqual(ort(head + second.replace("decode_tps=21.396", "decode_tps=-"))[1]["protocolFlags"],
                          ["iteration-2-incomplete-metrics"])
+
+class ExecuTorch(unittest.TestCase):
+    """The output of et_llama_passes and et_gemma4_passes: recorded on Linux x64, v1.5.1 (testdata/executorch)."""
+
+    def read(self, name, runner, expected=2, logged=True, log=None):
+        out, err = ((ET / f"{name}.{x}.txt").read_text(encoding="utf-8") for x in ("stdout", "stderr"))
+        prompt = (ET / "short-chat.qwen3-chat.txt").read_text(encoding="utf-8") if runner == "llama_main" else None
+        return parsers.executorch_two_pass_results(out, err if log is None else log(err), runner, prompt, 2048, 128, expected, logged)
+
+    def test_both_passes_are_read_apart(self):
+        for name, runner in (("linux-x86_64-two-pass-qwen3-0.6b-short-chat", "llama_main"),):
+            iterations, checks, passes, launch = self.read(name, runner)
+            self.assertEqual((len(iterations), checks["protocolFlags"], launch["why"]), (2, [], "ok"), name)
+            self.assertEqual(passes[0]["reply"], passes[1]["reply"])
+            self.assertGreater(len(passes[0]["reply"]), 100)
+            for one in passes:
+                self.assertEqual(one["metrics"]["generatedTokenCount"], 127 if runner == "llama_main" else 128)  # llama_main counts the steps after the first
+                self.assertGreater(one["endedAt"], one["firstTokenAt"])
+                self.assertGreater(one["firstTokenAt"], one["startedAt"])
+            self.assertNotEqual(passes[0]["metrics"]["promptTokensPerSecond"], passes[1]["metrics"]["promptTokensPerSecond"])
+            self.assertAlmostEqual(passes[1]["startedAt"] - passes[0]["endedAt"], 3, delta=0.2)  # --rest=3
+
+    def test_the_log_has_to_say_that_the_cache_was_empty(self):
+        name = "linux-x86_64-two-pass-qwen3-0.6b-short-chat"
+        full = self.read(name, "llama_main", log=lambda err: err[::-1].replace("given pos_ 19"[::-1], "given pos_ 166"[::-1], 1)[::-1])
+        self.assertEqual(full[1]["protocolFlags"], ["iteration-2-not-from-an-empty-cache"])
+        silent = self.read(name, "llama_main", log=lambda err: "")
+        self.assertEqual(silent[1]["protocolFlags"], ["iteration-1-empty-cache-witness-missing", "iteration-2-empty-cache-witness-missing"])
+
+    def test_a_build_without_the_log(self):
+        """The Mac's release build prints the lines of the passes and nothing of the library's log."""
+        only = lambda err: "".join(line for line in err.splitlines(True) if line.startswith("ET_PASS"))  # noqa: E731
+        _, checks, passes, _ = self.read("linux-x86_64-two-pass-qwen3-0.6b-short-chat", "llama_main", logged=False, log=only)
+        self.assertEqual((checks["protocolFlags"], len(passes)), ([], 2))
+
+    def test_a_launch_that_was_cut(self):
+        out = (ET / "linux-x86_64-two-pass-qwen3-0.6b-short-chat.stdout.txt").read_text(encoding="utf-8")
+        cut = out[:out.index("ET_PASS pass=2")]
+        iterations, checks, _, launch = parsers.executorch_two_pass_results(cut, "", "llama_main", None, 2048, 128, 2, False)
+        self.assertEqual((len(iterations), launch["why"]), (1, "the launch was cut"))
+        self.assertTrue(checks["protocolFlags"])
 
 
 if __name__ == "__main__":

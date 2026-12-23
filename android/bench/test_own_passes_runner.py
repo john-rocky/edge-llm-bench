@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Offline checks of the runner on the rows whose two passes a program of the bench's makes: ONNX Runtime GenAI (ortgenai_run). The
-command, the records of a launch and what fails it. No phone and no engine; what is read from the program's output is checked in
-test_own_passes.py.
+"""Offline checks of the runner on the rows whose two passes a program of the bench's makes: ONNX Runtime GenAI (ortgenai_run) and
+ExecuTorch (et_llama_passes, et_gemma4_passes). The command, the records of a launch and what fails it. No phone and no engine;
+what is read from the programs' output is checked in test_own_passes.py.
 
   python3 android/bench/test_own_passes_runner.py
 """
@@ -26,7 +26,7 @@ DATA = pathlib.Path(__file__).resolve().parent / "testdata"
 ORT_LOG = (DATA / "ortgenai/linux-x86_64-0.17.0-two-pass-qwen3-0.6b-short-chat.console.txt").read_text(encoding="utf-8")
 ET = DATA / "executorch"
 FULL = "CPUPOLICY policy0 4742400 0 1 2 3 4 5 6 7\nCPUMAX 4742400\nCPUTIME {:.6f}\n===ENGINE_OUTPUT===\n"
-ORT_START = 1798012629.0  # before the log's first time
+ORT_START, ET_START = 1798012629.0, 1791379685.0  # before the two logs' first times
 
 
 def ort_console(rest=0.0, log=ORT_LOG):
@@ -34,6 +34,23 @@ def ort_console(rest=0.0, log=ORT_LOG):
     for old in (1798012639.613, 1798012639.979, 1798012645.914):
         log = log.replace(f"{old:.3f}", f"{old - 0.416 + rest:.3f}")
     return FULL.format(ORT_START) + log + "EXIT_CODE=0\n"
+
+
+def et_console(rest=120.0, filled=19, threads=4):
+    """Two passes in et_llama_passes' form, each with the output llama_main had on a Galaxy S26 (stored launch), the threads as
+    asked for; filled = the positions pass 2's log says were filled after its prompt."""
+    out, err = ((ET / f"s26-short-chat.{name}.txt").read_text(encoding="utf-8") for name in ("stdout", "stderr"))
+    err = err.replace("num threads = 8", f"num threads = {threads}")
+    at = err.index("I 00:00:01.221537")  # generate() begins here
+    before, log = err[:at], err[at:]
+    streams = ["", before]
+    for n in (1, 2):
+        start = 1791379687.045 + (n - 1) * (1.077 + rest)
+        head = f"ET_PASS pass={n} passes=2 rest_s={int(rest) if n == 2 else 0} process_started_at=1791379686.000\n"
+        tail = f"ET_PASS_END pass={n} started_at={start:.3f} first_token_at={start + 0.057:.3f} ended_at={start + 1.077:.3f}\n"
+        streams[0] += head + out + ("" if out.endswith("\n") else "\n") + tail
+        streams[1] += head + (log if n == 1 else log.replace("given pos_ 19", f"given pos_ {filled}")) + tail
+    return FULL.format(ET_START) + streams[0] + "ET_PASSES_END passes=2\nEXIT_CODE=0\n", streams[1] + "ET_PASSES_END passes=2\n"
 
 
 def et_inputs(folder):
@@ -46,16 +63,25 @@ def et_inputs(folder):
 
 
 class Commands(unittest.TestCase):
-    def test_the_program_takes_the_passes_and_the_rest(self):
+    def test_the_two_engines_take_the_passes_and_the_rest(self):
         command, binary, _, context = cell.engine_command("onnxruntime-genai", "cpu", "/m/x", "short-chat", "/p/x.txt", 128, None, 2048,
                                                           two_pass=True)
         self.assertEqual((command, binary, context),
                          (f"{cell.ORTGENAI_DIR}/ortgenai_run -i /m/x --prompt_file /p/x.txt -g 128 -ml 2048 --passes 2 --rest 120",
                           f"{cell.ORTGENAI_FOLDER}/ortgenai_run", 2048))
+        for model, program in (("Qwen3-0.6B-x.pte", "et_llama_passes"), ("gemma-4-E2B-it-x.pte", "et_gemma4_passes")):
+            command, binary, _, _ = cell.engine_command("executorch", "xnnpack", f"/m/{model}", "short-chat", "/p/x.txt", 128, None,
+                                                        2048, two_pass=True)
+            self.assertEqual(binary, f"executorch-{cell.EXECUTORCH_TAG}/{program}")
+            self.assertIn(f"exec ./{binary} --model_path=/m/{model} ", command)
+            self.assertIn(" --max_new_tokens=128 --cpu_threads=4 --passes=2 --rest=120 2>", command)
 
     def test_one_pass_is_the_command_before(self):
         self.assertTrue(cell.engine_command("onnxruntime-genai", "cpu", "/m/x", "short-chat", "/p/x.txt", 128, None, 2048)[0]
                         .endswith("ortgenai_run -i /m/x --prompt_file /p/x.txt -g 128 -ml 2048"))
+        command, binary, _, _ = cell.engine_command("executorch", "xnnpack", "/m/Qwen3-0.6B-x.pte", "short-chat", "/p/x.txt", 128, None, 2048)
+        self.assertEqual(binary, f"executorch-{cell.EXECUTORCH_TAG}/llama_main")
+        self.assertNotIn("--passes", command)
 
     def test_the_protocol_row_of_ort_has_the_tools_own_warm_up(self):
         args = ("onnxruntime-genai", "cpu", "/m/x", "native-benchmark-1024x256", None, None, None, 2048)
@@ -63,6 +89,22 @@ class Commands(unittest.TestCase):
         self.assertIn(" -r 1 -w 1 -ml 2048", cell.engine_command(*args, regime="warm")[0])
         with self.assertRaises(SystemExit):
             cell.engine_command("executorch", "xnnpack", "/m/Qwen3-0.6B-x.pte", *args[3:], regime="warm")
+
+    def test_a_model_without_an_executorch_runner_has_no_program(self):
+        for task in ("short-chat", "native-benchmark-1024x256"):
+            self.assertIsNone(cell.tool_in_own_folder("executorch", "own-export/x", task, {"file": "LFM3-1.7B-x.pte", "backend": "xnnpack"}))
+
+    def test_the_job_asks_for_the_program_the_command_starts(self):
+        qwen, gemma = "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte", "gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte"
+        for runtime, backend, file, task in (("executorch", "xnnpack", qwen, "short-chat"), ("executorch", "xnnpack", gemma, "short-chat"),
+                                             ("executorch", "xnnpack", qwen, "native-benchmark-1024x256"),
+                                             ("onnxruntime-genai", "cpu", "x", "short-chat")):
+            for two_pass in (True, False):
+                with self.subTest(file=file, task=task, two_pass=two_pass), patch.object(cell, "TWO_PASS", two_pass):
+                    binary = cell.engine_command(runtime, backend, f"/m/{file}", task, "/p/x.txt", 128, None, 2048,
+                                                 two_pass=cell.counts_second_pass(runtime, task))[1]
+                    self.assertEqual(cell.tool_in_own_folder(runtime, "o/m", task, {"file": file, "backend": backend}),
+                                     f"{cell.DEV_DIR}/{binary}")
 
     def test_which_rows(self):
         for runtime in cell.OWN_PASS_RUNTIMES:
@@ -143,6 +185,20 @@ class Records(unittest.TestCase):
         self.assertEqual(len(second["conditions"]["engineLibraries"]), 2)
         self.assertEqual(ran.launch.call_args.args[3], 2 * 1800 + 120)
 
+    def test_executorch_writes_a_record_per_pass(self):
+        console, stderr = et_console()
+        ran = self.run_cell("executorch", console, stderr)
+        self.check_shape(ran, 120)
+        for r in ran.rows:
+            m, c = r["metrics"], r["conditions"]
+            self.assertAlmostEqual(m["decodeTokensPerSecond"], 127 / 1.020, delta=0.01)
+            self.assertAlmostEqual(m["promptTokensPerSecond"], 19 / 0.057, delta=0.01)
+            self.assertEqual((c["executorchRunner"], c["passProgram"], c["cpuThreads"]), ("llama_main", "et_llama_passes", 4))
+            self.assertAlmostEqual(m["questionToFirstTokenMS"], 57, delta=1)    # the call to the first token
+            self.assertGreater(m["memoryPeakEngineReportedMB"], 1000)
+        self.assertAlmostEqual(ran.rows[0]["metrics"]["startToFirstWordMS"], 2102.0, delta=1)
+        self.assertEqual(ran.launch.call_args.args[1], f"executorch-{cell.EXECUTORCH_TAG}/et_llama_passes")
+
     def test_what_fails_a_launch(self):
         def flags(ran):
             self.assertEqual(ran.rc, 1)
@@ -160,6 +216,17 @@ class Records(unittest.TestCase):
                                   .replace("seq_tokens=147 ", f"seq_tokens={19 + tokens} "))
             ran = self.run_cell("onnxruntime-genai", console)
             self.assertEqual((ran.rc, ran.rows[1]["conditions"].get("protocolFlags")), (int(bool(wrong)), wrong), tokens)
+        self.assertEqual(flags(self.run_cell("executorch", *et_console(filled=38))), ["iteration-2-not-from-an-empty-cache"])
+        console, log = et_console()
+        first, second = console.split("ET_PASS pass=2")
+        short = first + "ET_PASS pass=2" + second.replace('"generated_tokens":127', '"generated_tokens":9')
+        self.assertIn("reply-tokens-differ-between-passes", flags(self.run_cell("executorch", short, log)))
+        console, _ = et_console()  # the log did not come: nothing says how full the cache was
+        silent = flags(self.run_cell("executorch", console, ""))
+        self.assertEqual(silent[:2], ["iteration-1-empty-cache-witness-missing", "iteration-2-empty-cache-witness-missing"])
+        self.assertEqual(flags(self.run_cell("executorch", *et_console(threads=8))), ["cpu-threads-mismatch"])
+        dead = self.run_cell("executorch", FULL.format(ET_START) + "EXIT_CODE=1\n", "E 00:00:00.1 no model\n", exit_code=1)
+        self.assertEqual(flags(dead)[:3], ["two-pass-launch-failed", "benchmark-iteration-count-0-expected-2", "engine-exit-1"])
 
 
 if __name__ == "__main__":
