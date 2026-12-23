@@ -102,6 +102,7 @@ import argparse
 import atexit
 import collections
 import datetime
+import functools
 import glob
 import hashlib
 import json
@@ -1494,6 +1495,33 @@ def llama_bench_tests(launch):
             for t in launch["tests"]]
 
 
+# No number here is taken while a second, smaller model guesses the next tokens (speculative decoding). Every engine's own
+# default is off; the command says it too, so a release with another default changes nothing. {tool: (flag, the first release
+# that takes it, how a build's tag names its release)}; llama-bench has no such option.
+GUESSING_OFF = {"litert_lm_advanced_main": ("--speculative_decoding=off", (0, 19), r"(\d+)\.(\d+)"),
+                **dict.fromkeys(("llama-cli", "llama-server"), ("--spec-type none", (11469,), r"\bb(\d+)"))}
+
+
+def guessing_off(make):
+    """engine_command's commands with GUESSING_OFF's flag at their end. The flat build is the pinned one; a side build older
+    than the flag, or with no release in its tag, gets none (it refuses unknown words)."""
+    @functools.wraps(make)
+    def command(*args, engine_build=None, **options):
+        cmd, binname, *rest = make(*args, engine_build=engine_build, **options)
+        flag, since, tag = GUESSING_OFF.get(binname, ("", (), ""))
+        release = re.search(tag, engine_build or "")
+        if flag and (not engine_build or release and tuple(map(int, release.groups())) >= since):
+            cmd += f" {flag}"
+        return (cmd, binname, *rest)
+    return command
+
+
+def guessing_conditions(cmd):
+    """conditions.speculativeDecoding, read from the command that ran: false where it holds the flag, else nothing."""
+    return {"speculativeDecoding": False} if any(f" {flag}" in (cmd or "") for flag, *_ in GUESSING_OFF.values()) else {}
+
+
+@guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
                    regime="cold"):
@@ -2746,7 +2774,7 @@ def main():
                            "thermalRawStatus": raw_status,
                            "thermalRawStatusFinal": end_status,
                            **screen, "elapsedSeconds": round(elapsed, 1),
-                           "exitCode": exit_code, **side_cond, **accel_cond, **bench_cond},
+                           **guessing_conditions(cmd), "exitCode": exit_code, **side_cond, **accel_cond, **bench_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": "android/bench/run_cell.py",
                            "rssBasis": RSS_BASIS + (LITERT_NPU_RSS_NOTE if litert_npu

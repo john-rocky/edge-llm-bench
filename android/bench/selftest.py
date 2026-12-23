@@ -904,6 +904,8 @@ CPU_LLAMA_KEYS = {
              "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
              "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
 }
+for _keys in CPU_LLAMA_KEYS.values():  # and what the command says of a second model (run_cell.GUESSING_OFF)
+    _keys.insert(_keys.index("conditions.exitCode"), "conditions.speculativeDecoding")
 
 
 def key_layout(rec):
@@ -1100,14 +1102,15 @@ def check_pair_witness_helpers():
     # command before the option existed); warm is the same command with --num_iterations=2 appended
     cold_cmd = ("./litert_lm_advanced_main --backend=gpu --model_path=/m --benchmark --benchmark_prefill_tokens=1024 "
                 "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048")
+    off = " --speculative_decoding=off"  # run_cell.GUESSING_OFF, the last words of every command
     got = [run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048, regime=regime)[0]
            for regime in ("cold", "warm")]
-    ok(got == [cold_cmd, cold_cmd + " --num_iterations=2"]
-       and run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048)[0] == cold_cmd,
+    ok(got == [cold_cmd + off, cold_cmd + " --num_iterations=2" + off]
+       and run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048)[0] == cold_cmd + off,
        f"regime: cold (the default) unchanged, warm adds --num_iterations=2 (got {got})")
     side = run_cell.engine_command("litert-lm", "cpu", "/m", task, None, None, None, 2048, engine_dir="/e",
                                    ynnpack=True, regime="warm")[0]
-    ok(side.endswith("--max_num_tokens=2048 --enable_ynnpack=true --num_iterations=2") and side.startswith("/e/"),
+    ok(side.endswith("--max_num_tokens=2048 --enable_ynnpack=true --num_iterations=2" + off) and side.startswith("/e/"),
        f"regime warm on a cpu side build with YNNPACK: the build's command, the flag last (got {side!r})")
     refused = []
     for runtime, backend, row in (("litert-lm", "npu", task), ("llama.cpp", "gpu", task),
@@ -1140,7 +1143,7 @@ def check_pair_witness_helpers():
             stem = run_cell.capture_stem("litert-lm", "cpu", "m/l", name, "m", ctx, regime=regime)
             extra = "__ctx2048_file" + hashlib.sha256(b"m").hexdigest() if name.startswith("long-") else ""
             marker = ".v0.21.0.sidecache" if tag else ""
-            ok(cmd == (engine or ".") + command[1:] and arm == "litert-lm-cpu"
+            ok(cmd == (engine or ".") + command[1:] + off and arm == "litert-lm-cpu"
                and stem == "litert-lm-cpu_m_l_" + name + extra + ("__warm" if regime == "warm" else "")
                and run_cell.litert_marker("/m", arm, tag) == f"{run_cell.DEV_DIR}/markers/m.cpu{marker}.cachebuilt",
                f"default CPU command, arm, capture and marker unchanged ({tag}, {name}, {regime})")
@@ -2264,7 +2267,7 @@ def main():
         cmd_c = c.get("engineCommand", "")
         ok(cmd_c.startswith(env_npu + f" {eng_dev}/bin/llama-cli -lv 4 -m ")
            and cmd_c.index("-lv 4") < cmd_c.index("--device HTP0")
-           and " -t 6 -c 4096 " in cmd_c and cmd_c.endswith(" -st -ngl 99 -fa on -ub 1024 --device HTP0"),
+           and " -t 6 -c 4096 " in cmd_c and cmd_c.endswith(" -st -ngl 99 -fa on -ub 1024 --device HTP0 --spec-type none"),
            f"npu chat: engineCommand = the side build's env + tool, -lv 4 before --device: {cmd_c!r}")
         text = open(os.path.join(out_n, r["provenance"].get("decodedText", "missing"))).read() \
             if r["provenance"].get("decodedText") else ""
@@ -2572,8 +2575,8 @@ def main():
     side_g4 = [s for s in shells_t if f" {eng_dev}/bin/llama-cli -lv 4 -m {g4_dev} " in s]
     words = shlex.split(flat_g4[0]) if flat_g4 else []
     ok(len(shells_t) == 3 and len(flat_g4) == len(flat_q3) == len(side_g4) == 1
-       and flat_g4[0].endswith(" --temp 0 --top-p 1 -st " + kwargs)
-       and flat_q3[0].endswith(" --temp 0 --top-p 1 -st") and "chat-template-kwargs" not in flat_q3[0]
+       and flat_g4[0].endswith(" --temp 0 --top-p 1 -st " + kwargs + " --spec-type none")
+       and flat_q3[0].endswith(" --temp 0 --top-p 1 -st --spec-type none") and "chat-template-kwargs" not in flat_q3[0]
        and f" -st {kwargs} -ngl 99 -fa on -ub 1024 --device HTP0" in side_g4[0]
        and [w for i, w in enumerate(words[1:]) if words[i] == "--chat-template-kwargs"]
        == ['{"enable_thinking":false}'],

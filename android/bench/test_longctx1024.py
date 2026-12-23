@@ -225,7 +225,7 @@ class AndroidLaunchContract(unittest.TestCase):
                 self.assertIn(flag, command)
             # Qwen3.5 runs with thinking off (2026-12-19); the other files' command is unchanged
             if "qwen3.5" in c["model_id"].lower():
-                self.assertTrue(command.endswith(" --enable_thinking=false"))
+                self.assertTrue(command.endswith(" --enable_thinking=false --speculative_decoding=off"))
             else:
                 self.assertNotIn("--enable_thinking", command)
             stem = cell.capture_stem("litert-lm", o["backend"], c["model_id"], TASK, o["file"], CTX)
@@ -248,7 +248,7 @@ class AndroidLaunchContract(unittest.TestCase):
             think = " --chat-template-kwargs '{\"enable_thinking\":false}'" if off else ""
             self.assertEqual(cell.engine_command("llama.cpp", None, model, TASK, prompt, BUDGET, None, CTX),
                              (f"./llama-cli -m {model} -t 4 -c {CTX} -f {prompt} -n {BUDGET} "
-                              f"--temp 0 --top-p 1 -st{think}", "llama-cli", "greedy", CTX))
+                              f"--temp 0 --top-p 1 -st{think} --spec-type none", "llama-cli", "greedy", CTX))
             self.assertEqual(campaign.records_per_launch(c), 1)
             self.assertIn(f"__ctx{CTX}_file", cell.capture_stem("llama.cpp", None, c["model_id"], TASK,
                                                                 c["opts"]["file"], CTX))
@@ -276,10 +276,10 @@ class AndroidLaunchContract(unittest.TestCase):
                 command, binary, _ = campaign.planned_command(android_cell(line))
                 model = f"{cell.DEV_DIR}/models/{mid.replace('/', '_')}_{os.path.basename(opts['file'])}"
                 if rt == "llama.cpp":
-                    self.assertTrue(command.endswith(" -st " + cell.LLAMA_THINKING_OFF_FLAGS), command)
+                    self.assertTrue(command.endswith(" -st " + cell.LLAMA_THINKING_OFF_FLAGS + " --spec-type none"), command)
                     self.assertIs(cell.llama_chat_conditions(model)["thinking"], False)
                 else:
-                    self.assertTrue(command.endswith(" " + cell.LITERT_THINKING_OFF_FLAG), command)
+                    self.assertTrue(command.endswith(" " + cell.LITERT_THINKING_OFF_FLAG + " --speculative_decoding=off"), command)
                     self.assertEqual(cell.litert_chat_conditions(command), {"thinking": False})
                 seen.add(rt)
             self.assertEqual(seen, {"litert-lm", "llama.cpp"}, name)

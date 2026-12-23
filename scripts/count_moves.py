@@ -88,7 +88,9 @@ class Records:
 
 
 def command(text):
-    """A recorded command without the dated folder of the job that ran it (the Windows laptop's), which is no setting."""
+    """A recorded command without the dated folder of the job that ran it (the Windows laptop's), which is no setting, and
+    without run_cell.GUESSING_OFF's words: they name the default the runs before them had."""
+    text = text and re.sub(r" (?:--speculative_decoding=off|--spec-type none)(?= |$)", "", text)
     return text and re.sub(r"\\jobs\\[^\\]+\\", r"\\jobs\\", text)
 
 

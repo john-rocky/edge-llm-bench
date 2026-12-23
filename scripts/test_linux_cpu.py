@@ -464,6 +464,10 @@ class LinuxTest(unittest.TestCase):
 import dataclasses, enum, json, sys
 class LogSeverity(enum.Enum):
     VERBOSE = 0
+class SpeculativeDecodingMode(enum.Enum):
+    OFF = 0
+class SpeculativeDecodingConfig:
+    def __init__(self, mode): self.mode = mode
 def set_min_log_severity(level):
     print("severity", level.name)
 class interfaces:
@@ -476,6 +480,7 @@ class Info:
 class Benchmark:
     def __init__(self, model, **options):
         options["backend"] = dataclasses.asdict(options["backend"])
+        options["speculative_decoding_config"] = options["speculative_decoding_config"].mode.name
         print("asked", json.dumps([model, options]))
     def __enter__(self): return self
     def __exit__(self, *_): print("closed")
@@ -491,7 +496,7 @@ class Benchmark:
         self.assertEqual(lines[0], "severity VERBOSE")
         self.assertEqual(json.loads(lines[1].removeprefix("asked ")), ["m", {
             "backend": {"thread_count": 3}, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048,
-            "cache_dir": ":nocache"}])
+            "cache_dir": ":nocache", "speculative_decoding_config": "OFF"}])
         self.assertEqual(lines[2:], [cpu.RUN_MARK + '{"last_decode_token_count": 256}'] * 4 + ["closed"])
 
     def test_the_short_questions_to_the_package(self):

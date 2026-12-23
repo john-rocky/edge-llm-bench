@@ -50,6 +50,7 @@ android-driver-selftest	2	python android/bench/test_longctx.py	long-context task
 android-driver-selftest	1	python android/bench/test_longctx1024.py	the 1K text with 256 tokens of reply (the same)
 android-driver-selftest	1	python android/bench/test_round_order.py	the order of a list's launches, round by round, and the rest before each (no phone)
 android-driver-selftest	1	python android/bench/test_snapdragon_cpu.py	llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
+android-driver-selftest	1	python android/bench/test_guessing_off.py	every engine is told not to guess ahead with a second model
 android-driver-selftest	40	python scripts/pair_selftest.py	two builds in turns on one phone (fake adb)
 android-driver-selftest	2	python scripts/test_phone_host_gate.py	phone host waits and transfers (fake wait command and fake device commands)
 android-driver-selftest	65	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py	DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)

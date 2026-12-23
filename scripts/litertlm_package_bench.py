@@ -26,7 +26,9 @@ def main():
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)
     benchmark = litert_lm.Benchmark(args.model, backend=litert_lm.interfaces.CPU(thread_count=args.threads),
                                     prefill_tokens=args.prefill, decode_tokens=args.decode,
-                                    max_num_tokens=args.context, cache_dir=":nocache")
+                                    max_num_tokens=args.context, cache_dir=":nocache",
+                                    speculative_decoding_config=litert_lm.SpeculativeDecodingConfig(
+                                        mode=litert_lm.SpeculativeDecodingMode.OFF))
     with benchmark:
         for _ in range(args.runs):
             print(MARK + json.dumps(dataclasses.asdict(benchmark.run())), flush=True)

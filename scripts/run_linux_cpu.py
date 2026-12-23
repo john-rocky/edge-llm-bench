@@ -609,7 +609,7 @@ def llama_server(argv, env, log, wait):
         sock = Path(temp) / "server.sock"
         cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
                "-np", "1", "--no-warmup", "--no-cache-prompt",
-               "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none"]
+               "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none", "--spec-type", "none"]
         launch = wait()
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
         memory = Memory(server.pid)
@@ -889,7 +889,8 @@ def engine_command(runtime, program, path, conditions, script=INSTRUMENT):
 def capture(directory, plan, file, task, conditions, device, thinking, asset, engine, max_wait, now, start):
     """One start of an engine: a record of each of its runs. start: what the records keep of its place among the others."""
     program, version = engine
-    conditions = dict(conditions, **start)  # the caller's serve every cell
+    # the caller's serve every cell; no second model guesses ahead (llama_server, litertlm_package_bench.py)
+    conditions = dict(conditions, speculativeDecoding=False, **start)
     runtime = file["runtime"]
     path = matrix.artifact_path(plan / "models", file)
     log = directory / f"{runtime}-{task}-{start['start']}{'-again' if start['repeated'] else ''}.log"

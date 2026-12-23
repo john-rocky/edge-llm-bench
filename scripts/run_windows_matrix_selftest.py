@@ -61,7 +61,7 @@ SPECS = [f"litert-lm:litert-community/Qwen3-0.6B={LITERT_FILE}:343490560",
 # What the host starts, per arm (BENCH_WINDOWS_ROOT C:\b, BENCH_WINDOWS_MODEL_DIR C:\m).
 LITERT_HEAD = r"C:\b\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe"
 LITERT_TAIL = (rf"--model_path=C:\m\{LITERT_FILE} --benchmark --benchmark_prefill_tokens=1024 "
-               "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2")
+               "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2 --speculative_decoding=off")
 COMMANDS = {
     "litert-lm-cpu": [("r00", rf"{LITERT_HEAD} --backend=cpu {LITERT_TAIL}")],
     "litert-lm-gpu": [("r01", rf"{LITERT_HEAD} --backend=gpu {LITERT_TAIL} --preferred_device_substr=NVIDIA")],
@@ -350,6 +350,7 @@ class Host(Case):
         self.assertEqual([p.name for p, t in texts.items() if b"jdoe" in t.replace(b"jdoestuff", b"")], [])
         rec = json.loads((campaign / f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm.jsonl").read_text().splitlines()[0])
         self.assertTrue(rec["conditions"]["engineCommand"].startswith("C:\\Users\\USER\\bench\\engines\\"))
+        self.assertIs(rec["conditions"]["speculativeDecoding"], False)
         self.assertNotIn("warning", said)
         # the name on its own is not changed, and the executor says where it stands
         rc, said, _, _ = self.whole_run("bare", lambda launch, run, console, meta: (console + paths + "by jdoe\n", meta))
@@ -833,7 +834,7 @@ class TextRows(Case):
                          ("llama-server.exe", 2, "requests\\r00.json", 2))
         self.assertEqual(ex.dry_command(launch),
                          rf"C:\b\engines\llama-cuda\llama-server.exe -lv 4 -m C:\m\{GGUF} -c 2048 -n 128 --temp 0 --top-p 1 "
-                         "-ngl 99 -fa on -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift "
+                         "-ngl 99 -fa on --spec-type none -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift "
                          "--host 127.0.0.1 --port 0")
         self.assertIn("--ctx-checkpoints 32 ", ex.dry_command(self.text_plan(ctx_checkpoints=32).job["launches"][0]))
         gemma = self.text_plan(backend="", model="unsloth/gemma-4-E2B-it-GGUF", gguf="gemma-4-E2B-it-Q4_K_M.gguf")
@@ -855,6 +856,7 @@ class TextRows(Case):
         consoles = [self.console([self.answer(*one) for one in run]) for run in speeds]
         clean, total, recs = self.text_records(plan, consoles, "two")
         self.assertEqual((clean, total, len(recs)), (3, 3, 6))
+        self.assertEqual({r["conditions"]["speculativeDecoding"] for r in recs}, {False})
         self.assertEqual([(r["metrics"]["coldRun"], r["metrics"].get("firstEver"), r["conditions"]["regime"],
                            r["conditions"]["iterationIndex"], r["metrics"]["promptTokensPerSecond"]) for r in recs[:4]],
                          [(True, True, "cold", 1, 90.0), (False, None, "warm", 2, 900.0),

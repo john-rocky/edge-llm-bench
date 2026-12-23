@@ -648,7 +648,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **({"chatMode": "single-turn template default (-st)"}
                               if runtime == "llama.cpp" and not job["task"].startswith("native-") else {}),
                            "thermalRawStatus": raw_status,
-                           "thermalRawStatusFinal": end_status,
+                           "thermalRawStatusFinal": end_status, **run_cell.guessing_conditions(shown_bare),
                            **scr, "elapsedSeconds": elapsed,
                            "exitCode": exit_code,
                            **({"engineCache": cache} if cache is not None else {}),

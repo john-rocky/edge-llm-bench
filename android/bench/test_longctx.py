@@ -82,18 +82,18 @@ class LongContextTests(unittest.TestCase):
     def test_prompt_and_native_commands(self):
         short = ("./litert_lm_advanced_main --backend={backend} --model_path=MODEL --input_prompt_file=PROMPT "
                  "--max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 "
-                 "--benchmark_decode_tokens=0 --use_session=false")
+                 "--benchmark_decode_tokens=0 --use_session=false --speculative_decoding=off")
         for backend in ("cpu", "gpu"):
             self.assertEqual(cell.engine_command("litert-lm", backend, "MODEL", "short-chat", "PROMPT", 128, None, None),
                              (short.format(backend=backend), "litert_lm_advanced_main", "engine-default", "bundle-default"))
         frozen = [
             (("llama.cpp", None, "short-chat", None),
-             ("./llama-cli -m MODEL -t 4 -c 4096 -f PROMPT -n 128 --temp 0 --top-p 1 -st",
+             ("./llama-cli -m MODEL -t 4 -c 4096 -f PROMPT -n 128 --temp 0 --top-p 1 -st --spec-type none",
               "llama-cli", "greedy", 4096)),
             (("litert-lm", "gpu", "native-benchmark-128x256", 4096),
              ("./litert_lm_advanced_main --backend=gpu --model_path=MODEL --benchmark "
               "--benchmark_prefill_tokens=128 --benchmark_decode_tokens=256 --async=false "
-              "--max_num_tokens=4096", "litert_lm_advanced_main", "engine-default", 4096)),
+              "--max_num_tokens=4096 --speculative_decoding=off", "litert_lm_advanced_main", "engine-default", 4096)),
             (("llama.cpp", None, "native-benchmark-128x256", 4096),
              ("./llama-bench -m MODEL -t 4 -p 128 -n 256 -r 2 -o json", "llama-bench",
               "n/a (llama-bench)", 256)),  # the largest test's n_ctx: max(-p 128, -n 256)
@@ -103,7 +103,7 @@ class LongContextTests(unittest.TestCase):
         side = cell.engine_command("litert-lm", "cpu", "MODEL", "short-chat", "PROMPT", 128, 600, None,
                                    engine_dir="/side", ynnpack=True)
         self.assertEqual(side[0], short.format(backend="cpu").replace("./", "/side/").replace("=128", "=600")
-                         + " --enable_ynnpack=true")
+                         .replace(" --speculative_decoding=off", " --enable_ynnpack=true --speculative_decoding=off"))
         # A literal dashboard row with its real device paths.
         _, dashboard, _ = campaign.parse_cells(ROOT / "matrices/dashboard-text-v1-android-a.cells")
         row = next(c for c in dashboard if c["opts"].get("backend") == "gpu")
@@ -113,7 +113,7 @@ class LongContextTests(unittest.TestCase):
         self.assertEqual(command, f"./litert_lm_advanced_main --backend=gpu --model_path={model} "
                                   f"--input_prompt_file={prompt} --max_output_tokens=128 --num_iterations=1 "
                                   "--async=false --benchmark --benchmark_prefill_tokens=0 "
-                                  "--benchmark_decode_tokens=0 --use_session=false")
+                                  "--benchmark_decode_tokens=0 --use_session=false --speculative_decoding=off")
         self.assertEqual((binary, note), ("litert_lm_advanced_main", "bundle-default"))
 
     def test_advanced_prompt_command_keeps_real_input(self):
@@ -131,7 +131,8 @@ class LongContextTests(unittest.TestCase):
         cold = cell.engine_command(*args)
         self.assertEqual(cell.engine_command(*args, regime="cold"), cold)
         warm = cell.engine_command(*args, regime="warm")
-        self.assertEqual(warm[0], cold[0] + " --num_iterations=2")
+        off = " --speculative_decoding=off"
+        self.assertEqual(warm[0], cold[0].removesuffix(off) + " --num_iterations=2" + off)
         self.assertEqual(warm[1:], cold[1:])
         for runtime, backend, task in (("litert-lm", "npu", "native-benchmark-128x256"),
                                        ("llama.cpp", "gpu", "native-benchmark-128x256"),
@@ -496,6 +497,7 @@ class LongContextTests(unittest.TestCase):
         self.assertTrue(c["engineCommand"].startswith("./litert_lm_advanced_main --backend=cpu "), c["engineCommand"])
         self.assertIn(c["engineCommand"], run.call_args.args[0])
         self.assertNotIn("thread", c["engineCommand"])
+        self.assertIs(c["speculativeDecoding"], False)
 
     def bench_test(self, p, g, d, rate, **fields):
         return {"n_prompt": p, "n_gen": g, "n_depth": d, "avg_ts": rate, "stddev_ts": 0.5, **fields}

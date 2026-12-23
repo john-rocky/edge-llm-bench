@@ -2015,7 +2015,7 @@ def check_warm_native(tmp):
        and "regime" not in cold_job
        and not cold_job.get("stem", "").endswith("__warm")
        and warm_job.get("regime") == "warm"
-       and warm_job.get("command", "").endswith("--num_iterations=2")
+       and warm_job.get("command", "").endswith("--num_iterations=2 --speculative_decoding=off")
        and warm_job.get("stem") == cold_job.get("stem", "") + "__warm"
        and warm_job.get("displayName", "").endswith("-warm")
        and ynn_warm_job.get("regime") == "warm"
@@ -2525,6 +2525,7 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        f"witness: {TAG} + the launched tool's sha, read from the unit's provenance.txt")
     ok(len(short) == 2 and all(r["conditions"]["outputTokenBudget"] == 128
        and r["conditions"]["engineCommand"].startswith("./litert_lm_advanced_main ")
+       and r["conditions"].get("speculativeDecoding") is False
        and r["conditions"]["textCheck"]["status"] == "PASS"
        and r["conditions"]["ynnpackMode"] == "auto" and r["conditions"]["ynnpackLines"]["partitions"] == 3
        and r["metrics"]["generatedTokenCount"] == 128 and r["metrics"]["decodeTokensPerSecond"] == 41.35

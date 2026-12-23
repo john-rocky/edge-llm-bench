@@ -974,7 +974,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                 "\n".join(f"===LAUNCH {n}/{len(launches)} {launch['phase']}===\n{launch['console']}"
                           for n, launch in enumerate(launches, 1)), encoding="utf-8")
         else:
-            cond["engineCommand"] = first.get("command")
+            cond.update(engineCommand=first.get("command"), **run_cell.guessing_conditions(first.get("command")))
             cond.update({k: first[m] for k, m in HOST_READS.items() if first.get(m)})
             raw_log = f"{log_rel}/{launches[0]['name']}.log"
             if row.backend == "gpu":
@@ -1144,7 +1144,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "elapsedSeconds": meta.get("elapsedSeconds"),
                         "exitCode": None if timed_out else exit_code,
                         "engineBuild": build,
-                        "engineCommand": meta.get("command"),
+                        "engineCommand": meta.get("command"), **run_cell.guessing_conditions(meta.get("command")),
                         "launchID": str(uuid.uuid5(NAMESPACE, f"{invocation}/{name}")),
                         "iterationIndex": i,
                         "regime": "cold" if i == 1 else "warm",

@@ -234,6 +234,9 @@ jobs:
       - name: llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_snapdragon_cpu.py
+      - name: every engine is told not to guess ahead with a second model
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_guessing_off.py
       - name: two builds in turns on one phone (fake adb)
         if: ${{ !cancelled() }}
         run: python scripts/pair_selftest.py
