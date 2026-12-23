@@ -13,8 +13,9 @@ what changed between two versions is read from the records again at any time
 
 - **The recipe is part of every row.** Quantization and engine pin sit in
   the row because a faster number under a different recipe is a different
-  deployment profile, not a win. A number whose runtime has a faster public
-  form than the one it ran is marked, and the page counts them.
+  deployment profile, not a win. The day of the run stands there too: the
+  engine may have a newer version by now. A number whose runtime has a
+  faster public form than the one it ran is marked, and the page counts them.
   "int4" is not a spec — Gemma-4 `.litertlm` is the wNa8o8 mobile schema and
   is labeled as such.
 - **Wide trial spread throws the cell out.** Trials that disagree give no

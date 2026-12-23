@@ -84,7 +84,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -759,6 +759,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                 if include_cpu_capped else "")
              + "). Local file — the repo does "
              "not publish cross-runtime standings.")
+    L += ["", HELPER_OFF]
     L.append("")
     L.append("Reading rules: **warm** = median of same-session warm runs (Apple lanes); "
              "**cold** = median of the session's fresh-process runs (Android: the first "

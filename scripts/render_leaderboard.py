@@ -2219,6 +2219,11 @@ def mlx_words(arms):
     return ["`mlx-swift` is MLX's Swift package. No row of its Python package (mlx-lm) is in this repository yet.", ""] if both == {"mlx-swift"} else []
 
 
+# At the head of LEADERBOARD.md and DASHBOARD.md
+HELPER_OFF = ("Speculative decoding, where a small helper model guesses the next tokens and the large model checks them, is off in every speed on "
+              "this page. That holds also for a model file that brings such a helper, as some Gemma 4 files for LiteRT-LM do (MTP).")
+
+
 def generate():
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
@@ -2252,6 +2257,9 @@ def generate():
         "runtime stands the place that computed the number (CPU, GPU, integrated GPU, NPU or Neural Engine). In a model's table the rows of one place stand together, sorted by warm "
         "decode; numbers of two places are in no order. The recipe (quantization, engine build) is part of every row — a faster "
         "number under a different recipe is a different deployment profile, not a win.",
+        "",
+        "Each row names the engine version (`engine`) and the day of its run (`captured`); a newer version of that engine may exist. "
+        + HELPER_OFF,
         "",
         "† = quantization label carries the audited in-place correction "
         "(the Gemma 4 E2B / E4B `.litertlm` is the wNa8o8 mobile schema; early rows recorded "
