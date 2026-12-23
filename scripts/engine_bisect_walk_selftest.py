@@ -289,6 +289,28 @@ def test_early_ends(world, root):
         check(f"caches in two states, a first session that is {word}: no drop was seen, and none is explained", w.state["steps"][0]["word"] == word
               and res["status"] == "not-reproduced" and res["words"].startswith("there is no drop: v1.3.0 against v1.0.0 +") and "caches" not in res["words"],
               f"{w.state['steps'][0]['answer']} | {res['words']}")
+
+    class Mixed(Phone):
+        """In the first session one launch of each version in `built` builds its caches, and something passing slows the newer version."""
+        built = ("v1.0.0", "v1.3.0")
+
+        def sessions(self, *a):
+            got = super().sessions(*a)
+            for label in ("v1.0.0", "v1.3.0") if self.count == 1 else ():
+                mine = [x for x in got[0]["launches"] if x["arm"] == label and x["kind"] == "m"]
+                mine[0]["state"]["cache"] = "built" if label in self.built else "loaded"
+                for x in mine if label == "v1.3.0" else ():
+                    x["passes"][0] = {k: v * 0.7 if k.endswith("PerSecond") else v for k, v in x["passes"][0].items()}
+            return got
+    phone = Mixed(world, {}, noise=0.01)
+    res, w, made = go(world, root, phone, drop=0.25)
+    check("the caches in the same states on both sides: a drop that does not come back is not put down to them", w.state["steps"][0]["word"] == "back"
+          and phone.count == 2 and res["status"] == "undecided" and "do not agree" in res["words"] and "not a slower build" not in res["words"]
+          and not made.made, f"{w.state['steps'][0]['answer']} | {res['status']}: {res['words']}")
+    phone = Mixed(world, {}, noise=0.01)
+    phone.built = ("v1.3.0",)
+    res, _, _ = go(world, root, phone, drop=0.25)
+    check("... on one side only: it is", res["status"] == "run-state" and "caches, not a slower build" in res["words"], f"{res['status']}: {res['words']}")
     said = []
     for k in range(1, 9):
         res, _, _ = go(world, root, Phone(world, {world.x[30]: 0.08}, seed=k), drop=0.36, limit=3)

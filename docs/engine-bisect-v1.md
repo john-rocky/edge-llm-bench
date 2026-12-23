@@ -41,7 +41,8 @@ person who wants it to go on says `--go`; that starts builds and sessions, it do
    The launches must have done the same thing: the same model file and token counts, and the engine's caches built in
    all of them or loaded in all of them. When one version built its caches in every launch and the other loaded them,
    the session is run again with the caches built in every launch (`--fresh=1` of the phone script). A drop that is gone
-   ends the walk here, with nothing built.
+   ends the walk here, with nothing built. It is put down to the caches only when their states differed between the
+   versions; with the same states on both sides the two readings do not agree, which decides nothing (exit 1).
 2. **Is it our own build?** The NDK and compiler of each published build are in `releases/android-build-facts.tsv`,
    read from the binary itself (`.comment`) where no build record names them. Alike: ruled out. Different: one version
    that was published in both ways is measured against itself, else both versions are built one way and measured. A drop

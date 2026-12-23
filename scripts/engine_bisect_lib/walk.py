@@ -333,10 +333,16 @@ class Walk:
         if "cache" in kinds:
             self.state["notes"].append("the first session compares no builds, its caches were in two states: " + kinds["cache"])
             self.fresh = True
+            states = [sorted(str(x["state"].get("cache")) for x in seen.step["launches"] if x["arm"] == b["label"] and x["kind"] == "m" and x["value"])
+                      for b in (good, bad)]
             word, d2, m2, seen = self.pair("The same, with the engine's caches in one state for both", good, bad)
             if seen.unlike:
                 raise Ended("run-state", "no session with the caches in one state for both builds: " + kinds["cache"])
             if word in ("gone", "smaller") and first == "back":  # the first session showed a drop, so there is one to explain
+                if states[0] == states[1]:
+                    raise Ended("undecided", f"two readings do not agree: {judge.pct(d):+.1f} % (margin {100 * m:.1f}) at first, "
+                                             f"{self.at_most(word, d2, m2)} with the engine's caches in one state. The caches do not explain it, both "
+                                             "builds had them in the same states at first too (more launches would show it: --turns)")
                 raise Ended("run-state", f"{'the drop' if word == 'gone' else 'most of the drop'} is the state of the engine's caches, not a "
                                          f"slower build: {kinds['cache']}. With the state alike the builds differ by {self.at_most(word, d2, m2)}",
                             stateDrop=d, sameState=[d2, m2])
