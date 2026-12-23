@@ -49,6 +49,9 @@ notify(){
     fi
   fi
 }
+in_hours(){ # from-to in hours, over midnight too: is it that time now?
+  local h=$((10#$(date +%H))) a=${1%-*} b=${1#*-}
+  if [ "$a" -lt "$b" ]; then [ "$h" -ge "$a" ] && [ "$h" -lt "$b" ]; else [ "$h" -ge "$a" ] || [ "$h" -lt "$b" ]; fi; }
 stop(){ log "STOP: $1"; notify "Stopped before measuring: $1"; exit 3; }
 committed(){ git cat-file -e "HEAD:$1" 2>/dev/null; }        # in the commit, not only staged
 for t in git jq "$PY"; do command -v "$t" >/dev/null 2>&1 || stop "$t is not available"; done
@@ -57,6 +60,9 @@ cd "$W" || stop "worktree $W missing"
 # do not prevent the result from being pushed to origin/main.
 DASHBOARD_POST_FF_BRANCHES=$(git branch --show-current) || stop "git branch failed"; export DASHBOARD_POST_FF_BRANCHES
 log "start"
+if [ -n "${WEEKLY_MAC_HOURS:-}" ] && ! in_hours "$WEEKLY_MAC_HOURS"; then   # stack.sh gives them to a monthly list
+  log "to be measured between the hours $WEEKLY_MAC_HOURS only: nothing to do, stack.sh queues it again"; exit 0
+fi
 
 # 1. The matrix rebuilds results/summary, so restore it to HEAD to avoid stale data or conflict markers.
 if [ "$DRY" != 1 ]; then

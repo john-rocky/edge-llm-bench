@@ -9,13 +9,18 @@ Monday. Whole-part holds are `expected_hours × 3600 × 1.25` seconds; a rung's
 hold is `(expected_hours × 3600 × rung_lines / part_lines + 300) × 1.25`,
 rounded up to a second. The line counts omit comments, blanks, anchors and
 excluded lines. The device's `monthly` lists are queued in the same way once no
-weekly part is pending. A list or rung that cannot be queued as the schedule
-holds it (no hours, a file that is not on `origin/main`) is left out with a log
-line and a notification; the others are queued, and the script ends with 3.
-Queue entries use the configured `WEEKLY_MAC_QUEUE_LANE` for the queue tool's
-`--lane` argument, kind `bench` and memory need 24. In normal operation, the
-configured wait wrapper runs planning and add commands during an idle period so
-they do not interfere with benchmark timing.
+weekly part is pending, one at a time and only between 22:00 and 06:00
+(`WEEKLY_MAC_MONTHLY_HOURS=22-6`), so one run of `stack.sh` has to fall into
+these hours. An entry that still waits when they are over is taken out by the
+script's next run (one shortly after 06:00 keeps the day free) and is queued
+again the next night; one that comes up by day all the same measures nothing. A
+list or rung that cannot be queued as the schedule holds it (no hours, a file
+that is not on `origin/main`) is left out with a log line and a notification;
+the others are queued, and the script ends with 3. Queue entries use the
+configured `WEEKLY_MAC_QUEUE_LANE` for the queue tool's `--lane` argument, kind
+`bench` and memory need 24. In normal operation, the configured wait wrapper
+runs planning and add commands during an idle period so they do not interfere
+with benchmark timing.
 
 The queue runs `part.sh <tag>` when its session starts. The script restores
 `results/summary`, checks tracked/staged changes, refuses local commits ahead

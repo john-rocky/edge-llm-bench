@@ -36,6 +36,13 @@ PY=$WEEKLY_MAC_PYTHON
 BQSTATE=$WEEKLY_MAC_QUEUE_FILE
 QUEUE_LANE=$WEEKLY_MAC_QUEUE_LANE
 NOTIFY=${WEEKLY_MAC_NOTIFY_CMD:-}
+# A monthly list is in no hurry, so it is measured at night only: queued between these hours, one at a time. Its entry carries
+# them: the first run of this script after them takes an entry that still waits out again, and part.sh measures nothing outside them.
+MONTHLY_HOURS=${WEEKLY_MAC_MONTHLY_HOURS:-22-6}
+[[ "$MONTHLY_HOURS" =~ ^([0-9]|1[0-9]|2[0-3])-([0-9]|1[0-9]|2[0-3])$ ]] || config_error "WEEKLY_MAC_MONTHLY_HOURS '$MONTHLY_HOURS' is not from-to in hours, such as 22-6"
+in_hours(){ # from-to in hours, over midnight too: is it that time now?
+  local h=$((10#$(date +%H))) a=${1%-*} b=${1#*-}
+  if [ "$a" -lt "$b" ]; then [ "$h" -ge "$a" ] && [ "$h" -lt "$b" ]; else [ "$h" -ge "$a" ] || [ "$h" -lt "$b" ]; fi; }
 log(){ echo "[$(date '+%F %T')] stack: $*" >> "$L"; }
 notify(){ # one English message to the notify command, else to notify-fallback.txt; none in a dry run
   [ "$DRY" = 1 ] && return 0
@@ -85,6 +92,23 @@ cd "$W" || fail "worktree $W missing"
 run(){
   if [ "$DRY" = 1 ]; then "$@"; else "${QW[@]}" --max-wait 7200 --poll 30 -- "$@"; fi
 }
+# The queue has no hours for one entry and would start it in the next gap of the day. So this comes before all that waits
+# for an idle Mac, and goes without waiting. One that runs, or that the queue does not give back, stays: one line.
+take_out(){
+  local entries id label hours state out
+  entries=$(jq -rs '
+    (reduce (.[] | select(.rec == "state")) as $s ({}; .[$s.id] = $s.state)) as $state
+    | .[] | select(.rec == "add") | . as $e | ($state[.id] // "queued") as $now | select($now == "queued" or $now == "running")
+    | (.cmd // [])[] | strings | select(startswith("WEEKLY_MAC_HOURS=")) | [$e.id, $e.label, .[17:], $now] | join(" ")' "$BQSTATE" 2>/dev/null) || return 0   # read again below, where a failure is told
+  while read -r id label hours state; do
+    { [ -n "$id" ] && ! in_hours "$hours"; } || continue
+    if [ "$state" = running ]; then log "$label runs outside its hours $hours: left to its end"
+    elif [ "$DRY" = 1 ]; then log "(dry) would take $label out of the queue"; echo "would take out $id"
+    elif out=$("${BQ[@]}" withdraw "$id" 2>&1); then log "$label taken out of the queue, its hours $hours are over: it comes again in the next night"
+    else log "$label stays in the queue: withdraw $id: $(printf '%s' "$out" | tail -1 | cut -c1-160)"; fi
+  done <<< "$entries"
+}
+take_out
 
 # A queued process may launch later from a different environment.
 part_env=(env "WEEKLY_MAC_WORKTREE=$W" "WEEKLY_MAC_LOG=$L" "WEEKLY_MAC_PYTHON=$PY"
@@ -147,11 +171,19 @@ twice=$(jq -rs --arg d "$today_q" '
 stopped(){ # label: true (and one notice) when it failed twice today
   printf '%s\n' "$twice" | grep -qx "$1" || return 1
   log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
+month=$(printf '%s' "$sched" | jq -r '.devices.m4max.monthly // [] | .[].tag') || fail "cannot read the monthly lists in schedule.json"
+month=$(for tag in $month; do printf '%s\n' "$live" | grep -x "weekly-mac-part-$tag"; done | head -1)   # the one that waits or runs
 for tag in $pending; do
   label="weekly-mac-part-$tag"
-  if [ "$week_owes" = 1 ] && ! printf '%s\n' "$weekly" | grep -qx "$tag"; then log "$tag waits: a monthly list goes when no weekly part is pending"; continue; fi
   if printf '%s\n' "$live" | grep -qx "$label"; then log "$label already queued or running"; continue; fi
   stopped "$label" && continue
+  hours=   # of a monthly list
+  if ! printf '%s\n' "$weekly" | grep -qx "$tag"; then
+    hours=$MONTHLY_HOURS
+    [ "$week_owes" = 0 ] || { log "$tag waits: a monthly list goes when no weekly part is pending"; continue; }
+    in_hours "$hours" || { log "$tag waits: a monthly list is queued between the hours $hours only"; continue; }
+    [ -z "$month" ] || { log "$tag waits: one monthly list at a time, now $month"; continue; }
+  fi
   eh=$(entry "$tag" .expected_hours) || { leave "cannot read part $tag in schedule.json"; continue; }
   [[ "$eh" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v h="$eh" 'BEGIN { exit !(h >= 0.01 && h <= 12) }' \
     || { leave "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"; continue; }
@@ -183,7 +215,7 @@ for tag in $pending; do
             --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
             --form "weekly table (bench completion): Mac M4 Max, one rung of part $tag ($rf: one model and task, every arm, its own anchor)"
             --note "stack.sh: rung of part $tag, $rl of $plines lines of expected_hours $eh, + anchor, x 1.25"
-            -- "${part_env[@]}" WEEKLY_MAC_CELLS="$rf" WEEKLY_MAC_PART="$tag" bash "$D/part.sh" "$rn")
+            -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"} WEEKLY_MAC_CELLS="$rf" WEEKLY_MAC_PART="$tag" bash "$D/part.sh" "$rn")
       if [ "$DRY" = 1 ]; then log "(dry) would queue $rlabel hold_max $rhold"; echo "would queue $rlabel hold_max $rhold"; continue; fi
       out=$(run "${rcmd[@]}" 2>&1); arc=$?
       [ "$arc" = 0 ] || fail "queue add $rlabel exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
@@ -195,7 +227,8 @@ for tag in $pending; do
   cmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$label" --hold-max "$hold" --mem-need 24
        --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
        --form "weekly table (bench completion): Mac M4 Max, part $tag of schedule.json, every arm of its cells file, session anchor first"
-       --note "stack.sh: expected_hours $eh x 1.25" -- "${part_env[@]}" bash "$D/part.sh" "$tag")
+       --note "stack.sh: expected_hours $eh x 1.25" -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"} bash "$D/part.sh" "$tag")
+  [ -z "$hours" ] || month=$label
   if [ "$DRY" = 1 ]; then log "(dry) would queue $label hold_max $hold"; echo "would queue $label hold_max $hold"; continue; fi
   out=$(run "${cmd[@]}" 2>&1); arc=$?
   [ "$arc" = 0 ] || fail "queue add $label exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"

@@ -23,15 +23,20 @@ if args[0] == '-rs':
     else:
         day = None
         query, path = args[1:]
-        assert 'from_entries' in query and 'queued|running' in query, query
-    adds, states = {}, {}
+        assert 'WEEKLY_MAC_HOURS=' in query or 'from_entries' in query and 'queued|running' in query, query
+    adds, states, hours = {}, {}, {}
     for line in Path(path).read_text().splitlines():
         rec = json.loads(line)
         if rec['rec'] == 'add':
             adds[rec['id']] = rec['label']
+            hours[rec['id']] = [w[17:] for w in rec.get('cmd', []) if w.startswith('WEEKLY_MAC_HOURS=')]
         elif rec['rec'] == 'state':
             states[rec['id']] = rec['state']
-    if day is None:
+    if 'WEEKLY_MAC_HOURS=' in query:
+        for key, label in adds.items():
+            for h in hours[key] if states.get(key, 'queued') in ('queued', 'running') else ():
+                print(key, label, h, states.get(key, 'queued'))
+    elif day is None:
         for key, label in adds.items():
             if states.get(key, 'queued') in ('queued', 'running'):
                 print(label)
@@ -59,8 +64,8 @@ elif args[:3] == ['-r', '--arg', 't']:
             print(part.get(prop[1:], 'null'))
         else:
             raise AssertionError(query)
-elif args == ['-r', '.devices.m4max.parts // [] | .[].tag']:
-    print(*(p['tag'] for p in json.load(sys.stdin)['devices']['m4max']['parts']), sep='\n')
+elif args[0] == '-r' and args[1:] in (['.devices.m4max.parts // [] | .[].tag'], ['.devices.m4max.monthly // [] | .[].tag']):
+    print(*(p['tag'] for p in json.load(sys.stdin)['devices']['m4max'].get(args[1].split()[0].split('.')[-1], [])), sep='\n')
 else:
     assert args[0] == '-r' and len(args) == 3, args
     query, path = args[1:]
@@ -134,6 +139,8 @@ import json, os, sys
 assert sys.argv[1] == 'fixed * $literal', sys.argv
 with open(os.path.join(os.environ['TEST_ROOT'], 'adds.jsonl'), 'a') as f:
     print(json.dumps(sys.argv[2:]), file=f)
+if sys.argv[2] == 'withdraw' and os.environ.get('TEST_WITHDRAW_FAILS'):
+    sys.exit(f'band: {sys.argv[3]} is running')
 ''')
     write(tools / "notify command", '''#!/usr/bin/env python3
 import json, os, sys
@@ -166,6 +173,7 @@ case "$*" in
     fi
     echo '2026-12-21 09:00:00' ;;
   '+%H:%M') echo '09:00' ;;
+  '+%H') echo "${TEST_HOUR:-09}" ;;
   *) exit 91 ;;
 esac
 ''', True)
@@ -297,10 +305,26 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert not (root / "adds.jsonl").exists()
     print("PASS stack dry: rung/whole-part holds, queued/running and admitted skips, no wait tool or adds")
 
-    # the monthly lists: queued when the week's own are measured, and not before
-    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="m1, m2")
-    assert out.splitlines() == ["would queue weekly-mac-part-m1 hold_max 2700", "would queue weekly-mac-part-m2 hold_max 3150"], out
-    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="a, m1")
+    # the monthly lists: queued when the week's own are measured, at night, one at a time
+    m1, m2 = "would queue weekly-mac-part-m1 hold_max 2700", "would queue weekly-mac-part-m2 hold_max 3150"
+    waits = {state: json.dumps({"rec": "add", "id": "lane-20261221-000009-1", "label": "weekly-mac-part-m1"}) + "\n"
+             + json.dumps({"rec": "state", "id": "lane-20261221-000009-1", "state": state}) + "\n" for state in ("queued", "running", "done")}
+    queue_file = Path(env["WEEKLY_MAC_QUEUE_FILE"])
+    before = queue_file.read_text()
+    for hour, own, state, queued, says in (
+            ("09", "m1, m2", "", [], "m2 waits: a monthly list is queued between the hours 22-6 only"), ("21", "m1", "", [], "between the hours 22-6 only"),
+            ("22", "m1, m2", "", [m1], "m2 waits: one monthly list at a time, now weekly-mac-part-m1"), ("05", "m1", "", [m1], ""), ("06", "m1", "", [], "between the hours 22-6 only"),
+            ("22", "m1, m2", "queued", [], "m2 waits: one monthly list at a time"), ("23", "m2", "running", [], "m2 waits: one monthly list at a time"), ("23", "m2", "done", [m2], ""),
+            ("23", "m1", "done", [m1], "")):     # came up by day, or was not admitted: again
+        Path(env["WEEKLY_MAC_LOG"]).write_text("")
+        queue_file.write_text(before + waits.get(state, ""))
+        out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING=own, TEST_HOUR=hour)
+        assert out.splitlines() == queued and says in Path(env["WEEKLY_MAC_LOG"]).read_text(), (hour, own, state, out, Path(env["WEEKLY_MAC_LOG"]).read_text())
+    queue_file.write_text(before)
+    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="m1", TEST_HOUR="13", WEEKLY_MAC_MONTHLY_HOURS="9-17")
+    assert out.splitlines() == [m1], out
+    assert "is not from-to in hours" in run(dry_env, "stack.sh", expected=2, WEEKLY_MAC_DRY="1", WEEKLY_MAC_MONTHLY_HOURS="night")
+    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="a, m1", TEST_HOUR="22")
     assert out.splitlines() == ["would queue weekly-mac-rung-a-r1 hold_max 4875"], out
     assert "m1 waits: a monthly list goes when no weekly part is pending" in Path(env["WEEKLY_MAC_LOG"]).read_text()
     # an entry the schedule holds wrongly costs only itself, with a notice for each and exit 3
@@ -317,7 +341,7 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "")
     out = run(dry_env, "stack.sh", expected=3, WEEKLY_MAC_DRY="1", TEST_PENDING="a, b, c")
     assert out.splitlines() == ["would queue weekly-mac-rung-a-r2 hold_max 2625", "would queue weekly-mac-part-c hold_max 4500"], out
-    out = run(dry_env, "stack.sh", expected=3, WEEKLY_MAC_DRY="1", TEST_PENDING="m1, m2")
+    out = run(dry_env, "stack.sh", expected=3, WEEKLY_MAC_DRY="1", TEST_PENDING="m1, m2", TEST_HOUR="22")
     assert out.splitlines() == ["would queue weekly-mac-part-m2 hold_max 3150"], out
     log = Path(env["WEEKLY_MAC_LOG"]).read_text()
     for text in ("LEFT OUT: part b: expected_hours 'soon' is not", "LEFT OUT: weekly-mac-rung-a-gone: matrices/m4max-a-gone.cells is not on", "LEFT OUT: part m1: expected_hours 'null' is not"):
@@ -325,7 +349,7 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     publish(good)
     schedule = json.loads(good)
     write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), kept)
-    print("PASS stack monthly lists: queued once no weekly part is pending; an entry that cannot be queued costs only itself")
+    print("PASS stack monthly lists: queued once no weekly part is pending, at night, one at a time; an entry that cannot be queued costs only itself")
 
     # Also inspect real add argv using the fake queue, including the delayed job environment
     # (the queue without today's failures, so part b is queued again).
@@ -373,6 +397,36 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     out = run(env, "part.sh", "m1", WEEKLY_MAC_DRY="1", TEST_PENDING="m1")
     assert "inputs: 1 executorch lines checked, 0 missing (matrices/month.cells" in out and "would run: dashboard_job.py m4max --once --part m1" in out, out
     (root / "prefetch.jsonl").unlink()       # counted below
+    # its entry carries the hours: by day it measures nothing, not even its files are asked for
+    earlier = (root / "adds.jsonl").read_text()
+    run(env, "stack.sh", WEEKLY_MAC_DRY="0", TEST_PENDING="m1, m2", TEST_HOUR="22")
+    adds = [json.loads(line) for line in (root / "adds.jsonl").read_text()[len(earlier):].splitlines()]
+    (root / "adds.jsonl").write_text(earlier)
+    assert len(adds) == 1 and "WEEKLY_MAC_HOURS=22-6" in json.dumps(adds[0]) and "part.sh" in json.dumps(adds[0]), adds
+    # ... and when it still waits after the night, the first run of the day takes it out: at 07:05, or at 09:10 when the Mac was off
+    full = queue_file.read_text()
+    row = {"rec": "add", "id": "lane-20261220-224000-7", "label": "weekly-mac-part-m1", "cmd": ["env", "A=b c", "WEEKLY_MAC_HOURS=22-6", "bash", "part.sh", "m1"]}
+    for hour, state, more, taken, says in (
+            ("07", None, {}, True, "weekly-mac-part-m1 taken out of the queue"), ("09", "queued", {}, True, "weekly-mac-part-m1 taken out of the queue"),
+            ("07", "done", {}, False, ""), ("07", "running", {}, False, "weekly-mac-part-m1 runs outside its hours 22-6: left to its end"),
+            ("07", None, {"TEST_WITHDRAW_FAILS": "1"}, True, "weekly-mac-part-m1 stays in the queue: withdraw lane-20261220-224000-7: band: lane-20261220-224000-7 is running"),
+            ("07", "withdrawn", {}, False, ""), ("05", None, {}, False, ""), ("22", None, {}, False, "weekly-mac-part-m1 already queued or running")):
+        Path(env["WEEKLY_MAC_LOG"]).write_text("")
+        queue_file.write_text(full + json.dumps(row) + "\n" + (json.dumps({"rec": "state", "id": row["id"], "state": state}) + "\n" if state else ""))
+        run(env, "stack.sh", WEEKLY_MAC_DRY="0", TEST_PENDING="m1", TEST_HOUR=hour, **more)
+        said = Path(env["WEEKLY_MAC_LOG"]).read_text()
+        new = [json.loads(line) for line in (root / "adds.jsonl").read_text()[len(earlier):].splitlines()]
+        (root / "adds.jsonl").write_text(earlier)
+        assert ([x for x in new if x[0] == "withdraw"] == [["withdraw", row["id"]]]) == taken and says in said and "FAIL" not in said, (hour, state, new, said)
+        assert [x[0] for x in new if x[0] != "withdraw"] == [], (hour, state, new)
+    queue_file.write_text(full + json.dumps(row) + "\n")
+    assert run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_PENDING="m1", TEST_HOUR="07").splitlines() == ["would take out " + row["id"]]
+    queue_file.write_text(full)
+    print("PASS stack monthly lists: an entry that waited over the night is taken out by day; one that runs, or that the queue keeps, stays")
+    for hour, says in (("09", "to be measured between the hours 22-6 only: nothing to do"), ("21", "nothing to do"), ("23", "would run: dashboard_job.py"), ("05", "would run: dashboard_job.py")):
+        out = run(env, "part.sh", "m1", WEEKLY_MAC_DRY="1", TEST_PENDING="m1", TEST_HOUR=hour, WEEKLY_MAC_HOURS="22-6")
+        assert says in out and (root / "prefetch.jsonl").exists() == ("would run" in says), (hour, out)
+        (root / "prefetch.jsonl").unlink(missing_ok=True)
     out = run(env, "part.sh", "b", WEEKLY_MAC_DRY="1")
     assert "inputs: 1 executorch lines checked, 0 missing" in out, out
     assert "would run: dashboard_job.py m4max --once --part b" in out, out
