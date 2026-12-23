@@ -910,6 +910,185 @@ def numbers(w):
     assert json.loads(w.on_main(rr.PINS))["android_pins"]["litert-lm"] == OLD
 
 
+# ---------------------------------------------------------------- a release that is out for some platforms only
+
+def out_on(*platforms):
+    data = vts.index_data()
+    data["latest"] = {platform: tags if platform in platforms else {} for platform, tags in data["latest"].items()}
+    return {"releases/index.json": data}
+
+
+ANDROID, MAC, IPHONE = "android-arm64", "macos-arm64", "ios-arm64"
+
+
+def prepares(w):
+    """Whether a tick starts a preparation."""
+    return "preparing at" in w.road("tick")
+
+
+def measured(w):
+    """One night with every pair, nothing slower."""
+    def rows(arm, model, file):
+        return [dict(platform="android", timestamp=f"{TODAY}T0{n}:00:00Z", runtime=arm, engine_version=version, model_id=model, model_file=file,
+                     task="short-chat", decode_tps=10 + n, prefill_tps=100 + n, cold_run="True", device="Phone",
+                     source=f"{arm}_{model.replace('/', '_')}_short-chat{f'__beside{NEW}' if version == NEW else ''}_{n}.json")
+                for version in (OLD, NEW) for n in range(3)]
+    w.session(TODAY, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm") + rows("litert-lm-gpu", "example/gpu", "gpu.litertlm")
+              + rows("litert-lm-cpu", "example/comment", "comment.litertlm"))
+
+
+@case()
+def android_first(w):
+    """a release that only the phones have runs there at once; the others' round adds no line twice and brings the patch for the pin"""
+    w.push(out_on(ANDROID))
+    w.switch(beside_auto=True)
+    said = w.tick()
+    assert "3 lines that run it beside the pin went onto main" in said and w.beside() == 3, said
+    assert read(w.folder / "request/REQUEST.json")["out_on"] == ["android"]
+    later = w.folder.with_name(f"{NAME}-round2")
+    assert not prepares(w) and not later.exists()
+    measured(w)
+    said = w.tick()
+    assert "3 of 3 pairs, nothing slower on two nights; the pin cannot move to it yet, it is not out for macos-arm64, ios; logs/" in said, said
+    assert w.state["person"] is None
+    # the Mac alone adds nothing: looked at once, and again only when main changed
+    w.push(out_on(ANDROID, MAC))
+    tip, said = w.tip, w.tick()
+    assert f"{NAME}-round2: nothing would run beside the pin: " in said and "already queued" in said and "by a person" not in said, said
+    assert "it is not out for ios; logs/" in w.state["next"], w.state["next"]
+    assert not prepares(w) and w.tip == tip and w.beside() == 3
+    w.push(out_on(ANDROID, MAC, IPHONE))
+    tip, said = w.tip, w.tick()
+    assert "waits for a person's word about the pin: 3 of 3 pairs" in said and "no further line runs beside the pin; logs/releases/" in said, said
+    request = read(later / "request/REQUEST.json")
+    assert request["beside"]["patch"] is None and request["move"]["patch"] and "out_on" not in request and w.tip == tip
+    assert not prepares(w) and w.beside() == 3 and not w.folder.with_name(f"{NAME}-round3").exists()
+
+
+@case()
+def apple_first(w):
+    """a release that the phones do not have yet costs one look, and is one round once they have it"""
+    w.push(out_on(MAC, IPHONE))
+    w.switch(beside_auto=True)
+    said = w.tick()
+    assert "nothing would run beside the pin" in said and not w.beside(), said
+    w.push({"results/raw/2026-01-01-x/README": "records\n"}, "results of a night")
+    assert not prepares(w) and "nothing would run beside the pin" in w.state["next"] and w.state["person"] is None
+    w.push(out_on(ANDROID, MAC, IPHONE))
+    assert "3 lines that run it beside the pin went onto main" in w.tick() and w.beside() == 3
+    assert not prepares(w) and "out_on" not in read(w.folder / "request/REQUEST.json") and not w.folder.with_name(f"{NAME}-round2").exists()
+
+
+@case()
+def round_taken_out(w):
+    """a later round whose lines a person took out is not made again, though another platform comes"""
+    mac = mac_lines(w, ANDROID)
+    w.switch(beside_auto=True)
+    w.tick()
+    w.push(out_on(ANDROID, MAC))
+    w.tick()
+    approve(w, f"{NAME}-round2")
+    w.tick()
+    assert (w.beside(), mac()) == (3, 2)
+    w.push({f"matrices/{n}.cells": "".join(ln for ln in w.on_main(f"matrices/{n}.cells").splitlines(True) if f"beside={NEW}" not in ln) for n in ("mac", "mac-r1")})
+    w.tick()
+    w.push(out_on(ANDROID, MAC, IPHONE))
+    w.tick()
+    assert (w.beside(), mac()) == (3, 0) and not w.folder.with_name(f"{NAME}-round3").exists()
+    w.tick()
+    assert (w.beside(), mac()) == (3, 0)
+
+
+@case()
+def two_at_once(w):
+    """a release that all platforms have and a newer one that the phones have: the newer one takes the place, and is prepared alone"""
+    whole, newer = vts.index_data(), json.loads(json.dumps(vts.index_data()).replace("0.21.0", "0.22.0"))
+    whole["latest"][ANDROID].update(newer["latest"][ANDROID])
+    whole["releases"] += [release for release in newer["releases"] if release["platform"] == ANDROID]
+    w.push({"releases/index.json": whole})
+    put(w.temp, "recorded.json", json.loads(json.dumps(vts.engine_pins(NEW)).replace("v0.21.0", "v0.22.0")))
+    w.switch(beside_auto=True)
+    out = w.road("tick")
+    assert "litert-lm-v0.21.0: v0.22.0 is out" in out and out.count("preparing at") == 1 and w.beside() == 0, out
+    assert len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3, out
+    for log in (w.temp / "here/runs").glob("*/log"):
+        assert "litert-lm-v0.22.0" in log.read_text() and "litert-lm-v0.21.0" not in log.read_text(), log.read_text()
+
+
+def mac_lines(w, *platforms):
+    """The release is out for PLATFORMS, and the Mac's lines can run it beside the pin -> how many of them main has."""
+    text = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8")
+    here = '    if platform == "mac":\n        if runtime != "executorch":\n'
+    assert text.count(here) == 1
+    w.push({"scripts/version_trigger.py": text.replace(here, '    if (platform, runtime) == ("mac", "litert-lm"):\n        return {"beside": version}, None\n' + here),
+            **out_on(*platforms)})
+    return lambda: sum(len(rr.rows_out(w.on_main(f"matrices/{n}.cells"), "litert-lm", NEW)[1]) for n in ("mac", "mac-r1"))
+
+
+def approve(w, name):
+    vts.run([sys.executable, "-B", str(SCRIPTS / "version_trigger.py"), "approve", str(w.top / rr.STATES_REL / name / "request"), "--by", "Somebody"], w.temp)
+
+
+@case()
+def phones_later(w):
+    """the phones' lines that come second are followed and counted like a first round's, and end with the pin"""
+    mac = mac_lines(w, MAC, IPHONE)
+    w.switch(beside_auto=True)
+    w.tick()
+    approve(w, NAME)
+    said = w.tick()
+    assert (w.beside(), mac()) == (0, 2) and "on no phone; its numbers are read by a person" in said, said
+    w.push(out_on(ANDROID, MAC, IPHONE))
+    second = f"{NAME}-round2"
+    said = w.tick()
+    assert f"{second}: 3 lines that run it beside the pin went onto main" in said and (w.beside(), mac()) == (3, 2), said
+    assert "0 of 3 pairs measured; the nights go on; not on the page yet" in said, said
+    measured(w)
+    said = w.tick()
+    assert f"{second}: waits for a person's word about the pin: 3 of 3 pairs" in said and f"{NAME}: as before" in said, said
+    pins = json.loads(w.on_main(rr.PINS))
+    first = read(w.folder / "STATE.json")
+    put(w.folder, "STATE.json", {**first, "closed": "the pin is on it"})
+    w.tick()
+    assert read(w.top / rr.STATES_REL / second / "STATE.json")["closed"] == "with the first round: the pin is on it" and pins == json.loads(w.on_main(rr.PINS))
+
+
+@case()
+def later_lines(w):
+    """the lines of a platform that comes later land on their own, hold nothing up while they wait, and go out with the release"""
+    mac = mac_lines(w, ANDROID)
+    w.switch(beside_auto=True)
+    w.tick()
+    assert (w.beside(), mac()) == (3, 0)
+    w.push(out_on(ANDROID, MAC))
+    said = w.tick()
+    second = f"{NAME}-round2"
+    assert f"{second}: the switch beside_auto does not cover it, the mac lines need a hand before the push; waits for a person's word: 2 lines" in said, said
+    measured(w)
+    said = w.tick()         # the phones' numbers go on while the Mac's lines wait
+    assert f"{NAME}: beside the pin since" in said and "3 of 3 pairs" in said and f"{second}: as before" in said, said
+    approve(w, second)
+    said = w.tick()
+    assert f"{second}: 2 lines that run it beside the pin went onto main" in said and f"drop {NAME}`" in said and (w.beside(), mac()) == (3, 2), said
+    w.tick()
+    assert (w.beside(), mac()) == (3, 2)
+    w.road("drop", NAME)
+    w.tick()
+    tip = w.tip
+    assert (w.beside(), mac()) == (0, 0) and read(w.top / rr.STATES_REL / second / "STATE.json")["closed"].startswith("with the first round: taken out")
+    w.tick()
+    assert w.tip == tip and not w.folder.with_name(f"{NAME}-round3").exists()
+    # a person starts the release again: one round for the two platforms, and one more when the last has it
+    w.road("retry", NAME)
+    w.tick()
+    approve(w, NAME)
+    w.tick()
+    assert (w.beside(), mac()) == (3, 2) and (w.folder / f"before-1/{second}/STATE.json").is_file() and not (w.top / rr.STATES_REL / second).exists()
+    w.push(out_on(ANDROID, MAC, IPHONE))
+    w.tick()
+    assert read(w.top / rr.STATES_REL / second / "request/REQUEST.json")["move"]["patch"] and (w.beside(), mac()) == (3, 2)
+
+
 # ---------------------------------------------------------------- the page, the lookups, the host
 
 @case()

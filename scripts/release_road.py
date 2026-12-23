@@ -32,6 +32,11 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
            Until then the line names the link that is missing. Further version comparisons are written for the page by a program
            of your own, the one that `version_exporter` in ops/local-paths.json names, when the switch export_versions is on and the page can take them
 
+A LiteRT-LM release that is out for some platforms only does not wait for the others: the platforms that have it get their lines at
+once. When more of them have it, the same version gets a second entry, <runtime>-<version>-round2, with a request, checks, a word
+and a landing of its own: the lines of the platforms that came later, nothing twice, and the patch that moves the pin once every
+platform has the release. What the second entry waits for never holds the lines of the first.
+
 What stops a step stands in STATE.json and in the firing's line of logs/dashboard-job/ledger.tsv (device column: release-road).
 The same cause is tried again at the next two ticks; then the release waits for a person and the line says so once. `person` in
 STATE.json is what a person has to do now, or null.
@@ -205,7 +210,7 @@ def prepared(job, folder, bench, work, sh):
         request = os.path.join(out, name, "REQUEST.json")       # its exit is 2 too when only another runtime could not be read
         sh(sys.executable, "-B", os.path.join(bench, "scripts", "version_trigger.py"), "run", "--root", bench,
            "--index", os.path.join(folder, "index.json"), "--upstream", os.path.join(folder, "upstream.json"),
-           "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"],
+           "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"], "--release", job["version"],
            "--out", out, "--work", os.path.join(work, "tmp"), *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request)
         return os.path.dirname(request) if os.path.isfile(request) else None
 
@@ -222,7 +227,7 @@ def prepared(job, folder, bench, work, sh):
         return dict(rc=0, kind="none", why=f"nothing would run beside the pin: {why[:300]}")
     request = read(os.path.join(quick, "REQUEST.json"))
     patch = os.path.join(quick, "beside.patch")
-    if not request["beside"]["patch"]:
+    if not request["beside"]["patch"] and not (job.get("round", 1) > 1 and request["move"]["patch"]):
         reasons = {}
         for stats in request["platforms"].values():
             for why, n in stats["reasons"].items():
@@ -379,7 +384,8 @@ def rows_out(text, runtime, version):
     """TEXT of a cells file without RUNTIME's lines beside=VERSION, and without the note above them once none is left ->
     (text, the lines taken out). Every other byte stays."""
     mark = re.compile(rf"(?<!\S)beside={re.escape(version)}(?!\S)")
-    note = re.compile(rf"# beside twins \(\d{{4}}-\d\d-\d\d\): each line ending in beside={re.escape(version)} runs ")
+    from version_trigger import beside_note     # here: the copy of this file that runs on the page host has no neighbours
+    note = beside_note(version)
     kept, gone, notes = [], [], []
     for line in text.splitlines(keepends=True):
         row = line.partition("#")[0]
@@ -449,14 +455,20 @@ def builds_out(text, runtime, labels):
 class Release:
     """One folder of logs/releases/: STATE.json, request/ (the version trigger's folder), inputs/, NUMBERS.md in request/."""
 
-    def __init__(self, top, runtime, version):
-        self.runtime, self.version, self.name = runtime, version, f"{runtime}-{version}"
+    def __init__(self, top, runtime, version, round_=1):
+        self.runtime, self.version, self.round, self.release = runtime, version, round_, f"{runtime}-{version}"
+        self.name = self.release + (f"-round{round_}" if round_ > 1 else "")
+        self.missing = []       # the platforms that do not have the release yet (Road.entries)
         self.folder = os.path.join(top, STATES_REL, self.name)
         self.request_dir = os.path.join(self.folder, "request")
         try:
             self.state = read(os.path.join(self.folder, "STATE.json"))
         except FileNotFoundError:
-            self.state = dict(schema=1, runtime=runtime, version=version, steps={})
+            self.state = dict(schema=1, runtime=runtime, version=version, steps={}, **({"round": round_} if round_ > 1 else {}))
+
+    def on_phones(self):
+        """Whether its request has lines for the phones: those the road follows and counts."""
+        return any(p["lines"] for p in self.request["beside"]["phones"].values())
 
     def save(self, **changes):
         self.state.update(changes, at=time.strftime("%F %T"))
@@ -541,9 +553,9 @@ class Road:
             raise Held(f"{what} ({' '.join(out.split())[-160:]})")
         return out
 
-    def show(self, commit, path):
-        """The text of a file in a commit, None when it is not there. Line ends stay as they are."""
-        p = subprocess.run(["git", "-C", self.top, "cat-file", "blob", f"{commit}:{path}"], capture_output=True, env=self.dp.git_env())
+    def show(self, commit, path=None):
+        """The text of a file in a commit (or of a blob), None when it is not there. Line ends stay as they are."""
+        p = subprocess.run(["git", "-C", self.top, "cat-file", "blob", f"{commit}:{path}" if path else commit], capture_output=True, env=self.dp.git_env())
         return p.stdout.decode("utf-8") if p.returncode == 0 else None
 
     def fetch(self):
@@ -592,7 +604,7 @@ class Road:
         for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
             if os.path.isfile(os.path.join(base, n, "STATE.json")):
                 s = read(os.path.join(base, n, "STATE.json"))
-                out.append(Release(self.top, s["runtime"], s["version"]))
+                out.append(Release(self.top, s["runtime"], s["version"], s.get("round", 1)))
         return out
 
     # ------------------------------------------------------------ prepare
@@ -623,7 +635,7 @@ class Road:
 
     def run(self, rel, tip, folder, approved=None):
         """One preparation at TIP -> (END, the folder it brought back or None)."""
-        job = dict(runtime=rel.runtime, version=rel.version, base=tip, date=read(os.path.join(folder, "day.json")),
+        job = dict(runtime=rel.runtime, version=rel.version, round=rel.round, base=tip, date=read(os.path.join(folder, "day.json")),
                    approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
         place = self.place()
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
@@ -673,13 +685,18 @@ class Road:
         return found, back
 
     def prepare(self, rel, tip, index, upstream):
-        t0 = time.monotonic()
+        t0, idle = time.monotonic(), rel.state.get("idle")
+        if idle and not self.moved(idle["base"], tip):
+            raise Waits(idle["why"])        # main is as it was when nothing could run: not asked of the host again
         end, back = self.run(rel, tip, self.inputs(rel, index, upstream))
         if not back:
             shutil.rmtree(os.path.join(rel.folder, "inputs"))
-            there = sum(map(len, self.lines_on(rel, tip).values()))
-            raise Waits(f"{plural(there, 'line')} on main run{'s' if there == 1 else ''} it beside the pin already, by a person" if there else
-                        end["why"] + "; looked at again at the next tick")
+            there = sum(map(len, self.lines_on(rel, tip).values())) if rel.round == 1 else 0
+            why = end["why"] + "; looked at again at the next tick"
+            if not there and rel.runtime == "litert-lm":        # all that decides it is on main, the release index too
+                why = end["why"] + "; looked at again when main has changed"
+                rel.save(idle=dict(base=tip, why=why))
+            raise Waits(f"{plural(there, 'line')} on main run{'s' if there == 1 else ''} it beside the pin already, by a person" if there else why)
         self.take_in(rel, back, t0)
 
     def take_in(self, rel, back, t0):
@@ -837,7 +854,7 @@ class Road:
                        f"{plural(request['beside']['twins'], 'line')} in {plural(len(request['beside']['files']), 'file')}"
                        + (f", for {', '.join(phones)}" if phones else "") + f". Each runs {rel.version} in the same session as the "
                        f"pinned line before it. The pins, the pinned lines and\ntheir numbers do not change; `scripts/release_road.py "
-                       f"drop {rel.name}` takes the lines out again.\nChecks on this change: {checks['passed']} of {checks['total']} passed"
+                       f"drop {rel.release}` takes the lines out again.\nChecks on this change: {checks['passed']} of {checks['total']} passed"
                        + ("" if not checks["failed"] else "; the others fail without it too") + ".\n")
             return self.commit(tip, index, message, tmp)
 
@@ -970,7 +987,7 @@ class Road:
         s = rel.state.pop("sending")
         facts, commit = s["facts"], s["commit"][:9]
         said = (f"{plural(facts['lines'], 'line')} that run{'s' if facts['lines'] == 1 else ''} it beside the pin went onto main ({commit}) by "
-                f"{facts['by']}, {facts['checks']} checks passed; `python3 scripts/release_road.py drop {rel.name}` takes them out"
+                f"{facts['by']}, {facts['checks']} checks passed; `python3 scripts/release_road.py drop {rel.release}` takes them out"
                 if s["step"] == "landed" else
                 f"its {plural(facts['lines'], 'line')} beside the pin went out of the lists ({commit}): {facts['why']}")
         rel.state["pushes"] = [*rel.state.get("pushes", []), dict(at=time.strftime("%F %T"), commit=s["commit"], words=said)]
@@ -996,6 +1013,15 @@ class Road:
                 found[name] = gone
         return found
 
+    def own(self, rel, tip):
+        """(some, all) of the lines of a later round's request stand at TIP: the lines of the rounds before it are there too."""
+        some, whole = False, True
+        for name, (before, after) in self.patched(rel).items():
+            old, new, now = (set(rows_out(text or "", rel.runtime, rel.version)[1])
+                             for text in (self.show(before), self.show(after), self.show(tip, name)))
+            some, whole = some or bool((new - old) & now), whole and new - old <= now
+        return some, some and whole
+
     def find_landed(self, rel, tip):
         """The lines are on main already: by a push whose answer was lost, or by a person's."""
         sending = rel.state.get("sending")
@@ -1004,7 +1030,7 @@ class Road:
                 self.sent(rel)
                 return True
             rel.save(sending=None)
-        if not self.lines_on(rel, tip):
+        if not (self.lines_on(rel, tip) if rel.round == 1 else self.own(rel, tip)[1]):
             return False
         commit = self.git("log", "-1", "--format=%H", f"-Sbeside={rel.version}", tip, "--", "matrices").strip()
         rel.did("landed", commit=commit, by=FOUND)
@@ -1248,34 +1274,44 @@ class Road:
                     self.drop(rel, why, "the newer release")
             rel.save(closed=why)
             return why, False
+        first = Release(self.top, rel.runtime, rel.version).state.get("closed") if rel.round > 1 else None
+        if first:       # lines that went out come back by no other door
+            rel.save(closed=f"with the first round: {first}")
+            return rel.state["closed"], False
         if pinned and key(pinned) >= key(rel.version):
             return f"the pin is on {pinned}", False
         if not rel.step("prepared"):
             self.prepare(rel, tip, index, upstream)
+        if not rel.request["beside"]["patch"]:
+            return f"every platform has it now, no further line runs beside the pin; {os.path.relpath(rel.request_dir, self.top)}/SUMMARY.md has the patch that moves the pin", False
         if not rel.step("landed") and not self.find_landed(rel, tip):
             by = self.allowed(rel)
             if not by:
                 raise self.ask(rel)
             self.land(rel, by)
         tip = self.dp.rev(self.top, OWN_REF)
-        if not self.lines_on(rel, tip):
+        if not (self.lines_on(rel, tip) if rel.round == 1 else self.own(rel, tip)[0]):
             rel.save(closed="its lines are no longer on main")
             return rel.state["closed"], False
         self.gap()
         why = self.follow(rel, tip)
         if why and rel.step("landed")["by"] == FOUND:
-            raise Waits(f"{why}; a person put the lines there: `python3 scripts/release_road.py drop {rel.name}` takes them out", person=True)
+            raise Waits(f"{why}; a person put the lines there: `python3 scripts/release_road.py drop {rel.release}` takes them out", person=True)
         if why:
             self.drop(rel, why, "the first nights")
             rel.save(closed=f"taken out: {why}")
             return rel.state["closed"], False
         landed = datetime.date.fromisoformat(rel.step("landed")["at"][:10])
-        if not any(p["lines"] for p in rel.request["beside"]["phones"].values()):
+        if not rel.on_phones():
             return f"beside the pin since {landed}, on no phone; its numbers are read by a person", False
         n = self.numbers(rel, tip)
         pairs = f"{n['have']} of {n['want']} pairs"
         slower = (f", {plural(len(n['back']), 'number')} slower on two nights or more" if n["back"] else ", nothing slower on two nights") if n["have"] else ""
-        if (n["whole"] and not n["again"]) or (datetime.date.today() - landed).days >= FOLLOW_DAYS:
+        whole = (n["whole"] and not n["again"]) or (datetime.date.today() - landed).days >= FOLLOW_DAYS
+        if whole and rel.missing:
+            return (f"beside the pin since {landed}, {pairs}{slower}; the pin cannot move to it yet, it is not out for {', '.join(rel.missing)}; "
+                    f"{os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), False
+        if whole:
             return (f"waits for a person's word about the pin: {pairs}{slower}" + (f", {self.one_more(n)}" if n["again"] else "")
                     + f"; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md"), True
         return (f"beside the pin since {landed}, {pairs} measured" + (
@@ -1291,7 +1327,7 @@ class Road:
                 words, person = self.advance(rel, *args)
             except Waits as e:
                 words, person = str(e), e.person
-            if not rel.state.get("closed"):
+            if not rel.state.get("closed") and (rel.round == 1 or rel.step("landed") and rel.on_phones()):
                 words += self.on_page(rel)
             rel.save(next=words, stop=None, person=words if person else None,
                      asked=(rel.state.get("asked") or time.strftime("%F %T")) if person else None)
@@ -1389,6 +1425,21 @@ class Road:
             self.notes.append(f"comparisons not written for the page (exit {rc}): {why[:160]}")
         del self._page
 
+    def entries(self, known, runtime, row, version, out_on):
+        """The release's entry in KNOWN, made when it is new. One that was prepared while some platforms did not have it gets a
+        further one once more of them do and its own lines are on main; not when a person took the lines of one out."""
+        mine = sorted((r for r in known.values() if r.release == f"{runtime}-{version}"), key=lambda r: r.round)
+        last = mine[-1] if mine else None
+        had = last.request.get("out_on") if last and last.step("landed") else None
+        if not mine or (had and not any(r.state.get("closed") for r in mine) and (out_on is None or set(out_on) - set(had))):
+            rel = Release(self.top, runtime, version, last.round + 1 if last else 1)
+            rel.save()
+            rel.did("found", pinned=row["pinned"], **({"out_on": ", ".join(out_on)} if out_on else {}))
+            known[rel.name] = rel
+            mine.append(rel)
+        for rel in mine:
+            rel.missing = [platform for platform in row["platforms"] if platform not in out_on] if out_on else []
+
     def tick(self):
         """-> (exit code, the words of the ledger line)."""
         tip = self.fetch()
@@ -1396,12 +1447,8 @@ class Road:
         rows, index = self.scan(tip, upstream)
         known = {r.name: r for r in self.releases()}
         for runtime, row in rows.items():
-            if row.get("new_version"):
-                rel = Release(self.top, runtime, row["new_version"])
-                if rel.name not in known:
-                    rel.save()
-                    rel.did("found", pinned=row["pinned"])
-                    known[rel.name] = rel
+            for version, out_on in self.vt.releases_of(row):
+                self.entries(known, runtime, row, version, out_on)
         newest = {}
         for rel in known.values():
             v = newest.setdefault(rel.runtime, rel.version)
@@ -1410,7 +1457,7 @@ class Road:
         if known:
             self.export()
         parts, held = [], False
-        for rel in sorted(known.values(), key=lambda r: (r.runtime, self.vt.version_key(r.runtime, r.version))):
+        for rel in sorted(known.values(), key=lambda r: (r.runtime, self.vt.version_key(r.runtime, r.version), r.round)):
             if rel.state.get("closed"):
                 continue
             tip = self.dp.rev(self.top, OWN_REF)
@@ -1457,10 +1504,10 @@ def news(top, since):
 
 
 def find(top, name):
-    m = re.fullmatch(r"([a-z][a-z.-]*?)-(b\d+|v?\d+\.\d+\.\d+)", name)
+    m = re.fullmatch(r"([a-z][a-z.-]*?)-(b\d+|v?\d+\.\d+\.\d+)(?:-round(\d+))?", name)
     if not m or not os.path.isfile(os.path.join(top, STATES_REL, name, "STATE.json")):
         raise SystemExit(f"no release {name!r} under {STATES_REL}")
-    return Release(top, m[1], m[2])
+    return Release(top, m[1], m[2], int(m[3] or 1))
 
 
 def main(argv=None):
@@ -1505,6 +1552,9 @@ def main(argv=None):
                 os.mkdir(os.path.join(rel.folder, f"before-{n}"))
                 for e in old:
                     os.rename(os.path.join(rel.folder, e), os.path.join(rel.folder, f"before-{n}", e))
+                for later in Road(top).releases() if rel.round == 1 else []:       # the first round brings what they had
+                    if later.release == rel.release and later.round > 1:
+                        os.rename(later.folder, os.path.join(rel.folder, f"before-{n}", later.name))
             else:
                 rel.save(stop=None, told=None, person=None)
             print(f"{rel.name}: the next tick {'starts again with it' if rel.state.get('closed') else 'tries again'}")
