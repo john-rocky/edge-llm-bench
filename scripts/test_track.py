@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""./bench track: which model a name means, which files are asked, what is written. No network, no engine, no model."""
+from __future__ import annotations
+
+import contextlib
+import copy
+import io
+import sys
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import model_files  # noqa: E402
+import model_list  # noqa: E402
+import track  # noqa: E402
+
+PASS = {"cpu": {"result": "pass", "usable": True, "right": 4}}
+FAIL = {"cpu": {"result": "fail", "usable": False, "right": 1}}
+
+
+def card(repo: str, *bases: str) -> dict:
+    return {"id": repo, "tags": [f"base_model:{b}" for b in bases] + [f"base_model:quantized:{b}" for b in bases]}
+
+
+def hub(models: list[dict]):
+    """A stand-in for model_bits.hub_json over these repos."""
+    def answer(path: str):
+        if path.startswith("models?"):
+            words = dict(x.split("=") for x in path[7:].split("&"))
+            return [m for m in models if words["search"].lower() in m["id"].lower()
+                    and m["id"].startswith(words.get("author", ""))]
+        repo = path.removeprefix("models/").replace("%2F", "/")
+        found = next((m for m in models if m["id"].lower() == repo.lower()), None)
+        if found is None:
+            raise urllib.error.HTTPError(path, 401, "Unauthorized", None, None)
+        return found
+    return mock.patch.object(track.model_bits, "hub_json", side_effect=answer)
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.d = model_list.load()
+        self.m = next(m for m in self.d["models"] if m["id"] == "lfm3-1.7b")
+
+    def unanswered(self) -> dict:
+        for f in self.m["files"]:
+            f["answers"] = {}
+        return self.m
+
+
+class Names(Case):
+    def test_a_listed_model_needs_no_network(self):
+        with hub([]) as asked:
+            for name in ("LFM3-1.7B", "lfm3 1.7b", "LiquidAI/LFM3-1.7B", "https://huggingface.co/LiquidAI/LFM3-1.7B/tree/main"):
+                self.assertEqual(track.find(name, self.d), "LiquidAI/LFM3-1.7B", name)
+        asked.assert_not_called()
+
+    def test_a_converted_repo_stands_for_the_model_it_was_made_from(self):
+        with hub([card("litert-community/New-1B", "maker/New-1B"), card("maker/New-1B")]):
+            self.assertEqual(track.find("litert-community/New-1B", self.d), "maker/New-1B")
+            self.assertEqual(track.find("New-1B", self.d), "maker/New-1B")
+        with hub([card("litert-community/Two", "maker/A", "maker/B")]), self.assertRaisesRegex(track.Stop, "name one of them"):
+            track.find("litert-community/Two", self.d)
+
+    def test_a_publisher_the_list_follows_goes_first_and_nothing_is_guessed(self):
+        with hub([card("LiquidAI/New-1B"), card("somebody/New-1B"), card("somebody/New-1B-tuned")]):
+            self.assertEqual(track.find("New-1B", self.d), "LiquidAI/New-1B")
+        with hub([card("one/New-1B"), card("two/New-1B")]), self.assertRaisesRegex(track.Stop, "one/New-1B, two/New-1B"):
+            track.find("New-1B", self.d)
+
+    def test_a_missing_model_is_one_sentence(self):
+        with hub([]):
+            for name in ("New-1B", "maker/New-1B"):
+                with self.assertRaisesRegex(track.Stop, "the Hub has no public model"):
+                    track.find(name, self.d)
+
+
+class Answers(Case):
+    def test_only_files_a_row_runs_are_asked(self):
+        self.assertEqual(track.files_to_ask(self.d, self.m), [])
+        left = track.files_to_ask(self.d, self.unanswered())
+        self.assertEqual({f["runtime"] for f in left}, set(model_files.RUNTIMES))
+        self.assertLess(len(left), len(self.m["files"]))
+        self.assertEqual([f["bytes"] for f in left], sorted(f["bytes"] for f in left))
+        self.assertFalse(any(f["answers"] for f in self.m["files"]), "the question changes nothing")
+
+    def run_with(self, verdict) -> list[str]:
+        self.unanswered()
+        asked, given = [], {}
+
+        def ask(f, threads):
+            asked.append(model_list.ref_of(f))
+            given[f["sha256"]] = verdict(f)
+            return "pass" if given[f["sha256"]] is PASS else "fail"
+        with mock.patch.object(track, "ask", ask), contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(model_list, "stored_answers", lambda f: given.get(f["sha256"], {})):
+            track.ask_all(self.d, self.m, 1)
+        return asked
+
+    def test_passing_files_end_the_questions(self):
+        asked = self.run_with(lambda f: PASS)
+        self.assertEqual(len(asked), len(set(asked)))
+        self.assertEqual(track.files_to_ask(self.d, self.m), [])
+
+    def test_a_failing_runtime_is_given_up_after_its_tries(self):
+        asked = self.run_with(lambda f: FAIL if f["runtime"] == "llama.cpp" else PASS)
+        self.assertEqual(len(asked), len(set(asked)), "no file is asked twice")
+        for s in model_files.SETS:
+            refs = [f for f in self.m["files"] if model_list.ref_of(f) in asked and (f["runtime"], f["set"]) == ("llama.cpp", s)]
+            self.assertLessEqual(len(refs), track.TRIES)
+
+    def test_a_broken_check_is_no_verdict_on_the_file(self):
+        f = self.m["files"][0]
+        done = mock.Mock(stdout="", stderr="Traceback\nOSError: no engine\n")
+        with tempfile.TemporaryDirectory() as t, mock.patch.multiple(track, WORK=Path(t), SPARE_BYTES=-1 << 60), \
+                mock.patch.object(track, "download", lambda f, folder: folder / "x"), \
+                mock.patch.object(track, "engine", lambda runtime, folder: (["python"], {}, [])), \
+                mock.patch.object(track.subprocess, "run", return_value=done), \
+                self.assertRaisesRegex(track.Stop, "did not run: OSError: no engine"):
+            track.ask(f, 1)
+
+
+class Command(Case):
+    def main(self, *args: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = track.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_dry_run_writes_nothing_and_names_every_list(self):
+        with mock.patch.object(model_list, "write") as write, hub([]):
+            code, out, _ = self.main("LFM3-1.7B", "--dry-run")
+        write.assert_not_called()
+        self.assertEqual(code, 0)
+        for words in ("Galaxy S26: 6 rows", "cloud Android phones: place 2 of", "cloud iPhones: place 2 of", "a Mac's own week: place 2 of"):
+            self.assertIn(words, out)
+
+    def test_a_name_nobody_knows_leaves_the_list_alone(self):
+        with mock.patch.object(model_list, "write") as write, hub([]):
+            code, _, err = self.main("New-1B")
+        write.assert_not_called()
+        self.assertEqual(code, 1)
+        self.assertIn("New-1B: not taken in. the Hub has no public model named New-1B", err)
+
+    def test_the_place_is_given_and_the_others_move(self):
+        kept = []
+        with mock.patch.object(model_list, "write", lambda d, known: kept.append(copy.deepcopy(d))), hub([]), \
+                mock.patch.object(model_list, "check", return_value=[]):
+            self.assertEqual(self.main("LFM3-1.7B", "--place", "1")[0], 0)
+        jobs = [j["model"] for j in model_list.week("android", kept[0])["jobs"]]
+        self.assertEqual(jobs[:3], ["lfm3-1.7b", "qwen3.5-0.8b", "gemma-4-e2b-it"])
+
+    def test_a_model_that_a_new_place_moves_out_of_the_cloud_week_is_named(self):
+        jobs = model_list.week("android", self.d)["jobs"]
+        late, fifth = jobs[7], jobs[4]
+        with hub([]):
+            _, out, _ = self.main(late["model"], "--place", "3", "--dry-run")
+        self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {fifth['name']}\n")
+
+    def test_a_phone_whose_week_is_full_is_named(self):
+        def nights(schedule, key):
+            return {"matrices/a.cells": 7, "matrices/late.cells": 8 if key == "s26" else 7}
+        with mock.patch.object(model_list, "write"), mock.patch.object(model_list, "check", return_value=[]), hub([]), \
+                mock.patch.object(track, "nights", nights):
+            code, out, _ = self.main("LFM3-1.7B")
+        self.assertEqual((code, out.count("WAITS for a person to shorten the week of")), (1, 1))
+        self.assertRegex(out, r"the week of Galaxy S26: .*: late \(")
+
+    def test_the_wanted_file(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = Path(t) / "wanted.txt"
+            with mock.patch.object(track, "WANTED", path), mock.patch.object(track, "ROOT", Path(t)):
+                path.write_text("# a remark\n\nLFM3-1.7B place=3  # why\nmaker/New-1B\n")
+                self.assertEqual(track.wanted(), [("LFM3-1.7B", 3), ("maker/New-1B", None)])
+                path.write_text("LFM3-1.7B\n")
+                self.assertEqual(self.main()[:2], (0, "every model of wanted.txt is followed\n"))
+                for bad in ("New 1B\n", "New-1B place=0\n", "New-1B place=1 more\n"):
+                    path.write_text(bad)
+                    with self.assertRaisesRegex(SystemExit, "line 1"):
+                        track.wanted()
+        track.wanted()   # the checked-in file reads
+
+    def test_fetch_asks_for_the_files_of_the_phones_rows(self):
+        seen = []
+
+        def prefetch(argv):
+            seen.append((argv[2], Path(argv[0]).read_text().splitlines()))
+            return 0
+        with mock.patch.object(track.prefetch_models, "main", prefetch), mock.patch.object(track.sys, "platform", "linux"):
+            self.assertEqual(self.main("LFM3-1.7B", "--fetch")[0], 0)
+        self.assertEqual([w for w, _ in seen], ["android"])
+        self.assertEqual(seen[0][1], track.weekly_lines(self.d, self.m, "android"))
+
+
+if __name__ == "__main__":
+    unittest.main()

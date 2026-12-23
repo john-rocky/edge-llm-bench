@@ -590,6 +590,48 @@ def cut_cases(d: dict) -> None:
             with patch.object(ml, "SCHEDULE", schedule):
                 got.append(len(ml.cuts_unscheduled(list(outputs))))
         eq(got, [0, 0, 1, 1, 1], "a phone runs all parts, or the whole table, never some of them or both")
+    schedule_cases(d, outputs)
+
+
+def schedule_cases(d: dict, outputs: dict) -> None:
+    """The parts of the Android table in the phones' weeks: write keeps the schedule in step with the list."""
+    source = ml.SCHEDULE.read_text()
+    eq(ml.schedule_with_parts(source, outputs), source, "the same parts leave every byte of the schedule")
+    more = copy.deepcopy(d)
+    old = next(m for m in more["models"] if m["id"] == "lfm3-1.7b")
+    for n in range(8):
+        new = copy.deepcopy(old)
+        new.update(id=f"new-{n}", name=f"New {n}", base=f"example/New-{n}", released="2020-01-01")
+        for f in new["files"]:
+            f["repo"] = f"example/new-{n}-{f['runtime'].replace('.', '')}"
+        more["models"].append(new)
+    cuts = ml.android_cuts(more)
+    eq(len(cuts) > len(outputs), True, "eight models more make more parts")
+    text = ml.schedule_with_parts(source, cuts)
+    before, after = json.loads(source)["devices"], json.loads(text)["devices"]
+    part = lambda e: bool(re.fullmatch(ml.PART_CELLS, e["cells"]))  # noqa: E731
+    phones = [k for k, v in before.items() if any(map(part, v.get("extra_cells") or []))]
+    eq(sorted(phones), ["pixel11pro", "pixel8a", "s26"], "the phones that run the table in parts")
+    for key in before:
+        a, b = before[key].get("extra_cells") or [], after[key].get("extra_cells") or []
+        eq([e for e in a if not part(e)], [e for e in b if not part(e)], f"{key}: every other entry stays")
+        if key not in phones:
+            continue
+        mine = [e for e in b if part(e)]
+        eq([(e["cells"], e["tag"]) for e in mine], [(p.relative_to(ml.ROOT).as_posix(), f"tracked{n}") for n, p in enumerate(cuts, 1)],
+           f"{key}: every part once, in order")
+        eq([e["_doc"].count(f"part {n} of {len(cuts)}") for n, e in enumerate(mine, 1)], [1] * len(mine), f"{key}: the parts are numbered")
+        eq(all(0 < e["expected_hours"] < e["timeout_hours"] for e in mine), True, f"{key}: each has its hours")
+        same = {p.relative_to(ml.ROOT).as_posix() for p, t in cuts.items() if ml.row_lines(outputs.get(p, "")) == ml.row_lines(t)}
+        hours = lambda es: {e["cells"]: (e["expected_hours"], e["timeout_hours"]) for e in es if e["cells"] in same}  # noqa: E731
+        eq(hours(mine), hours(a), f"{key}: a part with the same rows keeps its hours")
+    eq(json.loads(ml.schedule_with_parts(text, outputs)) == json.loads(text), False, "fewer parts take their entries out")
+    eq(ml.phone_week_with_sizes(d, ml.row_lines("\n".join(outputs.values()))), ml.PHONE_WEEK.read_text(), "every size is known: no byte changes")
+    rows = ml.row_lines("\n".join(cuts.values()))
+    a, b = json.loads(ml.PHONE_WEEK.read_text()), json.loads(ml.phone_week_with_sizes(more, rows))
+    fresh = {k: v for k, v in b["sizes"].items() if k not in a["sizes"]}
+    eq((b["lengths"] == a["lengths"], a["sizes"].items() <= b["sizes"].items(), all(k.startswith("example_new-") for k in fresh), bool(fresh)),
+       (True, True, True, True), "a new file's size is added under the name it has on the phone")
 
 
 def rung_cases(d: dict) -> None:
@@ -649,7 +691,9 @@ def rung_cases_on(d: dict) -> None:
         # Keep the split fixture independent of subsequent updates to the measured estimate.
         d = copy.deepcopy(d)
         next(m for m in d["models"] if m["id"] == "qwen3.8-27b")["mac_row_minutes"] = 18
-        with patch.multiple(ml, ROOT=root, LIST=tracked, CATALOG=catalog, SCHEDULE=schedule), \
+        sizes = root / "phone-week.json"
+        sizes.write_bytes(ml.PHONE_WEEK.read_bytes())
+        with patch.multiple(ml, ROOT=root, LIST=tracked, CATALOG=catalog, SCHEDULE=schedule, PHONE_WEEK=sizes), \
                 patch.object(mf, "BITS_FILE", bits):
             outputs = ml.k_rungs(d)
             paths = list(outputs)
@@ -723,7 +767,7 @@ def rung_cases_on(d: dict) -> None:
                "inserting a rungs member preserves every previous byte")
 
             named = [p.relative_to(root).as_posix() for p in ml.android_cuts(d)]
-            said = []
+            said, has = [], []
             for cells in (named, [*named, "matrices/dashboard-tracked-v1-android-98.cells"]):
                 own = json.loads(source)
                 own["devices"]["s26"] = {"extra_cells": [{"cells": c} for c in cells]}
@@ -731,8 +775,8 @@ def rung_cases_on(d: dict) -> None:
                 with contextlib.redirect_stderr(io.StringIO()) as err:
                     ml.write(copy.deepcopy(d), known)
                 said.append(err.getvalue())
-            eq((said[0], "s26" in said[1] and "android-98.cells" in said[1]), ("", True),
-               "write says when a phone's schedule names a part the list no longer makes")
+                has.append([e["cells"] for e in json.loads(schedule.read_text())["devices"]["s26"]["extra_cells"]])
+            eq((said, has), (["", ""], [named, named]), "write takes a part that the list no longer makes out of a phone's week")
 
     with tempfile.TemporaryDirectory() as t:
         root = Path(t)
@@ -833,8 +877,32 @@ def size_cases(d: dict, model: dict) -> None:
             eq(set(re.findall(r"([\d.]+) GB", why)) - sizes, set(), f"week {where}: every size in the reason of {m['name']} is that of a file it has")
 
 
+def onchange_cases(d: dict) -> None:
+    """The lists outside the weekly round say that no schedule runs them, for as long as that is so."""
+    planned = ml.SCHEDULE.read_text()
+    for platform in ml.PLATFORMS:
+        name = f"matrices/dashboard-tracked-onchange-v1-{platform}.cells"
+        head = ml.table(d, platform, False).split("\n\n")[0]
+        eq((name in planned, "No schedule runs this list" in head, f"./bench matrix {name} --platform" in head), (False, True, True),
+           f"{platform}: the list outside the weekly round names who starts it, and with which command")
+        eq("No schedule" in ml.table(d, platform, True), False, f"{platform}: the weekly one does not")
+
+
+def place_cases() -> None:
+    """A place in the weekly run given to one model: the others move back up to the first gap."""
+    plan = {"order": 2, "set": {"mac": "w8"}}
+    d = {"models": [{"id": "a", "week": 1}, {"id": "b", "week": plan}, {"id": "c", "week": 3}, {"id": "e", "week": 5}, {"id": "n"}]}
+    ml.put_in_place(d, d["models"][-1], 2)
+    eq([m["week"] for m in d["models"]], [1, {**plan, "order": 3}, 4, 5, 2], "the models from there on move by one, a gap ends it")
+    d["models"][0]["week"] = {"skip": "why"}
+    ml.put_in_place(d, d["models"][0], 1)
+    eq([m["week"] for m in d["models"]], [1, {**plan, "order": 3}, 4, 5, 2], "a model that was out comes in, a free place moves nobody")
+
+
 def week_cases(d: dict) -> None:
     """The weekly run is read from the list alone: a model added there is in the next one, in its place, with its files."""
+    place_cases()
+    onchange_cases(d)
     order = ["qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7b"]
     for where in ml.WEEK:
         got = ml.week(where, d)

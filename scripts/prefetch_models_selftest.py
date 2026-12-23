@@ -222,7 +222,27 @@ def runtime_cache_test(root):
         print("PASS fallback bundle cache reuse only for a complete, unambiguous choice")
 
 
+def android_test(root):
+    """An Android file's rows name their Hub files, and a file without a row of the platform is no success."""
+    cells = root / "android.cells"
+    cells.write_text("android llama.cpp org/gguf short-chat runs=3 file=a/x.gguf\n"
+                     "android litert-lm org/lm short-chat backend=gpu file=x.litertlm revision=" + "a" * 40 + "\n"
+                     "android litert-lm org/lm short-chat exclude=reason\n")
+    rows = p.resolve_rows(cells, "android", {})
+    assert [(r.target.repo, r.target.patterns, r.target.revision) for r in rows] == [
+        ("org/gguf", ("a/x.gguf",), "main"), ("org/lm", ("x.litertlm",), "a" * 40)]
+    assert [p.runtime_cache(r) for r in rows] == [None, None]
+    empty = root / "none.cells"
+    empty.write_text("# no row\nios mlx-swift org/m short-chat\n")
+    with redirect_stderr(StringIO()) as err:
+        assert p.main([str(empty)]) == 2
+        assert p.main([str(cells), "--platform", "mac"]) == 2
+    assert err.getvalue().count("so nothing was looked for") == 2
+    print("PASS an Android file's rows are fetched, and a file without rows is an error")
+
+
 def main(root):
+    android_test(root)
     cache = root / "hub"
     # Include compiled IDs whose file names cannot be inferred from the suffix,
     # an extra catalog ID with a nested GGUF, and a conflicting compiled ID.

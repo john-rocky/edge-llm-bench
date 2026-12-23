@@ -58,6 +58,9 @@ jobs:
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
+      - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_track.py
       - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
         if: ${{ !cancelled() }}
         run: python scripts/model_bits_selftest.py

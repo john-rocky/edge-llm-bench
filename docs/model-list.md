@@ -73,7 +73,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `follow` | LiteRT-LM files (`ref` = ORG/REPO/FILE.litertlm) and the platforms (`on`) whose weekly table runs them on the GPU every round, whatever their bits and whether or not the model is in the weekly round, so a rebuilt file is measured again on each engine version; on the Mac and the iPhone the id is the ref without `.litertlm`, entered in `models/extra-catalog.json`. These are LiteRT-LM rows alone, not same-bits rows. `bytes`: the file's size, for a file that is not among the model's `files` |
 | `thinking` | the `enable_thinking` value passed to llama.cpp's template; null passes nothing |
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
-| `weekly_round` | which table the rows go to. Meant for: true, once a week; false, when the model enters the list and when a runtime's version changes |
+| `weekly_round` | which table the rows go to: true, the weekly one, which the schedule runs; false, `matrices/dashboard-tracked-onchange-v1-<platform>.cells`, which no schedule runs: a person starts it when a model enters the list or a runtime's version changes (the command is in its first lines). `add` leaves a new model there, `./bench track NAME` puts it into the weekly round |
 | `native_rows` | `["android"]`: the weekly Android table also runs this model's complete sets on `native-benchmark-1024x256` (each runtime's own benchmark, 1,024 tokens in and 256 out, forced), in the weekly round or not, and also for a set whose other rows are in `rows_in`. LiteRT-LM runs it warm (`regime=warm`: the record is the second iteration of one process), on the CPU and the GPU; llama.cpp by `llama-bench` on the CPU. The Mac and iPhone tables have this task for every model |
 | `retired` | the date and the reason a model left the rounds; it gets no rows, and its entry and results stay |
 | `cloud_sets` | the set of this model that only the cloud phones' week runs: the project's own phones have no time left for its rows in their week |
@@ -151,10 +151,55 @@ from the end. `week` of a model is one of:
 
 A model whose `why` is `pipeline` alone needs a `week` to be in.
 
-To put your own model in: `python3 scripts/model_list.py add ORG/NAME --why named`, then the answer check of each file
-([Adding a model](#adding-a-model)), then `python3 scripts/model_list.py write`.
+To put your own model in: `./bench track NAME --place 3` ([Adding a model](#adding-a-model)). The models from that place on
+move back by one. A cloud week measures the first five of the list unless its settings say otherwise, so a model without a
+place is followed on the phones and the Mac, and waits in the cloud list. The command names the model that a new place moves
+out of the first five.
 
 ## Adding a model
+One command takes a model from its name to its rows in every weekly list:
+
+    ./bench track LFM3-1.7B
+
+The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names. A name that fits
+several models is not guessed: the command lists them. Or write the name on a line of `models/wanted.txt` and run
+`./bench track`: it takes in every line that is not followed yet. The command
+
+1. finds the model's files on the Hub and reads their bits and the licence (`add`, below);
+2. asks one file of each runtime the four questions of the answer check. This runs on Linux on x86-64 only, installs the
+   pinned engines by itself, and fetches the files one at a time (it prints their size first) and deletes them afterwards.
+   On another computer the model is listed, and the last lines say what to run where;
+3. writes every file that is made from the list: the tables, the phones' parts with their hours in `schedule.json`, the cloud
+   lists, the app's catalog;
+4. says for each phone and each weekly run how many rows the model has, in which night they come, or why it has none.
+
+It ends with exit code 0 when nothing waits. What can wait for a person: a licence that is no standard text (the line names
+the command to run after reading it), a model without a public LiteRT-LM file, and a phone whose week is now longer than
+seven nights (the line names the lists that no longer fit). The nights are counted by hours alone; a phone short of room
+leaves lists out as well. `python3 scripts/dashboard_job_selftest.py` plays the weeks with the room each phone had and
+prints what never ran: run it after adding a model of more than about 2 GB. Then commit what it wrote, and run
+`./bench track NAME --fetch` once on the computer the phones hang on: at night the job downloads nothing.
+`--dry-run` shows all of this and writes nothing.
+
+To ask one file by hand, on a Mac too, install its runtime's Python package or program at the pinned version
+(`android/engine-pins.json`), and run the line of that runtime. The first word of the last line is the verdict:
+
+    pip install litert-lm-api==0.21.0 huggingface_hub
+    hf download litert-community/Qwen3-0.6B Qwen3-0.6B.litertlm --local-dir m
+    python3 scripts/answer_check.py litert-lm m/Qwen3-0.6B.litertlm \
+        --ref litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm --out results/answer-check/$(date +%F)
+
+    hf download ggml-org/Qwen3-0.6B-GGUF Qwen3-0.6B-Q8_0.gguf --local-dir m
+    python3 scripts/answer_check.py llama.cpp m/Qwen3-0.6B-Q8_0.gguf --llama-server PATH/llama-server \
+        --ref ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf --out results/answer-check/$(date +%F)
+
+    pip install mlx-lm==0.32.2        # on Linux also: "mlx[cpu]"
+    hf download mlx-community/Qwen3-0.6B-8bit --local-dir m/mlx
+    python3 scripts/answer_check.py mlx-swift m/mlx --ref mlx-community/Qwen3-0.6B-8bit --out results/answer-check/$(date +%F)
+
+`--ref` is the file's name in the list. Then `python3 scripts/model_list.py answer results/answer-check/<date>/<record>.json`
+takes the record in and writes every list; it refuses a record whose content is not the listed one.
+
 `intake` proposes and writes nothing: it reads the Hub as below on a copy of the list and prints (or writes with
 `--out`) which models it would add, change or remove; a person adds a model with `add`. It keeps nothing of its own
 between runs. Each run, every

@@ -20,6 +20,8 @@
                   # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
                   # a Linux one) or on a phone (docs/compare.md)
   ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
+  ./bench track <model> [--place N] [--dry-run]   # follow a model every week: its files, its answers, every list
+                  # (docs/model-list.md, "Adding a model")
   ./bench pair check|table|quote-check ...
   ./bench check-against <their.csv> [--map FILE] [--known FILE] [--csv FILE] [--html FILE]
                   # do these numbers agree with another set, within a tolerance (docs/check-against.md)
@@ -356,6 +358,10 @@ def main():
         # This process becomes compare.py. Waiting for it as a child, bench would kill it 0.25 s after a Ctrl-C, before
         # it has stopped the engine and removed the links to the model files.
         os.execv(PY, [PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
+
+    sub.add_parser("track", help="follow a model every week, from its name to its rows in every list")
+    if forwarded[:1] == ["track"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "track.py"), *forwarded[1:]])
 
     sub.add_parser("setup", help="get the released programs for this computer or an attached Android phone")
     if forwarded[:1] == ["setup"]:

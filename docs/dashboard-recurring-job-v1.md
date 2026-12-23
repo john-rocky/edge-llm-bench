@@ -1582,8 +1582,8 @@ Monday nothing of the new week is done, and the last week's copies still fill
 the phone. `scripts/dashboard_job_selftest.py` walks whole weeks of evenings and
 nights with the real schedule, file sizes and run lengths
 (`scripts/testdata/phone-week.json`) and prints for each phone which parts ran,
-which never did and why. A new model in a phone's weekly files needs its size
-there.
+which never did and why. `scripts/model_list.py write` puts the size of a new
+followed model's files there; a file in a hand-written list needs its size added.
 
 **The followed models' table in parts.** `matrices/dashboard-tracked-v1-android.cells`
 takes about 38 GB on the Pixel 8a and 45 GB on the S26, more than either can
@@ -1591,7 +1591,8 @@ make free. `scripts/model_list.py write` also writes it in parts by size,
 `matrices/dashboard-tracked-v1-android-<n>.cells` (`docs/model-list.md`,
 `part_gb`). A phone runs the parts when its `extra_cells` name all of them in
 place of the whole table, each with a tag of its own and without a
-`min_free_gb`.
+`min_free_gb`. `write` keeps those entries in step with the parts, with the
+hours counted from the phone's own launches in `phone-week.json`.
 
 **The send limit** (`pc_send_limit`: 8 MB/s for the two Pixels). This host
 reaches the Pixels through the Windows PC's adb server, over a link that

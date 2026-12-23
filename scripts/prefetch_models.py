@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Prefetch the Hub inputs of a Mac cells file before any benchmark timing.
+"""Prefetch the Hub inputs of a Mac or Android cells file before any benchmark timing.
 
+An Android file's models come to this computer, which sends them to its phones: at night the job downloads nothing.
 Dry runs are offline: sizes from the checked-in catalogs are estimates when
 there is no per-file manifest. Real runs use current Hub file metadata for
 both completeness and the disk guard. No model bytes are fetched until the
@@ -151,6 +152,15 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
                 raise ValueError(f"{path}:{lineno}: NPU requires file= and revision=")
             rows.append(Row(line, runtime, model, Target(model, (filename,), filename, revision),
                             task=task, backend="npu"))
+            continue
+        if platform == "android" and runtime in ("litert-lm", "llama.cpp"):
+            # The row names its Hub repo and file. The phone writes the runtime caches, not this computer.
+            filename = opts.get("file")
+            if not filename:
+                raise ValueError(f"{path}:{lineno}: an Android row requires file=")
+            local = filename.startswith(("/", "~"))
+            rows.append(Row(line, runtime, model, None if local else Target(model, (filename,), filename, opts.get("revision", "main")),
+                            task=task, backend="cpu"))
             continue
         if runtime == "onnxruntime-genai":
             folder, revision = opts.get("file"), opts.get("revision")
@@ -679,12 +689,16 @@ def prefetch(rows, cache, api, download, staged):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cells", type=Path)
-    parser.add_argument("--platform", choices=["mac"], default="mac")
+    parser.add_argument("--platform", choices=["mac", "android"], help="default: mac when the file has Mac rows, else android")
     parser.add_argument("--anchors", type=Path, help="also prefetch the dashboard's separate anchor phase")
     parser.add_argument("--extra-catalog", help="extra catalog for the payload, with anchors using the environment's catalog")
     parser.add_argument("--dry-run", action="store_true", help="offline resolution only")
     args = parser.parse_args(argv)
     try:
+        there = {line.split()[0] for line in args.cells.read_text(encoding="utf-8").splitlines() if line.split("#", 1)[0].strip()}
+        args.platform = args.platform or ("mac" if "mac" in there else "android")
+        if args.platform not in there:
+            raise ValueError(f"{args.cells}: no {args.platform} row, so nothing was looked for")
         catalog = catalogs(args.extra_catalog)
         rows = resolve_rows(args.cells, args.platform, catalog)
         if args.anchors:

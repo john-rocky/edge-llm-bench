@@ -217,7 +217,9 @@ def usable(record: dict) -> bool:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.partition("\n\nIt starts")[0] + "\n\nWhole examples, with what to install: "
+                                 "docs/model-list.md, \"Adding a model\". For all files of a model at once: ./bench track",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runtime", choices=("litert-lm", "llama.cpp", "mlx-swift"))
     ap.add_argument("path", type=Path)
     ap.add_argument("--ref", required=True, help="the file's name in models/tracked-models.json: ORG/REPO[/FILE]")

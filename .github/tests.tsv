@@ -6,6 +6,7 @@
 # Job "none" = no job runs the file: "-" for the seconds, the file for the command, and the reason.
 
 cells-valid	43	python scripts/model_list_selftest.py	model list selftest (no network, no model)
+cells-valid	6	python scripts/test_track.py	following a model by its name, bench track (stand-in Hub and answers; no network, no model)
 cells-valid	2	python scripts/model_bits_selftest.py	bits per weight of a LiteRT-LM file whose decoder is stored without its graph
 cells-valid	1	python scripts/test_model_bits_pte.py -v	bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
 cells-valid	1	python scripts/test_model_bits_coreai.py -v	bits per weight of Core AI files (the same)
