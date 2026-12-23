@@ -349,7 +349,8 @@ class ExtraCompareTest(unittest.TestCase):
             rc, _, error = self.cli("test/Qwen3-toy", "--dry-run", "--file", f"core-ai={bundle}")
             self.assertEqual((rc, error), (2, f"compare: {bundle}: {words}, and this comparison gives every runtime 2,048\n"))
         # a run of 2026-12-23 measured the other files for 15 minutes before the engine refused such a one
-        for context, caches, words in ((2048, FIXED, FIXED_WORDS), (2048, GROWING, None), (4096, GROWING[:1] + FIXED[:1], FIXED_WORDS), (4096, [], FIXED_WORDS)):
+        for context, caches, words in ((2048, FIXED, FIXED_WORDS), (2048, GROWING, None), (4096, GROWING[:1] + FIXED[:1], FIXED_WORDS), (4096, [], FIXED_WORDS),
+                                       (4096, GROWING + [()], None), (4096, [()], FIXED_WORDS)):
             (bundle / "metadata.json").write_bytes(self.metadata(context))
             with self.subTest(context=context, caches=caches), patch.object(compare_extra, "caches", lambda _: caches):
                 rc, _, error = self.cli("test/Qwen3-toy", "--dry-run", "--file", f"core-ai={bundle}")

@@ -106,7 +106,7 @@ def other_context(bundle):
         return ((f"it was exported for a context of {length:,} tokens" if isinstance(length, int) else
                  "it does not say for which context length it was exported")
                 + f", and this comparison gives every runtime {int(CONTEXT):,}")
-    if sum(min(shape) < 0 for shape in caches(bundle)) < 2:
+    if sum(any(size < 0 for size in shape) for shape in caches(bundle)) < 2:
         return ("its caches have a fixed size, and Core AI's engine for the GPU loads only a model whose caches can grow: "
                 "export it again with --max-context-length 4096")
     return None
