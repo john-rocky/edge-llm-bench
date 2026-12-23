@@ -39,6 +39,11 @@ class Case(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
 
+    def need_records(self, *folders):
+        """The README's small clone holds no results/raw: a test that reads records of ours is skipped there."""
+        if not all(os.path.isdir(os.path.join(ROOT, f)) for f in folders):
+            self.skipTest("the raw records are not here")
+
     def file(self, name, text):
         path = os.path.join(self.dir, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -166,6 +171,7 @@ class PublicSittings(Case):
     """Two sittings of one phone, three days apart, both in results/summary/device-runs.csv."""
 
     def test_two_sittings_counted_again_by_other_code(self):
+        self.need_records(OLD, NEW)
         code, text, rows = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}")
         self.assertEqual(code, 1, text)
         self.assertNotIn("no row of ours", {r["result"] for r in rows})
@@ -801,6 +807,7 @@ class LlamaBench(Case):
 
     def own_run(self):
         """(a llama.cpp record of our phone, the tests that llama-bench wrote into its log)."""
+        self.need_records(NATIVE)
         folder = os.path.join(ROOT, NATIVE, "app-path-android")
         for name in sorted(os.listdir(folder)):
             if name.startswith("llama.cpp") and name.endswith(".json"):
@@ -894,6 +901,7 @@ class LlamaBench(Case):
 
     def test_our_own_logs_run_on_the_values_of_the_table(self):
         """A new llama.cpp may bring an option or another value of its own: then this test names it, and the table follows."""
+        self.need_records(NATIVE)
         odd, seen = set(), 0
         for path in glob.glob(os.path.join(ROOT, "results/raw/*-android/app-path-android/llama.cpp*_native-benchmark-*.log")):
             with open(path, encoding="utf-8", errors="replace") as fh:
@@ -1392,6 +1400,7 @@ class SeveralSets(Case):
 
     def test_the_folder_of_a_run_beside_a_summary(self):
         """The records are read where they are, and the row names them there. A run that both hold is one row."""
+        self.need_records(NATIVE)
         source = os.path.join(ROOT, NATIVE)
         with open(os.path.join(source, "app-path-android", next(n for n in sorted(os.listdir(os.path.join(source, "app-path-android")))
                                                                 if n.startswith("llama.cpp_") and n.endswith(".json"))), encoding="utf-8") as fh:
@@ -1703,6 +1712,7 @@ class Launches(Case):
 class OurRecords(Case):
     """A condition that our own record leaves out, and when something else says it."""
     def record(self):
+        self.need_records(NATIVE)
         folder = os.path.join(ROOT, NATIVE, "app-path-android")
         name = next(n for n in sorted(os.listdir(folder)) if n.startswith("litert-lm-cpu_litert-community_Qwen3.5") and n.endswith(".json"))
         with open(os.path.join(folder, name), encoding="utf-8") as fh:
