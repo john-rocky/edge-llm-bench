@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Device-free checks of what a record says about the machine its run had: Low Power Mode, an iPhone that did not start cool,
+other programs beside a launch, a provider that is not the arm's (scripts/run_flags.py state_flags; methodology/
+fairness-rules.md same-state-rule). Each case is a record as the Mac and iPhone programs write it, with the one field changed.
+
+  python3 scripts/test_machine_state.py
+"""
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import build_summary  # noqa: E402
+import render_dashboard  # noqa: E402
+import render_leaderboard as board  # noqa: E402
+import run_flags  # noqa: E402
+
+LONG = "long-context-1024-gen256"
+MODEL = {"id": "litert-community/Qwen3-1.7B", "primaryFile": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", "quantization": "INT4"}
+MARK = "⚠ other programs ran beside a launch ({} cores); never called the slower one"
+
+
+def launch(plat, runtime, rate, minute=0, device=None, conditions=None, **metrics):
+    """One launch as a Mac or an iPhone records it: a cold pass and three counted ones."""
+    ios = plat == "ios"
+    return [{"id": f"{runtime}-{minute}-{i}", "runtime": runtime, "task": LONG, "timestamp": f"2026-12-23T01:{minute:02d}:{i * 9:02d}Z",
+             "engineVersion": "v1", "model": MODEL, "conditions": {"promptVersion": "noref-2026-10-19", **(conditions or {})},
+             "device": {"modelIdentifier": "iPhone19,2" if ios else "Mac16,9", "systemName": "iOS" if ios else "macOS",
+                        "systemVersion": "27.2", "isLowPowerModeEnabled": False, **(device or {})},
+             "metrics": {"coldRun": i == 0, "decodeTokensPerSecond": rate + i / 10, "promptTokensPerSecond": rate * 20,
+                         "firstTokenLatencyMS": 40000 / rate, "promptTokenCount": 1355, "generatedTokenCount": 256,
+                         "contextTokensConfigured": 2048, "initialThermalState": "nominal", "harnessStamp": "app", **metrics}}
+            for i in range(4)]
+
+
+def number(plat, *launches):
+    """(arm, arm_row result) of the launches of one runtime, read through the summary's own row."""
+    rows = [build_summary.as_csv_row(build_summary.device_row("results/raw/2026-12-23-fixture/x.jsonl", r, {}, campaign="fixture"))
+            for one in launches for r in one]
+    assert {r["platform"] for r in rows} == {plat}
+    return rows[0]["runtime"], board.arm_row(rows)
+
+
+class LowPowerMode(unittest.TestCase):
+    def test_no_number_counts_the_run(self):
+        for plat, arm in (("ios", "llama.cpp"), ("ios", "litert-lm-cpu"), ("mac", "llama.cpp")):
+            with self.subTest(plat=plat, arm=arm):
+                _, a = number(plat, launch(plat, arm, 47.6, device={"isLowPowerModeEnabled": True}))
+                self.assertEqual((a["warm"], a["prefill"], a["ttft"], a["n"], a["run_ended_n"]), (None, None, None, 0, 4))
+                self.assertEqual(board.run_ended_reason(a), "low-power-mode (4 of 4 runs)")
+
+    def test_off_or_not_written_says_nothing(self):
+        for device in ({"isLowPowerModeEnabled": False}, {"isLowPowerModeEnabled": None}):
+            self.assertEqual(run_flags.flags_of(launch("ios", "llama.cpp", 80, device=device)[0]), [])
+
+
+class HeatAtTheStart(unittest.TestCase):
+    """phone_hot_start: the number stays and the order goes, on the GPU (render_leaderboard._blocked) as on the CPU (_phone_cpu_unlike)."""
+
+    def test_an_iphone_that_did_not_start_nominal_has_no_order(self):
+        cool, other = number("ios", launch("ios", "mlx-swift", 160)), number("ios", launch("ios", "llama.cpp", 100))
+        self.assertEqual(board.order("ios", LONG, cool, other), (0, board.SAME_BITS))
+        for heat in ("fair", "serious", "critical"):
+            warm = number("ios", launch("ios", "mlx-swift", 160, initialThermalState=heat))
+            self.assertIsNotNone(warm[1]["warm"])
+            for metric in board.SPEEDS:
+                self.assertIsNone(board.order("ios", LONG, warm, other, metric), (heat, metric))
+                self.assertIsNone(board.order("ios", LONG, other, warm, metric), (heat, metric))
+            self.assertIn(f"a launch did not start at the heat state nominal ({heat})", board.not_ranked("ios", LONG, warm, other))
+            on_cpu = [number("ios", launch("ios", arm, rate, initialThermalState=state)) for arm, rate, state in (("litert-lm-cpu", 50, heat), ("llama.cpp-cpu", 30, "nominal"))]
+            self.assertIsNone(board.order("ios", LONG, *on_cpu))
+            self.assertIn(f"heat at the start: {heat}", board.unlike_marks("ios", LONG, dict(enumerate(on_cpu)))[0])
+
+    def test_one_hot_launch_of_two_is_enough(self):
+        two = number("ios", launch("ios", "mlx-swift", 160), launch("ios", "mlx-swift", 160, 20, initialThermalState="serious"))
+        self.assertIsNone(board.order("ios", LONG, two, number("ios", launch("ios", "llama.cpp", 100, 10))))
+
+    def test_heat_that_comes_during_the_launch_is_the_engines_own_work(self):
+        during = number("ios", launch("ios", "mlx-swift", 160, peakThermalState="serious", finalThermalState="serious"))
+        self.assertEqual(board.order("ios", LONG, during, number("ios", launch("ios", "llama.cpp", 100))), (0, board.SAME_BITS))
+
+    def test_only_an_iphone(self):
+        warm = number("mac", launch("mac", "mlx-swift", 160, initialThermalState="fair"))
+        self.assertEqual(board.order("mac", LONG, warm, number("mac", launch("mac", "llama.cpp", 100))), (0, board.SAME_BITS))
+
+
+class OtherPrograms(unittest.TestCase):
+    """mac_busy_recorded: from half a core on beside a CPU row, from one core on beside a GPU or NPU row. The rule for the order is
+    held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
+
+    def test_from_half_a_core_on_a_cpu_row_and_one_core_on_the_others(self):
+        for arm, busy, cores in (("litert-lm-cpu", ["a:49%"], None), ("litert-lm-cpu", ["a:50%"], "0.5"), ("executorch-xnnpack", ["a:25%", "b:25%"], "0.5"),
+                                 ("litert-lm", ["a:99%"], None), ("litert-lm", ["a:60%", "b:40%"], "1.0"), ("core-ai-ane", ["a:99%"], None),
+                                 ("core-ai-ane", ["Final Cut Pro:920%"], "9.2"), ("mlx-swift", [], None)):
+            with self.subTest(arm=arm, busy=busy):
+                one = number("mac", launch("mac", arm, 100, conditions={"busyOthers": busy}))
+                self.assertEqual(board.beside_mark("mac", *one), MARK.format(cores) if cores else "")
+                self.assertEqual((one[1]["warm"], one[1]["n"]), (100.2, 4))     # the number stays
+
+    def test_the_mark_says_what_the_order_does(self):
+        """The busy side is never the slower one, whichever speed is asked, and may be the faster one."""
+        def two(quiet, busy):
+            return (number("mac", launch("mac", "llama.cpp", quiet)), number("mac", launch("mac", "mlx-swift", busy, conditions={"busyOthers": ["Final Cut Pro:920%"]})))
+        for metric in board.SPEEDS:
+            self.assertIsNone(board.order("mac", LONG, *two(160, 100), metric))
+        for metric in ("decode_tps", "prefill_tps"):      # the first token has two clocks here, so no order either way
+            self.assertEqual(board.order("mac", LONG, *two(100, 160), metric), (1, board.SAME_BITS))
+        self.assertIn("other programs ran beside mlx-swift; it was faster all the same", board.order_words("mac", LONG, *two(100, 160)))
+        # the words stand at the busy number (beside_mark), not a second time in the mark that compares
+        self.assertEqual(board.unlike_marks("mac", LONG, dict(enumerate(two(160, 100)))), {0: "", 1: ""})
+        self.assertIn("⚠ other programs ran beside a launch", board.MARK_LEGEND)
+        self.assertIn(f"a lead of more than {board.BESIDE_APART} %", board.MARK_LEGEND)
+
+    def test_an_iphone_that_names_them_is_read_the_same_way(self):
+        """The app does not write the field yet."""
+        self.assertEqual(board.beside_mark("ios", *number("ios", launch("ios", "llama.cpp", 80, conditions={"busyOthers": ["a:140%"]}))), MARK.format("1.4"))
+
+    def test_not_recorded_is_not_read_as_busy_or_quiet(self):
+        for busy in (None, "Final Cut Pro:920%", [None], ["no number"]):
+            one = number("mac", launch("mac", "llama.cpp", 100, conditions={"busyOthers": busy}))
+            self.assertEqual((board.beside_mark("mac", *one), board.held_back("mac", one, "decode_tps")), ("", []))
+
+    def test_the_dashboard_says_it_where_the_number_stands_alone(self):
+        cell = {"status": "measured", "decode_tps": 50.0, "regime": "warm", "platform": "mac", "state_mark": MARK.format("9.2"), "spread_pct": 0,
+                "bw_util_pct": None, "stale": False, "arm": "llama.cpp", "run_ended": ""}
+        self.assertEqual(render_dashboard.grid_text(cell), f"50.0 {MARK.format('9.2')}")
+
+
+class Provider(unittest.TestCase):
+    """ort_webgpu_on_cpu: ONNX Runtime GenAI names the provider that ran the model."""
+
+    def test_the_webgpu_row_on_the_processor_has_no_number(self):
+        _, a = number("mac", launch("mac", "onnxruntime-genai-webgpu", 69, conditions={"executionProvider": "CPUExecutionProvider"}))
+        self.assertEqual((a["warm"], a["backend_off_n"]), (None, 4))
+        for arm, provider in (("onnxruntime-genai-webgpu", "WebGpuExecutionProvider"), ("onnxruntime-genai-cpu", "CPUExecutionProvider"),
+                              ("onnxruntime-genai-webgpu", None)):
+            self.assertEqual(run_flags.flags_of(launch("mac", arm, 69, conditions={"executionProvider": provider})[0]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -23,6 +23,7 @@ leaderboard-check	3	python scripts/test_render_rules.py	the rules of the tables:
 leaderboard-check	4	python scripts/test_run_flags.py	how a run ended: every flag a runner can write has its line in the table
 leaderboard-check	2	python scripts/test_same_pass.py	which repetition of a llama-bench test counts, from the record to the tables
 leaderboard-check	2	python scripts/test_same_state.py	what an engine had done before the counted pass, from the summary to the mark in the tables
+leaderboard-check	1	python scripts/test_machine_state.py	the state of the machine beside a number: Low Power Mode, other programs, heat, battery (made-up records)
 leaderboard-check	2	python scripts/test_record_truth.py	whether a record can be true: its file, engine, clock, token counts and memory against each other (made-up records)
 leaderboard-check	5	python scripts/test_lab_pairs.py	two sides on lab phones: which is faster, pair by pair of launches
 leaderboard-check	1	python scripts/test_prompt_clock.py	one clock for every engine's prompt speed, and the orders read from it

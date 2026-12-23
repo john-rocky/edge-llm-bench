@@ -44,7 +44,7 @@ def row(plat, runtime, task, cold, decode=20.0, minute=0, **extra):
             "platform": plat, "timestamp": f"2026-12-23T01:{minute:02d}:00Z", "runtime": runtime, "task": task,
             "engine_version": "v1", "model_id": f"org/{runtime}", "model_disk_mb": "600", "decode_tps": str(decode), "prefill_tps": "100.0",
             "prompt_tokens": "1024", "gen_tokens": "256", "first_step_ms": "20" if runtime.startswith("litert-lm") else "",
-            "cold_run": str(cold), "device": f"FIXTURE-{plat.upper()}", "os_version": "16", "context_tokens": "2048",
+            "cold_run": str(cold), "thermal_initial": "nominal" if plat == "ios" else "", "device": f"FIXTURE-{plat.upper()}", "os_version": "16", "context_tokens": "2048",
             # llama-bench in the two-launch form: the reply after the prompt (methodology/android.md)
             "harness_stamp": "cli+llama-bench-d1024" if runtime.startswith("llama.cpp") else "cli", **extra}
 

@@ -47,7 +47,7 @@ RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "andro
 READERS = ["android/bench/run_campaign.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
-ENDING = ["engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
+ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
           "stop-max_length", "status-failed",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
@@ -235,7 +235,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode")):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):

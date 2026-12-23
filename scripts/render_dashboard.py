@@ -82,7 +82,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, beside_mark, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -653,7 +653,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
             beside.setdefault((rec["platform"], rec["device"], rec["model"], rec["task"]), {})[i] = read[i]
     for (plat, _, _, task), line in beside.items():
         for i, mark in unlike_marks(plat, task, line).items():
-            out_cells[i]["state_mark"] = mark
+            out_cells[i]["state_mark"] = " ".join(filter(None, (mark, beside_mark(plat, *line[i]))))
     return out_cells, cells
 
 

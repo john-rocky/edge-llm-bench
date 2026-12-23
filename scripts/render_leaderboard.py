@@ -254,7 +254,10 @@ MARK_LEGEND = (
     "phone also `a phone in a device lab` where only one of the two is one. On a phone's CPU also the day (`measured <day>`), "
     "`another set of runs` or, in a lab, `another job`, `one launch`, `not in turns`, and the clock limit "
     "(on an iPhone the heat state) at the start. `wrong clock`: llama.cpp in the Mac and iPhone app before 2026-12-05. "
-    "Read no order into a difference between them (same-state-rule).")
+    "Read no order into a difference between them (same-state-rule). "
+    "⚠ other programs ran beside a launch = just before it, on Windows also just after it, they kept half a core or more busy (a CPU row) "
+    "or one core or more (a GPU or NPU row): such a number is never called the slower one, because it could have been the faster one, and it "
+    "is called the faster one only with a lead of more than 10 %.")
 
 
 @functools.cache
@@ -824,6 +827,12 @@ def held_back(plat, one, metric):
     if a["beside_cores"] is not None and a["beside_cores"] >= (BESIDE_CPU if place(plat, arm) == "CPU" else BESIDE_OTHER):
         out.append((f"other programs ran beside a launch ({a['beside_cores']:.1f} cores)", "other programs ran beside {}", BESIDE_APART))
     return out      # a load that is not on record says nothing
+
+
+def beside_mark(plat, arm, a):
+    """What a number says of other programs beside its launches, also where it stands alone in its row; "" = nothing. The rule and its
+    words are held_back's; a launch that was still getting faster has a mark of its own (render_dashboard.rising_mark)."""
+    return "".join(f"⚠ {why}; never called the slower one" for why, _, lead in held_back(plat, (arm, a), "decode_tps") if lead == BESIDE_APART)
 
 
 def _blocked(plat, task, one, other, metric):
@@ -1602,7 +1611,9 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "times": sorted({r["timestamp"] for r in p_runs}),
         "launches": sorted({r["timestamp"] for r in p_launched}),
         "beside_cores": max((v for r in p_runs if (v := fnum(r.get("beside_cores"))) is not None), default=None),    # of the launches that count
-        "start_heat": sorted({r.get("thermal_initial") or "" for r in sess if r["cold_run"] == "True"} - {""}),
+        # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
+        # first, that of the runs behind the number
+        "start_heat": sorted({r.get("thermal_initial") or "" for r in [r for r in sess if r["cold_run"] == "True"] or p_runs} - {""}),
         "device": sess[0].get("device") or "" if sess else "",
         **{key: statistics.median(n) if (n := [v for r in p_runs if (v := fnum(r.get(key)))]) else None
            for key in ("prompt_tokens", "gen_tokens")},
@@ -2007,7 +2018,7 @@ def generate():
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
                     headline = a["warm"] if plat != "android" else a["cold_median"]
-                    mark = marks.get((rt, mid)) or ""
+                    mark = " ".join(filter(None, (marks.get((rt, mid)), headline and beside_mark(plat, rt, a))))
                     warm_txt += note_beside(beside_words(a, "warm"), mark if plat != "android" else "")
                     cold_txt += note_beside(beside_words(a, "cold"), mark if plat == "android" else "")
                     if mark:
@@ -2035,6 +2046,8 @@ def generate():
                         warm_txt = fmt(a["warm"])
                         if a["warm"] and a["spread"] > SPREAD_FLAG:
                             warm_txt += f" ⚠spread {a['spread']:.0f}%"
+                        if a["warm"] and beside_mark(plat, rt, a):
+                            warm_txt += f" {beside_mark(plat, rt, a)}"
                         lines.append(f"| {model} | {rt} | `{mid}` | {a['quant']} | {a['engine']} | "
                                      f"{warm_txt}{note_beside(beside_words(a, 'warm'))} | {fmt(a['cold_median'])}"
                                      f"{note_beside(beside_words(a, 'cold'))} | {a['date']}{left_out_note(a)} |")

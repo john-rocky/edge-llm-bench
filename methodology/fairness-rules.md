@@ -650,7 +650,8 @@ between them.
   itself: a prompt that was still getting faster holds back the prompt speed and the time to the first token, a reply the reply speed; other
   programs hold back all three. Such a row is never called the slower one, because it could have been the faster one. It may be called the faster one, for it was faster all the same, and the line says so. Where other programs ran
   beside it, that takes a lead of more than 10 %: they can also keep a chip's clocks up. Where both rows were held back there is no
-  order. A record that does not say it takes nothing away.
+  order. A record that does not say it takes nothing away. A number with other programs beside it says so wherever a table shows it
+  (`beside_mark`), also where it stands alone.
 - A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. The row says it
   (`thinking_note`). In the test app (Mac, iPhone) the time to the first token is that of the first text. Where one engine keeps the tag
   of the thought back and the other does not, its first token may have come up to four steps earlier, and an order has to hold after that.
@@ -659,6 +660,7 @@ between them.
   pieces of six characters are different ones (`cell_gate.degenerate`). Where no whole reply is stored, nobody can say.
 - Where a record has the reply speed by the engine's clock and by the wall clock, and the two are more than 10 % apart in the
   middle one of the runs, one of them is wrong and the reply has no order.
+- A run with the system's Low Power Mode on is in no number (`low-power-mode`, §14): the mode holds the processors down.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
   that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
   the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of

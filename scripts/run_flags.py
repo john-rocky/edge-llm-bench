@@ -76,9 +76,10 @@ TABLE = [
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
-    # the machine
+    # the state of the machine
     (r"login-while-running", ENDS, RUN_ENDED,
      "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
+    (r"low-power-mode", ENDS, RUN_ENDED, "the system's Low Power Mode was on: it holds the processors down"),
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
@@ -141,6 +142,18 @@ def prompt_clock_early(record):
             and str(record.get("timestamp") or PROMPT_CLOCK_FIXED) < PROMPT_CLOCK_FIXED)
 
 
+def state_flags(record):
+    """What a Mac or iPhone record says about the machine its run had, as flags. A field that a runner does not write says
+    nothing: it is not read as a quiet or a full-power machine."""
+    device = record.get("device") if isinstance(record.get("device"), dict) else {}
+    conditions = record.get("conditions") if isinstance(record.get("conditions"), dict) else {}
+    flags = ["low-power-mode"] if device.get("isLowPowerModeEnabled") is True else []
+    # ONNX Runtime GenAI names the provider that ran the model
+    if record.get("runtime") == "onnxruntime-genai-webgpu" and conditions.get("executionProvider") not in (None, "WebGpuExecutionProvider"):
+        flags.append("backend-not-registered")
+    return flags
+
+
 @functools.lru_cache(maxsize=None)
 def lookup(flag):
     """(ENDS or TELLS, the rule) of a flag; one TABLE lacks is UNKNOWN and leaves its run out like a run that ended."""
@@ -200,6 +213,7 @@ def flags_of(record):
         flags.append(f"status-{record['status']}")
     if prompt_clock_early(record):
         flags.append(PROMPT_CLOCK_EARLY)
+    flags += state_flags(record)
     return list(dict.fromkeys(flags))
 
 
