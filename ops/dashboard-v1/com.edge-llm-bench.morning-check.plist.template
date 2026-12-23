@@ -19,7 +19,7 @@
 	<array>
 		<string>/bin/zsh</string>
 		<string>-lc</string>
-		<string>export PATH="__HOME__/Library/Android/sdk/platform-tools:/opt/homebrew/bin:/usr/local/bin:$PATH"; cd "__REPO__" &amp;&amp; ./bench night-report</string>
+		<string>export PATH="__HOME__/Library/Android/sdk/platform-tools:/opt/homebrew/bin:/usr/local/bin:$PATH"; cd "__REPO__" &amp;&amp; python3 scripts/night_report_guard.py</string>
 	</array>
 	<key>StartCalendarInterval</key>
 	<dict>

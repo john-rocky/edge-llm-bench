@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""night_report_guard: runs scripts/night_report.py and calls a person when it did not start.
+
+  python3 scripts/night_report_guard.py [the options of night_report.py]
+
+What goes wrong inside the morning check it says itself: a line in logs/dashboard-job/morning/FAILED and a call. It cannot
+say that it did not load: a file that is not there, a syntax error or a merge's conflict marks in it or in a script it
+imports, a start that hangs. Such a morning looked like one on which nobody is needed. This program imports nothing of the
+repository; it runs the check, passes its output and its exit code on, and when the check ended with an error and left no
+line in FAILED it writes that line and makes the call (ops/local-paths.json "morning_call", the text on its standard
+input). The call is made once in QUIET_DAYS, as the check's own about itself is; the two keep one note of it, "self" in
+morning/state.json. With --print-only or --at nobody is called.
+"""
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CHECK = os.path.join(ROOT, "scripts", "night_report.py")
+LOGS = os.path.join(ROOT, "logs", "dashboard-job")
+MORNING = os.path.join(LOGS, "morning")
+LIMIT_S = 120           # the check ends itself after 55 s; what is not over by now hangs where it cannot see it
+CALL_S = 20
+QUIET_DAYS = 7
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            value = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def size(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def reason(said):
+    """The error of a program that did not load, in one line: its last line, and the place in a file it names last."""
+    lines = [ln.strip() for ln in said.splitlines() if ln.strip()]
+    place = next((m for m in map(re.compile(r'File "([^"]+)", line (\d+)').match, reversed(lines)) if m), None)
+    where = f" ({os.path.relpath(place.group(1), ROOT) if place.group(1).startswith(ROOT + os.sep) else place.group(1)}, line {place.group(2)})" if place else ""
+    return (lines[-1][:300] if lines else "it said nothing") + where
+
+
+def call(why, now):
+    """Whether the call was made, or was made in the last QUIET_DAYS."""
+    path = os.path.join(MORNING, "state.json")
+    state = read_json(path)
+    old, stamp = state.get("self"), now.isoformat(timespec="minutes")
+    try:
+        told = now - datetime.datetime.fromisoformat(old["at"]) < datetime.timedelta(days=QUIET_DAYS)
+    except (KeyError, TypeError, ValueError):
+        told = False
+    if not told:
+        last = str(read_json(os.path.join(MORNING, "last.json")).get("at") or "none yet").replace("T", " ")
+        text = (f"Bench, {now:%F %H:%M}: a person is needed (1).\n"
+                f"1. the morning check did not start, so nobody looked at this night (its last whole report: {last}): {why}\n"
+                f"   Type: cd '{ROOT}' && python3 scripts/night_report.py --print-only\n"
+                "   Then: it shows the error whole. When a script of the nightly job is broken, tonight's firings do not start either\n")
+        command = read_json(os.path.join(ROOT, "ops", "local-paths.json")).get("morning_call")
+        if not isinstance(command, str) or not command:
+            print(text, end="")
+            return sys.stdout.isatty()
+        try:
+            p = subprocess.run(["/bin/sh", "-c", os.path.expanduser(command)], input=text, text=True, capture_output=True, timeout=CALL_S)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"the call-out command did not end: {type(e).__name__}", file=sys.stderr)
+            return False
+        if p.returncode:
+            print(f"the call was not made (exit {p.returncode}): {p.stderr.strip()[:200]}", file=sys.stderr)
+            return False
+        old = {"print": ["broken"], "at": stamp}
+    state["self"] = dict(old, seen=stamp)
+    with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as fh:
+        json.dump(state, fh, indent=1)
+    os.replace(fh.name, path)
+    return True
+
+
+def main(argv):
+    failed = os.path.join(MORNING, "FAILED")
+    before = size(failed)
+    try:
+        p = subprocess.run([sys.executable, CHECK, *argv], stderr=subprocess.PIPE, text=True, errors="replace", timeout=LIMIT_S)
+        code, said = p.returncode, p.stderr
+        sys.stderr.write(said)
+    except subprocess.TimeoutExpired as e:
+        code, said = 1, f"not over after {e.timeout:g} s"
+    if not code or size(failed) != before or "--print-only" in argv or "--at" in argv or said.startswith("usage:"):
+        return code
+    now, why = datetime.datetime.now(), reason(said)
+    os.makedirs(MORNING, exist_ok=True)
+    with open(failed, "a", encoding="utf-8") as fh:
+        fh.write(f"{now:%F %H:%M}\tdid not start: {why}\n")
+    call(why, now)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

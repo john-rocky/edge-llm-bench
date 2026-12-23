@@ -1518,6 +1518,64 @@ def other_runs_cases(nr):
     ok(not [i for i in c if i.startswith("behind")] and "p3 r6" in c["plan"].what, "no night was lost: what does not fit any more never had room, and is not told as a loss")
 
 
+def guard_cases(nr):
+    """scripts/night_report_guard.py: a check that does not start. The scripts are this checkout's own, one of them broken at a time."""
+    top = os.path.join(nr.ROOT, "guarded")
+
+    def morning(break_=None, *argv, call="cat >> called.txt", fresh=True, text=None):
+        """One start of the check with the script `break_` broken -> (exit code, what it said, the calls so far)."""
+        if fresh:
+            shutil.rmtree(top, ignore_errors=True)
+            os.makedirs(os.path.join(top, "ops"))
+            for name in ("android", "models"):
+                os.symlink(os.path.join(REPO, name), os.path.join(top, name))
+        shutil.rmtree(os.path.join(top, "scripts"), ignore_errors=True)
+        os.makedirs(os.path.join(top, "scripts"))
+        for name in os.listdir(os.path.join(REPO, "scripts")):
+            if name.endswith(".py") and name != break_:
+                shutil.copy(os.path.join(REPO, "scripts", name), os.path.join(top, "scripts", name))
+        if break_ and text != "":
+            whole = open(os.path.join(REPO, "scripts", break_), encoding="utf-8").read() if text is None else ""
+            with open(os.path.join(top, "scripts", break_), "w", encoding="utf-8") as fh:
+                fh.write(text or whole.replace("\nimport ", "\n<<<<<<< Updated upstream\nimport ", 1))
+        with open(os.path.join(top, "ops", "local-paths.json"), "w") as fh:
+            json.dump({"morning_call": f"cd {top} && {call}"} if call else {}, fh)
+        p = subprocess.run([sys.executable, os.path.join(top, "scripts", "night_report_guard.py"), *argv], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        path = os.path.join(top, "called.txt")
+        return p.returncode, p.stdout + p.stderr, open(path).read() if os.path.exists(path) else ""
+    failed = os.path.join(top, "logs", "dashboard-job", "morning", "FAILED")
+    rc, said, called = morning("night_report.py")
+    line = open(os.path.join(top, "scripts", "night_report.py")).read().split("<<<<<<<")[0].count("\n") + 1
+    ok(rc == 1 and "SyntaxError" in said and called.count("a person is needed (1)") == 1 and "nobody looked at this night" in called and f"(scripts/night_report.py, line {line})" in called,
+       "a merge's conflict mark in the check itself: a person the same morning, with the file and the line")
+    ok("did not start: SyntaxError" in open(failed).read(), "and a line in FAILED")
+    ok(morning("night_report.py", fresh=False)[2].count("a person is needed") == 1 and open(failed).read().count("\n") == 2, "the next morning too: a line, and no second call")
+    rc, _, called = morning("dashboard_job.py")
+    ok(rc == 1 and "(scripts/dashboard_job.py, line " in called and "tonight's firings do not start either" in called, "one in the nightly job, which the check imports: named, with what it costs")
+    rc, _, called = morning("night_report.py", text="")
+    ok(rc == 2 and "No such file" in called, "the check is not there at all: a person")
+    ok(morning("night_report.py", call="exit 3")[0] == 1 and morning("night_report.py", fresh=False)[2].count("a person is needed") == 1, "a call that failed is made again")
+    ok("a person is needed (1)" in morning("night_report.py", call=None)[1], "no command for the call: printed")
+    ok(morning("night_report.py", "--print-only")[2] == "" and not os.path.exists(failed), "--print-only writes nothing and calls nobody")
+    ok(morning(None, "--no-such-option")[2] == "", "a mistyped option is no broken check")
+    own = f"import os, sys\nos.makedirs({os.path.dirname(failed)!r}, exist_ok=True)\nprint('x', file=open({failed!r}, 'a'))\nsys.exit(1)\n"
+    ok(morning("night_report.py", text=own)[2] == "", "what the check said itself is not said twice")
+    guard = nr.importlib.import_module("night_report_guard")
+    morning("night_report.py", text="import time\ntime.sleep(60)\n")
+    got = []
+    with mock.patch.multiple(guard, ROOT=top, CHECK=os.path.join(top, "scripts", "night_report.py"), MORNING=os.path.dirname(failed), LIMIT_S=0.5, call=lambda why, now: got.append(why)):
+        ok(guard.main([]) == 1 and got == ["not over after 0.5 s"], "a start that hangs is cut, and a person hears of it")
+    for path in ("bench", "ops/dashboard-v1/com.edge-llm-bench.morning-check.plist.template"):
+        ok("night_report_guard.py" in open(os.path.join(REPO, path)).read(), f"{path} starts the check through it")
+    # a part of the check that does not load costs its own words, not the sheet
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    with mock.patch.dict(nr.BROKEN, {}), mock.patch.object(nr.importlib, "import_module", side_effect=SyntaxError("invalid syntax")):
+        ok(nr.optional("held_rows") is None and starts(w.calls(at(0)), "part") and "scripts/held_rows.py does not load" in w.calls(at(0))["part:held_rows"].what,
+           "a part that does not load: the sheet is made without it, and a person is told")
+    ok(nr.optional("no_such_part") is None and "no_such_part" not in nr.BROKEN, "a part this checkout does not have yet is none that is broken")
+
+
 def besides_cases(nr):
     w = Week(nr, files=7)
     w.night(0, "r5")
@@ -1619,7 +1677,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

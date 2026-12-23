@@ -146,7 +146,10 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 
 ## When the check itself fails
 
-A module of the table above that does not load costs its own words only, and a person is told which one
+The agent and `./bench night-report` start it through `scripts/night_report_guard.py`, which imports nothing of the
+repository. What goes wrong inside the check it says itself; a check that does not load (a syntax error in it or in a script
+it imports, a file that is missing) or that hangs is told by the guard: a line in `morning/FAILED` with the file and the
+line, and one call. A module of the table above that does not load costs its own words only, and a person is told which one
 it is.
 
 It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared firing ends with `night_report.py

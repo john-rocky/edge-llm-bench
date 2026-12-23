@@ -465,7 +465,7 @@ def main():
 
     sub.add_parser("night-report", help="the morning check: the night, the week, and whether a person is needed")
     if forwarded[:1] == ["night-report"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "night_report.py"), *forwarded[1:]])
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "night_report_guard.py"), *forwarded[1:]])
 
     sub.add_parser("release-road", help="a new release from its request to the phones' weekly lists and back")
     if forwarded[:1] == ["release-road"]:
