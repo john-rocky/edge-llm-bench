@@ -1087,6 +1087,11 @@ class OnThePhone(unittest.TestCase):
         self.assertEqual(text.count("No order: "), 2)                      # decode, prompt
         self.assertIsNone(re.search(r"faster than|(?<!which side) is faster|slower| takes [0-9.,]+ ms| ms less| ms more", text))
 
+    def test_equal_differences_have_one_order(self):
+        names = [f"f{n}" for n in range(40)]
+        table = {"groups": [{"words": "w", "ms": 40.0, "items": [{"name": n, "ms": 1.0} for n in names]}]}
+        self.assertEqual([r["name"] for r in report.differences(table, {"groups": []}, "items")], sorted(names))
+
     def test_what_the_stored_row_counts_is_said(self):
         self.run_all()
         row, sides, launches, unit = report.load(self.out)

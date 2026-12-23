@@ -277,7 +277,7 @@ def differences(first, other, key):
     a, b = total(first), total(other)
     rows = [{"name": k[0], "words": k[1], "a": a.get(k, 0.0), "b": b.get(k, 0.0), "diff": b.get(k, 0.0) - a.get(k, 0.0)}
             for k in set(a) | set(b)]
-    return sorted(rows, key=lambda r: -abs(r["diff"]))
+    return sorted(rows, key=lambda r: (-abs(r["diff"]), r["name"], r["words"]))      # the same files give the same page
 
 
 def leading(side):
