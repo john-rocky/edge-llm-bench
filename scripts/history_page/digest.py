@@ -58,7 +58,7 @@ def _with_link(line, link):
 def quiet_line(data):
     """A run without a new version and without a new change."""
     words, basis = state(data)
-    numbered = any(line["current"]["sitting"] in data["last"] and S.regression_value(line["current"], "decode_tps") for line in data["lines"]
+    numbered = any(measured(data, line) for line in data["lines"]
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
@@ -97,7 +97,7 @@ def opening(data):
     """'LiteRT-LM v0.21.0 (before: v0.20.2) on Galaxy S26 and v0.20.1 on iPhone 17 Pro, 19 to 23 December 2026': the devices with a
     number of the subject in the last run, each with the newest version that has one. Without a subject the names of all runtimes
     and devices with a number."""
-    fresh = [line for line in data["lines"] if line["current"]["sitting"] in data["last"] and S.regression_value(line["current"], "decode_tps")]
+    fresh = [line for line in data["lines"] if measured(data, line)]
     if data["subject"]:
         said = f"{data['subject']} {_versions_on_devices(data, fresh)}"
     elif fresh:
@@ -107,11 +107,18 @@ def opening(data):
     return f"{said}, {days(data['first_day'], data['last_day'])}"
 
 
+def measured(data, line):
+    """The newest version of a line that the last run has a number of, None without one. The line itself stands with its newest version,
+    which an earlier run may have measured."""
+    return max((p for p in line["every"] if p["sitting"] in data["last"] and S.regression_value(p, "decode_tps")),
+               key=lambda p: (S.order_of(line, p["engine"]), p["time"]), default=None)
+
+
 def _versions_on_devices(data, fresh):
     engines = collections.defaultdict(set)
     for line in fresh:
         if line["family"] == data["subject"] and not line["own"]:
-            engines[device(data, line["device"])].add(line["current"]["engine"])
+            engines[device(data, line["device"])].add(measured(data, line)["engine"])
     where = collections.defaultdict(list)       # one version may be written in two ways: the names of all devices tell the one to show
     for name, found in engines.items():
         newest = max(found, key=lambda e: (version_key(e) or (), e))
@@ -139,8 +146,9 @@ def headline(data):
     """Where the runtimes stand in the head task: the numbers of a few cases, or how many cases each way."""
     rows, subject, task = cases(data), data["subject"], task_words(S.HEAD_TASK)[0]
     if not rows:
-        return (f"With {task}, the last run has no number of {subject} that stands beside another runtime's." if subject else
-                f"With {task}, the last run has no two runtimes side by side.")
+        older = any(line["current"]["sitting"] not in data["last"] and measured(data, line) for line in data["lines"])
+        return (f"With {task}, the last run has no number of {subject}{' in its newest version' if older else ''} that stands beside another runtime's."
+                if subject else f"With {task}, the last run has no two runtimes side by side{' in their newest versions' if older else ''}.")
     if len(rows) <= FEW:
         return f"With {task}: {' '.join(case_words(data, row) + '.' for row in rows)}"
     places = {m: [place(row, m) for row in rows] for m in S.SPEEDS}

@@ -727,15 +727,22 @@ def show_report(directory, screen):
     return 0
 
 
+def read_row(source, record, key, screens, directory):
+    """build_summary.device_row with the place of the record, also of one outside this checkout: an order asks some things of the stored
+    reply itself, and opens the record again (render_leaderboard._raw_file). None = a record without a measurement."""
+    row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)])
+    return row and dict(row, source=os.path.abspath(source), source_record=key)
+
+
 def read_speed(directory, row):
     """(runs, prefill, decode) of one measurement of the plan, from the records written so far, as the report's
     aggregate reads them; None without a record. On Linux a measurement is one start of an engine (compare_starts.py)."""
     rows = {}
-    for source, record, _ in run_mac_matrix.campaign_records(directory):
+    for source, record, key in run_mac_matrix.campaign_records(directory):
         how = record.get("conditions") or {}
         if ((record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) == row.key
                 and (row.start is None or (how.get("start"), how.get("repeated")) == (row.start, row.again))):
-            found = build_summary.device_row(source, record, {}, raw_dirs=[str(directory.parent)])
+            found = read_row(source, record, key, {}, directory)
             if found is not None:
                 rows[how.get("run") if row.start else len(rows)] = build_summary.as_csv_row(found)
     if not rows:
@@ -1786,11 +1793,10 @@ def comparison_rows(directory, manifest, hashes):
     render_leaderboard.READ_HERE.update({f["sha256"]: {**f["bits"], "read_from": f"{manifest.get('base')}/{f['ref'].removeprefix(home)}"}
                                          for f in manifest["files"] if "local" in f})
     screens = {}
-    raw_dirs = [str(directory.parent)]
-    for source, record, _ in run_mac_matrix.campaign_records(directory):
+    for source, record, key in run_mac_matrix.campaign_records(directory):
         if (record.get("conditions") or {}).get("chatTemplate") == "bare":
             continue
-        row = build_summary.device_row(source, record, screens, raw_dirs=raw_dirs)
+        row = read_row(source, record, key, screens, directory)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
         if not row["text_check"] and ((record.get("conditions") or {}).get("textCheck") or {}).get("status") == "FAIL":
@@ -1989,8 +1995,8 @@ def report_phone(directory, manifest):
     for line in dict.fromkeys(notes):
         print(f"Flagged: {line}")
     screens, logs, rows, cells, others = {}, {}, [], defaultdict(list), set()
-    for source, record, _ in run_mac_matrix.campaign_records(directory):
-        row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)])
+    for source, record, key in run_mac_matrix.campaign_records(directory):
+        row = read_row(source, record, key, screens, directory)
         if row is not None and not compare_extra.names_listed_file(record, manifest["files"]):
             others.add(f"Not counted: {row['runtime']} {row['model_id']}: its records do not name the listed file")
         elif row is not None:

@@ -1,0 +1,167 @@
+"""Two numbers get one answer, wherever they stand side by side: in the leaderboard, on the dashboard, on `bench page` (whose rows
+`bench digest` reads, too) and in the report of `bench compare`. Each of them makes its numbers from the stored records in its own way
+and then asks render_leaderboard which one is ahead. Here all four do that on the newest stored sets of runs.
+
+  python3 scripts/test_same_answer.py"""
+import collections
+import csv
+import datetime
+import itertools
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_page"), os.path.dirname(os.path.abspath(__file__))]
+import build_summary  # noqa: E402
+import compare  # noqa: E402
+import news  # noqa: E402
+import records  # noqa: E402
+import render_dashboard  # noqa: E402
+import render_leaderboard as board  # noqa: E402
+import run_mac_matrix  # noqa: E402
+import standings  # noqa: E402
+from bench_common import left_out_records  # noqa: E402
+
+RAW = Path(board.ROOT, "results", "raw")
+SETS = 150      # the newest sets of runs that are read: some 10 seconds of records
+# said of a whole line (render_leaderboard.settled), and a row of bench page is a shorter one: the numbers of one processor
+OF_THE_LINE = "a reply repeats itself or does not address the question"
+PAGE = {"ahead": (0, board.SAME_BITS), "behind": (1, board.SAME_BITS)}
+
+
+def shown(platform, task, a, metric):
+    """The value of a number as every table shows it."""
+    return a[{"prefill_tps": "prefill", "ttft_ms": "ttft"}.get(metric) or ("warm" if board._reads_warm(platform, task, a) else "cold_median")]
+
+
+def number(arm, a):
+    """What tells one number from another: the runtime, the model file, the version, the set of runs, the context length."""
+    return (a["device"], arm.split(" ")[0], a["model_id"], os.path.basename(a["model_file"] or ""), a["engine"],
+            os.path.basename(os.path.normpath(a["campaign"] or "")), tuple(sorted(map(str, a["contexts"]))))
+
+
+def plain(reasons):
+    """Reasons without the words in brackets, which name the two sides in the order they were asked in, and without the one that
+    depends on what else stands in the line."""
+    return frozenset(words.split(" (")[0] for words in reasons) - {OF_THE_LINE}
+
+
+def answers(platform, task, line):
+    """{(number, number, metric): (which one is ahead and what that says, why nothing is said)} of one line of a table."""
+    out, line = {}, board.settled(platform, task, line)
+    for one, other in itertools.combinations(sorted(line.values(), key=lambda x: number(*x)), 2):
+        if board.place(platform, one[0]) == board.place(platform, other[0]) and number(*one) != number(*other):
+            for metric in board.SPEEDS:
+                if None not in (shown(platform, task, x[1], metric) for x in (one, other)):
+                    out[number(*one), number(*other), task, metric] = (board.order(platform, task, one, other, metric),
+                                                                       plain(board.not_ranked(platform, task, one, other, metric)))
+    return out
+
+
+def tables(module, draw):
+    """The answers in every line that a page hands to unlike_marks, the step in which it compares a line's numbers."""
+    out, marks = {}, board.unlike_marks
+
+    def seen(platform, task, line):
+        out.update(answers(platform, task, line))
+        return marks(platform, task, line)
+    with patch.object(module, "unlike_marks", seen):
+        draw()
+    return out
+
+
+def page(results):
+    out = {}
+    for rows in news.compute(records.read(results))["tables"].values():
+        for row in rows:
+            points = [p for p in standings.settled(row).values() if p["decode_tps"]]
+            for one, other in itertools.combinations(sorted(points, key=lambda p: number(p["arm"], p["a"])), 2):
+                for metric in standings.SPEEDS:
+                    word, why = standings.order(one, other, metric)
+                    ahead = next((side for side in (0, 1) if any(x[1 + side] == standings.HIGHER for x in why)), None)
+                    if word or why:
+                        out[number(one["arm"], one["a"]), number(other["arm"], other["a"]), row["task"], metric] = (
+                            PAGE.get(word) or (None if ahead is None else (ahead, board.AS_PUBLISHED)), plain(x[0] for x in why))
+    return out
+
+
+def report(directory):
+    """bench compare on one set of runs, as compare.report_phone and compare.report_campaign read it."""
+    out, screens, rows, cells = {}, {}, [], collections.defaultdict(list)
+    for source, record, key in run_mac_matrix.campaign_records(directory):
+        row = compare.read_row(source, record, key, screens, directory)
+        if row and row["model_id"] and not (row["platform"] == "mac" and row["thermal_initial"] not in {*compare.cell_gate.OK_THERMAL.split(","), "", None}):
+            rows.append((row, record))
+            cells[row["platform"], row["device"], render_dashboard.model_row(row["model_id"]) or row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+    build_summary.mark_first_ever_launches([row for cell in cells.values() for row in cell])
+    told = compare.reply_words(rows)
+    for (platform, _, _, task), found in cells.items():
+        arms = collections.defaultdict(list)
+        for row in found:
+            arms[row["runtime"], row["model_id"], row["model_file"], row["context_tokens"]].append(row)
+        read = compare.warm_arm if platform in ("mac", "linux") else board.arm_row
+        out.update(answers(platform, task, {arm: (arm[0], compare.with_replies(read(some), (*arm[:2], task), told)) for arm, some in arms.items()}))
+    return out
+
+
+class OneAnswer(unittest.TestCase):
+    @unittest.skipIf(left_out_records(board.ROOT), "this clone has no stored records")
+    def test_the_newest_stored_runs(self):
+        every = board.load("device-runs.csv")
+        newest = set(sorted({row["campaign"] for row in every if row["campaign"]}, key=os.path.basename)[-SETS:])
+        rows = [row for row in every if row["campaign"] in newest]
+        with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
+            Path(tmp, "raw").mkdir()
+            for name in map(os.path.basename, newest):
+                Path(tmp, "raw", name).symlink_to(RAW / name, target_is_directory=True)
+            with open(Path(tmp, "device-runs.csv"), "w", encoding="utf-8", newline="") as fh:
+                out = csv.DictWriter(fh, list(rows[0]))
+                out.writeheader()
+                out.writerows(rows)
+            load, root = board.load, board.ROOT
+            with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else load(name)):
+                said = {"leaderboard": tables(board, board.generate)}
+            said["dashboard"] = tables(render_dashboard, lambda: render_dashboard.build(
+                os.path.join(root, render_dashboard.DEFAULT_CELLS), os.path.join(root, render_dashboard.DEFAULT_SCHEDULE), 10, datetime.date.today(),
+                summary_csv=os.path.join(tmp, "device-runs.csv")))
+            said["bench page"] = page(tmp)
+        said["bench compare"] = {}
+        for name in map(os.path.basename, newest):
+            said["bench compare"].update(report(RAW / name))
+        shared, apart = collections.Counter(), []
+        for pair in set().union(*said.values()):
+            found = {place: answer[pair] for place, answer in said.items() if pair in answer}
+            if len(found) > 1:
+                shared.update(found.keys())
+                if len(set(found.values())) > 1:
+                    apart.append("\n    ".join([" | ".join(map(str, pair)), *(f"{place}: {order}, {sorted(why)}" for place, (order, why) in found.items())]))
+        self.assertEqual(apart, [], f"{len(apart)} pairs of numbers with two answers:\n" + "\n".join(apart[:8]))
+        # each of the four has to take part, or the line above says nothing about it
+        self.assertEqual({place for place in said if shared[place] >= 20}, set(said), dict(shared))
+
+    def test_compare_opens_the_stored_reply_again(self):
+        """What only the stored reply says (it goes round in circles) is asked by the place of the record, which no column of it holds."""
+        task, text = "long-context-1024-gen256", {"a": "The report names three causes. " * 60, "b": " ".join(chr(97 + n // 26) + chr(97 + n % 26) + "on" for n in range(260))}
+        with tempfile.TemporaryDirectory(prefix="same-answer-") as tmp:
+            folder = Path(tmp, "raw", "2026-12-23-fixture-mac")
+            folder.mkdir(parents=True)
+            for arm, name in (("litert-lm", "a"), ("mlx-swift", "b")):
+                (folder / f"{name}.txt").write_text(text[name])
+                (folder / f"{arm}.jsonl").write_text("".join(json.dumps({
+                    "id": f"{name}{n}", "runtime": arm, "task": task, "timestamp": f"2026-12-23T01:0{n}:00Z", "engineVersion": "v1", "outputSample": text[name][:200],
+                    "provenance": {"decodedText": f"{name}.txt"}, "model": {"id": "org/m", "file": name}, "conditions": {"iterationIndex": n},
+                    "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS"},
+                    "metrics": {"decodeTokensPerSecond": 100 + n, "coldRun": n == 1}}) + "\n" for n in (1, 2, 3)))
+            said = report(folder)
+        self.assertTrue(said)
+        for pair, (order, why) in said.items():
+            self.assertIn("one reply went round in circles", why, pair)
+            self.assertIsNone(order)
+
+
+if __name__ == "__main__":
+    unittest.main()

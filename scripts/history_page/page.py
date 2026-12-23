@@ -88,11 +88,16 @@ def device_words(data, device):
     return f"{name} ({note})" if note else name
 
 
+def ran(data, line):
+    """Did the last run measure this line, in its newest version or in an older one?"""
+    return any(p["sitting"] in data["last"] for p in line["every"])
+
+
 def devices_of(data):
     """The devices of the page, the ones of the last run first."""
     found = {}
     for (platform, device, _, _), rows in data["tables"].items():
-        fresh = any(line["current"]["sitting"] in data["last"] for row in rows for line in row["cells"].values())
+        fresh = any(ran(data, line) for row in rows for line in row["cells"].values())
         found[(platform, device)] = found.get((platform, device), False) or fresh
     return sorted(found, key=lambda k: (not found[k], device_words(data, k[1])))
 
@@ -164,7 +169,7 @@ def top(data):
     if not data["lines"]:
         return "\n".join(out + [f"<p>{esc(empty_reason(data))}</p>", less])
     out.append(board(data))
-    fresh = [line for line in data["lines"] if line["current"]["sitting"] in data["last"]]
+    fresh = [line for line in data["lines"] if ran(data, line)]
     families = sorted({line["family"] for line in fresh}, key=lambda name: (name != data["subject"], name))
     names = [f'<a href="#{slug(device)}">{esc(device_words(data, device))}</a>' for _, device in devices_of(data)
              if any(line["device"] == device for line in fresh)]

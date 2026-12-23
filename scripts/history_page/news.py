@@ -27,7 +27,7 @@ from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
 from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
-from standings import BETTER, METRICS, SPEEDS, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, stand_in, why_empty
+from standings import BETTER, METRICS, SPEEDS, as_measured, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, why_empty
 from words import number, shorter
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
@@ -39,7 +39,10 @@ def compute(folder, subject=None, next_session=""):
     next_session: the day or the time of the next one, "" when none is planned."""
     lines = build_lines(folder)
     last, first_day, last_day = last_run(folder, lines)
-    stand_in(lines, last)
+    for line in lines:
+        line["older"] = as_measured(line, last)
+    if any(line["older"] for line in lines):       # apart, because the usual spread is counted over the lines that are given
+        compare([line["older"] or line for line in lines], last)
     compare(lines, last)
     mark_newest(lines, last)
     tables = build_rows(lines, last, subject)
@@ -572,7 +575,8 @@ def changes(tables, last, subject=None):
     seen = set()
     for rows in tables.values():
         for row in rows:
-            for runtime, line in row["cells"].items():
+            # a line of which the last run measured an older version only: what that version did is told, too
+            for runtime, line in [(runtime, line["older"] or line) for runtime, line in row["cells"].items()]:
                 current = line["current"]
                 if id(line) in seen or current["sitting"] not in last:
                     continue

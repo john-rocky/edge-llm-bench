@@ -160,6 +160,9 @@ jobs:
       - name: no stored Windows row changes its number without a new record
         if: ${{ !cancelled() }}
         run: python scripts/test_windows_rows_stay.py
+      - name: two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_same_answer.py
       - name: LiteRT-LM's first output token after the prompt, from the engine's clock to the summary
         if: ${{ !cancelled() }}
         run: python scripts/test_first_step.py

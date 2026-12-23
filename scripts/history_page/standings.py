@@ -147,7 +147,8 @@ def build_lines(folder):
                 "repo": repo, "file": name, "task": task, "context": context, "first_seen": first_seen}
         every = sorted(points, key=lambda p: p["time"])   # all sittings: a pair stays one when a later sitting has half of it
         line.update(points=list(shown.values()), every=every)
-        # the newest release first: latest_session does not read the numbers of llama.cpp (b13500) as versions
+        # the newest version, and of that the newest runs, whichever run of the bench measured them, with a number or not: what the
+        # leaderboard and the dashboard show, too. latest_session does not read the numbers of llama.cpp (b13500) as versions
         newest = max(version_key(p["engine"]) or () for p in points)
         _stand(line, [p for p in points if (version_key(p["engine"]) or ()) == newest])
         line["model"] = model_name(line["points"][-1]["model_id"], name)
@@ -156,17 +157,17 @@ def build_lines(folder):
     return lines
 
 
-def stand_in(lines, last):
-    """A line that the last run measured stands with the newest version the last run has a number of. A newer one that only an
-    earlier run measured, or whose runs do not count, stays among the line's points."""
-    def version(point):
-        return version_key(point["engine"]) or point["engine"]
-    for line in lines:
-        here = [p for p in line["every"] if p["sitting"] in last]
-        counted = [p for p in here if regression_value(p, "decode_tps")]
-        if here:
-            newest = max(counted or here, key=lambda p: (order_of(line, p["engine"]), p["time"]))
-            _stand(line, [p for p in line["every"] if version(p) == version(newest)])
+def as_measured(line, last):
+    """The line as it was before its newer versions, None where the last run has a number of the newest one or none at all: a number of an
+    older version is held against its own past (news.changes), though the line stands with a newer version."""
+    here = [p for p in line["every"] if p["sitting"] in last and regression_value(p, "decode_tps")]
+    version = max((order_of(line, p["engine"]) for p in here), default=None)
+    if version is None or version == order_of(line, line["current"]["engine"]):
+        return None
+    copies = {id(p): dict(p) for p in (*line["points"], *line["every"]) if order_of(line, p["engine"]) <= version}
+    older = dict(line, **{key: [copies[id(p)] for p in line[key] if id(p) in copies] for key in ("points", "every")})
+    _stand(older, [p for p in older["every"] if order_of(line, p["engine"]) == version])
+    return older
 
 
 def _stand(line, points):

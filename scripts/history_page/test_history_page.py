@@ -601,35 +601,54 @@ class HistoryPage(unittest.TestCase):
             changes = self.digest()[1]
             self.assertEqual((changes["run"], changes["first_day"], len(changes["sittings"])), (run, day, 1))
 
-    def test_the_last_run_shows_the_version_it_measured(self):
-        """A newer version of an earlier run that this run did not measure, or has no number of, does not take the place of its numbers."""
+    def test_a_line_stands_with_its_newest_version_whichever_run_measured_it(self):
+        """The leaderboard and the dashboard show the newest runs of the newest version, so the page does, too: its number beside another
+        runtime's is theirs. The first line says which version the last run measured."""
+        def stands():
+            folder = records.read(self.results.path)
+            rows = [r for r in folder.rows if r["runtime"] == "litert-lm-gpu"]
+            data, board = news.compute(folder, "LiteRT-LM"), judge.cell_row(rows)       # as render_leaderboard and render_dashboard read a cell
+            (line,) = [line for line in data["lines"] if line["family"] == "LiteRT-LM"]
+            self.assertEqual((line["current"]["engine"], line["current"]["decode_tps"]), (board["engine"], judge._headline(rows[0], board)))
+            return line["current"]["engine"], line["current"]["decode_tps"]
         old, new = (("litert-lm-gpu", version, speed, 1000) for version, speed in (("v1.4.0", 100), ("v1.5.0", 120)))
         self.results.session("2026-12-09", [("litert-lm-gpu", "v1.3.0", 100, 1000), old, self.theirs], run="0001")
         self.results.session("2026-12-16", [old, new, self.theirs], run="0002")
+        self.assertEqual(stands(), ("v1.5.0", 120.0))
         self.results.session("2026-12-23", [(*old[:2], 90, 1000), self.theirs], run="0003")
+        self.assertEqual(stands(), ("v1.5.0", 120.0))
         text, changes = self.digest()
         self.assertTrue(text.startswith("LiteRT-LM v1.4.0 on Galaxy S26 (cloud), 23 December 2026"), text)
+        self.assertIn("LiteRT-LM v1.4.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU read 90.0 tokens per second, the run before (16 Dec) 100.", text)
         self.assertEqual((changes["cells"], changes["new_versions"]), ([], []))
         page = self.page()
-        self.assertIn("decode LiteRT-LM 90.0 and llama.cpp 80.0", page)
-        self.assertEqual(self.ranked(page.split('<section id="changed">')[0]), (["90.0"], ["80.0"]))
-        self.assertIn("v1.5.0", page)       # among the earlier numbers
-        # a model that only the run before measured, with the new version, takes nothing from the numbers of this one
-        self.results.session("2026-12-16", [(*side, {"model": "Other-1B"}) for side in (old, new, self.theirs)], run="0002", tag="more", at="15:00")
-        self.assertIn("decode LiteRT-LM 90.0 and llama.cpp 80.0", self.page())
-        # the new version is there, and none of its runs counts
+        self.assertIn("the last run has no number of LiteRT-LM in its newest version that stands beside another runtime's.", html.unescape(page))
+        self.assertEqual(self.ranked(page.split('<section id="changed">')[0]), ([], []))        # of two runs, and not of one phone of the lab
+        self.assertIn("v1.4.0", page)       # among the earlier numbers
+        self.assertRegex(page, r"LiteRT-LM and llama.cpp: programs that run .* Last run: <b>23 December 2026</b> on ")
+        # the newest version is measured again, and none of its runs counts: no older version takes its place
         self.results.session("2026-12-30", [old, (*new, {"protocolFlags": ["engine-timeout"]}), self.theirs], run="0004")
-        self.assertIn("decode LiteRT-LM 100 and llama.cpp 80.0", self.page())
-        # a short check run of the old version: its full sitting stands, and the new version still does not take its place
-        self.results.session("2026-12-31", [(*old[:2], 70, 1000)], run="0005", runs=2)
-        import records
-        data = news.compute(records.read(self.results.path), "LiteRT-LM")
-        self.assertEqual({(line["current"]["engine"], line["current"]["decode_tps"]) for line in data["lines"] if line["family"] == "LiteRT-LM" and line["model"] == "Qwen 3 0.6B"},
-                         {("v1.4.0", 100.0)})
-        # a line that the last run did not measure keeps its newest version
-        self.results.session("2027-01-06", [self.theirs], run="0006")
-        data = news.compute(records.read(self.results.path), "LiteRT-LM")
-        self.assertEqual({line["current"]["engine"] for line in data["lines"] if line["family"] == "LiteRT-LM"}, {"v1.5.0"})
+        self.assertEqual(stands(), ("v1.5.0", None))
+        # a short check run of it does not replace a full one
+        self.results.session("2026-12-31", [new, self.theirs], run="0005")
+        self.results.session("2027-01-06", [(*new[:2], 70, 1000)], run="0006", runs=2)
+        self.assertEqual(stands(), ("v1.5.0", 120.0))
+
+    def test_a_fall_of_an_older_version_is_told_though_a_newer_one_stands(self):
+        """The last runs measured the pinned version only, and a newer one that was tried once stands for the line."""
+        def ours(version, speed):
+            return ("litert-lm-gpu", version, speed, 1000)
+        for n, (day, side) in enumerate((("2026-12-09", ours("v1.4.0", 100)), ("2026-12-10", ours("v1.4.0", 101)), ("2026-12-16", ours("v1.5.0", 120)),
+                                         ("2026-12-23", ours("v1.4.0", 65)), ("2026-12-24", ours("v1.4.0", 66)))):
+            self.results.session(day, [side, self.theirs], run=f"000{n}")
+        text, changes = self.digest()
+        self.assertTrue(text.startswith("Slower: LiteRT-LM v1.4.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 101 on 10 Dec, 66.0 tokens per second now"), text)
+        self.assertNotIn("could be compared", text)
+        self.assertEqual(len(changes["cells"]), 1)
+        self.assertIn("35\xa0% slower", self.page().split('<section id="changed">')[1])
+        # the newest version ran, too, and none of its runs counts: the older one is still held against its past
+        self.results.session("2026-12-25", [ours("v1.4.0", 66), (*ours("v1.5.0", 120), {"protocolFlags": ["engine-timeout"]}), self.theirs], run="0005")
+        self.assertNotRegex(self.digest()[0], "could be compared|nothing changed")
 
     pixel = {"device": "p10-36", "device_name": "Pixel 10", "device_identifier": "GLBW0 (DDP p10-36)", "tag": "pixel", "at": "12:00",
              "phone": {"modelIdentifier": "GLBW0", "ddp": {"deviceId": "p10-36"}}}
@@ -641,12 +660,12 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [ours, theirs], run="0002", **self.pixel)
         before = "LiteRT-LM v0.21.0 (before: v0.20.0) on "
         self.assertTrue(self.digest()[0].startswith(before + "Galaxy S26 (cloud) and Pixel 10 (cloud), 23 December 2026. "), self.digest()[0])
-        # another version on the Pixel, new there too
+        # an older version on the Pixel than the run before had there
         self.results.session("2026-12-16", [("litert-lm-gpu", "v0.18.0", 30, 300)], run="0001", **self.pixel)
         self.results.session("2026-12-30", [ours, theirs], run="0003")
         self.results.session("2026-12-30", [("litert-lm-gpu", "v0.19.0", 30, 300), theirs], run="0003", **self.pixel)
         self.results.session("2026-12-30", [("litert-lm-npu", "0.21.0", 30, 300)], run="0003", tag="npu", at="15:00")    # the same version
-        self.assertTrue(self.digest()[0].startswith("LiteRT-LM v0.21.0 on Galaxy S26 (cloud) and v0.19.0 (before: v0.18.0) on Pixel 10 (cloud), 30 December 2026"), self.digest()[0])
+        self.assertTrue(self.digest()[0].startswith("LiteRT-LM v0.21.0 on Galaxy S26 (cloud) and v0.19.0 on Pixel 10 (cloud), 30 December 2026"), self.digest()[0])
 
     def test_the_first_line_names_only_devices_with_a_number(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
