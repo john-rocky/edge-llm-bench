@@ -5,7 +5,21 @@ whether a person has to act. It only reads, and it ends within a minute.
 
 ## The sheet
 
-`logs/dashboard-job/morning/<date>.md`, always in this order:
+`logs/dashboard-job/morning/<date>.md`. Its first line is the answer: `nobody is needed`, `a person is needed (2 new, 1 told
+before still stands)` or `nothing new for a person`. Under it stands the first thing to do with its command: what costs the
+next night comes before what waits for a post, and that before the rest. Then the night in one line and part by part:
+
+- `s26 t: kept, all 13 rows, on main`, or `not on main yet` with who posts it and the command.
+- `s26 a: cut at 03:56, the phone went away; 7 of 18 rows have a record; next: ...`: a part that did not reach its last row, or
+  whose rows failed and which the session check did not pass, is not one the night made. The cause is read from the
+  job's log of that time and from the logs of the part's own runs: the phone went away, no room on the phone or on this
+  computer, a clock held down until the time was over. When neither says it, the line names the log.
+- `s26 b1, b2: not begun, ...; next: nothing, the firings take them up by themselves: Wed 12-30 02:00 b1; ...`.
+
+Whether a firing takes a part up again is what the job's own plan of the week says at that moment. A part that is cut and
+that the plan counts as measured gets the command that measures it again.
+
+Below, always in this order:
 
 1. **Should have run**: the firings due and whether each came, and the runs the week's plan held for the night.
 2. **Ran**: every sitting with its runs and its ledger verdict; how each phone's evening step ended (it sends the
@@ -43,6 +57,10 @@ count is too high.
 
 ## How it tells a failed night from one that is still to come
 
+A sitting that a firing began and that still runs is neither made nor lost: the sheet says what is measured now, its runs
+count as to come, and its night is counted when it is over. The same holds for a part of a computer that waits in its timing
+queue, and for a session whose post waits for the one before it (for six hours at most).
+
 It runs the rest of the week forward with the job's own planning functions: the same order, the same measured lengths, the
 same `release_by`. It does that twice, from what is done now and from Monday with nothing done.
 
@@ -50,13 +68,15 @@ same `release_by`. It does that twice, from what is done now and from Monday wit
   week can no longer be made whole.
 - A run that the second leaves out as well never had room. That is the plan's shortage and is said once as such.
 - A lost night the week still has room for stands in the sheet and calls nobody.
+- A run that the last sheet of a week still expected and that did not come stands in the first sheet of the next week, once.
 
 ## When it calls
 
 Only for what does not heal by itself: a firing that never came, a phone whose firing time is taken by other work three
 nights running, the same failure three times in a week, a run skipped because the phone lacks a side build, a full phone or
 disk, a list the phone had no room for on two evenings running, a run left out for the phone's free-space floor or for model
-copies that are not on it on two nights, an evening step that never came while the night may send nothing itself
+copies that are not on it on two nights (not where the phone was gone: then nobody could read them), a phone that is locked or
+lacks the bench's app, an evening step that never came while the night may send nothing itself
 (`no_send_window`), a checkout on a commit the job does not start with, a hold
 that outlived its time, a session that was held, not pushed or never posted, a page that was not renewed, a
 page job that is silent or stuck for more than four hours, a release nobody picked up within a day, a request that waits
@@ -76,8 +96,13 @@ A night is judged by its own records alone. Whether anybody read a call, or was 
 count.
 
 The same finding is called once, again when it says something new, and again after seven days if it still stands (a new
-release: once). It leaves by itself when its cause is gone. The runs a phone loses in a week are told at the first one, and
-again when they have grown to two, four and six.
+release, and a plan with more runs than its week has hours: once). It leaves by itself when its cause is gone. The runs a
+phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is
+lost in the place of one that was made after all.
+
+A question to a phone that got no answer in time says nothing about the phone: the sheet says so in one line and nobody is
+called, unless the night's own firing did not find it either. A phone under its free-space floor is a person's when the room
+is short even without the model copies the job takes off itself.
 
 The week on rented phones (`./bench cloud-week`) is read from what it leaves on this computer: the launchd agent of its
 timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars). A week that another
@@ -121,12 +146,15 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 
 ## When the check itself fails
 
-It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared firing ends with
-`night_report.py --if-missed`, which makes the report when the last whole one is more than 26 hours old, so a check whose
-agent is not loaded, or that broke, is made up for the next night. The firing starts it and does not wait for it (its lines are
-in `logs/dashboard-job/morning-check.out`): as long as a firing lives, every post takes it for a sitting. A check that broke calls a person about itself the same
-morning, once. All its questions to the machine together get 25 seconds of its 55, and what did not answer is one line of
-the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
+A module of the table above that does not load costs its own words only, and a person is told which one
+it is.
+
+It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared firing ends with `night_report.py
+--if-missed`, which makes the report when the last whole one is more than 26 hours old, so a check whose agent is not loaded,
+or that broke, is made up for the next night. The firing starts it and does not wait for it (its lines are in
+`logs/dashboard-job/morning-check.out`): as long as a firing lives, every post takes it for a sitting. A check that broke
+calls a person about itself the same morning, once. All its questions to the machine together get 25 seconds of its 55, and
+what did not answer is one line of the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
 firing that never came: each watches the other. What neither sees is a computer that is off; GitHub does (next part).
 
 ## From outside: is the computer alive?

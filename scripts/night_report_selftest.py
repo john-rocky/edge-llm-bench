@@ -207,6 +207,7 @@ def week_cases(nr):
     ok(starts(c, "plan") and "p1 r8, r9" in c["plan"].what, "a week that never had room: said as the plan's shortage, not as a night that failed")
     ok(w.verdict(at(0))[0] == "to come", "the plan's shortage does not make a device behind")
     ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(1))[0] == [], "the plan's shortage is told once")
+    ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(8))[0] == [], "and not again every week: it stands in the sheet")
     for i in range(2, 10):
         w.session("p1", f"r{i}", at(1, "09:00") + i * H, at(1, "09:30") + i * H)
     ok("plan" not in w.calls(at(2)), "every run made all the same, in the daytime: no shortage any more")
@@ -450,7 +451,7 @@ def main_cases(nr):
     w.post(at(0, "05:32"), [a], check="s=HOLD", push="", note="post check (rules: prefill-drop): x")
     c = w.calls(at(0))
     ok(starts(c, "unposted") and "held by the session check: prefill-drop" in list(c)[0] and list(c.values())[0].step == f"no command: look at {w.root}/results/raw/{a}/REVIEW.md"
-       and list(c.values())[0].then.endswith(f"cd {w.root} && python3 scripts/dashboard_post.py {a}"),
+       and list(c.values())[0].then.endswith(f"cd {w.root} && python3 scripts/dashboard_post.py results/raw/{a}"),
        "a sitting the ledger calls ok and the session check holds: a person, with the rule, the file to read and the command after it")
     held = w.posts.pop()
     ok(not w.calls(at(0, "06:00")) and starts(w.calls(at(0)), "unposted"), "without a post line: not before the post must be over, then named")
@@ -496,7 +497,7 @@ def main_cases(nr):
     w.session("p1", "anchor", t, at(0, "02:10"), phase="anchor", main=False)
     w.session("p1", "r1", at(0, "02:15"), at(0, "05:00"), main=False)
     c = [x for i, x in w.calls(at(0)).items() if i.startswith("unposted")]
-    ok(len(c) == 1 and "never handed to the post: its sitting ended TIMEOUT" in c[0].what and "p1-anchor-android 2026-03-02-dashboard-v1-p1-r1" in c[0].step,
+    ok(len(c) == 1 and "never handed to the post: its sitting ended TIMEOUT" in c[0].what and "p1-anchor-android results/raw/2026-03-02-dashboard-v1-p1-r1" in c[0].step,
        "captured in a sitting that ended otherwise: never handed to the post; the command names the anchor too")
 
     w = Week(nr, files=5)
@@ -564,7 +565,7 @@ def switch_cases(nr):
     x = c.get(f"switch:{name}")
     ok(starts(c, "switch") and f"measured, not sent out: the checkout {name} has no switch.local.json" in x.what and n in x.what,
        "no switch.local.json: one finding with the checkout's name and what waits")
-    ok(x.step.endswith(f"> {w.root}/{own}") and f"dashboard_post.py {n}" in x.then, "with the command that puts the file in place, then the post of what waits")
+    ok(x.step.endswith(f"> {w.root}/{own}") and f"dashboard_post.py results/raw/{n}" in x.then, "with the command that puts the file in place, then the post of what waits")
     w.launchd[LABEL] = False
     g = w.facts(at(1))["findings"]
     w.launchd[LABEL] = True
@@ -771,7 +772,7 @@ def call_cases(nr):
     text = open(w.saved("2026-03-02.md")).read()
     heads = ["## 1. Should have run", "## 2. Ran", "## 3. Pages published", "## 4. What stopped", "## 5. Who moves next"]
     ok(all(h in text for h in heads) and [text.index(h) for h in heads] == sorted(text.index(h) for h in heads), "the sheet of the day is written, in its order")
-    ok("The night made 1 of the 1 runs planned for it. Nobody is needed." in text and "p1: r1: OK, 02:00-05:30" in text and "by itself: Tue 03-03 02:00" in text,
+    ok(text.startswith("# Mon 03-02 08:30: nobody is needed\n\nThe night made 1 of the 1 runs planned for it.\n") and "p1: r1: OK, 02:00-05:30" in text and "by itself: Tue 03-03 02:00" in text,
        "it says what was planned, what ran and what comes next")
     ok("Nights without a hand, this week: Phone 1 1 of 1, all phones 1 of 1" in text and "whole rehearsals passed: none on record" in text, "its counts")
     got = os.path.join(w.root, "called.txt")
@@ -870,7 +871,7 @@ def second_firing_cases(nr):
         os.utime(err, (at(1, "02:21").timestamp(),) * 2)
         w.night(1, "r2", verdict, words, only="p1", clock="05:30", hours=2)
         f = w.facts(at(1))
-        ok(any(x.id == "crash:p1" and x.person for x in f["findings"]) and any("the firing p1 of 02:00: it chose p1 and left no result line" in x for x in f["stopped"]),
+        ok(any(x.id == "crash:p1" and x.person for x in f["findings"]) and any("it chose p1 and left no result line" in x for x in f["stopped"]),
            f"a firing that broke is named and a person called, whatever line the next one left ({verdict})")
 
 
@@ -1219,6 +1220,304 @@ def cut_list_cases(nr):
        f"its own limit ended it twice running: a person, with its last length and the limit; not after one, and not after a whole run ({got})")
 
 
+def cut_night_cases(nr):
+    """A night that was cut in the middle of a part. The log lines have the form of the job's own."""
+    def night(lines, r2, words="ok", verdict="OK", check=("PASS", "HOLD"), post=True, end="03:58", free=100, state="device", files=5):
+        w = Week(nr, files=files)
+        t = at(0, "02:00") + datetime.timedelta(seconds=2)
+        w.choice(t)
+        w.given = {"phones": {"p1": {"state": state, "free_gb": free}}}
+        w.log("p1", t, "=== slot p1")
+        one = w.session("p1", "r1", t, at(0, "03:36"), main=False, cells_expected=13, cells_with_records=13, runner_exit=0)
+        w.log("p1", at(0, "03:36"), f"wrote results/raw/{one}/SESSION.json (admitted=True, verdict=COMPLETED)")
+        w.write(f"logs/dashboard-job/{t:%F}-p1.log", lines, "a")
+        two = w.session("p1", "r2", t, at(0, end), main=False, **{
+            "cells_expected": 18, "cells_with_records": 7, "runner_exit": 1, "failures": ["m/r2 short-chat rc=1"], **r2})
+        w.log("p1", at(0, end), f"wrote results/raw/{two}/SESSION.json", f"=== sitting done: {verdict} ({words})")
+        w.row("p1", t, at(0, end) + datetime.timedelta(seconds=11), verdict, words)
+        if post:
+            w.post(at(0, end) + datetime.timedelta(minutes=1), [one, two], check=f"{one}={check[0]} {two}={check[1]}", push="",
+                   note=f"held: {two} HOLD (rules: failures, partial, runner-exit); a sitting is committed whole or not at all")
+        return w, one, two
+
+    def sheet(w, now=at(0)):
+        f = w.facts(now)
+        return f["parts"], {x.id: x for x in f["findings"] if x.person}, f
+    gone = ("\n=== litert-lm/gpu m/r2 short-chat (03:54:08)\nrun 1/1 OK decode=61.0 thermal=nominal->nominal\n"
+            "\n=== litert-lm/cpu m/r2 long-context-1024-gen256 (03:56:15)\nadb: device 'S1' not found\n"
+            "adb retry after device loss: adb -s S1 shell dumpsys thermalservice (exit 1)\n"
+            "subprocess.CalledProcessError: Command '['adb', '-s', 'S1', 'shell', 'dumpsys', 'thermalservice']' returned non-zero exit status 1.\n")
+    copies = "ok; not started, model copies not on the phone in the no-send window: r3, r4; the runner ended with an error in r2 (exit 1)"
+    w, one, two = night(gone, {}, copies, state="not in the list of this host")
+    parts, calls, f = sheet(w)
+    ok(parts[0] == f"p1 r1: kept, all 13 rows, not on main yet; next: a person, `cd {w.root} && python3 scripts/dashboard_post.py results/raw/{one} --allow-subset`",
+       "the phone went away in the second part: the first stands as kept, with the command that posts it without the cut one")
+    again = f"cd {w.root} && ./bench dashboard-job p1 --cells matrices/dashboard-text-v1-android-r2.cells --suffix again"
+    ok(parts[1] == f"p1 r2: cut at 03:56, the phone went away; 7 of 18 rows have a record; next: a person, `{again}`",
+       "the cut one: when, why, how much of it, and the command, as the job counts it as measured")
+    ok(parts[2:] == ["p1 r3, r4: not begun, the phone went away; next: nothing, once the phone is back, the firings take them up by themselves: "
+                     "Tue 03-03 02:00 r3; Wed 03-04 02:00 r4"], "the parts not begun: the phone was gone, not their copies; when they come")
+    ok(f["head"].startswith("the night made 0 of the 1 runs") or f["head"].startswith("the night made 1 of the 1 runs"), "the night's line counts what was measured to its end")
+    ok(calls[f"unposted:{two}"].step == again and "once the phone is back" in calls[f"unposted:{two}"].then and "phone:p1" in calls,
+       "a person is called for it, and for the phone")
+    ok(not any("left out r3" in x for x in f["stopped"]) and not any(i.startswith("passed") for i in calls), "nothing is said of copies that nobody could read")
+    ok([sum(n in x.what for x in calls.values()) + sum(n in x.id and n not in x.what for x in calls.values()) for n in (one, two)] == [1, 1],
+       "each of the two sessions stands in one finding")
+    counted = nr.job.part_sessions
+    with mock.patch.object(nr.job, "part_sessions", lambda parts, sessions, *a: counted(parts, [s for s in sessions if two not in s[1]], *a)):
+        parts, calls, _ = sheet(w)
+        ok(parts[1].endswith("next: nothing, once the phone is back, the firing of Tue 03-03 02:00 takes it up by itself") and f"unposted:{two}" not in calls,
+           "when the job's own plan has the cut part open, its next firing takes it up and nobody is called for it")
+    w.given = {}
+    x = sheet(w, at(1, "01:00"))[1].get(f"unposted:{two}")
+    ok(x and "cut at 03:56, the phone went away" in x.what, "it stands until it is measured, with its cause")
+    w.session("p1", "again", at(1, "10:00"), at(1, "12:00"), cells="matrices/dashboard-text-v1-android-r2.cells")
+    ok(f"unposted:{two}" not in sheet(w, at(1, "13:00"))[1], "measured again by hand and on main: done")
+
+    many = [f"r{n}" for n in range(3, 10)]
+    w, one, two = night(gone, {}, f"ok; not started, model copies not on the phone in the no-send window: {', '.join(many)}", files=9)
+    ok(sheet(w)[0][2] == "p1, 7 other parts: not begun, the phone went away; next: nothing, the firings take them up by themselves: "
+       + "; ".join(f"{d} 02:00 r{n}" for n, d in enumerate(("Tue 03-03", "Wed 03-04", "Thu 03-05", "Fri 03-06", "Sat 03-07", "Sun 03-08"), 3))
+       + "; the week's plan has no room for r9", "many parts not begun: counted, then each with its night, and the one the plan never had room for")
+
+    # the phone is full: every launch fails, the runner itself ends well, and only the runs' own logs say why
+    room = "ok; skipped tonight, the free space during the part would fall below the phone's floor (60 GiB): r3, r4"
+    push = ("gate: DEAD 3 — quarantine + cooldown 180s, re-run once\nadb: error: failed to copy 'm' to '/data/m': remote No space left on device\n"
+            "subprocess.CalledProcessError: Command '['adb', '-s', 'S1', 'push', 'm', '/data/m']' returned non-zero exit status 1.\n")
+    w, one, two = night(push, {"runner_exit": 0, "cells_with_records": 15}, room, end="07:09")
+    w.schedule["devices"]["p1"]["free_floor_gib"] = 60
+    w.given = {"phones": {"p1": {"state": "device", "free_gb": 0.2, "copies_gb": 10}}}
+    clock = at(0, "02:53").astimezone(datetime.timezone.utc)
+    w.write(f"results/raw/{two}/app-path-android/llama.cpp_m_r2_short-chat_{clock:%Y-%m-%dT%H-%M-%S}.110033_run1.log", "/data/local/tmp/x: No space left on device\n")
+    parts, calls, _ = sheet(w)
+    ok(parts[1].startswith("p1 r2: cut at 02:53, no space left on the phone; 15 of 18 rows have a record; next: a person"), "a full phone is read from the runs' own logs")
+    ok("not begun, the phone would go below its free-space floor; next: nothing, once there is room on the phone, the firings take them up" in parts[2]
+       and "space:p1" in calls and not any(i.startswith("sign:") for i in calls), "the next step waits for the room, and a full phone is one thing to do")
+
+    # the clock stays down until the time is over: the sitting is cut from outside, no post, the part not admitted
+    warm = "cpu cap gate: policy0 1190.4/3628.8 MHz, policy6 1843.2/4742.4 MHz — waiting…\n"
+    late = "timeout; release_by 08:00: not started, left for a later firing this week: r3, r4"
+    w, one, two = night("\n=== litert-lm/cpu m/r2 short-chat (02:55:01)\n" + warm * 40, {
+        "admitted": False, "verdict": "TIMEOUT", "runner_exit": 124, "cells_with_records": 0, "reason": "anchor-short"}, late, "TIMEOUT", post=False, end="07:38")
+    for n in range(3):
+        w.write(f"results/raw/{two}/app-path-android/litert-lm-cpu_m_r2_short-chat_2026-03-01T17-5{n}-00.1_run{n + 1}.json", "{}")
+    parts, calls, f = sheet(w, at(0, "13:00"))
+    ok(parts[1] == "p1 r2: cut at 02:55, the phone held its clock down (too warm) and the job waited for it; 1 of 18 rows have a record; next: nothing, "
+                   "the firing of Tue 03-03 02:00 takes it up by itself", "a clock held down until the time was over: said so, and by itself again")
+    ok("not begun, the time was over: the phone held its clock down" in parts[2] and any("TIMEOUT: timeout; release_by" in x for x in f["stopped"]),
+       "what was not begun for want of time; the job's words from their beginning")
+    x = next(x for x in calls.values() if x.id.startswith("unposted:"))
+    ok(f"results/raw/{one}" in x.step and two not in x.step, "the command that posts the whole part leaves out the one that was not admitted")
+    w, one, two = night(warm * 3, {}, copies)
+    ok("why is not on record, its log is logs/dashboard-job/2026-03-02-p1.log" in sheet(w)[0][1], "a few waits for the clock are no cause; a cause that nobody wrote down is not made up")
+    w, one, two = night("OSError: [Errno 28] No space left on device\n", {}, copies)
+    ok("no space left on this computer" in sheet(w)[0][1], "this computer's own disk is not taken for the phone's")
+    w, one, two = night("", {"cells_with_records": 18, "runner_exit": 0, "failures": []}, copies, check=("PASS", "PASS"))
+    w.main.update({one: 1, two: 1})
+    ok(sheet(w)[0][:2] == ["p1 r1: kept, all 13 rows, on main", "p1 r2: kept, all 18 rows, on main"], "a whole night: every part kept and on main")
+    # the anchor phase itself is held: no part is posted without it
+    w, one, two = night("", {"cells_with_records": 18, "runner_exit": 0, "failures": []}, post=False)
+    w.post(at(0, "04:00"), ["2026-03-02-dashboard-v1-p1-anchor-android", one, two], check=f"2026-03-02-dashboard-v1-p1-anchor-android=HOLD {one}=PASS {two}=PASS",
+           push="", note="held: x HOLD (rules: failures); a sitting is committed whole or not at all")
+    calls = sheet(w)[1]
+    ok([i for i in calls if i.startswith("unposted")] == ["unposted:held by the session check: failures"] and "--allow-subset" not in calls["unposted:held by the session check: failures"].step + calls["unposted:held by the session check: failures"].then,
+       "an anchor phase that is held: no command that posts the parts without it")
+    # a cut part of a list that the week has no more
+    w, one, two = night(gone, {"cells": "matrices/old.cells"})
+    x = sheet(w)[1].get(f"unposted:{two}")
+    ok(x and "cut at 03:56, the phone went away" in x.what and x.step.endswith(f"{two}/REVIEW.md"), "a list that left the week: the same finding, and what its REVIEW.md says")
+
+    # the firing ended before its post did: the job keeps a note and posts it at the next firing, three times at most
+    w = Week(nr, files=5)
+    n = w.night(0, "r1", main=False, posted=False)
+    note = lambda tries: w.write("logs/dashboard-job/p1-post.json", json.dumps([{"dirs": [f"results/raw/{n}"], "extra": [], "tries": tries}]))     # noqa: E731
+    note(1)
+    parts, calls, _ = sheet(w, at(0, "20:00"))
+    ok(not calls and parts == ["p1 r1: kept, whole, not on main yet; next: nothing, the next firing posts it by itself"], "a post that did not end is the next firing's: nobody is called")
+    note(3)
+    w.row("p1", at(0, "19:00"), at(0, "19:10"), "NOTHING", f"NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/{n}")
+    _, calls, f = sheet(w, at(0, "20:00"))
+    ok(starts(calls, "unposted") and "p1: the firing of 03-02 19:00: NOT PUBLIC after 3 posts" in " ".join(f["stopped"]), "after the job's last try: a person")
+    w = Week(nr, files=2)
+    w.choice(at(0, "02:00"), None, p1=("busy", "held by a build; r1, r2 pending this week"))
+    ok(sheet(w)[0] == ["p1 r1: not made, held: held by a build; next: nothing, the firing of Tue 03-03 02:00 takes it up by itself"],
+       "a night that never began: its part, why, and when it comes")
+    # the post finds the dirs as the sheet writes them
+    n, here = w.night(1, "r1", main=False, posted=False), os.getcwd()
+    subprocess.run(["git", "init", "-q", w.root], check=True)
+    os.chdir(w.root)
+    try:
+        ok(nr.dashboard_post.resolve(nr.raw(n).split())[1] == [f"results/raw/{n}"], "scripts/dashboard_post.py finds the dirs of the printed command")
+    finally:
+        os.chdir(here)
+        shutil.rmtree(os.path.join(w.root, ".git"), ignore_errors=True)
+
+
+def unanswered_cases(nr):
+    """A question without an answer, and a phone that is not there."""
+    listing = "Name  Identifier  State  Model\nmine  U2  {}  iPhone 9 (iPhone9,9)  physical\n"
+    dev = {"platform": "iphone", "udid": "U2"}
+
+    def asked(answer=None, code=0, spent=0):
+        p = nr.Probes()
+        p.spent = spent
+        said = mock.Mock(side_effect=subprocess.TimeoutExpired("x", 8)) if answer is None else mock.Mock(return_value=mock.Mock(returncode=code, stdout=answer))
+        with mock.patch.object(nr.subprocess, "run", said):
+            return p.phone("p2", dev), p
+    for word, state in (("connected", "device"), ("available (paired)", "device"), ("unavailable", "unavailable"), ("disconnected", "disconnected")):
+        ok(asked(listing.format(word))[0]["state"] == state, f"devicectl says {word}: {state}")
+    ok(asked("Name\n")[0]["state"] is None, "a phone that is not in the list is not there")
+    for how, (got, p) in (("it took too long", asked()), ("no time was left for it", asked("", spent=nr.PROBES_S)), ("it ended with an error", asked("", code=1))):
+        ok(got is None and p.unknown == {"p2"} and any("devicectl" in x for x in p.silent), f"devicectl gave no answer, {how}: not known, and never called gone")
+
+    w = Week(nr, files=2, iphone=True, slots=("02:00", "05:30"))
+    w.night(0, "r1", hours=3)
+    w.choice(at(0, "05:30"), None, p2=("waiting", "last record 1.0 h ago, needs 4 h idle; a pending this week"))
+
+    def facts(answer):
+        p = nr.Probes(w.save())
+        p.phone = lambda key, dev: (p.unknown.add(key), p.silent.append("xcrun devicectl list devices"))[2:] or answer if key == "p2" else {"state": "device"}
+        return nr.build(w.schedule, at(0), p)
+    f = facts(None)
+    ok(not [x for x in f["findings"] if x.person] and any("so it is not known whether p2 can be reached now" in x for x in f["stopped"]), "one line in the sheet, and nobody is called")
+    w.choice(at(0, "05:45"), None, p2=("not-ready", "not available to devicectl; a pending this week"))
+    c = {x.id: x for x in facts(None)["findings"] if x.person}
+    ok("phone:p2" in c and "the night did not find it either" in c["phone:p2"].what, "no answer, and the night's own firing did not find it: a person")
+    c = {x.id: x for x in facts({"state": "unavailable"})["findings"] if x.person}
+    ok("p2 does not answer (unavailable): without it the firing of Tue 03-03 02:00 measures nothing" in c["phone:p2"].what, "a phone that is away: what is lost next, and when")
+    order = []
+    p = nr.Probes(w.save())
+    p.phone, p.release = (lambda key, dev: order.append(key)), (lambda repo: order.append(repo))
+    nr.build(w.schedule, at(0), p)
+    ok(order[:2] == ["p1", "p2"], "the phones are asked before the net")
+
+    # a phone under its floor: the job takes its own copies off where a run needs the room
+    w = Week(nr, files=2, free_floor_gib=10)
+    w.night(0, "r1")
+    w.given = {"phones": {"p1": {"state": "device", "free_gb": 5, "copies_gb": 8}}}
+    f = w.facts(at(0))
+    ok(not [x for x in f["findings"] if x.person] and any("the job takes its own model copies off first (8.0 GB)" in x.what for x in f["findings"]), "under its floor with copies the job can take off: in the sheet, nobody is called")
+    w.given["phones"]["p1"]["copies_gb"] = 4
+    ok(starts(w.calls(at(0)), "space") and "also without the 4.0 GB" in w.calls(at(0))["space:p1"].what, "under its floor without them too: a person")
+    p = nr.Probes()
+    with mock.patch.object(nr.job, "read_hold", lambda path: None), mock.patch.object(p, "run", lambda cmd, **k: "List\nS1\tdevice\n" if cmd[-1] == "devices" else "/dev 1 1 9000000 1% /data\n3000000\t/data/x/models\n"):
+        got = p.phone("p1", w.schedule["devices"]["p1"])
+    ok((got["free_gb"], got["copies_gb"]) == (9.0, 3.0), "the phone is asked for both at once")
+    w = Week(nr, files=2)
+    t = at(0, "02:00")
+    w.choice(t)
+    w.log("p1", t, "DEVICE: phone is locked — a headless launch is refused until it is unlocked")
+    w.row("p1", t, t, "DEVICE", "p1: phone is locked", campaign="")
+    ok("sign:p1:the phone is locked" in w.calls(at(0)), "a locked phone loses every night until somebody unlocks it: a person on the first morning")
+
+
+def under_way_cases(nr):
+    """A sitting that runs while the sheet is made."""
+    w = Week(nr, files=7, own=True)
+    for d in range(6):
+        w.night(d, f"r{d + 1}", only="p1")
+        w.choice(at(d, "02:00"), None, p1=("busy", "a dashboard sitting is running on it (pid 4242); r7 pending this week"))
+    now = at(6, "04:00")
+    w.choice(at(6, "02:00"), only="p1")
+    w.choice(at(6, "02:00"), None, p1=("busy", "a dashboard sitting is running on it (pid 4242); r7 pending this week"))
+    w.log("p1", at(6, "03:55"), "round 2")
+    ok([i for i in w.calls(now) if i.startswith("behind")], "the last run of the week did not come and nothing runs: a person")
+    w.given = {"running": ["p1"]}
+    f = w.facts(now)
+    ok(not [x for x in f["findings"] if x.person] and dict((k, (v, x)) for k, v, x in f["verdicts"])["p1"] == ("to come", "Sun 03-08 r7"), "it runs now: nothing is lost, nobody is called")
+    ok(f["head"].endswith("so far; measured now: p1 r7") and "not p1" not in f["head"], "the night's line says what is measured now")
+    ok(not any("night of Sun" in x for x in f["stopped"]) and "Phone 1 6 of 6" in f["first"].split("; last")[0], "the shared firing finds the phone taken by that sitting: no lost night, and the night is not counted before it is over")
+    w.given = {}
+    ok("no result line" in w.facts(now)["first"] or any("left no result line" in x for x in w.facts(now)["stopped"]) and not any("held: a dashboard sitting" in x for x in w.facts(now)["stopped"]),
+       "the same without a sitting at work: it broke, and is not put down to other work")
+    w.given = {"running": ["p1"]}
+    name = w.session("p1", "r7", at(6, "02:10"), at(6, "03:50"), main=False)
+    os.remove(os.path.join(w.root, "results", "raw", name, "SESSION.json"))
+    w.log("auto", at(6, "02:00"), "auto --only p1 @ 2026-03-08 02:00 (week of Mon 2026-03-02):", "  p1           candidate  x; r7 pending this week", "  -> p1")
+    ok(not [i for i in w.calls(now) if i.startswith("behind")], "its records are there and no session yet: the run is known by them")
+    w.rows.pop()
+    shutil.rmtree(os.path.join(w.root, "results", "raw", name))
+    # Monday: it did not come after all
+    w.given = {}
+    w.row("p1", at(6, "02:00"), at(6, "09:00"), "TIMEOUT", "ran past its time")
+    w.night(7, "r1", only="p1")
+    f = w.facts(at(7))
+    ok(any("last week ended without: p1 r7; this week's nights measure them again" in x for x in f["stopped"]) and not [x for x in f["findings"] if x.id.startswith("behind")],
+       "it was cut after Sunday's sheet: Monday's says that the week ended without it")
+    ok(not any("last week ended without" in x for x in w.facts(at(8))["stopped"]), "once")
+    w.session("p1", "r7", at(6, "12:00"), at(6, "14:00"))
+    ok(not any("last week ended without" in x for x in w.facts(at(7))["stopped"]), "made all the same on Sunday: a whole week")
+
+    # begun by hand: which list it measures is not known here
+    w = Week(nr, files=7)
+    w.night(0, "r1")
+    w.night(1, verdict="TIMEOUT", words="x")
+    w.given = {"running": ["p1"]}
+    ok([i for i in w.calls(at(1)) if i.startswith("behind")], "a sitting by hand does not stand for the run that is lost")
+
+    # the sitting is over and its post waits for another one
+    w = Week(nr, files=5)
+    w.night(0, "r1", posted=False, main=False, hours=3)
+    ok(starts(w.calls(at(0)), "unposted"), "no post hours after the sitting: a person")
+    w.given = {"running": ["p1"]}
+    f = w.facts(at(0))
+    ok(not [x for x in f["findings"] if x.person] and "Phone 1 0 of 0" in f["first"].split("; last")[0], "the firing that measured it is still at work: its post waits, nobody is called and the night is not over")
+    ok(starts(w.calls(at(0, "18:00")), "unposted"), "... for six hours")
+
+    # a computer's part that waits in its timing queue
+    w = Week(nr, files=2)
+    w.schedule["devices"]["mac"] = {"platform": "mac", "display": "Mac", "identifier": "M", "queue": {"lane": "x", "mem_gb": 1}, "expected_hours": 1,
+                                    "parts": [{"tag": "a", "cells": "matrices/mac-a.cells", "expected_hours": 1}]}
+    for d in range(7):
+        w.choice(at(d, "02:00"), None, p1=("done", "admitted"))
+    behind = lambda: [i for i in w.calls(at(6)) if i.startswith("behind:mac")]     # noqa: E731
+    ok(behind(), "a part of the computer left and no firing to queue it: behind")
+    w.log("auto", at(6, "02:01"), "queue: mac: would enter the timing queue: dashboard-mac-week, 1 h expected")
+    ok(behind(), "a dry run put nothing there")
+    w.log("auto", at(6, "02:02"), "queue: mac: entered the timing queue: dashboard-mac-20260308-1")
+    ok(not behind(), "it waits in the timing queue: not lost")
+    w.row("mac", at(6, "03:00"), at(6, "04:00"), "ABORTED", "x")
+    ok(behind(), "its turn came and failed: behind")
+
+
+def other_runs_cases(nr):
+    w, state = Week(nr, files=7), {}
+
+    def told(now):
+        nonlocal state
+        calls, state = nr.to_call([x for x in w.facts(now)["findings"] if x.id.startswith("behind")], state, now)
+        return len(calls)
+    w.night(0, "r1")
+    w.night(1, verdict="TIMEOUT", words="x")
+    ok(told(at(1)) == 1 and state[f"behind:the phones:{MON:%F}"]["names"] == ["p1 r7"], "one run lost: a person")
+    w.session("p1", "r7", at(1, "12:00"), at(1, "15:00"))
+    w.night(2, "r2")
+    ok(told(at(2)) == 0, "it was made by hand: no loss")
+    w.night(3, verdict="TIMEOUT", words="y")
+    ok(told(at(3)) == 1, "another run is lost now, at the same number: a person again")
+    w.night(4, "r3")
+    ok(told(at(4)) == 0, "the same one the next morning: not again")
+    f = nr.Finding("behind:x", True, "x", "step", "p1 1; p1 2", "", ("p1 a", "p1 b"))
+    old = nr.to_call([f], {}, at(0))[1]
+    ok(nr.to_call([f._replace(names=("p1 a", "p1 b", "p1 c"))], old, at(1))[0] == [], "one more that is no step of its own (LOSS_STEPS): not yet")
+    ok(len(nr.to_call([f._replace(names=("p1 a", "p1 c"))], old, at(1))[0]) == 1, "one of two is another one: told")
+    ok(nr.to_call([f._replace(names=("p1 a",))], old, at(1))[0] == [], "one less: not told")
+    old["behind:x"].pop("names")
+    calls, new = nr.to_call([f._replace(names=("p1 c", "p1 d"))], old, at(1))
+    ok(calls == [] and new["behind:x"]["names"] == ["p1 c", "p1 d"], "a state written before the names were kept: no call for that alone")
+
+    # the week in which a phone gets a timer of its own: its first days had the shared firing for all phones
+    w = Week(nr, files=6)
+    w.schedule["devices"]["p3"] = dict(w.schedule["devices"]["p1"], display="Phone 3", identifier="P3", serial="S3", hold=os.path.join(w.root, "hold.p3"))
+    for d, k in enumerate(("p1", "p3", "p1")):
+        w.night(d, f"r{d // 2 + 1}", key=k)
+    w.schedule["slots"] += [{"at": "02:00", "device": "auto", "only": k} for k in ("p1", "p3")]
+    w.launchd.update({LABEL + ".p1": True, LABEL + ".p3": True})
+    w.given = {"installed": {f"{LABEL}.{k}": at(2, "15:00").timestamp() for k in ("p1", "p3")}}
+    c = w.calls(at(2, "18:00"))
+    ok(not [i for i in c if i.startswith("behind")] and "p3 r6" in c["plan"].what, "no night was lost: what does not fit any more never had room, and is not told as a loss")
+
+
 def besides_cases(nr):
     w = Week(nr, files=7)
     w.night(0, "r5")
@@ -1320,7 +1619,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
