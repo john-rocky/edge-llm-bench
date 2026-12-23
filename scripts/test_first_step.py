@@ -187,6 +187,16 @@ class Summary(unittest.TestCase):
         self.assertEqual(self.first(runtime="mlx-swift", system="macOS", promptTokenCount=1000, promptTokensPerSecond=2000.0,
                                     promptTokensPerSecondWallClock=1900.0), (None, None, None))
 
+    def test_what_a_request_to_llama_cpp_took_beyond_its_own_times(self):
+        """1,000 tokens at 1,000 and 255 steps at 100 a second are 3.55 seconds."""
+        def beyond(runtime="llama.cpp", seconds=3.553, **metrics):
+            return build_summary.first_step_of("", {"runtime": runtime, "platform": "linux", "conditions": {"runSeconds": seconds}, "metrics": {
+                "promptTokenCount": 1000, "promptTokensPerSecond": 1000.0, "generatedTokenCount": 256, "decodeTokensPerSecond": 100.0, **metrics}})
+        self.assertEqual(beyond(), (None, None, 3.0))
+        self.assertEqual(beyond(promptTokensPerSecond=1250.0), (None, None, 203.0))
+        self.assertEqual(beyond(seconds=3.54), (None, None, 0.1))       # the two clocks round
+        self.assertEqual([beyond(seconds=None), beyond("mlx-swift"), beyond(decodeTokensPerSecond=None)], [(None, None, None)] * 3)
+
 
 if __name__ == "__main__":
     unittest.main()

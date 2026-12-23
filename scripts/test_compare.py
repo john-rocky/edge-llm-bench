@@ -3588,6 +3588,12 @@ class CompareTest(unittest.TestCase):
             output, lines = self.linux_order(quiet=quiet)
             self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 |", output)
             self.assertEqual(lines[1], said)
+        # llama.cpp says that it reads 1.35 times as fast as it does, and its requests take their true time.
+        with patch.object(linux, "llama_result", lambda task, response, real=linux.llama_result: (
+                dict(real(task, response)[0], promptTokensPerSecond=1.35 * real(task, response)[0]["promptTokensPerSecond"]), real(task, response)[1])):
+            output, lines = self.linux_order(llama=(2, 2, 2))
+        self.assertIn("| llama.cpp | 810.00 | 0.00 |", output)
+        self.assertRegex(lines[0], "^On the CPU, no order at reading the prompt: .*llama\\.cpp's request took longer than its own times .*, between 59")
         # One start each: numbers, and nobody is faster.
         output, lines = self.linux_order("--quick")
         self.assertEqual(self.began, ["llama.cpp", "litert-lm", "llama.cpp"])

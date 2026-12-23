@@ -646,6 +646,18 @@ def wrote_cache(f, d):
     return os.path.isfile(path) and _log_wrote_cache(path)
 
 
+def request_beyond(d):
+    """How many ms longer a request to llama.cpp took than the engine's own times for its prompt and its reply, 0.1 at the least; None where
+    no program around the engine timed it (conditions.runSeconds of ./bench compare). The prompt may have taken so much longer than the
+    engine says."""
+    m = d.get("metrics") or {}
+    tokens, rate, made, reply = (m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond"))
+    seconds = (d.get("conditions") or {}).get("runSeconds")
+    if not (d.get("runtime") or "").startswith("llama.cpp") or not all(isinstance(n, (int, float)) and n > 0 for n in (tokens, rate, made, reply, seconds)):
+        return None
+    return max(round(1000 * (seconds - tokens / rate - (made - 1) / reply), 1), 0.1)      # the first token is in the prompt's time
+
+
 def first_step_of(f, d):
     """(this run's, after a warm-up, at most) milliseconds from the end of a LiteRT-LM run's prompt clock to its first
     output token, each None where the run has no such number. The first two are measured, on Android and Windows, and read
@@ -653,10 +665,10 @@ def first_step_of(f, d):
     record of the first one, and the record's own iteration for any later one. At most, on the Mac, the iPhone and Linux: the
     program's own clock to the first streamed text, which the engine hands over after the token, or the engine's clock
     of this pass alone, where the opening of the conversation may still be in it (firstStepAtMostMS; the programs take the
-    earlier passes of an engine that stayed loaded off before they write it)."""
+    earlier passes of an engine that stayed loaded off before they write it). For llama.cpp: request_beyond."""
     m = d.get("metrics", {})
     if not (d.get("runtime") or "").startswith("litert-lm"):
-        return None, None, None
+        return None, None, request_beyond(d)
     if platform_of(d) in ("android", "windows"):
         log = (d.get("provenance") or {}).get("rawLog")
         path = log and next((p for p in (os.path.join(os.path.dirname(f), log), os.path.join(ROOT, log)) if os.path.isfile(p)), None)
@@ -1208,6 +1220,8 @@ def main(argv=None):
             "logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to\n"
             "the first streamed text. `ttft_ms` of a row whose number the engine wrote is no such time: it adds one mean\n"
             "decode step to the prompt. No record is changed. `methodology/measurement.md` \"TTFT\".\n"
+            "A llama.cpp row of `./bench compare` on Linux or Windows has in `first_step_max_ms` how much longer its request took than the\n"
+            "engine's own times for the prompt and the reply.\n"
             "`ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first\n"
             "text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).\n\n"
             "`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,\n"

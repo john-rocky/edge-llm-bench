@@ -11,6 +11,9 @@ GPU in a new process, where the first step also sets the sampler up. The step co
      rate, at least the rate with the longest first step the records allow. That is the run's own upper bound (first_step_max_ms,
      on the Mac, the iPhone and Linux; own_bound), else the longest step or bound on record for the device, runtime and model (FirstSteps.longest).
      With none on record there is no speed: nobody knows.
+
+llama.cpp's clock includes the first token. Where a program around it timed the whole request (./bench compare on Linux and Windows), what
+the engine's own times leave of it may belong to the prompt (first_step_max_ms), so the speed is a span too: a few ms wide as a rule.
 """
 import collections
 import math
@@ -31,13 +34,14 @@ AT_THE_FIRST_TOKEN = {
 TOO_FEW = "too few prompt tokens for a speed"
 UNKNOWN_CLOCK = "it is not known where this runtime's prompt clock stops"
 NO_COUNT = "a LiteRT-LM run does not say how many tokens its prompt had"
+LONGER_REQUEST = "llama.cpp's request took longer than its own times for the prompt and the reply"
 NO_STEP = "LiteRT-LM's first output token was not timed, and nothing on record says how long it took"
 
 
-class Speed(collections.namedtuple("Speed", "least value most engines why", defaults=("",))):
+class Speed(collections.namedtuple("Speed", "least value most engines why open", defaults=("", "LiteRT-LM's first output token was not timed"))):
     """One run's prompt speed in tokens a second, the least and the most it may truly be (all three the same where the first output
     token was timed), and the rate its engine reports. None in the first three = no speed that may be held against another, and
-    why."""
+    why. open: why the least and the most are not the same."""
 
 
 def _number(text):
@@ -120,7 +124,10 @@ def speed(r, steps):
         return none(TOO_FEW)
     if not _is_litert(r):
         known = (r.get("runtime") or "").startswith(AT_THE_FIRST_TOKEN.get(r.get("platform"), ()))
-        return Speed(rate, rate, rate, rate) if known else none(UNKNOWN_CLOCK)
+        if not known:
+            return none(UNKNOWN_CLOCK)
+        beyond = tokens and own_bound(r)
+        return Speed(with_step(beyond) if beyond else rate, rate, rate, rate, "", LONGER_REQUEST)
     if not tokens:
         return none(NO_COUNT)
     step = _number(r.get("first_step_ms")) or steps().median(r)
@@ -177,6 +184,6 @@ def of_runs(launches):
     least, value, most, engines = (middle([[s[i] for s in launch] for launch in launches]) for i in range(4))
     words = []
     if any(s.least < s.most for s in speeds):
-        words = [f"LiteRT-LM's first output token was not timed: its prompt speed is an estimate, "
+        words = [f"{speeds[0].open}: its prompt speed is an estimate, "
                  f"between {least[0]:,.1f} and {most[0]:,.1f} tok/s"]
     return {"value": value[0], "runs": value[1], "ends": (least, most, engines), "words": words}

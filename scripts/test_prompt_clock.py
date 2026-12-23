@@ -62,6 +62,17 @@ class PromptClock(unittest.TestCase):
         # a short step leaves the lead
         self.assertEqual(self.judged("android", number("android", "litert-lm-gpu", [1100, 1101, 1102], step=5), rival)[0], 0)
 
+    def test_a_request_that_took_longer_than_llama_cpp_says(self):
+        """1,000 tokens in 800 ms by its own clock, and 200 ms of the request that nothing explains: the prompt may have taken them."""
+        ours = number("linux", "litert-lm", [1000, 1001, 1002], most=1, task=NATIVE)
+        for beyond, who in ((200, None), (3, 1)):
+            rival = number("linux", "llama.cpp", [1250, 1251, 1252], most=beyond)
+            got = board._ahead(board._ends("linux", NATIVE, rival, "prefill_tps", ours)[1], board._ends("linux", NATIVE, ours, "prefill_tps", rival)[2],
+                               "prefill_tps", 2, (3, 5))
+            self.assertEqual(bool(got), who == 1, beyond)
+        self.assertEqual(prompt_clock.of_runs([[prompt_clock.speed(row("linux", "llama.cpp", 1250, most=200), None)]])["words"], [
+            "llama.cpp's request took longer than its own times for the prompt and the reply: its prompt speed is an estimate, between 1,000.0 and 1,250.0 tok/s"])
+
     def test_measured_steps_give_the_order_of_one_common_clock(self):
         # the same two runs, once by the engine's clock and its measured step, once by a clock that ends at the first token
         for one, other, want in (((1100, 200), (1000, 10), 1), ((1100, 20), (1000, 10), 0), ((1000, 10), (1000, 90), 0),
