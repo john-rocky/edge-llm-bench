@@ -41,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
+import bench_common  # noqa: E402
 import hold_eta  # noqa: E402
 import linux_engines  # noqa: E402
 import measured_files  # noqa: E402
@@ -634,6 +635,9 @@ def main(argv=None) -> int:
     if a.list:
         show(d)
         return 0
+    if not a.fetch and (gap := bench_common.left_out_here(ROOT / "results" / "answer-check", root=ROOT)):
+        print(f"the stored answer checks are not in this copy, so every file would be asked anew; {gap}", file=sys.stderr)
+        return 1
     if a.stop is not None:
         return stop_all(d, a)
     if a.fetch:

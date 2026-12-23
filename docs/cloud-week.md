@@ -27,13 +27,13 @@ Then write two values and start:
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
 cd edge-llm-bench
-git sparse-checkout set --no-cone '/*' '!/results/'
+git sparse-checkout set --no-cone '/*' '!/results/raw/'
 export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first --dry-run    # what it would do and cost; needs no account
 ./bench cloud-week --first
 ```
 
-This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 1.83 dollars at most. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
+This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 1.83 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
 
 For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
 

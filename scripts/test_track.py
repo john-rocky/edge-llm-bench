@@ -6,6 +6,7 @@ import contextlib
 import copy
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -205,6 +206,31 @@ class Command(Case):
         self.assertEqual(code, 0)
         for words in ("Galaxy S26: 6 rows", "cloud Android phones: place 2 of", "cloud iPhones: place 2 of", "a Mac's own week: place 2 of"):
             self.assertIn(words, out)
+
+    def test_a_clone_without_the_stored_answers_asks_nothing(self):
+        """Without results/answer-check no file has an answer: the command would download them all, and then refuse to write the lists."""
+        def git(*words, cwd=None):
+            subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b.example", *words], check=True, cwd=cwd, capture_output=True)
+        with tempfile.TemporaryDirectory() as t:
+            full, small = Path(t) / "full", Path(t) / "small"
+            for name in ("results/answer-check/2026-01-01/a.json", "results/raw/2026-01-01-a/b.json", "README.md"):
+                (full / name).parent.mkdir(parents=True, exist_ok=True)
+                (full / name).write_text("{}")
+            for words in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "a"]):
+                git(*words, cwd=full)
+            git("clone", "-q", "--sparse", str(full), str(small))
+            git("sparse-checkout", "set", "--no-cone", "/*", "!/results/", cwd=small)
+            asks = lambda *_: self.fail("it went on")  # noqa: E731
+            with mock.patch.multiple(track, ROOT=small, follow=asks, stop_all=asks):
+                for words in (["LFM3-1.7B"], ["LFM3-1.7B", "--dry-run"], ["LFM3-1.7B", "--stop", "why"], []):
+                    code, out, err = self.main(*words)
+                    self.assertEqual((code, out), (1, ""))
+                    self.assertIn("the stored answer checks are not in this copy, so every file would be asked anew; ", err)
+                    self.assertIn("run `git sparse-checkout add '/results/answer-check/'` first", err)
+            git("sparse-checkout", "add", "/results/answer-check/", cwd=small)
+            self.assertEqual([p.name for p in small.rglob("*.json")], ["a.json"], "the command it names gets them and no raw record")
+            with mock.patch.multiple(track, ROOT=small, stop_all=lambda d, a: 0):
+                self.assertEqual(self.main("LFM3-1.7B", "--stop", "why"), (0, "", ""))
 
     def test_the_name_that_the_lists_show_finds_the_model(self):
         """The weekly lists write "(text only)" behind some names, and a person copies what stands there."""

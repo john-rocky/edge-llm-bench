@@ -213,8 +213,8 @@ ARTIFACT_BYTES_JSON = _os.path.join(_ROOT, "models", "artifact-bytes.json")
 
 def left_out_records(root, *under):
     """The committed files of results/raw, or of the folders and files `under`, that this clone keeps off the disk, as repo
-    paths. The README's small clone is a sparse checkout without results/raw, that of docs/cloud-week.md one without
-    results. Empty in a full clone and outside git."""
+    paths. The small clone of the README and of docs/cloud-week.md is a sparse checkout without results/raw, that of
+    the workflow cloud-week.yml one without results. Empty in a full clone and outside git."""
     try:
         listed = _subprocess.run(["git", "-C", str(root), "--literal-pathspecs", "ls-files", "-t", "-z", "--", *(under or ("results/raw",))],
                                  stdout=_subprocess.PIPE, stderr=_subprocess.DEVNULL)
