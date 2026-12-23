@@ -3,16 +3,17 @@
 `scripts/regression_watch.py` says that a row got slower between two versions. This tool goes on from there: it finds
 which release, which library and which commit did it, or says why no commit can be named. It ends with a draft for a
 person; it never sends anything.
+New here? [engine-bisect-guide.md](engine-bisect-guide.md) is the one page to start with.
 
 ```bash
 # the plan: the first session, which releases lie on the way, which commits would be tried, the most it can cost
 # (public source files are read for it; nothing is measured, built or billed)
 ./bench bisect 2026-01-01-s26-model1b-cpu-1024 --route ddp:m1q-36 --dry-run
 # the walk, from an alert of logs/dashboard-job/bisect-requests.json or from a row (<cells file>:<line>)
-./bench bisect matrices/dashboard-text-v1.cells:61 --good v0.18.0 --bad v0.19.0 --metric prefill --route ddp:m1q-36 \
-    --clone XNNPACK=~/src/XNNPACK --build-host builder --build-work /data/bisect --build-ndk /opt/android-ndk-r29
+./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --route ddp:m1q-36 \
+    --clone XNNPACK="$HOME/src/XNNPACK" --build-host builder --build-work /data/bisect --build-ndk /opt/android-ndk-r29
 # the same questions asked of records that are on disk already: nothing is measured or built
-./bench bisect matrices/dashboard-text-v1.cells:61 --good v0.18.0 --bad v0.19.0 --metric prefill --replay results/raw/<campaign>
+./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --replay results/raw/<campaign>
 ```
 
 A changed **answer** (`--verdict text:contains=…`) is searched in another way, one commit per session: the second half
@@ -98,11 +99,11 @@ reported, not searched; the prebuilt GPU accelerator comes with the LiteRT-LM tr
 `results/raw/<campaign>/`: `bisect.json` (every step with every launch, every build, what was ruled out, what is open),
 `BISECT.md` (the same to read), `DRAFT.md` (only when a commit was found: the commit, the numbers of the one session that
 shows it, how to repeat it with git, bazel and adb alone, what was ruled out, what is not known), `sessions/<step>/` (each
-launch's whole log) and `builds/`. Starting the walk again with the same arguments goes on where it stopped: steps on
-record are read, not measured, and a cloud session that was started is taken up again, never started twice. `--max-sessions`
-(10) and `--max-builds` (16) bound it. Before the first session, and in `--dry-run`, it prints how many sessions, minutes of
-the phone and builds to expect; how long a launch takes comes from the records of the row at these versions, later from the
-walk's own sessions.
+launch's whole log) and `builds/`. Starting the walk again with the same arguments goes on where it stopped (on another
+day add `--campaign <the first name>`: the default name holds the date). Steps on record are read, not measured, and a
+cloud session that was started is taken up again, never started twice. `--max-sessions` (10) and `--max-builds` (16) bound it.
+Before the first session, and in `--dry-run`, it prints how many sessions, minutes of the phone and builds to expect; how
+long a launch takes comes from the records of the row at these versions, later from the walk's own sessions.
 
 | exit | a slower speed |
 |---|---|
