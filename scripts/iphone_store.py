@@ -175,6 +175,26 @@ def to_come(store, items):
     return files, caches
 
 
+def no_room(store, items, first, spare):
+    """The models of `items` that a run would download and that do not fit while `spare` bytes stay free. Those of `first`
+    (names: the anchors) come first, then the smallest, each with the cache its engine writes beside it and next to the
+    caches of what is there already: a run must not fill the phone, which costs more than the row."""
+    missing = lacks(store, items)
+    left, caches = store.free - spare, to_come(store, [i for i in items if i not in missing])[1]
+    fits, out = {}, []
+    for i in sorted((i for i in missing if i.repo), key=lambda i: (i.name not in first, i.size or 0)):
+        if caches and i.name not in first:
+            left, caches = left - caches, 0
+        file = (i.repo, i.file)     # two rows can run one file
+        if file not in fits:
+            need = sum(to_come(store, [i]))
+            fits[file] = need <= left
+            left -= need if fits[file] else 0
+        if not fits[file]:
+            out.append(i)
+    return out
+
+
 # ---------------------------------------------------------------- which file was measured
 
 def model_files(store, items, hashes=None):

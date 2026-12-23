@@ -1999,7 +1999,12 @@ much the bench can free, and the largest other folders of the app.
 - A row whose bundle is not there does not start. The part goes on, and the session is
   admitted on its anchors as always. `SESSION.json` lists the row in `rows_out`, the
   ledger names it, and the session check counts it as said, not as a fault.
-- A part whose downloads do not fit gives the morning to the next part.
+- When the models a part still has to download do not all fit, the rows that fit run: the
+  smallest models first, each with the cache its engine writes, and 0.5 GB stays free. The
+  others stay out as a row without its bundle does, and the ledger names them once. The
+  part gives the morning to the next one when only its anchors would run, or when the
+  evening check has made this morning ready for another part (it leaves a note of it). A
+  retake is made whole or not at all.
 - With less than 0.5 GB free nothing starts.
 - A phone that does not tell its files is measured as before.
 

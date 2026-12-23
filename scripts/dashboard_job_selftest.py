@@ -8097,9 +8097,12 @@ class IPhoneWeek(WeekBench):
         self.iphone.room = free * 1e9 + sum(self.iphone.files.values())
         self.pages = []         # {run: what it had to download, what it lacked}
 
-    def ran(self, cells):
-        """A run of `cells` has been on the phone: its models and its LiteRT-LM caches; a bundle only a copy brings."""
+    def ran(self, cells, out=""):
+        """A run of `cells` has been on the phone: its models and its LiteRT-LM caches; a bundle only a copy brings. `out`:
+        the rows that did not start, as the runner reads them."""
         for i in self.items[cells]:
+            if any(line.startswith(i.name + " ") for line in out.splitlines()):
+                continue
             if i.repo and not self.has(i):
                 self.iphone.model(i)
             self.iphone.cache(i)
@@ -8139,7 +8142,9 @@ class IPhoneWeek(WeekBench):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
         lacks = [i.name for i in self.items[cells] if not self.has(i)]
         self.pass_time(self.lengths["stages"][f"matrix|{cells}"][0])
-        self.ran(cells)
+        self.ran(cells, env.get("BENCH_ROWS_OUT", ""))
+        self.missed = getattr(self, "missed", {})
+        self.missed.setdefault(self.tags.get(cells), []).append(env.get("BENCH_ROWS_OUT", "").splitlines())
         self.low = min(self.low, self.iphone.free / 1e9)
         os.makedirs(os.path.join(self.base, rel), exist_ok=True)
         if cells in self.tags:
@@ -8373,12 +8378,65 @@ def iphone_evening_cases(tmp, dj):
     code, said = w.an_evening(evening, iphone_attached=lambda u: False)
     ok(code == dj.EXIT_DEVICE and len(said) == 1 and "not available to devicectl" in said[0], f"evening: unplugged ({said})")
 
-    # the morning of a part without room: the next one gets it
+    # the morning of a part whose models do not all fit: the rows that do run, the others are named
+    t_cells = "matrices/dashboard-text-v1-ios-t.cells"
     w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a", "native"))
-    code, said = w.a_night(morning)
-    ok(code in (dj.EXIT_OK, dj.EXIT_BUSY) and said[0].startswith("t: the phone's storage is short: 3.0 GB free") and "b1" in w.took
-       and "t" not in w.took,
-       f"morning: a part whose models do not fit gives the firing to the next one ({said}; {sorted(w.took)})")
+    all_t = {(i.runtime, i.model, "short-chat", None) for i in w.items[t_cells]}
+    code, said = w.a_night(morning, recorded_cells=lambda rel, f, *a: (all_t, set()) if "-t-" in rel else (set(), set()))
+    out = [line.split(" its model does not fit")[0] for line in w.missed["t"][0]]
+    s = next((s for c, s in w.sessions.items() if "-t-ios" in c), {})
+    ok(code in (dj.EXIT_OK, dj.EXIT_BUSY) and list(w.took) == ["t"] and 0 < len(out) < len(w.items[t_cells]) and w.low > 0
+       and s.get("admitted") is True and sorted(r["cell"] for r in s.get("rows_out") or []) == sorted(f"{n} short-chat" for n in out)
+       and all(n in said[0] for n in out) and said[0].count("a person has to make room") == 1,
+       f"morning: of a part whose models do not all fit the rows that do run ({len(w.items[t_cells]) - len(out)} of "
+       f"{len(w.items[t_cells])}, least free {w.low:.1f} GB), the others are in the ledger and SESSION.json ({said})")
+
+    # ... passed over when only its anchors would run, or when the evening made the morning ready for another run
+    for name, free, ready in (("none", 0.6, None), ("evening", 3.0, "matrices/dashboard-text-v1-ios-b1.cells"), ("old", 3.0, "old")):
+        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=("b1", "b2", "a", "native"))
+        if name == "none":      # nothing of part t is there
+            own = [i for i in w.items[t_cells] if i not in w.items[w.schedule["anchors"]]]
+            w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith(tuple(i.folder for i in own if i.repo))}
+            w.iphone.room = sum(w.iphone.files.values()) + free * 1e9
+        with w.week_on(morning):
+            if ready:
+                dj.iphone_notes(w.key, morning={"day": "2099-01-05" if ready != "old" else "2099-01-04",
+                                                "cells": ready if ready != "old" else "matrices/dashboard-text-v1-ios-b1.cells"})
+        code, said = w.a_night(morning)
+        ok(said[0].startswith(f"t: the phone's storage is short: {free} GB free") and "t" not in w.took if name != "old" else "t" in w.took,
+           f"morning, {name}: {'the note of an earlier day counts for nothing' if name == 'old' else 'the next part gets it'} "
+           f"({said}; {sorted(w.took)})")
+    w = IPhoneWeek(tmp, dj, "ipm-noted", free=60, there=("b1", "b2", "a"))
+    w.an_evening(evening)
+    with w.week_on(morning):
+        ok(dj.iphone_notes(w.key).get("morning") == {"day": "2099-01-05", "cells": t_cells},
+           f"evening: it leaves a note of the run it made ready ({dj.iphone_notes(w.key)})")
+        gone = tuple(i.folder for i in w.items[t_cells] if i.repo and "LFM3" in i.model)
+        w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith(gone)}
+        w.iphone.room = sum(w.iphone.files.values()) + 3e9      # room for one of the three
+        try:
+            got = dj.iphone_start(w.key, w.dev, [t_cells], w.schedule["anchors"], {}, retake=True)
+        except dj.FloorShort as e:
+            got = str(e)
+        some = dj.iphone_start(w.key, w.dev, [t_cells], w.schedule["anchors"], {})
+        ok("a person has to make room" in got and 0 < len(some) < 3, f"a retake whose models do not all fit is not done in "
+           f"parts, a run of the week is ({got}; {list(some)})")
+
+    # three weeks with the evening check off: no run of the week is passed over whole, and the phone never fills up
+    k_cells = next(f for f in w.tags if w.tags[f] == "k")
+    for free in (22, 15):
+        w = IPhoneWeek(tmp, dj, f"ipm-off-{free}", free=free)
+        ran = []
+        for week in range(3):
+            first = len(w.done)
+            for n in range(7):
+                w.a_night(D(2099, 1, 5, 5, 30) + datetime.timedelta(days=7 * week + n))
+            ran.append(sorted(w.tags[f] for f, _ in list(w.done.values())[first:]))
+        rows = [len(w.items[k_cells]) - len(o) for o in w.missed.get("k", [])]
+        others = {t: [len(o) for o in x] for t, x in w.missed.items() if t not in (None, "k") and any(x)}
+        ok(ran == [sorted(w.tags.values())] * 3 and len(rows) == 3 and min(rows) >= 13 and w.low > 0,
+           f"three weeks without the evening check, {free} GB free at first: every run every week ({ran}), part k with {rows} of its "
+           f"{len(w.items[k_cells])} models, rows out of the others {others}, least free {w.low:.1f} GB")
     w = IPhoneWeek(tmp, dj, "ipm-full", free=0.2)
     code, said = w.a_night(morning)
     ok(code == dj.EXIT_DEVICE and said == ["the phone's storage is full: 0.2 GB free: a person has to make room"] and not w.took,

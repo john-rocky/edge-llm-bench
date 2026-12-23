@@ -1169,7 +1169,8 @@ def iphone_items(dev, cells_file):
 
 def iphone_notes(key, **changes):
     """What the evening check leaves on this host for the phone's next firings (logs/dashboard-job/iphone-<key>.json), after
-    `changes`: "copies", {bundle: {file: bytes}} of the bundle copies that began and were not seen whole since."""
+    `changes`: "copies", {bundle: {file: bytes}} of the bundle copies that began and were not seen whole since; "morning",
+    {"day", "cells"}: the run it made room for and brought the models of, and the day of that run."""
     path = os.path.join(LOG_DIR, f"iphone-{key}.json")
     try:
         with open(path, encoding="utf-8") as fh:
@@ -1326,12 +1327,15 @@ def iphone_model_files(dev, rel_path, cells_file, env):
         + (f"; no sha256 for {', '.join(unknown)}" if unknown else ""))
 
 
-def iphone_start(key, dev, plan, anchors, env):
+def iphone_start(key, dev, plan, anchors, env, retake=False):
     """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
-    their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file). The runner
-    gets them as BENCH_ROWS_OUT. FloorShort when the models a run still has to download do not fit: the run is passed
-    over, not measured in halves; NotReady when the storage is full whatever runs. A phone that does not tell its files
-    keeps nothing out."""
+    their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file), or it is
+    still to download and does not fit. The runner gets them as BENCH_ROWS_OUT.
+
+    FloorShort, and the run is passed over, when what does not fit leaves it no row but the anchors, when the evening before
+    made this morning ready for another run (iphone_notes), and for a retake, which is done or not done as a whole.
+    NotReady when the storage is full whatever runs. A phone that does not tell its files keeps nothing out."""
+    first = {i.name for i in iphone_items(dev, anchors)}
     items = {i.name: i for f in dict.fromkeys([anchors, *plan]) for i in iphone_items(dev, f)}
     store = iphone_storage(key, dev, env) if items else None
     if store is None:
@@ -1340,12 +1344,19 @@ def iphone_start(key, dev, plan, anchors, env):
         raise NotReady(f"the phone's storage is full: {store.free / 1e9:.1f} GB free: a person has to make room")
     missing = iphone_store.lacks(store, items.values())
     files, _ = iphone_store.to_come(store, [i for i in missing if i.repo])
+    _, caches = iphone_store.to_come(store, [i for i in items.values() if i.repo or i not in missing])
+    tight, short = [], ""
     if files:
         log(f"storage: {files / 1e9:.1f} GB to download during the run: "
             f"{', '.join(i.name for i in missing if i.repo)}")
-        if store.free is not None and store.free < files + iphone_store.START_MARGIN:
-            raise FloorShort(f"the phone's storage is short: {store.free / 1e9:.1f} GB free, {files / 1e9:.1f} GB of models "
-                             "still to download: a person has to make room")
+        if store.free is not None and store.free < files + caches + iphone_store.START_MARGIN:
+            short = (f"the phone's storage is short: {store.free / 1e9:.1f} GB free, {files / 1e9:.1f} GB of models "
+                     f"still to download and {caches / 1e9:.1f} GB for the engines' caches: a person has to make room")
+            ready = iphone_notes(key).get("morning") or {}
+            other = ready.get("day") == f"{datetime.datetime.now():%F}" and ready.get("cells") not in plan
+            tight = iphone_store.no_room(store, list(items.values()), first, iphone_store.START_MARGIN)
+            if retake or other or any(i.name in first for i in tight):
+                raise FloorShort(short)
     out = {i.name: (f"the model bundle {i.bundle} is not whole on the phone: its copy broke off" if i.bundle in store.cut else
                     f"the model bundle {i.bundle} is not on the phone" if i.bundle else
                     f"{i.file or i.model} is not on the phone and not on the Hub") for i in missing if not i.repo}
@@ -1354,6 +1365,10 @@ def iphone_start(key, dev, plan, anchors, env):
     if day:
         out.update({name: f"the phone's storage was full on {day}, and no known bundle has run on the Neural Engine since"
                     for name in neural})
+    out.update({i.name: f"its model does not fit on the phone, {store.free / 1e9:.1f} GB free: a person has to make room"
+                for i in tight})
+    if tight and not set(items) - first - set(out):
+        raise FloorShort(short)
     if out:
         env["BENCH_ROWS_OUT"] = "\n".join(f"{name} {why}" for name, why in out.items())
     return out
@@ -4991,8 +5006,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if fit is not None and first is not None and first.cells != info.get("first_part"):
             log(f"the first run is {first.tag} now that the phone is this sitting's")
             window_test(fit, first, dev, args, deadline)
-    rows_out = (iphone_start(key, dev, [p.cells for p in payload_plan(schedule, dev, args, info)], schedule["anchors"], env)
-                if platform == "iphone" and not dry else {})
+    rows_out = (iphone_start(key, dev, [p.cells for p in payload_plan(schedule, dev, args, info)], schedule["anchors"], env,
+                             retake=bool(getattr(args, "retake", None))) if platform == "iphone" and not dry else {})
     for name, why in rows_out.items():
         log(f"{name}: does not start: {why}")
     created = []
@@ -5367,7 +5382,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if errors:
             reason += f"; the runner ended with an error in {', '.join(errors)}"
         if rows_out and last_rel is not None:
-            reason += "; not started: " + "; ".join(f"{name}: {why}" for name, why in rows_out.items())
+            by = {}
+            for name, why in rows_out.items():
+                by.setdefault(why, []).append(name)
+            reason += "; not started: " + "; ".join(f"{', '.join(names)}: {why}" for why, names in by.items())
         if no_number:
             reason += f"; no number for {len(no_number)} cell{'s' if len(no_number) > 1 else ''}: {failed_words(no_number)}"
         if cut:
@@ -7428,6 +7446,8 @@ def iphone_evening(schedule, key, dev, args, start, end):
     plan = [f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []
     if plan:
         log(plan[0])
+        if not dry:     # what the morning does when a run's models do not fit then (iphone_start)
+            iphone_notes(key, morning={"day": f"{start:%F}", "cells": group[0]["cells"]} if group else {})
     trouble = {**({"screen": box} if box else {}), **trouble}
     if read and store.free is None:
         trouble["free"] = ("the phone's free space was not read, as when it is reached over Wi-Fi alone: "

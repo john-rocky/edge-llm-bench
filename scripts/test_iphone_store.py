@@ -1,4 +1,5 @@
 """The bench app's storage on the iPhone (iphone_store.py): what is there, what is missing, what may go; fake device tools."""
+import dataclasses
 import hashlib
 import json
 import os
@@ -69,6 +70,19 @@ class Holds(unittest.TestCase):
         # a Core AI bundle is copied into its cache once more, whether it is there already or not
         self.assertEqual(st.to_come(store(A), [A, CORE, CORE]), (CORE.size, CORE.size))
         self.assertEqual(st.to_come(store(A, CORE), [A, CORE]), (0, CORE.size))
+
+    def test_what_a_run_has_no_room_for(self):
+        def out(free, first=(), items=(A, B, C, CORE), there=(CORE,)):
+            return st.no_room(store(*there, free=free), list(items), first, 0)
+        cached = C.size + int(C.size * st.CACHE_RATIO)
+        self.assertEqual(out(CORE.size + A.size + B.size + cached), [])
+        self.assertEqual(out(CORE.size + A.size + B.size + cached - 1), [C])       # the cache its engine writes counts
+        self.assertEqual(out(CORE.size + A.size), [B, C])                          # the smallest first
+        self.assertEqual(out(A.size), [A, B, C])                                   # the caches of what is there count
+        self.assertEqual(out(cached, first={C.name}), [A, B])                      # the anchors' come before all of it
+        twin = dataclasses.replace(B, runtime="other")
+        self.assertEqual(out(B.size, items=(B, twin), there=()), [])               # one file for two rows
+        self.assertEqual(out(B.size - 1, items=(B, twin), there=()), [B, twin])
 
     def test_the_neural_engine_rows_by_their_ids(self):
         rows = [Item("core-ai", "core-ai/qwen3-0.6b-ane"), Item("core-ai", "core-ai/qwen3-0.6b-ane-june"),
