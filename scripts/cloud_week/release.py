@@ -88,8 +88,8 @@ def not_yet(path):
         end = fh.read().partition("\n# Not in this list yet:\n")[2]
     out = {}
     for name, _, why in (line.strip("# ").partition(": ") for line in end.splitlines()):
-        size = re.fullmatch(r"its files are (\S+ GB), (over .+)", why)
-        out.setdefault(f"files {size[2]}" if size else why, []).append(f"{name} ({size[1]})" if size else name)
+        size = re.fullmatch(r"its files (?:with the same bits )?are (\S+ GB); this run takes files of up to (\S+ GB)", why)
+        out.setdefault(f"files over the {size[2]} of this run" if size else why, []).append(f"{name} ({size[1]})" if size else name)
     return out
 
 

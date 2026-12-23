@@ -1495,8 +1495,8 @@ class WeekTest(unittest.TestCase):
         self.settings()
         self.assertNotIn("followed, but", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
         with open(self.folder / "my.cells", "a") as fh:
-            fh.write("\n# Not in this list yet:\n#   Big A: its files are 16.9 GB, over the 4.5 GB of this run\n#   Small: no LiteRT-LM file of it is in this list\n"
-                     "#   Big B (Q2_0): its files are 5.1 GB, over the 4.5 GB of this run\n")
+            fh.write("\n# Not in this list yet:\n#   Big A: its files with the same bits are 16.9 GB; this run takes files of up to 4.5 GB\n#   Small: no LiteRT-LM file of it is in this list\n"
+                     "#   Big B (Q2_0): its files are 5.1 GB; this run takes files of up to 4.5 GB\n")
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
         self.assertEqual((code, text.splitlines()[-3:]), (0, [
             "followed, but not in the list for android yet:", "  files over the 4.5 GB of this run: Big A (16.9 GB), Big B (Q2_0) (5.1 GB)",
