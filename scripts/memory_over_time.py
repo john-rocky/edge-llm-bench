@@ -39,6 +39,7 @@ WIDTH, HEIGHT = 64, 8
 Read = collections.namedtuple("Read", "at mb mark")     # seconds after the launch, VmRSS, VmHWM (or None)
 Part = collections.namedtuple("Part", "name begin end")
 Row = collections.namedtuple("Row", "name begin end start highest last")
+LOADED_BEFORE = "The load is not in this record: an earlier pass of the same process loaded the model."
 LETTERS = {"load": "L", "prompt": "P", "reply": "R", "rest": "-", "after": "."}
 
 
@@ -202,7 +203,8 @@ def table_of(reads, parts):
         where = part_at(parts, read.at)
         inside[where].append(read.mb)
         peaks[where].append(read.mb)
-        before = reads[i - 1] if i else Read(0.0, 0, 0)
+        # a later pass of a process begins with the mark of the passes before it
+        before = reads[i - 1] if i else Read(0.0, 0, 0 if parts[0].name != "prompt" else read.mark)
         if read.mark and read.mark > (before.mark or 0) and "load and" not in parts[where].name:
             peaks[part_at(parts, (before.at + read.at) / 2)].append(read.mark)
         elif read.mark and "load and" in parts[where].name:     # each process of the two has a mark of its own
@@ -283,7 +285,10 @@ def tell_reads(record, reads, parts, notes):
     print()
     print("\n".join(drawing(reads, parts)))
     print()
-    print(said_of_the_highest(table))
+    if table[0].name == "prompt":
+        print(f"The highest value is {max(row.highest or 0 for row in table):,.0f} MB, and {reads[0].mb:,.0f} MB were in use when the prompt began.\n{LOADED_BEFORE}")
+    else:
+        print(said_of_the_highest(table))
     short = [f"{name} ({row.end - row.begin:.1f} s)" for name, row in zip(titles(table), table) if row.start is None]
     if short:
         print(f"No read fell into: {', '.join(short)}. There is one about every half second"
@@ -316,7 +321,7 @@ def tell_apple(record):
               f"{highest:,.0f} MB at most.")
     else:
         print(f"{loaded:,.0f} MB were in use when the prompt began, {highest:,.0f} MB at most from there on.")
-        print("The load is not in this record: an earlier pass of the same process loaded the model."
+        print(LOADED_BEFORE
               if m.get("coldRun") is False else "The memory before the load is not in this record.")
     print("This record holds single values and no reads over time, so the prompt and the reply are not apart"
           + (", and the highest value of the load is not in it." if own_load else "."))

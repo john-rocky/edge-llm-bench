@@ -212,6 +212,12 @@ class CommandTest(unittest.TestCase):
         self.assertRegex(text, r"(?m)^  load +0\.0 to 1\.2 s +20 +1,000 +900$")
         self.assertIn("No read fell into: prompt (0.2 s). There is one about every half second.", text)
         self.assertNotIn("carry no time", text)
+        later = {"reads": [[2.1, 900, 1000], [2.6, 905, 1000], [2.9, 905, 1200]], "parts": [["prompt", 1.9, 2.4], ["reply", 2.4, 3]]}
+        text = self.told(self.write("linux.jsonl", d, dict(d, provenance={"memoryReads": later})) + ":2")
+        self.assertRegex(text, r"(?m)^  prompt +1\.9 to 2\.4 s +900 +900 +900$", "the mark of the pass before is not this one's")
+        self.assertIn("The highest value is 1,200 MB, and 900 MB were in use when the prompt began.", text)
+        self.assertIn("The load is not in this record: an earlier pass of the same process loaded the model.", text)
+        self.assertNotIn("first came within", text)
 
     def test_only_the_highest_value_and_none(self):
         windows = dict(record("llama.cpp", metrics={"memoryPeakResidentMB": 5298.2}), device={"systemName": "Windows"},
