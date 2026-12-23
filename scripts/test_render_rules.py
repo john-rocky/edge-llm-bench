@@ -88,6 +88,8 @@ SETUP_FIELDS = ["cpu_mask", "cpu_threads"]
 GPU_MEMORY_FIELDS = ["gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb"]
 # appended on 2026-12-23: the library that did the arithmetic of a LiteRT-LM run on the CPU
 LIBRARY_FIELDS = ["cpu_library"]
+# appended on 2026-12-23 (where the token counts of llama.cpp's text runs come from; scripts/test_llama_lengths.py)
+LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
 
 
 def setUpModule():
@@ -274,7 +276,7 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + ["source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + ["source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",

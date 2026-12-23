@@ -25,7 +25,7 @@ import run_flags
 from bench_common import launch_rows
 from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
-from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone
+from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone, reply_counted
 
 WEEK = 6   # days: a sitting at most this many days older than the newest one belongs to the same weekly run
 BETTER = {"decode_tps": "higher", "prefill_tps": "higher", "ttft_ms": "lower", "mem_peak_mb": "lower"}
@@ -60,7 +60,8 @@ def make_point(sitting, engine, rows, later=False):
         "decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"], "mem_peak_mb": a["mem_peak"],
         "bits": bits_of(rows[-1]), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],
         "cpu_library": cpu_library.of_rows(rows), "arm": first["runtime"], "platform": first["platform"], "device": first["device"], "task": first["task"],
-        "tokens": sorted({(r["prompt_tokens"], r["gen_tokens"]) for r in rows}),
+        # a heading gives the lengths the programs reported, so a reply counted afterwards stays out of it
+        "tokens": sorted({(r["prompt_tokens"], "" if reply_counted([r]) else r["gen_tokens"]) for r in rows}),
         "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
         "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
     point["all_runs"] = _runs(rows, regime, later)

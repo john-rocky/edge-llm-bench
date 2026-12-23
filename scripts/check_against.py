@@ -51,7 +51,7 @@ from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows,
 from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
 from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
-                                ceilings_alike, fnum, why_not_counted, place, sets_apart)
+                                ceilings_alike, fnum, why_not_counted, place, reply_counted, sets_apart)
 import hub_history  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
@@ -1028,7 +1028,7 @@ def collect(data, keys=None):
         row = SimpleNamespace(**{f: first[f] for f in FIELDS}, key=key, family=first["family"], accel=first["accel"],
                               sitting=sitting, line=first["line"], notes=notes, values={}, medians={}, words={},
                               parts=first.get("parts"), record=None, absent=None, origin=set(), side=data, file_open=None, settles=None, serial=None, origin_text="",
-                              day=max(s["day"] for s in runs), job=None, rest=None, heat=set(), met=None, singles=[first], lines=[first["line"]],
+                              day=max(s["day"] for s in runs), job=None, rest=None, heat=set(), met=None, singles=[first], lines=[first["line"]], counted_reply=False,
                               ceiling=None if first["clock"] is None else [first["clock"]] * 2, stamp=first["stamp"])
         if len(runs) > 1 and not data.counting:
             _meet(row, [s["line"] for s in runs], runs)
@@ -1054,6 +1054,9 @@ def collect(data, keys=None):
                           for s in counted}
         lengths = [s["output_tokens"] for s in counted if s["output_tokens"]]
         row.output_tokens = round(statistics.median(lengths)) if lengths else None
+        if data.counting and reply_counted(s["source"] for s in counted):
+            row.counted_reply = True
+            notes.append("the reply's length was counted from the stored reply")
         row.stamp = max(s["stamp"] for s in counted)
         for s in counted:
             row.words.update(s["words"])
@@ -1694,7 +1697,7 @@ def missing(t, data):
     def lengths(r):
         if r.task and not r.prompt_tokens and not r.output_tokens:
             return r.task
-        size = f"{show('n', r.prompt_tokens)} in, {show('n', r.output_tokens)} out"
+        size = f"{show('n', r.prompt_tokens)} in, {shown(r, 'output_tokens')} out"
         return f"{r.task} ({size})" if r.task else size
     empty = [r for r in data.uncounted if r.key == t.key and lengths_match(t, r)]
     if empty:
@@ -1844,6 +1847,8 @@ def shown(row, field):
     if field == "clock" and row.ceiling:
         low, high = (round(v) for v in row.ceiling)
         return (f"{low} to {high} % down" if low != high else f"{high} % down" if high else "not down") + " at the start"
+    if field == "output_tokens" and row.counted_reply:
+        return f"{show(field, value)} (counted)"
     text = show(field, value)
     return text if len(text) <= 90 else text[:87] + "…"  # some recipes fill a paragraph
 
@@ -2181,6 +2186,7 @@ def csv_rows(result):
                   "not_known": not_known(pair), "their_line": t.line,
                   "our_date": o.day, "our_session": o.sitting, "our_device": o.device, "our_version": o.version,
                   "our_file": o.file, "our_record": o.origin_text}
+        counted = "our reply's length was counted from the stored reply" if o.counted_reply else ""
         for n in pair.numbers:
             known = n.known or {}
             yield {**shared, "result": "known" if n.known else n.verdict, "number": NUMBERS[n.name][0],
@@ -2189,7 +2195,7 @@ def csv_rows(result):
                    "ours_runs": n.runs, "ours_other_sessions": n.others,
                    "first_difference": first_text(pair, n) if n.verdict in ("differ", "not compared") else "",
                    "known_reason": known.get("reason", ""), "known_date": known.get("date", ""),
-                   "note": "; ".join(x for x in [n.moved] + n.notes + pair.only + [loose(pair), guessed(pair), not_read_here(t)] if x)}
+                   "note": "; ".join(x for x in [n.moved] + n.notes + pair.only + [loose(pair), guessed(pair), not_read_here(t), counted] if x)}
         if not pair.numbers:
             yield {**shared, "result": "no number in common", "note": "; ".join(pair.only)}
     for t, why in result.alone:

@@ -34,6 +34,7 @@ leaderboard-check	4	python scripts/test_windows_rows_stay.py	no stored Windows r
 leaderboard-check	30	python scripts/test_same_answer.py	two numbers get one answer in the leaderboard, on the dashboard, on bench page and in the report of bench compare (the newest stored records)
 leaderboard-check	1	python scripts/test_first_step.py	LiteRT-LM's first output token after the prompt, from the engine's clock to the summary
 leaderboard-check	1	python scripts/test_cpu_library.py	which library did the arithmetic of a LiteRT-LM run on the CPU, from its log or the source of its version
+leaderboard-check	10	python scripts/test_llama_lengths.py	the prompt and reply lengths of llama.cpp's text runs: from the run's log, or counted from what is stored
 leaderboard-check	2	python scripts/test_parity_gsm8k.py	the accuracy script writes no score for a run that could not answer (a shell stand-in for the model)
 leaderboard-check	5	python scripts/test_import_native_benchmark.py	import of native benchmark logs
 leaderboard-check	3	python scripts/test_import_litert_cli.py	import of LiteRT-LM command line logs

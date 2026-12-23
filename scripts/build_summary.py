@@ -20,7 +20,7 @@ Outputs (overwritten each run — derived data, raw stays canonical):
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
 this script is the bridge for pre-v1 records.
 """
-import argparse, csv, functools, glob, io, json, os, re, subprocess, sys
+import argparse, csv, functools, glob, hashlib, io, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
@@ -31,7 +31,7 @@ import cpu_library  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
-from parsers import is_llama_bench_record, llama_bench_counted  # noqa: E402
+from parsers import RE_LLAMA_BRACKET, RE_LLAMA_EVAL, RE_LLAMA_PROMPT, is_llama_bench_record, llama_bench_counted  # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "summary")
 
@@ -462,7 +462,8 @@ DEVICE_FIELDS = [
     "model_sha256", "model_disk_mb",
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
-    "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "source_record",
+    "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
+    "source_record",
 ]
 
 
@@ -673,6 +674,105 @@ def first_step_of(f, d):
     return None, None, None
 
 
+LLAMA_PROMPT_TOKENS = os.path.join("models", "llama-prompt-tokens.tsv")
+LLAMA_REPLY_TOKENS = os.path.join("models", "llama-reply-tokens.tsv")
+FROM_THE_LOG, COUNTED_LATER = "the run's log", "counted later"      # prompt_tokens_from; gen_tokens_from has the first and
+REPLY_COUNTED = "counted from the stored reply"
+
+
+@functools.lru_cache(maxsize=2)
+def _llama_prompt_tokens(path):
+    """{(sha256 of the file, or its name and size), task, prompt version, thinking, build: prompt tokens} of the table at path."""
+    out = {}
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                for build in r["builds"].split(","):
+                    for file in (r["sha256"], (r["model_file"], int(r["bytes"]))):
+                        out[file, r["task"], r["prompt_version"], r["thinking"], build] = int(r["prompt_tokens"])
+    return out
+
+
+@functools.lru_cache(maxsize=2)
+def _llama_reply_tokens(path):
+    """{(sha256 of the model file, or its name and size), sha256 of the reply: tokens} of the table at path."""
+    out = {}
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8", newline="") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                for file in (r["sha256"], (r["model_file"], int(r["bytes"]))):
+                    out[file, r["reply_sha256"]] = int(r["reply_tokens"])
+    return out
+
+
+# "> " and the prompt as llama-cli repeats it: whole, or the start of a long one
+RE_LLAMA_ECHO = re.compile(r"(?ms)^> (?:.*? \.\.\. \(truncated\)|[^\n]*)$")
+
+
+def whole_reply(log):
+    """The reply in the log of a llama-cli run: what stands between the repeated prompt and the line with the two rates. None where
+    one of the two is missing, because the reply may be cut there. The turning bar before a reply is taken off, and so is
+    the memory table that b8999 prints behind it."""
+    out = log.split("===ENGINE_OUTPUT===", 1)[-1]
+    echo = RE_LLAMA_ECHO.search(out)
+    end = echo and RE_LLAMA_BRACKET.search(out, echo.end())
+    if not end:
+        return None
+    reply = re.sub(r"\A\s*(?:[-|/\\ ]?\x08)+", "", out[echo.end():end.start()])
+    return re.split(r"(?:common|llama)_memory_breakdown_print:", reply)[0].strip() or None
+
+
+@functools.lru_cache(maxsize=1)
+def _reply_limits():
+    """{task: how many tokens its reply may have}, of the text tasks."""
+    with open(os.path.join(ROOT, "prompts", "text", "budgets.tsv"), encoding="utf-8") as fh:
+        return {words[0]: int(words[1]) for words in map(str.split, fh) if len(words) == 2 and words[1].isdigit()}
+
+
+def reply_counted(d, log):
+    """The length of the reply in the run's log from models/llama-reply-tokens.tsv, else None: this very text was read again by the
+    tokenizer of this very model file."""
+    model, reply = d.get("model") or {}, whole_reply(log)
+    file = model.get("sha256") or (os.path.basename(str(model.get("file") or "")), model.get("onDiskSizeBytes"))
+    n = reply and _llama_reply_tokens(os.path.join(ROOT, LLAMA_REPLY_TOKENS)).get((file, hashlib.sha256(reply.encode()).hexdigest()))
+    return n and min(n, _reply_limits().get(d.get("task"), n))      # llama-cli stops at the limit: a count above it is the count's own error
+
+
+def counted_later(d):
+    """The prompt length of a llama.cpp text run from models/llama-prompt-tokens.tsv, else None: the same build counted the same
+    text with the same model file again, after the run. Only an exact match counts: the file's content (on Windows, where the
+    record has no sha256, its name and size), the task's text, thinking on or off, the build."""
+    model, cond = d.get("model") or {}, d.get("conditions") or {}
+    build = re.match(r"b\d+", str(d.get("engineVersion") or ""))
+    file = model.get("sha256") or (os.path.basename(str(model.get("file") or "")), model.get("onDiskSizeBytes"))
+    return build and _llama_prompt_tokens(os.path.join(ROOT, LLAMA_PROMPT_TOKENS)).get(
+        (file, d.get("task"), prompt_version_of(d) or "", "off" if cond.get("thinking") is False else "default", build[0]))
+
+
+def lengths_of(f, d):
+    """(prompt tokens, reply tokens, where the first is from, where the second is from: None = the record) of the record d stored
+    at f. The records of llama.cpp's text runs on Android and Windows have neither. The GPU and NPU runs print both into their
+    stored logs. The CPU runs print neither: their prompt was counted later (counted_later), and their reply from its text in
+    the log (reply_counted). A run without a prompt rate read nothing and gets none."""
+    m = d.get("metrics", {})
+    prompt, reply = m.get("promptTokenCount"), m.get("generatedTokenCount")
+    if (prompt is not None or not m.get("promptTokensPerSecond") or platform_of(d) not in ("android", "windows")
+            or not (d.get("runtime") or "").startswith("llama.cpp") or is_llama_bench_record(d)):
+        return prompt, reply, None, None
+    log = (d.get("provenance") or {}).get("rawLog")
+    path = log and next((p for p in (os.path.join(os.path.dirname(f), log), os.path.join(ROOT, log)) if os.path.isfile(p)), None)
+    text = ""
+    if path:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    read, wrote = RE_LLAMA_PROMPT.search(text), RE_LLAMA_EVAL.search(text)
+    prompt, prompt_from = (int(read[1]), FROM_THE_LOG) if read else (counted_later(d), COUNTED_LATER)
+    reply_from = None
+    if reply is None:
+        reply, reply_from = (int(wrote[1]), FROM_THE_LOG) if read and wrote else (reply_counted(d, text), REPLY_COUNTED)
+    return prompt, reply, prompt and prompt_from, reply and reply_from
+
+
 def device_row(f, d, screens, campaign=None, raw_dirs=None):
     """One device-runs.csv row of the record d stored at f, or None for a record without metrics;
     screens caches each campaign dir's text_screen.json (text_screen_of). raw_dirs: build_device's
@@ -693,6 +793,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
     text_check = stored_reply.verdict(text_check, flags)
     source, found = _source_and_campaign(f, raw_dirs)
+    prompt_tokens, gen_tokens, prompt_from, reply_from = lengths_of(f, d)
     if campaign is None:
         campaign = found
     gpu_counter = (((d.get("conditions") or {}).get("gpuMemory") or {}).get("counter")
@@ -726,8 +827,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "decode_tps": counted.get("decode", m.get("decodeTokensPerSecond")),
         "decode_tps_wall": m.get("decodeTokensPerSecondWallClock"),
         "prefill_tps": counted.get("prefill", m.get("promptTokensPerSecond")),
-        "prompt_tokens": m.get("promptTokenCount"),
-        "gen_tokens": m.get("generatedTokenCount"),
+        "prompt_tokens": prompt_tokens,
+        "gen_tokens": gen_tokens,
         "ttft_ms": None if late else m.get("firstTokenLatencyMS"),
         "mem_footprint_median_mb": m.get("memoryMedianMB"),
         "mem_resident_median_mb": m.get("memoryMedianResidentMB"),
@@ -826,6 +927,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         # which library did the arithmetic of a LiteRT-LM run on the CPU, by its log or by the source of its version (2026-12-23); empty on
         # every other row. A run that kept no log can get its answer from another run of the same file (cpu_library.fill)
         "cpu_library": cpu_library.of_record(f, d, corrected_engine(campaign, platform_of(d), d.get("runtime") or "", d.get("engineVersion"))[0]),
+        # where prompt_tokens and gen_tokens come from when they are not the record's own: lengths_of
+        "prompt_tokens_from": prompt_from,
+        "gen_tokens_from": reply_from,
     }
 
 
@@ -1118,6 +1222,18 @@ def main(argv=None):
             "`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy\n"
             "beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:\n"
             "the programs at 20 % of a core or more). Empty: not on record, which is not zero.\n\n"
+            "`prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come\n"
+            "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, whose records have no lengths.\n"
+            "`the run's log`: `llama-cli` printed the number in this run (GPU and NPU).\n"
+            "`counted later`: the prompt's length was not read from this run, whose log has no count (CPU). The same build counted the\n"
+            "same text with the same model file afterwards: `models/llama-prompt-tokens.tsv` (sha256 of the file and of the text,\n"
+            "thinking on or off, the builds).\n"
+            "`counted from the stored reply`: the reply's length was not read from this run either. The whole reply stands in its\n"
+            "log, and the tokenizer of the same model file read that text again: `models/llama-reply-tokens.tsv` (sha256 of the\n"
+            "file and of the reply). Such a count can be a few tokens off, because a text can be cut into tokens in more than one\n"
+            "way; a count above the task's limit is the limit, where `llama-cli` stops. A log without the whole reply gives none. A\n"
+            "table that uses such a length says \"counted\".\n"
+            "No record is changed.\n\n"
 
             "What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K\n"
             "scores (joined on tag).\n"

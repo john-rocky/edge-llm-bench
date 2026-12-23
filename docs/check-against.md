@@ -101,6 +101,8 @@ lengths. When several fit, the one with the nearest conditions is taken, then th
 choice. The pair is compared only when all conditions above are the same on both sides:
 
 - The prompt length has to be the same. An output length may differ by up to 2 %, and the row says so.
+  llama.cpp's CPU runs do not print how long the reply was. Its length is counted from the stored reply, can be a few
+  tokens off (never above the run's limit), and stands there with the word "counted".
 - Two clock limits of a phone's CPU go together when both stood at most 5 % down at the start, or within 2 points of each
   other, or when both numbers come from one job on a lab phone. How far the limit falls during a run does not count.
 - Two iPhone runs of this repository go together when both started cool. No program can read the limit there.

@@ -589,6 +589,12 @@ def same_bits(a, b):
     return apart is not None and not apart
 
 
+def reply_counted(rows):
+    """Whether the reply's length of one of these device-runs.csv rows was counted afterwards from the stored reply, so that it can be
+    a few tokens off. .get: older summaries."""
+    return any((r.get("gen_tokens_from") or "").startswith("counted") for r in rows)
+
+
 def unlike(plat, task, one, other, metric="decode_tps"):
     """What was not alike when two numbers were timed: [(why, the words of one, the words of the other)], [] = all alike."""
     (arm, a), (other_arm, b) = one, other
@@ -606,12 +612,14 @@ def unlike(plat, task, one, other, metric="decode_tps"):
     ended = [headline_reply(plat, task, x, "stopped") for x in (a, b)]
     for key, what in (("prompt_tokens", "prompt"), ("gen_tokens", "reply")):
         counts = a[key], b[key]
+        words = [f"{what} of {n:.0f} tokens" + (" (counted)" if what == "reply" and x["reply_counted"] else "") if n else ""
+                 for n, x in zip(counts, (a, b))]
         if key == "gen_tokens" and metric == "decode_tps" and any(ended):
             # a decode speed over a short reply, or one past its limit, is held against no other, not even one over a reply as long
             out.append(("a reply was longer than its task allows" if any("longer than" in e for e in ended) else "a reply ended before its token limit",
-                        *(e or (f"reply of {n:.0f} tokens" if n else "") for e, n in zip(ended, counts))))
+                        *(e or said for e, said in zip(ended, words))))
         elif all(counts) and max(counts) - min(counts) > (min(counts) * TOKENS_APART / 100 if what == "prompt" else REPLY_TOKENS_APART):
-            out.append((f"the {what} had not the same number of tokens", *(f"{what} of {n:.0f} tokens" for n in counts)))
+            out.append((f"the {what} had not the same number of tokens", *words))
     if a["wordings"] != b["wordings"] or len(a["wordings"]) > 1:
         out.append(("not the same wording of the text", _wording(a), _wording(b)))
     # rows of before that day keep their orders among themselves
@@ -1833,6 +1841,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         **{key: statistics.median(n) if (n := [v for r in p_runs if (v := fnum(r.get(key)))]) else None
            for key in ("prompt_tokens", "gen_tokens")},
         "gen_tokens_most": max((v for r in p_runs if (v := fnum(r.get("gen_tokens")))), default=None),
+        "reply_counted": reply_counted(p_runs),
         "first_token_clock": " and ".join(sorted({
             "the test app" if "-protocol-r" in (r.get("harness_stamp") or "") else
             re.match(r"litert-lm|onnxruntime-genai|[^-]+", r["runtime"])[0] + "'s own program" for r in p_runs})),
