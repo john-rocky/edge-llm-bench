@@ -882,6 +882,24 @@ def approve(args):
     print(f"{args.by} approved {request['runtime']} {request['version']}: {', '.join(patches) or 'no patches'}")
 
 
+def patched_tree(root, base, patches, directory):
+    """The tree of BASE with these patches on it, made beside ROOT's files and its index."""
+    env = dict(os.environ, GIT_INDEX_FILE=str(Path(directory) / "patched-index"))
+    tree = None
+    for command in (["read-tree", base], *(["apply", "--cached", str(patch)] for patch in patches), ["write-tree"]):
+        result = subprocess.run(["git", "-C", str(root), *command], capture_output=True, text=True, env=env)
+        require(result.returncode == 0, result.stderr.strip() or f"git {command[0]} exited {result.returncode}")
+        tree = result.stdout.strip()
+    return tree
+
+
+def changed_since(root, before):
+    """What HEAD holds otherwise than BEFORE (a commit or a tree), the measured records under results/ aside: a night's
+    results move main several times a day and change nothing a request was made from."""
+    names = git(root, "diff", "--name-only", "-z", "--no-renames", before, "HEAD", "--", ".", ":(exclude)results")
+    return [name for name in names.decode(errors="replace").split("\0") if name]
+
+
 def apply(args):
     folder = Path(args.folder).resolve()
     request_bytes = (folder / "REQUEST.json").read_bytes()
@@ -898,17 +916,23 @@ def apply(args):
     part = args.part
     require(request[part]["patch"], f"no {part} patch in this request")
     root = checkout(args.checkout)
-    tree, names = revision(root, "HEAD^{tree}"), [request[part]["patch"]]
-    if part == "beside" and tree == request["move"].get("tree"):
-        print(f"the pin is on {request['version']} here: no line runs beside it, nothing to stage")
-        return
-    if part == "move" and request["beside"]["patch"] and revision(root, "HEAD") == request["base"]:
+    base, names = request["base"], [request[part]["patch"]]
+    require(subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", base, "HEAD"], capture_output=True).returncode == 0,
+            "HEAD does not come after the request base")
+    changed = changed_since(root, base)
+    if changed:
+        with tempfile.TemporaryDirectory(prefix="version-trigger-apply-") as directory:
+            on = [folder / request[p]["patch"] for p in ("beside", "move") if request[p]["patch"]]
+            if part == "beside" and request["move"]["patch"] and not changed_since(root, patched_tree(root, base, on, directory)):
+                print(f"the pin is on {request['version']} here: no line runs beside it, nothing to stage")
+                return
+            if part == "move" and request["beside"]["patch"]:
+                changed = changed_since(root, patched_tree(root, base, on[:1], directory))
+        require(not changed, f"HEAD differs from the request's {'beside tree' if part == 'move' and request['beside']['patch'] else 'base'} "
+                f"outside results/ ({', '.join(changed[:3])}): prepare the request again")
+    elif part == "move" and request["beside"]["patch"]:
         # without the beside patch before it, both go on as one change: the move takes the lines beside out again
         names = [request["beside"]["patch"], *names]
-    elif part == "move" and request["beside"]["patch"]:
-        require(tree == request["beside"]["tree"], "HEAD tree differs from the beside tree")
-    else:
-        require(revision(root, "HEAD") == request["base"], "HEAD differs from the request base")
     # status does not compare files marked assume-unchanged or skip-worktree: refuse those outright
     hidden = [line[2:] for line in git(root, "ls-files", "-v").decode(errors="replace").splitlines()
               if line[:1].islower() or line[:1] == "S"]

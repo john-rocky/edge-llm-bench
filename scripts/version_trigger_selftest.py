@@ -656,9 +656,33 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         put(later, "notes.txt", "another commit on top of the base\n")
         commit(later, "Unrelated")
         git(later, "apply", "--check", str(folder / "beside.patch"))  # the patch itself would still apply
-        assert "HEAD differs from the request base" in apply(expected=2, target=later)
+        assert "HEAD differs from the request's base outside results/ (notes.txt)" in apply(expected=2, target=later)
         assert git(later, "status", "--porcelain") == ""
-        case("beside apply requires the original HEAD")
+        case("beside apply refuses a main that changed outside results/ since the request")
+        another = temp / "another-history"
+        git(temp, "clone", "-q", str(root), str(another))
+        git(another, "checkout", "-q", "--orphan", "fresh")
+        commit(another, "The same tree, another history")
+        assert "HEAD does not come after the request base" in apply(expected=2, target=another)
+        case("beside apply refuses another history")
+        nightly = temp / "nightly"
+        git(temp, "clone", "-q", str(root), str(nightly))
+        for night in (1, 2):
+            put(nightly, f"results/raw/night-{night}/SESSION.json", {})
+            head = commit(nightly, f"results {night}")
+        apply(target=nightly)
+        assert git(nightly, "rev-parse", "HEAD") == head and (nightly / "matrices/android.cells").read_bytes() == expected
+        assert git(nightly, "diff", "--cached", "--name-only").splitlines() == ["android/engine-pins.json", "matrices/android.cells"]
+        commit(nightly, "The beside part")
+        put(nightly, "results/raw/night-3/SESSION.json", {})
+        commit(nightly, "results 3")
+        apply("move", target=nightly)
+        assert (nightly / "matrices/android.cells").read_bytes() == original
+        commit(nightly, "The move")
+        put(nightly, "results/raw/night-4/SESSION.json", {})
+        commit(nightly, "results 4")
+        assert "the pin is on v0.21.0 here" in apply(target=nightly) and git(nightly, "status", "--porcelain") == ""
+        case("both parts go on after commits that touch results/ alone")
         put(apply_root, "matrices/page.cells", "# dirty\n")
         apply(expected=2)
         git(apply_root, "restore", "matrices/page.cells")
@@ -694,7 +718,7 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         git(temp, "clone", "-q", str(root), str(other))
         put(other, "notes.txt", "neither the base nor the beside tree\n")
         commit(other, "Unrelated")
-        assert "HEAD tree differs from the beside tree" in apply("move", expected=2, target=other)
+        assert "HEAD differs from the request's beside tree outside results/" in apply("move", expected=2, target=other)
         case("the move applies on the base or on the beside tree only")
         phone_weeks(temp, case)
     print(f"OK {cases} cases")
