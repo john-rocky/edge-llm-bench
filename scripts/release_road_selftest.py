@@ -859,6 +859,7 @@ def waiting_drop(w):
     text, tip = w.on_main(CELLS), w.tip
     # it was prepared with the lines there, and changes the one above them
     prepared(w, folder, sheet, {CELLS: text.replace("example/excluded", "example/changed")})
+    assert w.road("status").splitlines()[-1].startswith("executorch-v1.6.0 waits to go onto main (it lands by ") and ": " not in w.road("status").splitlines()[-1]
     said = w.road("drop", NAME, rc=1)
     assert "would no longer apply without these lines" in said and w.tip == tip, said
     patch = (sheet / "all.patch").read_bytes()
@@ -866,8 +867,10 @@ def waiting_drop(w):
     assert "does not apply to main as it is" in w.road("drop", NAME, rc=1) and w.tip == tip
     (sheet / "all.patch").unlink()
     assert "its patch was not found" in w.road("drop", NAME, rc=1) and w.tip == tip
+    assert "its patch was not found, and no line goes in or out" in w.road("status")
     put(folder, "executorch-v1.6.0.ready", "tag v1.6.0\n")
     assert "executorch-v1.6.0.ready has no line `patch FILE`, so whether" in w.road("drop", NAME, rc=1) and w.tip == tip
+    assert "executorch-v1.6.0 waits to go onto main: executorch-v1.6.0.ready has no line `patch FILE`" in w.road("status")
     # one that takes the lines out itself would leave another tree
     prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")}, form="json")
     assert "went out of the lists" in w.road("drop", NAME) and w.beside() == 0
@@ -883,6 +886,7 @@ def past_move(w):
     put(w.temp, "moves/b200.ready", dict(monday=(TODAY - datetime.timedelta(days=1)).isoformat(), patch="/nowhere/all.patch"))
     said = w.tick()
     assert "b200 was to land by" in said and "nothing says whether it did" in said and w.state["person"] and not w.beside(), said
+    assert "b200 was to land by" in w.road("status").splitlines()[-1]
     put(w.temp, "moves/b200.landed", "done\n")
     w.tick()
     assert w.beside() == 3

@@ -2,7 +2,7 @@
 """release_road — from "a new release is out" to "tonight's lists hold it beside the pinned version".
 
   python3 scripts/release_road.py tick [--dry-run]        # the next step of every release, then end
-  python3 scripts/release_road.py status                  # one line per release
+  python3 scripts/release_road.py status                  # one line per release, and per prepared pin move that waits
   python3 scripts/release_road.py drop RELEASE [--why W] [--platform P]  # take its lines beside the pin out, in one commit
   python3 scripts/release_road.py retry RELEASE           # try again what waits for a person
   python3 scripts/release_road.py take llama.cpp-b13642   # this build of llama.cpp next, not the newest one
@@ -1302,8 +1302,8 @@ class Road:
     def hold_moves(self, rel, moves, tip, tree, how):
         """Held unless the patch of each of the MOVES goes onto TREE, main WITH these lines or WITHOUT them, as it goes onto TIP."""
         for name, patch, until in moves:
-            if not os.path.isfile(patch):
-                raise Waits(f"held: {name} waits to go onto main{until} and {'its patch was not found' if patch else f'{name}.ready has no line `patch FILE`'}, so whether it still applies "
+            if self.lacks(name, patch):
+                raise Waits(f"held: {name} waits to go onto main{until} and {self.lacks(name, patch)}, so whether it still applies "
                             f"{how} these lines is unknown; tried again at the next tick")
             with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
                 alone, after = self.goes_on(tip, patch, tmp, "alone"), self.goes_on(tree, patch, tmp, "after")
@@ -1319,6 +1319,11 @@ class Road:
             raise Waits(f"held: {name} waits to go onto main{until} and " +
                         (f"would no longer apply {how} these lines" if alone else "does not apply to main as it is, so nothing can be proved")
                         + "; tried again at the next tick, on main once it is decided")
+
+    @staticmethod
+    def lacks(name, patch):
+        """What is missing of the prepared move NAME whose .ready file says PATCH, or ""."""
+        return "" if os.path.isfile(patch) else "its patch was not found" if patch else f"{name}.ready has no line `patch FILE`"
 
     @staticmethod
     def move_facts(path):
@@ -2010,7 +2015,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="command", required=True)
     t = sub.add_parser("tick", help="the next step of every release")
     t.add_argument("--dry-run", action="store_true", help="everything but the pushes")
-    sub.add_parser("status", help="one line per release")
+    sub.add_parser("status", help="one line per release, and per prepared pin move that waits")
     d = sub.add_parser("drop", help="take a release's lines beside the pin out, in one commit")
     d.add_argument("release")
     d.add_argument("--why", default="taken out with the drop command", help="the reason, word for word in the commit message; "
@@ -2024,9 +2029,16 @@ def main(argv=None):
     args = ap.parse_args(argv)
     top = os.path.realpath(args.root)
     if args.command == "status":
-        for rel in Road(top).releases():
+        road = Road(top)
+        for rel in road.releases():
             done = ", ".join(f"{k} {v['at'][5:16]}" for k, v in rel.state["steps"].items())
             print(f"{rel.name}: {done}; {rel.state.get('closed') or (rel.state.get('stop') or {}).get('why') or rel.state.get('next')}")
+        try:
+            for name, patch, until in road.waiting():
+                print(f"{name} waits to go onto main{until}" + (f": {road.lacks(name, patch)}, and no line goes in or out before it is there"
+                                                                if road.lacks(name, patch) else ""))
+        except (Held, Waits) as e:
+            print(e)
         return 0
     started, t0 = time.strftime("%F %T"), time.monotonic()
     os.makedirs(os.path.join(top, STATES_REL), exist_ok=True)
