@@ -571,8 +571,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             if engine_dir:
                 side_cond["engineCommand"] = shown_cmd
                 if engine_dir.endswith("-snapdragon"):
-                    cpu_cond, backend_flags = run_cell.snapdragon_cpu(console, binname, tests)
-                    side_cond.update(cpu_cond)
+                    stayed, backend_flags = run_cell.snapdragon_cpu(console, binname, tests)
+                    side_cond.update(stayed)
         elif engine_dir and runtime == "llama.cpp":
             device = run_cell.LLAMA_DEVICES[job["backend"]]
             bench = binname == "llama-bench"

@@ -3069,8 +3069,8 @@ def main():
             # as the flat build does, so there is no device to witness; a Snapdragon build could leave the CPU
             side_cond = {"engineBuild": args.engine_build, "engineCommand": shown_cmd}
             if engine_dir.endswith("-snapdragon"):
-                cpu_cond, backend_flags = snapdragon_cpu(console, binname, tests)
-                side_cond.update(cpu_cond)
+                stayed, backend_flags = snapdragon_cpu(console, binname, tests)
+                side_cond.update(stayed)
         elif engine_dir:
             device = LLAMA_DEVICES[args.backend]
             bench = binname == "llama-bench"

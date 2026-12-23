@@ -104,7 +104,8 @@ class SnapdragonCpuTests(unittest.TestCase):
                 argv = ["run_cell.py", "--runtime", "llama.cpp", "--task", "short-chat", "--model-id", "o/m", "--runs", "1",
                         "--file", str(model), "--out", tmp, "--serial", "NEVER-CONNECT", "--engine-build", tag]
                 # a phone without a Qualcomm chip: the file says so at its start and goes on
-                console = (f"E ggml-hex: failed to load libcdsprpc.so\n===ENGINE_OUTPUT===\n{log}[ Prompt: 77.9 t/s | Generation: 34.0 t/s ]\n"
+                console = ("CPUPOLICY policy0 3000000 0 1 2 3\nCPUMAX 3000000\nCpus_allowed_list:\t0-3\n"
+                           f"E ggml-hex: failed to load libcdsprpc.so\n===ENGINE_OUTPUT===\n{log}[ Prompt: 77.9 t/s | Generation: 34.0 t/s ]\n"
                            "EXIT_CODE=0\n")
                 with patch.object(sys, "argv", argv), patch.dict(os.environ, {}), \
                      patch.object(cell, "ensure_model", return_value=("/m.gguf", str(model))), \
@@ -112,7 +113,8 @@ class SnapdragonCpuTests(unittest.TestCase):
                      patch.object(cell, "push_two_pass", return_value={}), \
                      patch.object(cell, "observed_engine", return_value=(tag, "sha")), \
                      patch.object(cell, "load_pins", return_value={}), patch.object(cell, "adb", return_value="present"), \
-                     patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": "none"}), \
+                     patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": "one"}), \
+                     patch.dict(cell.phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None, "libs": "/vendor/lib64"}}, clear=True), \
                      patch.object(cell, "thermal_status", return_value=(0, "nominal")), \
                      patch.object(cell, "screen_conditions", return_value={}), patch.object(cell, "cpu_policies", return_value={}), \
                      patch.object(cell, "battery", return_value={"batteryLevel": 0.9, "batteryState": "charging"}), \
@@ -124,6 +126,9 @@ class SnapdragonCpuTests(unittest.TestCase):
                     self.assertEqual((said["engineBuild"], said.get("ggmlDevice"), said.get("nGpuLayers")), (tag, *wanted))
                     self.assertEqual(FLAGS in said["engineCommand"], tag == TAG)
                     self.assertEqual("backendRegistered" in said, tag == TAG)
+                    self.assertEqual(":/vendor/lib64 " in said["engineCommand"], tag == TAG)
+                    # without the clock two rows on a CPU are not compared
+                    self.assertEqual((said["cpuMaxFreqMHz"]["policy0"]["start"], said["cpusAllowedList"]), (3000, "0-3"))
                     self.assertEqual([x for x in said.get("protocolFlags", []) if x == "backend-not-registered"], flags)
 
 
