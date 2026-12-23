@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """./bench cloud-week from its first call to its last line, against the stand-ins of fake_cloud.py. No account, no network.
 
-    python3 scripts/cloud_week/test_week.py [-k name]
+    python3 scripts/cloud_week/test_week.py                 every test, in up to six processes side by side
+    python3 scripts/cloud_week/test_week.py --part 2/4      the second of four parts alone, in one process
+    python3 scripts/cloud_week/test_week.py -k name         as unittest does, with its names and options
 """
+import concurrent.futures
 import hashlib
 import io
 import itertools
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -1661,5 +1665,40 @@ class TellTest(unittest.TestCase):
             self.assertEqual(self.again(DAY), (True, "news\n"))
 
 
+def all_tests():
+    classes = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
+    return [test for tests in classes for test in tests]
+
+
+def run_part(words):
+    """--part K/N, every N-th test from the K-th on -> the exit code."""
+    k, n = (int(x) for x in words.split("/"))
+    if not 1 <= k <= n:
+        sys.exit(f"--part {words}: the first number goes from 1 to the second")
+    return 0 if unittest.TextTestRunner().run(unittest.TestSuite(all_tests()[k - 1::n])).wasSuccessful() else 1
+
+
+def side_by_side():
+    """-> the exit code of all tests: 1 when a part fails, and when the parts together ran fewer tests than there are."""
+    count, at_once = len(all_tests()), min(6, os.cpu_count() or 1)
+    parts = min(count, 4 * at_once)      # four for each process, so that a long test holds up no other
+    ran, failed = 0, []
+    with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
+        def run(k):
+            return subprocess.run([sys.executable, *(["-B"] if sys.dont_write_bytecode else []), __file__, "--part", f"{k}/{parts}"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        for k, part in enumerate(pool.map(run, range(1, parts + 1)), 1):
+            print(part.stdout, end="", flush=True)
+            said = re.findall(r"^Ran (\d+) tests? in ", part.stdout, re.M)
+            ran += int(said[-1]) if said else 0
+            failed += [f"{k}/{parts}"] if part.returncode or not said else []
+    print(f"\n{ran} of {count} tests ran, in {parts} parts" + (f"; FAILED: --part {', --part '.join(failed)}" if failed else ""))
+    return 1 if failed or ran != count else 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        sys.exit(side_by_side())
+    if sys.argv[1] == "--part":
+        sys.exit(run_part(sys.argv[2]))
     unittest.main()
