@@ -107,6 +107,8 @@ In a private repository GitHub counts the minutes of the job against your plan. 
 
 ExecuTorch then runs in turns with the two others. The bench publishes the ExecuTorch files of these two models, made from the original weights at the same 4 bits: [how](executorch-arm-v1.md#on-cloud-phones). ExecuTorch's speeds come from the first pass of a new process, those of the two others from a pass after a warm-up, so the page names no faster one between them.
 
+Tried once so far: Qwen3 0.6B on one cloud Galaxy S26, on 23 December 2026. All three launches of ExecuTorch gave a number. Qwen3 1.7B and the other phones have not run yet.
+
 ## Whose code runs with your sign-in
 
 The workflow runs the code of this repository at the commit whose sha you wrote. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
