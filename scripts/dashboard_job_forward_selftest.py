@@ -27,7 +27,7 @@ import dashboard_post
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = ("scripts", "android/bench", "android/ddp", "android/scripts", "ops", "matrices")
-FILES = ("android/engine-pins.json", "environment.lock.json", ".gitignore", "bench")
+FILES = ("android/engine-pins.json", "android/phone-settings.json", "environment.lock.json", ".gitignore", "bench")
 EVENING = ("auto", "--only", "s26", "--evening-send")
 CELLS_REL = "matrices/dashboard-text-v1.cells"
 MARK = '\nif __name__ == "__main__":\n    FROM_COMMAND_LINE = True\n'
