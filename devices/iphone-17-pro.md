@@ -31,7 +31,7 @@ open BenchmarkApp.xcodeproj
 
 ## Results
 
-See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 17 Pro`.
+What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). Its runs are the rows with `iPhone18,1` in the column `device` of `results/summary/device-runs.csv`.
 
 ## Thermal admission for charts (2026-08-26)
 

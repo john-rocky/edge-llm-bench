@@ -76,14 +76,9 @@ await container.perform { context in
 }
 ```
 
-## Models tested in this benchmark
+## Models
 
-- `mlx-community/Qwen3-0.6B-4bit` (default — small, fast, good quality)
-- `mlx-community/Qwen3-1.7B-4bit`
-- `mlx-community/SmolLM3-3B-4bit`
-- `mlx-community/Llama-3.2-1B-Instruct-4bit`
-- `mlx-community/gemma-3-1b-it-qat-4bit`
-- `mlx-community/gemma-4-e2b-it-4bit`
+What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md); the models are the `model_id`s of the `mlx-swift` rows in `results/summary/device-runs.csv`.
 
 The full registry is in `LLMRegistry` (`Libraries/MLXLLM/LLMModelFactory.swift` upstream).
 

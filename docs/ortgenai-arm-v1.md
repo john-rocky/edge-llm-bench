@@ -166,7 +166,7 @@ model_benchmark -i <folder> -e cpu -l 1024 --use_random_tokens -g 256 -r 1 -w 0 
   no earlier model run; appended in one `AppendTokenSequences` call.
 - Decode: `GenerateNextToken` until prompt + 256 tokens; the tool sets `min_length` = prompt + generation, so EOS
   cannot end it. The first call picks from the prefill logits (no forward pass), the other 255 each run one.
-- One measured iteration, no warmup, one process per run: every Android run is cold, as on the other Android arms.
+- One measured iteration, no warmup, one process per run: every Android run is cold.
 - `-ml` = `context-tokens` (2048): the KV allocation every ORT row pins.
 - The pick is the folder's `genai_config.json` `search` block (the tool sets only `max_length` and `min_length`;
   the Qwen3 CPU folders: `do_sample` true, `top_k` 20, `top_p` 0.95, temperature 0.6); the record keeps it
@@ -395,17 +395,17 @@ prefill within 2.5 % of each other and give bit-identical logits. Records:
 `results/raw/2026-10-09-ortgenai-33202-rebench-s26-android/` (`summary.json`,
 `logits_summary.json`; the raw logits stay out of the repo).
 
-## Status (2026-10-08)
+## Status
 
-Wired on the Mac, Android and the iPhone: cells, the drivers and the app adapter, the
-records' shape, the summary, the bench table and the dashboard page. The first iPhone 18 Pro
+On which devices this arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+Its first sittings, of 2026-10-08: the first iPhone 18 Pro
 dashboard sitting is in (`results/raw/2026-10-08-dashboard-ortgenai-v1-iphone18pro-*-ios/`): the
 six Qwen3 cells measured, the three 1K cells carrying the gate's flag after the runner's one retry
 (0.6B SPREAD; 1.7B and 4B HOT, thermal state fair / serious). The first Galaxy S26 dashboard
 sitting is in (`results/raw/2026-10-08-dashboard-ortgenai-v1-s26-*-android/`):
 Qwen3 0.6B short-chat measured, Qwen3 1.7B short-chat counted under the
 cpu-cap-rule line (its three runs' ceiling fell 12-14 %), the other four cells
-without a valid run (ceiling down 19-58 %, the section above). The other numbers so far are
+without a valid run (ceiling down 19-58 %, the section above). The numbers before them are
 smokes (the Mac 2026-10-07 runs and the wiring smoke, the Mac 2026-10-08 warm-regime smoke —
 one engine process, run 1 cold and runs 2-4 warm — and the Galaxy S26 driver smoke), not
 dashboard measurements.

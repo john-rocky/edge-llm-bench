@@ -1,7 +1,8 @@
 # Continuous benchmarking
 
 Status: design notes (2026-07-20). The measurement layer they schedule is real and shipped
-(see README + `results/raw/*/SUMMARY.txt` audit trails).
+(see README + `results/raw/*/SUMMARY.txt` audit trails). "Today" below is that day: the scheduler, the regression gate and
+Android runs exist since (`docs/dashboard-recurring-job-v1.md`, `methodology/android.md`).
 
 ## What exists today vs. what "continuous" adds
 

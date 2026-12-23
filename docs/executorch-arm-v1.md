@@ -222,12 +222,11 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 
 - Mac: run 1 cold, runs 2..N warm (`llama_main --warmup`); the Mac headline is warm.
   `gemma4_e2e_runner` has no warmup, so the Mac Gemma 4 rows are excluded with that reason.
-  Android: cold only, one fresh process per run, as the other Android arms.
+  Android: cold only, one fresh process per run.
   iPhone: run 1 cold (the model loads in the app process), runs 2..N warm in the same process,
   the runner's KV position reset before every run.
 - Own exports, not published artifacts; the label says so.
 - Prefill includes tokenization with `llama_main` and excludes it with `gemma4_e2e_runner`.
-- Vulkan, QNN and the Mac GPU backends are not measured.
 - Pixel 8a: the launches run under `taskset f0` (cpus 4-7, the phone's device env in
   `devices/pixel-8a.md`, as the llama.cpp arm) and the runner keeps that mask
   (`conditions.cpusAllowedList` 4-7), so `llama_main`'s 9 threads share four cores. That makes the
@@ -239,8 +238,8 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
   `exclude-on=pixel8a`.
 - iPhone: the ExecuTorch 1.5.0 runtime (the newest release Swift package) runs the 1.5.1 exports;
   the prompt token count is the host tokenizer's, and the times are the adapter's wall clock.
-- The weekly job runs the Mac rows since 2026-10-08 (section "Weekly job"); the Android and
-  iPhone rows are by-hand sittings.
+- The weekly job runs the Mac rows since 2026-10-08 and the Android rows since 2026-12-20 (section "Weekly job");
+  the iPhone rows are by-hand sittings.
 - Name an ExecuTorch sitting `<date>-dashboard-executorch-…`: the dashboard page
   reads only campaigns whose name contains `dashboard`.
 
@@ -323,12 +322,6 @@ The three models take about 4.2 GB of app storage (`.pte` 469 + 1,204 + 2,469 MB
 11 MB each). Records are pulled by the iPhone runner as for every other arm
 (`Documents/results`).
 
-Before the first sitting, the iPhone runner (`scripts/bench_matrix_iphone.sh`) has to map an
-executorch row: it forwards a row's `backend=` as `--litert-backend` for every runtime, which the
-app refuses for `xnnpack` (`YARDSTICK_FATAL bad --litert-backend`), and its capture gate looks the
-records up by the cells runtime (`executorch_…`) while their files carry the record runtime
-(`executorch-xnnpack_…`).
-
 ### Install (a person, Xcode)
 
 1. Open `ios/BenchmarkApp/BenchmarkApp-executorch.xcodeproj` (after `scripts/bootstrap.sh` has filled `Vendored/`).
@@ -337,22 +330,14 @@ records up by the cells runtime (`executorch_…`) while their files carry the r
 4. Scheme `BenchmarkApp`, Run, Build Configuration `Release` (records state it as `device.buildConfiguration`); run it on the bench iPhone, which replaces the Core AI build.
 5. Stage the models (above) before the sitting.
 
-## Status (2026-10-08)
+## Status
 
-Measured on the Mac Studio M4 Max (XNNPACK, Qwen3 0.6B / 1.7B / 4B, both text tasks, campaign
-`2026-10-08-dashboard-executorch-v1-m4max-mac`), partially on the Galaxy S26
-(`2026-10-08-dashboard-executorch-v1-s26-android`: the Qwen3 0.6B short-chat cell; the phone
-capped a CPU the runner ran on in every other launch, so those cells have no valid run) and on
-the Pixel 8a (`2026-10-08-dashboard-executorch-v1-pixel8a-android`: the Qwen3 0.6B short-chat
-cell; the phone left USB during the 1K unit). The MLX delegate ran a smoke on the Mac
-(`2026-10-08-executorch-gpu-smoke-m4max-mac`, not a dashboard sitting). Earlier smokes (on
+On which devices this arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+The first sittings are `results/raw/2026-10-08-dashboard-executorch-v1-*`. The smokes before them (on
 the Mac, on the S26, and the Gemma 4 E2B run with `gemma4_e2e_runner`; `llama_main
 --method_name text_decoder` exits 1 on that export) are not measurements. The runners' output of those smokes is
 the parser fixture (`android/bench/testdata/executorch/`), and `android/bench/selftest.py` runs
 the Android path end to end on it with no phone.
-
-iPhone: the app is built with the ExecuTorch package (an unsigned Release compile on
-the Mac); it has not run on a phone yet.
 
 ## Protocol row (`native-benchmark-<P>x<D>`, Android, Qwen 3)
 
@@ -429,14 +414,15 @@ no run. Matrix rows go through `./bench matrix matrices/dashboard-executorch-v1-
 ## Weekly job
 
 The recurring job (`./bench dashboard-job`, `docs/dashboard-recurring-job-v1.md`) measures
-`matrices/dashboard-text-v1.cells`, or its Android storage halves, and those files do not carry
-the ExecuTorch rows: adding them is an owner decision. Once they carry them, a sitting needs:
+`matrices/dashboard-text-v1.cells`, or its Android storage halves. The Mac's ExecuTorch rows are in
+that file since 2026-10-08. The Android rows are a list of their own, `matrices/dashboard-executorch-v1-android.cells`, which the
+job runs on the Galaxy S26, the Pixel 8a and the Pixel 11 Pro (`extra_cells` in `ops/dashboard-v1/schedule.json`). The iPhone rows
+run by hand. A sitting with these rows needs:
 
 - Android: the runner directory on the phone (`adb push android/bin/executorch-v1.5.1
-  /data/local/tmp/llmbench/`, by hand and left there, as the other engines are). A cell whose
-  runner is missing still waits its cooldown in every round (its `.pte` is pushed in the first),
-  then stops before the launch (a `FAILURES.txt` line each time): the ten rows cost about 1.9 h of
-  the phone for no record. `android/scripts/executorch_matrix_android.sh` removes that directory
+  /data/local/tmp/llmbench/`, by hand and left there, as the other engines are). The job skips
+  the list while a runner is missing. In a by-hand sitting such a cell waits its cooldown in every round, then stops before
+  the launch (a `FAILURES.txt` line each time). `android/scripts/executorch_matrix_android.sh` removes that directory
   after its window even when it found it there, so a by-hand window between two sittings takes it
   away. Also: the `.pte` files with their recipe.json, tokenizer and rendered prompts under
   `ET_MODEL_DIR` of the checkout the job runs in (each cell pushes its `.pte`; the halves'

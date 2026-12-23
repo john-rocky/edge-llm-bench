@@ -285,16 +285,16 @@ the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
   the process's `phys_footprint` (a 4-bit and an unpalettized export of the same model peak at
   about the same footprint), so the figure does not compare with the GPU arms' figures. The
   iPhone figure is the same `phys_footprint` window as every Apple arm's and ranks with them.
-- The weekly job does not run these cells yet (the arm joins a weekly file
-  only after its first sittings).
+- The weekly job runs the Mac cells since 2026-12-19 (`matrices/dashboard-coreai-v1-mac.cells`); the iPhone
+  cells run by hand.
 - Name a sitting `<date>-dashboard-coreai-v1-<device>`: the dashboard page reads only campaigns
   whose name contains `dashboard`.
 
-## Status (2026-10-08)
+## Status
 
-Wired, not measured. The app and the yardstick are built on the pin; Gemma 4 E2B was exported
-with Apple's pipeline and ran one smoke on the Mac Studio M4 Max (not a measurement, not a
-sitting): the bundle loaded on `StaticShapeEngine`, the text task decoded the same text the
+On which devices this arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+Before the first sitting Gemma 4 E2B, exported with Apple's pipeline, ran one smoke on the Mac Studio M4 Max (not a
+measurement, not a sitting): the bundle loaded on `StaticShapeEngine`, the text task decoded the same text the
 earlier d30b086 export did (byte for byte), the GPU stayed idle during generation, the
 records stamped `core-ai-ane` and `1.0.0-10-gbd3c539`, and the protocol lines imported as
 schema-v1 records. Gemma 4 E4B and Qwen3 0.6B / 1.7B / 4B were exported the same way and ran
@@ -303,8 +303,7 @@ the text task passed the capture gate, Gemma 4 E4B ended at its end of turn as a
 replies stayed inside `<think>` for all 256 tokens, and the protocol lines imported. Per GPU
 client (`ioreg` `AppUsage.accumulatedGPUTime`) the yardstick held no GPU time during any load and
 none in the E4B runs; during the Qwen3 generations it submitted GPU work for a small part of the
-time (what it is was not identified) — far less than a decode on the GPU would take. No dashboard
-sitting has run on either platform.
+time (what it is was not identified) — far less than a decode on the GPU would take.
 
 ## Run one cell
 

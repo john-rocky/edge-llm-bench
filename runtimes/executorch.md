@@ -1,10 +1,10 @@
-# ExecuTorch (CoreML backend)
+# ExecuTorch
 
 PyTorch's mobile inference stack, with a CoreML delegate that targets the ANE/GPU.
 
 - Repository: <https://github.com/pytorch/executorch>
 - License: BSD
-- Backend: CoreML delegate (ANE/GPU) on iOS, plus XNNPACK CPU fallback
+- Backend here: XNNPACK on the CPU, on the Mac also the MLX delegate on the GPU
 
 ## Strengths
 
@@ -18,6 +18,6 @@ PyTorch's mobile inference stack, with a CoreML delegate that targets the ANE/GP
 - Model export pipeline is involved (`torch.export` → ExecuTorch program → CoreML delegation).
 - iOS XCFramework distribution exists but build-from-source is non-trivial.
 
-## Status
+## How it runs here
 
-Optional future target. Stub adapter only.
+ExecuTorch's own runners on our own exports: [`docs/executorch-arm-v1.md`](../docs/executorch-arm-v1.md). What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md).

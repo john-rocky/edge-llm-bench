@@ -689,8 +689,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "not publish cross-runtime standings.")
     L.append("")
     L.append("Reading rules: **warm** = median of same-session warm runs (Apple lanes); "
-             "**cold** = median of the session's fresh-process runs (Android v1 has no "
-             "warm regime). Arms compare only within one device and one model; each cell "
+             "**cold** = median of the session's fresh-process runs (Android: the first "
+             "pass of each launch). Arms compare only within one device and one model; each cell "
              "runs its arm's own published recipe (artifact, quantization, engine pin in "
              "the detail table) — a different recipe is a different deployment profile, "
              "not a win. One grid per device and task; columns are alphabetical, rows are in "

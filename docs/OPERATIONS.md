@@ -686,6 +686,7 @@ outputs under `automation/sessions/`).
 - **The SPM-built Mac yardstick silently lacks four runtimes** — matrix
   runners refuse the `spm-lite` flavor; always build via
   `scripts/build_yardstick_mac.sh`.
-- **Android has no warm regime in v1** and no TTFT on llama-cli; every
-  deviation is listed in `methodology/android.md`.
+- **On Android a short chat and every llama-cli run are cold**, and llama-cli
+  gives no TTFT; which runs are warm, and every other deviation, are listed in
+  `methodology/android.md`.
 - **Android `conditions.screen` is a reading only since 2026-09-26**: the runners read `mWakefulness` before every launch (`on-usb` / `off-usb (mWakefulness=…)`, `conditions.screenSource`); an older row without `screenSource` that says `on-usb` carries a fixed string.

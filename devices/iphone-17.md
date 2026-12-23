@@ -28,4 +28,4 @@ but the base GPU/thermal tier and 8 GB RAM, so it shows what the newest silicon 
 
 ## Results
 
-See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 17`.
+What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). A device without a line there has no stored run that counts.

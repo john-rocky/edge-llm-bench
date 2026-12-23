@@ -355,8 +355,8 @@ def chart_crossarm_table():
         "Values are the leaderboard render's (shipped raw -> build_summary -> render_leaderboard): latest capture session per cell, never pooled "
         "across sessions — warm = median of same-session warm runs, cold = median "
         "of the session's cold runs.\nLFM2.5 LiteRT cells run at context 1024 (the "
-        "file's exported prefill plan — LiteRT-LM#3129); Android v1 has no warm "
-        "regime (methodology/android.md).")
+        "file's exported prefill plan — LiteRT-LM#3129); Android numbers are "
+        "cold (methodology/android.md).")
 
 
 def chart_demo_models_table():

@@ -15,28 +15,14 @@ The reference C++ implementation of GGUF inference, with a Metal backend on Appl
 
 ## Weaknesses
 
-- C++ API. Requires a Swift wrapper (we use `llama.cpp.swift` via SwiftPM, or hand-roll one).
+- C API. A Swift app needs a wrapper of its own.
 - No native streaming primitive — caller manages a token-eval loop.
 - Cancellation requires manual flag checking.
 - Build-time configuration matters (`LLAMA_METAL`, `GGML_NATIVE`, etc.); a misconfigured build is silently slower.
 
-## iOS integration notes (planned, not yet implemented)
+## How it runs here
 
-Two practical paths:
+- iPhone and Mac: [`LlamaCppRuntime.swift`](../ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift) calls the release's own `llama.xcframework`, which `ios/BenchmarkApp/scripts/bootstrap.sh` downloads.
+- Android and Windows: the release's own command line programs ([`methodology/android.md`](../methodology/android.md), [`windows/README.md`](../windows/README.md)).
 
-1. **SwiftPM via the unofficial `LLama.cpp.swift` package** — fastest to get running, but the wrapper's API surface and update cadence is owned by the wrapper author.
-2. **Vendor `llama.cpp` as a git submodule and build with a small Swift bridge** — more control, more maintenance.
-
-We will use option (1) for v0.1 and may switch to (2) once the GGUF model selection lands.
-
-## Models targeted
-
-- `Qwen2.5-0.5B-Instruct.Q4_K_M.gguf`
-- `Llama-3.2-1B-Instruct.Q4_K_M.gguf`
-- `gemma-3-1b-it.Q4_K_M.gguf`
-
-GGUF conversions live under each model's HF page or in the `bartowski` and `unsloth` namespaces.
-
-## Status
-
-Stub adapter only. Wired up via `LLMRuntime` protocol so the rest of the app can call it; returns `unsupported` until the bridge is integrated.
+What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md).

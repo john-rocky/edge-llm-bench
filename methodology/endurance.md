@@ -51,7 +51,7 @@ per-call cap, and per-turn engine counters, which the cross-runtime
 `LLMRuntime.generate` surface deliberately does not expose (same precedent as
 `--litert-native-benchmark`). This lane produces **no cross-runtime rows**.
 Platforms: Mac (`EnduranceChatTask` in the Swift yardstick,
-`matrices/endurance-mac.cells`) and Android (see the Android section below).
+`matrices/endurance-mac.cells`), iPhone (the same task in the app) and Android (see the Android section below).
 
 ## What is recorded
 

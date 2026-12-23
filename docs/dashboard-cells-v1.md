@@ -50,7 +50,7 @@ NVIDIA GPUs only.
 | Model | In v1 | Note |
 |---|---|---|
 | Gemma 4 E2B | yes | measured before on LiteRT (all platforms); MLX and llama.cpp rows are new |
-| Gemma 4 E4B | yes | never measured in this repo on any arm |
+| Gemma 4 E4B | yes | new on every arm |
 | Qwen3 0.6B | yes | the anchor model; measured on every arm that had rows |
 | Qwen3 1.7B | yes | litert-community has shipped an INT8 `.litertlm` since 2026-06-25 and the dynamic INT4 wi4b32 GPU build since 2026-08-05; the catalog carried only our own conversion until today's entry |
 | Qwen3 4B | yes | LiteRT measured on iPhone (2026-08-19, thermally noisy); everything else new |
@@ -79,13 +79,13 @@ verified 2026-07-18, catalog comment).
 
 ### Android — Galaxy S26 / Pixel 8a (two LiteRT cells per model: cpu, gpu; llama.cpp = official CPU-only binary)
 
-| Model | LiteRT-LM file (cpu / gpu) | llama.cpp GGUF | rows so far (both devices) |
-|---|---|---|---|
-| Qwen3 0.6B | `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm` (both; `qwen3_0_6b_mixed_int4.litertlm` until 2026-10-19, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `Qwen3-0.6B-Q4_K_M.gguf` (session anchor) | all three |
-| Qwen3 1.7B | `Qwen3_1.7B.litertlm` (INT8) / `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` | `Qwen3-1.7B-Q4_K_M.gguf` | none |
-| Gemma 4 E2B | `gemma-4-E2B-it.litertlm` (both) | `gemma-4-E2B-it-Q4_K_M.gguf` | LiteRT gpu |
-| Qwen3 4B | `qwen3_4b_mixed_int4.litertlm` (both) | `Qwen3-4B-Q4_K_M.gguf` | none |
-| Gemma 4 E4B | `gemma-4-E4B-it.litertlm` (both) | `gemma-4-E4B-it-Q4_K_M.gguf` | none |
+| Model | LiteRT-LM file (cpu / gpu) | llama.cpp GGUF |
+|---|---|---|
+| Qwen3 0.6B | `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm` (both; `qwen3_0_6b_mixed_int4.litertlm` until 2026-10-19, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `Qwen3-0.6B-Q4_K_M.gguf` (session anchor) |
+| Qwen3 1.7B | `Qwen3_1.7B.litertlm` (INT8) / `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` | `Qwen3-1.7B-Q4_K_M.gguf` |
+| Gemma 4 E2B | `gemma-4-E2B-it.litertlm` (both) | `gemma-4-E2B-it-Q4_K_M.gguf` |
+| Qwen3 4B | `qwen3_4b_mixed_int4.litertlm` (both) | `Qwen3-4B-Q4_K_M.gguf` |
+| Gemma 4 E4B | `gemma-4-E4B-it.litertlm` (both) | `gemma-4-E4B-it-Q4_K_M.gguf` |
 
 ### iPhone 17 Pro and Mac M4 Max (same ids on both; LiteRT and llama.cpp on Metal, MLX on Metal; Core AI on the GPU engine since v2)
 
@@ -99,17 +99,16 @@ now counts channel text like plain content, so every arm is capped at the same t
 and TTFT means the first generated token on every arm; rows captured before that date under
 this id keep their recorded values and are read with this note.
 
-| Model | LiteRT-LM | MLX | llama.cpp | Core AI (v2, own export) | rows so far (iPhone / Mac), v1 arms |
-|---|---|---|---|---|---|
-| Qwen3 0.6B | `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (`litert-community/Qwen3-0.6B` until 2026-10-19 and for the LiteRT-LM session anchor, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `mlx-community/Qwen3-0.6B-4bit` (session anchor) | `unsloth/Qwen3-0.6B-GGUF/Q4_K_M` (new catalog entry) | `core-ai/qwen3-0.6b-4bit-gpu` — INT4 dynamic, macOS-27-era export (the 26-era one decodes garbage; below) | LiteRT, MLX / LiteRT, MLX |
-| Qwen3 1.7B | `litert-community/Qwen3-1.7B` (new catalog entry) | `mlx-community/Qwen3-1.7B-4bit` | `unsloth/Qwen3-1.7B-GGUF/Q4_K_M` (new catalog entry) | `core-ai/qwen3-1.7b-gpu` — INT4 dynamic | none |
-| Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-engine-patch` | LiteRT / LiteRT |
-| Qwen3 4B | `litert-community/Qwen3-4B` | `mlx-community/Qwen3-4B-4bit` | `unsloth/Qwen3-4B-GGUF/Q4_K_M` | `core-ai/qwen3-4b-gpu` — INT4 dynamic | LiteRT / none |
-| Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` | none |
+| Model | LiteRT-LM | MLX | llama.cpp | Core AI (v2, own export) |
+|---|---|---|---|---|
+| Qwen3 0.6B | `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (`litert-community/Qwen3-0.6B` until 2026-10-19 and for the LiteRT-LM session anchor, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `mlx-community/Qwen3-0.6B-4bit` (session anchor) | `unsloth/Qwen3-0.6B-GGUF/Q4_K_M` (new catalog entry) | `core-ai/qwen3-0.6b-4bit-gpu` — INT4 dynamic, macOS-27-era export (the 26-era one decodes garbage; below) |
+| Qwen3 1.7B | `litert-community/Qwen3-1.7B` (new catalog entry) | `mlx-community/Qwen3-1.7B-4bit` | `unsloth/Qwen3-1.7B-GGUF/Q4_K_M` (new catalog entry) | `core-ai/qwen3-1.7b-gpu` — INT4 dynamic |
+| Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
+| Qwen3 4B | `litert-community/Qwen3-4B` | `mlx-community/Qwen3-4B-4bit` | `unsloth/Qwen3-4B-GGUF/Q4_K_M` | `core-ai/qwen3-4b-gpu` — INT4 dynamic |
+| Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
 
-11 of the 45 cells already have rows in this repo; the other 34 had not
-run when this list was made, and their first run is their gate (a cell that fails
-stays in the table as an `exclude=` row with the reason — `failed-runs-stay`).
+The first run of a cell is its gate: one that fails stays in the table as an `exclude=` row with the reason
+(`failed-runs-stay`). What is measured by now: [`results/summary/coverage.md`](../results/summary/coverage.md).
 
 ## Bundle inventory (checked live on Hugging Face, 2026-09-05)
 
@@ -254,15 +253,17 @@ design.
 
 ## Status of each arm
 
+On which devices an arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+
 | Arm | Platforms | In v1 | Status |
 |---|---|---|---|
 | LiteRT-LM | Android, iPhone, Mac | yes | v0.18.0 on Android since 2026-10-15 (v0.16.0 until the 2026-10-14 sittings) and on the Mac since 2026-10-11; the iPhone 18 Pro's pinned app build stays on v0.16.0; pinned in `android/engine-pins.json` `android_pins` / `environment.lock.json`; Android binary built from source at the tag — releases ship none |
 | MLX (`mlx-swift-lm` @ 60bd0d7) | iPhone, Mac | yes | Gemma 4 loads only at the 2026-07-06 re-upload revision of the mlx-community repos, which is HF main today |
-| llama.cpp b8999 | Android, iPhone, Mac | yes | Android: official CPU-only binary; the NPU (Hexagon) and Adreno GPU (OpenCL) rows run the release's official Snapdragon asset as a side build — section "NPU and Android GPU rows" below; Apple: arm wired, no rows in this repo yet |
+| llama.cpp b8999 | Android, iPhone, Mac | yes | Android: official CPU-only binary; the NPU (Hexagon) and Adreno GPU (OpenCL) rows run the release's official Snapdragon asset as a side build — section "NPU and Android GPU rows" below |
 | Core AI (Apple) | iPhone, Mac | v2 (2026-09-08) | own exports, side-loaded; Qwen3 0.6B/1.7B/4B rows active, the Gemma 4 rows `exclude=` because their per-layer-embedding bundles need the unpublished engine patch — "Core AI arm (v2)" below |
-| Core AI stock (`core-ai-ane`) | iPhone, Mac | separate cells (v3, 2026-10-08) | Apple's exports on the Neural Engine, all five models; wired, not measured yet — "Core AI arm (v3)" below |
+| Core AI stock (`core-ai-ane`) | iPhone, Mac | separate cells (v3, 2026-10-08) | Apple's exports on the Neural Engine, all five models — "Core AI arm (v3)" below |
 | Mirai (uzu) | Mac | separate cells | wired on Mac 2026-09-24, smoke only; [docs/uzu-arm-v1.md](uzu-arm-v1.md) |
-| ONNX Runtime GenAI | Mac (CPU, WebGPU), Android (CPU) | separate cells | wired 2026-10-07, not measured yet; "ONNX Runtime GenAI arm (v1, 2026-10-07)" below |
+| ONNX Runtime GenAI | Mac (CPU, WebGPU), Android (CPU), iPhone (CPU) | separate cells | since 2026-10-07; "ONNX Runtime GenAI arm (v1, 2026-10-07)" below |
 
 ### A newer release beside the pinned row (`beside=`, 2026-12-19)
 
@@ -629,9 +630,6 @@ Reading (single-arm facts):
 - Gemma 4 E2B on the GPU arm stops at 77 / 93 tokens (EOS) at 2,304 / 8,192
   and fills 256 at 4,096 — greedy output differs with `maxNumTokens` on that
   path; recorded, not investigated.
-
-Android and iPhone legs of the same column: not yet (devices off adb since
-09-15; the iPhone needs the `--litert-backend` plumbing in the app driver).
 
 ### Long-context column, S26 leg: the two open cells (2026-10-12)
 
@@ -1173,7 +1171,7 @@ cell ran under a CPU clock cap deeper than the 15 % line in every launch of the 
 sitting (cpu-cap-rule; the prefill cost is upstream, microsoft/onnxruntime#33196), so they stay
 by-hand until a release carries the fix. An `extra_cells` file runs after the set as its own
 tagged session (`-ort`), whole-set or halves alike, with its own `timeout_hours`; the Pixel 8a
-has no such entry (never measured there). The Mac sitting grows by about 35 minutes (the
+has no such entry. The Mac sitting grows by about 35 minutes (the
 2026-10-08 sitting: 34 minutes for the 12 cells and their anchors; `expected_hours` 3.2 → 3.8),
 the S26 sitting by about 15 minutes (`expected_hours` 7.9 → 8.2).
 
@@ -1245,9 +1243,8 @@ text task at `context-tokens=2048`, the Mac runner's regime (run 1 cold, runs 2-
 (the XNNPACK runner `gemma4_e2e_runner` has no warm regime; the exporter has no MLX path).
 The Mac sitting grows by about one hour (`expected_hours` 2.2 → 3.2, `timeout_hours` 4 → 5,
 `ops/dashboard-v1/schedule.json`; two measured sittings
-of 36 and 22 minutes). The Android and iPhone ExecuTorch rows are not in the weekly set: the
-Android rows wait on the Galaxy S26's CPU cap line and on keeping the runner directory on the
-phones; the iPhone rows need the ExecuTorch build of the app, which replaces the Core AI build
+of 36 and 22 minutes). The Android rows are in the weekly set since 2026-12-20, as a list of their own (`extra_cells` of the
+phones in that file). The iPhone rows need the ExecuTorch build of the app, which replaces the Core AI build
 under the same bundle id, so they are by-hand sittings only.
 
 ## Protocol cells: the headline regime (2026-10-08)

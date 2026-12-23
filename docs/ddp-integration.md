@@ -11,7 +11,7 @@
 | Device Catalog | 213 device rows (`gcloud beta device-run devices list`): Pixel 8a `akita-34/35`, Pixel 9 `tokay-34/35/36`, Pixel 10 Pro `blazer-36`, Pixel 11 `cubs-37`, Galaxy S24 `e1q-34/36`, S25 `pa1q-36`, S26 `m1q-36`, foldables, tablets | the same phones this repo already measures (Pixel 8a, Galaxy S26) exist there, so rows are comparable with the local ones |
 | Device Run | batch: `gcloud beta device-run sessions submit instrumentation --device <ids> --apps app.apk --test test.apk`; multiple devices per session, uniform / smart sharding, `--async`; results land in `gs://<project>/automation/sessions/<session-id>/` with a Cloud Console URL | the CLI (`sessions submit instrumentation`) takes an **Android instrumentation-test APK only** — the native `litert_lm_main` / `litert_lm_advanced_main` binaries this harness pushes over adb cannot be submitted through it as-is. The API contract bundled with the SDK (`devicerun_v1alpha_messages.py`) also defines `androidNativeBinary` and `iosXcTest` job actions; no gcloud command drives them yet (checked 2026-09-10) |
 | Device Streaming | interactive ADB to a remote physical device; the open-source agent skill `developer-device-platform-basics` reserves, extends and forwards adb from a Python venv | this harness's Android path runs unchanged over it (`BENCH_ANDROID_SERIAL` → the forwarded device) |
-| Platform | Preview, Android only (iOS "coming soon"); billed to the Google Cloud project; APIs `devicerun`, `devicestreaming`, `testing` | iPhone rows stay local for now; sessions are billed per device-minute |
+| Platform | Preview; Android only on 2026-09-10 (iOS "coming soon"), iPhones since; billed to the Google Cloud project; APIs `devicerun`, `devicestreaming`, `testing` | iPhone rows go through it too (`ios/ddp/README.md`); sessions are billed per device-minute |
 
 ## Two routes
 
@@ -36,7 +36,7 @@ Device set to start with (one per tier): Pixel 8a (`akita-35`, 8 GB, Mali), Pixe
 - `schema/result.v1.json` — the record shape; `scripts/build_summary.py` / `render_leaderboard.py` consume it.
 - `android/bench/parsers.py` — parsing of the native benchmark output; the APK's Kotlin measurement should emit the same fields so the parsers and the summary layer stay shared.
 - `android/engine-pins.json` — the version-pin discipline: the APK bundles one `litertlm-android` version per build and reports it in every record.
-- `methodology/android.md` — what is and is not comparable across runs (no warm regime on Android, TTFT caveats).
+- `methodology/android.md` — what is and is not comparable across runs (which Android runs are cold, TTFT caveats).
 
 ## Open questions
 

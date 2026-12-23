@@ -646,7 +646,7 @@ llama.cpp Qwen3-0.6B on Android), the same cell the dashboard file uses as
 its `anchor=1` row. The LiteRT anchor is recorded alongside and does not
 gate: it belongs to the engine most often under test and legitimately moves
 with a pin bump. Basis: the session's warm median on Apple, cold median on
-Android (Android v1 has no warm regime), cache-build runs excluded — the
+Android (its anchor is a short chat, always cold), cache-build runs excluded — the
 same basis as `arm_row`. Thresholds live in `schedule.json` `admission`.
 
 | rule | test | default | source |

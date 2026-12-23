@@ -20,7 +20,7 @@ MediaPipe LLM Inference task).
 - Model format is runtime-specific (`.litertlm`) — availability depends on Google publishing conversions.
 - Swift API is **early preview** (since v0.12.0); signatures may shift between releases.
 
-## Apple integration (wired — v0.13.1)
+## Apple integration
 
 The official `LiteRTLM` product ships a binary xcframework with **both
 `ios-arm64` and `macos-arm64` slices**, so it wires up as a plain SPM
@@ -64,11 +64,7 @@ adapter prefers the standard (non-`-web`, non-NPU) `.litertlm`; each also ships 
 
 ## Status
 
-**Wired against v0.13.1.** The adapter builds against `LiteRTLM` on Mac + iOS.
-The published iPhone 17 Pro decode/TTFT/memory/energy cells were **captured on
-0.12.0**; re-measurement on 0.13.1 is pending — the Swift API is early-preview
-and signatures may shift between releases, so rebuild on device after
-`bootstrap.sh` and fix the adapter if needed. M4 Max LiteRT run still pending.
+What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md). The version of a run is in the column `engine_version` of `results/summary/device-runs.csv`.
 
 For reference, Google's own E2B model card reports **56.5 tok/s on iPhone 17
 Pro (GPU)** — a vendor figure, not a Yardstick measurement.

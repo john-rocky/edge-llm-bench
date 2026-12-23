@@ -26,11 +26,8 @@ assumptions break.
 
 ## Build
 
-For now, run via the iOS BenchmarkApp on a connected iPhone, or wait
-for the Phase-2 macOS app target (tracked in
-[`../README.md`](../README.md#roadmap)).
+The commands of the [README](../README.md) download a built program; `scripts/build_yardstick_mac.sh` builds it.
 
 ## Results
 
-See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered
-to `MacBook Air M3`.
+What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). A device without a line there has no stored run that counts.

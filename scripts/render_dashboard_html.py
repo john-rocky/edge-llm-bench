@@ -345,7 +345,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              + ".</p>")
     L.append("<div class=\"rules\">")
     L.append("<p><b>Number</b> = decode tokens/s: the median of one session's runs — warm runs on the Apple devices, "
-             "fresh-process (cold) runs on Android, where the CLI has no warm regime. Sessions are never pooled; "
+             "on Android the first pass of each fresh process (cold); the engines' own speed tests (native-benchmark) read "
+             "their warm runs on every device, where they have some. Sessions are never pooled; "
              "a cell shows its latest admitted session and its date.</p>")
     L.append("<p><b>Bar</b> = the same number, scaled to the largest cell of its grid (one device, one task). Columns are "
              "alphabetical and rows are light → heavy, one row per KV allocation where the cells pin one; nothing is ranked. "

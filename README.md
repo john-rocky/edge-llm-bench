@@ -155,7 +155,7 @@ See the [full rules](methodology/fairness-rules.md) and [how records are kept](d
 
 ## Endurance
 
-`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs on a Mac and a Galaxy S26, with LiteRT-LM only for now ([protocol](methodology/endurance.md)).
+`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs with LiteRT-LM only ([protocol](methodology/endurance.md), [devices with stored runs](results/summary/coverage.md#other-tasks)).
 
 ## Provenance
 

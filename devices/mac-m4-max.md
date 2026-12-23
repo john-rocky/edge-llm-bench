@@ -16,13 +16,12 @@ Primary Mac reference. Fill in build / OS / RAM details before recording rows.
 ## Notes
 
 - Sets the upper bound for what Apple Silicon can do on a workstation today.
-- GPU-rich: MLX (GPU path) vs CoreML (ANE path) split here is the widest in the lineup — the README headline `5.3× MLX over CoreML` decode number for Gemma 4 E2B was taken on this class of machine.
 - Thermal headroom is large; sustained-decode runs rarely throttle.
 
 ## Build
 
-For now, run via the iOS BenchmarkApp on a connected iPhone, or wait for the Phase-2 macOS app target (tracked in [`../README.md`](../README.md#roadmap)).
+The commands of the [README](../README.md) download a built program; `scripts/build_yardstick_mac.sh` builds it.
 
 ## Results
 
-See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `Apple M4 Max`.
+What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). Its runs are the rows with `Mac16,9` in the column `device` of `results/summary/device-runs.csv`.

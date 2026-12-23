@@ -14,4 +14,4 @@
 
 ## Results
 
-See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 15 Pro`.
+What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). A device without a line there has no stored run that counts.

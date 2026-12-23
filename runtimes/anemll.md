@@ -11,4 +11,4 @@ A second ANE-oriented baseline alongside CoreML-LLM. Useful for understanding ho
 
 ## Status
 
-Optional future target. Stub adapter only.
+The app has an adapter ([`AnemllRuntime.swift`](../ios/BenchmarkApp/Sources/Runtimes/AnemllRuntime.swift)). What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md). A runtime without a column there has no stored run that counts.
