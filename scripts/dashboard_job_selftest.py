@@ -658,6 +658,8 @@ def set_up():
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
     dj.ANDROID_LOCK_DIR = tmp
+    # no phone of the cases has a llama.cpp file of its own, but for the case that gives it one
+    dj.phone_runner().phone_settings.LLAMA_CPU.clear()
     return tmp, dj, state
 
 
@@ -1708,6 +1710,19 @@ def choice_cases(tmp, dj, state):
                 asked[key] = asked.get(key, 0) + (os.path.basename(path) == os.path.basename(binary))
     ok(started == asked and ("llama.cpp", "llama-server") in started,
        f"every row of the dashboard's phone lists: the tool the job looks for is the one the runner's command starts ({asked})")
+    settings = dj.phone_runner().phone_settings
+    own = cells_file("own-android-x.cells",
+                     "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
+                     "android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 file=Qwen3-1.7B-Q4_K_M.gguf",
+                     "android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b2 beside=b2",
+                     "android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3-1.7B.litertlm")
+    with mock.patch.dict(settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None}, "two": {"file": "", "ubatch": 60}}, clear=True):
+        here = {name: [t and t.removeprefix("/data/local/tmp/llmbench/engines/") for _, t in dj.phone_tools(own, dev)]
+                for name, dev in (("own", {"identifier": "one"}), ("plain", {"identifier": "two"}), ("none", None))}
+    pinned = settings.llama_release() + "-snapdragon/bin/"
+    ok(here == {"own": [pinned + "llama-server", pinned + "llama-bench", "b2-snapdragon/bin/llama-server", None],
+                "plain": [None, None, "b2/bin/llama-server", None], "none": [None, None, "b2/bin/llama-server", None]},
+       f"a phone whose CPU rows run a llama.cpp file of their own: the job looks for that file, the anchor row's too ({here})")
     et = cells_file("et-android-x.cells",
                     "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
                     "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "

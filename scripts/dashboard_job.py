@@ -972,6 +972,12 @@ def mac_guard():
         time.sleep(min(10, left))
 
 
+def on_phone(rows, dev):
+    """The rows of a cells file as phone `dev` runs them (android/bench/phone_settings.py row_options: which llama.cpp file
+    and which step its CPU rows get); without a phone, as they stand."""
+    return phone_runner().phone_settings.on_phone(rows, (dev or {}).get("identifier"))
+
+
 def phone_tools(cells_file, dev=None):
     """[(row, the tool it launches from a folder laid on the phone for it, or None)] of a cells file's Android rows that run
     on `dev`; the runner says which tool a row starts (run_cell.tool_in_own_folder: a side build's,
@@ -983,7 +989,7 @@ def phone_tools(cells_file, dev=None):
         return []
     key = device_key_of(dev) if dev else None
     return [(c, phone_runner().tool_in_own_folder(c["runtime"], c["model_id"], c["task"], c["opts"]))
-            for c in load_cells(path) if c["platform"] == "android" and not c["exclude"]
+            for c in on_phone(load_cells(path), dev) if c["platform"] == "android" and not c["exclude"]
             and (key is None or key not in c["exclude_on"])]
 
 
