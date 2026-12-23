@@ -16,7 +16,10 @@ Design decisions (methodology/android.md):
     device run to show), and the chat launches of a llama.cpp side build on the
     GPU (its OpenCL program cache); the pinned CPU llama.cpp build and llama.cpp
     on the NPU keep no persistent compile cache, so their first run is an
-    ordinary cold run.
+    ordinary cold run. The marker can outlive the cache it speaks of (a cache
+    deleted to make room): a LiteRT-LM CPU launch whose own log says that it
+    builds the weight cache is firstEver whatever the marker says
+    (parsers.builds_weight_cache).
   - metrics use BenchmarkResult field names (what build_summary.py reads);
     absent metrics stay absent. llama-cli has no TTFT; litert has no sampler
     control (conditions.sampler = "engine-default", a disclosed same-budget
@@ -2653,8 +2656,10 @@ def main():
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak
         # every run until the first clean exit is (or may be finishing) the
-        # cache build; the first run that exits 0 writes the marker
-        metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built)
+        # cache build; the first run that exits 0 writes the marker. A marker without its cache
+        # (deleted to make room) does not hide the build: the launch's own log has the last word
+        rebuilt = cache_built and parsers.builds_weight_cache(arm, console)
+        metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built or rebuilt)
         if warm:
             # the measured iteration runs after the warmup iteration in the same process: whatever the
             # first launch builds (the GPU program cache, the XNNPACK cache) iteration 1 has built, so
@@ -2893,6 +2898,9 @@ def main():
                  and not backend_flags and not bench_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{args.runs} {status} decode={d} thermal={thermal_name}->{end_name}")
+        if rebuilt and not warm:
+            print(f"weight-cache-rebuilt {stem}_{stamp}_run{i}: the phone's marker says the cache is there, the "
+                  "engine built it again — labelled firstEver, no cold number pools it")
         if launch_checks.get("protocolFlags"):
             print("protocol flags: " + ", ".join(launch_checks["protocolFlags"]))
         if bench_flags:

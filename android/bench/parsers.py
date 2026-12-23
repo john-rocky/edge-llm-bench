@@ -143,6 +143,20 @@ def litert_first_steps(text):
     return out
 
 
+# What every LiteRT-LM CPU launch prints that builds XNNPACK's weight cache; one that finds the cache prints
+# "XNNPack weight cache loaded from" instead, never both (the stored phone logs, v0.15.0 to v0.21.0).
+WEIGHT_CACHE_BUILD = "XNNPack weight cache build for"
+
+
+def builds_weight_cache(runtime, console):
+    """True when a LiteRT-LM CPU launch's own log says that it built the model's weight cache: a cache-build
+    run, not a cold run of the cell (cold-warm-split). runtime is the recorded one ("litert-lm-cpu",
+    "litert-lm-cpu-ynnpack"); every other runtime's log says nothing about it. The numbers differ either way:
+    Qwen3 0.6B short-chat on the Galaxy S26 (2026-12-22) read 105 tok/s of prompt and 190 ms to the first token
+    on the launch that built the cache, 47 to 50 tok/s and 380 to 410 ms on the two that loaded it."""
+    return runtime.startswith("litert-lm-cpu") and WEIGHT_CACHE_BUILD in console
+
+
 def parse_litert(text):
     """LiteRT-LM console -> metrics dict (BenchmarkResult field names), from the
     per-call BenchmarkInfo only (never the Aggregated block).

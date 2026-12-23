@@ -39,7 +39,11 @@ short chats before v0.21.0.
   cache directory holds no program reads as not built); the pinned CPU
   llama.cpp build and llama.cpp on the NPU keep no persistent compile cache
   (LiteRT-LM on the NPU keeps litert-lm's marker until a device run shows
-  whether its AOT bundle builds anything). `firstEver` rows stay in raw
+  whether its AOT bundle builds anything). A marker can outlive the cache it
+  speaks of (a cache deleted to make room), so since 2026-12-23 the launch's own
+  log has the last word on LiteRT-LM's CPU arm: a launch that prints
+  `XNNPack weight cache build for` is `firstEver` whatever the marker says
+  (`parsers.builds_weight_cache`). `firstEver` rows stay in raw
   and in `device-runs.csv`, and are excluded from every metric pool
   (leaderboard `arm_row`, `regression_diff` cells). One-time cold-start
   behavior, verified on the S26 2026-08-31: a device whose caches predate

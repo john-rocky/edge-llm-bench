@@ -135,6 +135,23 @@ def npu_lines():
     return NPU_LINES if lines is None else lines
 
 
+def weight_cache_lines(cmd):
+    """The XNNPACK weight cache lines of a LiteRT-LM CPU launch, in the form the engine prints them:
+    STATE/weight_cache.json (one entry per CPU launch, consumed like schedule.json): "build" = the cache is
+    not there, "loaded" = it is; no file = no lines."""
+    p = os.path.join(STATE, "weight_cache.json")
+    if "/litert_lm_" not in cmd or "--backend=cpu" not in cmd or not os.path.exists(p):
+        return []
+    q = json.load(open(p))
+    state = q.pop(0) if q else "loaded"
+    json.dump(q, open(p, "w"))
+    cache = "'" + re.search(r"--model_path=(\\S+)", cmd).group(1) + "_1_23.xnnpack_cache'"
+    if state == "loaded":
+        return ["VERBOSE: XNNPack weight cache loaded from " + cache + "."]
+    return ["VERBOSE: XNNPack weight cache build for " + cache + " started.",
+            "VERBOSE: XNNPack weight cache: written to " + cache + "."]
+
+
 def side_chat_reply(cmd):
     """The chat tool's echo of the prompt (cli-ui.h: "> " and the first 500 bytes) and its
     reply, a -lv 4 log line in the middle of it as on the phone."""
@@ -263,6 +280,8 @@ def engine(cmd):
         # the sampler's socket classification: one unix socket (logd on a phone)
         print("SOCKET 4242 unix")
     print("===ENGINE_OUTPUT===")
+    for line in weight_cache_lines(cmd):
+        print(line)
     side = DEV + "/engines/" in cmd
     if side and "/litert_lm_" in cmd and "--backend=npu" not in cmd:
         # a LiteRT-LM cpu / gpu side build: its lines, then the flat build's output below
@@ -1708,6 +1727,38 @@ def main():
        "both text-failed launches listed in FAILURES.txt")
     ok(not glob.glob(os.path.join(out_e, "*.json.attempt1")),
        "a text-failed capture is never quarantine-retried")
+
+    # --- campaign C: the phone's marker says "cache built" and the CPU weight cache is gone (deleted to make
+    # room): the engine's own log says that it builds it again, and that launch is firstEver like the first
+    # one: its prompt speed and first token are not those of a launch that loads the cache
+    for f in glob.glob(os.path.join(dev, "markers", "*.cpu*.cachebuilt")):
+        os.remove(f)
+    cells_c = os.path.join(tmp, "cache.cells")
+    with open(cells_c, "w") as fh:
+        fh.write(f"android litert-lm fake/model short-chat runs=4 backend=cpu file={litert_model}\n"
+                 f"android litert-lm fake/model long-context-1024-gen256 runs=1 backend=cpu "
+                 f"context-tokens=2048 file={litert_model}\n"
+                 f"android litert-lm fake/model long-context-1024-gen256 runs=1 backend=gpu "
+                 f"context-tokens=2048 file={litert_model}\n")
+    # rounds: chat, 1K cpu, 1K gpu, then chat three times; the second chat launch finds its cache gone
+    json.dump(["build", "build", "build", "loaded", "loaded"], open(os.path.join(state, "weight_cache.json"), "w"))
+    schedule([20.0, 21.0, 25.0, 12.0, 20.1, 20.2])
+    env["CAMPAIGN"] = "selftest-cache"
+    print("--- campaign C (the weight cache is gone, the marker is not: the build is labelled firstEver)")
+    rc, out_text_c = run_campaign_out(env, cells_c)
+    os.remove(os.path.join(state, "weight_cache.json"))
+    out_c = os.path.join(raw_root, "selftest-cache", "app-path-android")
+    chat_c = [r for _, r in records(out_c, "litert-lm-cpu_fake_model_short-chat")]
+    ok(rc == 0 and [(r["metrics"]["decodeTokensPerSecond"], r["metrics"].get("firstEver")) for r in chat_c]
+       == [(20.0, True), (12.0, True), (20.1, False), (20.2, False)],
+       f"a launch that builds the weight cache again is firstEver, marker or not; one that loads it is not "
+       f"(exit {rc}, got {[(r['metrics'].get('decodeTokensPerSecond'), r['metrics'].get('firstEver')) for r in chat_c]})")
+    ok(out_text_c.count("weight-cache-rebuilt ") == 1 and "weight-cache-rebuilt litert-lm-cpu_fake_model_short-chat"
+       in out_text_c, "the run log names the launch that built it again, and only that one")
+    long_c = {be: [(r["conditions"]["iterationIndex"], r["metrics"].get("firstEver"))
+                   for _, r in records(out_c, f"litert-lm-{be}_fake_model_long-context-1024-gen256")] for be in ("cpu", "gpu")}
+    ok(sorted(long_c["cpu"]) == [(1, True), (2, False)],
+       f"a context-prompt launch that builds the cache: iteration 1 is firstEver, iteration 2 runs warm (got {long_c})")
 
     # --- campaign X: exclude-on=<schedule key>:<reason> skips a row on the device
     # that key names and runs it on every other one (the Pixel 8a's 4B-class rows,
