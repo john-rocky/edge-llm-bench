@@ -47,6 +47,7 @@ TWO_CLOCKS = (0.8, 1.25)    # the engine's speed over the runner's own for one c
 GPU_SHARE = 0.9             # of a GPU row's graph nodes, how many the GPU has to hold
 LETTERS_A_TOKEN = 2.0       # a reply of N tokens in Latin letters has at least twice as many letters; in other scripts 0.5
 MEMORY_CEILING = 100.0      # % of the memory's bandwidth that reading the weights once a token may take
+SAMPLE = 190                # the Mac and iPhone runners store the reply's first 200 letters: a shorter one is the whole reply
 SENTENCE_END = tuple(".!?。！？:：…*`)\"'”’』」）|>]}-")
 
 FILE_TODO = ("if the Hub replaced the file, read its bits (scripts/model_files.py <base model>), so that models/file-bits.json knows it; "
@@ -303,6 +304,11 @@ def prompt_whole(run):
 def reply_whole(run):
     """The reply is as long as its count says, and it stopped at the budget or at an end of its own."""
     text, made = (run.reply or "").strip(), run.number("generatedTokenCount")
+    if run.platform in ("mac", "ios") and str(run.record.get("task")).startswith(("short-chat", "long-context-")):
+        if run.reply is None: return "no reply is stored: nobody can read what this speed wrote"
+        if not (text and made): return None     # an empty reply: the text screen reads that
+        need = made * (LETTERS_A_TOKEN if sum(c < "\u0250" for c in text) > 0.9 * len(text) else 0.5)
+        return "" if len(text) >= min(SAMPLE, need) else f"{made:g} tokens counted, but the reply has {len(text)} letters"
     budget = run.number("outputTokenBudget") or (run.record.get("parameters") or {}).get("maxTokens")
     if not text or run.record.get("outputSample") is not None: return None  # an outputSample is cut at 200 letters
     # a launch that ignored its budget (litert_lm_main) counted its hidden thinking too, which is not in the reply: gen-budget reads that

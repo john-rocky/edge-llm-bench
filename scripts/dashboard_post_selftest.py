@@ -85,9 +85,9 @@ import warm_python  # noqa: E402
 POST = os.path.join(ROOT, "scripts", "dashboard_post.py")
 USER = getpass.getuser()
 ON_TASK = ("On-device AI means the model runs on your phone itself instead of a cloud server, so it "
-           "works offline, answers quickly and keeps your private data local on the device.")
+           "works offline, answers quickly and keeps your private data local on the device. Nothing you type has to leave it.")
 OFF_TASK = ("Sure! Here is a short story about a dragon who learns to bake bread in a small village "
-            "near the mountains, and the baker who teaches him patience and kindness every morning.")
+            "near the mountains, and the baker who teaches him patience and kindness every morning. In spring they open a shop.")
 # the one-line results message (dashboard_post.commit_message)
 MSG_RE = re.compile(r"^results \d{4}-\d\d-\d\d .+ \(.+\), .+: \d+/\d+ configurations of \S+ in one dashboard-job run "
                     r"\d\d:\d\d–\d\d:\d\d \S+ \(anchor admitted.+\); text check .+; cpu-capped counted "
@@ -257,7 +257,8 @@ def mac_record(runtime, model, engine, i, **extra):
 
 def at(d, minute):
     """A time inside the sitting that session() writes for `d`: 02:00 in Japan on the dir's own day (some are of a day 40)."""
-    year, month, date = map(int, re.match(r"(\d{4})-(\d\d)-(\d\d)", os.path.basename(d)).groups())
+    named = re.match(r"(\d{4})-(\d\d)-(\d\d)", os.path.basename(d))
+    year, month, date = map(int, named.groups()) if named else (2026, 10, 1)
     return f"{datetime.date(year, month, 1) + datetime.timedelta(days=date - 2)}T17:{minute:02d}:00Z"
 
 

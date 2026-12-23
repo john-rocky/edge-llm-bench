@@ -6,6 +6,7 @@ import collections
 import datetime
 import json
 import re
+import statistics
 
 from render_leaderboard import headline_state
 
@@ -17,6 +18,8 @@ APPLE = ("mac", "ios", "iphone")
 # How many times a number may be its cell's last one on the same build, up or down. Of 992 pairs of neighbouring sittings of one
 # cell and build in this repository 13 numbers lie further apart, in 8 of 151 sittings (2026-12-23).
 MOVED = 1.25
+# A row's number is read from three passes after a launch's first one. A cell is asked for four in all unless its line says runs=N
+PASSES, COUNTED = 4, 3
 
 
 def _time(text):
@@ -78,12 +81,29 @@ def pass_facts(recs):
         for r in sorted((r for r in rs if _time(r.get("timestamp"))), key=lambda r: _time(r["timestamp"])):
             t = _time(r["timestamp"])
             if current is None or (r.get("metrics") or {}).get("coldRun"):
-                launches.append(current := [t, t, id(rs), _name(r)])
+                launches.append(current := [t, t, id(rs), _name(r), []])
             current[1] = t
+            current[4].append(None if (r.get("metrics") or {}).get("coldRun") else (r.get("metrics") or {}).get("decodeTokensPerSecond"))
+        speeds = [statistics.median(v) for x in launches if x[2] == id(rs) and (v := [v for v in x[4] if isinstance(v, (int, float)) and v > 0])]
+        if speeds and max(speeds) > MOVED * min(speeds):
+            out.append(("launches-apart", f"{_name(rs[0])}: its launches gave {' and '.join(f'{v:.1f}' for v in speeds)} tokens a second; "
+                                          "is one of them a failed try?"))
     launches.sort(key=lambda x: x[:2])
     for one, other in zip(launches, launches[1:]):
         if other[0] < one[1] and one[2] != other[2]:
             out.append(("launches-overlap", f"{other[3]} started while {one[3]} was running"))
+    return out
+
+
+def count_facts(recs, asked):
+    """asked: {(runtime, model id, task): how many passes the cells file asks for}. With too few, the row keeps an older sitting's
+    number, or shows this one in no order."""
+    out, later = [], collections.Counter()
+    for r in recs:
+        later[r.get("runtime"), (r.get("model") or {}).get("id"), r.get("task")] += (r.get("metrics") or {}).get("coldRun") is False
+    for key, passes in asked.items():
+        if passes >= PASSES and key in later and later[key] < COUNTED:
+            out.append(("too-few-passes", f"{' '.join(map(str, key))}: {later[key]} passes after a launch's first one, a number needs {COUNTED}"))
     return out
 
 
@@ -118,8 +138,11 @@ def facts(session, recs, cells=()):
     session = session or {}
     if (session.get("platform") or "") not in APPLE or not recs:
         return []
-    asked = collections.defaultdict(set)
+    contexts, passes = collections.defaultdict(set), {}
     for c in cells:
+        key = c.get("base_arm") or c["arm"], c["model_id"], c["task"]
         if c["context_tokens"]:
-            asked[c.get("base_arm") or c["arm"], c["model_id"], c["task"]].add(int(c["context_tokens"]))
-    return device_facts(session, recs) + time_facts(session, recs) + pass_facts(recs) + context_facts(recs, asked)
+            contexts[key].add(int(c["context_tokens"]))
+        passes[key] = min(int(c["opts"].get("runs") or PASSES), passes.get(key, PASSES))
+    return (device_facts(session, recs) + time_facts(session, recs) + pass_facts(recs) + count_facts(recs, passes)
+            + context_facts(recs, contexts))

@@ -65,7 +65,7 @@ def iphone():
             "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:" + "ab" * 32,
             "model": {"id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
                       "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"},
-            "device": {"modelIdentifier": "iPhone19,2", "systemName": "iOS"}, "parameters": {"maxTokens": 256}, "outputSample": "On-device AI means",
+            "device": {"modelIdentifier": "iPhone19,2", "systemName": "iOS"}, "parameters": {"maxTokens": 256}, "outputSample": REPLY[:200],
             "metrics": {"firstTokenLatencyMS": 300, "promptTokensPerSecond": 4600.0, "decodeTokensPerSecond": 110.0, "promptTokenCount": 1355,
                         "generatedTokenCount": 256, "totalGenerationTimeSeconds": 2.7}}, None
 
@@ -220,6 +220,18 @@ class RecordTruth(unittest.TestCase):
         early["metrics"]["generatedTokenCount"] = 40
         self.assertEqual(doubts(early, log, reply=REPLY[:112]), set())
 
+    def test_a_reply_of_the_mac_or_the_iphone(self):
+        """Their runners store the first 200 letters: a shorter reply is a whole one, and none at all cannot be read."""
+        def say(reply, **over):
+            record = iphone()[0]
+            record["metrics"].update(over)
+            return truth.reply_whole(truth.Run("r.json", record, reply=reply))
+        self.assertEqual(say(REPLY[:200]), "")
+        self.assertIn("256 tokens counted, but the reply has 61 letters", say(REPLY[:61]))
+        self.assertEqual(say(REPLY[:61], generatedTokenCount=20), "")        # a short answer
+        self.assertIn("no reply is stored", say(None))
+        self.assertIsNone(say(""))      # an empty one: the text screen reads that
+
     def test_a_change_in_the_middle(self):
         for made, engine in ((litert(), PINS["litert-lm"]["v0.19.0-pregpu"]["litert_lm_advanced_main_sha256"]), (llama(), OTHER)):
             launches = [copy.deepcopy(made[0]) for _ in range(3)]
@@ -266,7 +278,7 @@ class RecordTruth(unittest.TestCase):
 
     def test_what_is_not_there_is_not_known(self):
         record, log = iphone()
-        found, unasked = truth.doubts({"cell": [truth.Run("r.json", record, log)]})
+        found, unasked = truth.doubts({"cell": [truth.Run("r.json", record, log, reply=REPLY[:200])]})
         self.assertEqual(found, [])
         self.assertEqual(unasked["file-unknown", "ios", "litert-lm"], 1)
 

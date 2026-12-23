@@ -107,6 +107,8 @@ that sets it. A finding carries the rule id and a detail; one finding per cell o
 | `same-pass-twice` | HOLD | as above: one pass counted as two or three | the records' timestamp and metrics | no two records of a cell have the same time and the same numbers. Equal rates alone are no finding: ExecuTorch counts whole milliseconds |
 | `no-first-pass` | HOLD | as above: a first pass that is not marked counts with the later ones | `metrics.coldRun` | every cell has a pass marked as the first |
 | `launches-overlap` | HOLD | as above: two engines at once slow each other down | the timestamps of each launch's passes | no launch starts while another cell's is running |
+| `launches-apart` | HOLD | as above: a try that failed and stayed in the dir is pooled with the good one | reply speed of each launch's later passes | the launches of one cell lie within 1.25 times of each other |
+| `too-few-passes` | HOLD | as above: a cell that stopped early leaves its row to an older number | the cells file's `runs=` (none: 4); `metrics.coldRun` | a cell asked for four passes made three after a launch's first one |
 | `context-off` | HOLD | as above: a run of another context goes to no row, and the older number stands again | the cells file's `context-tokens=`; `metrics.contextTokensConfigured` | the context is the one asked for |
 | `record-unreadable` | HOLD | c32f4705, 43fe4ffb (a record the summary cannot parse is never read: the Mac native line is lifted into `app-path-native/`); `build_summary.py` skips what it cannot parse | the record files | every one parses |
 | `native-import` | HOLD | 2026-12-20: the weekly job's Core AI stock native cells left console lines and no records, so their rows were missing | `NATIVE_IMPORT_PENDING.txt` (the Mac runner writes a line when it cannot import a native cell's lines) | no line |
@@ -156,7 +158,7 @@ every engine alike. Runs that are in no number (`firstEver`, a run that ended ba
 | `two-clocks` | prompt and reply speed by the engine's own clock | the runner's clock beside them, over a cell's later passes: 0.8 to 1.25 times | find which of the two clocks starts or stops at the wrong place; until then the row has no speed |
 | `memory-size` | the memory a run held | the memory the device has | look for another unit (KB, bytes) |
 | `prompt-cut` | the prompt speed, from an engine that prints no token count | the launch's clock: too short to have read the whole prompt | check the prompt file on the device |
-| `reply-cut` | how many tokens were made | the letters of the stored reply; a reply below its budget that ends in the middle of a sentence | read the log's end |
+| `reply-cut` | how many tokens were made | the letters of the stored reply (a Mac or iPhone record must have one; it holds the first 200 letters); a reply below its budget that ends in the middle of a sentence | read the log's end |
 | `changed-midway` | one engine and one file a row | the launches in their order | the launches are no repeats of one number: retake the row |
 
 How far a true record strays was read on every stored record from 2026-11-23 to 2026-12-23 (277 sittings; Android, Mac and

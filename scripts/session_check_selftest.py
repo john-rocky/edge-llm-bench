@@ -225,9 +225,9 @@ DDP_WHY = (f"{DDP_ARM}: android_pins.litert-lm {PINS.get('litert-lm')} is the ne
                 f"{NEWEST}, so a GPU cell FAILs pin-drift")
 IOS_DEVICE = {"modelIdentifier": "iPhone18,2", "systemName": "iOS", "buildConfiguration": "Release"}
 ON_TASK = ("On-device AI means the model runs on your phone itself instead of a cloud server, so it "
-           "works offline, answers quickly and keeps your private data local on the device.")
+           "works offline, answers quickly and keeps your private data local on the device. Nothing you type has to leave it.")
 OFF_TASK = ("Sure! Here is a short story about a dragon who learns to bake bread in a small village "
-            "near the mountains, and the baker who teaches him patience and kindness every morning.")
+            "near the mountains, and the baker who teaches him patience and kindness every morning. In spring they open a shop.")
 # what the screen's note says of a cell whose four runs all repeat themselves or are off the question
 STANDS = "4 of 4 runs; the number stands with the reason beside it, in no order"
 # the pin rules: a case expects one only when it is the case's subject (clean's pin=True)
@@ -877,6 +877,25 @@ def beside_stamp_cases(tmp, raw, hist):
        f"missing cells file, ordinary pinned capture: {r['verdict']} ({sorted(rules(r))})")
 
 
+def asked_cells_cases(tmp, raw, hist):
+    print("--- what the cells file asked for reaches the check of the sitting: the context and the number of passes")
+    asked = os.path.join(tmp, "asked.cells")
+    with open(asked, "w") as fh:
+        fh.write(f"mac llama.cpp {LLAMA_MODEL} short-chat context-tokens=2048\n")
+    a = anchor_dir(raw, "2099-01-20-dashboard-v1-m4max-anchor-mac")
+    p = payload_dir(raw, "2099-01-20-dashboard-v1-m4max-mac", os.path.basename(a), cells=asked)
+    name = jsonl_of(cell("llama.cpp", LLAMA_MODEL, LLAMA))
+    for context, passes, expected in ((2048, 4, set()), (1536, 4, {"context-off"}), (2048, 2, {"too-few-passes"})):
+        records = cell("llama.cpp", LLAMA_MODEL, LLAMA)[:passes]
+        for r in records:
+            r["metrics"]["contextTokensConfigured"] = context
+        write_jsonl(p, name, records)
+        rc, res, out = run([a, p], history=hist)
+        r = res[os.path.basename(p)]
+        ok(rules(r) == expected and r["verdict"] == ("HOLD" if expected else "PASS"),
+           f"asked for 2048 and four passes, {passes} passes at {context}: {r['verdict']} ({sorted(rules(r))})")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     raw = os.path.join(tmp, "results", "raw")
@@ -954,6 +973,7 @@ def main():
        "a sample per cell is listed for a person to read")
 
     beside_stamp_cases(tmp, raw, hist)
+    asked_cells_cases(tmp, raw, hist)
 
     print("--- HOLD: one rule each")
     holds = {

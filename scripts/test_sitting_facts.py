@@ -30,9 +30,9 @@ def launch(runtime, minute, device="Mac16,9", context=2048, **chip):
                          "loadTimeSeconds": 0.076}} for i in range(4)]
 
 
-def cells(*asked):
-    return [{"base_arm": runtime, "arm": runtime, "model_id": f"org/{runtime}", "task": LONG, "context_tokens": context}
-            for runtime, context in asked]
+def cells(*asked, **opts):
+    return [{"base_arm": runtime, "arm": runtime, "model_id": f"org/{runtime}", "task": LONG, "context_tokens": context,
+             "opts": {k: str(v) for k, v in opts.items()}} for runtime, context in asked]
 
 
 class SittingFacts(unittest.TestCase):
@@ -83,6 +83,24 @@ class SittingFacts(unittest.TestCase):
         both = launch("litert-lm", 21) + [dict(r, timestamp=r["timestamp"].replace(":25:", ":21:")) for r in launch("llama.cpp", 25)]
         self.assertEqual(self.rules(both), ["launches-overlap"])
 
+    def test_a_failed_try_left_in(self):
+        def slow(times):
+            return [dict(r, id=f"again-{r['id']}", metrics={**r["metrics"], "decodeTokensPerSecond": r["metrics"]["decodeTokensPerSecond"] * times})
+                    for r in launch("litert-lm", 30)]
+        self.assertEqual(self.rules(self.records + slow(0.7)), ["launches-apart"])
+        self.assertEqual(self.rules(self.records + slow(0.9)), [])
+
+    def test_too_few_passes(self):
+        asked = ("litert-lm", "2048"), ("llama.cpp", "2048")
+        short = launch("litert-lm", 21) + launch("llama.cpp", 25)[:2]
+        self.assertEqual(sitting_facts.facts(MAC, short, cells(*asked)),
+                         [("too-few-passes", f"llama.cpp org/llama.cpp {LONG}: 1 passes after a launch's first one, a number needs 3")])
+        # four launches of one pass each: every pass is a first one
+        cold = launch("litert-lm", 21) + [dict(r, metrics={**r["metrics"], "coldRun": True}) for r in launch("llama.cpp", 25)]
+        self.assertEqual([rule for rule, _ in sitting_facts.facts(MAC, cold, cells(*asked))], ["too-few-passes"])
+        # the check of the machine's state asks for three passes, a long ladder for one
+        self.assertEqual(sitting_facts.facts(MAC, short, cells(*asked, runs=1)), [])
+
     def test_another_context(self):
         records = launch("litert-lm", 21) + launch("llama.cpp", 25, context=1536)
         self.assertEqual(sitting_facts.facts(MAC, records, cells(("litert-lm", "2048"), ("llama.cpp", "2048"))),
@@ -116,7 +134,8 @@ class SittingFacts(unittest.TestCase):
 
     def test_a_person_is_told_what_to_do(self):
         source = "".join((ROOT / "scripts" / name).read_text(encoding="utf-8") for name in ("sitting_facts.py", "session_check.py"))
-        for rule in ("cell-moved", "another-device", "sitting-time", "same-pass-twice", "no-first-pass", "launches-overlap", "context-off"):
+        for rule in ("cell-moved", "another-device", "sitting-time", "same-pass-twice", "no-first-pass", "launches-overlap", "context-off", "launches-apart",
+                     "too-few-passes"):
             self.assertIn(f'"{rule}"', source)
             self.assertIn(rule, dashboard_post.ACTION)
 

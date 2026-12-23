@@ -1145,18 +1145,19 @@ class Check:
         base = self.repo.top or ROOT
         cells_path = (self.session or {}).get("cells")
         key = (self.session or {}).get("device_key")
-        cells = []
+        cells, asked = [], []
         cells_error = "cells file was missing (none named in SESSION.json)"
         if isinstance(cells_path, str) and cells_path:
             try:
-                cells = [c for c in load_cells(os.path.join(base, os.path.expanduser(cells_path)))
-                         if c.get("base_arm") and not c["exclude"] and key not in c["exclude_on"]]
+                asked = [c for c in load_cells(os.path.join(base, os.path.expanduser(cells_path)))
+                         if not c["exclude"] and key not in c["exclude_on"]]
+                cells = [c for c in asked if c.get("base_arm")]
                 cells_error = None
             except FileNotFoundError:
                 cells_error = f"cells file was missing ({cells_path})"
             except (OSError, ValueError) as e:
                 cells_error = f"cannot read cells file {cells_path}: {e}"
-        for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], cells):
+        for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked):
             self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
         beside_runtimes = {}
