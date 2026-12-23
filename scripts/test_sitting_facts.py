@@ -11,7 +11,9 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+import build_summary  # noqa: E402
 import dashboard_post  # noqa: E402
+import render_leaderboard as board  # noqa: E402
 import sitting_facts  # noqa: E402
 
 LONG = "long-context-1024-gen256"
@@ -89,9 +91,32 @@ class SittingFacts(unittest.TestCase):
         self.assertEqual(self.rules(records, asked=(("llama.cpp", "2048"), ("llama.cpp", "1536"))), [])
         self.assertEqual(self.rules(records, asked=(("llama.cpp", ""),)), [])
 
+    def test_a_cell_that_moved_against_its_last_sitting(self):
+        def number(arm, reply, prompt, first, plat="mac", task=LONG, **over):
+            return board.arm_row([{**dict.fromkeys(build_summary.DEVICE_FIELDS, ""), "campaign": "c", "platform": plat, "runtime": arm,
+                                   "task": task, "timestamp": f"2026-12-21T01:00:0{i}Z", "model_id": "org/m", "engine_version": "v1",
+                                   "decode_tps": str(reply), "prefill_tps": str(prompt), "ttft_ms": str(first), "cold_run": str(i == 0),
+                                   "prompt_tokens": "1355", "gen_tokens": "256", **over} for i in range(4)])
+        moved = lambda arm, now, then, plat="mac", task=LONG: [  # noqa: E731
+            what for what, _, _ in sitting_facts.moved(plat, task, number(arm, *now, plat, task), number(arm, *then, plat, task))]
+        every = ["reply speed", "prompt speed", "time to the first token"]
+        # numbers as these runtimes give them, and what each error makes of them
+        self.assertEqual(moved("litert-lm", (161.8, 967, 1518), (385.3, 8794, 167)), every)              # the GPU's row on the CPU
+        self.assertEqual(moved("mlx-swift", (363.5, 113586, 12.4), (363.5, 9465, 149)), every[1:])       # a prompt from the cache
+        self.assertEqual(moved("core-ai-ane", (227.6, 10333, 131), (87.6, 5438, 249)), every)            # the Neural Engine's row on the GPU
+        self.assertEqual(moved("core-ai-ane", (65, 4000, 340), (87.6, 5438, 249)), every)                # a compiled copy of an older model
+        self.assertEqual(moved("mlx-swift", (185.8, 57350, 24), (185.8, 4779, 291), "ios"), every[1:])
+        # what two sittings of one cell differ by
+        self.assertEqual(moved("litert-lm", (385.3, 8794, 167), (382.2, 8736, 171)), [])
+        self.assertEqual(moved("litert-lm", (125, 1250, 80), (100, 1000, 100)), [])                      # 1.25 times itself is within
+        self.assertEqual(moved("litert-lm", (126, 1000, 100), (100, 1000, 100)), every[:1])
+        # the short chat's prompt says nothing; its reply does
+        self.assertEqual(moved("llama.cpp", (418, 700, 30), (418, 1305, 15), task="short-chat"), [])
+        self.assertEqual(moved("llama.cpp", (200, 1305, 15), (418, 1305, 15), task="short-chat"), every[:1])
+
     def test_a_person_is_told_what_to_do(self):
-        source = (ROOT / "scripts" / "sitting_facts.py").read_text(encoding="utf-8")
-        for rule in ("another-device", "sitting-time", "same-pass-twice", "no-first-pass", "launches-overlap", "context-off"):
+        source = "".join((ROOT / "scripts" / name).read_text(encoding="utf-8") for name in ("sitting_facts.py", "session_check.py"))
+        for rule in ("cell-moved", "another-device", "sitting-time", "same-pass-twice", "no-first-pass", "launches-overlap", "context-off"):
             self.assertIn(f'"{rule}"', source)
             self.assertIn(rule, dashboard_post.ACTION)
 

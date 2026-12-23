@@ -66,7 +66,7 @@ from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key
 from bench_common import logical_model  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, litert_gpu_accelerator, text_integrity  # noqa: E402
-from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, shallow_cap  # noqa: E402
+from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, is_full_and_counted, shallow_cap  # noqa: E402
 import record_truth  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
@@ -1193,6 +1193,8 @@ class Check:
             self.check_cell_protocol(cell, items, rt, task)
             self.check_cell_gpu_accelerator(cell, items, plat, rt)
             self.check_cell_prefill(cell, items, when)
+            if plat in ("mac", "ios"):
+                self.check_cell_moved(cell, items, when)
             if plat == "android" and sha_fix:
                 late = [r for _, r in items if (parse_time(r.get("timestamp")) or sha_fix) >= sha_fix
                         and (r.get("provenance") or {}).get("modelShaSource") != "device"]
@@ -1603,6 +1605,29 @@ class Check:
                 self.add("prefill-drop", f"{cell} on {k[1]}, context {k[5] or 'none'}, file {sha[:12]}: "
                                          f"prefill {mine:.1f} tok/s, {drop:.1f} % below {value:.1f} in {camp} "
                                          f"(the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %)")
+
+    def check_cell_moved(self, cell, items, when):
+        """cell-moved: a Mac or iPhone cell whose reply speed, prompt speed or time to the first token is more than
+        sitting_facts.MOVED times off its last admitted sitting on the same build, up or down (sitting_facts.moved). Every arm.
+        Its records name no sha256 of a LiteRT-LM, llama.cpp, MLX or Core AI file, so the file is the one of that name."""
+        rows = [as_csv_row(row) for p, r in items
+                if (row := device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")) is not None]
+        groups = collections.defaultdict(list)
+        for row in rows:
+            groups[prefill_key(row), row["engine_version"]].append(row)
+        sitting = self.ctx["sitting_of"](self.raw, self.name)
+        for (key, engine), mine in groups.items():
+            earlier = [same for camp, t, hrows in self.prefill_index().get(key, [])
+                       if t is not None and not (when and t >= when) and self.ctx["sitting_of"](self.raw, camp) != sitting
+                       and (same := [h for h in hrows if h["engine_version"] == engine])]
+            before = next(filter(is_full_and_counted, earlier), earlier[0] if earlier else None)
+            if before is None:
+                self.note(f"cell-moved: {cell}: no earlier admitted sitting on this build, not compared")
+                continue
+            now, then = arm_row(mine), arm_row(before)
+            for what, value, old in sitting_facts.moved(key[0], key[4], now, then):
+                self.add("cell-moved", f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
+                                       f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build")
 
     def check_pin_drift(self, stamps, pins, lock, where, day):
         """pin-drift: a LiteRT-LM arm's records stamp an older release than the newest one a

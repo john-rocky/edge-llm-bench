@@ -7,11 +7,16 @@ import datetime
 import json
 import re
 
+from render_leaderboard import headline_state
+
 # SESSION.json has the local time without a zone: no zone is further than this from UTC
 ZONE = datetime.timedelta(hours=14)
 # how much longer than the sitting its records may span: a native import is stamped after the sitting's last cell
 SLACK = datetime.timedelta(minutes=30)
 APPLE = ("mac", "ios", "iphone")
+# How many times a number may be its cell's last one on the same build, up or down. Of 992 pairs of neighbouring sittings of one
+# cell and build in this repository 13 numbers lie further apart, in 8 of 151 sittings (2026-12-23).
+MOVED = 1.25
 
 
 def _time(text):
@@ -93,6 +98,19 @@ def context_facts(recs, asked):
             out.append(("context-off", f"{runtime} {model} {task}: asked for {' or '.join(map(str, sorted(contexts)))} tokens of "
                                        f"context, ran with {', '.join(f'{c} x{n}' for c, n in sorted(off.items()))}"))
     return out
+
+
+def moved(plat, task, mine, before):
+    """[(what, now, before)] of the numbers of one cell further than MOVED from those of its last sitting on the same build;
+    both are arm_row results. A run on another processor than its row's, a prompt answered from a cache, a compiled copy of an
+    older model: no field of a record shows them, and each is a number that the same engine and file did not give before. Up
+    counts as down does. The some 20 tokens of the short chat give no steady prompt speed."""
+    if headline_state(plat, task, mine) != headline_state(plat, task, before):
+        return []
+    reply = "warm" if mine["warm"] and before["warm"] else "cold_median"
+    what = [("reply speed", reply)] + ([] if task == "short-chat" else [("prompt speed", "prefill"), ("time to the first token", "ttft")])
+    return [(word, mine[key], before[key]) for word, key in what if mine[key] and before[key]
+            and max(mine[key] / before[key], before[key] / mine[key]) > MOVED]
 
 
 def facts(session, recs, cells=()):

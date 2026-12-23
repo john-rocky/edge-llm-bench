@@ -191,6 +191,8 @@ ACTION = {
     "pin-drift": "an older LiteRT-LM release than another platform's pin that day: bump this platform's pin (a person decides) and re-measure; never allow-listed",
     "protocol-off": "a LiteRT-LM headline cell off the protocol (context 2048; the protocol cell 1024 / 256): re-measure it at the protocol; never allow-listed",
     "prompt-tokens": "the prompt did not reach the engine whole: read the run's log (Prefill Turn 1) and the bundle's chat template",
+    "cell-moved": "the same engine and file gave another number last time: look which processor ran it, whether the prompt came from a cache, "
+                  "whether the machine was hot or busy, and measure the cell again; an allow-list line when the new number is the true one",
     "another-device": "records of another phone or Mac are in the dir: set them aside; the row's older number would stand again without a word",
     "sitting-time": "the device's clock was wrong, or records of another day are in the dir: find out which before a number counts",
     "same-pass-twice": "one pass was imported twice: remove the second copy, or it counts as a pass of its own",

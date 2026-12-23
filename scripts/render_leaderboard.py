@@ -1252,6 +1252,12 @@ def _is_full(sess, counts):
     return sum(len(r.get(COUNTED_PASSES) or [r]) for r in launched) >= 3 and (plat != "windows" or launches >= 3)
 
 
+def is_full_and_counted(sess, include_cpu_capped=False):
+    """Is a sitting full with its counted runs alone? What an earlier sitting must be to stand in for a check run, or to be the
+    number that a new one is held against."""
+    return _is_full(sess, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps")))
+
+
 def _reads_later(sess, include_cpu_capped=False):
     """Is a sitting's number one of passes after a first one?"""
     later = any(r["cold_run"] == "False" and _counts(r, include_cpu_capped) and fnum(r.get("decode_tps")) for r in sess)
@@ -1306,7 +1312,7 @@ def latest_session(rows, include_cpu_capped=False):
     if not _is_full(sess, lambda r: True):      # its passes were not all made: a check run
         later = _reads_later(sess, include_cpu_capped)      # first passes never stand in for later ones
         sess = next((s for s in older if _same_engine_and_file(s, sess)
-                     and _is_full(s, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps")))
+                     and is_full_and_counted(s, include_cpu_capped)
                      and (not later or _reads_later(s, include_cpu_capped))), sess)
     return sess, max((r["timestamp"] or "")[:10] for r in sess)
 
