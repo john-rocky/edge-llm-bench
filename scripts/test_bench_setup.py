@@ -902,7 +902,8 @@ class AndroidTest(SetupCase):
         self.phones.mkdir()
         bin_dir = self.work / "bin"
         bin_dir.mkdir()
-        (bin_dir / "adb").write_text(ADB)
+        # started for each of a few hundred commands: without site-packages, which it does not need
+        (bin_dir / "adb").write_text(ADB.replace("#!/usr/bin/env python3", f"#!{sys.executable} -IS", 1))
         (bin_dir / "adb").chmod(0o755)
         os.environ.update(FAKE_PHONES=str(self.phones), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
         self.attach("ONE")
