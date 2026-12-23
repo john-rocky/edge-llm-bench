@@ -1782,6 +1782,16 @@ class WeekTest(unittest.TestCase):
                 self.assertRegex(line, r"run \d+: a part is missing: The newest list of models .* its own version; " if text else r"run \d+: complete; ")
                 self.fake.ahead += 7 * DAY
 
+    def test_the_checkout_of_these_tests_holds_no_later_release(self):
+        """The repository's own index names a release from the day it comes out, before the pins move to it."""
+        index = json.loads((fake_cloud.ROOT / "releases/index.json").read_text())
+        for builds in index["latest"].values():
+            builds["v99.0.0"] = {}
+        index["upstream"]["llama.cpp"] = "b99999"
+        held = fake_cloud.index_at(index, self.fake.pins["android_pins"])
+        self.assertEqual((held["upstream"]["llama.cpp"], [p for p, builds in held["latest"].items() if "v99.0.0" in builds]), ("b13368", []))
+        self.assertIn("v0.21.0", held["latest"]["android-arm64"])
+
     def test_a_run_that_cannot_look_for_new_releases_says_so_every_week(self):
         """A release is out and slower, and the index that names it cannot be fetched, or has a form of a later version. When it is back, the
         release is measured."""
