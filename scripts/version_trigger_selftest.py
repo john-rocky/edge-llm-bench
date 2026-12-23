@@ -955,6 +955,7 @@ if '--beside' in sys.argv:
         case("scan finds a complete LiteRT-LM release")
         result = trigger("scan", "--root", root, "--index", blocked, expected=10)
         assert "litert-lm: pinned v0.19.0, no newer release; v0.21.0 on android, macos-arm64 so far, not on ios\n" in result
+        assert result.rstrip().splitlines()[-1].startswith("Not all engines were looked up: ")
         assert json.loads(trigger("scan", "--root", root, "--index", blocked, "--json", expected=10))["litert-lm"]["new_version"] is None
         nothing = index_data()
         nothing["latest"] = {platform: {} for platform in nothing["latest"]}

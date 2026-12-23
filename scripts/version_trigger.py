@@ -210,6 +210,15 @@ def print_scan(rows, as_json=False):
                 print(f"{runtime}: pinned {row['pinned']}, {detail}")
 
 
+def not_read_line(rows):
+    """The last word of a scan that did not read every engine; None when it read them all."""
+    left = [runtime for runtime, row in rows.items() if row.get("status") == "not read"]
+    if left:
+        return (f"Not all engines were looked up: {len(left)} of {len(rows)} ({', '.join(left)}) are read "
+                "only with --upstream FILE.")
+    return None
+
+
 def weekly_files(root):
     schedule = read_json(root / pin_watch.SCHEDULE)
     devices = defaultdict(set)
@@ -1729,6 +1738,8 @@ def main(argv=None):
             rows, index, upstream = scan(root, args.index, args.upstream)
             print_scan(rows, args.json)
             errors = any("error" in row for row in rows.values())
+            if not args.json and (line := not_read_line(rows)):
+                print(line)
             return 2 if errors else 10 if any(map(releases_of, rows.values())) else 0
         if args.command == "run":
             # run reads HEAD's files only, so the request's base is exactly what was scanned
