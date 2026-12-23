@@ -50,7 +50,12 @@ FIRST = ("qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7
 
 class Case(unittest.TestCase):
     """The checked-in list with these six models in its first places, whoever has a place there today and whoever was stopped."""
+    NEWS = staticmethod(lambda m: [])       # the Hub has nothing new, and nobody asks it
+
     def setUp(self):
+        quiet = mock.patch.object(track, "new_on_hub", self.NEWS)
+        quiet.start()
+        self.addCleanup(quiet.stop)
         self.d = model_list.load()      # with one file a model and platform: a newer one beside it has rows of its own
         self.d["models"] = [{k: v for k, v in newer_files.before(m).items() if k != "first_run"} for m in self.d["models"]]
         for m in self.d["models"]:
@@ -407,6 +412,66 @@ class Processors(Case):
             self.assertEqual([x["on"] for x in self.m["by_processor"]] if "by_processor" in self.m else None, on)
 
 
+class NewerFiles(Case):
+    """A listed model whose repository has something that the list does not."""
+    NEWS = staticmethod(track.new_on_hub)
+
+    def look(self, change, add=lambda *a, **k: None) -> tuple[list[str], str, int]:
+        lm = [f for f in self.m["files"] if f["runtime"] == "litert-lm"]
+        there: dict = {}
+        for f in lm:
+            there.setdefault(f["repo"], {})[f["file"]] = {"size": f["bytes"], "sha256": f["sha256"]}
+        change(there[lm[0]["repo"]], lm[0]["file"])
+        with mock.patch.object(model_files, "listing", lambda repo: there.get(repo, {})), mock.patch.object(model_list, "add", side_effect=add) as read, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            news = track.new_on_hub(self.m)
+            track.look_again(self.d, self.m, {})
+        return news, out.getvalue(), read.call_count
+
+    def test_only_a_new_file_makes_it_read_the_model_again(self):
+        ref = model_list.ref_of(next(f for f in self.m["files"] if f["runtime"] == "litert-lm"))
+        repo = ref.rsplit("/", 1)[0]
+        for change, news in ((lambda t, name: None, []),
+                             (lambda t, name: t.update({"README.md": {"size": 1, "sha256": None}, "copy.litertlm": t[name]}), []),
+                             (lambda t, name: t.update({"New.litertlm": {"size": 1, "sha256": "9" * 64}}), [f"{repo}/New.litertlm is new"]),
+                             (lambda t, name: t.update({name: {"size": 1, "sha256": "9" * 64}}), [f"{ref} has other content now"])):
+            got, said, reads = self.look(change)
+            self.assertEqual((got, reads), (news, len(news)))
+            self.assertEqual(said, f"  since the list last read the Hub: {news[0]}. Reading its files anew, minutes when the Hub is slow\n" if news else "")
+
+    def test_a_new_file_for_gpus_waits_for_a_word(self):
+        self.m["files"] = [f for f in self.m["files"] if not model_list.says_gpu(f)]
+        plain = next(f for f in self.m["files"] if f["runtime"] == "litert-lm" and f["set"])
+        made = {**plain, "file": plain["file"].replace(".litertlm", "_gpu.litertlm"), "sha256": "9" * 64, "answers": {}}
+        before = track.weekly_lines(self.d, self.m, "android")
+        _, said, _ = self.look(lambda t, name: t.update({made["file"]: {"size": 1, "sha256": "9" * 64}}), lambda *a, **k: self.m["files"].append(made))
+        self.assertIn(f"  {model_list.ref_of(made)} is made for GPUs by its name. The GPU rows keep the file they have until a person names this one", said)
+        self.assertEqual(track.weekly_lines(self.d, self.m, "android"), before)
+
+    def test_a_computer_that_asks_no_file_changes_no_row(self):
+        """New content under an old name has no answers, and a row waits for them: read anew on a Mac, the model lost rows by a mere question."""
+        lm = [f for f in self.m["files"] if f["runtime"] == "litert-lm"]
+        there: dict = {}
+        for f in lm:
+            there.setdefault(f["repo"], {})[f["file"]] = {"size": 1, "sha256": "9" * 64}
+        for system, *words in (("Darwin",), ("Linux", "--dry-run"), ("Linux", "--no-answers"), ("Linux",)):
+            read = mock.Mock(side_effect=track.Stop("read anew"))
+            with self.subTest(system=system, words=words), mock.patch.object(track.platform, "system", return_value=system), hub([]), \
+                    mock.patch.object(track.platform, "machine", return_value="x86_64"), mock.patch.object(model_list, "add", read), \
+                    mock.patch.object(model_files, "listing", lambda repo: there.get(repo, {})), mock.patch.object(model_list, "write"), \
+                    mock.patch.object(model_list, "check", return_value=[]), contextlib.redirect_stderr(io.StringIO()), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                track.main(["LFM3-1.7B", *words])
+            asks = system == "Linux" and not words
+            self.assertEqual((read.call_count, "The rows keep their files; ./bench track LiquidAI/LFM3-1.7B on a Linux x86-64 computer" in out.getvalue()),
+                             (int(asks), not asks))
+
+    def test_a_hub_that_gives_no_answer_stops_nothing(self):
+        with mock.patch.object(model_files, "listing", side_effect=urllib.error.URLError("no network")), contextlib.redirect_stdout(io.StringIO()) as out:
+            track.look_again(self.d, self.m, {})
+        self.assertEqual(out.getvalue(), "  the Hub gave no answer, so nobody looked for newer files of it\n")
+
+
 class Measured(Case):
     """A person asks first: is this model, or this very file, measured?"""
     def about(self, name: str, *cards: dict) -> tuple[list[str], str]:
@@ -464,9 +529,25 @@ class Measured(Case):
             jobs[4] = jobs.pop()
             self.assertEqual(track.far_down(self.d, self.m, rows), "")
 
+    def test_a_file_of_the_list_is_answered_without_the_hub(self):
+        f = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and f["repo"].split("/")[0] != self.m["base"].split("/")[0])
+        with mock.patch.object(track.model_bits, "hub_json", side_effect=urllib.error.URLError("no network")):
+            lines, _ = track.about(self.d, model_list.ref_of(f))
+            self.assertTrue(lines[0].startswith(model_list.ref_of(f)))
+            self.assertIn(model_list.shown(self.m) + ", every file", lines)
+            with self.assertRaises(OSError):
+                track.about(self.d, "maker/nobody-has-this")
+
+    def test_what_nobody_wrote_down_is_said(self):
+        runs = [("i", "f", sha, "2026-12-01", "iPhone18,1") for sha in ("a" * 64, "b" * 64, "", "")]
+        self.assertTrue(track.stored(runs, "a" * 64).endswith("; 1 of them with another version of the file under the same name; 2 without a record of the version"))
+        with mock.patch.object(track, "STORED", track.ROOT / "results/summary/no-such.csv"), self.assertRaisesRegex(track.Stop, "no-such.csv is not in this copy"):
+            track.stored_runs()
+
     def test_the_stored_runs_in_one_line(self):
         runs = [("a/b", "x.gguf", "1" * 64, "2026-12-01", "SM-S942Q"), ("a/b", "x.gguf", "", "2026-12-20", "SM-S942Q"), ("a/b", "x.gguf", "2" * 64, "2026-11-01", "Pixel 8a")]
-        self.assertEqual(track.stored(runs, "1" * 64), "stored: 3 runs, newest 2026-12-20, on Galaxy S26, Pixel 8a; 1 of them with another version of the file under the same name")
+        self.assertEqual(track.stored(runs, "1" * 64), "stored: 3 runs, newest 2026-12-20, on Galaxy S26, Pixel 8a; 1 of them with another version of the file under the same name; "
+                                                       "1 without a record of the version")
         self.assertEqual(track.stored(runs[:1]), "stored: 1 run, newest 2026-12-01, on Galaxy S26")
         self.assertEqual(track.stored([]), "stored: no run")
 
@@ -507,7 +588,10 @@ class Measured(Case):
         """litert-community/OLMo-2-1B-Instruct holds allenai/OLMo-2-0425-1B-Instruct. A model trained from this one, or made from two, is another."""
         cards = [card("litert-community/OLMo-2-1B-Instruct", "allenai/OLMo-2-0425-1B-Instruct"), card("litert-community/Mix", "allenai/OLMo-2-0425-1B-Instruct", "x/y"),
                  {"id": "litert-community/Tuned", "tags": ["base_model:allenai/OLMo-2-0425-1B-Instruct", "base_model:finetune:allenai/OLMo-2-0425-1B-Instruct"]}]
-        with mock.patch.object(track.model_bits, "hub_pages", lambda path: cards if "author=litert-community&" in path else []):
+        cards.append(card("litert-community/OLMo-2-CoreAI", "allenai/OLMo-2-0425-1B-Instruct"))      # files of another program
+        files = lambda repo: {"config.json": {}} if repo.endswith("CoreAI") else {"a.litertlm": {}}  # noqa: E731
+        with mock.patch.object(track.model_bits, "hub_pages", lambda path: cards if "author=litert-community&" in path else []), \
+                mock.patch.object(model_files, "listing", files):
             self.assertEqual(track.named_by_card("allenai/OLMo-2-0425-1B-Instruct"), (["litert-community/OLMo-2-1B-Instruct"], ["litert-community/Tuned"]))
             asked = {}
             with mock.patch.object(model_list, "add", lambda *_, **more: asked.update(more) or {**copy.deepcopy(self.m), "files": []}), \

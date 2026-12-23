@@ -194,6 +194,10 @@ STORED = ROOT / "results" / "summary" / "device-runs.csv"    # one line for each
 def stored_runs() -> list[tuple[str, str, str, str, str]]:
     """(id, file, sha256, day, device) of every stored run."""
     from names import file_name
+    if not STORED.is_file():
+        name = STORED.relative_to(ROOT)
+        raise Stop(f"{name} is not in this copy, so nobody can say what is stored; "
+                   + (bench_common.left_out_here(STORED.parent, root=ROOT) or f"git checkout -- {name} brings it back"))
     with open(STORED, encoding="utf-8", newline="") as fh:
         rows = csv.reader(fh)
         head = next(rows)
@@ -251,8 +255,10 @@ def stored(runs: list[tuple[str, str, str, str, str]], sha256: str | None = None
     devices = list(dict.fromkeys(device_name(x, [])[0] for x, _ in Counter(r[4] for r in runs).most_common()))
     more = f" and {len(devices) - 6} more" if len(devices) > 6 else ""
     other = sum(bool(r[2] and sha256) and measured_files.model_sha256(r[2]) != measured_files.model_sha256(sha256) for r in runs)
+    unsaid = sum(not r[2] for r in runs) if sha256 else 0
     return (f"stored: {len(runs):,} run{'s' * (len(runs) > 1)}, newest {max(r[3] for r in runs)}, on {', '.join(devices[:6])}{more}"
-            + (f"; {other:,} of them with another version of the file under the same name" if other else ""))
+            + (f"; {other:,} of them with another version of the file under the same name" if other else "")
+            + (f"; {unsaid:,} without a record of the version" if unsaid else ""))
 
 
 def why_no_row(d: dict, m: dict, f: dict, runs_now: Callable[[dict], bool]) -> str:
@@ -312,10 +318,11 @@ def about(d: dict, name: str) -> tuple[list[str], str]:
     ran = [x for x in runs if named(file_run(ids, x[0], x[1]))]
     try:
         base = listed(d, name)["base"] if listed(d, name) and not file else find(repo, d)
-    except Stop:
-        if not (mine or ran):
+    except (Stop, OSError, http.client.HTTPException):      # a row's own name, as core-ai/qwen3-4b-gpu, or the Hub gives no answer
+        of_list = {x["base"] for x in d["models"] if any(named(key_of(f)) for f in files_of(x))}
+        if not (mine or ran or of_list):
             raise
-        base = None      # a row's own name, as core-ai/qwen3-4b-gpu: no repo of the Hub
+        base = of_list.pop() if len(of_list) == 1 else None
     m = next((x for x in d["models"] if base and x["base"].lower() == base.lower()), None)
     out, without = [], ""
     if file or base is None or "/" in repo and base.lower() != repo.lower():
@@ -323,7 +330,7 @@ def about(d: dict, name: str) -> tuple[list[str], str]:
         one = known[0] if len(known) == 1 else None
         running = {file_run(ids, x[1], x[2]) for x in lines}
         why = [] if mine else [f"{model_list.ref_of(f)}: {why_no_row(d, m, f, lambda g: key_of(g) in running)}" for f in known] or [
-            f"the model list does not have it; {why_not_listed(m, repo, file)}" if m else f"its model, {base}, is not in the model list"]
+            f"the model list does not have it; {why_not_listed(m, repo, file)}" if m else f"its model{f', {base},' if base else ''} is not in the model list"]
         out = [f"{repo}/{file}".rstrip("/") + (f" (sha256 {one['sha256'][:12]})" if one and one["sha256"] else ""),
                "  " + stored(ran, one and one["sha256"]),
                "  planned: " + (f"{planned(mine)} in the lists that run{far_down(d, m, mine)}" if mine else f"no row; {why[0].removeprefix(f'{model_list.ref_of(one)}: ') if one else why[0]}"),
@@ -697,8 +704,48 @@ def named_by_card(base: str) -> tuple[list[str], list[str]]:
     for repo, tags in sorted(model_list.litert_cards([base]).items()):
         if model_files.own_name("litert-lm", repo, base) or len([t for t in tags if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]) != 1:
             continue
+        if not any(x.endswith(".litertlm") for x in model_files.listing(repo)):     # the accounts hold files for other programs too
+            continue
         (tuned if any(re.match(r"base_model:(finetune|adapter|merge):", t) for t in tags) else others).append(repo)
     return others, tuned
+
+
+def new_on_hub(m: dict) -> list[str]:
+    """What the Hub has of a listed model's LiteRT-LM files where the list has it otherwise, a sentence each. Reads listings, no file."""
+    ours = {model_list.ref_of(f): f["sha256"] for f in m["files"] if f["runtime"] == "litert-lm"}
+    known, out = {*ours, *(u["ref"] for u in m.get("unread") or [])}, []
+    for repo in sorted({f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))):
+        for name, x in sorted(model_files.listing(repo).items()):
+            ref = f"{repo}/{name}"
+            if ref in ours and x["sha256"] != ours[ref]:
+                out.append(f"{ref} has other content now")
+            elif name.endswith(".litertlm") and ref not in known and x["sha256"] not in ours.values() and not model_files.TARGETED.search(name):
+                out.append(f"{ref} is new")
+    return out
+
+
+def look_again(d: dict, m: dict, known: dict, asks: bool = True) -> None:
+    """Read a listed model anew when the Hub has a LiteRT-LM file that the list does not. The rows keep their files: a newer one of the same kind runs
+    beside the old one first (newer_files.py), and one for GPUs takes the GPU rows when a person names it. A file with other content under its old
+    name has no answers, and a row waits for them: so only a computer that can ask it reads the model anew."""
+    try:
+        news = new_on_hub(m)
+    except (OSError, http.client.HTTPException):
+        print("  the Hub gave no answer, so nobody looked for newer files of it", flush=True)
+        return
+    if not news:
+        return
+    print(f"  since the list last read the Hub: {'; '.join(news)}. " + ("Reading its files anew, minutes when the Hub is slow" if asks else
+          f"The rows keep their files; ./bench track {m['base']} on a Linux x86-64 computer reads the new ones and asks them"), flush=True)
+    if not asks:
+        return
+    had = {model_list.ref_of(f) for f in m["files"]}
+    model_list.add(d, m["base"], [], None, datetime.datetime.now(datetime.timezone.utc).date().isoformat(), known=known, quiet=True)
+    for f in m["files"]:
+        made = model_list.file_for_gpus(m, f) if f["runtime"] == "litert-lm" and f["set"] else None
+        if made and model_list.ref_of(made) not in had:
+            print(f"  {model_list.ref_of(made)} is made for GPUs by its name. The GPU rows keep the file they have until a person names this one for "
+                  "them: `choose` in models/tracked-models.json, docs/model-list.md", flush=True)
 
 
 def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
@@ -720,6 +767,8 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
         m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True, litert_repos=others or None)
         for r in model_files.RUNTIMES:
             print(f"  {model_list.RUNTIME_NAMES[r]}: {sum(f['runtime'] == r for f in m['files'])} files")
+    else:
+        look_again(d, m, known, not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64"))
     if a.licence_read:
         m["licence"].update(read=datetime.date.today().isoformat(), note=a.licence_read)
     if not back:    # a stopped model comes back to the runs it had

@@ -200,6 +200,8 @@ counted runs of both files in one night are the comparison there. Where both kin
 on each, or on one of them from two weeks after the answer check. A file that a model follows is followed to its new name.
 Tables written by hand keep the names they have.
 
+`./bench track NAME` looks for new LiteRT-LM files of a listed model too. On a Linux x86-64 computer, where it can ask a file, it reads the model anew when there is one; every other start names the file and changes no row.
+
 So after a new file: `newer`, the answer check of the file, `answer` with its record, the next weekly run, and `newer` again.
 [One command](#every-day-without-a-person) does all of it.
 The tables of the Mac and the iPhone change to a file of the same name as soon as it passes the answer check, and to a file with a new
