@@ -6,7 +6,7 @@ Explain what on-device AI means in simple terms.
 
 - Output budget: 128 tokens
 - Sampling: greedy (`temperature: 0.0`) for reproducibility
-- Stop tokens: model's natural EOS + any model-specific extras (`<end_of_turn>`, `<|end|>`, etc.)
+- Stop tokens: model's natural EOS + any model-specific extras (Gemma 3 `<end_of_turn>`, Gemma 4 `<turn|>`, Phi 3.5 `<|end|>`, …)
 
 ## What this measures
 
