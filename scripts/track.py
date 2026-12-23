@@ -95,7 +95,7 @@ def listed(d: dict, name: str) -> dict | None:
     """The one model of the list that goes by this name."""
     text = plain(name)
     found = [m for m in d["models"] if text.lower() in (m["base"].lower(), m["id"].lower())
-             or "/" not in text and model_files.norm(text) in {model_files.norm(x) for x in (m["name"], m["base"].split("/")[1])}]
+             or "/" not in text and model_files.norm(text) in {model_files.norm(x) for x in (m["name"], model_list.shown(m), m["base"].split("/")[1])}]
     return found[0] if len(found) == 1 else None
 
 

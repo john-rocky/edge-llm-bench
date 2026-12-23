@@ -153,6 +153,16 @@ class Command(Case):
         for words in ("Galaxy S26: 6 rows", "cloud Android phones: place 2 of", "cloud iPhones: place 2 of", "a Mac's own week: place 2 of"):
             self.assertIn(words, out)
 
+    def test_the_name_that_the_lists_show_finds_the_model(self):
+        """The weekly lists write "(text only)" behind some names, and a person copies what stands there."""
+        d = model_list.load()
+        shown = [m for m in d["models"] if model_list.shown(m) != m["name"]]
+        self.assertTrue(shown)
+        with hub([]) as asked:
+            self.assertEqual([track.find(model_list.shown(m), d) for m in shown], [m["base"] for m in shown])
+            self.assertEqual([track.find(m["name"], d) for m in shown], [m["base"] for m in shown])
+        asked.assert_not_called()
+
     def test_a_name_nobody_knows_leaves_the_list_alone(self):
         with mock.patch.object(model_list, "write") as write, hub([]):
             code, _, err = self.main("New-1B")
