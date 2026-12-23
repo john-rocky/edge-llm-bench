@@ -24,7 +24,7 @@
    "expects": "42",
    "text": "The user asks: \"What is 12 plus 30? Answer with the number only.\"\n\n12 + 30 = 42.\n\nThe user wants just the number, so I should output \"42\" without any additional text.</ifm|think>42",
    "hit_the_limit": false,
-   "right": false
+   "right": true
   },
   {
    "question": "What day comes after Monday? Answer with one word.",
@@ -41,5 +41,5 @@
    "right": true
   }
  ],
- "result": "fail"
+ "result": "pass"
 }

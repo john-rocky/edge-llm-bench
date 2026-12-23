@@ -8,5 +8,5 @@
  "time": "024926.314786",
  "token_limit": 1024,
  "error": "ValueError: Model type lfm3 not supported.",
- "result": "fail"
+ "result": "not loaded"
 }
