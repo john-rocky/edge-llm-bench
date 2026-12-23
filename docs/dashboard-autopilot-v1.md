@@ -502,6 +502,14 @@ sitting ran, its `SESSION.json` `cells`, else the page definition's file), the q
 value, spread, verdict, previous campaign and engines, `created` and `status: pending`. Retake sittings are judged for
 a bisect request.
 
+**A drop between two model files.** It says nothing about the version, so its retake is a pair: the row, and right after it
+the same row with `engine-build=<older> beside=<older>`, both on the new file. The two are judged by `./bench digest` and on
+the history page, as measured side by side; a row with `beside=` is in no series of the dashboard page, and the note says so.
+The retake's note then gives that verdict. It runs for the CPU and GPU rows of an Android phone whose older build is in
+`android/engine-pins.json`; if that build is not in `android/bin/` of the computer that measures, the row runs alone. In every
+other case the note says why there is no pair and, on a phone, which command a person can start:
+`./bench bisect <list>:<line> --good <older> --bad <newer> --metric <decode|prefill> --route adb:<device>`.
+
 **The retake sitting (`dashboard_job.py`).** Before a device's weekly set, its pending retakes run
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows
 of `matrices/anchors.cells` byte for byte (the payload re-judges its own anchor rows), then each

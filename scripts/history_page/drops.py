@@ -15,7 +15,8 @@ OPEN = "not decided yet"
 def reader(results, run=()):
     """-> ask(series, campaign, engine, metric, value, older) -> {"word", "words", "worse"} for the records in `results`. run: the folders of the
     last run. series: one of regression_watch's; older: the version that it compares this number with. word: "slower", "lower" or "more
-    memory" only where the digest says so, else what it says instead; words: the same with the reason; worse: is it one of these three?"""
+    memory" only where the digest says so, else what it says instead; words: the same with the reason; worse: is it one of these three? beside: were
+    the two versions measured side by side for it? never: is this number of no version ever judged?"""
     lines = news.judged_lines(records.read(results), run)[0]
 
     def ask(series, campaign, engine, metric, value, older):
@@ -29,7 +30,8 @@ def reader(results, run=()):
         shown = line and next((p for p in line["points"] if (p["night"], p["engine"]) == (point["night"], point["engine"])), point)
         if not shown or not (regression_value(shown, metric) or metric == "prefill_tps"):
             return said(NONE, "./bench digest has no such number")
-        return in_words(metric, news.verdict_on(line, shown, metric, older), shown["engine"])
+        step = news.verdict_on(line, shown, metric, older)
+        return dict(in_words(metric, step, shown["engine"]), never=bool(step and step.get("never")), beside=bool(step and step.get("beside") and same_version(step["prev_engine"], older)))
     return ask
 
 

@@ -373,6 +373,46 @@ def fell_again_cases(tmp, root, cfg):
         ok(len(got["queued"]) == (d == 8), f"night {d}, {version}: {len(got['queued'])} retake queued")
 
 
+def pair_cases(tmp, root, cfg, doc, sitting, now):
+    """A drop between two model files, where the older version is registered: its retake runs the older version beside the newer one, on the new file."""
+    os.environ.pop("BENCH_ANDROID_BIN_DIR", None)       # the builds of this made-up tree, not those of whoever runs the test
+    pins, state, bins = os.path.join(root, "android", "engine-pins.json"), os.path.join(tmp, "state-pair"), os.path.join(root, "android", "bin")
+    write(pins, json.dumps({"litert-lm": {"v0.16.0": {}, "v0.19.0": {}}}))
+    got = rw.respond(doc, sitting, root, state, cfg, now=now)
+    e = (got["queued"] or [{}])[0]
+    want = ("android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm "
+            "engine-build=v0.16.0 beside=v0.16.0")
+    ok(len(got["queued"]) == 1 and e["row"] == CPU_ROW and e["pair"] == {"row": want, "older": "v0.16.0"} and len(e["metrics"]) == 3,
+       f"one retake for the three numbers, the row as it is and the older version beside it ({e.get('pair')})")
+    note = got["notes"][0]
+    ok("v0.16.0 runs beside v0.19.0 on this file in the device's next session" in note and "the answer stands in ./bench digest" in note and "; " not in note,
+       f"the note says what runs and where the answer will stand ({note[-230:]})")
+    again = rw.respond(doc, sitting, root, state, cfg, now=now)
+    ok(not again["queued"] and "covers it" in again["notes"][0], "the same sitting again: no second pair")
+    text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
+    ok(want not in rows and "its build is not on this computer" in text, "without the older build here the row runs alone: one that cannot run would hold up every retake of its session")
+    os.makedirs(os.path.join(bins, "v0.16.0"))
+    text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
+    ok(rows[-2:] == [CPU_ROW, want], "the session's list: the row, and right after it the older version")
+    path = os.path.join(tmp, "pair.cells")
+    write(path, "\n".join(rows[-2:]) + "\n")
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "validate_cells.py"), path], capture_output=True, text=True)
+    ok(p.returncode == 0, f"validate_cells.py takes the two rows ({(p.stdout + p.stderr)[-200:]})")
+    for row, older, why in ((PROTO_ROW.replace("backend=gpu", "backend=gpu engine-build=v0.18.0-pregpu"), "v0.16.0", "has no build v0.16.0-pregpu"),
+                            (CPU_ROW, "main@0123456", "has no build main@0123456"),
+                            ("mac litert-lm litert-community/Qwen3-0.6B short-chat", "v0.16.0", "only an Android phone's"),
+                            (PROTO_ROW.replace("backend=gpu", "backend=npu"), "v0.16.0", "only an Android phone's")):
+        ok(rw.pair_row(root, row, older)[0] is None and why in rw.pair_row(root, row, older)[1], f"no pair: {rw.pair_row(root, row, older)[1]}")
+    # the session of the pair: what is said of it is asked of the digest, and the drop between the files decides nothing
+    s, payload = next(x for x in doc["series"] if rw.series_key(x) == tuple(e["series"])), os.path.basename(sitting[-1])
+    for word, worse, beside, expected in (("slower", True, True, "decode slower than with v0.16.0"), ("not decided yet", False, True, "decode not decided yet"),
+                                          ("no change", False, True, "decode no change"), ("not compared", False, False, "no pair of v0.16.0 and v0.19.0 on one file came of it")):
+        said = {"word": word, "words": word + (" than with v0.16.0" if worse else ""), "worse": worse, "beside": beside}
+        note = rw.judge_pair(json.loads(json.dumps(e)), s, payload, lambda *about: said)
+        ok(expected in note and ("./bench bisect matrices/st-text.cells:3 --good v0.16.0 --bad v0.19.0" in note) == (word != "no change"), f"the pair's note: {note[:150]}")
+    os.remove(pins)
+
+
 def main():
     rule_cases()
     false_stamp_cases()
@@ -796,8 +836,12 @@ def main():
            and (found["meta"]["red"], found["meta"]["other_file"]) == ((0, n) if other else (n, 0))
            and (f"{n} with another model file (not compared)" in rw.summary_line(found)) == other,
            f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")
-        ok(bool(resp3["queued"]) != other and any(f" % in {W3}: {which}, no retake" in n for n in resp3["notes"]) == other,
-           f"{'no retake for it, and the note says why' if other else 'its retake as before'}")
+        by_hand = ("no retake (android/engine-pins.json has no build v0.16.0), no pair with the same file exists yet, started by hand: "
+                   "./bench bisect matrices/st-text.cells:3 --good v0.16.0 --bad v0.19.0 --metric decode --route adb:s26")
+        ok(bool(resp3["queued"]) != other and any(f"vs {W2} ({which}): {by_hand}" in n for n in resp3["notes"]) == other,
+           f"{'no retake for it where the older build is not known, and the note says why and what a person can start' if other else 'its retake as before'}")
+        if other:
+            pair_cases(tmp, root, cfg, found, sitting, now)
     rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
     ok(mac_e.get("row") == "mac litert-lm litert-community/Qwen3-0.6B short-chat"

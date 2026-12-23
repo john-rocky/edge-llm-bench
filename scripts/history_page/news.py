@@ -63,7 +63,7 @@ def verdict_on(line, point, metric, older):
     """What the page and the short text say of one number of a line, where another tool compares it with one of the version `older`: a step
     for the number that stands for the line, the mark of the chart for one before it. None where they do not compare the two."""
     if not _compared(line, metric):
-        return {"verdict": "unlike", "why": [prompt_clock.TOO_FEW]}
+        return {"verdict": "unlike", "why": [prompt_clock.TOO_FEW], "never": True}
     held = line["older"]        # the version that the last run measured, where a newer one is on record: it has steps of its own
     if held and (held["current"]["sitting"], held["current"]["engine"]) == (point["sitting"], point["engine"]):
         line, point = held, held["current"]

@@ -134,7 +134,8 @@ class NoticeTest(unittest.TestCase):
             fh.write(text)
 
     def night(self, day, version, decode=100.0, prompt=1000.0, **options):
-        name = self.results.session(day, [("litert-lm-gpu", version, decode, prompt, options)], tag="dashboard-v1-s26", phone=self.PHONE)
+        rows = [(version, decode, prompt), *options.pop("beside", ())]
+        name = self.results.session(day, [("litert-lm-gpu", *row, options) for row in rows], tag="dashboard-v1-s26", phone=self.PHONE)
         folder = os.path.join(self.results.path, "raw", name, "app-path-android")
         for record in os.listdir(folder):       # a phone on the cable, not one of a device lab
             with open(os.path.join(folder, record)) as fh:
@@ -142,6 +143,19 @@ class NoticeTest(unittest.TestCase):
             del held["device"]["ddp"]
             self.write(f"results/raw/{name}/app-path-android/{record}", json.dumps(held))
         self.write(f"results/raw/{name}/SESSION.json", json.dumps({"device_key": "s26", "cells": "matrices/some.cells", "started": f"{day}T09:00:00Z"}))
+        return name
+
+    def pair_night(self, day, retake, *rows, **options):
+        """A session of a retake that ran the last of these versions beside the first one: its files carry the mark of a beside= row."""
+        name = self.night(day, *rows[0], beside=rows[1:], **options)
+        folder = os.path.join(self.results.path, "raw", name, "app-path-android")
+        for record in os.listdir(folder):
+            with open(os.path.join(folder, record)) as fh:
+                held = json.load(fh)
+            if held["engineVersion"] != rows[0][0]:
+                stem = f"{held['runtime']}_{held['model']['id'].replace('/', '_')}_{held['task']}"
+                os.rename(os.path.join(folder, record), os.path.join(folder, f"{stem}__beside{held['engineVersion']}_{record}"))
+        self.write(f"results/raw/{name}/SESSION.json", json.dumps({"device_key": "s26", "phase": "payload", "started": f"{day}T09:00:00Z", "retake": {"ids": [retake]}}))
         return name
 
     def notice(self, name, *more):
@@ -196,6 +210,52 @@ class NoticeTest(unittest.TestCase):
                 self.assertNotRegex("".join(lines + notes), "regression|within-spread|unjudged|same-build")
                 self.assertEqual(self.digest_of(last), said)
                 self.assertEqual([word for _, word in said[0]], [lines[0].split("  ")[0]] * out["meta"]["worse"])
+
+    def test_two_versions_with_two_model_files_are_measured_side_by_side(self):
+        """The drop says nothing of the version, so both run on the new file in one session, and the digest's verdict on that is the answer."""
+        self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))
+        for decode, words in ((78.0, "slower than with v1.4.0"), (99.5, "no change")):
+            with self.subTest(words), unittest.mock.patch.object(news.changed, "place_limit", lambda *where: 5.0), unittest.mock.patch.object(news.changed, "known", lambda *where: True):
+                if decode > 90:
+                    self.setUp()
+                    self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))
+                self.before(sha="a" * 64)
+                last = self.night("2026-10-08", "v1.5.0", decode - 5, sha="b" * 64)
+                lines, notes, out = self.notice(last)
+                self.assertTrue(all(line.startswith("file  ") for line in lines))
+                [queued] = out["respond"]["queued"]
+                self.assertIn("(the model file is another one: aaaaaaaaaaaa -> bbbbbbbbbbbb): v1.4.0 runs beside v1.5.0 on this file in the device's next session", notes[0])
+                self.assertTrue(queued["pair"]["row"].endswith(" engine-build=v1.4.0 beside=v1.4.0"))
+                name = self.pair_night("2026-10-09", queued["id"], ("v1.5.0", decode, 1000.0), ("v1.4.0", 100.0, 1000.0), sha="b" * 64)
+                lines, notes, out = self.notice(name)
+                self.assertEqual((lines, out["respond"]["requests"], len(notes)), ([], [], 1))
+                self.assertIn(f"v1.5.0 beside v1.4.0 on one file: decode {words} (./bench digest, measured side by side)", notes[0])
+                self.assertEqual("--good v1.4.0 --bad v1.5.0 --metric decode --route adb:s26" in notes[0], decode < 90)
+                self.assertEqual(self.digest_of(name), ([("decode_tps", "slower")] if decode < 90 else [], []))
+
+    def test_an_older_version_that_cannot_open_the_new_file(self):
+        """Its launches end with an error and leave records without a number: the session is whole, and the note says that no pair came of it."""
+        self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))
+        self.before(sha="a" * 64)
+        [queued] = self.notice(self.night("2026-10-08", "v1.5.0", 75.0, sha="b" * 64))[2]["respond"]["queued"]
+        name = self.pair_night("2026-10-09", queued["id"], ("v1.5.0", 78.0, 1000.0), ("v1.4.0", 100.0, 1000.0), sha="b" * 64)
+        folder = os.path.join(self.results.path, "raw", name, "app-path-android")
+        for record in (r for r in os.listdir(folder) if "__beside" in r):
+            with open(os.path.join(folder, record)) as fh:
+                held = json.load(fh)
+            held["conditions"] = dict(held.get("conditions") or {}, exitCode=1, protocolFlags=["engine-exit-1"])
+            held["metrics"] = {}
+            self.write(f"results/raw/{name}/app-path-android/{record}", json.dumps(held))
+        lines, notes, out = self.notice(name)
+        self.assertEqual((lines, out["respond"]["queued"], len(notes)), ([], [], 1))
+        self.assertIn("no pair of v1.4.0 and v1.5.0 on one file came of it, started by hand: ./bench bisect", notes[0])
+
+    def test_no_pair_for_a_number_that_nobody_judges(self):
+        self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))
+        self.before(task="short-chat", cold=True, sha="a" * 64)
+        _, notes, out = self.notice(self.night("2026-10-08", "v1.5.0", 100.0, 600.0, task="short-chat", cold=True, sha="b" * 64))
+        self.assertEqual((out["respond"]["queued"], len(notes)), ([], 1))
+        self.assertIn("(the model file is another one: aaaaaaaaaaaa -> bbbbbbbbbbbb): no retake (not compared: too few prompt tokens for a speed)", notes[0])
 
     def test_what_fell_is_measured_again_where_the_digest_cannot_be_asked(self):
         self.before()
