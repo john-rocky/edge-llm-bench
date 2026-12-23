@@ -1845,7 +1845,7 @@ session of the whole list, the list is over whatever came of it. `week_rerun` in
 lists and the lab units' keep their own rules.
 
 **One list of the rows that did not run.** `not_run` in a payload run's `SESSION.json`
-names each row without a number once, with the reason (`why`, in words `said`) and
+names each row without a number or with too few runs once, with the reason (`why`, in words `said`) and
 whether it is due again (`again`), as `scripts/not_run.py` has them. The week, the session check and the ledger read this list and nothing else.
 
 | `why` | The row | `again` | Session check |
@@ -1856,6 +1856,7 @@ whether it is due again (`again`), as `scripts/not_run.py` has them. The week, t
 | `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
 | `gate-deferred` | its gate re-run did not fit before release_by (§11) | `week` | excused |
 | `no-number` | nothing says why it has none | `once`: one more try | missing |
+| `few-runs` | has a number from fewer runs than its line asks for: a launch failed, or the phone went away between two rounds | `once` | counted; what lost the run holds the session |
 
 A row with two reasons has the first of the table, and is due again when one of them
 says so. A row of a newer release (`beside=`) is never due again alone: its number says something only beside the pinned row's of the

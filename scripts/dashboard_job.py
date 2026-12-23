@@ -200,6 +200,7 @@ ANCHOR_CAMPAIGN_RE = r"-dashboard-v1-.*-anchor-"
 # bench --platform name -> cells-file platform token (= campaign dir suffix); a DDP lab unit runs the
 # android rows (bench matrix --ddp writes <campaign>-android)
 PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android"}
+RUNS_OF_A_ROW = {"android": 3, "iphone": 4}     # a line without runs= (run_campaign.py, bench_matrix_iphone.sh)
 ANDROID_DEV_DIR = "/data/local/tmp/llmbench"
 ANDROID_LOCK_DIR = "/tmp"
 ANDROID_PRUNE_WAIT_S = 120
@@ -4489,11 +4490,11 @@ def lasting(reason):
 def recorded_cells(rel_path, cells_file, platform, ident, key=None):
     """(the cells the device was to run, the cells with a record), two sets (cells_measured)."""
     want, have = cells_measured(rel_path, cells_file, platform, ident, key)
-    return set(want), have
+    return set(want), set(have)
 
 
 def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=False):
-    """({cell: it} the device was to run, {cell} with a record, or with a number when `numbers`): the file's rows of the
+    """({cell: it} the device was to run, {cell: records}, those with a number when `numbers`): the file's rows of the
     platform minus its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac
     skips unsupported beside rows. Each supported beside row needs records in its own capture
     file, as named in the summary's source column."""
@@ -4503,7 +4504,7 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
             for c in cells if c["platform"] == plat and not c["exclude"]
             and not (plat == "android" and key and key in c["exclude_on"])
             and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
-    have = set()
+    have = collections.Counter()
     for r in sitting_rows([rel_path]):
         if r["campaign"] == rel_path and r["device"] == ident:
             if numbers and not any(float(r.get(n) or 0) > 0 for n in ("decode_tps", "prefill_tps")):
@@ -4511,7 +4512,7 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
             c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
             if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
                 continue
-            have.add((c["arm"] if c else r["runtime"], r["model_id"], r["task"], c["line"] if c else None))
+            have[c["arm"] if c else r["runtime"], r["model_id"], r["task"], c["line"] if c else None] += 1
     return want, have
 
 
@@ -4521,11 +4522,18 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     return len(want), len(want.keys() & have)
 
 
+def per_launch(cell, platform):
+    """The records one launch of a row writes: an Android launch on a long prompt has two passes."""
+    ctx = cell["opts"].get("context-tokens")
+    return 1 + (platform == "android" and phone_runner().context_prompt(cell["runtime"], cell["task"], int(ctx) if ctx else None))
+
+
 def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open_rows=False):
-    """The rows a payload run left without a number, each once with the reason (scripts/not_run.py), from the runner's
-    GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
-    iphone_start). `open_rows`: also those without a number and without a reason; they are due again, once (week_rerun). The
-    Mac's runner names those whose model file is not here, and no others."""
+    """The rows a payload run left without a number or with too few runs, each once with the reason (scripts/not_run.py), from the
+    runner's GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
+    iphone_start). `open_rows`: also those without a number and without a reason, and those that lost a run (a launch that
+    failed, a phone that went away, a list its limit stopped); they are due again, once (week_rerun). The Mac's runner names those
+    whose model file is not here, and no others."""
     path = os.path.join(ROOT, rel_path)
     lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
@@ -4542,7 +4550,8 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
         rows.append({"row": text[c["line"] - 1], "names": (c["runtime"], c.get("base_arm") or c["arm"], c["arm"]),
                      "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (f" beside={beside}" if beside else ""),
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
-                     "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded})
+                     "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded,
+                     "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform))})
     return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
 
@@ -5234,7 +5243,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
-        came_short = []     # the lists that left rows without a number (not_run.ONCE)
+        came_short = []     # the lists that left rows without a number or with too few runs (not_run.ONCE)
         no_number = []  # an iPhone run's cells without a record, each with the app's own reason
         lost_hold = ""
         as_if = dry and platform == "android" and first is None
@@ -5422,7 +5431,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             missing = not_run.due({"not_run": lacking}, not_run.ONCE)
             if missing:
                 came_short.append(f"{tag} ({len(missing)} of {expected})")
-                log(f"{tag}: {len(missing)} of {expected} rows without a number; due again at a later firing this week, once "
+                log(f"{tag}: {len(missing)} of {expected} rows without a number or with too few runs; due again at a later firing this week, once "
                     f"(the rerun run): {'; '.join(missing)}")
                 # not by this firing: what kept them from their number is still there
                 skip_tonight.add(rerun_cells_path(key, date, catalog or entry_catalog(dev, cells_file)))
@@ -5493,7 +5502,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                                     for p in out[word])
         reason += "".join(f"; not started, {p.tag}: {info['long'][p.cells]}" for p in out[TOO_LONG])
         if came_short:
-            reason += f"; rows without a number, due again this week: {', '.join(came_short)}"
+            reason += f"; rows without all their runs, due again this week: {', '.join(came_short)}"
         if errors:
             reason += f"; the runner ended with an error in {', '.join(errors)}"
         if rows_out and last_rel is not None:

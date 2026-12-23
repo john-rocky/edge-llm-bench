@@ -8800,7 +8800,7 @@ def iphone_missing_case(tmp, dj):
         fh.write("ios mlx-swift m/X short-chat anchor=1 runs=3\n" + "\n".join(rows) + "\n")
     with open(os.path.join(base, rel, "SKIPPED.txt"), "w") as fh:
         fh.write("CELL_SKIP ios litert-lm m/A short-chat reason=its model is not on the phone\n")
-    made = [{"campaign": rel, "device": "I", "runtime": "llama.cpp", "model_id": "m/C", "task": "short-chat", "decode_tps": "9"}]
+    made = [{"campaign": rel, "device": "I", "runtime": "llama.cpp", "model_id": "m/C", "task": "short-chat", "decode_tps": "9"}] * 4
     with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "sitting_rows", lambda dirs: made):
         got = dj.rows_not_run(rel, "list.cells", "iphone", "I", open_rows=True)
     ok([(d["row"], d["why"]) for d in got] == [(rows[1], "no-number")]
@@ -9853,7 +9853,7 @@ def short_list_cases(tmp, dj):
     second, _ = fire(monday.replace(hour=5, minute=30))
     third, _ = fire(monday.replace(day=6, hour=2))
     ok(first == ["a", "b", "x"] and second == ["rerun"] and third == [] and taken == [[f"{rows[0]} anchor=1", rows[1]]]
-       and any("rows without a number, due again this week: a (1 of 1)" in w for w in said),
+       and any("rows without all their runs, due again this week: a (1 of 1)" in w for w in said),
        f"short list: the next firing takes its missing rows alone, not the firing that lost them, and no third one "
        f"({first}; {second} {taken}; {third}; {said})")
     nb.missing = {}
@@ -9876,8 +9876,10 @@ def short_list_cases(tmp, dj):
     # --- which rows came home without a number, and which have a reason known beforehand
     path = os.path.join(nb.base, "short.cells")
     row = {m: f"android litert-lm m/{m} short-chat backend=cpu file={m}.litertlm" for m in
-           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole")}
+           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole", "few", "once", "long")}
     row["anchor"] += " anchor=1"
+    row["once"] += " runs=1"
+    row["long"] += " runs=2 context-tokens=4096"     # each launch of it writes two records
     new = " beside=v9.9.9 engine-build=v9.9.9-cpu"
     row.update({"pair, newer": row["pair"] + new, "whole, newer": row["whole"] + new, "number, newer": row["number"] + new})
     row["elsewhere"] = "android litert-lm m/elsewhere short-chat backend=cpu file=e.litertlm exclude-on=nb:no-memory"
@@ -9899,7 +9901,8 @@ def short_list_cases(tmp, dj):
     beside = "litert-lm-cpu_m_whole_short-chat__beside" + "v9.9.9_1.json"
     have = [{"campaign": rel, "device": "NB", "runtime": "litert-lm-cpu", "model_id": f"m/{m}", "task": "short-chat",
              "decode_tps": tps, "prefill_tps": "", "source": src}
-            for m, tps, src in (("number", "12.5", ""), ("empty", "", ""), ("whole", "9.5", ""), ("whole", "", beside))]
+            for m, tps, src in (("anchor", "9", ""), *[("number", "12.5", "")] * 3, ("empty", "", ""), *[("whole", "9.5", "")] * 3,
+                                ("whole", "", beside), *[("few", "7.5", "")] * 2, ("few", "", ""), ("once", "3", ""), *[("long", "6", "")] * 3)]
     with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
         lacks = dj.rows_not_run(rel, path, "android", "NB", "nb", open_rows=True)
         plain = dj.rows_not_run(rel, path, "android", "NB", "nb")
@@ -9909,17 +9912,19 @@ def short_list_cases(tmp, dj):
     ok([(name[d["row"]], d["why"], bool(d.get("recorded"))) for d in lacks] == [
            ("nothing", "no-number", False), ("empty", "no-number", True),
            ("deferred", "gate-deferred", False), ("tool", "no-tool", False), ("pair", "no-number", False),
+           ("few", "few-runs", True), ("long", "few-runs", True),
            ("pair, newer", "release-left-out", False), ("whole, newer", "release-left-out", True), ("number, newer", "no-number", False)]
-       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (12, 4),
+       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (15, 8)
+       and [d["said"] for d in lacks if d["why"] == "few-runs"] == ["2 of 3 runs with a number", "3 of 4 runs with a number"],
        f"rows that did not run: one list, each row once with its reason, also one that two files name; a pinned row whose newer release was left out is not "
-       f"taken for that one ({[(name[d['row']], d['why']) for d in lacks]}; {counted})")
-    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair"]
+       f"taken for that one; a row that lost a run has too few of them, the anchor row never ({[(name[d['row']], d['why']) for d in lacks]}; {counted})")
+    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair", "few", "long"]
        and [name[r] for r in dj.not_run.due(said)] == ["deferred", "tool"]
        and [name[d["row"]] for d in dj.not_run.excused(said)] == ["deferred", "tool", "pair, newer"],
        "rows that did not run: which are due again until a session has them, which once more, and which the check excuses; a "
        "newer release's row is never due alone, and one with a record is not counted twice")
     r = {"row": "R", "cell": "C", "names": ("a", "a-cpu"), "model": "m", "task": "t", "beside": None, "regime": None, "anchor": False,
-         "number": False, "recorded": False}
+         "number": False, "recorded": False, "runs": (0, 3)}
     gate = dj.not_run.gate_lines([f"GATE_DEFERRED C verdict={v} text: row=R" for v in ("SPREAD", "NO_TOOL", "SPREAD")])
     two = dj.not_run.made([r], gate, {}, {}, True), dj.not_run.made([r], gate[:1], {}, {"a m": "not there"}, True)
     ok([[(d["why"], d["again"]) for d in got] for got in two] == [[("no-tool", "week")], [("no-model", "week")]],
@@ -9941,7 +9946,7 @@ def short_list_cases(tmp, dj):
                 f"CELL_NO_FILE {ln if platform == 'android' else ' '.join(ln.split())} | {ln.split()[2]} {ln.split('file=')[1].split()[0]} (cut short: 1 of 5 GB)\n"
                 for ln in lines[1:-1]))
         have = [{"campaign": rel, "device": "NB", "runtime": "llama.cpp-gpu", "model_id": "m/here", "task": "short-chat", "decode_tps": "9.5",
-                 "source": ""}]
+                 "source": ""}] * 3
         with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
             rows = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb", open_rows=open_rows)
             os.unlink(os.path.join(nb.base, rel, "SKIPPED.txt"))

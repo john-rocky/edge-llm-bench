@@ -1,4 +1,4 @@
-"""The rows of a list that came home without a number, each once, with the reason: "not_run" in a payload run's SESSION.json.
+"""The rows of a list that came home without a number or with too few runs, each once, with the reason: "not_run" in a payload run's SESSION.json.
 
     {"row": the row as its cells file has it, "cell": its name, "why": one of the words below, "said": the reason in words,
      "again": when it is due again: "week", until a session has it; "once", one more try; "no"}
@@ -10,6 +10,7 @@
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
     gate-deferred     ran; its gate re-run did not fit before release_by                  week     excused
     no-number         has no number, and nothing says why                                 once     missing
+    few-runs          has a number, from fewer runs than its line asks for                once     counted
 
 A row with two reasons has the first of this table, and is due again when one of them says so. A row of a newer release
 (beside=) is never due again alone, whatever the reason: its number says something only beside the pinned row's of the same
@@ -25,10 +26,10 @@ same (its launch ended without a number, or its release was left out after a lau
 import collections
 import re
 
-NO_MODEL, NO_FILE, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER = REASONS = (
-    "no-model", "no-file", "no-tool", "release-left-out", "gate-deferred", "no-number")
+NO_MODEL, NO_FILE, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER, FEW_RUNS = REASONS = (
+    "no-model", "no-file", "no-tool", "release-left-out", "gate-deferred", "no-number", "few-runs")
 WEEK, ONCE, NO = "week", "once", "no"
-AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, NO_TOOL: WEEK, LEFT_OUT: NO, DEFERRED: WEEK, NO_NUMBER: ONCE}
+AGAIN = {NO_MODEL: NO, NO_FILE: WEEK, NO_TOOL: WEEK, LEFT_OUT: NO, DEFERRED: WEEK, NO_NUMBER: ONCE, FEW_RUNS: ONCE}
 SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
 
 FILE_LINE = re.compile(r"^CELL_NO_FILE (\S+(?:\s+\S+){3}.*?) \| (.+)$")
@@ -81,8 +82,8 @@ def skip_lines(lines):
 
 def made(rows, named, skips, out, open_rows):
     """The list of one run. `rows`: [{"row", "cell", "names" (runtime, arm), "model", "task", "beside", "regime", "anchor",
-    "number", "recorded"}] of the rows the device was to run, in their file's order; `named`: the entries of the lines that have
-    the row itself, gate_lines and file_lines; `skips`: skip_lines;
+    "number", "recorded", "runs" (with a number, asked for)}] of the rows the device was to run, in their file's order; `named`:
+    the entries of the lines that have the row itself, gate_lines and file_lines; `skips`: skip_lines;
     `out`: {"<runtime> <model>": why} of the models that are not on the phone; `open_rows`: whether a row without a number and
     without a reason belongs in it (a phone's weekly list; its anchor row is the admission's)."""
     listed, here = [], []
@@ -102,6 +103,8 @@ def made(rows, named, skips, out, open_rows):
                 skipped = skipped or why == SKIPPED
             if not found and not skipped and open_rows and not r["anchor"]:
                 found.append(entry(r["row"], r["cell"], NO_NUMBER, "no number"))
+        elif open_rows and not r["anchor"] and r["runs"][0] < r["runs"][1]:
+            found.append(entry(r["row"], r["cell"], FEW_RUNS, "{} of {} runs with a number".format(*r["runs"])))
         if found:
             first = min(found, key=lambda e: REASONS.index(e["why"]))
             again = min((e["again"] for e in found), key=(WEEK, ONCE, NO).index)
