@@ -4,6 +4,7 @@ folder, the live machine's answers injected (Probes). No phone, no launchd, no n
 
   python3 scripts/night_report_selftest.py [week_cases ...]      # all, or the named groups
 """
+import ast
 import contextlib
 import csv
 import datetime
@@ -52,6 +53,7 @@ class Week:
 
     def __init__(self, nr, files=3, iphone=False, own=False, slots=("02:00",), **p1):
         self.nr, self.root = nr, nr.ROOT
+        assert not os.path.exists(os.path.join(self.root, ".git")), f"{self.root} is a checkout: a case empties its folder"
         for name in set(os.listdir(self.root)) - {"scripts", "android", "models"}:      # nothing of the case before
             path = os.path.join(self.root, name)
             shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
@@ -1252,6 +1254,87 @@ def left_out_cases(nr):
     ok(last()["left_out"]["week"] == f"{MON + datetime.timedelta(days=7):%F}" and first and first["week"] == f"{MON:%F}", "the next week: compared with this one")
     w.main_run(at(8))
     ok(last()["left_out_before"] == first, "and so on each of its mornings")
+
+
+def left_row_cases(nr):
+    """A held sitting that ran to its end and left rows out for a reason on its record was not cut; one that lacks a row nobody can explain was."""
+    row = lambda n, why, **more: dict(nr.job.not_run.entry(f"android litert-lm m/r1-{n} short-chat backend=cpu file=r1.litertlm", f"m/r1-{n} short-chat", why, "x"), **more)      # noqa: E731
+    why = nr.job.not_run
+    for name, have, lacking, cut in (("two rows with a reason", 11, [row("a", why.DEFERRED), row("b", why.NO_FILE)], False),
+                                     ("the phone's battery", 12, [row("a", why.TOO_WARM)], False),
+                                     ("a row without a number and without a reason", 12, [row("a", why.NO_NUMBER)], True),
+                                     ("a row with a reason that has a record, and one that nobody explains", 12, [row("a", why.DEFERRED, recorded=True)], True)):
+        w = Week(nr, files=3)
+        n = w.session("p1", "r1", at(0, "02:00"), at(0, "05:30"), main=False, cells_expected=13, cells_with_records=have, not_run=lacking, runner_exit=0)
+        w.row("p1", at(0, "02:00"), at(0, "05:35"), campaign=f"results/raw/{n}")
+        w.post(at(0, "05:40"), [n], check=f"{n}=HOLD", push=f"not pushed: {n}: held (REVIEW.md)", note="post check (rules: flagged)")
+        got = [x for i, x in w.calls(at(0)).items() if i.startswith("unposted")]
+        ok(len(got) == 1 and (": cut" in got[0].what) == cut and ("--suffix again" in got[0].step) == cut and ("REVIEW.md" in got[0].step) != cut,
+           f"{have} of 13 rows have a record, {name}: {'cut, measured again' if cut else 'the one finding of its check is read'} ({[(x.what, x.step) for x in got]})")
+
+
+def failed_run_cases(nr):
+    """A held sitting that has every row, and one run that failed: it is measured again, as the sheet has always said."""
+    w = Week(nr, files=3)
+    n = w.session("p1", "r1", at(0, "02:00"), at(0, "05:30"), main=False, cells_expected=13, cells_with_records=13, runner_exit=0, failures=["android litert-lm m/r1 short-chat rc=1"])
+    w.row("p1", at(0, "02:00"), at(0, "05:35"), campaign=f"results/raw/{n}")
+    w.post(at(0, "05:40"), [n], check=f"{n}=HOLD", push=f"not pushed: {n}: held (REVIEW.md)", note="post check (rules: failures)")
+    got = [x for i, x in w.calls(at(0)).items() if i.startswith("unposted")]
+    ok(len(got) == 1 and "the session check holds it; 13 of 13" in got[0].what and "--suffix again" in got[0].step, f"13 of 13 rows, one run failed ({[(x.what, x.step) for x in got]})")
+
+
+class Record(dict):
+    """A session's record that notes each name the sheet asks it for."""
+    ASKED = {}
+
+    def _note(self, name):
+        f = sys._getframe(2)
+        if os.path.basename(f.f_code.co_filename) == "night_report.py":
+            Record.ASKED.setdefault(name, f"{f.f_code.co_name}, line {f.f_lineno}")
+
+    def get(self, name, other=None):
+        self._note(name)
+        return dict.get(self, name, other)
+
+    def __getitem__(self, name):
+        self._note(name)
+        return dict.__getitem__(self, name)
+
+
+def names_written(path):
+    """The names scripts/dashboard_job.py puts into a SESSION.json: those of each dict it gives to write_session, and of the functions that make a part of it."""
+    text = open(path, encoding="utf-8").read()
+    tree = ast.parse(text)
+    made, out = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}, set()
+
+    def take(node):
+        for x in ast.walk(node):
+            if isinstance(x, ast.Dict):
+                out.update(k.value for k in x.keys if isinstance(k, ast.Constant))
+            elif isinstance(x, ast.Subscript) and isinstance(x.ctx, ast.Store) and isinstance(x.slice, ast.Constant):
+                out.add(x.slice.value)
+            elif isinstance(x, ast.Subscript) and isinstance(x.ctx, ast.Store) and isinstance(node, ast.FunctionDef):      # a name made of a file's: FAILURES.txt, "failures"
+                out.update(n.lower() for n in re.findall(r"\b([A-Z][A-Z_]+)\.txt\b", ast.get_source_segment(text, node)))
+            elif isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "dict":
+                out.update(k.arg for k in x.keywords if k.arg)
+    for call in ast.walk(tree):
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "write_session":
+            take(call.args[1])
+            for x in ast.walk(call.args[1]):
+                if isinstance(x, ast.Dict):
+                    for part in (v for k, v in zip(x.keys, x.values) if k is None and isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id in made):
+                        take(made[part.func.id])
+    return out
+
+
+def record_name_cases(nr):
+    """The names the sheet read from the sessions' records in the cases before this one, against those the job writes: a name the job has given up reads as nothing."""
+    written = names_written(os.path.join(REPO, "scripts", "dashboard_job.py"))
+    ok({"admitted", "cells_expected", "device_key", "not_run", "verdict", "failures", "flagged"} <= written, f"the names the job writes are found ({len(written)})")
+    asked = {n: where for n, where in Record.ASKED.items() if n != "at"}        # the sheet's own: when it ended
+    ok(asked or sys.argv[1:], f"the cases asked the records for {len(asked)} names")
+    gone = {n: where for n, where in asked.items() if n not in written}
+    ok(not gone, f"every name the sheet reads from a session's record is one the job writes: {gone or 'all of ' + ', '.join(sorted(asked))}")
 
 
 def new_lists_cases(nr):
@@ -2596,7 +2679,8 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
+        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

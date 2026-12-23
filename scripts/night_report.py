@@ -695,13 +695,14 @@ def rows_of(name, d):
 
 def whole(name, d, post, there):
     """Whether a session measured its part to the end: it is on main, the session check passed it, or, before any check, no row and
-    no run of it failed. A row whose second run the job itself put off to a later firing (gate_deferred) is that firing's."""
+    no run of it failed. A row the job left out for a reason on its record (not_run.excused: no model file, the
+    phone's battery, a second run put off to a later firing) is no cut."""
     if not d.get("admitted") or d.get("verdict") != "COMPLETED":
         return False
     if name in (there or ()) or check_of(post, name) == "PASS":
         return True
     have, of = rows_of(name, d)
-    return have + len(d.get("gate_deferred") or []) >= of and not d.get("failures") and not d.get("runner_exit")
+    return have + len(job.not_run.excused(d)) >= of and not d.get("failures") and not d.get("runner_exit")
 
 
 def sitting_of(rows, d):
