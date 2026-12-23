@@ -2054,7 +2054,7 @@ def dry_run(args, arm, engine_dir):
                                               two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch)
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
-    env = launch_env(engine_dir, args.backend, args.runtime)
+    env = launch_env(engine_dir, args.backend, args.runtime, phone_settings.phone_of(args.serial))
 
     def shell(command):
         return f"cd {start_dir(env)} && {env} {affinity}{command} >{DEV_DIR}/run_out.txt 2>&1 </dev/null"
@@ -2093,7 +2093,7 @@ def dry_run(args, arm, engine_dir):
     return 0
 
 
-def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
+def launch_env(engine_dir=None, backend=None, runtime="llama.cpp", phone=None):
     """The env assignments in front of the engine command. The flat {DEV_DIR} build finds
     its shared libs in the cwd. A llama.cpp side build gets its own lib/ for them and for
     the Hexagon session's DSP libs, and the wrapper's Hexagon settings, in the official
@@ -2120,9 +2120,12 @@ def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
                 f'ADSP_LIBRARY_PATH="{engine_dir}/dsp;/system/lib/rfsa/adsp;/vendor/lib/rfsa/adsp;/dsp"')
     if not backend:
         # a llama.cpp CPU side build: its own lib/, no device settings; the Snapdragon file loads the Hexagon backend at its
-        # start whatever runs where, and looks for the DSP's library here
-        return f"LD_LIBRARY_PATH={engine_dir}/lib" + (f" ADSP_LIBRARY_PATH={engine_dir}/lib" if engine_dir.endswith("-snapdragon")
-                                                       else "")
+        # start whatever runs where, and looks for the DSP's library here. It is linked to libOpenCL.so, which some phones have in
+        # a folder that a shell's program does not search (phone_settings.library_folder)
+        if not engine_dir.endswith("-snapdragon"):
+            return f"LD_LIBRARY_PATH={engine_dir}/lib"
+        more = phone_settings.library_folder(phone)
+        return f"LD_LIBRARY_PATH={engine_dir}/lib{more and ':' + more} ADSP_LIBRARY_PATH={engine_dir}/lib"
     env = f"LD_LIBRARY_PATH={engine_dir}/lib ADSP_LIBRARY_PATH={engine_dir}/lib"
     if backend == "npu":
         env += f" GGML_HEXAGON_DEVICES={LLAMA_DEVICES[backend]}"
@@ -2135,7 +2138,7 @@ def start_dir(env):
     compute parts (libggml-<backend>-*.so) from the tool's folder and from the current one, never from LD_LIBRARY_PATH:
     started from {DEV_DIR}, a side build ran the flat build's CPU part under its own name (S26, 2026-12-23). A plain
     release has them in lib/. The Snapdragon file has its backends linked in; it is started from bin/, which holds none."""
-    own = re.match(rf"LD_LIBRARY_PATH=({re.escape(ENGINES_DIR)}/[^/\s]+)/lib(?=\s|$)", env)
+    own = re.match(rf"LD_LIBRARY_PATH=({re.escape(ENGINES_DIR)}/[^/\s]+)/lib(?=[:\s]|$)", env)
     if not own:
         return DEV_DIR
     return own[1] + ("/bin" if own[1].endswith("-snapdragon") else "/lib")
@@ -2809,7 +2812,7 @@ def main():
     quantization = None
     if litert_npu:  # the label and the KV cache of an own NPU export, by its sha256
         quantization, ctx_note = own_npu_bundle(model_sha)
-    env = launch_env(engine_dir, args.backend, args.runtime)
+    env = launch_env(engine_dir, args.backend, args.runtime, dev.get("modelIdentifier"))
     # conditions.engineCommand of a run: its launches' commands in order, "; " between them
     shown_cmd = " ; ".join(f"{env} {c}" for _, c in phase_cmds)
     shown_bare = " ; ".join(c for _, c in phase_cmds)

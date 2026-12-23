@@ -22,6 +22,7 @@ import time
 import types
 import unittest
 import unittest.mock
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -1852,6 +1853,16 @@ class ABilledSession(unittest.TestCase):
             commands = [command for _, command, _ in legs_mod.commands(side, "/m/x.gguf", "/p.txt", 256)]
             self.assertEqual(sum(" -ngl 0 --device none" in c for c in commands), flags, commands)
             self.assertTrue(all(" -t 4 " in c for c in commands), commands)
+
+    def test_the_snapdragon_file_finds_the_phones_own_libraries(self):
+        """As the row does (android/phone-settings.json, libs); every other side keeps its folder alone."""
+        for phone, engine, want in (("one", "b1-snapdragon", "LD_LIBRARY_PATH=.:/vendor/lib64"), ("one", "b1", "LD_LIBRARY_PATH=."),
+                                    ("two", "b1-snapdragon", "LD_LIBRARY_PATH=.")):
+            side = dict(legs_mod.side_of(record("llama.cpp", engine, "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf", "long-context-1024-gen256")),
+                        phone=phone, key="a", modelDevice="/m/x.gguf")
+            with patch.dict(legs_mod.phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None, "libs": "/vendor/lib64"}}, clear=True):
+                made = legs_mod.make([side], None, 0, 60, {side["task"]: 256})
+            self.assertEqual({leg["env"] for leg in made}, {want})
 
     def test_a_folder_without_a_run_gets_one_sentence(self):
         def said(folder):

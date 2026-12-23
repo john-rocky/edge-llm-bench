@@ -136,6 +136,7 @@ class LlamaOnTheCpu(unittest.TestCase):
             entries = json.load(fh)["llama.cpp"]
         for phone, own in phone_settings.llama_cpu().items():
             self.assertIn(own["file"], ("", "snapdragon"), phone)
+            self.assertRegex(own.get("libs") or "/", "^/[a-z0-9/]*$", phone)
             self.assertTrue(own["ubatch"] is None or type(own["ubatch"]) is int and own["ubatch"] > 0 and not own["file"], phone)
             entry = entries[phone_settings.llama_release() + (f"-{own['file']}" if own["file"] else "")]
             self.assertLessEqual({"llama_cli_sha256", "llama_bench_sha256", "llama_server_sha256", "so_files"}, set(entry), phone)

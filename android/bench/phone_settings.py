@@ -74,6 +74,11 @@ def row_options(runtime, opts, phone, release=None):
     return said
 
 
+def library_folder(phone):
+    """The phone's own library folder that llama.cpp's Snapdragon file needs on this phone's CPU, "" = none (PHONES, libs)."""
+    return (LLAMA_CPU.get(phone) or {}).get("libs") or ""
+
+
 def on_phone(rows, phone, release=None):
     """The rows of a list as they run on this phone: each with row_options in its options (run_campaign.parse_cells and
     render_dashboard.load_cells rows alike). An endurance row stays: its driver runs the flat build."""

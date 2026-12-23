@@ -135,7 +135,8 @@ RSS_COMMAND="grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
 # run_cell.start_dir: the flat folder, but a llama.cpp side build's own
 start_dir() {
   case "${1%% *}" in
-    "LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib) S=${1%% *}; S=${S#*=}; echo "${S%/lib}/bin" ;;
+    "LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib|"LD_LIBRARY_PATH=$DIR"/engines/*-snapdragon/lib:*)
+      S=${1%% *}; S=${S#*=}; S=${S%%:*}; echo "${S%/lib}/bin" ;;
     "LD_LIBRARY_PATH=$DIR"/engines/*/lib) S=${1%% *}; echo "${S#*=}" ;;
     *) echo "$DIR" ;;
   esac

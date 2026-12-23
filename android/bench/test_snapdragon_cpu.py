@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -73,6 +74,26 @@ class SnapdragonCpuTests(unittest.TestCase):
         self.assertEqual(cell.launch_env(SNAPDRAGON), f"LD_LIBRARY_PATH={SNAPDRAGON}/lib ADSP_LIBRARY_PATH={SNAPDRAGON}/lib")
         self.assertEqual(cell.launch_env(PLAIN), f"LD_LIBRARY_PATH={PLAIN}/lib")
 
+    @patch.object(cell, "script_settings", lambda _: {"threads": 4, "GGML_HEXAGON_OPPOLL": None})    # b1 is in no registry
+    def test_a_phone_whose_opencl_library_lies_elsewhere(self):
+        """The phone's folder comes behind the file's own, on the CPU form alone, and the engine still starts from its bin/."""
+        with patch.dict(cell.phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None, "libs": "/vendor/lib64"},
+                                                        "two": {"file": "snapdragon", "ubatch": None}}, clear=True):
+            own, plain = f"{cell.ENGINES_DIR}/b1-snapdragon", f"{cell.ENGINES_DIR}/b1"
+            env = cell.launch_env(own, phone="one")
+            self.assertEqual(env, f"LD_LIBRARY_PATH={own}/lib:/vendor/lib64 ADSP_LIBRARY_PATH={own}/lib")
+            self.assertEqual(cell.start_dir(env), f"{own}/bin")
+            for phone in ("two", "a third", None):
+                self.assertEqual(cell.launch_env(own, phone=phone), f"LD_LIBRARY_PATH={own}/lib ADSP_LIBRARY_PATH={own}/lib")
+            self.assertEqual(cell.launch_env(plain, phone="one"), f"LD_LIBRARY_PATH={plain}/lib")
+            self.assertNotIn("/vendor/lib64", cell.launch_env(own, "gpu", phone="one"))
+            # the wrapper of the lab phones finds the same folder in the same words
+            script = Path(cell.ROOT, "android/ddp/ddp_cell.sh").read_text()
+            body = script[script.index("start_dir() {"):script.index("\n}\n", script.index("start_dir() {")) + 3]
+            for e in (env, cell.launch_env(own), cell.launch_env(plain), cell.launch_env()):
+                got = subprocess.run(["sh", "-c", f'DIR={cell.DEV_DIR}\n{body}start_dir "$1"', "sh", e], capture_output=True, text=True).stdout.strip()
+                self.assertEqual(got, cell.start_dir(e), e)
+
     def test_the_record_says_that_it_stayed_on_the_cpu(self):
         away = BUFFERS.replace("CPU compute", "OpenCL compute")
         for tag, log, wanted, flags in ((TAG, BUFFERS, ("none", 0), []), (TAG, away, ("none", 0), ["backend-not-registered"]),
@@ -82,7 +103,9 @@ class SnapdragonCpuTests(unittest.TestCase):
                 model.write_bytes(b"offline fixture")
                 argv = ["run_cell.py", "--runtime", "llama.cpp", "--task", "short-chat", "--model-id", "o/m", "--runs", "1",
                         "--file", str(model), "--out", tmp, "--serial", "NEVER-CONNECT", "--engine-build", tag]
-                console = f"===ENGINE_OUTPUT===\n{log}[ Prompt: 77.9 t/s | Generation: 34.0 t/s ]\nEXIT_CODE=0\n"
+                # a phone without a Qualcomm chip: the file says so at its start and goes on
+                console = (f"E ggml-hex: failed to load libcdsprpc.so\n===ENGINE_OUTPUT===\n{log}[ Prompt: 77.9 t/s | Generation: 34.0 t/s ]\n"
+                           "EXIT_CODE=0\n")
                 with patch.object(sys, "argv", argv), patch.dict(os.environ, {}), \
                      patch.object(cell, "ensure_model", return_value=("/m.gguf", str(model))), \
                      patch.object(cell, "push_prompt", return_value=("/p.txt", 128)), \

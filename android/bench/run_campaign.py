@@ -702,7 +702,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
-    env = launch_env(engine_dir, opts.get("backend"), cell["runtime"])
+    env = launch_env(engine_dir, opts.get("backend"), cell["runtime"], phone)
     return f"cd {start_dir(env)} && {env} {affinity}{command}", binary, sampler
 
 

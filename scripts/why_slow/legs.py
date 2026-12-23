@@ -176,10 +176,11 @@ def make(sides, mask, cool, limit, budgets, functions=True, controls=1):
         n = len(out) + 1
         folder = f"{DEVICE_ROOT}/{side['key']}"
         suffix = f"-{phase}" if phase else f"-{tokens}" if kind == "timers" else ""
+        more = phone_settings.library_folder(side.get("phone")) if not side["backend"] and side["engine"].endswith("-snapdragon") else ""
         out.append({"name": f"{n:02d}-{kind}-{side['key']}{suffix}", "kind": kind, "side": side["key"], "phase": phase,
                     "tokens": tokens, "dir": folder, "cool": cooldown, "limit": limit,
                     "mask": phone_settings.cpu_mask(side["runtime"], side.get("phone"), mask if side["mask"] is None else side["mask"]) or "none",
-                    "env": "LD_LIBRARY_PATH=.", "link": f"{side['modelDevice']}={side['modelName']}", "command": command})
+                    "env": f"LD_LIBRARY_PATH=.{more and ':' + more}", "link": f"{side['modelDevice']}={side['modelName']}", "command": command})
 
     for side in sides:
         side["modelName"] = os.path.basename(side["modelDevice"])

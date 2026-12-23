@@ -601,7 +601,7 @@ def plan(cells_file, device_id, campaign, args):
                     and bool(opts.get("turns") or opts.get("pair") in links))
         model_cmd = run_cell.side_model_path(engine_dir, model_dev) if own_link else model_dev
         try:
-            env = run_cell.launch_env(engine_dir, opts.get("backend"), rt)
+            env = run_cell.launch_env(engine_dir, opts.get("backend"), rt, dev["identifier"])
         except run_cell.NoScriptSettings as exc:
             print(f"{run_campaign.cell_id(cell)}: {exc}", file=sys.stderr)
             skips.append((cell, "engine-build-without-script-settings", None))
