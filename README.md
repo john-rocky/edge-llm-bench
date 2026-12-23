@@ -28,7 +28,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 
 When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
-`./bench compare --list` prints the models to choose from. [docs/compare.md](docs/compare.md) explains the report and compares files of your own.
+`./bench compare --list` prints the models to choose from. [docs/compare.md](docs/compare.md) explains the report and compares files of your own. [docs/what-the-numbers-mean.md](docs/what-the-numbers-mean.md) says what each number is, which runs count and which way is better.
 
 This clone leaves out the raw records, which take about 1 GB of disk space. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
 
