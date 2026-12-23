@@ -4,6 +4,7 @@ A build is a folder of <bin dir>, checked against android/engine-pins.json. One 
 and ExecuTorch from the public archives releases/index.json names, llama.cpp from its own release. A build that is not in the pins
 gets an entry in a file of the run (BENCH_EXTRA_PINS), never in the repository's.
 """
+import calendar
 import collections
 import hashlib
 import http.client
@@ -33,6 +34,7 @@ from version_trigger import twin_of, twin_options, version_key
 import turns
 
 INDEX = os.environ.get("BENCH_RELEASES_INDEX") or pin_bump.PUBLIC_INDEX
+RAW, GIT, API = "https://raw.githubusercontent.com", "https://github.com", "https://api.github.com"
 Build = collections.namedtuple("Build", "engine label local")      # the fields side_build_fetch reads
 ENTRY = "pins-entry.json"
 OWN = "-own"         # ends the turns= label of a model's second job: each runtime's own file, whatever its bits
@@ -169,6 +171,44 @@ def on_this_phone(lines, device, pins):
             else line for line in lines]
 
 
+def fetched(url):
+    """What stands behind this address, asked for twice."""
+    for wait in (*RETRY_S[:1], None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as answer:
+                return answer.read()
+        except (OSError, http.client.HTTPException) as exc:
+            if wait is None or getattr(exc, "code", None) == 404:
+                raise
+            time.sleep(wait)
+
+
+def newest_commit(repo):
+    """The sha of main's newest commit, from the door that git itself asks. The host of the files answers for the name "main" with a file
+    that can be 300 seconds old, so in the minutes after a push it gives the list before it; for a sha it gives that commit's file."""
+    found = re.search(rb"([0-9a-f]{40}) refs/heads/main\n", fetched(f"{GIT}/{repo}/info/refs?service=git-upload-pack"))
+    if not found:
+        raise OSError("the answer names no main")
+    return found[1].decode()
+
+
+def which_is_later(path, repo, commit):
+    """A sentence that says by the times of the commits whether main's list or the one here is the later one; "" where a time is not known."""
+    import session      # it imports this module
+    if session.of_git(ROOT, "status", "--porcelain", "--", path):
+        return "The one here has changes that are in no commit. "
+    here = session.of_git(ROOT, "-c", "log.showSignature=false", "log", "-1", "--format=%ct")
+    try:
+        there = json.loads(fetched(f"{API}/repos/{repo}/commits/{commit}"))["commit"]["committer"]["date"]
+        there, here = calendar.timegm(time.strptime(there, "%Y-%m-%dT%H:%M:%SZ")), int(here)
+    except (OSError, http.client.HTTPException, *NO_FORM):
+        return ""
+    mains, yours = (time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(t)) for t in (there, here))
+    if there == here:
+        return ""
+    return f"That commit is the later one ({mains}; the one here {yours}). " if there > here else f"The commit here is the later one ({yours}; main's {mains}). "
+
+
 def newest_list(path, folder, log):
     """(a list of this repository as its newest main has it, with its <list>.files.json, ""): a model added there is measured in the
     next run without a hand. The user's own list stays as it is here. So does every list when the newest one has a row that this
@@ -179,21 +219,22 @@ def newest_list(path, folder, log):
     def own(words, why, cure=""):
         log(f"{os.path.basename(path)}: the newest one {words} ({why}), the one of this checkout counts")
         return path, f"The newest list of models {words}, so this run measures the list of its own version.{cure}"
-    texts = {}
+    texts, where, commit = {}, INDEX.rsplit("/releases/", 1)[0], ""
+    main = re.fullmatch(re.escape(RAW) + "/([^/]+/[^/]+)/main", where)      # else an index of one's own, with the lists beside it
+    if main:
+        try:
+            commit = newest_commit(main[1])
+        except (OSError, http.client.HTTPException) as exc:
+            return own("could not be fetched", f"the newest commit of main: {exc}")
+        where = f"{RAW}/{main[1]}/{commit}"
     for name in (os.path.basename(path), os.path.basename(path).removesuffix(".cells") + ".files.json"):
-        for wait in (*RETRY_S[:1], None):
-            try:
-                with urllib.request.urlopen(f"{INDEX.rsplit('/releases/', 1)[0]}/matrices/{name}", timeout=60) as answer:
-                    texts[name] = answer.read()
-                break
-            except (OSError, http.client.HTTPException) as exc:
-                if getattr(exc, "code", None) == 404:
-                    if name.endswith(".cells"):
-                        return own(LATER[0], f"{name} is not there any more", LATER[1])
-                    break
-                if wait is None:
-                    return own("could not be fetched", f"{name}: {exc}")
-                time.sleep(wait)
+        try:
+            texts[name] = fetched(f"{where}/matrices/{name}")
+        except (OSError, http.client.HTTPException) as exc:
+            if getattr(exc, "code", None) != 404:
+                return own("could not be fetched", f"{name}: {exc}")
+            if name.endswith(".cells"):
+                return own(LATER[0], f"{name} is not there any more", LATER[1])
     os.makedirs(folder, exist_ok=True)
     for name, text in texts.items():
         with open(os.path.join(folder, name), "wb") as fh:
@@ -204,7 +245,8 @@ def newest_list(path, folder, log):
     yours, public = ([row for line in open(p) if (row := line.partition("#")[0].strip())] for p in (path, newest))
     if yours != public:
         alone = dict.fromkeys(name for name in map(label_of, yours) if name not in set(map(label_of, public)))
-        log(f"{os.path.basename(path)}: the newest public list counts, not the one here{', which also has ' * bool(alone)}{', '.join(alone)}. "
+        log(f"{os.path.basename(path)}: the list {f'of main at its newest commit, {commit[:9]},' if commit else 'beside BENCH_RELEASES_INDEX'} counts, "
+            f"not the one here{', which also has ' * bool(alone)}{', '.join(alone)}. {which_is_later(path, main[1], commit) if commit else ''}"
             'To measure the one here, set "new_models": false')
     return newest, ""
 
