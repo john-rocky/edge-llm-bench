@@ -216,6 +216,11 @@ def counts(flag):
     return lookup(flag)[0] == TELLS
 
 
+def meaning(flag):
+    """What TABLE says of a flag, in words; one it lacks by its name."""
+    return next((words for pattern, _, _, words in TABLE if re.fullmatch(pattern, flag)), f"the run has the flag {flag}, which has no meaning yet")
+
+
 def unknown(runs):
     """One sentence per flag TABLE lacks, for the person who adds it. runs: (a record's file, its flags) pairs."""
     files = {}

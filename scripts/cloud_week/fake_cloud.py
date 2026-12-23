@@ -44,10 +44,9 @@ case "${0##*/}" in llama-*)     # it takes the best CPU part beside the tool and
   done
   [ -z "$PART" ] || echo "load_backend: loaded CPU backend from $PART" ;;
 esac
-case "$*" in    # llama.cpp's file for the GPU, kept on the CPU, says that too
-  *"--device none"*) sed 's/"devices": "GPUOpenCL"/"devices": "none"/; s/"n_gpu_layers": 99/"n_gpu_layers": 0/' "$FAKE_OUTPUT/%(build)s.$KIND" ;;
-  *) cat "$FAKE_OUTPUT/%(build)s.$KIND" ;;
-esac
+case "$*" in *"--device none"*)      # what the file for the GPU says of a launch that is held on the CPU
+  sed -E 's/"n_gpu_layers": [0-9]+/"n_gpu_layers": 0/; s/"devices": "[^"]*"/"devices": "none"/' "$FAKE_OUTPUT/%(build)s.$KIND" ;;
+*) cat "$FAKE_OUTPUT/%(build)s.$KIND" ;; esac
 sleep 1.1
 '''
 EXECUTORCH = """PyTorchObserver {"prefill_token_per_sec":%(prompt)s,"decode_token_per_sec":%(reply)s,"prompt_tokens":1024,\
@@ -202,7 +201,11 @@ class Fake:
                                                                 "end": first + reply_ms})
         path = self.bin / f"executorch-{build}" / "et_native_bench"
         path.parent.mkdir()
-        path.write_text(ENGINE % {"build": build})
+        # as the real program: its log names the threads it was asked for, on the error output
+        path.write_text(ENGINE % {"build": build} + """for a in "$@"; do
+  case $a in --cpu_threads=*) echo "Resetting threadpool with num threads = ${a#*=}." >&2 ;; esac
+done
+""")
         self.pins["android_pins"]["executorch"] = build
         self.pins["executorch"] = {build: {"et_native_bench_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}}
 

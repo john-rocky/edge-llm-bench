@@ -795,6 +795,21 @@ def lengths_of(f, d):
     if reply is None:
         reply, reply_from = (int(wrote[1]), FROM_THE_LOG) if read and wrote else (reply_counted(d, text), REPLY_COUNTED)
     return prompt, reply, prompt and prompt_from, reply and reply_from
+def why_no_number(f, d):
+    """Why the run of record d, stored at f, is in no number whatever speed it printed: in words, "" for a run that counts. By the
+    flags of its summary row, as in render_leaderboard._counts; that a run was a file's first or ran under a lowered clock is
+    no flag and has words of its own on the page."""
+    row = device_row(f, d, {}, campaign="")
+    if row is None:
+        return "it holds no speed, or was made with a profiler on"
+    if ended := [flag for flag in run_flags.left_out(row) if run_flags.lookup(flag)[1] != run_flags.TEXT]:
+        return run_flags.meaning(ended[0])
+    if row["backend_registered"] == "false":
+        return run_flags.meaning("backend-not-registered")
+    check, _, said = (row["text_check"] or "").partition(":")
+    if check == "FAIL":
+        return "; ".join(["its reply failed the text check", *([run_flags.meaning(said.split(",")[0])] if said else [])])
+    return ""
 
 
 def device_row(f, d, screens, campaign=None, raw_dirs=None):
