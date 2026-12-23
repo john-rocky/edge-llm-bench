@@ -60,6 +60,7 @@ DEFAULT_RUN_SECONDS = {
 }
 TEXT_TASKS = ("short-chat", render_leaderboard.LONG_CONTEXT_TASK_PREFIX)
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
+UNFINISHED = "the measurement did not finish"
 DEVICE = "m4max"    # --device without a word: the Mac of the model list, which stands for this Mac
 MEMORY_SHARE = 0.6  # of the Mac's memory, the largest file the direct form starts
 CACHE_SHARE = 1.3   # of a file's size, the most one launch of LiteRT-LM caches (prefetch_models.py runtime_cache)
@@ -413,7 +414,8 @@ def require_disk(files):
 def ended_by_signals():
     """A closed terminal and a plain `kill` take this program through every `finally`, so the staged models are removed.
     While a step runs, compare_screen.Screen.step handles them itself and ends the runner and the engine too."""
-    before = {number: signal.signal(number, run_mac_matrix.terminate) for number in (signal.SIGTERM, signal.SIGHUP)}
+    before = {number: signal.signal(number, run_mac_matrix.terminate) for number in compare_screen.ending_signals()
+              if number != signal.SIGINT}
     try:
         yield
     finally:
@@ -481,7 +483,9 @@ def show_report(directory, screen):
     manifest = json.loads((directory / "compare.json").read_text())
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
     problems = speed_problems(manifest, records)
-    arms = {row.key: render_leaderboard.arm_row(found) for row in screen.rows
+    problems.update({key: f"{reason}, in the repeat too" for key, (kind, reason) in screen.flagged.items()
+                     if kind == "HOT" and problems.get(key) == UNFINISHED})  # hot runs are recorded, not compared
+    arms = {row.key: warm_arm(found) for row in screen.rows
             if (found := [build_summary.as_csv_row(r) for r, _ in records
                           if (r["runtime"], r["model_id"], r["task"]) == row.key])}
     runs = {row.key: speed[0] for row in screen.rows if (speed := read_speed(directory, row))}
@@ -513,17 +517,32 @@ def read_speed(directory, row):
                 rows.append(build_summary.as_csv_row(found))
     if not rows:
         return None
+    arm = warm_arm(rows)
+    return len(rows), arm["prefill"], arm["warm"]
+
+
+def warm_arm(rows):
+    """arm_row's aggregate with the prefill speed and its spread of the warm runs alone, or without one."""
     arm = render_leaderboard.arm_row(rows)
-    return len(rows), warm_prefill(arm, rows), arm["warm"]
+    if arm["prefill_regime"] == "warm":
+        return arm
+    prefill = dict(prefill=None, prefill_spread=0.0)
+    if not arm["prefill_regime"] and arm["warm_n"] and rows[0]["platform"] not in render_leaderboard.REGIME:
+        # arm_row pools prefill over both regimes on a platform REGIME does not name (Linux CPU);
+        # the warm prefill is arm_row's over the warm runs alone, as REGIME "warm" would select.
+        warm = render_leaderboard.arm_row([r for r in rows if r["cold_run"] == "False"])
+        prefill = {key: warm[key] for key in prefill}
+    return {**arm, **prefill}
 
 
-def warm_prefill(arm, rows):
-    """The prefill speed of the warm runs behind `arm`, or None."""
-    if arm["prefill_regime"] or not arm["warm_n"] or rows[0]["platform"] in render_leaderboard.REGIME:
-        return arm["prefill"] if arm["prefill_regime"] == "warm" else None
-    # arm_row pools prefill over both regimes on a platform REGIME does not name (Linux CPU);
-    # the warm prefill is arm_row's over the warm runs alone, as REGIME "warm" would select.
-    return render_leaderboard.arm_row([r for r in rows if r["cold_run"] == "False"])["prefill"]
+def prefill_ratio(left, right):
+    """The prefill part of a ratio line for two (runtime, arm): none when the runs of either do not agree."""
+    apart = [f"{compare_screen.NAMES.get(runtime, runtime)}'s are {arm['prefill_spread']:.1f} % apart" for runtime, arm in (left, right)
+             if arm["prefill_spread"] > render_leaderboard.SPREAD_FLAG]
+    if apart:
+        return f"no prefill ratio (of the prefill speeds, {' and '.join(apart)})"
+    prefill, other = left[1]["prefill"], right[1]["prefill"]
+    return f"prefill {number(prefill / other if prefill is not None and other else None)}x"
 
 
 def speed_problems(manifest, records):
@@ -541,7 +560,7 @@ def speed_problems(manifest, records):
             why = (f"all {len(answers)} answers to the long text failed the check for empty, repeating or off-topic text, "
                    "and a fast wrong answer is not a result")
         elif not ran[cell]:
-            why = "the measurement did not finish"
+            why = UNFINISHED
         elif cell in refused:
             why = ("the engine ran another number of tokens than the benchmark asks for"
                    if refused[cell].startswith("no number: ran") else "its answers to the long text were not checked")
@@ -1578,7 +1597,7 @@ def report_campaign(directory):
         results, read = [], {}
         for identity, rows in sorted(arms.items(), key=lambda x: str(x[0])):
             # Every aggregate, including the text-check counts, comes from arm_row.
-            arm = render_leaderboard.arm_row(rows)
+            arm = warm_arm(rows)
             runtime, mid, recorded_file = identity
             read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
@@ -1590,19 +1609,19 @@ def report_campaign(directory):
                 own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
                 print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
                 continue
-            prefill = warm_prefill(arm, rows)
-            print(f"| {runtime} | {number(prefill)} | {number(arm['warm'])} | {arm['warm_n']} | "
+            print(f"| {runtime} | {number(arm['prefill'])} | {number(arm['warm'])} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
-            results.append((runtime, ref, prefill, arm["warm"]))
+            results.append((runtime, ref, arm))
         print_left_out(read)
-        for runtime, ref, prefill, decode in results:
+        for runtime, ref, arm in results:
             if runtime != "litert-lm":
                 continue
-            for other, other_ref, p, d in results:
+            for other, other_ref, theirs in results:
                 if other == runtime:
                     continue
+                decode, d = arm["warm"], theirs["warm"]
                 print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
-                      f"prefill {number(prefill / p if prefill is not None and p else None)}x, "
+                      f"{prefill_ratio((runtime, arm), (other, theirs))}, "
                       f"decode {number(decode / d if decode is not None and d else None)}x")
     print_failures(directory)
     if manifest.get("platform") == "linux-cpu":

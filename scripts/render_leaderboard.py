@@ -347,6 +347,8 @@ def arm_row(rows, include_cpu_capped=False):
         "campaign": sess[0]["campaign"] if sess else "",
         "thermal_initial": sorted({r.get("thermal_initial") or "" for r in meas}),
         "prefill": statistics.median(prefill) if prefill else None,
+        # of the same runs as prefill, as "spread" is of the warm decode
+        "prefill_spread": ((max(prefill) - min(prefill)) / statistics.median(prefill) * 100) if len(prefill) > 1 else 0.0,
         "ttft": statistics.median(ttft) if ttft else None,
         # the regime prefill and ttft were read in ("cold" / "warm"; "" = all runs, see above)
         "prefill_regime": p_regime,

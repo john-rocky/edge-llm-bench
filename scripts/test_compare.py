@@ -836,9 +836,10 @@ class CompareTest(unittest.TestCase):
                                         flashAttn="auto, set to enabled", contextTokensAllocated=2048)
         return record
 
-    def measured(self, *args, said={}, lost=(), looping=(), code=0):
+    def measured(self, *args, said={}, lost=(), looping=(), reading={}, hot=(), code=0):
         """compare.py in the foreground. A stand-in runner prints the real one's lines (its own, and `said` for a
-        measurement) and writes its records, none for the `lost` ones -> rc, output, error, the log's text."""
+        measurement) and writes its records, none for the `lost` ones, with the `reading` speeds of the counted runs
+        -> rc, output, error, the log's text."""
         self.no_local_tools()
         logs = []
 
@@ -875,6 +876,11 @@ class CompareTest(unittest.TestCase):
                              {"id": model_id, "hfRepoId": file["repo"]})
                 records = [self.mac_record(runtime, model, task, i, 100 * (number + 1) + i, file.get("revision", ""))
                            for i in range(3 if "anchor=1" in options else 4)]
+                for record, speed in zip(records[1:], reading.get((runtime, task), ())):
+                    record["metrics"]["promptTokensPerSecond"] = speed
+                if (runtime, task) in hot:
+                    for record in records:
+                        record["metrics"]["initialThermalState"] = "serious"
                 (directory / f"{number}.jsonl").write_text("".join(f"{json.dumps(r)}\n" for r in records))
                 hashes.update({record["id"]: file["sha256"] for record in records})
                 if task == compare.TASKS[0]:
@@ -946,6 +952,37 @@ class CompareTest(unittest.TestCase):
         self.assertIn("Not all checks passed.\n  For llama.cpp on the long text, the 3 counted runs were 9.1 % apart, in the "
                       "repeat too: take that speed as a rough one.\n", output)
         self.assertNotIn("All checks passed", output)
+
+    def test_screen_of_reading_speeds_that_do_not_agree(self):
+        """The writing speeds agree, so the runner repeats nothing."""
+        rc, output, error, _ = self.measured(reading={("llama.cpp", compare.TASKS[0]): (1090, 1271, 1453)})
+        self.assertEqual((rc, error), (0, ""))
+        self.assert_plain(output)
+        end = output.partition("5 of 5  ")[2]
+        self.assertIn("Not all checks passed.\n  For llama.cpp on the long text, the reading speeds of the runs are 28.6 % apart: "
+                      "take that reading speed as a rough one. It has no prefill ratio below.\n\n", end)
+        self.assertNotIn("All checks passed", end)
+        self.assertNotIn("can be compared", end)
+        self.assertNotIn(" again", end)
+        text, native = [line for line in end.splitlines() if line.startswith("LiteRT-LM / llama.cpp ")]
+        self.assertTrue(text.endswith("): no prefill ratio (of the prefill speeds, llama.cpp's are 28.6 % apart), decode 0.67x"), text)
+        self.assertTrue(native.endswith("): prefill 0.80x, decode 0.80x"), native)
+        shutil.rmtree(self.private)
+        rc, output, _, _ = self.measured(reading={("llama.cpp", compare.TASKS[0]): (1240, 1271, 1303)})  # 4.96 %
+        self.assertEqual(rc, 0)
+        self.assertIn("All checks passed: every run finished, every answer passed the text check, and the runs of each file "
+                      "agree within 5 %, in reading and in writing.\n", output)
+        self.assertNotIn("no prefill ratio", output)
+
+    def test_screen_of_a_hot_mac(self):
+        key = "llama.cpp", compare.TASKS[1]
+        rc, output, error, _ = self.measured(hot=(key,), code=2, said={key: [
+            "=== gate: HOT serious — quarantine + cooldown 180s, re-run once ===",
+            f"GATE_FAIL llama.cpp test/toy-gguf/toy {key[1]} first='HOT serious' retry='HOT serious' (x)"]})
+        self.assertEqual((rc, error), (2, ""))
+        self.assertIn("  llama.cpp has no speed on its own benchmark below: the Mac was already hot when a run began, in the repeat "
+                      "too.\n", output)
+        self.assertNotIn("did not finish", output)
 
     def test_screen_of_a_file_whose_replies_all_fail(self):
         rc, output, error, _ = self.measured(looping=("litert-lm",), code=2)
@@ -1357,6 +1394,7 @@ class CompareTest(unittest.TestCase):
         self.no_local_tools()
         hub = self.home / ".cache/huggingface"
         before = self.tree(hub)
+        self.addCleanup(signal.signal, signal.SIGHUP, signal.signal(signal.SIGHUP, signal.SIG_DFL))  # the tests may run under nohup
         handlers = [signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)]
 
         def models():
@@ -1383,6 +1421,9 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(models(), [])
                 self.assertEqual(self.tree(hub), before)
         self.assertEqual([signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)], handlers)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)  # nohup: a closed terminal does not end the run
+        with compare.ended_by_signals():
+            self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
 
     def test_caches_of_a_released_program_go_with_the_models(self):
         """An own build does not read the variable, so its caches stay where the runner looks for them."""
@@ -1990,8 +2031,8 @@ class CompareTest(unittest.TestCase):
             factor = 2 if file["runtime"] == "litert-lm" else 1
             records = []
             for i, (prefill, decode, cold, fail) in enumerate([
-                (999, 999, True, False), (100, 20, False, False),
-                (200, 40, False, False), (999, 999, False, True)]):
+                (999, 999, True, False), (147, 20, False, False),
+                (153, 40, False, False), (999, 999, False, True)]):
                 records.append({"id": f"{file['runtime']}-{i}", "timestamp": f"2026-12-01T00:00:0{i}Z",
                     "runtime": file["runtime"], "engineVersion": "v1.0",
                     "schemaVersion": 1,
@@ -2065,8 +2106,8 @@ class CompareTest(unittest.TestCase):
                 rc, output, error = self.cli("--report", str(campaign))
                 self.assertEqual(rc, expected_rc, error)
                 if expected_rc == 0:
-                    self.assertIn("| llama.cpp | 100.00 | 20.00 | 1 |", output)
-                    self.assertIn("prefill 3.00x, decode 3.00x", output)
+                    self.assertIn("| llama.cpp | 147.00 | 20.00 | 1 |", output)
+                    self.assertIn("prefill 2.04x, decode 3.00x", output)
                 else:
                     self.assertIn("incomplete comparison cells: llama.cpp", error)
                     self.assertNotIn("| llama.cpp |", output)
@@ -2718,7 +2759,8 @@ class CompareTest(unittest.TestCase):
         self.assertIn("| litert-lm | 600.00 | 60.00 | 3 | 50.00 | unchecked", output)
         ratio, = [line for line in output.splitlines() if line.startswith("LiteRT-LM / ")]
         self.assertTrue(ratio.startswith("LiteRT-LM / llama.cpp "), ratio)
-        self.assertTrue(ratio.endswith("prefill 2.00x, decode 2.00x"), ratio)
+        self.assertTrue(ratio.endswith("): no prefill ratio (of the prefill speeds, LiteRT-LM's are 50.0 % apart and llama.cpp's are "
+                                       "266.3 % apart), decode 2.00x"), ratio)
         self.assertFalse((self.repo / "results").exists())
         # What the table cannot show stands under it.
         self.assertTrue(output.endswith(

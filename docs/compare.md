@@ -183,5 +183,6 @@ In the report:
 - A file whose answers all failed the text check gets no speed and no ratio, on the benchmark task too. The table gives
   the reason. A fast wrong answer is not a result.
 - A benchmark run with other token counts than 1,024 and 256 gives its file no speed on that task.
+- When the counted runs of a file read at speeds more than 5 % apart, the ratio line has no prefill ratio and says so.
 - When a file has no speed on a task, the command prints the table and exits with 2.
 - A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

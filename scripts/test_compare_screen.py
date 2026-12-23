@@ -192,9 +192,10 @@ class ScreenTest(unittest.TestCase):
         shutil.copy2(SCRIPTS.parent / "bench", self.work / "bench")
         (self.work / "scripts").mkdir()
         (self.work / "scripts/compare.py").write_text(f"CELLS = {CELLS!r}\nFILES = {FILES!r}\n{DRIVER}")
-        for number, ignore in ((signal.SIGINT, ""), (signal.SIGTERM, ""), (signal.SIGHUP, ""), (signal.SIGINT, "1")):
-            with self.subTest(signal=number.name, engine_ignores_it=bool(ignore)):
-                directory = self.work / f"{number.name}{ignore}"
+        for number, ignore, nohup in ((signal.SIGINT, "", False), (signal.SIGTERM, "", False), (signal.SIGHUP, "", False),
+                                      (signal.SIGINT, "1", False), (signal.SIGTERM, "", True)):
+            with self.subTest(signal=number.name, engine_ignores_it=bool(ignore), nohup=nohup):
+                directory = self.work / f"{number.name}{ignore}{'nohup' if nohup else ''}"
                 directory.mkdir()
                 started = directory / "started"
                 run = subprocess.Popen(
@@ -203,12 +204,17 @@ class ScreenTest(unittest.TestCase):
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=self.work, start_new_session=True,
                     env={**os.environ, "STARTED": str(started), "PYTHON": sys.executable, "IGNORE": ignore,
                          "TIMEOUT": str(SCRIPTS / "lib/stand-in/gtimeout")},
-                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+                    preexec_fn=lambda: (signal.signal(signal.SIGINT, signal.default_int_handler),
+                                        signal.signal(signal.SIGHUP, signal.SIG_IGN if nohup else signal.SIG_DFL)))
                 deadline = time.monotonic() + 60
                 while not (started.exists() and started.read_text()) and run.poll() is None and time.monotonic() < deadline:
                     time.sleep(0.05)
                 family = [int(pid) for pid in started.read_text().split()]
                 self.assertTrue(all(map(alive, family)))
+                if nohup:
+                    run.send_signal(signal.SIGHUP)
+                    time.sleep(1)
+                    self.assertTrue(run.poll() is None and all(map(alive, family)))
                 if number == signal.SIGINT:
                     os.killpg(run.pid, number)
                 else:

@@ -47,6 +47,12 @@ class Stopped(Exception):
     """Ctrl-C, a closed terminal or `kill`: the signal's number."""
 
 
+def ending_signals():
+    """The signals that end a run. Under nohup a closed terminal is not one of them."""
+    return [number for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+            if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN]
+
+
 def minutes(seconds):
     count = math.ceil(seconds / 60)
     return f"{count} minute{'' if count == 1 else 's'}"
@@ -252,7 +258,7 @@ class Screen:
             else:
                 raise Stopped(number)
 
-        before = {number: signal.signal(number, stop) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        before = {number: signal.signal(number, stop) for number in ending_signals()}
         try:
             # A session of its own: Ctrl-C reaches this program only, which then stops the runner and the engine together.
             child = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -435,6 +441,9 @@ def verdict(rows, arms, problems, flagged, repeats, runs, failed):
             lines.append(f"For {row.subject()}, {reason}{again}: {means}.")
         elif arm and arm["warm"] and arm["spread"] > SPREAD_FLAG and row.key not in problems:
             lines.append(f"For {row.subject()}, the runs are {arm['spread']:.0f} % apart: take that speed as a rough one.")
+        if arm and arm["prefill_spread"] > SPREAD_FLAG and row.key not in problems:
+            lines.append(f"For {row.subject()}, the reading speeds of the runs are {arm['prefill_spread']:.1f} % apart: take that "
+                         "reading speed as a rough one. It has no prefill ratio below.")
         if 0 < runs.get(row.key, 0) < row.runs:
             lines.append(f"Only {runs[row.key]} of the {row.runs} runs of {row.subject()} finished.")
         elif row.key in failed and runs.get(row.key):
@@ -448,7 +457,7 @@ def verdict(rows, arms, problems, flagged, repeats, runs, failed):
     read = {row.runtime for row in compared if row.task.startswith("long-context-")}
     answers = "every answer" if read >= {row.runtime for row in compared} else "every answer that was checked"
     lines = [f"All checks passed: every run finished, {answers} passed the text check, and the runs of each file agree "
-             f"within {SPREAD_FLAG:g} %.", "The speeds below can be compared with each other."]
+             f"within {SPREAD_FLAG:g} %, in reading and in writing.", "The speeds below can be compared with each other."]
     if repeats:
         lines[1] += (" One measurement had to be repeated; only the repeat counts." if repeats == 1 else
                      f" {repeats} measurements had to be repeated; only the repeats count.")
