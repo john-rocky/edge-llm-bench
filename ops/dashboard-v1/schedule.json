@@ -723,11 +723,15 @@
         },
         {
           "cells": "matrices/dashboard-text-v1-android-b1.cells",
-          "min_free_gb": 10
+          "min_free_gb": 10,
+          "expected_hours": 2.25,
+          "_doc": "expected_hours: the last run on record took 8,080 s. No log the job looks at has it any more, and counted by launches it was 1.0 h."
         },
         {
           "cells": "matrices/dashboard-text-v1-android-b2.cells",
-          "min_free_gb": 13
+          "min_free_gb": 13,
+          "expected_hours": 2.35,
+          "_doc": "expected_hours: the last run on record took 8,459 s. No log the job looks at has it any more, and counted by launches it was 1.0 h."
         }
       ],
       "extra_cells": [

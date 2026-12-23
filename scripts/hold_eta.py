@@ -851,8 +851,8 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
         st = Stage(kind, cells, tag, rows=rows)
         if rows is not None:
             # until a log has a length of this run, the release_by test takes its entry's expected_hours
-            # (schedule.json extra_cells): DEFAULT_LAUNCH_S a launch is short for a new list's long runs
-            hours = next((e.get("expected_hours") for e in dev.get("extra_cells") or ()
+            # (schedule.json extra_cells, split): DEFAULT_LAUNCH_S a launch is short for a list's long runs
+            hours = next((e.get("expected_hours") for e in (*(dev.get("extra_cells") or ()), *(dev.get("split") or ()))
                           if e.get("cells") == cells), None)
             st.expected = float(hours) * 3600 if hours else None
         st.ios = platform_token == "ios" and kind == "matrix"

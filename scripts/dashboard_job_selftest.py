@@ -7751,14 +7751,15 @@ def schedule_hours_case(tmp, dj):
         fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=x.gguf\n")
     lengths = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}
     need = {}
-    for name, entry in (("with", {"cells": cells, "expected_hours": 2.5}), ("without", {"cells": cells})):
-        stages = dj.hold_eta.plan_stages([("matrix", cells, "new")], {"extra_cells": [entry]}, "pixel8a", lengths)
+    for name, dev in (("with", {"extra_cells": [{"cells": cells, "expected_hours": 2.5}]}), ("without", {"extra_cells": [{"cells": cells}]}),
+                      ("half", {"split": [{"cells": cells, "expected_hours": 2.5}]})):
+        stages = dj.hold_eta.plan_stages([("matrix", cells, "new")], dev, "pixel8a", lengths)
         need[name] = dj.hold_eta.Sitting(stages, lengths).start_length(stages[0])
     lengths["rounds"] = {f"matrix|{cells}": [600.0]}
     stages = dj.hold_eta.plan_stages([("matrix", cells, "new")], {"extra_cells": [{"cells": cells,
                                      "expected_hours": 2.5}]}, "pixel8a", lengths)
     logged = dj.hold_eta.Sitting(stages, lengths).start_length(stages[0])
-    ok(need["with"] == 9000.0 and need["without"] < 9000.0 and logged < 9000.0,
+    ok(need["with"] == need["half"] == 9000.0 and need["without"] < 9000.0 and logged < 9000.0,
        f"a run with no length on record needs its entry's expected_hours; a length in a log takes its place "
        f"({need}, logged {logged})")
 
