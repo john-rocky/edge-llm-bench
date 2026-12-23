@@ -961,7 +961,9 @@ def main(argv=None):
     try:
         settings = json.loads(args.settings.read_text())
         results = args.settings.absolute().parent / Path(settings.get("results", "cloud-week-results")).expanduser()
+        # what week.py knows besides: is it the bench's own list, and what the run goes without
         ctx = SimpleNamespace(settings=settings, run=args.run, date=datetime.date.today().isoformat(), device=DEVICE,
+                              own_list=not (settings.get("lists") or {}).get(DEVICE), older={}, less=[],
                               results=results, log=lambda line: print(line, flush=True), dry_run=args.dry_run)
         if args.dry_run:
             show(plan(ctx))

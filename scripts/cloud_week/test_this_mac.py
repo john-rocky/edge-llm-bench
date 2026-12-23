@@ -931,6 +931,15 @@ class CommandTest(WeekTest):
         path = self.top / "told"
         return path.read_text().splitlines() if path.exists() else []
 
+    def test_this_mac_by_itself(self):
+        """this_mac.py is a command of its own too, without week.py."""
+        for words in (["--dry-run"], ["--fetch"], []):
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(this_mac.main(["--settings", str(self.file), "--run", "0001", *words]), 0, words)
+        self.assertIn("\n2 models measured\n", said.getvalue())
+        self.assertIn(f"Records: {self.top}/results/raw/", said.getvalue())
+
     def test_a_model_that_the_week_cannot_hold_is_named(self):
         """Of a list of one's own every model was asked for: the last line, the exit code and one line of the text say which is left out,
         every week. Of the bench's list a Mac takes what its settings hold: the model is told once, as new in the list, and the run is complete."""
