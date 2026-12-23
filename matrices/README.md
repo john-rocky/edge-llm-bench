@@ -29,10 +29,10 @@ which configurations the published runs used.
   `litert-local/...` need `local=1`).
 - `task`: a `BenchmarkTask` id (`short-chat`, `long-context-1024-gen256`, ...),
   `native-benchmark-<P>x<D>` for engine-native synthetic benchmarks, or an
-  `asr-rtf-<set>` speech-recognition real-time-factor task (mac litert-lm rows
-  only in v1; needs `backend=` and `file=`; `docs/asr-rtf-v1.md`).
-  `vl-<prompt>-<image set>-gen<N>` vision-language response-time task (mac
-  litert-lm rows only in v1; needs `backend=` and `file=`; `docs/vl-response-v1.md`).
+  `asr-rtf-<set>` speech-recognition real-time-factor task (mac / android / ios
+  `litert-lm` rows; needs `backend=` and `file=`; `docs/asr-rtf-v1.md`).
+  `vl-<prompt>-<image set>-gen<N>` vision-language response-time task (mac / android
+  `litert-lm` rows; needs `backend=` and `file=`; `docs/vl-response-v1.md`).
   `tts-rtf-<text set>` text-to-speech real-time-factor task (mac / android `litert`
   rows in v1 — the model's public LiteRT pipeline: the Python sample on the Mac, the
   sample's own app on a phone; needs `file=`; an android row may add
@@ -85,7 +85,7 @@ which configurations the published runs used.
   `docs/dashboard-cells-v1.md`. Re-measured on a schedule by the recurring
   job (`docs/dashboard-recurring-job-v1.md`, `./bench dashboard-job`).
 - `asr-rtf-v1.cells` — the ASR real-time-factor cells (Moonshine tiny, Whisper
-  tiny, Parakeet TDT 0.6B v3, Qwen3-ASR-0.6B × litert-lm cpu / gpu on the Mac)
+  tiny, Parakeet TDT 0.6B v3, Qwen3-ASR-0.6B × litert-lm cpu / gpu on the Mac, Android and the iPhone)
   plus the reference benchmark for the Mac runs; the task family, its audio set and the
   instrument (LiteRT-LM `main` `omni/asr` CLI) are defined in `docs/asr-rtf-v1.md`.
 - `dashboard-text-v1-android-{t,a,b1,b2}.cells` split the Android rows for storage
@@ -96,7 +96,7 @@ which configurations the published runs used.
   the parent's rows byte-identical and in order.
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
   LFM2.5-VL-450M / 1.6B int4 fixB, InternVL3-1B, Qwen2-VL-2B, Gemma 4 E2B ×
-  litert-lm cpu / gpu on the Mac): one pinned CC0 image + one prompt through
+  litert-lm cpu / gpu on the Mac and Android): one pinned CC0 image + one prompt through
   LiteRT-LM's own CLI; `docs/vl-response-v1.md`.
 - `dashboard-executorch-v1-{android,mac}.cells` — the ExecuTorch arm (own exports of the
   dashboard model set with ExecuTorch v1.5.1, XNNPACK; short-chat and the 1K text task):
@@ -104,7 +104,7 @@ which configurations the published runs used.
 - `dashboard-coreai-v1-{ios,mac}.cells` — the Core AI stock arm (2026-10-08): Apple's own exports
   (apple/coreai-models bd3c539, each model's default recipe, context 2048) of the dashboard model set
   on the Neural Engine, `backend=ane`, the 1K text task and the protocol 1024/256 beside the same
-  models' LiteRT-LM rows, both measured in the same set of runs outside the weekly schedule. `docs/coreai-arm-v1.md`.
+  models' LiteRT-LM rows, both measured in the same set of runs: the Mac's every week, the iPhone's by hand. `docs/coreai-arm-v1.md`.
 - `tts-rtf-v1.cells` — the TTS real-time-factor cells (Qwen3-TTS-12Hz-0.6B-Base
   through its public LiteRT reference pipeline on the Mac CPU and, since 2026-09-27,
   the sample's own Android app on the Galaxy S26 CPU, ASR round trip as the audio
@@ -112,8 +112,7 @@ which configurations the published runs used.
   interleaved with the default row); `docs/tts-rtf-v1.md`.
 - `dashboard-ortgenai-v1.cells` — the ONNX Runtime GenAI arm (2026-10-07): Qwen3
   0.6B / 1.7B / 4B on the onnx-community GenAI folders, short-chat and the 1K text
-  task at context-tokens=2048, Mac CPU and WebGPU, Android CPU (iPhone rows disabled
-  until the app has the runtime), Gemma 4 E2B / E4B `exclude=` with their reason;
+  task at context-tokens=2048, Mac CPU and WebGPU, Android and iPhone CPU, Gemma 4 E2B / E4B `exclude=` with their reason;
   `docs/ortgenai-arm-v1.md`.
 
 ## Validation
