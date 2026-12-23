@@ -8109,6 +8109,8 @@ class IPhoneWeek(WeekBench):
                                    "device_lock_holder": lambda k: None, **patches})
         stack.enter_context(mock.patch.object(st, "call", self.iphone.call))
         stack.enter_context(mock.patch.object(st, "ROOT", pathlib.Path(self.base)))
+        # the stand-in bundles have their real sizes: gigabytes of nothing to read
+        stack.enter_context(mock.patch.object(st, "sha256_of", lambda p: hashlib.sha256(str(p).encode()).hexdigest()))
         stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda dev, dry, files: {}}))
         return stack
 
@@ -8455,6 +8457,33 @@ def iphone_reason_cases(tmp, dj):
     ok(r.returncode == 0 and "CELL_SKIP ios core-ai core-ai/qwen3-4b-gpu short-chat reason=the model bundle qwen3_4b_gpu is not on the phone"
        in r.stdout and "CELL core-ai" not in r.stdout and r.stdout.count("=== CELL ") == 2 and "cooldown 300s" not in r.stdout
        and "cooldown 50s" in r.stdout, f"runner: BENCH_ROWS_OUT keeps a row from starting, its cooldown too (exit {r.returncode})")
+
+
+def iphone_model_file_cases(tmp, dj):
+    """MODEL_FILES.json of an iPhone's payload run names the file each model was (§17)."""
+    print("--- which model files an iPhone run measured")
+    D = datetime.datetime
+    w = IPhoneWeek(tmp, dj, "ipf", free=60)
+    w.an_evening(D(2099, 1, 4, 20, 30))
+    with w.week_on(D(2099, 1, 4, 20, 30)):
+        hashed = dj.iphone_store.bundle_hashes(os.path.join(w.bundles, "qwen3_0_6b_4bit_gpu"), dj.bundle_hash_file(), read=False)
+        rel = "results/raw/2099-01-05-dashboard-v1-iphone18pro-a-ios"
+        os.makedirs(os.path.join(dj.ROOT, rel), exist_ok=True)
+        dj.iphone_model_files(w.dev, rel, "matrices/dashboard-text-v1-ios-a.cells", {})
+        with open(os.path.join(dj.ROOT, rel, dj.MODEL_FILES)) as fh:
+            files = json.load(fh)
+        items = {i.name: i for i in w.items["matrices/dashboard-text-v1-ios-a.cells"]}
+        w.iphone.listing_fails = 2
+        os.unlink(os.path.join(dj.ROOT, rel, dj.MODEL_FILES))
+        dj.iphone_model_files(w.dev, rel, "matrices/dashboard-text-v1-ios-a.cells", {})
+        silent = not os.path.exists(os.path.join(dj.ROOT, rel, dj.MODEL_FILES))
+    name = "mlx-swift mlx-community/Qwen3-1.7B-4bit"
+    core = files["core-ai core-ai/qwen3-0.6b-4bit-gpu"]["files"]
+    ok(files[name] == {"revision": "abc", "files": [{"file": None, "bytes": items[name].size,
+                                                      "sha256": hashlib.sha256(name.encode()).hexdigest()}]}
+       and hashed and {f["file"]: f["sha256"] for f in core} == {f: h for f, (_, h) in hashed.items()},
+       f"a downloaded model by its blob's name, a bundle by the hashes the evening took ({files[name]}, {len(core)} files)")
+    ok(silent, "a phone that does not tell its files: no file is written, the run stands")
 
 
 def iphone_neural_cases(tmp, dj):
@@ -9586,7 +9615,8 @@ GROUPS = {
     "release": (release_by_cases, gate_deadline_cases),
     "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
-    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases),
+    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
+               iphone_model_file_cases),
 }
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ Nothing under Documents/ is ever deleted here: it has no copy on the Hub.
 
 import dataclasses
 import functools
+import hashlib
 import json
 import os
 import re
@@ -164,6 +165,77 @@ def to_come(store, items):
                  if not store.caches(i))
     caches += sum(int((i.size or 0) * BUNDLE_CACHE_RATIO) for i in {i.bundle: i for i in items if i.bundle}.values())
     return files, caches
+
+
+# ---------------------------------------------------------------- which file was measured
+
+def model_files(store, items, hashes=None):
+    """{row name: {"revision": .., "files": [{"file", "bytes", "sha256"}]}} of the models on the phone, as its listing tells
+    them: the Hub cache names the blob of a weight file by its sha256 and the snapshot folder by the revision, so a file
+    that changed under the same name shows. A Core AI bundle has neither: `hashes` ({folder: {file: (bytes, sha256)}}) are
+    those of this host's copy, taken only when every file on the phone has the copy's size. A hash that is not known is
+    None, never guessed."""
+    out = {}
+    for i in items:
+        if i.bundle:
+            there = {p[len(BUNDLES + i.bundle) + 1:]: n for p, n in store.under(BUNDLES + i.bundle + "/").items()}
+            mine = (hashes or {}).get(i.bundle) or {}
+            same = bool(there) and there == {p: n for p, (n, _) in mine.items()}
+            files = [{"file": p, "bytes": n, "sha256": mine[p][1] if same else None} for p, n in sorted(there.items())]
+            revision = None
+        else:
+            staged = {p: n for p, n in store.under(i.staged).items() if not i.file or p.endswith("/" + i.file)} if i.staged else {}
+            if staged:      # the app takes a copy staged by hand first; its hash is not in its name
+                files, revision = [{"file": p[len(i.staged):], "bytes": n, "sha256": None} for p, n in sorted(staged.items())], None
+            else:
+                hub = store.under(i.folder) if i.folder else {}
+                blobs = {p.rsplit("/", 1)[1]: n for p, n in hub.items()
+                         if re.fullmatch(r"blobs/[0-9a-f]{64}", p[len(i.folder):])}
+                if i.file and i.size:       # a repo of several files: the blob of this one's size
+                    blobs = {b: n for b, n in blobs.items() if abs(n - i.size) <= i.size * 0.005}
+                    blobs = blobs if len(blobs) == 1 else {}
+                revisions = {p[len(i.folder):].split("/")[1] for p in hub if p[len(i.folder):].startswith("snapshots/")
+                             and (not i.file or p.endswith("/" + i.file))}
+                revision = revisions.pop() if len(revisions) == 1 else None
+                files = [{"file": i.file or None, "bytes": n, "sha256": b} for b, n in sorted(blobs.items())]
+                if not files and hub:
+                    files = [{"file": i.file or None, "bytes": None, "sha256": None}]
+        if files:
+            out[i.name] = {"revision": revision, "files": files}
+    return out
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while block := fh.read(1 << 22):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def bundle_hashes(folder, cache, read=True):
+    """{file: (bytes, sha256)} of this host's copy of a bundle, from `cache` (a json file) while a file's size and time stay
+    as they were. `read`: hash what is not in it, a heavy step; else {} when a file is not."""
+    try:
+        with open(cache, encoding="utf-8") as fh:
+            known = json.load(fh)
+    except (OSError, ValueError):
+        known = {}
+    out, new = {}, False
+    for name, size in sorted(bundle_files(folder).items()):
+        path = Path(folder) / name
+        key = f"{path}:{size}:{path.stat().st_mtime_ns}"
+        if key not in known:
+            if not read:
+                return {}
+            known[key], new = sha256_of(path), True
+        out[name] = (size, known[key])
+    if new:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache + ".new", "w", encoding="utf-8") as fh:
+            json.dump(known, fh, indent=0)
+        os.replace(cache + ".new", cache)
+    return out
 
 
 # ---------------------------------------------------------------- what may go

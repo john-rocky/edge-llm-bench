@@ -1256,6 +1256,35 @@ def iphone_neural(dev, items, day):
                    "install the app again")
 
 
+MODEL_FILES = "MODEL_FILES.json"
+
+
+def bundle_hash_file():
+    return os.path.join(LOG_DIR, "bundle-hashes.json")
+
+
+def iphone_model_files(dev, rel_path, cells_file, env):
+    """MODEL_FILES.json of an iPhone run: which file each row of it had on the phone (iphone_store.model_files), read after
+    the run while the phone is still held. It reads no weights: a bundle's hashes are those the evening check took."""
+    items = iphone_items(dev, cells_file)
+    bundles = expand(local_path("coreai_bundles"))
+    try:
+        with light_step("iPhone model files", env=env, logger=log):
+            store = iphone_store.Store(iphone_store.read_files(dev))
+            hashes = {i.bundle: iphone_store.bundle_hashes(os.path.join(bundles, i.bundle), bundle_hash_file(), read=False)
+                      for i in items if i.bundle} if bundles else {}
+    except (iphone_store.Unread, OSError) as e:
+        log(f"WARN which model files ran is not known: {e}")
+        return
+    files = iphone_store.model_files(store, items, hashes)
+    with open(os.path.join(ROOT, rel_path, MODEL_FILES), "w", encoding="utf-8") as fh:
+        json.dump(files, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    unknown = [name for name, entry in files.items() if any(f["sha256"] is None for f in entry["files"])]
+    log(f"model files: {len(files)} of {len(items)} models in {MODEL_FILES}"
+        + (f"; no sha256 for {', '.join(unknown)}" if unknown else ""))
+
+
 def iphone_start(key, dev, plan, anchors, env):
     """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
     their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file). The runner
@@ -5205,6 +5234,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             failed = (iphone_silent(key, dev, env, failed_cells(rel_path, cells_file, dev, rows_out))
                       if platform == "iphone" else [])
             no_number += failed
+            if platform == "iphone" and rc != 124:
+                iphone_model_files(dev, rel_path, cells_file, env)
             stayed_out = [{"cell": cell, "why": why} for cell, why in out_cells(rel_path, cells_file, dev, rows_out)]
             deferred = gate_deferred(rel_path) if platform in GATE_DEADLINE_PLATFORMS else []
             if deferred:
@@ -7273,6 +7304,11 @@ def iphone_evening(schedule, key, dev, args, start, end):
             failed = iphone_screen.build_reader(iphone_store.call, screen_reader())
         if failed:
             log(f"WARN the reader of the screen was not built: {failed}")
+    for folder in sorted({os.path.join(bundles, i.bundle) for p in left + done for i in items[p["cells"]] if i.bundle}
+                         if bundles and not dry else ()):
+        if os.path.isdir(folder) and not iphone_store.bundle_hashes(folder, bundle_hash_file(), read=False):
+            with host_stage("hashes of a Core AI bundle", MIN_TRANSFER, env=env, logger=log):
+                iphone_store.bundle_hashes(folder, bundle_hash_file())
     while True:
         if heavy:       # the copy waits for the window of a measurement here, with the phone given back
             with host_stage("wait before the bundle copy", MIN_TRANSFER, env=env, logger=log):

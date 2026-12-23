@@ -1,4 +1,5 @@
 """The bench app's storage on the iPhone (iphone_store.py): what is there, what is missing, what may go; fake device tools."""
+import hashlib
 import json
 import os
 import tempfile
@@ -61,6 +62,42 @@ class Holds(unittest.TestCase):
         rows = [Item("core-ai", "core-ai/qwen3-0.6b-ane"), Item("core-ai", "core-ai/qwen3-0.6b-ane-june"),
                 Item("core-ai-ane", "core-ai/x"), Item("core-ai", "core-ai/qwen3-4b-gpu"), Item("mlx-swift", "o/x-ane")]
         self.assertEqual([r.neural for r in rows], [True, True, True, False, False])
+
+
+class WhichFile(unittest.TestCase):
+    H1, H2, H3 = "1" * 64, "2" * 64, "3" * 64
+
+    def test_the_blob_s_name_is_the_hash_and_the_snapshot_the_revision(self):
+        s = Store({f"{A.folder}blobs/{self.H1}": 7, f"{A.folder}blobs/{'a' * 40}": 3, f"{A.folder}snapshots/r1/model.safetensors": 76,
+                   f"{B.folder}blobs/{self.H2}": B.size, f"{B.folder}blobs/{self.H3}": B.size * 2,
+                   f"{B.folder}snapshots/r2/b.gguf": 76, f"{B.folder}snapshots/r3/other.gguf": 76})
+        self.assertEqual(st.model_files(s, [A, B, C]), {
+            A.name: {"revision": "r1", "files": [{"file": None, "bytes": 7, "sha256": self.H1}]},
+            B.name: {"revision": "r2", "files": [{"file": "b.gguf", "bytes": B.size, "sha256": self.H2}]}})
+
+    def test_what_is_not_known_is_said_and_never_guessed(self):
+        two = Store({f"{B.folder}blobs/{self.H2}": B.size, f"{B.folder}blobs/{self.H3}": B.size,        # two of its size
+                     f"{B.folder}snapshots/r2/b.gguf": 76, f"{B.folder}snapshots/r3/b.gguf": 76})
+        self.assertEqual(st.model_files(two, [B]), {B.name: {"revision": None, "files": [
+            {"file": "b.gguf", "bytes": None, "sha256": None}]}})
+        staged = Store({f"{B.staged}b.gguf": 5, f"{B.folder}blobs/{self.H2}": B.size})
+        self.assertEqual(st.model_files(staged, [B])[B.name]["files"], [{"file": "b.gguf", "bytes": 5, "sha256": None}])
+
+    def test_a_bundle_has_the_hashes_of_this_host_s_copy_when_it_is_that_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, cache = Path(tmp) / "q_gpu", str(Path(tmp) / "logs" / "hashes.json")
+            source.mkdir()
+            (source / "metadata.json").write_text("{}")
+            self.assertEqual(st.bundle_hashes(source, cache, read=False), {})
+            mine = st.bundle_hashes(source, cache)
+            self.assertEqual(mine, {"metadata.json": (2, hashlib.sha256(b"{}").hexdigest())})
+            self.assertEqual(st.bundle_hashes(source, cache, read=False), mine)
+            (source / "metadata.json").write_text("[1]")        # another export under the same name
+            self.assertEqual(st.bundle_hashes(source, cache, read=False), {})
+            for size, want in ((2, mine["metadata.json"][1]), (3, None)):
+                s = Store({f"{st.BUNDLES}q_gpu/metadata.json": size})
+                self.assertEqual(st.model_files(s, [CORE], {"q_gpu": mine})[CORE.name]["files"],
+                                 [{"file": "metadata.json", "bytes": size, "sha256": want}])
 
 
 class Fetch(unittest.TestCase):

@@ -2036,6 +2036,15 @@ smallest one that has a number on record. When it does not give that number, the
 says that a person has to install the app again. No weekly run of the iPhone has such a
 row today: its Core AI rows are GPU bundles, and they start as before.
 
+**Which file was measured.** A model can change on the Hub under the same name, and an
+iPhone record does not say which file it ran. After each payload run the job lists the
+app's files once and writes `MODEL_FILES.json` into the campaign folder: per model the
+revision, the bytes and the sha256 (`iphone_store.model_files`). The app keeps its
+downloads as the Hub's cache does, so the name of a weight file's blob is its sha256 and
+the snapshot folder is the revision; no weights are read. For a Core AI bundle the hashes
+are those of this host's copy, when every file on the phone has the copy's size; the
+evening check takes them. What cannot be told is `null`.
+
 **A week.** The iPhone makes one part a morning, so its six parts take six of the seven
 mornings. With one lost morning a week every part still comes every week. With two, the
 part that is missed comes first in the next week (§16).
