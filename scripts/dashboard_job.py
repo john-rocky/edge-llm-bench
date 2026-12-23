@@ -1867,7 +1867,8 @@ def schedule_at(schedule, begins):
     time of a step in it: a night under way is never cut. The evening step asks with the time of the night it sends for.
 
     A changed phone keeps the halves named in `set` (all, when it is not there), then runs the lists of `first` in their
-    order, the other halves, and the standing extra files as ever; the lists that rest are out (`resting`: tag -> words)."""
+    order, the other halves, and the standing extra files as ever; the lists that rest are out (`resting`: tag -> words).
+    No list goes before them for a newer release (`named_order`: release_first)."""
     block = schedule.get("for_now")
     if not block:
         return schedule
@@ -1886,6 +1887,7 @@ def schedule_at(schedule, begins):
         for tag in halves:
             if tag not in keep and tag not in resting:
                 first.setdefault(tag, standing[tag])
+        dev["named_order"] = True
         # every_week: plan_left takes these before the others, in this order. A half among the extra files keeps the time
         # limit a half has when it runs alone (half_limit); without it it had an extra file's one hour (list_limit)
         front = [dict({"timeout_hours": half_limit(dev, []) / 3600} if tag in halves else {}, **dict(e, tag=tag, every_week=True))
@@ -6316,7 +6318,10 @@ def release_first(schedule, dev, files, sessions, session_cells, session_gate, m
     """The lists of `files` (a phone's week, in the schedule's order) that go before all others at `now`: those that owe a
     newer release numbers (owes_release). None once RELEASE_NIGHTS earlier nights of the week went to such lists while
     another list has not had a session for LONG_WAIT. `sessions`, `session_cells`, `session_gate`: plan_left's. A session of
-    the whole set is one of each half."""
+    the whole set is one of each half. None either while schedule.json `for_now` names the phone's order (schedule_at): it
+    was written with these lists in it."""
+    if dev.get("named_order"):
+        return []
     key, whole = device_key_of(dev), {schedule.get("cells"), None}
     halves = {h["cells"] for h in dev.get("split") or []}
     made, last, nights = collections.defaultdict(set), {}, set()

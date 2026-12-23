@@ -7566,7 +7566,7 @@ def for_now_cases(tmp, dj):
     sessions8, monday8 = [(D(2099, 1, 7).astimezone(), camp)], D(2099, 1, 5).astimezone()
     before = (D(2099, 1, 6).astimezone(), "results/raw/c0")
     twice, late, since = [*sessions8, before], [(D(2099, 1, 9).astimezone(), camp)], [(D(2099, 1, 9).astimezone(), camp), before]
-    got, line = [], f"{row}\n{row} engine-build=b9 beside=b9"
+    got, before8, line = [], [], f"{row}\n{row} engine-build=b9 beside=b9"
     for text, made, capture in ((row, sessions8, None), (f"{line} exclude-on=s26:x", sessions8, None), (line, twice, None),
                                 (line, late, None), (line, since, None), (f"{line} exclude-on=pixel8a:x", sessions8, None),
                                 (line, sessions8, "llama.cpp_m_x-GGUF_short-chat__besideb9_2099_run1.json")):
@@ -7575,11 +7575,14 @@ def for_now_cases(tmp, dj):
         if capture:
             open(os.path.join(base, camp, "app-path-android", capture), "w").close()
         with mock.patch.object(dj, "ROOT", base):
-            got.append([bool(dj.plan_left(plain, d, made, {c: path for _, c in made}, monday8)["set"]) for d in (dev8, phone8)])
+            left8 = [dj.plan_left(plain, d, made, {c: path for _, c in made}, monday8) for d in (dev8, phone8)]
+            got.append([bool(x["set"]) for x in left8])
+            before8.append([bool(x.get("first")) for x in left8])
     ok(got == [[False, False], [True, False], [True, False], [True, False], [False, False], [False, False], [False, False]],
        f"again: a list that has run is left once more when it has a line of a newer release for this phone that no session has a "
        f"capture of: after one session or two before the moment, or after the week's only one, not after a later second one "
        f"({got}: with again, without)")
+    ok(not any(change for change, _ in before8), f"for_now names the order: no list goes before the others for a newer release ({before8})")
 
     # the job itself, as far as its choice of the phone
     got = {}
