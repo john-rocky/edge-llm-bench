@@ -312,10 +312,16 @@ class AndroidLaunchContract(unittest.TestCase):
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
-        # a row beside a pinned one (beside=<tag>) runs right after it, or after the row of another release beside it, in every round
-        for before, p in zip(plan, plan[1:]):
-            if "beside=" in p.get("cell", ""):
+        # a row beside a pinned one (beside=<tag>) runs right after it, or after the row of another release beside it, in every round; the
+        # anchor's own one runs in the rounds, next to the row it is compared with, because the anchor runs before them
+        anchor = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat "
+        beside = [(before, p) for before, p in zip(plan, plan[1:]) if "beside=" in p.get("cell", "")]
+        for before, p in beside:
+            if p["cell"].startswith(anchor) and not before["cell"].startswith(anchor):
+                self.assertTrue(before["cell"].startswith("litert-lm-cpu litert-community/Qwen3-0.6B short-chat "), before["cell"])
+            else:
                 self.assertEqual(*(re.sub(r" beside=\S+", "", one["cell"]) for one in (before, p)))
+        self.assertTrue(any(p["cell"].startswith(anchor) for _, p in beside))
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
             if p["binary"] == "litert_lm_advanced_main":
