@@ -3683,9 +3683,10 @@ def release_by_cases(tmp, dj):
                 out.append({"campaign": f"results/raw/{d}", "platform": "android", "timestamp": t, "device": "FakeX",
                             "runtime": "llama.cpp", "model_id": "m/A", "task": "short-chat"})
         return out
-    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit)
+    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.rows_missing)
     dj.ROOT, dj.load_rows, dj.load_admission = froot, rows_now, (lambda: {})
     dj.admit = lambda schedule, dev, rel, platform, sitting=(): (True, "anchor nominal (selftest)", {"anchors": []})
+    dj.rows_missing = lambda *a: []     # the fake bench writes no records
     try:
         code1, lines1 = job(sched_real, "sx", "--once", "--no-post", "--no-retake", "--release-by", at_hhmm(hours=2))
         dj._unlock(".job.lock.sx")      # main() keeps its device lock to the process's end
@@ -3718,7 +3719,7 @@ def release_by_cases(tmp, dj):
                                       retakes={}, skip=set())
         ok(rep[0]["state"] == "done", f"after both sittings the week is done: {rep[0]['state']} ({rep[0]['detail']})")
     finally:
-        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit = real
+        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.rows_missing = real
         dj.pgrep, dj.NO_POST = real_pgrep, False
         for s in ("FAKE-X", "FAKE-Y"):
             lock = os.path.join(dj.ANDROID_LOCK_DIR, f"edge-llm-bench-android-{s}.lock")
@@ -3988,9 +3989,10 @@ def gate_deadline_cases(tmp, dj):
             sys.argv = saved_argv
         dj._unlock(".job.lock.sz")
         return code, buf.getvalue().splitlines()
-    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep)
+    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep, dj.rows_missing)
     dj.ROOT, dj.load_rows, dj.load_admission = froot, rows_now, (lambda: {})
     dj.admit = lambda schedule, dev, rel, platform, sitting=(): (True, "anchor nominal (selftest)", {"anchors": []})
+    dj.rows_missing = lambda *a: []     # the fake bench writes no records
     dj.pgrep = lambda pattern: []
     os.environ["FAKE_DEFER_ROW"] = rowA
     try:
@@ -4037,7 +4039,7 @@ def gate_deadline_cases(tmp, dj):
            f"estimate counts it ({eta.split('expected_release', 1)[-1][:110]})")
     finally:
         os.environ.pop("FAKE_DEFER_ROW", None)
-        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep = real
+        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep, dj.rows_missing = real
         lock = os.path.join(dj.ANDROID_LOCK_DIR, "edge-llm-bench-android-FAKE-Z.lock")
         if os.path.exists(lock):
             os.remove(lock)
@@ -5365,7 +5367,7 @@ class NightBench:
         os.makedirs(os.path.join(self.base, "results", "raw"))
         self.hub, self.phone, self.made, self.runs, self.ledger = {}, FakePhone(), [], {}, []
         self.lengths = {"stages": {}, "launches": {}, "rounds": {}, "leads": {}}
-        self.records, self.turns, self.builds = {}, [], {}
+        self.records, self.missing, self.turns, self.builds = {}, {}, [], {}
         self.anchors = self.cells("anchors", ("m/anchor", 0.4))
         self.a = self.cells("a", ("m/a1", 4.0), ("m/a2", 3.0))
         self.b = self.cells("b", ("m/b1", 2.0))
@@ -5432,6 +5434,7 @@ class NightBench:
                       "load_admission": lambda: {}, "load_session_cells": lambda: {}, "load_session_gate": lambda: {},
                       "admit": lambda *a, **k: (True, "nominal", {"anchors": []}), "run_matrix": self.run,
                       "cells_with_records": lambda rel, f, *a: self.records.get(f, (1, 1)),
+                      "rows_missing": lambda rel, f, *a: self.missing.get(f, []),
                       "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
                       "line_join": self.join, "check_holds": lambda *a, **k: None, "line_waiting": lambda d: "",
                       "pgrep": lambda p: [], **patches}
@@ -8383,6 +8386,102 @@ def owed_cases(tmp, dj):
     ok((beside, after) == ([], [whole]), f"owed post: while the firing that owes it is still at it no other one posts it ({beside}; {after})")
 
 
+def short_list_cases(tmp, dj):
+    """A list that came home short (the phone went away, or was full) is not over: its missing rows are due again at a later
+    firing of the week, once."""
+    print("--- a list that came home short: its missing rows are due again, once")
+    D, readers = datetime.datetime, {n: getattr(dj, n) for n in ("load_session_cells", "load_session_gate")}
+    nb = NightBench(tmp, dj, "short")
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    rows = [ln.strip() for ln in open(nb.a)]
+    with open(nb.whole, "w") as fh:
+        fh.write(f"{rows[0]} anchor=1\n{rows[1]}\n" + open(nb.b).read())
+    raw = os.path.join(nb.base, "results", "raw")
+
+    def week():
+        """The summary's rows of what lies in results/raw: one a payload folder, at the end of its session."""
+        out = []
+        for f in glob.glob(os.path.join(raw, "*", "SESSION.json")):
+            with open(f) as fh:
+                s = json.load(fh)
+            if s["phase"] == "payload":
+                ended = time.mktime(time.strptime(ended_at[os.path.basename(os.path.dirname(f))], "%Y-%m-%d %H:%M"))
+                out.append({"campaign": os.path.relpath(os.path.dirname(f), nb.base), "platform": "android", "device": "NB",
+                            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ended))})
+        return out
+    ended_at, taken = {}, []
+
+    def run(cells, platform, camp, *a, **k):
+        """nb.run, which also notes the rows of a rerun run and when the folder's session ended."""
+        if "rerun-" in cells:
+            with open(os.path.join(nb.base, cells)) as fh:
+                taken.append([ln.strip() for ln in fh if ln.startswith("android")])
+        ended_at[os.path.basename(dj.campaign_rel(camp, platform))] = f"{nb.clock.at:%Y-%m-%d %H:%M}"
+        return nb.run(cells, platform, camp, *a, **k)
+
+    def choose(*a, **k):
+        """resolve_device over what the week still lacks."""
+        sessions = dj.device_sessions({"devices": {"nb": nb.dev}}, week(), {})["nb"]
+        done = dj.week_state(nb.schedule, nb.dev, sessions, readers["load_session_cells"](),
+                             dj.week_start(nb.clock.at.astimezone()), readers["load_session_gate"]())[0]
+        return (None, None, [{"key": "nb", "state": "done", "detail": "x"}]) if done else (
+            "nb", nb.dev, [{"key": "nb", "state": "candidate", "detail": "x"}])
+
+    def fire(now):
+        """One firing over what the ones before it left on the disk -> (the runs made, its ledger's words)."""
+        with mock.patch.object(shutil, "rmtree", lambda *a, **k: None):
+            code, made, said = nb.fire(now, run_matrix=run, load_rows=lambda path=None: week(), resolve_device=choose,
+                                       **readers)
+        return [m for m in made if m != "anchors"], said
+    monday = D(2099, 1, 5)
+    nb.missing = {nb.a: rows[1:]}
+    first, said = fire(monday.replace(hour=2))
+    second, _ = fire(monday.replace(hour=5, minute=30))
+    third, _ = fire(monday.replace(day=6, hour=2))
+    ok(first == ["a", "b", "x"] and second == ["rerun"] and third == [] and taken == [[f"{rows[0]} anchor=1", rows[1]]]
+       and any("rows without a number, due again this week: a (1 of 1)" in w for w in said),
+       f"short list: the next firing takes its missing rows alone, not the firing that lost them, and no third one "
+       f"({first}; {second} {taken}; {third}; {said})")
+    nb.missing = {}
+    again, _ = fire(monday.replace(day=12, hour=2))
+    ok(again == ["a", "b", "x"], f"short list: the next week begins with the whole plan ({again})")
+
+    # --- the one function that says what is due again
+    t = [monday.astimezone() + datetime.timedelta(hours=h) for h in (3, 6, 27)]
+    dev, names = {"split": []}, {"c1": "a.cells", "c2": "a.cells", "c3": "rerun-x.cells"}
+    due = lambda sessions, gate: dj.week_rerun(sessions, names, monday.astimezone(), gate, dev=dev)  # noqa: E731
+    lost = {"c1": {"missing": ["r1", "r2"], "deferred": ["r3"]}}
+    got = {"after it": due([(t[0], "c1")], lost), "whole list again": due([(t[1], "c2"), (t[0], "c1")], lost),
+           "again short": due([(t[1], "c2"), (t[0], "c1")], {**lost, "c2": {"missing": ["r1"]}}),
+           "taken": due([(t[2], "c3"), (t[0], "c1")], {**lost, "c3": {"carries": ["r3", "r1", "r2"]}}),
+           "last week": due([(t[0] - datetime.timedelta(days=1), "c1")], lost)}
+    ok(got == {"after it": ["r3", "r1", "r2"], "whole list again": ["r3"], "again short": ["r3"], "taken": [], "last week": []},
+       f"short list: a row without a number is tried twice in a week, by the rerun run or by its whole list; one the gate "
+       f"deferred stays until it is taken ({got})")
+
+    # --- which rows came home without a number, and which have a reason known beforehand
+    path = os.path.join(nb.base, "short.cells")
+    row = {m: f"android litert-lm m/{m} short-chat backend=cpu file={m}.litertlm" for m in
+           ("anchor", "number", "nothing", "empty", "skipped", "deferred")}
+    row["anchor"] += " anchor=1"
+    row["elsewhere"] = "android litert-lm m/elsewhere short-chat backend=cpu file=e.litertlm exclude-on=nb:no-memory"
+    row["out"] = "android litert-lm m/out short-chat backend=cpu file=o.litertlm exclude=too-big"
+    with open(path, "w") as fh:
+        fh.write("# a list\n" + "\n".join(f"{r}   # a remark" for r in row.values()) + "\n")
+    rel = "results/raw/2099-01-05-dashboard-v1-nb-s-android"
+    os.makedirs(os.path.join(nb.base, rel, "app-path-android"))
+    with open(os.path.join(nb.base, rel, "app-path-android", "SKIPPED.txt"), "w") as fh:
+        fh.write("CELL_SKIP litert-lm m/skipped short-chat reason=no-such-entry\n")
+    have = [{"campaign": rel, "device": "NB", "runtime": "litert-lm-cpu", "model_id": f"m/{m}", "task": "short-chat",
+             "decode_tps": tps, "prefill_tps": ""} for m, tps in (("number", "12.5"), ("empty", ""))]
+    with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
+        lacks = dj.rows_missing(rel, path, "android", "NB", "nb", [{"row": row["deferred"]}])
+        counted = dj.cells_with_records(rel, path, "android", "NB", "nb")
+    ok(lacks == [row["nothing"], row["empty"]] and counted == (6, 2),
+       f"short list: a row with no record and one whose record has no number are missing; an excluded, a skipped and a "
+       f"deferred one are not ({[ln.split()[2] for ln in lacks]}; {counted})")
+
+
 def night_cases(tmp, dj):
     """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window
     (the job's checks and the runner's guard), the rotation keeping what tonight needs, the night list, the send limit
@@ -8694,6 +8793,7 @@ GROUPS = {
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),
     "long": (long_list_cases,),
+    "short": (short_list_cases,),
 }
 
 if __name__ == "__main__":

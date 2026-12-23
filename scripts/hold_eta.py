@@ -885,7 +885,7 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
     whole = [s for s in stages if s.rows is None]
     for s in whole:
         if s.tag == "rerun" and s.kind == "matrix":
-            # the rows a gate deferred earlier this week (dashboard_job.write_rerun_cells: a new file each
+            # the rows left open earlier this week (dashboard_job.write_rerun_cells: a new file each
             # time, never on record): RERUN_ROW_S each, the session anchor row among them
             s.expected = max(_rows(os.path.join(root, s.cells), platform_token, key) * RERUN_ROW_S, MIN_SHARE_S)
         elif s.kind == "profile":

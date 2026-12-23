@@ -1813,6 +1813,17 @@ sets `BENCH_SUMMARY_LATER`; run by hand it builds the summary itself.
   from their own records (`load_rows`). So a firing that is killed before the
   rebuild loses nothing of the week.
 
+**A list that came home short.** A list that ran is over for the week when each of
+its rows has a number or a reason known beforehand (an excluded row, a row the
+runner names in `SKIPPED.txt`), or when the rows without one were tried twice. After
+a phone's payload run the job writes the others into its `SESSION.json`
+(`rows_missing`) and names their count in the ledger line. A later firing of the week
+takes these rows alone, in the rerun run above, and never the firing that lost them:
+what kept them from their number is still there. After the rerun run, or a second
+session of the whole list, the list is over whatever came of it. `week_rerun` in
+`scripts/dashboard_job.py` is the one place that says which rows are due. The Mac's
+lists and the lab units' keep their own rules.
+
 **A sitting that owes its post.** Before the ledger says that a phone's sitting is
 done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
 come. The note goes when a commit holds the sitting's dirs, or a post gave them to a
