@@ -6,6 +6,9 @@
 # Models, files and rows: matrices/dashboard-protocol1024-v1-android.cells. ONNX Runtime GenAI and ExecuTorch have
 # their forced-prefill rows in matrices/native-benchmark-1024x256-v1.cells. The short-chat anchor stays a cold row.
 # Not on the Pixel 8a: the 4B class does not fit its 8 GB (exclude-on=, as in the lists it comes from).
+# llama.cpp not on the Pixel 11 Pro: it wrote 0.4 to 1.2 tokens a second after a 1,024-token input (2026-10-27 and
+# 2026-11-13, b11721, 6 runs, 5 of them under 1; 11 to 12 after a short prompt). At these rates its three runs would take about
+# two and a half hours of a night: too slow to measure every week; measured once in a daytime slot when the version changes.
 # Free space: the files of the text half b2 (its min_free_gb = 13 holds).
 #   ./bench matrix matrices/dashboard-native-v1-android-b2.cells --platform android --campaign <date>-dashboard-native-v1-<phone>-b2-android
 
@@ -14,4 +17,4 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 # --- Gemma-4-E4B ---
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=pixel8a,pixel11pro:pixel8a-8gb-4b-class-does-not-fit-swap-thrash;pixel11pro-too-slow-to-measure-every-week-measured-once-in-a-daytime-slot-when-the-version-changes

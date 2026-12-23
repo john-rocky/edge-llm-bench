@@ -586,10 +586,10 @@
           "cells": "matrices/dashboard-native-v1-android-b2.cells",
           "tag": "native-b2",
           "min_free_gb": 13,
-          "expected_hours": 2.1,
+          "expected_hours": 0.8,
           "timeout_hours": 4,
           "every_week": true,
-          "_doc": "Gemma 4 E4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b2). expected_hours 2.1: this phone's llama.cpp takes the long input at 0.4 to 1.2 tokens a second, 1.83 to 1.87 h when its launches are counted; before that 1.7, from the pass times on record with one warm-up and one counted pass a llama-bench launch, the cooldown before every launch included, 1.36 h (1.54 h with the five counted passes of before 2026-12-23), times 1.25 for the waits; the anchor phase is apart. Not yet measured as one run: the job takes this figure as the run's length until a log has one. min_free_gb 13: the files of the text half b2."
+          "_doc": "Gemma 4 E4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b2). expected_hours 0.8: its two LiteRT-LM rows, 0.63 h from the pass times on record with the cooldown before every launch, times 1.25 for the waits; the anchor phase is apart. Its llama.cpp row is not in this phone's week: 0.4 to 1.2 tokens a second after a 1,024-token input (exclude-on= in the list). Not yet measured as one run: the job takes this figure as the run's length until a log has one. min_free_gb 13: the files of the text half b2."
         },
         {
           "cells": "matrices/dashboard-executorch-v1-android.cells",
