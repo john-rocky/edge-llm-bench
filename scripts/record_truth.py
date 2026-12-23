@@ -185,7 +185,7 @@ def engine_log(run):
     if folders and built:
         asked = True
         if folders != {built}: return f"recorded as {built}, but started from the folder {', '.join(sorted(folders))}"
-    stamp = run.stamp.replace("@", "-")      # main@b7c40ea81 and main-b7c40ea81 are one build
+    stamp, built = run.stamp.replace("@", "-"), built.replace("@", "-")      # main@b7c40ea81 and main-b7c40ea81 are one build
     if built and stamp and built != stamp and not built.startswith(stamp + "-"):
         return f"stamped {run.stamp}, but recorded as {built}"
     return "" if asked else None

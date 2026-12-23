@@ -633,8 +633,8 @@ between them.
   state `nominal`. A start that is not recorded does not count. Both engines are started on the same cores: the same core
   mask of ours, or none, on both sides (`cpu_mask`), and each with the number of threads its maker names for phones
   (`cpu_threads`: LiteRT-LM, llama.cpp and ExecuTorch 4, ONNX Runtime no number; LiteRT-LM without a number takes 4). The cores
-  an engine picks by itself are its maker's setting and take no order away: where the record of LiteRT-LM shows that it ran on
-  others than our mask gives (`conditions.cpusAllowedList`), our mask, or a missing one, is not compared. A record without that
+  an engine picks by itself are its maker's setting and take no order away: where the record of LiteRT-LM on one of
+  Google's chips, the only ones on which it does so, shows that it ran on others than our mask gives (`conditions.cpusAllowedList`), our mask, or a missing one, is not compared. A record without that
   list shows nothing, and there the masks are compared. An engine that never picks its cores and yet ran
   on others than its mask gives was bound by somebody else: no order. A record whose runner names both
   (`conditions.cpuSetupForm`) and that lacks one of them has no order; an older record is not held to it. Without a number

@@ -550,8 +550,8 @@ class SameState(unittest.TestCase):
         self.assertEqual([w for w, *_ in board.unlike("android", NATIVE, side("litert-lm-gpu", 40, (0, 10)), side("llama.cpp-gpu", 20, (5, 9), "f", "6"))], [])
 
     def test_the_summary_says_how_a_phone_cpu_run_was_started(self):
-        def said(runtime="llama.cpp", system="Android", **conditions):
-            return build_summary.cpu_setup_of({"runtime": runtime, "device": {"systemName": system}, "conditions": conditions})
+        def said(runtime="llama.cpp", system="Android", soc="Tensor G4", **conditions):
+            return build_summary.cpu_setup_of({"runtime": runtime, "device": {"systemName": system, "soc": soc}, "conditions": conditions})
         clock = {"policy0": {"cpus": "0-5"}, "policy6": {"cpus": "6-7"}}
         cli = "LD_LIBRARY_PATH=/x ./llama-cli -m m.gguf -t 4 -c 2048 -tb 8"
         self.assertEqual(said(cpuAffinity="none", cpusAllowedList="0-7", cpuMaxFreqMHz=clock, engineCommand=cli), ("none", "4"))
@@ -562,6 +562,8 @@ class SameState(unittest.TestCase):
         self.assertEqual(said("litert-lm-cpu", cpuAffinity="none", cpusAllowedList="4-7", cpuMaxFreqMHz=clock,
                               engineCommand="./litert_lm_main --backend=cpu"), ("none, picked 4-7", "default"))
         self.assertEqual(said("litert-lm-cpu", cpuAffinity="taskset f0", cpusAllowedList="4-6", cpuMaxFreqMHz=clock), ("f0, picked 4-6", ""))
+        # on any other chip it does not, so there somebody else held it on these cores
+        self.assertEqual(said("litert-lm-cpu", soc="SM8850", cpuAffinity="none", cpusAllowedList="0-3", cpuMaxFreqMHz=clock), ("none, ran on 0-3", ""))
         for shows_nothing in ({}, {"cpusAllowedList": "0-7"}):       # no list, or the cores that every program has
             self.assertEqual(said("litert-lm-cpu", cpuAffinity="none", cpuMaxFreqMHz=clock, **shows_nothing), ("none", ""))
         # a run of two launches names a command for each; ExecuTorch says itself how many it took

@@ -330,14 +330,18 @@ def cpu_cap_start_drop_of(d):
     return _cpu_cap_drop(d, "start")
 
 
-PICKS_ITS_CORES = ("litert-lm",)  # engines that bind their own threads to cores (LiteRT-LM on Google's chips); no other one here does
+def picks_its_cores(d):
+    """LiteRT-LM binds its own threads to cores on Google's chips, and nowhere else. No other engine here does."""
+    return (d.get("runtime") or "").startswith("litert-lm") and str((d.get("device") or {}).get("soc") or "").startswith("Tensor")
+
+
 THREAD_FLAG = re.compile(r"(?:^|\s)(?:-t|--threads|--num_threads|--num_cpu_threads|--cpu_threads)[ =](-?\d+)")
 
 
 def cpu_setup_of(d):
     """(cpu_mask, cpu_threads) of an Android record: how the bench started the engine on the phone's cores.
     cpu_mask: the core mask of conditions.cpuAffinity, "f0" or "none"; "" when the record does not say. An engine that never binds
-    itself (all but PICKS_ITS_CORES) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
+    itself (picks_its_cores) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
     the cores follow: "none, ran on 0-3". One that does bind itself chose them: "none, picked 4-8", and then our mask did not count.
     cpu_threads: the number in the command, or in each launch's; else what the engine said it took (cpuThreads); "default" when a
     command names none; "" when the record has neither. Two launches that differ give both: "1 / 4".
@@ -356,7 +360,7 @@ def cpu_setup_of(d):
     ran = cpu_set(c.get("cpusAllowedList") or "")
     given = every if mask in ("", "none") else {i for i in range(int(mask, 16).bit_length()) if int(mask, 16) >> i & 1}
     if mask and given and ran and ran != given:
-        mask += f", {'picked' if (d.get('runtime') or '').startswith(PICKS_ITS_CORES) else 'ran on'} {c['cpusAllowedList']}"
+        mask += f", {'picked' if picks_its_cores(d) else 'ran on'} {c['cpusAllowedList']}"
     launches = c.get("launches") if isinstance(c.get("launches"), list) else []
     commands = [str(x["engineCommand"]) for x in (c, *launches) if isinstance(x, dict) and x.get("engineCommand")]
     named = {m[1] if (m := THREAD_FLAG.search(one)) else "default" for text in commands for one in text.split(" ; ")}
@@ -1055,7 +1059,7 @@ def main(argv=None):
             "`cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with\n"
             "(`none`, or hexadecimal: `f0` = cores 4 to 7) and the number of threads in its command (`default` = the command names\n"
             "none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.\n"
-            "`, picked 4-8`: LiteRT-LM chose these cores itself, so the mask did not count and is not compared.\n"
+            "`, picked 4-8`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
             "Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number\n"
             "of threads (`render_leaderboard.THREADS`).\n\n"
             "Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,\n"
