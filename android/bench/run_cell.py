@@ -131,6 +131,7 @@ import phone_settings  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
@@ -1506,6 +1507,12 @@ def llama_request_path(prompt_dev, model):
     """The HTTP request of a prompt on the phone, beside the prompt: <task>.http, <task>.nothink.http or
     <task>.think.http, after what the model's template is told (thinking; push_two_pass)."""
     return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model)] + ".http"
+
+
+def longest_launch(timeout, two_pass, rest):
+    """Seconds a launch may take when a reply may take `timeout`: a launch of two passes has the time of each and the rest
+    between them."""
+    return PASSES * timeout + (PASSES - 1) * rest if two_pass else timeout
 
 
 def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend):
@@ -2998,8 +3005,18 @@ def main():
             batt = battery(args.serial)
             screen = screen_conditions(args.serial)
             t0 = time.time()
-            limit = PASSES * args.timeout + (PASSES - 1) * rest if two_pass else args.timeout
-            console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
+            limit = longest_launch(args.timeout, two_pass, rest)
+            try:
+                console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
+            except subprocess.TimeoutExpired:
+                if not args.beside:
+                    raise
+                # a newer release beside the pinned row reached the limit its caller gave it (run_campaign.beside_limit):
+                # no record, and no return before the phone's process list shows the engine gone (scripts/beside_guard.py)
+                print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: the launch did not end within "
+                      f"{limit} s", flush=True)
+                return beside_guard.end_engine(
+                    lambda command: adb(["shell", command], args.serial, timeout=30, retries=1))
             elapsed = time.time() - t0
             if et:
                 console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)

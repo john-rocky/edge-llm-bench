@@ -244,6 +244,9 @@ jobs:
       - name: a llama.cpp Snapdragon build runs with the threads and the poll value of its own release's script (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_script_settings.py
+      - name: a newer release that hangs, crashes, is slow or falls never costs the pinned rows their launches (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_beside_guard.py
       - name: llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_snapdragon_cpu.py

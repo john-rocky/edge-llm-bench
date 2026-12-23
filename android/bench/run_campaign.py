@@ -37,10 +37,16 @@ Order and discipline (fairness rules as code):
     against the serial this driver locks), logged with its key.
   - a payload cell whose model file is not on this host, while nothing is downloaded, is not
     started: one CELL_NO_FILE line in SKIPPED.txt (no_file), no failure;
+  - a beside=<tag> row (a newer release beside the pinned row) never costs the pinned rows
+    their turn: a limit of its own per launch, and a build that hangs or keeps crashing is
+    left out of the rest of the run, one CELL_LEFT_OUT line per row in SKIPPED.txt
+    (scripts/beside_guard.py has the rules). BENCH_BESIDE_OUT (the dashboard job's word)
+    names builds left out from the first round on. BESIDE.txt names each build that ran whole.
   - capture gate (scripts/cell_gate.py; mac/iPhone parity): a flagged cell is
     quarantined in raw (*.json.attempt1, outside build_summary's glob) and
     re-runs ONCE as a block after GATE_COOLDOWN s; a flagged retry stands
-    with a FLAGGED.txt note. SHORT never retries (failed-runs-stay).
+    with a FLAGGED.txt note. SHORT never retries (failed-runs-stay), nor does a row
+    that is launched in turns with a newer release, or that release's row (in_turns).
     GATE_RETRY=0 disables. BENCH_GATE_DEADLINE=<epoch s> (the dashboard
     job's release_by, scripts/dashboard_job.py): a payload cell's block
     re-run expected to end later is not started; its flagged capture is
@@ -83,12 +89,13 @@ import phone_settings  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command,  # noqa: E402
                       launch_env, side_model_path, start_dir,
                       ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, tool_in_own_folder, DEV_DIR, CPU_MASK,
-                      ENGINES_DIR, LLAMA_BENCH_PHASES, PASSES, TOO_WARM, beside_builds)
+                      ENGINES_DIR, LLAMA_BENCH_PHASES, PASSES, TOO_WARM, beside_builds, longest_launch, second_pass_rest)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 sys.path.append(os.path.join(ROOT, "scripts"))
 import run_cell  # noqa: E402
+import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
 from bench_common import tilde  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
@@ -102,6 +109,7 @@ GATE_RETRY = os.environ.get("GATE_RETRY", "1") == "1"
 GATE_DEADLINE = float(os.environ.get("BENCH_GATE_DEADLINE") or "inf")
 LAUNCH_WALL = {}   # cell id -> seconds of each of its one-run launches this session (run_cell_once)
 NO_FILE = {}       # id(row) -> the row, for those of this run that lack a model file on this host (no_file)
+GUARD = None       # beside_guard.Guard of this run: the beside= rows that a sick release takes out of it (main)
 SERIAL = os.environ.get("BENCH_ANDROID_SERIAL")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
 
@@ -278,8 +286,15 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--backend", cell["opts"]["backend"]]
     if cell["opts"].get("engine-build"):
         cmd += ["--engine-build", cell["opts"]["engine-build"]]
+    limit, rests, before = None, 0, set(cell_records(cell, out_dir))
     if cell["opts"].get("beside"):
-        cmd += ["--beside", cell["opts"]["beside"]]
+        reply_limit = beside_limit(cell, out_dir)
+        cmd += ["--beside", cell["opts"]["beside"], "--timeout", str(reply_limit)]
+        two_pass = counts_second_pass(cell["runtime"], cell["task"])
+        rest = second_pass_rest(cell["runtime"], cell["opts"].get("backend"), cell["opts"]["engine-build"]) if two_pass else 0
+        limit = longest_launch(reply_limit, two_pass, rest)
+        rests = ((PASSES - 1) * rest if two_pass else
+                 launch_cooldown(cell) if llama_bench_two_launch(cell["runtime"], cell["task"]) else 0)
     ynnpack = ynnpack_option(cell["opts"])
     if ynnpack is not None:
         cmd += ["--ynnpack" if ynnpack else "--no-ynnpack"]
@@ -323,12 +338,15 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
                         f"{cell['model_id']} {cell['task']}"
                         + (f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""))
             fh.write(f"{identity} rc={rc}\n")
+    if GUARD is not None and rnd is None:
+        beside_after(cell, out_dir, rc, before, limit, max(time.time() - t0 - rests, 0))
     return rc
 
 
 def left_out(cell):
-    """Whether this row runs no more in this run: it lacks its model file (no_file), or drop_row took it out."""
-    return id(cell) in NO_FILE or bool(cell.get("left_out"))
+    """Whether this row runs no more in this run: it lacks its model file (no_file), drop_row took it out, or it
+    is a beside= row of a build that is left out."""
+    return id(cell) in NO_FILE or bool(cell.get("left_out")) or GUARD is not None and GUARD.out(cell)
 
 
 def no_file(cell, out_dir):
@@ -347,6 +365,53 @@ def no_file(cell, out_dir):
     at = revision or (run_cell.measured_files.recorded(cell["model_id"], file) or {}).get("revision")
     note(out_dir, "SKIPPED.txt", f"CELL_NO_FILE {cell['row']} | {cell['model_id']} {file}" + ("/*" if cell["runtime"] == "onnxruntime-genai" else "")
          + (f"@{at}" if at else "") + (f" ({why})" if why != run_cell.measured_files.ABSENT else ""))
+
+
+def pinned_row(cell):
+    """The row a beside= row stands beside, as far as its records and its cell id tell; any other row's own."""
+    return dict(cell, opts={k: v for k, v in cell["opts"].items() if k not in ("beside", "engine-build")})
+
+
+def beside_limit(cell, out_dir):
+    """Seconds a reply of this beside= row may take (beside_guard.launch_limit), from the newest launch of its pinned row in
+    this run that ended with 0, whichever of the two the round starts with. A launch of two passes has two replies and a rest
+    in its time; a row of any other task has one."""
+    for path in reversed(cell_records(pinned_row(cell), out_dir)):
+        with open(path) as fh:
+            conditions = json.load(fh).get("conditions", {})
+        if conditions.get("exitCode") == 0 and conditions.get("elapsedSeconds"):
+            # a llama-bench run is two launches: its own time has the rest between them in it
+            each = [launch["elapsedSeconds"] for launch in conditions.get("launches") or () if launch.get("elapsedSeconds")]
+            took = max(each, default=conditions["elapsedSeconds"])
+            if conditions.get("countedPass"):
+                took = beside_guard.worked(conditions) / PASSES
+            return beside_guard.launch_limit(took, beside_guard.slow_row(cell))
+    return beside_guard.launch_limit(None)
+
+
+def beside_after(cell, out_dir, rc, before, limit, took):
+    """Tell GUARD how a launch ended (`before`: the cell's records before it, `took`: its seconds without its rests). An
+    engine that is still on the phone after its KILL ends the run here: no launch after it would be measured as the ones
+    before it were. DEVICE_LOST.txt in the campaign's folder tells the dashboard job that the phone cannot be used."""
+    records = []
+    for path in cell_records(cell, out_dir):
+        if path not in before:
+            with open(path) as fh:
+                records.append(json.load(fh))
+    GUARD.launched(cell, rc, records, limit, took)
+    for line in GUARD.times():      # at once: a run that is cut has said it too
+        note(out_dir, "BESIDE.txt", line)
+    if rc == beside_guard.ENGINE_STAYS and cell["opts"].get("beside"):
+        note(os.path.dirname(out_dir), "DEVICE_LOST.txt", f"{launch_label(cell)} was cut after {limit} s and the phone never showed "
+             "its engine gone: no launch after it, restart the phone")
+        raise SystemExit(2)
+
+
+def in_turns(cell):
+    """Whether this row and a newer release of it are launched in turns, each beside the other (an anchor row never is: it
+    runs as one block). The spread check re-runs neither of the two: all launches of one of them in a block would leave no
+    two that stood side by side."""
+    return GUARD is not None and not cell["opts"].get("anchor") and GUARD.in_pair(cell)
 
 
 def launch_label(cell):
@@ -529,6 +594,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
     """Judge a completed cell; quarantine + re-run ONCE if flagged (spread-rule
     as code, mac/iPhone parity). The retry is a consecutive block — disclosed
     in session_provenance.txt because it deviates from per-round interleaving.
+    A row measured in_turns stands as it is, with a line there that says so.
     With a `deadline` (epoch s, BENCH_GATE_DEADLINE; a payload cell only) a
     re-run expected to end past it is not started (defer_rerun): judged before
     the cooldown, and again after it and the thermal wait."""
@@ -540,6 +606,10 @@ def apply_gate(cell, out_dir, runs, deadline=None):
         return
     if verdict.split()[0] not in RETRY_VERDICTS:
         return  # OK, or SHORT — a crash/timeout is never retried (failed-runs-stay)
+    if in_turns(cell):
+        note(out_dir, "session_provenance.txt", f"no gate retry {cell_id(cell)} verdict={verdict} (measured in turns with "
+             "its other release: a block re-run would end that)")
+        return
     quarantined = []
     if deadline is not None and deadline != float("inf"):
         need = GATE_COOLDOWN + rerun_block_s(cell, runs)
@@ -574,7 +644,7 @@ def gate_ahead(cell, out_dir, runs):
     """After a payload cell's last round its verdict is final (no other cell writes its records): say
     now when the gate will re-run it after the last round, so the dashboard job's release estimate
     counts the re-run from here instead of from gate_plan (scripts/hold_eta.py). Judging only."""
-    if not GATE_RETRY:
+    if not GATE_RETRY or in_turns(cell):
         return
     verdict = gate_verdict(cell, out_dir, runs)
     if verdict != "GATE_ERROR" and verdict.split()[0] in RETRY_VERDICTS:
@@ -592,6 +662,8 @@ def gate_plan(cells, out_dir):
         return
     flagged = []
     for cell in cells:
+        if in_turns(cell):
+            continue
         verdict = gate_verdict(cell, out_dir, int(cell["opts"].get("runs", "3")))
         if verdict != "GATE_ERROR" and verdict.split()[0] in RETRY_VERDICTS:
             flagged.append(launch_label(cell))
@@ -638,6 +710,13 @@ def payload_schedule(payload):
 def wakefulness_lines(power):
     """The lines of `dumpsys power` that the round's screen state is read from, for power_roundNN.txt."""
     return "".join(line + "\n" for line in power.splitlines() if "mWakefulness=" in line)
+def round_place(schedule, rnd, place, of, made):
+    """conditions.roundPlace of the launch at `place` of round `rnd` in the list's `schedule` (payload_schedule), the round's
+    `made` launches before it: {round, place, of} as they are launched. leftOut, only when there are any: how many of the
+    round's rows are not (left_out), so `of` is smaller than in the round's launches before the build went."""
+    later = sum(not left_out(c) for r, p, _, c in schedule if r == rnd and p > place)
+    here = {"round": rnd, "place": made + 1, "of": made + 1 + later}
+    return {**here, "leftOut": of - here["of"]} if of != here["of"] else here
 
 
 def round_schedule(anchors, payload, rounds):
@@ -815,6 +894,17 @@ def main():
         print(line)
         with open(os.path.join(out_dir, "GATE_DEFERRED.txt"), "a") as fh:
             fh.write(line + "\n")
+    global GUARD
+    # a newer release says nothing without its pinned row: where that one's tool is not there, it goes with it
+    pinned_gone = {cell_id(pinned_row(c), True) for c, _ in no_tool if not c["opts"].get("beside")}
+    for cell in [c for c in payload if c["opts"].get("beside")]:
+        if cell_id(pinned_row(cell), True) in pinned_gone:
+            payload.remove(cell)
+            note(out_dir, "SKIPPED.txt", beside_guard.line_of(arm_of(cell), cell, beside_guard.NO_PINNED, launches=0))
+    GUARD = beside_guard.Guard(payload, lambda line: note(out_dir, "SKIPPED.txt", line), arm_of,
+                               lambda c: cell_id(pinned_row(c), True), os.environ.get(beside_guard.ENV),
+                               os.environ.get(beside_guard.USED_ENV))
+    payload = [c for c in payload if not left_out(c)]
     if not anchors and not payload:
         print("no android cells in this file")
         return 0
@@ -932,16 +1022,18 @@ def main():
     # payload: interleave per round, every second round backwards (round_order)
     schedule = list(payload_schedule(payload))
     before = own_rest(anchors[-1]) if anchors else 0
+    made = 0        # the launches of this round so far
     for rnd, place, of, cell in schedule:
+        made = 0 if place == 1 else made
         if rnd == 1:        # the window may have opened since the run began
             no_file(cell, out_dir)
         if not left_out(cell):
-            here = [id(c) for r, _, _, c in schedule if r == rnd and not left_out(c)]
             rest, whose = rest_before(cell, before)
             time.sleep(rest)
-            os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": here.index(id(cell)) + 1, "of": len(here)})  # conditions.roundPlace
+            os.environ["BENCH_ROUND_PLACE"] = json.dumps(round_place(schedule, rnd, place, of, made))  # conditions.roundPlace
             os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
             rc = run_payload_once(cell, out_dir, rnd - 1)
+            made += rc != TOO_WARM
             # a launch that failed may have stopped before the engine ran: then the heat of the one before it still counts
             before = max(before, own_rest(cell)) if rc else own_rest(cell)
             if rnd == int(cell["opts"].get("runs", "3")) and not left_out(cell):
@@ -953,7 +1045,11 @@ def main():
     payload = [c for c in payload if not left_out(c)]
     gate_plan(payload, out_dir)
     for cell in payload:  # a payload cell is complete only after its last round
+        if left_out(cell):
+            continue
         apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")), deadline=GATE_DEADLINE)
+    for line in GUARD.whole():
+        note(out_dir, "BESIDE.txt", line)
     print(f"\ncampaign dir: {os.path.dirname(out_dir)}")
     return 0
 
