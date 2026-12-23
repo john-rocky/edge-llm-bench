@@ -8502,7 +8502,7 @@ def native_nights(tmp, dj):
         for tag, e in ours.items():
             has = collections.defaultdict(set)
             for arm, name, *_ in rows[tag]:
-                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]", name.split("/")[-1].lower().replace("_", "-"))
+                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b", name.split("/")[-1].lower().replace("_", "-"))
                 has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
             if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
                 has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
@@ -8515,7 +8515,7 @@ def native_nights(tmp, dj):
     # the S26's lists for the GPU wait until their rows name the build they are for: until then the lists with CPU rows have their nights
     first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
     s26 = ({"native-cpu": 1, "native-cpu-e2b": 1, "native-cpu-gemma": 2, "qwen4b-chat": 2, "qwen4b-1k": 2} if any(map(dj.for_now_waits, first))
-           else {"native-gpu-1": 1, "gpu-text": 1, "native-cpu": 2, "native-gpu-2": 2})
+           else {"native-gpu-1": 1, "gpu-text": 1, "native-cpu-e2b": 2, "native-gpu-2": 2})
     s26 = {"beside-e2b": 0, "beside-qwen17": 0, "beside-qwen06": 0, **s26}
     pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 1, "native-qwen4b": 2, "qwen4b-1k": 2}
     pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
