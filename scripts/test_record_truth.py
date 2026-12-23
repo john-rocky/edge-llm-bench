@@ -4,6 +4,7 @@ fault that one engine is asked about is asked of the other engine too.
 
   python3 scripts/test_record_truth.py
 """
+import os
 import copy
 import json
 import pathlib
@@ -155,6 +156,21 @@ class RecordTruth(unittest.TestCase):
         for speed, said in ((50.0, ""), (200.0, "200 tokens a second would read 1.8 times what this device's memory can deliver")):
             record["metrics"].update(decodeTokensPerSecond=speed)
             self.assertEqual(asked(record, "").get("speed-time"), said)
+
+    def test_the_speeds_of_a_launch_of_two_replies(self):
+        """A phone's launch of llama.cpp replies twice, and its server prints the speeds of each reply."""
+        folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(folder, "android/bench/testdata/llama/two-pass-b13368-stories260k-short-chat.console.txt")) as fh:
+            log = fh.read()
+        record, _ = llama()
+        record["conditions"]["countedPass"] = 2
+        replies = [one["metrics"] for one in truth.parsers.parse_llama_two_pass(log)[0]]
+        self.assertEqual(len(replies), 2)
+        for reply in replies:
+            record["metrics"] = {k: reply[k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond")}
+            self.assertEqual(asked(record, log)["speed-log"], "")
+        record["metrics"]["decodeTokensPerSecond"] = 3 * max(reply["decodeTokensPerSecond"] for reply in replies)
+        self.assertIn("in the engine's log", asked(record, log)["speed-log"])
 
     def test_a_speed_written_as_text(self):
         for made in (litert(), llama(), iphone()):

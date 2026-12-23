@@ -238,6 +238,9 @@ def _log_speeds(run):
             for t in tests: out[t["kind"]] |= {v for v in (t["avg_ts"], *(t.get("samples_ts") or [])) if v}
         return [(p, None) for p in out["prefill"]] + [(None, d) for d in out["decode"]]
     if run.engine == "llama.cpp":
+        if run.conditions.get("countedPass"):       # a phone's launch of two replies: the server's log, the speeds of each
+            found = [one["metrics"] for one in parsers.parse_llama_two_pass(run.log)[0]]
+            return [(m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond")) for m in found]
         m = parsers.parse_llama_cli(log)
         return [(m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond"))]
     return []

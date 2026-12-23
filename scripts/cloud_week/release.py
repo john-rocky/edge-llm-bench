@@ -166,7 +166,7 @@ def on_this_phone(lines, device, pins):
     label = f"{pins['android_pins']['llama.cpp']}-snapdragon"
     if run_ddp.device_entry(device).get("gpu") != "adreno" or label not in pins["llama.cpp"]:
         return lines
-    return [twin_of(line, {"engine-build": label}) if line.split()[1] == "llama.cpp" and not {"backend", "engine-build"} & set(options(line))
+    return [twin_of(line, {"engine-build": label}) if line.split()[1] == "llama.cpp" and not {"backend", "engine-build", "ubatch"} & set(options(line))
             else line for line in lines]
 
 

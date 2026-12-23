@@ -1072,15 +1072,19 @@ def android_cuts(d: dict) -> dict[Path, str]:
     return out
 
 
+def has_row(text: str, device: str) -> bool:
+    """Whether a part of the Android table has a row for this phone beside the session anchor."""
+    return any(runs_on(x, device) for x in text.splitlines() if x.startswith("android ") and " anchor=1" not in x)
+
+
 def cuts_unscheduled(cuts: dict[Path, str]) -> list[str]:
     """A phone that runs the Android table in parts runs every part that has a row for it beside the session anchor, no other part
     (it would measure the anchor alone), and not the whole table too."""
-    errors, rows = [], {p.relative_to(ROOT).as_posix(): [x for x in text.splitlines() if x.startswith("android ") and " anchor=1" not in x]
-                        for p, text in cuts.items()}
+    errors = []
     for key, dev in json.loads(SCHEDULE.read_text())["devices"].items():
         have = [e["cells"] for e in dev.get("extra_cells") or []]
         named = [c for c in have if re.fullmatch(PART_CELLS, c)]
-        want = [part for part, own in rows.items() if any(runs_on(x, key) for x in own)]
+        want = [p.relative_to(ROOT).as_posix() for p, text in cuts.items() if has_row(text, key)]
         if named and (sorted(named) != sorted(want) or "matrices/dashboard-tracked-v1-android.cells" in have):
             errors.append(f"schedule device {key}: names {', '.join(named)} of the Android table; the parts with a row for it are {', '.join(want)}, "
                           "without the whole table")
@@ -1692,8 +1696,9 @@ def part_hours(rows: list[str], key: str) -> float:
 
 
 def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
-    """The schedule with every part of the Android table in the weeks of the phones that run it in parts. The entry of a
-    part whose rows stay as they are keeps its hours; a new or changed one gets them from part_hours."""
+    """The schedule with every part of the Android table in the weeks of the phones that run it in parts, but for a part without
+    a row for the phone (has_row). The entry of a part whose rows stay as they are keeps its hours; a new or changed one gets them
+    from part_hours."""
     names = [p.relative_to(ROOT).as_posix() for p in cuts]
     for key, dev in json.loads(text)["devices"].items():
         entries = dev.get("extra_cells") or []
@@ -1704,6 +1709,8 @@ def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
             raise ValueError(f"schedule device {key}: the parts of the Android table do not stand together")
         old, new = {entries[i]["cells"]: entries[i] for i in at}, []
         for n, (path, name) in enumerate(zip(cuts, names), 1):
+            if not has_row(cuts[path], key):
+                continue
             entry, rows = dict(old.get(name) or entries[at[-1]]), row_lines(cuts[path])
             if name not in old or not path.exists() or row_lines(path.read_text()) != rows:
                 hours = math.ceil(part_hours(rows, key) * 10 - 1e-9) / 10
@@ -1711,7 +1718,7 @@ def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
             if "_doc" in entry:
                 entry["_doc"] = re.sub(r"part \d+ of \d+", f"part {n} of {len(names)}", entry["_doc"])
             new.append(entry)
-        if new == [entries[i] for i in at]:
+        if not new or new == [entries[i] for i in at]:
             continue
         start = json_span(text, ("devices", key, "extra_cells", at[0]))[0]
         end = json_span(text, ("devices", key, "extra_cells", at[-1]))[1]

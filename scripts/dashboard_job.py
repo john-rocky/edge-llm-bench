@@ -7817,14 +7817,19 @@ def night_plan(runs, dev, start, without=(), passed=None):
 def day_plan(runs, plan, windows, without=()):
     """The runs of `runs` (night_runs) that the phone's hours by day (`windows`: day_windows of the day after) are expected
     to take once the night has made `plan` (night_plan) -> [Part], in order. `without`: as night_plan. Retakes are the
-    nights' own."""
+    nights' own. As at night the runs of one set have one anchor phase, so only the first of these hours counts its time
+    alone, and one that would end after the hours is passed over for a shorter one behind it."""
     made, out = {p.cells for p in plan} | set(without), []
-    rest = [(p, s) for p, s in runs if p.kind != RETAKE and p.cells not in made]
+    rest = [run for run in runs if run[0].kind != RETAKE and run[0].cells not in made]
     for t, until, _ in windows:
-        while rest and t + datetime.timedelta(seconds=rest[0][1]) <= until:
-            p, seconds = rest.pop(0)
-            t += datetime.timedelta(seconds=seconds)
-            out.append(p)
+        follows = False
+        for run in list(rest):
+            p, alone, *behind = run
+            end = t + datetime.timedelta(seconds=behind[0] if follows and behind else alone)
+            if end <= until:
+                t, follows = end, True
+                rest.remove(run)
+                out.append(p)
     return out
 
 

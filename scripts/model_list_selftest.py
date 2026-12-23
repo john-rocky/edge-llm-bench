@@ -661,9 +661,10 @@ def schedule_cases(d: dict, outputs: dict) -> None:
         if key not in phones:
             continue
         mine = [e for e in b if part(e)]
-        eq([(e["cells"], e["tag"]) for e in mine], [(p.relative_to(ml.ROOT).as_posix(), f"tracked{n}") for n, p in enumerate(cuts, 1)],
-           f"{key}: every part once, in order")
-        eq([e["_doc"].count(f"part {n} of {len(cuts)}") for n, e in enumerate(mine, 1)], [1] * len(mine), f"{key}: the parts are numbered")
+        numbers = [n for n, text in enumerate(cuts.values(), 1) if ml.has_row(text, key)]
+        eq([(e["cells"], e["tag"]) for e in mine], [(list(cuts)[n - 1].relative_to(ml.ROOT).as_posix(), f"tracked{n}") for n in numbers],
+           f"{key}: every part with a row for it once, in order")
+        eq([e["_doc"].count(f"part {n} of {len(cuts)}") for n, e in zip(numbers, mine)], [1] * len(mine), f"{key}: the parts are numbered")
         eq(all(0 < e["expected_hours"] < e["timeout_hours"] for e in mine), True, f"{key}: each has its hours")
         same = {p.relative_to(ml.ROOT).as_posix() for p, t in cuts.items() if ml.row_lines(outputs.get(p, "")) == ml.row_lines(t)}
         hours = lambda es: {e["cells"]: (e["expected_hours"], e["timeout_hours"]) for e in es if e["cells"] in same}  # noqa: E731

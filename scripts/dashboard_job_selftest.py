@@ -8104,6 +8104,11 @@ def day_cases(tmp, dj):
     runs = [(dj.Part(f, 0, f, kind), 60) for f, kind in (("r", dj.RETAKE), ("n", dj.EXTRA), ("d", dj.EXTRA))]
     days = [p.cells for p in dj.day_plan(runs, [runs[1][0]], [(nine, nine.replace(hour=20), 600)])]
     ok(days == ["d"], f"evening: what the night makes and the retakes are not sent for the day ({days})")
+    three = [(dj.Part(f, 0, f, dj.EXTRA), alone * 3600, behind * 3600) for f, alone, behind in (("d1", 2, 1), ("long", 9, 8), ("d2", 2, 1))]
+    together, apart = ([p.cells for p in dj.day_plan(three, [], [(nine + delta(hours=a), nine + delta(hours=b), 600) for a, b in w])]
+                for w in ([(0, 3)], [(0, 2.5), (3, 4.5)]))
+    ok(together == ["d1", "d2"] and apart == ["d1"],
+       f"evening: a list behind another one of the same hours needs no anchor phase, the first one of the next hours does; one that is too long is passed over ({together}; {apart})")
     ok(one[0] == ["anchor", "a1", "a2"] and stays, f"evening: no list of the day loses its copies to another one of the same day ({one[0]}; {stays})")
 
     # --- a stop with a real process: over on this computer and on the phone, the hold still the job's until it goes back

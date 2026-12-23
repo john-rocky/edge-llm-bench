@@ -87,7 +87,6 @@ GATE_RESERVE_S = 120
 CAP_WAIT_S = 300
 DEFAULT_LAUNCH_S = 300.0   # no launch on record at all
 DEFAULT_LEAD_S = 30.0      # a run's start to its first launch, none on record
-REST_S = 120               # android/bench/run_campaign.py COOLDOWN: the rest before a launch whose row has no cooldown=
 MIN_SHARE_S = 600.0        # a whole run with no length on record gets at least this
 PROFILE_S = 600.0          # a retake's profile pair, none on record (2026-10-20 S26: 2 min 54 s)
 # one row of a rerun run counted whole (an iPhone's): the longest iPhone row with its cooldown in the 2026-11-06 and
@@ -168,7 +167,7 @@ class Row(typing.NamedTuple):
     runs: int
     anchor: bool
     rest: int = REST_S
-    beside: str | None = None
+    beside: typing.Optional[str] = None      # Python 3.9 reads it when it starts
 
 
 class Launch:

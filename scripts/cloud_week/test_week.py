@@ -1539,7 +1539,7 @@ class WeekTest(unittest.TestCase):
     def test_the_build_of_llama_cpp_for_the_chip_of_the_phone(self):
         """A row on the CPU that names no build gets the one for Snapdragon where the chip is Qualcomm's. A row that names one keeps it."""
         pins = {"android_pins": {"llama.cpp": "b13368"}, "llama.cpp": {"b13368": {}, "b13368-snapdragon": {}}}
-        plain, *others = [LLAMA.format(more, "tiny") for more in ("", "engine-build=b13368", "backend=gpu engine-build=b13368-snapdragon")]
+        plain, *others = [LLAMA.format(more, "tiny") for more in ("", "engine-build=b13368", "ubatch=512", "backend=gpu engine-build=b13368-snapdragon")]
         others.append(LITERT.format(CPU, "tiny"))
         for device, want in (("m1q-36", f"{plain} engine-build=b13368-snapdragon"), ("tokay-35", plain)):
             self.assertEqual(release.on_this_phone([plain, *others], device, pins), [want, *others], device)
