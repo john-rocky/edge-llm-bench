@@ -225,7 +225,8 @@ second takes that back:
     ./bench track --own-list on
     ./bench track --own-list off
 
-It writes `"new_models": false` into `cloud-week.json` (`--settings FILE` for another file). From then on, models that are added
+It writes `"new_models": false` into `cloud-week.json` (`--settings FILE` for another file), so run it after you have made
+that file: a copy of the example made later takes the setting away again. From then on, models that are added
 here reach your weeks when you update your clone. A [workflow](cloud-week.md) measures the list at the commit it names: write
 the sha of a commit of your own repository there.
 

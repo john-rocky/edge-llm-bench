@@ -159,6 +159,44 @@ class Command(Case):
         write.assert_not_called()
         self.assertEqual(code, 1)
         self.assertIn("New-1B: not taken in. the Hub has no public model named New-1B", err)
+        with mock.patch.object(model_list, "write") as write, mock.patch.object(track, "find", side_effect=ConnectionError("HTTP 504")):
+            code, out, err = self.main("New-1B")
+        write.assert_not_called()
+        self.assertEqual((code, out), (1, "nothing was written\n"))
+        self.assertIn("New-1B: not taken in. HTTP 504. Run the same command again.", err)
+        for error, words in ((track.http.client.IncompleteRead(b""), "IncompleteRead(0 bytes read). Run the same command again."),
+                             (TimeoutError("timed out"), "a server gave no answer in time. Run the same command again."),
+                             (urllib.error.URLError(TimeoutError("timed out")), "a server gave no answer in time. Run the same command again."),
+                             (urllib.error.HTTPError("https://huggingface.co/x", 429, "Too Many Requests", {}, None), "HTTP Error 429: Too Many Requests\n"),
+                             (urllib.error.HTTPError("https://huggingface.co/x", 401, "Unauthorized", {}, None), "HTTP Error 401: Unauthorized\n")):
+            with mock.patch.object(track, "find", side_effect=error):
+                self.assertTrue(self.main("New-1B")[2].endswith(f"New-1B: not taken in. {words}" + "\n" * (not words.endswith("\n"))), words)
+
+    def test_the_answers_before_a_break_are_kept_and_said(self):
+        """The first file has answered when the network goes: no list changes, and the command does not say that nothing was written."""
+        with tempfile.TemporaryDirectory() as t:
+            def follow(*_):
+                (Path(t) / "results" / "answer-check" / "2026-01-01").mkdir(parents=True)
+                (Path(t) / "results" / "answer-check" / "2026-01-01" / "a.json").write_text("{}")
+                raise ConnectionError("HTTP 504")
+            with mock.patch.object(track, "ROOT", Path(t)), mock.patch.object(track, "follow", follow), mock.patch.object(model_list, "write") as write:
+                code, out, _ = self.main("New-1B")
+        write.assert_not_called()
+        self.assertEqual((code, out), (1, "no list was changed. The answers of 1 file stay in results/answer-check and are not asked for again\n"))
+
+    def test_a_closed_repository_is_not_called_empty(self):
+        """The Hub names the files and does not give them: "found none" would be false."""
+        for unread, words in (([], "; the search of the Hub just now found none"),
+                              ([{"runtime": "litert-lm", "ref": f"litert-community/New-1B/{n}.litertlm", "error": "HTTPError 401"} for n in "ab"]
+                               + [{"runtime": "llama.cpp", "ref": "x/y.gguf", "error": "HTTPError 401"}],
+                               "; the Hub has 2 that this command could not read, for example litert-community/New-1B/a.litertlm")):
+            m = {**copy.deepcopy(self.m), "base": "example/New-1B", "files": [], "unread": unread}
+            args = track.argparse.Namespace(licence_read=None, dry_run=True, no_answers=True, again=False, threads=1)
+            with mock.patch.object(model_list, "add", return_value=m), mock.patch.object(track, "find", return_value="example/New-1B"), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                waits = track.follow(self.d, "New-1B", None, {}, args)
+            self.assertIn(track.NO_FILE + words, waits)
+            self.assertIn("minutes when the Hub is slow", out.getvalue())
 
     def test_the_place_is_given_and_the_others_move(self):
         kept = []

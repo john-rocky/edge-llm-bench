@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime
+import http.client
 import json
 import os
 import platform
@@ -331,6 +332,7 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
         del m["retired"]
     print(f"{name}: {base}" + ("" if m is None else ", in the list since " + m["added"]), flush=True)
     if new := m is None:
+        print("  reading its files on the Hub: about a hundred questions, minutes when the Hub is slow", flush=True)
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True)
         for r in model_files.RUNTIMES:
@@ -357,7 +359,9 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
                 waits.append(f"files that failed the answer check, see results/answer-check: "
                              + ", ".join(sorted({f['runtime'] for f in left})))
     if not any(f["runtime"] == "litert-lm" for f in m["files"]):
-        waits.append(NO_FILE + ("; the search of the Hub just now found none" if new else ""))
+        shut = [u["ref"] for u in m.get("unread") or [] if u["runtime"] == "litert-lm"]
+        waits.append(NO_FILE + (f"; the Hub has {len(shut)} that this command could not read, for example {shut[0]}" if shut else
+                                "; the search of the Hub just now found none" if new else ""))
     return waits
 
 
@@ -542,6 +546,10 @@ def stop_all(d: dict, a) -> int:
     return written(d, code, a.settings)
 
 
+def records() -> set[Path]:
+    return set((ROOT / "results" / "answer-check").rglob("*.json"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="./bench track", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", nargs="*", help="a name, ORG/NAME or a link; none: the lines of models/wanted.txt")
@@ -599,7 +607,7 @@ def main(argv=None) -> int:
                   else f"every model of {WANTED.relative_to(ROOT)} is followed")
             return 0
     known = json.loads(model_files.BITS_FILE.read_text())
-    code, first = 0, copy.deepcopy(d)
+    code, first, taken, answered = 0, copy.deepcopy(d), 0, records()
     for name, place in asked:
         before = copy.deepcopy(d)
         try:
@@ -608,11 +616,14 @@ def main(argv=None) -> int:
                 model_list.prune_extras(m)
             if errors := model_list.validate(d, known):
                 raise Stop("; ".join(errors[:5]))
-        except (Stop, OSError, ValueError, subprocess.SubprocessError) as e:
-            print(f"{name}: not taken in. {e}", file=sys.stderr)
+        except (Stop, OSError, http.client.HTTPException, ValueError, subprocess.SubprocessError) as e:
+            again = (". Run the same command again." if isinstance(e, (OSError, http.client.HTTPException))     # the network, or the disk
+                     and getattr(e, "code", 0) not in (401, 403, 404, 429) else "")      # 429: the line before says how long to wait
+            why = "a server gave no answer in time" if isinstance(getattr(e, "reason", None) or e, model_bits.SILENT) else e
+            print(f"{name}: not taken in. {why}{again}", file=sys.stderr)
             d, code = before, 1
             continue
-        base = find(name, d)
+        base, taken = find(name, d), taken + 1
         m = next(x for x in d["models"] if x["base"].lower() == base.lower())
         shown = if_all_passed(d, m)[1] if a.dry_run else m
         if a.dry_run:
@@ -627,8 +638,10 @@ def main(argv=None) -> int:
         if not a.dry_run and (away := not_here(d, m)):
             print(f"  then, on the computer the phones hang on: ./bench track {m['base']} --fetch ({len(away)} files are not on this one)")
         code = code or bool(waits or not a.dry_run and too_long(d, m))
-    if a.dry_run:
-        print("nothing was written (--dry-run)")
+    if a.dry_run or not taken:
+        more = len(records() - answered)    # of files that were asked before the one that stopped the command
+        print("nothing was written" + " (--dry-run)" * a.dry_run if not more else
+              f"no list was changed. The answers of {more} file{'s' * (more > 1)} stay in results/answer-check and are not asked for again")
         return code
     recut(first, d)
     return written(d, code, a.settings)
