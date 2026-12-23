@@ -19,6 +19,7 @@ import run_flags  # noqa: E402
 LONG = "long-context-1024-gen256"
 MODEL = {"id": "litert-community/Qwen3-1.7B", "primaryFile": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", "quantization": "INT4"}
 MARK = "⚠ other programs ran beside a launch ({} cores); never called the slower one"
+LEADS = "⚠ other programs ran beside a launch ({} cores); called the slower one only where the other leads by more than {} %"     # a Mac's GPU or NPU, up to 4 cores
 
 
 def launch(plat, runtime, rate, minute=0, device=None, conditions=None, **metrics):
@@ -149,16 +150,16 @@ class OtherPrograms(unittest.TestCase):
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""
 
     def test_from_half_a_core_on_a_cpu_row_and_one_core_on_the_others(self):
-        for arm, busy, cores in (("litert-lm-cpu", ["a:49%"], None), ("litert-lm-cpu", ["a:50%"], "0.5"), ("executorch-xnnpack", ["a:25%", "b:25%"], "0.5"),
-                                 ("litert-lm", ["a:99%"], None), ("litert-lm", ["a:60%", "b:40%"], "1.0"), ("core-ai-ane", ["a:99%"], None),
-                                 ("core-ai-ane", ["Final Cut Pro:920%"], "9.2"), ("mlx-swift", [], None)):
+        for arm, busy, mark in (("litert-lm-cpu", ["a:49%"], ""), ("litert-lm-cpu", ["a:50%"], MARK.format("0.5")), ("executorch-xnnpack", ["a:25%", "b:25%"], MARK.format("0.5")),
+                                ("litert-lm", ["a:99%"], ""), ("litert-lm", ["a:60%", "b:40%"], LEADS.format("1.0", 10)), ("core-ai-ane", ["a:99%"], ""),
+                                ("mlx-swift", ["a:200%"], LEADS.format("2.0", 16)), ("core-ai-ane", ["Final Cut Pro:920%"], MARK.format("9.2")), ("mlx-swift", [], "")):
             with self.subTest(arm=arm, busy=busy):
                 one = number("mac", launch("mac", arm, 100, conditions={"busyOthers": busy}))
-                self.assertEqual(board.beside_mark("mac", *one), MARK.format(cores) if cores else "")
+                self.assertEqual(board.beside_mark("mac", *one), mark)
                 self.assertEqual((one[1]["warm"], one[1]["n"]), (100.2, 4))     # the number stays
 
     def test_the_mark_says_what_the_order_does(self):
-        """The busy side is never the slower one, whichever speed is asked, and may be the faster one."""
+        """Beside more than four cores the busy side is never the slower one, whichever speed is asked, and may be the faster one."""
         def two(quiet, busy):
             return (number("mac", launch("mac", "llama.cpp", quiet)), number("mac", launch("mac", "mlx-swift", busy, conditions={"busyOthers": ["Final Cut Pro:920%"]})))
         for metric in board.SPEEDS:
@@ -178,7 +179,7 @@ class OtherPrograms(unittest.TestCase):
     def test_not_recorded_is_not_read_as_busy_or_quiet(self):
         for busy in (None, "Final Cut Pro:920%", [None], ["no number"]):
             one = number("mac", launch("mac", "llama.cpp", 100, conditions={"busyOthers": busy}))
-            self.assertEqual((board.beside_mark("mac", *one), board.held_back("mac", one, "decode_tps")), ("", []))
+            self.assertEqual((board.beside_mark("mac", *one), board.held_back("mac", LONG, one, "decode_tps")), ("", []))
 
     def test_the_dashboard_says_it_where_the_number_stands_alone(self):
         cell = {"status": "measured", "decode_tps": 50.0, "regime": "warm", "platform": "mac", "state_mark": MARK.format("9.2"), "spread_pct": 0,

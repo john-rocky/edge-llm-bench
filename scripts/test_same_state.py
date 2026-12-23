@@ -810,18 +810,32 @@ class SameState(unittest.TestCase):
             for reader, rows in read.items():
                 self.assertEqual(sorted((r["timestamp"][14:16], r["first_ever"]) for r in rows), [("10", "True")] * 2 + [("20", "False")] * 2, reader)
 
-    def test_a_side_with_other_programs_beside_it_is_never_the_slower_one(self):
-        for plat, arms, line in (("mac", ("mlx-swift", "llama.cpp"), 1.0), ("windows", ("litert-lm-gpu", "llama.cpp-vulkan"), 1.0), ("windows", ("litert-lm-cpu", "llama.cpp"), 0.5)):
-            for cores, free in (("", True), (f"{line - 0.004:.3f}", True), (f"{line:.3f}", False), ("1.952", False)):
-                why = f"other programs ran beside a launch ({float(cores or 0):.1f} cores)"
-                # who had them beside it: the slower side, the faster one with a lead of 95 %, of 10.5 % and of 9.5 %, both
-                for busy, fast, stands, said in (((0,), 41, free, [why]), ((1,), 41, True, []), ((1,), 23.205, True, []), ((1,), 22.995, free, [why + ", and a lead of 10 % or less beside them proves nothing"]),
-                                                 ((0, 1), 41, free, [why])):
-                    pair = [cell(plat, arm, (v - .1, v, v + .1), NATIVE, beside_cores=cores if i in busy else "") for i, (arm, v) in enumerate(zip(arms, (21, fast)))]
-                    got = [board.order(plat, NATIVE, *x) for x in (pair, pair[::-1])]
-                    self.assertEqual(got, [(1, board.SAME_BITS), (0, board.SAME_BITS)] if stands else [None, None], (plat, arms, cores, busy, fast))
-                    self.assertEqual([w for w in board.not_ranked(plat, NATIVE, *pair) if "other programs" in w], [] if stands else said, (plat, arms, cores, busy, fast))
-                    self.assertEqual(board.order_words(plat, NATIVE, *pair, names=("A", "B")).endswith("; other programs ran beside B; it was faster all the same"), stands and not free)
+    def test_other_programs_beside_a_side_ask_for_a_larger_lead(self):
+        mac, pc, cpu = ((1.0, 10), (1.952, 10), (2.0, 16), (3.9, 16), (4.1, None)), ((1.0, None), (2.0, None)), ((0.5, None), (1.952, None))
+        for plat, arms, loads, task in (("mac", ("mlx-swift", "llama.cpp"), mac, NATIVE), ("mac", ("mlx-swift", "llama.cpp"), mac, SHORT), ("mac", ("litert-lm-cpu", "llama.cpp-cpu"), cpu, SHORT),
+                                        ("windows", ("litert-lm-gpu", "llama.cpp-vulkan"), pc, NATIVE), ("windows", ("litert-lm-cpu", "llama.cpp"), cpu, NATIVE)):
+            for cores, behind in (("", 0), (f"{loads[0][0] - 0.004:.3f}", 0), *loads):
+                why, few = f"other programs ran beside a launch ({float(cores or 0):.1f} cores)", ", and a lead of {} % or less proves nothing then"
+                # beside the slower side, the faster one, both: how large its lead has to be (None: no lead is enough)
+                for busy, asks in (((0,), behind), ((1,), behind and 10 if behind is not None else 10), ((0, 1), behind)):
+                    for lead in (9.5, 10.5, 15.5, 16.5, 95):
+                        stands = asks is not None and lead > asks
+                        pair = [cell(plat, arm, (v - .1, v, v + .1), task, beside_cores=cores if i in busy else "") for i, (arm, v) in enumerate(zip(arms, (21, 21 * (1 + lead / 100))))]
+                        pair = [(arm, {**a, "launches": a["launches"] * 2}) for arm, a in pair]     # one a side is not enough on a Mac's CPU
+                        got = [board.order(plat, task, *x) for x in (pair, pair[::-1])]
+                        self.assertEqual(got, [(1, board.SAME_BITS), (0, board.SAME_BITS)] if stands else [None, None], (plat, arms, cores, busy, lead))
+                        words = [w for w in board.not_ranked(plat, task, *pair) if "other programs" in w]
+                        self.assertEqual(bool(words), not stands, (plat, arms, cores, busy, lead))
+                        if busy != (0, 1) and words:
+                            self.assertEqual(words, [why + (few.format(asks) if asks else "")])
+                        end = {(0,): "; other programs ran beside A; the lead is larger than what they are known to cost", (1,): "; other programs ran beside B; it was faster all the same"}.get(busy)
+                        if stands and end:
+                            self.assertEqual(board.order_words(plat, task, *pair, names=("A", "B")).endswith(end), behind != 0)
+        # a short chat's prompt is over in a moment, and beside other programs it came up to 13.3 % later: no lead is enough for its first token, for its reply 10 %
+        for cores, stands in (("", [1, 1]), ("1.4", [1, None])):
+            pair = [cell("mac", arm, (v - .1, v, v + .1), SHORT, ttft_ms=first, harness_stamp="2026-07-30-protocol-r4", beside_cores=c) for arm, v, first, c in (("mlx-swift", 21, "200", cores), ("litert-lm", 25, "100", ""))]
+            self.assertEqual([(board.order("mac", SHORT, *pair, metric) or [None])[0] for metric in ("decode_tps", "ttft_ms")], stands, cores)
+            self.assertEqual([any("other programs" in w for w in board.not_ranked("mac", SHORT, *pair, metric)) for metric in ("decode_tps", "ttft_ms")], [x is None for x in stands], cores)
         # a side with a clear lead that something else stops: its other programs are no reason, and nothing says that its lead is small
         fast, slow = cell("mac", "mlx-swift", (40, 41, 42), NATIVE, beside_cores="2.1"), cell("mac", "llama.cpp", (20, 20.5, 21), NATIVE)
         self.assertEqual(board.not_ranked("mac", NATIVE, fast, (slow[0], {**slow[1], "builds": 2})), ["the launches of one side are not one build"])

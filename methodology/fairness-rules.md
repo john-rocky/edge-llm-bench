@@ -663,9 +663,17 @@ between them.
   half a core on beside a CPU row, from one core on beside a GPU or NPU row (`beside_cores` in `results/summary/device-runs.csv`; Windows:
   the second before and the second after the launch, Mac and Linux: just before it). Each number stands by
   itself: a prompt that was still getting faster holds back the prompt speed and the time to the first token, a reply the reply speed; other
-  programs hold back all three. Such a row is never called the slower one, because it could have been the faster one. It may be called the faster one, for it was faster all the same, and the line says so. Where other programs ran
-  beside it, that takes a lead of more than 10 %: they can also keep a chip's clocks up. Where both rows were held back there is no
-  order. A record that does not say it takes nothing away. A number with other programs beside it says so wherever a table shows it
+  programs hold back all three. A row that was still getting faster is never called the slower one, because it could have been the faster
+  one; it may be called the faster one, for it was faster all the same. Where other programs ran beside a row on a Mac's GPU or Neural
+  Engine, an order takes a lead of more than 10 %, and of more than 16 % where two to four cores ran beside the slower row: they slow a
+  launch down, and they can also keep a chip's clocks up. On a CPU, on Windows and beyond four cores, where it is not known how much
+  they can cost, and for the first token of a short chat, no lead is enough beside the slower row, and beside the faster one it has to
+  be more than 10 %. `./bench compare` says beside the order that they ran. The number stays.
+  Beside other programs a launch on the Mac's GPU was slower than the quiet ones of its row. With prompts of 1K tokens or more: of 79 launches
+  of LiteRT-LM, MLX and llama.cpp with one to 2.3 cores beside them while they ran, none replied more than 1.1 % slower, and one read its prompt 8.6 %
+  slower; of ExecuTorch and ONNX Runtime, by a look just before the start, 47 launches beside one to two cores replied at most 4.1 % slower, and of 15
+  beside two to four cores one was 10.6 % slower, the others at most 3.4 %. In short chats (47 launches) replies were up to 2.5 % slower, and first
+  tokens came up to 13.3 % later. A record that does not say it takes nothing away. A number with other programs beside it says so wherever a table shows it
   (`beside_mark`), also where it stands alone.
 - A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. The row says it
   (`thinking_note`). In the test app (Mac, iPhone) the time to the first token is that of the first text. Where one engine keeps the tag
