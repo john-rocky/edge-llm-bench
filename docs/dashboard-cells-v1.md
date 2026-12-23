@@ -1901,10 +1901,10 @@ row: the Qwen3 repos and the E4B repo publish no Intel bundle.
 | Qwen3 4B | `litert-community/Qwen3-4B`: `qwen3_4b_mixed_int4.litertlm` | the same file | `unsloth/Qwen3-4B-GGUF`: `Qwen3-4B-Q4_K_M.gguf` |
 | Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm`: `gemma-4-E4B-it.litertlm` | the same file | `unsloth/gemma-4-E4B-it-GGUF`: `gemma-4-E4B-it-Q4_K_M.gguf` |
 
-Reading the rows. Since 2026-12-23 a row of either runtime reads the last conversation of its process (the second; the third
-where a sitting made three), which the records carry as warm, with the first one beside it as the cold number. A llama.cpp
-record from before that day holds one conversation, and its row reads that until it is measured again
-(`methodology/fairness-rules.md` cold-warm-split). What follows was written before that, when the headline regime was cold for
+Reading the rows. A row whose launches made four conversations or more reads the middle one of conversations 2 to 4, with the
+first one beside it as the cold number. With fewer it reads the first, for either runtime: LiteRT-LM's launches of two, whose
+second stays in the records as warm, and a llama.cpp record without `conditions.countedPass`, which holds one
+(`methodology/fairness-rules.md` cold-warm-split). What follows was written before that rule, when the headline regime was cold for
 both, as on Android: a fresh process's first conversation. Each sitting starts with the engines' caches removed, so run 1 of
 the LiteRT-LM rows and of the Vulkan rows is not admitted (`firstEver`), which is why the rows have `runs=3`; the
 llama.cpp CPU rows admit all three. Run 1 of the CUDA rows is not admitted either (the runner marks run 1 `firstEver` on
@@ -1999,8 +1999,8 @@ S26's llama.cpp CPU records of 2026-10-06 (build b8999,
 of 2026-10-08 (`results/raw/2026-10-08-dashboard-npu-v1-s26-{qwen06,qwen17}-bench-android`). They are not re-labelled;
 those rows keep these numbers until measured again. On DDP the same two launches run (`docs/ddp-integration.md`). The weekly set held no such row then; since 2026-12-23 it does (`docs/dashboard-recurring-job-v1.md` §13).
 
-Since 2026-12-23 the prefill launch carries `-r 1` and the decode launch `-r 2`, and the last repetition of each is the
-rate: the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule); before, llama-bench ran its default five and the record held their mean.
+The prefill launch carries `-r 1` and the decode launch `-r 2`, and the last repetition of each is the
+rate: the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule). A record whose commands have no `-r` holds the mean of llama-bench's default five.
 `conditions.launches[].llamaBenchTests[].samples_ts` keeps every repetition a record has. The summary reads the older
 records the same way from their logs (`bench_pass`, `prefill_tps_mean`, `decode_tps_mean`), so `harnessStamp` does not
 change and a series is not cut. In the one-launch records above, the decode test follows six

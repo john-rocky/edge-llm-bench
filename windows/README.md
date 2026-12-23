@@ -209,14 +209,14 @@ command is the one above with this list and its model files. LiteRT-LM rows carr
 iterations in one process and the record holds the second one, with the first one in `conditions.warmupIteration`.
 llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode launch
 on a 1,024-token context. The prefill launch carries `-r 1` and the decode launch `-r 2`: the record holds the last repetition
-of each, the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule; the mean of five in a
-record before 2026-12-23), and `conditions.launches` holds both launches. All three runs of a row count. A llama.cpp label needs its
-`llama_bench_files` in `windows/engine-pins.json`.
+of each, the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule), and `conditions.launches` holds
+both launches. A record whose commands have no `-r` holds the mean of five, and the summary reads the repetition that counts
+from its log. All three runs of a row count. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
 
 ### Several passes of a text task
 
-Since 2026-12-23 every text row makes two or more passes of the same task in one engine process (`--passes`). From four passes on,
-the number of a launch is the middle one of its passes 2 to 4. With fewer it is the first pass. LiteRT-LM's tool makes the passes itself (`--num_iterations=2`). llama.cpp's
+Every text row makes two or more passes of the same task in one engine process (`--passes`). From four passes on, the number
+of a launch is the middle one of its passes 2 to 4. With fewer it is the first pass. LiteRT-LM's tool makes the passes itself (`--num_iterations=2`). llama.cpp's
 `llama-cli` cannot: its next turn reads the text from the prompt cache. So a llama.cpp text row runs `llama-server.exe` of the
 same release with `llama-cli`'s own flags, and the job sends it the request `llama-cli` would send, twice, with Windows'
 `curl.exe`. The flags that are new (`parsers.LLAMA_SERVER_FLAGS`): one slot, as `llama-cli` has; no reuse of a prompt; and
@@ -237,7 +237,8 @@ steps of 10 ms.
 passes 2 to 4 is taken for the prompt speed, the reply speed and the first token each. A fifth pass is in no number: it shows
 whether the launch was still getting faster (`methodology/fairness-rules.md` cold-warm-split).
 
-A label needs its `llama_server_files` in `windows/engine-pins.json`. Records before 2026-12-23 hold `llama-cli`'s one pass.
+A label needs its `llama_server_files` in `windows/engine-pins.json`. A llama.cpp record
+of a text task without `conditions.countedPass` holds `llama-cli`'s one pass.
 
 `--in-turn` makes the runs of one model on one place of compute take turns between the runtimes: run 1 of each, run 2 of
 each, and so on. The Intel GPU and the NPU keep to themselves, because the job removes a model's GPU caches whenever the

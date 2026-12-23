@@ -117,8 +117,8 @@ long-context-1024 cell read 168.6 and then 119.3 tok/s in two sittings (a first-
 the first pool; one warm run read like a cold one in the second) where cold against cold read
 −3.5 %.
 
-Windows text tasks, since 2026-12-23, for our own rows: a launch of either runtime makes five passes of the task in one process
-(`--passes 5`; without the option it makes two, and the row is read like the older ones, below), and
+Windows text tasks with `--passes 5`: a launch of either runtime makes five passes of the task in one process (without the option
+it makes two, and the row is read like the older ones, below), and
 its number is the middle one of its passes 2 to 4, for the prompt speed, the reply speed and the first token each; the cell is
 the middle of its launches as everywhere (`bench_common.launch_rows`, `render_leaderboard.SECOND_PASS_PLATFORMS`). The first pass
 after a start is slower: Gemma 4 E2B's prompt on an RTX 5080 Laptop read 21 tok/s in pass 1 and 1,253 and 1,280 in pass 2 of the
