@@ -4,8 +4,8 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
 
   BENCH_ANDROID_BIN_DIR=<dir with <pinned tag>/> ./android/ddp/selftest.py   # exit 0 = pass; temp kept on failure
 
-1. plan (no subprocess, no network): matrices/dashboard-text-v1.cells on akita-35 (10 jobs, 2
-   sessions), m1q-36 (14 jobs, 2 sessions) and caiman-35 (no schedule key); skip reasons with their
+1. plan (no subprocess, no network): matrices/dashboard-text-v1.cells on akita-35, m1q-36
+   and caiman-35 (no schedule key): their jobs and sessions; skip reasons with their
    key (the GPU rows' side build: side-build-not-wired-on-ddp); each job's --command= = run_campaign.planned_command's engine command, --env / --mask apart;
    the request against the API contract's field names and limits; the engine files against the
    pins (one changed byte stops the plan); the CPU-cap wait per id (devices.json cpucapWaitSeconds:
@@ -172,6 +172,18 @@ def plan_args(bin_dir, **kw):
 
 # ---------------------------------------------------------------- 1. plan
 
+def left_out_on(line, key=None):
+    """Whether a list's line names this phone in its exclude-on= (any phone, without `key`)."""
+    said = re.search(r" exclude-on=(\S+)", line)
+    return bool(said) and (key is None or any(key in part.split(":")[0].split(",") for part in said[1].split(";")))
+
+
+def flat_rows():
+    """The weekly list's LiteRT-LM rows on the pinned flat build: a plan's jobs with --litert-only."""
+    with open(DASHBOARD) as f:
+        return [x for x in f if x.startswith("android litert-lm ") and "engine-build=" not in x and "anchor=1" not in x]
+
+
 def check_plan(tmp, bin_dir, models):
     print("--- 1. plan: dashboard cells on akita-35 / m1q-36 / caiman-35 (no subprocess, no network, no HF cache)")
     plans = {}
@@ -196,8 +208,9 @@ def check_plan(tmp, bin_dir, models):
     # the pin) is out with --litert-only: count them from the matrix so a pin move does not stale this check
     with open(DASHBOARD) as f:
         llama_rows = sum(1 for line in f if line.startswith("android llama.cpp "))
-    want = {"akita-35": (10, 2, llama_rows, 4, "pixel8a"), "m1q-36": (14, 2, llama_rows, 0, None),
-            "caiman-35": (10, 2, llama_rows, 0, None)}
+    flat, on8a, on_any = flat_rows(), sum(left_out_on(x, "pixel8a") for x in flat_rows()), sum(map(left_out_on, flat_rows()))
+    want = {dev: (len(flat) - out, -((out - len(flat)) // 8), llama_rows, on, key) for dev, out, on, key in (
+        ("akita-35", on8a, on8a, "pixel8a"), ("m1q-36", 0, 0, None), ("caiman-35", on_any, 0, None))}
     for dev, (jobs, sessions, rt, on, key) in want.items():
         p = plans[dev]
         reasons = [r for _, r, _ in p["skips"]]
@@ -216,8 +229,8 @@ def check_plan(tmp, bin_dir, models):
        f"side-build-not-wired-on-ddp ({sides})")
     check_weekly_slot(tmp, bin_dir, fake_model)
     unk = [r for _, r, _ in plans["caiman-35"]["skips"] if r == "ddp-device-key-unknown"]
-    ok(len(unk) == 4 and all(j["mask"] == "" for j in plans["caiman-35"]["jobs"]),
-       f"caiman-35 (no schedule key): the 4 litert-lm CPU rows with an exclude-on skip as ddp-device-key-unknown, "
+    ok(len(unk) == on_any > 0 and all(j["mask"] == "" for j in plans["caiman-35"]["jobs"]),
+       f"caiman-35 (no schedule key): the {on_any} litert-lm CPU rows with an exclude-on skip as ddp-device-key-unknown, "
        f"no mask (got {len(unk)})")
     sched = run_ddp.load_json(run_ddp.SCHEDULE)["devices"]
     bad_cmd, bad_req = [], []
@@ -417,12 +430,13 @@ def check_bench_dry_run(tmp, bin_dir):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--ddp", "akita-35",
                         "--dry-run", "--campaign", "selftest-dry"], env=env, capture_output=True, text=True)
     after = os.path.getmtime(summary_csv) if os.path.exists(summary_csv) else None
+    jobs = sum(not left_out_on(x, "pixel8a") for x in flat_rows())
     ok(r.returncode == 0 and "skip: ios rows are not run on DDP" in r.stdout
-       and "skip: mac rows are not run on DDP" in r.stdout and '"jobs": 10' in r.stdout,
-       f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, 10 jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
+       and "skip: mac rows are not run on DDP" in r.stdout and f'"jobs": {jobs},' in r.stdout + ",",
+       f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, {jobs} jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
     with open(DASHBOARD) as f:
         others = sum(1 for x in f if x.startswith("android ") and ("engine-build=" in x or x.startswith("android llama.cpp "))
-                     and "anchor=1" not in x and "exclude-on=pixel8a" not in x)
+                     and "anchor=1" not in x and not left_out_on(x, "pixel8a"))
     ok(r.stdout.count('"reason": "engine-build-not-on-this-host"') == others > 0,
        f"the {others} rows of builds that are not on this host are left out with that reason")
     ok(not os.path.exists(marker), "the dry run never ran gcloud (a gcloud first on PATH that records calls)")
@@ -882,7 +896,7 @@ def check_wrapper_strings(plans):
                 n += 1
                 if got != want:
                     bad.append((dev, j["displayName"], split))
-    ok(not bad and n == 48, f"{n} wrapper strings byte-equal to sampler_shell (differ: {bad[:2]})")
+    ok(not bad and n == 2 * sum(len(plans[dev]["jobs"]) for dev in ("akita-35", "m1q-36")) > 0, f"{n} wrapper strings byte-equal to sampler_shell (differ: {bad[:2]})")
 
 
 FAKE_DEVICE_TOOLS = {
