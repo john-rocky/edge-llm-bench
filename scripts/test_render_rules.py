@@ -933,6 +933,22 @@ class Dashboard(unittest.TestCase):
             with self.subTest(task=task):
                 self.assertFalse(render_leaderboard.shallow_cap(dict(capped, task=task)))
 
+    def test_an_old_number_says_how_many_days_ago_it_was_measured(self):
+        captured = datetime.date.fromisoformat(self.render()[0][("llama.cpp", "org/gguf")]["captured"])
+        for days, words in ((10, None), (11, "last measured 11 days ago")):
+            with self.subTest(days=days), patch.object(sys.modules[__name__], "TODAY", captured + datetime.timedelta(days=days)):
+                out, md, _, page = self.render()
+                self.assertEqual(out[("llama.cpp", "org/gguf")]["age_days"], days)
+                for text in (md, page):
+                    self.assertEqual(f"({words})" in text, bool(words))         # beside the day in the detail table
+                self.assertEqual(f" · {words}" in md, bool(words))              # in the grid
+                self.assertEqual(f'<span class="flag stale">{words}</span>' in page, bool(words))
+                self.assertNotRegex(md, r"· stale|\(stale\)")
+                self.assertNotRegex(page, r">stale<|\(stale\)")
+        said = render_dashboard.last_measured
+        self.assertEqual([said({"stale": True, "age_days": 1}), said({"stale": False, "age_days": 1})], ["last measured 1 day ago", ""])
+        self.assertEqual(said({"stale": True, "captured": "2026-10-06"}), "last measured on 2026-10-06")    # a file from before age_days
+
     def test_csv_carries_the_status_and_the_column(self):
         out, md, _, _ = self.render()
         with tempfile.TemporaryDirectory(prefix="render-rules-csv-") as tmp:

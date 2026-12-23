@@ -577,6 +577,16 @@ def rising_mark(c):
     return f"↗ {c['still_rising']}; never called the slower one in it" if c.get("still_rising") else ""
 
 
+def last_measured(c):
+    """How old the number of a cell past the stale limit is, in words; "" for a newer one."""
+    if not c.get("stale"):
+        return ""
+    days = c.get("age_days")
+    if days is None:  # a JSON file from before the field
+        return f"last measured on {c['captured']}"
+    return f"last measured {days} day{'' if days == 1 else 's'} ago"
+
+
 def grid_text(c):
     """A grid cell's text: the headline decode with its flags, or why there is none."""
     if c["status"] == "excluded":
@@ -616,7 +626,7 @@ def grid_text(c):
     if c["bw_util_pct"] is not None:
         t += f" · bw {fmt_bw(bw_of(c))}"
     if c["stale"]:
-        t += " · stale"
+        t += f" · {last_measured(c)}"
     return t
 
 
@@ -754,7 +764,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         rec["reply_note"], rec["text_left_out"] = headline_reply(plat, c["task"], a), text_fail_reason(a)
                         read[len(out_cells)] = c.get("base_arm", c["arm"]), a
                     captured = a["date"]
-                    stale = False
+                    stale, age = False, None
                     if captured:
                         age = (today - datetime.date.fromisoformat(captured)).days
                         stale = age > stale_days
@@ -766,7 +776,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                quant=a["quant"], engine=a["engine"],
                                captured=captured, campaign=a["campaign"],
                                thermal_initial=",".join(a["thermal_initial"]),
-                               stale=stale)
+                               stale=stale, age_days=age)
                     # same-pass-rule, only where it has something to say (pass_mark)
                     rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n") if a[k]})
                     # the session's runs that would have pooled (cache-build runs aside)
@@ -885,8 +895,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "(`ctx N`), and a slot holding two artifacts of one arm lists both, named; nothing "
              "is ranked. Behind each arm stands the place that computed the number (CPU, GPU, integrated GPU, NPU or Neural Engine): numbers of two places are in no order. `⚠ N%` = trial spread above the "
              f"{SPREAD_FLAG:.0f}% bar (spread-rule; Android cold trials legitimately "
-             f"spread wider, the mark is information, not a verdict). `stale` = older "
-             f"than {stale_days} days. `↗` = the launches' fifth pass was still more than 5 % faster than the middle of "
+             f"spread wider, the mark is information, not a verdict). `last measured N days ago` = the "
+             f"session of the number is more than {stale_days} days old. `↗` = the launches' fifth pass was still more than 5 % faster than the middle of "
              "passes 2 to 4, which the number is: the cell is never called the slower one in what still rose (cold-warm-split; the detail table says how "
              "much). `— (not counted: …)` = every run of the "
              "session that could have given the cell's number failed the decoded-text "
@@ -1048,7 +1058,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         fmt(c["prefill_tps"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
                         fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""), fmt(c["mem_mb"], 0),
                         fmt(c["mem_peak_mb"], 0), c["thermal_initial"] or "—",
-                        f"{c['captured']}{' (stale)' if c['stale'] else ''}",
+                        f"{c['captured']}{f' ({last_measured(c)})' if c['stale'] else ''}",
                         f"`{os.path.basename(c['campaign'])}`"]
                 L.append("| " + " | ".join(row) + " |")
             L.append("")
@@ -1181,7 +1191,7 @@ def main(argv=None):
     n_stale = sum(1 for c in out_cells if c["stale"])
     print(f"wrote {rel(args.md)} and {rel(args.out_dir)}/dashboard-v1.{{csv,json}}: "
           f"{n_meas} measured of {len(out_cells)} device-cells"
-          f"{f', {n_stale} stale' if n_stale else ''}")
+          f"{f', {n_stale} last measured more than {stale_days} days ago' if n_stale else ''}")
     line = None if args.cells else no_row_line(out_cells)
     if line:
         print(line)

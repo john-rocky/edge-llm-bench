@@ -42,7 +42,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
+                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, last_measured, load_admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
@@ -307,7 +307,7 @@ def grid_entry(c, dmax):
     if form_mark(c):
         flags.append(f"<span class=\"flag\">{esc(c['faster_form_mark'])} a faster public form is known</span>")
     if c["stale"]:
-        flags.append("<span class=\"flag stale\">stale</span>")
+        flags.append(f"<span class=\"flag stale\">{last_measured(c)}</span>")
     if flags:
         parts.append(f"<div class=\"flags\">{''.join(flags)}</div>")
     return tip, "".join(parts)
@@ -360,7 +360,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              "alphabetical and rows are light → heavy, one row per KV allocation where the cells pin one; nothing is ranked. "
              "Runtimes compare only within one device, one task and one model.</p>")
     L.append(f"<p><b>Flags</b>: ▲ spread = the session's runs spread more than {SPREAD_FLAG:.0f}% around the median "
-             f"(information, not a verdict; Android cold runs legitimately spread wider) · stale = older than {stale_days} days "
+             f"(information, not a verdict; Android cold runs legitimately spread wider) · last measured N days ago = the session of the number is more than {stale_days} days old "
              "· bw = decode tok/s × bytes read per token ÷ the device's memory-bandwidth ceiling (an estimate, cited per device) "
              "· not counted = every run that could have given the number failed the text check (an empty "
              "or broken reply, a prompt that never reached the model, or a kept beginning that never mentions what was asked), so none "
@@ -402,7 +402,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     shown = [k for k in devs if any(c["status"] in ("measured", "excluded", "text-fail", "cpu-capped", "run-ended")
                                     for c in by_dev[k])]
     L.append("<table class=\"cov\"><thead><tr><th>device</th><th>regime</th><th class=\"n\">cells measured</th>"
-             "<th class=\"n\">stale</th><th>captures</th><th>runtimes in the grid</th></tr></thead><tbody>")
+             f"<th class=\"n\">older than {stale_days} days</th><th>captures</th><th>runtimes in the grid</th></tr></thead><tbody>")
     for key in shown:
         plat, ident, display = key
         dc = by_dev[key]
@@ -510,7 +510,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
                         f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
-                        f"<td>{esc(c['captured'])}{' (stale)' if c['stale'] else ''}</td>"
+                        f"<td>{esc(c['captured'])}{f' ({last_measured(c)})' if c['stale'] else ''}</td>"
                         f"<td><code>{esc(os.path.basename(c['campaign']))}</code></td><td class=\"n\">{ns}</td></tr>")
                 else:
                     why = reason_text(c["reason"]) if c["reason"] else "not yet measured"

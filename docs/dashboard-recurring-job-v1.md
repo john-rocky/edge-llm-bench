@@ -795,7 +795,7 @@ surface's skeleton: the cells file is its authority (a cell with no rows
 renders "not yet measured", an `exclude=` cell renders its reason), rows
 keep cells-file order and columns are alphabetical (nothing is ranked),
 the recipe sits next to every number, cold and warm are named per platform,
-and a cell older than `stale_days` (10) carries "stale" so a missed slot is
+and a cell older than `stale_days` (10) says "last measured N days ago", so a missed slot is
 visible in the table. Its numbers come from `arm_row` only.
 
 ## 7. Enabling the scheduler
