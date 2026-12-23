@@ -144,6 +144,8 @@ the stored replies say, one line a flag. `reply-without-its-prompt`, `reply-brok
 every number, whatever the runner's own check said. `reply-repeats-itself`, `reply-off-task`, `reply-not-an-answer`:
 the number stands with the reason beside it, in no order. The first two hold an Android sitting (`text-fail`), as a FAIL of the runner does; the others
 hold nothing. `reply-stopped-58-of-256`: the speed stands with those words beside it, in no order.
+`reply-over-492-of-128`: the reply went past the limit of its record, so the speed is of a longer reply than the task
+allows; it stands with those words beside it, in no order.
 `reply-in-chinese`, `reply-in-portuguese`: a coherent reply in another language than the question; the speed stands with
 those words beside it and keeps its order. `reply-not-kept-whole`: the record keeps only the beginning, so nobody can
 check it; what a person
