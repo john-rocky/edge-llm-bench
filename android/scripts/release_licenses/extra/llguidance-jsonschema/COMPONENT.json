@@ -5,8 +5,6 @@
  "licence": "MIT",
  "found": "litert_lm_advanced_main, litert_lm_main",
  "when": {
-  "tags": [
-   "v0.21.0"
-  ]
+  "uses": "crate_index__llguidance-1\\.9\\.1/"
  }
 }

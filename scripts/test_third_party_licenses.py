@@ -219,7 +219,8 @@ class CollectTest(Scratch):
         self.assertEqual(notices.unsettled(mentions, self.work), {})
 
     def test_entries_of_their_own_builds_only(self):
-        build = {"tag": "v0.21.0", "used": ["runtime/components/preprocessor/pil_resize.cc"], "rust": "1.86.0",
+        build = {"tag": "v0.21.0", "rust": "1.86.0", "used": ["runtime/components/preprocessor/pil_resize.cc",
+                                                            "bazel-out/x/bin/external/crate_index__llguidance-1.9.1/libllguidance.rlib"],
                  "libraries": {"libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"}}
         root = notices.LICENSE_ROOT
         mine = [c["name"] for c in notices.read_extra(root, build)]
@@ -230,6 +231,20 @@ class CollectTest(Scratch):
         self.assertNotIn("Pillow (image resizing)", [c["name"] for c in other])
         self.assertNotIn("Files by Intel in XNNPACK", [c["name"] for c in other])
         self.assertEqual(next(c["version"] for c in other if c["name"] == "SPIRV-Tools"), "not known")
+
+    def test_only_a_new_holder_is_new_matter_not_a_year(self):
+        def render(*lines):
+            return notices.render("v1", [part("first", text="".join(line + "\n" for line in lines) + "MIT\n")])
+        old = render("Copyright (c) 2018-2025 Someone")
+        self.assertEqual(notices.news(old, render("Copyright (c) 2018-2026 Someone", "SPDX-FileCopyrightText: 2019 Someone")), [])
+        self.assertEqual(notices.news(old, render("Copyright (c) 2018-2025 Someone", "Copyright 2027 Another")),
+                         ["new copyright lines in: first"])
+
+    def test_plain_words_are_not_a_port(self):
+        for words in ("derived from the model's metadata", "copied from handlers[i-1]", "taken from the config"):
+            self.assertIsNone(notices.PORTED.search(words), words)
+        for words in ("A bit-exact port of Pillow's Resample.c", "code copied from ML Drift", "derived from https://x.org/y"):
+            self.assertIsNotNone(notices.PORTED.search(words), words)
 
     def test_a_crate_of_the_standard_library_by_its_path(self):
         text = notices.render("v1", [part("Crates inside the Rust standard library", version="gimli 0.31.1")])

@@ -51,7 +51,8 @@ COPYRIGHT_LINE = re.compile(r"(?i)spdx-filecopyrighttext:|copyright\s*(\(c\)|\u0
 # a comment that states its own terms
 GRANT = re.compile(r"(?i)permission is hereby granted|permission to use, copy|redistribution and use in source and binary"
                    r"|this software is provided .as-is|boost software license")
-PORTED = re.compile(r"(?i)\b(port of|ported from|adapted from|copied from|taken from|derived from|borrowed from)\b")
+PORTED = re.compile(r"(?i)\b(port of|ported from|adapted from|borrowed from|code (is |was )?(copied|taken|derived) from"
+                    r"|(copied|taken|derived) from (https?://|\[\d+\]))")
 SOURCES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inc", ".inl", ".rs", ".s", ".S", ".cl")
 NOTICES_IN_SOURCES = "Notices in its source files"
 UNSETTLED = "THIRD_PARTY_LICENSES.unsettled.txt"
@@ -664,8 +665,7 @@ def held_matter(text):
             kinds.update(kind for kind, mark in OTHER_KINDS.items() if re.search(mark, body))
             for line in body.split("\n"):
                 if COPYRIGHT_LINE.search(line):
-                    flat = " ".join(re.sub(r"^[\W_]+", "", line).split()).lower()
-                    lines.setdefault(flat, component["name"])
+                    lines.setdefault(holder_key(line), component["name"])
     return names, kinds, lines
 
 
