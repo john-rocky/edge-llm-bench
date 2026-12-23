@@ -109,7 +109,7 @@ In a private repository GitHub counts the minutes of the job against your plan. 
 
 ExecuTorch then runs in turns with the two others. The bench publishes the ExecuTorch files of these two models, made from the original weights at the same 4 bits: [how](executorch-arm-v1.md#on-cloud-phones). ExecuTorch's speeds come from the first pass of a new process, those of the two others from a pass after a warm-up, so the page names no faster one between them.
 
-Tried once so far: Qwen3 0.6B on one cloud Galaxy S26, on 23 December 2026. All three launches of ExecuTorch gave a number. Qwen3 1.7B and the other phones have not run yet.
+In a cloud week, ExecuTorch has not run yet with Qwen3 1.7B, nor on any phone but the Galaxy S26.
 
 ## Whose code runs with your sign-in
 
@@ -210,4 +210,5 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
   - Has run: the five models of the week on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
   - Has run once: the job on GitHub, in a repository of its own, started with the **Run workflow** button and signed in [without a key](cloud-week-sign-in.md). It measured Qwen3.5 0.8B on a cloud Galaxy S26: 9 phone minutes, a number for all 4 rows; `--dry-run` prints what a run will cost you. A second start after it said "nothing due" and cost nothing.
   - Has not run yet: that job started by its schedule, or with an iPhone.
-  - Has run only against a stand-in for Google's services: the week on all three phones, the Pixel 9, and a new release beside the old one.
+  - Has run only against a stand-in for Google's services: the week on all three phones, the Pixel 9, a new release beside the old one, a build of your own and a model file that is not public.
+  - The records of the runs on real phones are not in this repository.
