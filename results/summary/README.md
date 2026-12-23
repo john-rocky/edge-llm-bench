@@ -166,6 +166,8 @@ measured. `first_step_warm_ms`: after a warm-up, from the second pass of the sam
 logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to
 the first streamed text. `ttft_ms` of a row whose number the engine wrote is no such time: it adds one mean
 decode step to the prompt. No record is changed. `methodology/measurement.md` "TTFT".
+A llama.cpp row of `./bench compare` on Linux or Windows has in `first_step_max_ms` how much longer its request took than the
+engine's own times for the prompt and the reply.
 `ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first
 text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).
 
