@@ -45,6 +45,7 @@ import validate_cells
 from build_summary import cpu_cap_drop_of, cpu_cap_of
 import cell_gate
 from render_leaderboard import shallow_cap
+import run_flags
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "android/bench"))
@@ -716,6 +717,11 @@ def check_run(audit, run, arm, pair, registry):
     pools = shallow_cap({"runtime": run.arm, "cpu_capped": flag, "cpu_cap_drop_pct": drop})
     audit.add("capped", run, "CPU clock ceilings", {"flag": flag, "MHz": clocks, "drop_pct": drop},
               "pools under cpu-cap-rule", (flag == "false" or pools) if flag and drop else None)
+    # the exit code has its own line below, and token counts the record holds without a flag are tokens-off
+    ended = [name for name in run_flags.flags_of(r) if run_flags.lookup(name)[0] == run_flags.ENDS
+             and (c.get("exitCode") is None or name != f"engine-exit-{c['exitCode']}")
+             and (name in flags or name not in run_flags.COUNT_FLAGS)]
+    audit.add("failed-run", run, "flags that end the run (run_flags.py)", ended, [], not ended)
     for key in METRICS.values():
         v = m.get(key)
         audit.add("spread", run, "metrics." + key, v, "positive finite rate",

@@ -28,7 +28,8 @@ windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads Ope
   BENCH_WINDOWS_BUSY_LABEL    this lane's name in that marker
   BENCH_WINDOWS_VK_DEVICES    GGML_VK_VISIBLE_DEVICES for the Vulkan llama.cpp rows (a host with two GPUs)
   BENCH_WINDOWS_LITERT_DIR    the dir under <root>\\engines of the LiteRT-LM build to run (default litert)
-  BENCH_WINDOWS_INVOCATION    an invocation to resume (its finished runs are kept)
+  BENCH_WINDOWS_INVOCATION    an invocation to resume (its finished runs are kept; the job does not start when one of
+                              them ran another model file, engine folder or prompt than its row names today)
   BENCH_WINDOWS_GPU_SAMPLE_SECONDS  N: the job reads the NVIDIA GPU every N s while a GPU row's engine runs
                               (run_job.ps1 -GpuSampleSeconds; default 0 = no read while it runs)
   BENCH_WINDOWS_ENGINE_QOS    on | off | alt: High QoS on each run's engine process, none, or every other run of a
@@ -135,6 +136,19 @@ def bring_logs(logs_remote: str, logs_local: pathlib.Path) -> None:
     for path, n in left:
         print(f"warning: {logs_local / path.relative_to(got)}: the account name stands {n} time(s) outside a path of its "
               "folder; read it before the file goes anywhere", file=sys.stderr)
+
+
+def check_kept_runs(plan: rwm.Plan, logs_remote: str) -> None:
+    """Before a resumed job starts: the runs the host kept from its earlier starts have to be these rows'
+    (run_windows_matrix.check_runs), or hours of new runs would end in a refused import."""
+    if ssh(f"Test-Path '{logs_remote}'").stdout.strip() != "True":
+        print("== nothing to keep: the host holds no log of an earlier start")
+        return
+    with tempfile.TemporaryDirectory(prefix="winkept-") as tmp:
+        logs = pathlib.Path(tmp) / logs_remote.rsplit("\\", 1)[-1]
+        bring_logs(logs_remote, logs)
+        kept = rwm.check_runs(plan, logs, env("BENCH_WINDOWS_LITERT_DIR", "litert"))
+    print(f"== {kept} launch(es) kept from earlier starts are these rows'")
 
 
 def host_mismatch(remote_dir: str, want: dict) -> list:
@@ -531,6 +545,8 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
     ssh(f"New-Item -ItemType Directory -Force '{root()}\\engines','{root()}\\jobs','{root()}\\logs' | Out-Null")
     stage_llama(plan, args)
     scp_up(RUN_JOB, f"{root()}\\run_job.ps1")
+    if env("BENCH_WINDOWS_INVOCATION"):
+        check_kept_runs(plan, logs_remote)
     with tempfile.TemporaryDirectory(prefix="winjob-") as tmp:
         job_dir = pathlib.Path(tmp) / invocation
         job_dir.mkdir()
@@ -548,7 +564,8 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
         logs_local.rmdir()
     bring_logs(logs_remote, logs_local)
     clean, total = rwm.write_records(plan, campaign_dir, invocation, litert_label=args.litert_label, pins=pins,
-                                     litert_pins=litert_pins, extra_catalog=args.extra_catalog, harness=HARNESS)
+                                     litert_pins=litert_pins, extra_catalog=args.extra_catalog, harness=HARNESS,
+                                     litert_dir=env("BENCH_WINDOWS_LITERT_DIR", "litert"))
     marker.write_text(datetime.datetime.now().isoformat() + "\n", encoding="utf-8")
     planned = sum(row.runs for row in plan.rows)
     print(f"== {clean}/{total} runs clean, records in {campaign_dir}")

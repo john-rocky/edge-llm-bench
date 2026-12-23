@@ -155,6 +155,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
 import build_summary  # noqa: E402
+import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
 import hold_eta  # noqa: E402
@@ -2986,12 +2987,12 @@ def sitting_rows(dirs):
 
 def session_stats(rows, regime):
     """(median, n, thermal states) of one cell's rows in one session, on the
-    same basis as arm_row: firstEver out, zero decode out, warm = coldRun
-    False, cold = coldRun True."""
+    same basis as arm_row: firstEver out, a run its flags end out (run_flags),
+    zero decode out, warm = coldRun False, cold = coldRun True."""
     want_cold = "True" if regime == "cold" else "False"
     vals, states = [], set()
     for r in rows:
-        if r.get("first_ever") == "True" or r.get("cold_run") != want_cold:
+        if r.get("first_ever") == "True" or r.get("cold_run") != want_cold or run_flags.left_out(r):
             continue
         try:
             v = float(r["decode_tps"] or 0)

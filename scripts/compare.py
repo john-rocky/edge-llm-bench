@@ -47,6 +47,7 @@ import model_files
 import model_list
 import render_dashboard
 import render_leaderboard
+import run_flags
 import run_mac_matrix
 import validate_cells
 
@@ -1367,15 +1368,24 @@ def refused_cells(requested, rows):
     """{requested cell: why it has no number, however fast its runs were}.
 
     A file with a requested text task and no passing reply to it has no number in any task: a fast wrong answer is not
-    a result. A native benchmark whose engine did not run exactly the token counts the task names has none either."""
-    runs = defaultdict(list)
+    a result. A native benchmark whose engine did not run exactly the token counts the task names has none either, nor
+    has a cell whose runs all ended badly; a run that did is not read for the rest."""
+    runs, ended, counted = defaultdict(list), defaultdict(list), defaultdict(list)
     for row, _ in rows:
-        runs[row["runtime"], row["model_id"], row["task"]].append(row)
+        cell = row["runtime"], row["model_id"], row["task"]
+        flags = render_leaderboard.run_ended_flags(row)
+        (ended if flags else runs)[cell].append(row)
+        if set(flags) <= set(run_flags.COUNT_FLAGS):  # it ran to its end, so its counts are the engine's own
+            counted[cell].append(row)
     refused = {}
     for cell in requested:
+        if ended[cell] and not runs[cell] and not counted[cell]:
+            flags = sorted({flag for row in ended[cell] for flag in render_leaderboard.run_ended_flags(row)})
+            refused[cell] = f"no number: every run ended badly ({', '.join(flags)}, {len(ended[cell])} runs)"
+            continue
         counts = NATIVE_COUNTS.fullmatch(cell[2])
         if counts:
-            seen = {(row["prompt_tokens"], row["gen_tokens"]) for row in runs[cell]}
+            seen = {(row["prompt_tokens"], row["gen_tokens"]) for row in counted[cell]}
             wrong = sorted("x".join("?" if n is None else str(n) for n in pair)
                            for pair in seen - {(int(counts[1]), int(counts[2]))})
             if wrong:
@@ -1390,8 +1400,21 @@ def refused_cells(requested, rows):
                "no reply was checked" if checks else "no run that counts")
         for other in requested:
             if other[:2] == (runtime, mid):
-                refused[other] = f"no number: {task} has {why}"
+                refused.setdefault(other, f"no number: {task} has {why}")
     return refused
+
+
+def only_text_failed(arm):
+    """The text check alone left the text cell without a number, so its own counts say why."""
+    return (arm["text_checked_n"] == arm["text_fail_n"]
+            and bool(arm["text_checked_n"] or not render_leaderboard.run_ended_reason(arm)))
+
+
+def print_left_out(arms):
+    """{name: arm_row result}: under a table, the runs its numbers leave out because they ended badly."""
+    for name, arm in arms.items():
+        if render_leaderboard.run_ended_reason(arm):
+            print(f"Left out: {name}: {render_leaderboard.run_ended_reason(arm)}")
 
 
 def text_label(arm, flags=False):
@@ -1417,7 +1440,7 @@ def unmeasured_cells(manifest, rows, cold=frozenset()):
         cell = (row["runtime"], row["model_id"], row["task"])
         if (row["cold_run"] is not (cell in cold) or row["first_ever"] or text_check.startswith("FAIL")
                 or (row["task"].startswith(("short-chat", "long-context-")) and not text_check.startswith("PASS"))
-                or row["backend_registered"] == "false"
+                or run_flags.left_out(row) or render_leaderboard.is_backend_off(row)
                 or (row["cpu_capped"] == "true" and not render_leaderboard.shallow_cap(build_summary.as_csv_row(row)))):
             continue
         if all(not isinstance(row[key], bool) and valid_time(row[key]) and row[key] > 0
@@ -1481,7 +1504,7 @@ def report_phone(directory, manifest):
                 continue
             arm, regime = arms[cell], regimes[cell]
             if cell in refused:
-                own = task.startswith(TEXT_TASKS) and arm["text_checked_n"] == arm["text_fail_n"]
+                own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
                 print(f"| {runtime} | {mid} | {regime} | — | — | 0 | — | "
                       f"{text_label(arm) if own else refused[cell]} | — |")
                 continue
@@ -1493,6 +1516,7 @@ def report_phone(directory, manifest):
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode))
+        print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
         for runtime, regime, prefill, decode in results:
             for other, other_regime, p, d in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
@@ -1551,24 +1575,26 @@ def report_campaign(directory):
               f"prompt={prompt or 'default'} | {campaign}")
         print("| Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---|---|---|")
-        results = []
+        results, read = [], {}
         for identity, rows in sorted(arms.items(), key=lambda x: str(x[0])):
             # Every aggregate, including the text-check counts, comes from arm_row.
             arm = render_leaderboard.arm_row(rows)
             runtime, mid, recorded_file = identity
+            read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
             bits = bit_label(file["bits"])
             ref = file["ref"]
             text = text_label(arm, flags=True)
             why = refused.get((runtime, mid, task))
             if why:
-                own = task.startswith(TEXT_TASKS) and arm["text_checked_n"] == arm["text_fail_n"]
+                own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
                 print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
                 continue
             prefill = warm_prefill(arm, rows)
             print(f"| {runtime} | {number(prefill)} | {number(arm['warm'])} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((runtime, ref, prefill, arm["warm"]))
+        print_left_out(read)
         for runtime, ref, prefill, decode in results:
             if runtime != "litert-lm":
                 continue
@@ -1639,7 +1665,7 @@ def main(argv=None):
             if not args.model:
                 parser.error("ORG/NAME is required")
             return prepare(args) or 0
-    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
+    except (ValueError, OSError, KeyError, run_flags.UnknownFlag, subprocess.CalledProcessError) as exc:
         print(f"compare: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

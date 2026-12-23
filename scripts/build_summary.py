@@ -24,6 +24,7 @@ import argparse, csv, glob, io, json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import GET_ALL_RECORDS, atomic_write, corrected_engine, left_out_records  # noqa: E402
+import run_flags  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "results", "summary")
@@ -352,7 +353,7 @@ DEVICE_FIELDS = [
     "mem_resident_peak_mb", "text_check", "cpu_capped", "cpu_max_freq",
     "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb",
     "mem_external_median_mb", "mem_external_peak_mb", "mem_overlap_at_total_peak_mb",
-    "cpu_cap_start_drop_pct", "source_record",
+    "cpu_cap_start_drop_pct", "run_flags", "source_record",
 ]
 
 
@@ -565,6 +566,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "mem_overlap_at_total_peak_mb": (m.get("memoryAtTotalPeak") or {}).get("overlapMB"),
         # initial CPU frequency cap at launch start (empty on pre-start records)
         "cpu_cap_start_drop_pct": cpu_cap_start_drop_of(d),
+        # every flag of the run (2026-12-23), each known to scripts/run_flags.py, which says whether it
+        # ends the run; an unknown one stops the build here with its name
+        "run_flags": run_flags.column(d, source),
     }
 
 
@@ -735,6 +739,11 @@ def main(argv=None):
             "empty where they were not read. `render_leaderboard.arm_row` keeps a `cpu_capped`\n"
             "`true` run out of every number when it is above `CPU_CAP_MAX_DROP_PCT` (15) and pools\n"
             "it, counted, when it is not (`methodology/fairness-rules.md` cpu-cap-rule).\n\n"
+            "`run_flags` (before `source_record`, 2026-12-23) is every flag of the run, comma-separated: the record's\n"
+            "`conditions.protocolFlags`, and what other fields say about how it ended (`engine-exit-<n>`, `stop-<reason>`,\n"
+            "`status-failed`, `endurance-<status>`, a `native-benchmark-<P>x<D>` run's other token counts). The table in\n"
+            "`scripts/run_flags.py` says which of them end the run: such a run stays a row here and in raw but pools into no number (`render_leaderboard.arm_row`;\n"
+            "`methodology/fairness-rules.md` run-ended-rule). A flag the table does not know stops the build.\n\n"
             "Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,\n"
             "MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =\n"
             "`memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +\n"

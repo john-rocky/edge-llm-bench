@@ -19,10 +19,12 @@ import argparse, csv, glob, json, os, statistics, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_summary import cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS  # noqa: E402
+import run_flags  # noqa: E402
 
-# cpu-cap-rule (methodology/fairness-rules.md §13): on an accelerator arm (CPU_CAP_EXEMPT_ARMS) a
-# record whose only flags are the CPU cap's keeps its rate, marked ◇ with the engine CPUs' largest
-# ceiling fall (build_summary.cpu_cap_drop_of); on every other arm any flag still voids the rate.
+# A flag that ends the run (run_flags.py) voids its rate, and so does a review's. cpu-cap-rule
+# (methodology/fairness-rules.md §13): on an accelerator arm (CPU_CAP_EXEMPT_ARMS) a record with the CPU
+# cap's flags keeps its rate, marked ◇ with the engine CPUs' largest ceiling fall
+# (build_summary.cpu_cap_drop_of); on every other arm they void it. Any other flag leaves the rate, shown.
 CAP_FLAGS = {"cpu-capped", "cpu-capped-at-start"}
 
 
@@ -46,8 +48,10 @@ def load(campaign, task, review=None):
                                          else "cold" if m.get("coldRun") else "warm")
             # Invalid engine evidence never becomes a reported rate. Keep the
             # row and its flags visible for the session reviewer's round admission.
-            flags = sorted(set(c.get("protocolFlags", [])) |
-                           set((review or {}).get(d.get("id"), [])))
+            reviewed = set((review or {}).get(d.get("id"), []))
+            own = set(run_flags.flags_of(d))
+            flags = sorted(own | reviewed)
+            voided = reviewed or any(run_flags.lookup(flag)[0] == run_flags.ENDS for flag in own)
             rows.append({
                 "arm": d.get("runtime"), "model": d.get("model", {}).get("id"),
                 "quant": d.get("model", {}).get("quantization"),
@@ -67,10 +71,11 @@ def load(campaign, task, review=None):
                 "thermal": m.get("peakThermalState") or m.get("initialThermalState"),
                 "thermal_flag": c.get("initialThermalNonNominal", False),
             })
-            if flags and set(flags) <= CAP_FLAGS and d.get("runtime") in CPU_CAP_EXEMPT_ARMS:
-                rows[-1]["flags"] = ["◇" + f for f in flags]   # pooled, marked
+            capped = own & CAP_FLAGS
+            if capped and not voided and d.get("runtime") in CPU_CAP_EXEMPT_ARMS:
+                rows[-1]["flags"] = ["◇" + f if f in capped else f for f in flags]   # pooled, marked
                 rows[-1]["cap_drop"] = cpu_cap_drop_of(d)
-            elif flags:
+            elif voided or capped:
                 for metric in ("decode", "prefill", "ttft_ms", "mem_peak"):
                     rows[-1][metric] = None
     return rows

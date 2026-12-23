@@ -86,7 +86,8 @@ from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               is_beside_capture, load_cells, load_schedule, model_row)
-from render_leaderboard import CPU_CAP_MAX_DROP_PCT, arm_row, latest_session  # noqa: E402
+from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, run_ended_reason,  # noqa: E402
+                                would_pool)
 from validate_cells import parse_line  # noqa: E402
 
 DEFINITIONS = os.path.join(ROOT, "ops", "autopilot", "regression-watch.json")
@@ -95,7 +96,7 @@ RETAKES = "retakes.json"
 REQUESTS = "bisect-requests.json"
 STATE_LOCK = ".regression.lock"
 # build.py NO_NUMBER (l.533): the statuses a rule left with no headline number
-NO_NUMBER = ("text-fail:", "cpu-capped:")
+NO_NUMBER = ("text-fail:", "cpu-capped:", "run-ended:")
 # an autopilot retake sitting's campaign: <date>-dashboard-v1-<key>-retake-<slug>[-anchor]-<plat>
 # (dashboard_job.py --suffix retake-<slug>); a by-hand "-retake" suffix matches as well
 RETAKE_DIR_RE = re.compile(r"-dashboard-v1-.*-retake(-|$)")
@@ -250,12 +251,14 @@ def headline(plat, task, a):
 def headline_status(a, dec):
     """build.py headline_status (l.536): measured, no-decode, or the rule that emptied the pool, in
     the page's words (regression_value reads `measured` only)."""
-    would = a["n"] + a["text_fail_n"] + a.get("cpu_capped_n", 0)
+    would = would_pool(a)
     if not dec and a["text_fail_n"]:
         return (f"text-fail:text check failed: {a['text_fail_flags']} "
                 f"({a['text_fail_n']} of {would} runs)")
     if not dec and a.get("cpu_capped_n"):
         return f"cpu-capped:cpu-capped >{CPU_CAP_MAX_DROP_PCT:g} % ({a['cpu_capped_n']} of {would} runs)"
+    if not dec and run_ended_reason(a):
+        return f"run-ended:{run_ended_reason(a)}"
     return "measured" if dec else "no-decode"
 
 

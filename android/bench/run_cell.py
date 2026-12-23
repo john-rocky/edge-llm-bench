@@ -2438,9 +2438,8 @@ def main():
         elif litert_npu and native:
             # the engine's own BenchmarkInfo counts are the check (one prefill turn of P tokens,
             # one decode turn of D): a run whose counts differ keeps its record and log, flagged
-            # in conditions.protocolFlags, and is not an OK run here (no cache marker either);
-            # render_leaderboard.arm_row does not read these flags, so such a record is left
-            # out of a campaign by hand
+            # in conditions.protocolFlags, is not an OK run here (no cache marker either) and is in
+            # no number (scripts/run_flags.py)
             metrics = parsers.parse_litert(console)
             npu_counts = parsers.litert_native_counts(console, *native)
             if npu_counts["flags"]:

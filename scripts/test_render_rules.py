@@ -182,8 +182,9 @@ class SummaryColumn(unittest.TestCase):
                 header = next(csv.reader(fh))
         self.assertEqual(n, 4)
         # appended: every earlier column keeps its place (text_check, then the CPU cap pair,
-        # then backend_registered, then the cap's drop, then memory, then initial cap drop)
-        self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS + ["source_record"])
+        # then backend_registered, then the cap's drop, then memory, then initial cap drop, then the run's flags)
+        self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
+                         + ["run_flags", "source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate,text-off-task-screen",
@@ -546,8 +547,10 @@ class Dashboard(unittest.TestCase):
             render_dashboard.write_outputs(list(out.values()), md, os.path.join(tmp, "D.md"), tmp)
             with open(os.path.join(tmp, "dashboard-v1.csv"), newline="") as fh:
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
-        # appended last: the text-check and CPU-cap counts, then (2026-10-08) a protocol cell's cold_tps
-        self.assertEqual(render_dashboard.CSV_FIELDS[-4:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps"])
+        # appended last: the text-check and CPU-cap counts, then (2026-10-08) a protocol cell's cold_tps, then
+        # (2026-12-23) the runs that ended badly
+        self.assertEqual(render_dashboard.CSV_FIELDS[-5:],
+                         ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps", "run_ended"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")

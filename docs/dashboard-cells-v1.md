@@ -1117,9 +1117,8 @@ Counts. The engine's BenchmarkInfo is the check
 (`parsers.litert_native_counts`): one prefill turn of 1,024 tokens and one
 decode turn of 256; anything else is flagged (`prefill-turns-not-one`,
 `prompt-token-count-mismatch`, `decode-token-count-mismatch`,
-`native-count-line-missing`) and the run is not an OK run; the summary's
-pools do not read these flags (`render_leaderboard.arm_row`), so a flagged
-record is left out of a campaign by hand. Records carry the
+`native-count-line-missing`), the run is not an OK run, and no number counts it
+(run-ended-rule, `methodology/fairness-rules.md` §14). Records carry the
 counts in `conditions.nativeBenchmark`. There is no reply and no text check.
 The first launch of the bundle on a phone is its `firstEver` cache build, so
 the row asks for four runs.

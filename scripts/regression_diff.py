@@ -15,6 +15,8 @@ fairness rules applied as code, not discipline:
            (e.g. the resident A/B design) earn a REGRESSION/OK verdict.
   text-check-rule    a run whose decoded text failed the text check counts in no cell; a
            cell whose runs all failed on one side is printed TEXT-FAIL, never scored.
+  run-ended-rule     nor does a run whose flags end it (a crash, a timeout, other token counts, another
+           device: scripts/run_flags.py); a cell whose runs all ended so is printed RUN-ENDED.
 
 Quality (GSM8K) pairs join on tag; device cells join on
 (device, runtime, model_id, task, context_tokens, cold/warm) split by the requested selectors —
@@ -35,7 +37,7 @@ Usage:
       --baseline campaign:2026-07-30-gemma4-e2b-protocol \
       --candidate campaign:2026-08-04-litert-0150-iphone
 
-Exit code 1 iff any cell's verdict is REGRESSION or a candidate cell is TEXT-FAIL
+Exit code 1 iff any cell's verdict is REGRESSION or a candidate cell is TEXT-FAIL or RUN-ENDED
 (loop/CI-usable). Reads
 results/summary/*.csv, regenerating them first via build_summary.py (--no-rebuild
 to skip). ./reproduce <platform> <table> --regress drives the capture+diff loop.
@@ -51,6 +53,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from render_leaderboard import run_ended_flags, text_fail_flags  # noqa: E402
 
 
 def rebuild_summary():
@@ -235,8 +239,10 @@ def counted(r, metric):
         return None
     if r.get("first_ever") == "True":
         return None  # engine-cache build run (cold-warm-split) — never pooled
-    if (r.get("text_check") or "").startswith("FAIL"):
+    if text_fail_flags(r):
         return None  # methodology §12 (text-check-rule): failed text is not a measurement
+    if run_ended_flags(r):
+        return None  # methodology §14 (run-ended-rule): nor is a run that ended badly
     return float(v)
 
 
@@ -363,26 +369,32 @@ def run_device(args):
     b_quants, c_quants = quants(base_rows), quants(cand_rows)
     anchors = load_anchor_cells(args.anchors) if args.anchors else []
 
-    def text_checks(selection):
+    def left_out(selection):
+        """GROUP key -> (runs, the flags of each run that ended badly, those of each other run that failed the text
+        check)."""
         by_cell = {}
         for row in selection:
-            key = tuple(row[k] for k in GROUP)
-            by_cell.setdefault(key, []).append(row.get("text_check") or "")
-        return {key: (len(checks), [check for check in checks if check.startswith("FAIL")])
-                for key, checks in by_cell.items()}
+            by_cell.setdefault(tuple(row[k] for k in GROUP), []).append(row)
+        return {key: (len(rows), [run_ended_flags(r) for r in rows if run_ended_flags(r)],
+                      [text_fail_flags(r) for r in rows if text_fail_flags(r) and not run_ended_flags(r)])
+                for key, rows in by_cell.items()}
 
-    b_checks, c_checks = text_checks(base_rows), text_checks(cand_rows)
-    for key in sorted(b_checks.keys() & c_checks.keys()):
-        for side, (total, failed) in (("baseline", b_checks[key]), ("candidate", c_checks[key])):
-            if len(failed) != total:
+    def named(runs):
+        return ", ".join(sorted({flag for flags in runs for flag in flags if flag})) or "no flags reported"
+
+    b_out, c_out = left_out(base_rows), left_out(cand_rows)
+    for key in sorted(b_out.keys() & c_out.keys()):
+        for side, (total, ended, failed) in (("baseline", b_out[key]), ("candidate", c_out[key])):
+            if len(ended) + len(failed) != total:
                 continue
-            flags = sorted({flag for check in failed for flag in check.partition(":")[2].split(",") if flag})
             label = fmt_key(key)
-            note = (f"[{side}: {len(failed)} of {total} runs failed the text check "
-                    f"({', '.join(flags) or 'no flags reported'}) — no verdict]")
-            print(f"{'TEXT-FAIL':16} {label}  {note}")
-            record("device", "TEXT-FAIL", label, note, side=side,
-                   failed_runs=len(failed), total_runs=total)
+            words = [f"{len(ended)} of {total} runs ended badly ({named(ended)})"] if ended else []
+            words += [f"{len(failed)} of {total} runs failed the text check ({named(failed)})"] if failed else []
+            verdict = "RUN-ENDED" if ended else "TEXT-FAIL"
+            note = f"[{side}: {', '.join(words)} — no verdict]"
+            print(f"{verdict:16} {label}  {note}")
+            record("device", verdict, label, note, side=side,
+                   failed_runs=len(ended) + len(failed), total_runs=total)
             if side == "candidate":
                 worst = 1
 
@@ -412,11 +424,14 @@ def run_device(args):
             if b_quants.get(key, set()) != c_quants.get(key, set()):
                 note += (f"  [quant label: {'/'.join(sorted(b_quants.get(key, set())))} vs "
                          f"{'/'.join(sorted(c_quants.get(key, set())))}]")
-            b_total, b_failed = b_checks[key]
-            c_total, c_failed = c_checks[key]
+            b_total, b_ended, b_failed = b_out[key]
+            c_total, c_ended, c_failed = c_out[key]
             if b_failed or c_failed:
                 note += (f" [text check FAIL left out: baseline {len(b_failed)}/{b_total}, "
                          f"candidate {len(c_failed)}/{c_total}]")
+            if b_ended or c_ended:
+                note += (f" [ended badly left out ({named(b_ended + c_ended)}): baseline {len(b_ended)}/{b_total}, "
+                         f"candidate {len(c_ended)}/{c_total}]")
             b_dates = {d for _, d in b_cells[key] if d}
             c_dates = {d for _, d in c_cells[key] if d}
             # no-cherry-pick rule: a verdict needs n>=MIN_N per side; a single

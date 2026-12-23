@@ -15,8 +15,11 @@ Neutrality invariants (why cells look the way they do):
     the headline is the SHORT-CHAT task; other tasks live in RESULTS.md.
   - a warm median whose trial spread exceeds SPREAD_FLAG carries ⚠
     (spread-rule).
-  - a run whose decoded text failed the text check (summary text_check
-    FAIL:…) pools into no number, like a firstEver run (text-check-rule).
+  - a run that ended badly or was not the run the cell asks for (a flag of the
+    summary's run_flags that ends the run: scripts/run_flags.py) pools into no
+    number, like a firstEver run; the row says how many and why (run-ended-rule).
+  - nor does a run whose decoded text failed the text check (summary
+    text_check FAIL:…) (text-check-rule).
   - a run during which the phone capped the clock of a CPU the engine ran
     on (summary cpu_capped true) pools into no number when the ceiling fell
     by more than CPU_CAP_MAX_DROP_PCT (summary cpu_cap_drop_pct); a run whose
@@ -41,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_utilization,  # noqa: E402
                           corrected_quant, fmt_bw, logical_model)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
+import run_flags  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
@@ -193,6 +197,44 @@ def shallow_cap(r, arm=None, include_cpu_capped=False):
     return drop is not None and drop <= CPU_CAP_MAX_DROP_PCT
 
 
+def text_fail_flags(r):
+    """What the text check says of a run that failed it ([""] = no reason given), [] when it passed or was not checked."""
+    check = r.get("text_check") or ""
+    if check.startswith("FAIL"):
+        return check[len("FAIL:"):].split(",")
+    return [] if check else run_flags.ended(r, run_flags.TEXT)
+
+
+def is_backend_off(r):
+    """A run that did not run on the cell's device, by its device lines or by its flags."""
+    return r.get("backend_registered") == "false" or bool(run_flags.ended(r, run_flags.BACKEND))
+
+
+def run_ended_flags(r):
+    """The flags that say a run ended badly or ran on another device; a failed reply has its own (text_fail_flags)."""
+    return run_flags.ended(r) + (["backend-not-registered"] if is_backend_off(r) else [])
+
+
+def would_pool(a):
+    """The session's runs that would have pooled (arm_row result `a`), cache-build runs aside: the N of every
+    "k of N runs"."""
+    return a["n"] + a["run_ended_n"] + a["text_fail_n"] + a["cpu_capped_n"] + a["backend_off_n"]
+
+
+def run_ended_reason(a):
+    """The flags that left runs of arm_row result `a` out (run-ended-rule and the device check) and how many, "" when
+    none did."""
+    k = a["run_ended_n"] + a["backend_off_n"]
+    flags = [a["run_ended_flags"]] if a["run_ended_n"] else []
+    flags += ["backend-not-registered"] if a["backend_off_n"] else []
+    return f"{', '.join(flags)} ({k} of {would_pool(a)} runs)" if k else ""
+
+
+def run_ended_note(a):
+    """The same as the leaderboard's date column carries it."""
+    return f" ✕ left out: {run_ended_reason(a)}" if run_ended_reason(a) else ""
+
+
 def arm_row(rows, include_cpu_capped=False):
     """One leaderboard line from one cell's latest-session rows."""
     sess, date = latest_session(rows)
@@ -200,13 +242,19 @@ def arm_row(rows, include_cpu_capped=False):
     # separately, never as the engine's speed) — they stay in the session for
     # quant/engine identity but contribute to no metric pool
     meas = [r for r in sess if r.get("first_ever") != "True"]
+    # run-ended-rule: a run that ended badly (a wrong exit, a timeout, other token counts than
+    # the cell's) is not a measurement, whatever rates it printed; first, so that such a run gives
+    # this reason and not the empty reply it left behind; .get: summaries built before
+    # 2026-12-23 have no run_flags column
+    run_ended = [r for r in meas if run_flags.ended(r)]
+    meas = [r for r in meas if not run_flags.ended(r)]
     # text-check-rule: a run whose decoded text failed the text check is not a
     # measurement either — same treatment, counted so the surfaces can say why
     # a pool shrank or emptied; .get: summaries built before 2026-10-06 have no
     # text_check column
-    text_fail = [r for r in meas if (r.get("text_check") or "").startswith("FAIL")]
-    text_checked = sum(1 for r in meas if r.get("text_check"))
-    meas = [r for r in meas if not (r.get("text_check") or "").startswith("FAIL")]
+    text_fail = [r for r in meas if text_fail_flags(r)]
+    text_checked = sum(1 for r in meas if r.get("text_check") or text_fail_flags(r))
+    meas = [r for r in meas if not text_fail_flags(r)]
     # cpu-cap-rule: a run during which the ceiling of a CPU the engine ran on fell
     # more than CPU_CAP_MAX_DROP_PCT below its hardware maximum measured the phone's
     # cap, not the engine — same treatment again, after the text check (a run that
@@ -220,11 +268,11 @@ def arm_row(rows, include_cpu_capped=False):
     meas = [r for r in meas
             if r.get("cpu_capped") != "true"
             or shallow_cap(r, include_cpu_capped=include_cpu_capped)]
-    # a llama.cpp side build's run whose own device lines did not show the cell's
-    # device (npu / gpu) measured another device — same treatment, last; .get:
-    # summaries built before 2026-10-07 have no backend_registered column
-    backend_off = [r for r in meas if r.get("backend_registered") == "false"]
-    meas = [r for r in meas if r.get("backend_registered") != "false"]
+    # a run whose own device lines did not show the cell's device measured another
+    # device — same treatment, last; .get: summaries built before 2026-10-07 have no
+    # backend_registered column
+    backend_off = [r for r in meas if is_backend_off(r)]
+    meas = [r for r in meas if not is_backend_off(r)]
     # the pool's runs that ran under a cap and passed shallow_cap: the surfaces mark the
     # number with how many there were and the largest fall among them
     capped_counted = [r for r in meas if shallow_cap(r, include_cpu_capped=include_cpu_capped)]
@@ -310,11 +358,13 @@ def arm_row(rows, include_cpu_capped=False):
         "date": date, "n": len(meas),
         # the session's model file when it ran one file (bench_common.artifact_entry's dated entries)
         "model_file": files[0] if len(files) == 1 else "",
+        # runs that ended badly, kept out of the pool, and the flags that say so
+        "run_ended_n": len(run_ended),
+        "run_ended_flags": ", ".join(sorted({f for r in run_ended for f in run_flags.ended(r)})),
         # runs the text check kept out of the pool, the flags they raised, and
         # how many of the would-be pool were checked at all (0 = no text check)
         "text_fail_n": len(text_fail),
-        "text_fail_flags": ", ".join(sorted({f for r in text_fail
-                                             for f in r["text_check"][len("FAIL:"):].split(",") if f})),
+        "text_fail_flags": ", ".join(sorted({f for r in text_fail for f in text_fail_flags(r) if f})),
         "text_checked_n": text_checked,
         # runs the CPU cap kept out of the pool (a fall past CPU_CAP_MAX_DROP_PCT), the
         # pool's counted capped runs with the largest fall among them (None: none, or no fall
@@ -327,7 +377,7 @@ def arm_row(rows, include_cpu_capped=False):
         "cpu_capped_counted_start_drop": max(counted_start_drops) if starts_complete else None,
         "cpu_capped_counted_static": starts_complete and counted_start_drops == counted_drops,
         "cpu_read_n": cpu_read,
-        # runs a side build's device lines kept out of the pool (backend-not-registered)
+        # runs their device lines kept out of the pool (backend-not-registered)
         "backend_off_n": len(backend_off),
     }
 
@@ -457,7 +507,9 @@ def generate():
         "per-layer embeddings; `models/artifact-bytes.json`) ÷ the device's memory-bandwidth "
         "ceiling (`devices/memory-bandwidth.json`, cited per device; `~` = derived or "
         "estimated ceiling, not a vendor figure; — = no citable ceiling or unregistered "
-        "artifact). A recipe-normalized estimate, never a ranking.",
+        "artifact). A recipe-normalized estimate, never a ranking. "
+        "✕ left out: <flags> (k of N runs) = k of the session's N runs ended badly or were not the "
+        "run the cell asks for, and no number counts them (scripts/run_flags.py).",
         "",
     ]
     for plat in ("mac", "ios", "android"):
@@ -511,7 +563,7 @@ def generate():
                     lines.append(
                         f"| {rt} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{fmt(a['cold'])} | {bw} | {fmt(a['prefill'])} | {fmt(a['ttft'])} | "
-                        f"{fmt(a['mem'])} | {qtxt} | {a['date']} |")
+                        f"{fmt(a['mem'])} | {qtxt} | {a['date']}{run_ended_note(a)} |")
                 lines.append("")
             if single:
                 lines.append("<details><summary>single-arm cells (no cross-runtime comparison)</summary>")
@@ -528,7 +580,7 @@ def generate():
                         if a["warm"] and a["spread"] > SPREAD_FLAG:
                             warm_txt += f" ⚠spread {a['spread']:.0f}%"
                         lines.append(f"| {model} | {rt} | `{mid}` | {a['quant']} | {a['engine']} | "
-                                     f"{warm_txt} | {fmt(a['cold'])} | {a['date']} |")
+                                     f"{warm_txt} | {fmt(a['cold'])} | {a['date']}{run_ended_note(a)} |")
                 lines.append("")
                 lines.append("</details>")
                 lines.append("")

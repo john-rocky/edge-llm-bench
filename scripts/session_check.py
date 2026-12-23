@@ -67,6 +67,7 @@ from parsers import (GPU_ACCELERATOR_PREBUILT, RE_LLAMA_BRACKET, RE_LLAMA_LOG,  
                      RE_ORTGENAI_OUTPUT, litert_gpu_accelerator, litert_reply, llama_cli_reply,
                      text_integrity)
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row  # noqa: E402
+import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 
 ALLOW_LIST = os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")
@@ -878,6 +879,7 @@ class Check:
             left = sorted(rel for rel, _, m in files if m == "untracked")
             self.note(f"committed dir ({self.counts['tracked']} tracked files); untracked beside them: "
                       + ", ".join(left[:3]) + (f" and {len(left) - 3} more" if len(left) > 3 else ""))
+        recs = self.known_flags(recs)
         self.check_files(files)
         self.check_stopped()
         for p, r in self.records:
@@ -899,6 +901,19 @@ class Check:
         self.ledger_row = self.find_ledger()
         self.apply_allow_list()
         return self
+
+    def known_flags(self, recs):
+        """unknown-flag: the records whose run flags scripts/run_flags.py all knows; any other is a finding, since no
+        reader can say whether its run counts."""
+        known = []
+        for p, r in recs:
+            try:
+                run_flags.flags_of(r)
+            except run_flags.UnknownFlag as e:
+                self.add("unknown-flag", f"{os.path.relpath(p, self.path)}: {e}")
+            else:
+                known.append((p, r))
+        return known
 
     # ------------------------------------------------------------ rules: every kind
     def check_files(self, files):
@@ -1079,6 +1094,7 @@ class Check:
         rows = [{"first_ever": str(bool((r.get("metrics") or {}).get("firstEver"))),
                  "cold_run": str(bool((r.get("metrics") or {}).get("coldRun"))),
                  "decode_tps": str((r.get("metrics") or {}).get("decodeTokensPerSecond") or 0),
+                 "run_flags": run_flags.column(r),
                  "thermal_initial": (r.get("metrics") or {}).get("initialThermalState") or ""}
                 for _, r in recs
                 if r.get("runtime") == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
@@ -1595,8 +1611,8 @@ class Check:
 
     def history_index(self):
         """(platform, engine, runtime, model, task, model_file, prompt_version) -> [(prompt tokens, campaign
-        dir name)] over the committed summary's admitted rows whose text check did not fail (model_file and
-        prompt_version '' where the record names none)."""
+        dir name)] over the committed summary's admitted rows whose text check did not fail and whose flags do
+        not end the run (model_file and prompt_version '' where the record names none)."""
         key = id(self.repo)
         if key not in self.ctx["hist_cache"]:
             admitted = self.ctx["admission"](self.raw)
@@ -1605,7 +1621,7 @@ class Check:
                 camp = os.path.basename(r.get("campaign") or "")
                 if not r.get("prompt_tokens") or not admitted.get(camp, True):
                     continue
-                if (r.get("text_check") or "").startswith("FAIL"):
+                if (r.get("text_check") or "").startswith("FAIL") or run_flags.left_out(r):
                     continue
                 try:
                     pt = int(float(r["prompt_tokens"]))
@@ -1618,7 +1634,14 @@ class Check:
         return self.ctx["hist_cache"][key]
 
     def note_caps(self, recs):
-        """cpu-cap-rule is the renderer's (arm_row pools or drops each run); listed, never a verdict."""
+        """cpu-cap-rule and run-ended-rule are the renderer's (arm_row pools or drops each run); listed, never a
+        verdict."""
+        ended = collections.Counter(flag for _, r in recs for flag in run_flags.flags_of(r)
+                                    if run_flags.lookup(flag)[0] == run_flags.ENDS
+                                    and run_flags.lookup(flag)[1] != run_flags.TEXT)
+        if ended:
+            self.note("runs that ended badly, kept out of every number by arm_row: "
+                      + ", ".join(f"{flag} x{n}" for flag, n in sorted(ended.items())))
         past, within = 0, 0
         for _, r in recs:
             flags = (r.get("conditions") or {}).get("protocolFlags") or []

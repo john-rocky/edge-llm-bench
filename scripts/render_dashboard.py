@@ -31,6 +31,12 @@ What this adds over LEADERBOARD.md:
     for that reason renders "— (text check failed: <flags> (k of N runs))"
     (status text-fail), and the detail table's "text fail" column says how
     many runs of a measured cell left the pool (— = the text was not checked).
+  - runs that ended badly (run-ended-rule): arm_row keeps a run out whose flags
+    say it crashed, timed out, produced other token counts than the cell's or ran
+    on another device (scripts/run_flags.py). A cell left with no headline number
+    for that reason renders "— (no valid run: <flags> (k of N runs))" (status
+    run-ended); a number over the runs that are left carries
+    "✕ left out: <flags> (k of N runs)", and the "left out" column repeats it.
   - CPU cap (cpu-cap-rule): arm_row keeps runs during which the clock ceiling
     of a CPU the engine ran on fell more than CPU_CAP_MAX_DROP_PCT (15 %) below
     its hardware maximum out of the pool the same way; a cell left with no
@@ -72,7 +78,7 @@ from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwid
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
                                 PROTOCOL_TASK_PREFIX, REGIME, SPREAD_FLAG, arm_row,
-                                headline_regime, is_android_long_context)
+                                headline_regime, is_android_long_context, run_ended_reason, would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -355,6 +361,11 @@ def cap_mark(c):
     return f"◇ cpu-capped ≤{CAP_LINE} ({k} of {n} runs)"
 
 
+def left_out_mark(c):
+    """The mark a measured cell carries when runs of its session ended badly and were left out (run-ended-rule)."""
+    return f"✕ left out: {c['run_ended']}" if c.get("run_ended") else ""
+
+
 def cap_marked_text(cells):
     """The coverage line's count of measured cells marked ◇ or ⚠ (cap_mark), CPU arms and
     accelerator arms apart."""
@@ -383,7 +394,7 @@ def grid_text(c):
     """A grid cell's text: the headline decode with its flags, or why there is none."""
     if c["status"] in ("excluded", "text-fail"):
         return f"— ({c['reason']})"
-    if c["status"] == "cpu-capped":
+    if c["status"] in ("cpu-capped", "run-ended"):
         return f"— (no valid run: {c['reason']})"
     if c["status"] == "missing":
         return "not yet measured"
@@ -397,6 +408,8 @@ def grid_text(c):
         t += f" ⚠ {c['spread_pct']:.0f}%"
     if cap_mark(c):
         t += " " + cap_mark(c)
+    if left_out_mark(c):
+        t += " " + left_out_mark(c)
     if c["bw_util_pct"] is not None:
         t += f" · bw {fmt_bw(bw_of(c))}"
     if c["stale"]:
@@ -477,6 +490,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # "k/N": runs of the session the text check kept out of the pool,
                     # of the runs that would have pooled; "" = text not checked
                     "text_fail": "",
+                    # the flags of the session's runs that ended badly, with "(k of N runs)";
+                    # "" = none (run-ended-rule)
+                    "run_ended": "",
                     # "k/N": the same for the CPU cap past the line (cpu-cap-rule); "" =
                     # caps not read
                     "cpu_capped": "",
@@ -517,7 +533,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                thermal_initial=",".join(a["thermal_initial"]),
                                stale=stale)
                     # the session's runs that would have pooled (cache-build runs aside)
-                    would = a["n"] + a["text_fail_n"] + a["cpu_capped_n"]
+                    would = would_pool(a)
+                    rec["run_ended"] = run_ended_reason(a)
                     if a["text_checked_n"]:
                         rec["text_fail"] = f"{a['text_fail_n']}/{would}"
                     if a["cpu_read_n"]:
@@ -538,6 +555,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # the rate
                         rec.update(status="cpu-capped", spread_pct=None,
                                    reason=f"cpu-capped >{CAP_LINE} ({a['cpu_capped_n']} of {would} runs)")
+                    elif not dec and rec["run_ended"]:
+                        # run-ended-rule: every run that could give the number ended badly
+                        rec.update(status="run-ended", spread_pct=None, reason=rec["run_ended"])
                     # Mac LiteRT-LM matrices can name just the catalog model. Use the
                     # session file for a dated entry when the matrix has no file=.
                     session_file = a["model_file"] if plat == "mac" and c.get("base_arm", c["arm"]) == "litert-lm" else ""
@@ -597,6 +617,10 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "2026-10-08); D = the largest fall among them. "
              "`◇ cpu-capped, counted (long-context), max drop D % (k of N runs)` = Android "
              "long-context CPU runs count at any fall (since 2026-12-20), with the largest fall shown. "
+             "`✕ left out: <flags> (k of N runs)` = k of the session's N runs ended badly or were not the "
+             "run the cell asks for (a crash, a timeout, other token counts, another device: "
+             "`scripts/run_flags.py`), so the number is over the others; `— (no valid run: <flags> …)` = "
+             "that left none (run-ended-rule; the runs stay in raw). "
              "Protocol cells (`native-benchmark-*`, each engine's own benchmark entry: a "
              "launch's first call cold, the rest warm) read the protocol's regime, the "
              "warm median, wherever the session has warm runs, on every platform, and the cold "
@@ -634,6 +658,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         excluded = sum(1 for c in dcells if c["status"] == "excluded")
         text_failed = sum(1 for c in dcells if c["status"] == "text-fail")
         cpu_capped = sum(1 for c in dcells if c["status"] == "cpu-capped")
+        run_ended = sum(1 for c in dcells if c["status"] == "run-ended")
         missing = sum(1 for c in dcells if c["status"] in ("missing", "no-decode"))
         dates = sorted({c["captured"] for c in dcells if c["captured"]})
         engines = sorted({c["engine"] for c in dcells if c["engine"]})
@@ -643,6 +668,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                  + (f", {excluded} excluded with a reason" if excluded else "")
                  + (f", {text_failed} failed the text check" if text_failed else "")
                  + (f", {cpu_capped} had no valid run (cpu-capped >{CAP_LINE})" if cpu_capped else "")
+                 + (f", {run_ended} had no valid run (every run ended badly)" if run_ended else "")
                  + (f", {missing} not yet measured" if missing else "")
                  + (f"; captures {dates[0]} .. {dates[-1]}" if dates else "")
                  + (f"; engines observed: {', '.join(engines)}" if engines else "") + ".")
@@ -673,7 +699,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
             L.append("<details><summary>per-cell detail (recipe, session, memory, prefill, bandwidth)</summary>")
             L.append("")
             header = ["model", "arm", "ctx", "artifact", "quant", "engine", "decode tok/s",
-                      "spread %", "n", "text fail", f"cpu capped >{CAP_LINE}",
+                      "spread %", "n", "left out", "text fail", f"cpu capped >{CAP_LINE}",
                       "cpu capped, counted", "artifact MB", "MB/token",
                       "bw util", "prefill tok/s", "TTFT ms", "mem MB", "mem peak MB",
                       "thermal at start", "captured", "session"]
@@ -690,7 +716,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                     mb = f"{c['artifact_bytes'] / 1e6:.0f}" if c["artifact_bytes"] else "—"
                     tok = f"{c['stream_bytes'] / 1e6:.0f}" if c["stream_bytes"] else "—"
                     dec = (f"— ({c['reason']})" if c["status"] == "text-fail"
-                           else f"— (no valid run: {c['reason']})" if c["status"] == "cpu-capped"
+                           else f"— (no valid run: {c['reason']})" if c["status"] in ("cpu-capped", "run-ended")
                            else fmt(c["decode_tps"]))
                     if c["status"] == "measured" and c["regime"] != REGIME[plat]:
                         dec += f" ({c['regime']})"
@@ -698,7 +724,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         dec += f" (cold first call {fmt(c['cold_tps'])})"
                     row = head + [
                         c["quant"], c["engine"], dec, fmt(c["spread_pct"]),
-                        str(c["n"]), c["text_fail"] or "—", c["cpu_capped"] or "—",
+                        str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
                         fmt(c["prefill_tps"]), fmt(c["ttft_ms"], 0), fmt(c["mem_mb"], 0),
@@ -711,7 +737,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                      "recorded at that KV allocation; — = the cell pins none). artifact MB = "
                      "decimal megabytes of the whole artifact; MB/token = the bytes a decode step "
                      "reads (artifact minus per-token-gathered tables, models/artifact-bytes.json); "
-                     "bw util = decode tok/s × MB/token ÷ this device's ceiling. text fail = "
+                     "bw util = decode tok/s × MB/token ÷ this device's ceiling. left out = the "
+                     "session's runs that ended badly, by their flags (run-ended-rule). text fail = "
                      "the session's runs whose decoded text failed the text check (kept out of "
                      "every number, text-check-rule) / the runs that would have pooled, cold "
                      "and warm; — = the text was not checked. cpu capped >" + CAP_LINE + " = the "
@@ -733,7 +760,7 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "captured", "campaign", "stale",
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
-              "cold_tps"]
+              "cold_tps", "run_ended"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):

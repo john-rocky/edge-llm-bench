@@ -310,3 +310,31 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   clock is not readable from the shell on the Pixel 8a (devfreq is permission-denied); a GPU
   arm is judged on the CPUs its process may run on, like every arm, and pools as the
   accelerator arms do (above).
+
+## 14. A run that ended badly is not a measurement  <!-- slug: run-ended-rule -->
+
+An engine can print rates and then crash, run other token counts than the cell asks for, or run
+on another device. Such a run used to be kept out of a number only where its reader knew that one
+sign: the flag was in the record, and `render_leaderboard.arm_row` did not read it.
+
+- The runners keep the record and write what they saw into `conditions.protocolFlags`.
+  `scripts/run_flags.py` is the one table of these flags. Each either **ends the run** (an exit
+  other than 0, a timeout, wrong token counts, a missing or cut report, another context, another
+  device, a reply that fails the text check) or **tells something** about a run that counts
+  (`cpu-capped`, `cpu-capped-at-start`, `end-state-unavailable`; for the caps §13 decides).
+- Runners that write no flag say it in another field, and the table reads that as a flag too:
+  `conditions.exitCode` (`engine-exit-<n>`), the apps' `metrics.stopReason` other than `stop` and
+  `length` (`stop-<reason>`), a record's `status` (`status-failed`), an endurance session's
+  `status` (`endurance-<status>`), and token counts other than a `native-benchmark-<P>x<D>` task
+  names (`prompt-token-count-mismatch`, `decode-token-count-mismatch`).
+- `results/summary/device-runs.csv` carries the flags (`run_flags`). `arm_row` keeps a run they end
+  out of every metric pool, before the text check, so a crash gives its own reason and not that of
+  the empty reply it left. The same table is read by the dashboard, the regression watch, the
+  regression diff, the job's session anchor, `scripts/compare.py`'s report, the pair tables and
+  the long-context report.
+- A number over the runs that are left carries `✕ left out: <flags> (k of N runs)`; a cell left
+  with none shows `— (no valid run: <flags> (k of N runs))`, never the rate. The record and its log
+  stay (failed-runs-stay).
+- A flag the table does not know stops the reader with the flag's name, and the session check holds
+  the sitting (`unknown-flag`). `scripts/test_run_flags.py` reads the runners' code and fails on a
+  flag without a line in the table.

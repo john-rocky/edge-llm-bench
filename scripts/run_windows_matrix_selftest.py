@@ -18,6 +18,7 @@ import io
 import json
 import os
 import pathlib
+import shutil
 import sys
 import tempfile
 import unittest
@@ -374,6 +375,136 @@ class Host(Case):
         self.assertEqual(len(asked), 3)
         for _, names in asked:
             self.assertLessEqual({"llama-bench.exe", "llama-bench-impl.dll", "llama-cli.exe", "llama.dll"}, names)
+
+
+OTHER_GGUF = "gemma-4-E2B-it-Q4_K_M.gguf"
+
+
+class KeptRuns(Case):
+    """A resumed job keeps the runs it has by their row number: each has to be the run its row would make today."""
+
+    TEXT = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat runs=2 context-tokens=2048 file={GGUF}\n"
+
+    def logs_of(self, text: str, name: str, start=None) -> pathlib.Path:
+        """The host's logs of a plan as run_job.ps1 writes them: a run's JSON names the tool alone, its start line in
+        job.log the whole path; start(launch, line) edits that line."""
+        plan = self.plan(text)
+        logs = self.tmp / name / "host-logs" / "inv"
+        prompts = patch.object(sys.modules[__name__], "console_of", return_value="") if text == self.TEXT else contextlib.nullcontext()
+        with prompts:
+            self.host_run(plan, logs, lambda launch, run, console, meta: (
+                console, {**meta, "command": meta["command"].split("\\", 1)[1]}))
+        lines = [f"[2026-12-23T10:15:00.5000000+09:00] {launch['id']}_run{run} start: {ex.dry_command(launch)}"
+                 for launch in plan.job["launches"] for run in range(1, launch["runs"] + 1)]
+        (logs / "job.log").write_text("\r\n".join([start(line) if start else line for line in lines]), encoding="utf-8")
+        return logs
+
+    def refused(self, plan, logs: pathlib.Path, *words, litert_dir: str = "litert-v0.21.0") -> None:
+        """write_records stops, names what differs, and has written no record."""
+        campaign = logs.parent.parent
+        with self.assertRaises(RuntimeError) as stopped, contextlib.redirect_stdout(io.StringIO()):
+            rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=self.pins, litert_pins=LITERT_PINS,
+                              litert_dir=litert_dir)
+        for word in words:
+            self.assertIn(word, str(stopped.exception))
+        self.assertEqual(list(campaign.glob("*.jsonl")), [])
+
+    def test_the_same_rows_pass(self):
+        logs = self.logs_of(SIX, "same")
+        with contextlib.redirect_stderr(io.StringIO()) as warned:
+            self.assertEqual(rwm.check_runs(self.plan(), logs, "litert-v0.21.0"), 27)
+            self.assertEqual(rwm.check_runs(self.plan(), logs, "builds\\litert-v0.21.0\\"), 27)
+            self.assertEqual(rwm.check_runs(self.plan(), logs), 27)
+            self.assertEqual(rwm.check_runs(self.plan(self.TEXT), self.logs_of(self.TEXT, "text")), 2)
+        self.assertEqual(warned.getvalue(), "")
+
+    def test_another_model_file(self):
+        logs = self.logs_of(SIX, "model")
+        other = SIX.replace(f"unsloth/Qwen3-0.6B-GGUF {TASK} runs", f"org/other {TASK} runs").replace(
+            f"file={GGUF}", f"file={OTHER_GGUF}", 1)
+        with patch.object(sys.modules[__name__], "SPECS", SPECS + [f"llama.cpp:org/other={OTHER_GGUF}:10"]):
+            plan = self.plan(other)
+        self.refused(plan, logs, "r03-2-decode_run1", f"model file is {GGUF}, the row's is {OTHER_GGUF}")
+
+    def test_another_litert_folder(self):
+        logs = self.logs_of(SIX, "folder")
+        self.refused(self.plan(), logs, "r00_run1", "engine folder is litert-v0.21.0, the row's is litert-v0.22.0",
+                     litert_dir="litert-v0.22.0")
+        # an importer that does not know the folder: host.json holds one start's hashes, so the runs have to be of one
+        logs = self.logs_of(SIX, "two", lambda line: line.replace("litert-v0.21.0", "litert") if "r02_run3" in line else line)
+        self.refused(self.plan(), logs, "r02_run3: the run's engine folder is litert, the row's is litert-v0.21.0",
+                     litert_dir="")
+
+    def test_another_backend_and_another_prompt(self):
+        rows = [line for line in SIX.splitlines() if "llama.cpp" in line]
+        logs = self.logs_of("\n".join(rows) + "\n", "order")
+        self.refused(self.plan("\n".join(rows[::-1]) + "\n"), logs,
+                     "r00-1-prefill_run1: the run's engine folder is llama-cpu, the row's is llama-gpu")
+        logs = self.logs_of(self.TEXT, "prompt")
+        self.refused(self.plan(self.TEXT.replace("short-chat", "long-context-1024-gen256")), logs,
+                     "prompt file is short-chat.txt, the row's is long-context-1024-gen256.txt")
+
+    def test_what_the_logs_do_not_name_is_said(self):
+        logs = self.logs_of(SIX, "unread")
+        (logs / "job.log").unlink()
+        with contextlib.redirect_stderr(io.StringIO()) as warned:
+            rwm.check_runs(self.plan(), logs, "litert-v0.21.0")
+        self.assertIn("not compared with the rows", warned.getvalue())
+        self.assertIn("r00_run1 engine folder", warned.getvalue())
+
+    def test_paths_with_spaces(self):
+        for command, want in ((r'llama-cli.exe -m "C:\Users\Jane Q\m x\a.gguf" -c 8 -f C:\j\p.txt', ("a.gguf", "p.txt")),
+                              (r'"--model_path=C:\my models\b.litertlm" --input_prompt_file=C:\j\q.txt', ("b.litertlm", "q.txt"))):
+            self.assertEqual((rwm.command_file(command, ("--model_path=", "-m")),
+                              rwm.command_file(command, ("--input_prompt_file=", "-f"))), want)
+        self.assertEqual(rwm.tool_folder(r"GGML_VK_VISIBLE_DEVICES=0 C:\my bench\engines\llama-gpu\llama-cli.exe -m x"),
+                         "llama-gpu")
+        self.assertEqual(rwm.tool_folder("GGML_VK_VISIBLE_DEVICES=0 llama-cli.exe -m x"), "")
+
+    def resume(self, text: str, there: str = "True") -> tuple:
+        """ex.run of a resumed job over kept logs of SIX -> (the job's command lines started, what it said)."""
+        self.n = getattr(self, "n", 0) + 1
+        started, logs = [], self.logs_of(SIX, f"kept-{self.n}")
+        os.environ["BENCH_WINDOWS_INVOCATION"] = "inv"
+        args = argparse.Namespace(dry_run=False, litert_label=LITERT_LABEL, extra_catalog=None, engines_dir=None)
+
+        def bring(remote, local):
+            shutil.copytree(logs, local / "inv")
+        with (patch.object(ex, "ssh", return_value=argparse.Namespace(stdout=there + "\n")), patch.object(ex, "scp_up"),
+              patch.object(ex, "check_litert_build"), patch.object(ex, "stage_llama"),
+              patch.object(ex, "wait_job", return_value="OK"), patch.object(ex, "scp_down", side_effect=bring),
+              patch.object(ex, "start_detached", side_effect=lambda command, clear="": started.append(command)),
+              contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(said)):
+            try:
+                ex.run(self.plan(text), self.tmp / f"camp-{self.n}", args)
+            except RuntimeError as exc:
+                return started, f"{said.getvalue()}error: {exc}"
+        return started, said.getvalue()
+
+    def test_a_resumed_job_with_other_rows_does_not_start(self):
+        started, said = self.resume(SIX)
+        self.assertEqual(len(started), 1, said)
+        self.assertIn("27 launch(es) kept from earlier starts are these rows'", said)
+        rows = SIX.strip().splitlines()
+        started, said = self.resume("\n".join(rows[:3] + rows[:2:-1]) + "\n")
+        self.assertEqual(started, [])
+        self.assertRegex(said, r"error: inv: runs of this invocation are not the runs of these rows")
+        # rows whose names the kept runs do not bear use none of them, and that is said
+        started, said = self.resume("\n".join(rows[3:] + rows[:3]) + "\n")
+        self.assertEqual(len(started), 1, said)
+        self.assertRegex(said, r"no row of this list asks for .*r00_run1")
+        # nothing kept yet: the job starts, and the import still checks what it brings
+        started, said = self.resume(SIX, there="False")
+        self.assertEqual(len(started), 1, said)
+        self.assertIn("nothing to keep", said)
+
+    def test_the_import_uses_the_folder_of_this_start(self):
+        with patch.object(rwm, "write_records", return_value=(18, 18)) as wrote:
+            self.resume(SIX, there="False")
+            self.assertEqual(wrote.call_args.kwargs["litert_dir"], "litert-v0.21.0")
+            del os.environ["BENCH_WINDOWS_LITERT_DIR"]
+            self.resume(SIX, there="False")
+            self.assertEqual(wrote.call_args.kwargs["litert_dir"], "litert")
 
 
 class AccountName(Case):

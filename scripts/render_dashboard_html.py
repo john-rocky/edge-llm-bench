@@ -40,8 +40,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, grid_sections, load_admission, rel, same_file)
-from render_leaderboard import SPREAD_FLAG, arm_row  # noqa: E402
+                              cap_marked_text, ctx_key, grid_sections, left_out_mark, load_admission, rel,
+                              same_file)
+from render_leaderboard import SPREAD_FLAG, arm_row, run_ended_reason, would_pool  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_JSON = os.path.join(ROOT, ".dashboard", "dashboard-v1.json")
@@ -52,7 +53,7 @@ BANDWIDTH_JSON = os.path.join(ROOT, "devices", "memory-bandwidth.json")
 HISTORY_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", "model_id",
                   "task", "campaign", "captured", "decode_tps", "spread_pct", "n",
                   "prefill_tps", "ttft_ms", "mem_mb", "quant", "engine", "thermal_initial",
-                  "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted"]
+                  "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended"]
 
 
 def esc(s):
@@ -117,13 +118,13 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                 dec, spread, n = a["warm"], a["spread"], a["warm_n"]
             else:
                 dec, spread, n = a["cold_median"], a["cold_spread"], a["cold_n"]
-            # no number -> no row: a session whose pool the text check or the CPU
-            # cap emptied is left out like an excluded cell (text-check-rule,
-            # cpu-cap-rule)
+            # no number -> no row: a session whose pool the text check, the CPU cap
+            # or a bad end emptied is left out like an excluded cell (text-check-rule,
+            # cpu-cap-rule, run-ended-rule)
             if not dec:
                 continue
             # the session's runs that would have pooled, as render_dashboard.build counts them
-            would = a["n"] + a["text_fail_n"] + a["cpu_capped_n"]
+            would = would_pool(a)
             entry = {
                 "platform": c["platform"], "device": c["device"],
                 "device_display": c["device_display"], "regime": c["regime"],
@@ -141,6 +142,8 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                 "text_fail": f"{a['text_fail_n']}/{would}" if a["text_checked_n"] else "",
                 # same "k/N" as the dashboard's cpu_capped_counted ("" = caps not read)
                 "cpu_capped_counted": f"{a['cpu_capped_counted_n']}/{would}" if a["cpu_read_n"] else "",
+                # the dashboard's run_ended ("" = no run ended badly)
+                "run_ended": run_ended_reason(a),
             }
             if include_cpu_capped:
                 entry["cpu_capped_counted_max_drop"] = (
@@ -249,8 +252,8 @@ table.cov td.n, table.cov th.n { text-align: right; padding-right: 22px; font-va
 
 def grid_entry(c, dmax):
     """(tooltip, inner HTML) of one cell in a grid slot; dmax = the grid's largest decode."""
-    if c["status"] in ("excluded", "text-fail", "cpu-capped"):
-        why = f"no valid run: {c['reason']}" if c["status"] == "cpu-capped" else c["reason"]
+    if c["status"] in ("excluded", "text-fail", "cpu-capped", "run-ended"):
+        why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else c["reason"]
         return "", f"<span class=\"gap\">—<span class=\"why\">{esc(why)}</span></span>"
     if c["status"] != "measured":
         return "", "<span class=\"gap\">not yet measured</span>"
@@ -263,7 +266,7 @@ def grid_entry(c, dmax):
            f"prefill {fmt(c['prefill_tps'])} tok/s · TTFT {fmt(c['ttft_ms'], 0)} ms · "
            f"mem {fmt(c['mem_mb'], 0)} MB · peak {fmt(c['mem_peak_mb'], 0)} MB · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
-           + (f"{cap_mark(c)} · " if cap_mark(c) else "")
+           + "".join(f"{mark} · " for mark in (cap_mark(c), left_out_mark(c)) if mark)
            + os.path.basename(c["campaign"]))
     parts = [f"<div class=\"num\">{fmt(c['decode_tps'])}<span class=\"unit\">tok/s</span></div>",
              f"<div class=\"bar\"><span style=\"width:{pct:.1f}%\"></span></div>",
@@ -277,6 +280,8 @@ def grid_entry(c, dmax):
             flags.append(f"<span class=\"flag warn\">{esc(cm[2:].lstrip())}</span>")
         else:
             flags.append(f"<span class=\"flag\">{esc(cm)}</span>")
+    if left_out_mark(c):
+        flags.append(f"<span class=\"flag\">{esc(left_out_mark(c))}</span>")
     if c["stale"]:
         flags.append("<span class=\"flag stale\">stale</span>")
     if flags:
@@ -292,6 +297,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         c.setdefault("mem_peak_mb", None)
         c.setdefault("artifact_tag", c["model_id"].split("/", 1)[-1])
         c.setdefault("text_fail", "")  # a JSON from before the text-check-rule lacks this
+        c.setdefault("run_ended", "")  # and one from before the run-ended-rule this
     by_dev = {}
     for c in cells:
         by_dev.setdefault((c["platform"], c["device"], c["device_display"]), []).append(c)
@@ -334,6 +340,9 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              "or looping text), so none is shown; the runs stay in the raw records "
              f"· no valid run: cpu-capped &gt;{CAP_LINE} = every such run ran while the phone held the clock ceiling of a CPU the "
              f"engine ran on more than {CAP_LINE} below its hardware maximum, so none is shown; the runs stay in the raw records "
+             "· ✕ left out = that many of the session's runs ended badly or were not the run the cell asks for (a crash, "
+             "a timeout, other token counts, another device), so the number is over the others, and no valid run: "
+             "&lt;flags&gt; = none was left; the runs stay in the raw records "
              f"· ◇ cpu-capped ≤{CAP_LINE} (k of N runs) = k of the runs behind the number ran under a shallower cap, at most "
              f"{CAP_LINE} below the maximum; they count, and the number says so "
              "· ◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs) = the same on an Android NPU or GPU arm, "
@@ -350,7 +359,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              "detail table) — a different recipe is a different deployment profile, not a win.</p>")
     L.append("</div>")
 
-    shown = [k for k in devs if any(c["status"] in ("measured", "excluded", "text-fail", "cpu-capped")
+    shown = [k for k in devs if any(c["status"] in ("measured", "excluded", "text-fail", "cpu-capped", "run-ended")
                                     for c in by_dev[k])]
     L.append("<table class=\"cov\"><thead><tr><th>device</th><th>regime</th><th class=\"n\">cells measured</th>"
              "<th class=\"n\">stale</th><th>captures</th><th>runtimes in the grid</th></tr></thead><tbody>")
@@ -372,6 +381,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         excluded = [c for c in dc if c["status"] == "excluded"]
         text_failed = [c for c in dc if c["status"] == "text-fail"]
         cpu_capped = [c for c in dc if c["status"] == "cpu-capped"]
+        run_ended = [c for c in dc if c["status"] == "run-ended"]
         missing = [c for c in dc if c["status"] == "missing"]
         regime = dc[0]["regime"]
         dates = sorted({c["captured"] for c in measured if c["captured"]})
@@ -387,6 +397,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
             cov += f", {len(text_failed)} failed the text check"
         if cpu_capped:
             cov += f", {len(cpu_capped)} had no valid run (cpu-capped >{CAP_LINE})"
+        if run_ended:
+            cov += f", {len(run_ended)} had no valid run (every run ended badly)"
         if missing:
             cov += f", {len(missing)} not yet measured"
         rng = f"captures {dates[0]} … {dates[-1]}" if dates else "no captures"
@@ -440,8 +452,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                 ns = len(sessions.get((c["device"], c["model_id"], c["arm"], c["task"], c["context_tokens"]), ()))
                 lead = (f"<tr><td>{esc(c['model'])}</td><td>{esc(c['arm'])}</td><td>{esc(c['context_tokens'] or '—')}</td>"
                         f"<td><code>{esc(c['model_id'])}</code></td>")
-                if c["status"] in ("measured", "text-fail", "cpu-capped"):
-                    # a text-fail or cpu-capped row keeps its recipe and session (the runs
+                if c["status"] in ("measured", "text-fail", "cpu-capped", "run-ended"):
+                    # a row without a valid run keeps its recipe and session (the runs
                     # are in raw); its decode is "—" and the grid cell carries the reason
                     approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
                     bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else "n/a"

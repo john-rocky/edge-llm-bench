@@ -671,6 +671,74 @@ def epoch_seconds(text: str) -> float | None:
     return base + (float(fraction.group(1)) if fraction else 0.0)
 
 
+def tool_folder(words: str) -> str:
+    """The folder of the first .exe of a command line, "" when the line names the .exe alone."""
+    parts = re.split(r"[\\/]", words.partition(".exe")[0])
+    return parts[-2] if len(parts) > 1 and ".exe" in words else ""
+
+
+def command_file(command: str, options: tuple) -> str:
+    """The file name an option of a run's command names ("--model_path=<path>" or "-m <path>"), "" when it names none."""
+    words = [word.strip('"') for word in re.findall(r'"[^"]*"|\S+', command)]
+    for n, word in enumerate(words):
+        for option in options:
+            value = (word[len(option):] if option.endswith("=") and word.startswith(option)
+                     else words[n + 1] if word == option and n + 1 < len(words) else None)
+            if value is not None:
+                return re.split(r"[\\/]", value)[-1]
+    return ""
+
+
+def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
+    """Stops when a run in the host's log folder is not the run its row would make today -> the runs compared.
+
+    A resumed job keeps the runs it finished by their row number alone (run_job.ps1), so with another cells file, model
+    file or engine folder than at its first start an old run would be recorded as another model's. Each run's model
+    file (its JSON's command), engine folder (its start line in job.log, which holds the whole path) and prompt file are
+    compared with its row's. litert_dir is the LiteRT-LM folder of this start; without it the folders of the runs have
+    to be one, since host.json holds the sha256s of the last start's only."""
+    job_log = logs / "job.log"
+    lines = job_log.read_text(encoding="utf-8-sig", errors="replace").splitlines() if job_log.is_file() else []
+    # the last start of a run is the one that finished: a finished run is never started again
+    started = {found[1]: found[2] for found in (re.search(r"(\S+_run\d+) start: (.*)", line) for line in lines) if found}
+    differences, unread, compared = [], [], 0
+    litert_dir = re.split(r"[\\/]", litert_dir.rstrip("\\/"))[-1]
+    unasked = {path.stem for path in logs.glob("*_run*.json")}
+    for row in plan.rows:
+        for run_idx in range(1, row.runs + 1):
+            for _, name in row.run_logs(run_idx):
+                unasked.discard(name)
+                command = read_json(logs / f"{name}.json").get("command")
+                if not command:
+                    continue
+                compared += 1
+                folder = tool_folder(started.get(name, "")) or tool_folder(command)
+                if row.tool == "litert" and not litert_dir:
+                    litert_dir = folder
+                wanted = [("model file", command_file(command, ("--model_path=", "-m")),
+                           plan.models[model_key(row)][0].name),
+                          ("engine folder", folder, litert_dir if row.tool == "litert" else row.tool)]
+                if not row.native:
+                    wanted.append(("prompt file", command_file(command, ("--input_prompt_file=", "-f")),
+                                   prompt_file(row.task).name))
+                for what, ran, planned in wanted:
+                    if not ran:
+                        unread.append(f"{name} {what}")
+                    elif ran.lower() != planned.lower():
+                        differences.append(f"{name}: the run's {what} is {ran}, the row's is {planned} ({row.stem})")
+    if differences:
+        raise RuntimeError(f"{logs.name}: runs of this invocation are not the runs of these rows, so no record is "
+                           "written:\n  " + "\n  ".join(differences) + "\nResume with the cells file, the --model-file "
+                           "and the BENCH_WINDOWS_LITERT_DIR it was started with, or start a new invocation.")
+    if unasked:
+        print(f"warning: {logs.name}: no row of this list asks for {', '.join(sorted(unasked))}: not recorded",
+              file=sys.stderr)
+    if unread:
+        print(f"warning: not compared with the rows, the host's logs do not name them: {', '.join(unread)}",
+              file=sys.stderr)
+    return compared
+
+
 # conditions key -> the key of a run's host JSON: the job's reads of the host around the engine process
 HOST_READS = {"hostBefore": "before", "hostAfter": "after", "sshConnections": "sshConnections", "hostCpu": "hostCpu",
               "engineQos": "engineQos"}
@@ -800,9 +868,11 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                   litert_label: str = "unknown", pins: dict | None = None,
                   litert_pins: dict | None = None, extra_catalog: str | None = None,
                   default_model: str = "Windows PC", harness: str = HARNESS,
-                  log_subdir: str = "host-logs") -> tuple:
-    """Write schema/result.v1.json `<campaign_dir>/<stem>.jsonl` from `<log_subdir>/<invocation>/`."""
+                  log_subdir: str = "host-logs", litert_dir: str = "") -> tuple:
+    """Write schema/result.v1.json `<campaign_dir>/<stem>.jsonl` from `<log_subdir>/<invocation>/`, once every run there
+    is known to be its row's (check_runs; RuntimeError when one is not)."""
     logs = campaign_dir / log_subdir / invocation
+    check_runs(plan, logs, litert_dir)
     host = read_json(logs / "host.json")
     shas = host.get("binaries") or {}
     device = {
