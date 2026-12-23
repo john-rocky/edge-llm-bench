@@ -102,6 +102,8 @@ PROGRAM_PINS = {"windows": "windows/engine-pins.json", "linux": "ops/linux-engin
 SWITCH_BUILDS = (PINS, MAC_PINS, *PROGRAM_PINS.values())    # where the switch may add the new release's own builds, beside its lines
 NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")      # of no_push, whatever this computer's language
+WISH = "DROP.json"              # in a release's folder: `drop`, typed while a tick worked
+LOG_CHARS = 200000              # of a failed preparation's log that are kept
 TRIES = 3                       # the first and two more for one cause, then a person
 A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
@@ -334,6 +336,11 @@ class Here:
     def bring(self, run, to):
         shutil.copytree(os.path.join(self.home, "runs", run, "back"), to)
 
+    def log(self, run):
+        """The end of what the preparation said."""
+        with open(os.path.join(self.home, "runs", run, "log"), errors="replace") as fh:
+            return fh.read()[-LOG_CHARS:]
+
     def forget(self, run):
         shutil.rmtree(os.path.join(self.home, "runs", run), ignore_errors=True)
 
@@ -408,11 +415,23 @@ class There(Here):
             except (tarfile.TarError, EOFError, OSError) as e:
                 raise Held(f"the request came back cut off ({type(e).__name__})") from None
 
+    def log(self, run):
+        rc, out, err = self.ssh(f"tail -c {LOG_CHARS} {self.home}/runs/{run}/log")
+        return out.decode("utf-8", "replace") if rc == 0 else f"the log did not come back (exit {rc}: {err})\n"
+
     def forget(self, run):
         self.ssh(f"rm -rf {self.home}/runs/{run}")
 
 
 # ---------------------------------------------------------------- what the lines beside may change
+
+def by_chance(checks):
+    """(the failed steps of CHECKS that were red by chance, how many failed otherwise). By chance: green on main and not red every time
+    with the lines. A step that is red on main too has a row under "unsteady" as well, with its cases, and it stays red."""
+    rows = {row["step"] for row in checks.get("unsteady", []) if "cases" not in row}
+    chance = [step for step in checks["failed_steps"] if step in rows]
+    return chance, len(checks["failed_steps"]) - len(chance)
+
 
 def rows_out(text, runtime, version, platforms=None):
     """TEXT of a cells file without RUNTIME's lines beside=VERSION, and without the note above them once none is left ->
@@ -871,8 +890,10 @@ class Road:
                 raise Held(f"no end of the preparation on {place.words} after {HOST_LIMIT_S // 3600} h")
             time.sleep(float(os.environ.get("BENCH_ROAD_POLL_S", 60)))
         if found["rc"] != 0:
-            place.forget(run)                   # the next try starts afresh
-            raise Held(f"the preparation failed: {found['why']}")
+            kept = os.path.join(rel.folder, "preparation.log")      # its last line is cut short in the ledger, and the next try starts afresh
+            write(kept, place.log(run))
+            place.forget(run)
+            raise Held(f"the preparation failed: {found['why']}; all of it: {os.path.relpath(kept, self.top)}")
         if found["kind"] == "none":
             place.forget(run)
             return found, None
@@ -951,7 +972,7 @@ class Road:
             path = self.path(tmp) / "workflow.yml"
             path.write_text(self.show((rel.state.get("checked") or {}).get("base") or rel.request["base"], WORKFLOW), encoding="utf-8")
             steps = len(list(self.vt.workflow_steps(path)))
-        if found["passed"] + len(found.get("unsteady", [])) != steps:       # one that is red by chance speaks against nothing
+        if found["passed"] + found["failed"] != steps or by_chance(found)[1]:
             return f"{found['passed']} of its {steps} checks ran and passed"
         return None
 
@@ -981,8 +1002,26 @@ class Road:
             raise Held(f"the checks speak against the new lines: {'; '.join(against)[:250]}")
         return found
 
+    def wishes(self):
+        """The `drop` commands typed while a tick worked, done now; what cannot be pushed yet stays for the next tick."""
+        for rel in self.releases():
+            path = os.path.join(rel.folder, WISH)
+            if not os.path.exists(path):
+                continue
+            wish, self.events = read(path), []
+            try:
+                self.drop(rel, wish["why"], "a person", wish["platform"])
+            except (Waits, Held) as e:
+                self.notes.append(f"{rel.name}: a person takes it out: {e}")
+                continue
+            self.close(rel, wish["why"], wish["platform"])
+            os.remove(path)
+            self.notes.append(f"{rel.name}: a person took it out: " + "; ".join(self.events or ["its lines are not in the lists"]))
+
     def land(self, rel, by):
         for n in range(ROUNDS):
+            if any(os.path.exists(os.path.join(r.folder, WISH)) for r in self.releases() if r.release == rel.release):
+                raise Waits("nothing goes onto main: a person takes it out")
             tip = self.fetch()
             if self.find_landed(rel, tip):
                 return
@@ -1068,8 +1107,8 @@ class Road:
                        "lines and their numbers do not change. This takes the lines out again:\n"
                        f"python3 scripts/release_road.py drop {rel.release}\n"
                        f"Checks on this change: {checks['passed']} passed, all: {checks['total']}.\n"
-                       + ("" if not checks["failed"] else "The others fail without it too.\n" if not checks.get("unsteady") else
-                          "".join(f"Not steady, with it or without: {row['step']}\n" for row in checks["unsteady"])))
+                       + "".join(f"Not steady, with it or without: {step}\n" for step in by_chance(checks)[0])
+                       + ("The others fail without it too.\n" if by_chance(checks)[1] else ""))
             return self.commit(tip, index, message, tmp)
 
     def builds_to_drop(self, rel, tip, files):
@@ -1787,6 +1826,8 @@ class Road:
         if self.auto_wrong:
             self.notes.append(self.auto_wrong)
         tip = self.fetch()
+        self.wishes()
+        tip = self.dp.rev(self.top, OWN_REF)
         known = {r.name: r for r in self.releases()}
         upstream = self.upstream(tip, known)
         rows, index = self.scan(tip, upstream)
@@ -1814,6 +1855,7 @@ class Road:
             # the whole words once, then only that nothing changed
             parts.append(f"{rel.name}: " + "; ".join([*self.events, words if words != before else "as before"]))
             rel.save(told=words)
+        self.wishes()
         said = os.path.join(self.top, STATES_REL, "notes.json")
         old = read(said) if os.path.exists(said) else []
         write(said, [steady(n) for n in self.notes])
@@ -1913,6 +1955,11 @@ def main(argv=None):
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            if args.command == "drop" and not args.dry_run and os.path.isdir(os.path.join(top, STATES_REL, args.release)):
+                rel = find(top, args.release)
+                write(os.path.join(rel.folder, WISH), dict(why=args.why, platform=AUTO_NAMES.get(args.platform), at=started))
+                log(f"another tick runs: it puts no line of {rel.release} onto main any more, and takes out those that are there before it ends")
+                return 0
             log("another tick runs: nothing done")
             if args.command == "tick":
                 ledger(top, started, t0, "BUSY", "another tick was still at work", 0)
@@ -1936,6 +1983,8 @@ def main(argv=None):
                     if later.release == rel.release and later.round > 1:
                         os.rename(later.folder, os.path.join(rel.folder, f"before-{n}", later.name))
             else:
+                if not rel.step("prepared"):        # an archive that was published again has another sum in today's index
+                    shutil.rmtree(os.path.join(rel.folder, "inputs"), ignore_errors=True)
                 rel.save(stop=None, told=None, person=None)
             print(f"{rel.name}: the next tick {'starts again with it' if rel.state.get('closed') else 'tries again'}")
             return 0

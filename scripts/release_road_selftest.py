@@ -441,8 +441,16 @@ def limit_checks(w):
     request = read(path)
     whole = dict(total=3, passed=3, failed=0, failed_steps=[], new_failures=[])
     slow = dict(whole, passed=2, failed=1, failed_steps=["planted"], unfinished=["planted"])
+    # red on main too, which the switch never covers, whatever else was red by chance
+    red = dict(whole, passed=2, failed=1, failed_steps=["planted"])
+    chance = {"step": "sometimes", "with it": ["FAIL(1)", "PASS"], "without it": ["PASS"]}
+    one_more = {"step": "planted", "cases": ["b"], "with it": ["FAIL(1)", "FAIL(1)"], "without it": ["FAIL(1)", "FAIL(1)"]}
     for checks, words in ((dict(base=whole, beside=dict(whole, total=2, passed=2)), "speak against the new lines: 1 of 3 checks did not run"),
                           (dict(base=whole, beside=dict(whole, passed=2)), "2 of its 3 checks ran and passed"),
+                          (dict(base=red, beside=dict(red, unsteady=[chance])), "2 of its 3 checks ran and passed"),
+                          (dict(base=red, beside=dict(red, unsteady=[one_more])), "2 of its 3 checks ran and passed"),
+                          (dict(base=red, beside=dict(red, passed=1, failed=2, failed_steps=["planted", "sometimes"], unsteady=[chance, one_more])),
+                           "1 of its 3 checks ran and passed"),
                           (dict(base=slow, beside=slow), "speak against the new lines: did not finish: planted"),
                           (dict(base=whole, beside=dict(whole, total=0, passed=0)), "speak against the new lines: no check of the beside part ran"),
                           (dict(base=whole, beside=None), "the request was made without checks"),
@@ -1785,7 +1793,7 @@ def twice(w):
         fcntl.flock(lock, fcntl.LOCK_EX)
         w.tick()
         assert w.ledger()[-1]["verdict"] == "BUSY" and w.runs() == 0
-        w.road("drop", NAME, rc=1)
+        w.road("retry", NAME, rc=1)
     w.tick()
     assert w.ledger()[-1]["verdict"] == "OK" and w.runs() == 1
 
@@ -1847,6 +1855,42 @@ def host(w):
 
 
 @case()
+def wish(w):
+    """a drop typed while a tick works keeps that tick from landing, or takes the lines out before it ends"""
+    w.switch(beside_auto=True, push_bench=False)
+    w.tick()
+
+    def while_it_works():
+        with open(w.top / rr.STATES_REL / ".lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            assert "another tick runs: it puts no line" in w.road("drop", NAME, "--why", "it answers nonsense")
+    while_it_works()
+    os.environ.update(w.env)
+    road = rr.Road(str(w.top))
+    road.fetch()
+    try:
+        road.land(road.releases()[0], "a person")
+    except rr.Waits as e:
+        assert "a person takes it out" in str(e)
+    else:
+        raise AssertionError("it landed")
+    w.switch(push_bench=True)
+    said = w.tick()
+    assert "a person took it out" in said and w.beside() == 0 and w.state["closed"] == "taken out: it answers nonsense" and not (w.folder / rr.WISH).exists(), said
+    w.road("retry", NAME)
+    w.tick()
+    assert w.beside() == 3
+    while_it_works()
+    # not in hours without a push: it stays asked for
+    today = rr.DAYS[datetime.date.today().weekday()]
+    w.paths(no_push=[f"{today} 00:00-23:59"])
+    assert "a person takes it out: held: nothing is pushed" in w.tick() and w.beside() == 3 and (w.folder / rr.WISH).exists()
+    w.paths()
+    w.tick()
+    assert w.beside() == 0 and w.state["closed"] == "taken out: it answers nonsense"
+
+
+@case()
 def damaged(w):
     """a preparation that was cut short, or that came back damaged, is started again and never used"""
     os.environ.update(w.env)
@@ -1873,6 +1917,14 @@ def loud(w):
     w.push({"scripts/version_trigger.py": "raise SystemExit('no such option')\n"})
     said = w.tick(1)
     assert "the preparation failed: " in said and "no such option" in said and "exit 1" in said, said
+    kept = w.folder / "preparation.log"
+    assert f"all of it: {kept.relative_to(w.top)}" in said and "$ " in kept.read_text() and "no such option" in kept.read_text()
+    # tried again by a person, it reads the index of that day
+    stamp = w.folder / "inputs/index.json"
+    stamp.write_text("{}")
+    w.road("retry", NAME)
+    w.tick(1)
+    assert read(stamp) == vts.index_data()
     with tempfile.TemporaryDirectory() as tmp:
         assert not os.listdir(tmp)
 
