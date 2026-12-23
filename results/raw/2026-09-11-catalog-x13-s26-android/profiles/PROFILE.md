@@ -88,7 +88,7 @@ softmax                                    0.0       0.9      n/a  0/14
 qwen25_1_5b_q8 cpu: nodes 330; prefill turn (128, 701.827084); decode turn (256, 9359.326715); speeds {'Prefill': 182.38, 'Decode': 27.35}; profiled sum decode 9046 ms, prefill 674 ms
 qwen25_1_5b_q8 gpu: nodes 2679; prefill turn (128, 317.74099); decode turn (256, 24643.987074); speeds {'Prefill': 402.84, 'Decode': 10.39}; profiled sum decode 8641 ms, prefill 151 ms
 
-=== qwen25_1_5b_q8 decode: ms summed over the turn (256 decode steps / all prefill calls); (n nodes) ===
+=== qwen25_1_5b_q8 decode: ms summed over the recorded calls (256 decode steps asked for / all prefill calls); (n nodes) ===
 node type                               cpu ms    gpu ms  gpu/cpu  nodes cpu/gpu
 Fully Connected GEMM                    5823.5       0.0     0.00  6/0
 Batch Matrix Multiply GEMM              3003.4       0.0     0.00  2/0
@@ -111,7 +111,7 @@ reshape -> add                             0.0      37.1      n/a  0/28
 Add                                       28.7       0.0     0.00  10/0
 Sigmoid                                   28.7       0.0     0.00  1/0
 
-=== qwen25_1_5b_q8 prefill: ms summed over the turn (256 decode steps / all prefill calls); (n nodes) ===
+=== qwen25_1_5b_q8 prefill: ms summed over the recorded calls (256 decode steps asked for / all prefill calls); (n nodes) ===
 node type                               cpu ms    gpu ms  gpu/cpu  nodes cpu/gpu
 Fully Connected GEMM                     399.0       0.0     0.00  6/0
 Batch Matrix Multiply GEMM               182.5       0.0     0.00  2/0
