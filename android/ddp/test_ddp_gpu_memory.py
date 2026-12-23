@@ -38,7 +38,8 @@ TOOLS = {
     "logcat": "#!/bin/sh\nexit 0\n",
     "taskset": '#!/bin/sh\nshift\nexec "$@"\n',
     "timeout": '#!/bin/sh\nshift 3\nexec "$@"\n',
-    "pgrep": '#!/bin/sh\ncat "$PHONE/pid"\n',
+    # the number of this launch's engine, which may need a while to start; it takes the number back when it ends
+    "pgrep": '#!/bin/sh\nn=0\nuntil [ -s "$PHONE/pid" ] || [ $n -ge 900 ]; do sleep 0.1; n=$((n + 1)); done\ncat "$PHONE/pid"\n',
     # 500 MiB at the first answer of a launch, 400 MiB from the second on
     "dumpsys": """#!/bin/sh
 [ "$1" = -t ] && shift 2
@@ -52,17 +53,32 @@ case "$1" in
 esac
 """,
 }
-# maps a DRM render node, as an engine on that driver does, and holds still
+# maps a DRM render node, as an engine on that driver does, and holds still until the sampler's log says that it has been looked at. So a slow
+# computer takes longer and changes nothing
 ENGINE = """#!/usr/bin/env python3
-import mmap, os, time
+import glob, mmap, os, sys, time
 phone = os.environ["PHONE"]
+looked = " settled end " if os.environ["GPU_READ"] and "--backend=gpu" in sys.argv else "VmRSS"
+
+def times():
+    count = 0
+    for path in glob.glob(f"{phone}/data/local/tmp/llmbench/ddp-out/**/*.log", recursive=True):
+        with open(path, errors="replace") as fh:
+            count += fh.read().count(looked)
+    return count
+
+before = times()
 if os.path.exists(f"{phone}/asked"):
     os.remove(f"{phone}/asked")
 with open(f"{phone}/dev/dri/renderD128", "r+b") as fh:
     node = mmap.mmap(fh.fileno(), 4096)
-with open(f"{phone}/pid", "w") as fh:
+with open(f"{phone}/pid.new", "w") as fh:
     fh.write(str(os.getpid()))
-time.sleep(2.7)
+os.rename(f"{phone}/pid.new", f"{phone}/pid")
+end = time.time() + 90
+while times() == before and time.time() < end:
+    time.sleep(0.1)
+os.remove(f"{phone}/pid")
 print(open(f"{phone}/engine-output").read(), end="")
 """
 
@@ -185,8 +201,9 @@ class Route(Lab):
                     shutil.copy(part["local"], dest)
         argv = [re.sub(r"^--(thermal_wait|cpucap_wait|budget|wait_total)=.*", r"--\1=0", a).replace(run_cell.DEV_DIR, dev)
                 for a in job["args"]]
-        env = dict(os.environ, PHONE=phone, PATH=os.path.join(phone, "tools") + os.pathsep + os.environ["PATH"])
-        done = subprocess.run(["sh", run_ddp.WRAPPER, *argv], capture_output=True, text=True, timeout=120, env=env)
+        env = dict(os.environ, PHONE=phone, PATH=os.path.join(phone, "tools") + os.pathsep + os.environ["PATH"],
+                   GPU_READ="1" if any(a.startswith("--gpu_memory=") for a in argv) else "")
+        done = subprocess.run(["sh", run_ddp.WRAPPER, *argv], capture_output=True, text=True, timeout=900, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         campaign = os.path.join(self.root, f"campaign-{job['index']}")
         art = os.path.join(campaign, "ddp", "session-x", job["displayName"], "execution-x", "artifacts",
