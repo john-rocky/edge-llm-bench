@@ -1,6 +1,6 @@
 import SwiftUI
 #if canImport(Darwin)
-import Darwin   // exit()
+import Darwin   // fflush(), _exit()
 #endif
 
 /// The lab build of the bench app (ios/BenchmarkApp/project-ddp.yml): the app's headless path with
@@ -44,9 +44,11 @@ struct DDPRunView: View {
                 return
             }
             let outcome = await DDPHarness.run(spec: spec, show: { lines.append($0) })
-            // As HeadlessRunnerView.finish: give stdout and the record writes a moment, then exit.
+            // As HeadlessRunnerView.finish: give stdout and the record writes a moment, then end.
             try? await Task.sleep(nanoseconds: 600_000_000)
-            exit(outcome.code ?? 2)
+            // Not exit(): it runs the engines' static destructors, and llama.cpp aborts there while a model is still loaded.
+            fflush(nil)
+            _exit(outcome.code ?? 2)
         }
     }
 }
