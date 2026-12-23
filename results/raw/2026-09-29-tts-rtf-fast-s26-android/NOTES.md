@@ -16,7 +16,7 @@ job's own session of the night before (104.7, `2026-09-28-dashboard-v1-s26-andro
 litert-lm-gpu anchor: 57.77 / 52.53 / 52.14, median 52.53 (1.01 against the first anchor's 52.03, 0.94
 against 55.98 the night before; not gating).
 
-## The table (Qwen3-TTS-12Hz-0.6B-Base, the public LiteRT reference pipeline's own Android app built with the fast-path auto-select, `com.google.ai.edge.litert:litert` 2.1.6 CompiledModel, CPU / XNNPACK; both rows in one sitting, interleaved default, fast, default, fast, default, fast; 120 s before every launch)
+## The table (Qwen3-TTS-12Hz-0.6B-Base, the public LiteRT reference pipeline's own Android app built with the fast-path auto-select, `com.google.ai.edge.litert:litert` 2.1.6 CompiledModel, CPU / XNNPACK; both rows in one session, interleaved default, fast, default, fast, default, fast; 120 s before every launch)
 
 RTF = synthesize() wall / audio seconds, **median of 3 launches, range in brackets**; the stage clocks
 are the engine's own (medians).
@@ -26,7 +26,7 @@ are the engine's own (medians).
 | default: `talker_int4` + `mtp_fp32` (2 threads) + `codec_decoder_fp32` | **9.13** [8.94–9.26] | 84.8 [82.9–86.0] | 9.28 (116) | 0.29 / 5.19 / 70.61 / 7.42 | 2.23 [2.12–3.85] | 3,778 | passes: WER **0.148** ×3 (parakeet: "voice snapped with" doubled at a 5 s chunk seam + "used a command"), **0.000** ×3 (whisper-tiny) |
 | fast (`recipe=mtp-folded-int8-codec-split`): `talker_int4` + `mtp_folded_int8` (4 threads, in-graph greedy residuals) + `codec_partA` fp32 / `codec_partB` FORCE_FP16 | **1.72** [1.67–1.73] | 14.6 [14.2–14.6] | 8.48 (106) | 0.33 / 4.32 / 6.68 / 2.63 | 4.16 [4.13–4.19] | 4,035 | passes: WER **0.074** ×3 (parakeet: "voice was I snapped"), **0.037** ×3 (whisper-tiny: "wraps" for "raps") |
 
-In this sitting the default row's RTF is **5.3 ×** the fast row's (9.13 / 1.72). Per 80 ms frame the MTP
+In this session the default row's RTF is **5.3 ×** the fast row's (9.13 / 1.72). Per 80 ms frame the MTP
 stage takes 609 ms in the default row and 63 ms in the fast row, the codec 64 and 25 ms, the talker 45 and
 41 ms (medians of the per-launch stage clock / frames). The host glue outside the four stage clocks is
 0.6 s in every launch of both rows.
@@ -57,7 +57,7 @@ codebooks by argmax inside the folded graph, and only the first codebook draws f
 ## Findings
 
 1. **On the Galaxy S26 CPU the app's fast graphs synthesize the 27-word sentence at RTF 1.72, the default
-   graphs at 9.13 in the same sitting** — 14.6 s for 8.5 s of speech, and 84.8 s for 9.3 s. The MTP
+   graphs at 9.13 in the same session** — 14.6 s for 8.5 s of speech, and 84.8 s for 9.3 s. The MTP
    stage goes from 83 % of the default row's time to 46 % of the fast row's (70.6 → 6.7 s); the codec from
    7.4 to 2.6 s; the talker, the same graph in both rows, is now the second-largest stage (4.3 s).
 2. **The fast row changes three things at once, and this capture does not separate them**: the MTP fold

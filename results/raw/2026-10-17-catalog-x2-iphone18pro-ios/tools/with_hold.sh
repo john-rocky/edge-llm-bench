@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run a command under the shared iPhone hold (hold_cli.py / queue_cli.py of the conversion lane): enqueue
+# Run a command under the shared iPhone hold: enqueue
 # under <name>, wait for the hold with this process as keeper, export HOLD_DEADLINE (start + <minutes> * 60 - 120 s),
-# run the command, release on exit whatever happens. One sitting per call; 45 minutes at most (house rule).
+# run the command, release on exit whatever happens. One command per call; 45 minutes at most.
 #
 #   tools/with_hold.sh <name> <minutes> -- <command...>
 set -euo pipefail

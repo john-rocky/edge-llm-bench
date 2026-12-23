@@ -11,7 +11,7 @@ LiteRT tree, and (2) the two configs measured on what the public runtime has tod
   ran; `ioreg` GPU "Device Utilization %" sampled 3× before each run is in `logs/runlog.txt` (0–99 %, bursts from
   WindowServer/other apps), load average 4–6. Accepted on control speed: the 9-flag 1,024/256 decode rates (0.6B 244–257,
   4B 105–108 tok/s) match the 09-11 readings on this path (243 / 103 with `litert_lm_main`); no strict quiet gate.
-- Binary: `litert_lm_advanced_main` built from the LiteRT-LM v0.17.0 tag (worktree `~/code/litert-lm-0170-mac`,
+- Binary: `litert_lm_advanced_main` built from the LiteRT-LM v0.17.0 tag (in a worktree at that tag,
   `bazel build //runtime/engine:litert_lm_advanced_main`, bazel 7.6.1, Xcode 27.0; built 2026-09-16 03:25 JST for the
   MiniCPM5 profile run), sha256 `56137e57554be93532d7b84f03717ab275af6b105dd47134d7bfdaca68d52910`. The
   accelerator is selected by the run dir: binary + `libGemmaModelConstraintProvider.dylib`
@@ -27,7 +27,7 @@ LiteRT tree, and (2) the two configs measured on what the public runtime has tod
 - Models (APFS clones of the files published on 2026-09-11 to
   mlboydaisuke/Qwen3-{0.6B,4B}-LiteRT-gpu-composites; fixed `prefill_1024`, cache 32771, `LlmMetadataProto` override with
   `max_num_tokens 4096`; fresh dirs, no mldrift caches, `--disable_cache=true` everywhere): see `sha256.txt`.
-- Build attempts (`build/`): LiteRT worktree `~/code/LiteRT-761d99cb` at `761d99cb90e20c67efcb3fe1119a60c92381bd1a`,
+- Build attempts (`build/`): a LiteRT worktree at `761d99cb90e20c67efcb3fe1119a60c92381bd1a`,
   bazel 7.7.0 (bazelisk 1.29.0), Xcode 27.0 RC (27A266a), `configure.py` with the macOS CI env
   (`PYTHON_BIN_PATH`, `TF_NEED_CUDA=0`, `TF_NEED_ROCM=0`, `TF_SET_ANDROID_WORKSPACE=0`, `CC_OPT_FLAGS=-Wno-sign-compare`).
   1: `-c opt --config=darwin_arm64` → `Config value 'darwin_arm64' is not defined in any .rc file` (4 s).
@@ -42,7 +42,7 @@ LiteRT tree, and (2) the two configs measured on what the public runtime has tod
   --benchmark=true --num_iterations=3 --max_num_tokens=1280 --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256`;
   `b31k` = same with `--max_num_tokens=32768 --benchmark_prefill_tokens=31744` (the runtime rewrites the bundle's
   32771 cache axis to 32768: `magic_number_utils.cc:120 … target_number=32768`); `run` = `--input_prompt=<996-token
-  passage> /no_think --max_num_tokens=4096 --disable_cache=true` (text check); 8Q gate = `gate8q_adv.py` (one process per
+  passage> /no_think --max_num_tokens=4096 --disable_cache=true` (text check); 8-question check = `gate8q_adv.py` (one process per
   question, `/no_think`, 8 questions/regexes). Every command: `logs/runlog.txt`.
 - Void rows: the 11-flag bundles on the release dylib load with the 09-11 shape mismatches (28 / 108) and emit token
   salad; their tok/s are recorded for the record only and are not measurements.

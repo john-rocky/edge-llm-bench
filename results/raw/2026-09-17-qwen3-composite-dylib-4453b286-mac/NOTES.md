@@ -44,7 +44,7 @@ that kernel.
   the composites (273 B: sawmill → fishing → small brick works → tourism, railway 1879; `logs/new_4b_11_answer.txt` vs
   `logs/new_4b_9_answer.txt`). The two 0.6B files both answer with four industries and the 1879 railway, in different wording
   (`logs/new_06b_*_answer.txt`). On 09-16 with the release dylib the same composite files gave 28 / 108 mismatches and token salad.
-- 8-question gate on Metal (`scripts/gate8q_adv.py`, one process per question, `/no_think`; `logs/gate8q_new_*.json`,
+- 8-question check on Metal (`scripts/gate8q_adv.py`, one process per question, `/no_think`; `logs/gate8q_new_*.json`,
   `logs/driver.log`): **Qwen3-4B composites on 8/8, Qwen3-4B composites off 8/8, Qwen3-0.6B composites off 8/8, Qwen3-0.6B
   composites on 7/8** — the rhyme prompt ("Roses are red, violets are ___") returns `violets.`; every other answer is right and no
   run logs a mismatch. CPU path (`--backend=cpu`, XNNPACK, same binary and bundles; `scripts/gate8q_adv_backend.py`, `logs/gate8q_cpu_06b_*.json`): both 0.6B files score 7/8 with the same miss (capital → "Hachioji."; the 09-11 Metal miss on the non-composite file was "Hokkaido.") and both answer the rhyme prompt "violets are blue." — and the 0.6B file without the composites answers the rhyme prompt "green, blue, or white." on Metal (today on the new dylib,

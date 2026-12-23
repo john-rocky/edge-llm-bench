@@ -36,7 +36,7 @@ android/scripts/build_litert_lm_main.sh, android/engine-pins.json, ios/ddp/{run_
 README.md}, .github/workflows/data-pipeline.yml.
 
 Second rebase, 2026-10-16 20:22:03-20:22:45 JST, git reflog (origin/main moved at 20:02:18, after the first rebase: d6077c6b, another
-lane's 54 summary rows of 10 DDP m1q-36 sessions; seen at 20:18 with `git rev-parse origin/main`, then fetched):
+job's 54 summary rows of 10 DDP m1q-36 sessions; seen at 20:18 with `git rev-parse origin/main`, then fetched):
 this round's staged work set aside as a temporary WIP commit, `git rebase origin/main`, the WIP commit undone with
 `git reset --soft HEAD~1` (its changes staged again; no stash).
 

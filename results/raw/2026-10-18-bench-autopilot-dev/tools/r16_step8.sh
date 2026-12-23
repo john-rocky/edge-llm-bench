@@ -1,7 +1,7 @@
 #!/bin/bash
-# Round 16, step 8: the iPhone 18 Pro leg, after the supervisor's go. Two parts, because the job route reads the
+# The iPhone 18 Pro leg. Two parts, because the job route reads the
 # main checkout's cells file and the push does not:
-#   push  a keeper (a sleep, 45 min at most) queues for the phone and takes its hold (queue_cli.py enqueue + wait);
+#   push  a keeper (a sleep, 45 min at most) queues for the phone and takes its hold;
 #         push_mlx_4bit_18pro.sh --keeper <pid> copies the two 4bit bundles over USB and checks every file's size;
 #         the hold is released.
 #   job   once matrices/mlx-gemma4-file-ios.cells is in main and no other keeper waits in the phone's line, the job

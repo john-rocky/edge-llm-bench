@@ -1,8 +1,7 @@
 """Host side of the ORT GenAI Galaxy S26 smoke (round r2, 2026-10-07), by hand.
 
-Run only while this session owns the S26 hold (queue_cli.py wait) and after the
-supervisor's go. One phase per call; everything seen is appended to host.log
-next to this file with the wall-clock time.
+Run only while no other job uses the phone. One phase per call; everything
+seen is appended to host.log next to this file with the wall-clock time.
 
   probe                 the device-busy probe list (lock, hold, host drivers,
                         engine processes on the phone, thermal, cpufreq, battery)

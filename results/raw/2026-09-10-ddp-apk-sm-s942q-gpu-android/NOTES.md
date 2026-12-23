@@ -1,6 +1,6 @@
 # 2026-09-10 11:40–11:43 JST — Galaxy S26, GPU backend, first attempt: the APK could not load OpenCL
 
-Same device, model and APK build as the gate2 CPU run, `backend=gpu`. Every gate question and every
+Same device, model and APK build as the gate2 CPU run, `backend=gpu`. Every question of the check and every
 run failed at the first message with `LiteRtLmJniException: … Can not find OpenCL library on this
 device`. The device has OpenCL (the native binary's GPU rows on this S26 use it); the cause is the
 app manifest: Android 12+ hides vendor libraries from apps that do not declare them with

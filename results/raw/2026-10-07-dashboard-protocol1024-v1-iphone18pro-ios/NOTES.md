@@ -54,7 +54,7 @@ wall time, with no cache file written and the same decode rate as launches 2-4; 
 The two weight caches rewritten here (Qwen3-1.7B, last written 2026-10-06T03:55:12Z; Qwen3-4B, 04:59:52Z) are the two
 written while the phone ran iOS 27.0 (its last 27.0 record: 06:04:01Z; its first 27.2 record: 07:41:54Z); the
 Qwen3-0.6B, Gemma 4 E2B and Gemma 4 E4B weight caches, written on 27.2 (12:49:50Z, 13:02:07Z, 15:02:53Z), were kept.
-No program cache was written in this sitting. Why the two were rebuilt is not established.
+No program cache was written in this session. Why the two were rebuilt is not established.
 
 Import (scripts/import_native_benchmark.py at main 1df9480, `--schema-v1`, one call per model, run from the repo root):
 
@@ -66,7 +66,7 @@ Import (scripts/import_native_benchmark.py at main 1df9480, `--schema-v1`, one c
       --device iPhone19,2 [--first-ever 1]
 
 `--like` is a record the same app wrote on the same phone and OS a few minutes later, so `device.systemVersion` (27.2),
-`engineVersion` / `engineArtifact` and `model` come from this sitting's own app (a 2026-10-06 record would carry
+`engineVersion` / `engineArtifact` and `model` come from this session's own app (a 2026-10-06 record would carry
 systemVersion 27.0). Each record: `timestamp` = the launch's start, `metrics` = the line's rates, TTFT, init seconds,
 memory, token counts, context, `wallSeconds`, `coldRun: true`, `initialThermalState` / `finalThermalState`
 (`nominal`), `firstEver: true` on the three launches above; `conditions` = instrument, launchIndex, run 1 / runs 1.

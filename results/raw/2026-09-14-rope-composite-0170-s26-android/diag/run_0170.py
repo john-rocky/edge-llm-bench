@@ -13,7 +13,7 @@ Two witnesses for 0.17.0:
         run_local.sh --no-build --no-gate --runs 1).
 
 Every bundle is pushed under a fresh litert-local id (…-e0170) so the v0.17.0 runtime never reads or
-overwrites the ML Drift / XNNPACK caches the v0.16.0 lane keeps beside its own copies (the cache key is
+overwrites the ML Drift / XNNPACK caches the v0.16.0 runs keep beside their own copies (the cache key is
 name + size, not engine version); each copy and its caches are removed after its cell.
 
 Records land in this diag/ dir (outside app-path-android/, so build_summary.py never counts them —

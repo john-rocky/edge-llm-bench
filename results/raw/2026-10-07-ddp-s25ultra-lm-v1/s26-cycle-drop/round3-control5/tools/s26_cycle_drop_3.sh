@@ -100,7 +100,7 @@ run() {  # run <tag> <num_iterations> <clear_caches 0|1> [extra flags...]: one p
 }
 first_decode() { grep -o 'Decode Speed: [0-9.]*' "$OUT/$1.logcat.txt" | head -1 | awk '{print $3}'; }
 
-# round 3: the round-1 arguments only, five 3-iteration processes on the quiet phone (no other lane on it), 60 s apart,
+# round 3: the round-1 arguments only, five 3-iteration processes on the quiet phone (no other job on it), 60 s apart,
 # after one cache-writing process; the screen state (dumpsys power mWakefulness) and the count of SurfaceFlinger
 # "Capture layer list" lines (screenshots by anyone) are logged per process.
 wake() { A shell "dumpsys power | grep -m1 'mWakefulness='" | tr -d '\r '; }

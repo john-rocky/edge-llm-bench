@@ -1,6 +1,6 @@
 #!/bin/bash
 # r18_s26_cool.sh LEG... (LEG = gpu | cpu) - round r18's Galaxy S26 sittings after the 15:18 refusal (the job's preflight read
-# the CPU ceiling capped at 2668/4742 MHz right after another lane's sitting; supervisor 16:5x): per leg, a keeper joins the
+# the CPU ceiling capped at 2668/4742 MHz right after another job's run): per leg, a waiting process joins the
 # END of the shared S26 queue (no front) and takes the hold; then the cool check of r15's chain (sitting2_r15.sh `cool_now`):
 # "Thermal Status: 0" and every cpufreq policy's scaling_max_freq at its cpuinfo_max_freq, read every 30 s, 21 reads (10 min).
 # Cool = the job with BENCH_SITTING=1 --hold-held-by <keeper>, the hold released when it ends. Not cool = the hold released,

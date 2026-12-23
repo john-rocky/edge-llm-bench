@@ -63,7 +63,7 @@ batt=$(A shell dumpsys battery | grep -E '^  (level|temperature)' | tr -d '\r' |
 say "PREFLIGHT ok: battery $batt free $(A shell df -h /data/local/tmp | tail -1 | awk '{print $4}' | tr -d '\r'); uptime $(A shell uptime | tr -d '\r'); zones battery/sys-therm-0 (m°C) gpu MHz: $(dtemp)"
 lvl=$(A shell dumpsys battery | grep -E '^  level' | tr -dc '0-9'); [ "${lvl:-0}" -ge 30 ] || { say "STOP battery level $lvl < 30"; exit 4; }
 w=$(wake); say "SCREEN before the runs: $w"
-case "$w" in *Dozing*|*Asleep*) ;; *) say "STOP screen is not dozing ($w): another lane may be using the phone"; exit 6;; esac
+case "$w" in *Dozing*|*Asleep*) ;; *) say "STOP screen is not dozing ($w): another job may be using the phone"; exit 6;; esac
 
 # push the binary and its six libraries; sha256 of each checked on the phone
 A shell "mkdir -p $DEV" || exit 5

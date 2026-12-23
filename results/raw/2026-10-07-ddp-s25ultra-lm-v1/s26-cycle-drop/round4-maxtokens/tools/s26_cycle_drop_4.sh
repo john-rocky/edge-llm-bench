@@ -108,7 +108,7 @@ first_decode() { grep -o 'Decode Speed: [0-9.]*' "$OUT/$1.logcat.txt" | head -1 
 wake() { A shell "dumpsys power 2>/dev/null | grep -m1 'mWakefulness='" | tr -d '\r '; }
 maxtok() { grep -m1 -o 'max_tokens: [0-9]*' "$OUT/$1.logcat.txt" | tail -1; }
 w=$(wake); say "SCREEN before the runs: $w"
-case "$w" in *Dozing*|*Asleep*) ;; *) say "STOP screen is not dozing ($w): another lane may be using the phone"; exit 6;; esac
+case "$w" in *Dozing*|*Asleep*) ;; *) say "STOP screen is not dozing ($w): another job may be using the phone"; exit 6;; esac
 run D1 1 1
 say "D1 $(maxtok D1) init=$(grep -m1 -o 'Init Total: [0-9.]* ms' "$OUT/D1.logcat.txt")"
 sleep 30

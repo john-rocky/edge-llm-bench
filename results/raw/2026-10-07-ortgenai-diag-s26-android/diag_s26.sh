@@ -1,10 +1,8 @@
 #!/bin/bash
 # Host side of the ORT GenAI Galaxy S26 1K prefill diagnosis (round r2b,
-# 2026-10-07), by hand. adb, perl and POSIX tools only: no python, because the
-# Mac measurement-window guard stops python3 commands while another lane's
-# window is open (round r2's trap). Every phase except dry refuses to run unless
-# the S26 hold names this round's keeper (KEEPER_PID); the supervisor's go comes
-# before the first non-dry phase.
+# 2026-10-07), by hand. adb, perl and POSIX tools only. No python3 on the host
+# while another measurement runs. Every phase except dry refuses to run unless
+# the phone's lock names KEEPER_PID.
 #
 #   dry            no adb: local inputs (binaries against MANIFEST.txt, model
 #                  folder, prompt), the run plan

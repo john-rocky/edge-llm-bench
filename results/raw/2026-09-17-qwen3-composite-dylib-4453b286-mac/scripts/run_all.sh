@@ -34,7 +34,7 @@ $LEG $NEW $M/p1024_06b_9flags/model.litertlm  new_06b_9_B  b31k
 $LEG $NEW $M/p1024_4b_11flags/model.litertlm  new_4b_11_B  b31k
 $LEG $NEW $M/p1024_4b_9flags/model.litertlm   new_4b_9_B   b31k
 echo "=== benchmarks done $(date '+%F %T')  load=$(uptime | sed 's/.*load averages: //')"
-# --- (4) 8Q gates, new dylib: the two composite bundles first, then the two without the composites
+# --- (4) 8-question checks, new dylib: the two composite bundles first, then the two without the composites
 PY=$HOME/venvs/lt094dev/bin/python3; [ -x "$PY" ] || PY=python3
 for pair in new_06b_11:p1024_06b_11flags new_4b_11:p1024_4b_11flags new_06b_9:p1024_06b_9flags new_4b_9:p1024_4b_9flags; do
   L=${pair%%:*}; B=${pair##*:}

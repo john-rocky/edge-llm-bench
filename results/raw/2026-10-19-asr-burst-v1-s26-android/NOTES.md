@@ -99,7 +99,7 @@ summaries: `summary/<tag>.summary.json` (and `.score.json`).
 ### LiteRT CPU, 30 s window, int8 (B-L4: `b-l4-litert-cpu-30s-*`)
 
 - S32 in two processes: the first 46 rows (stopped at a sitting's deadline, no footer), then the
-  other 36 in a later sitting (`start_after` `8463-294828-0029`; the `.resume1` probes). 82 rows,
+  other 36 in a later session (`start_after` `8463-294828-0029`; the `.resume1` probes). 82 rows,
   all counted, none retaken or excluded. RTF_burst 0.21022 = 131.674 s / 626.36 s; median utterance
   RTF 0.2692.
 - Waits: median 15.6 s, max 39.1 s, sum 1355.5 s. Fall during an utterance: median 2.0 %, at most

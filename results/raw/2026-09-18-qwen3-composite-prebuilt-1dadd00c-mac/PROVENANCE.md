@@ -9,7 +9,7 @@ binary, the same host.
   from 10:2x a python program (network only) ran during
   the B round. 1-min load, GPU utilization (3 samples) and any process above 20 % CPU are sampled before every leg into
   `logs/runlog.txt`: `other=[none]` on all 62 legs; load 2.9–7.1.
-- Binary: `litert_lm_advanced_main` built from the LiteRT-LM v0.17.0 tag (worktree `~/code/litert-lm-0170-mac`, built
+- Binary: `litert_lm_advanced_main` built from the LiteRT-LM v0.17.0 tag (in a worktree at that tag, built
   2026-09-16 03:25 JST), sha256 `56137e57554be93532d7b84f03717ab275af6b105dd47134d7bfdaca68d52910` — unchanged from 09-16/09-17.
   Metal is selected by the run dir: binary + `libGemmaModelConstraintProvider.dylib`
   (`8f89bc92…`) + `libLiteRtTopKMetalSampler.dylib` (`a60e9a6e…`, both from the v0.17.0 release) + ONE
@@ -19,7 +19,7 @@ binary, the same host.
 - Accelerator dylibs (`sha256.txt`):
   `run-1dadd00c/libLiteRtMetalAccelerator.dylib` = the LFS object LiteRT-LM `main` carries since `1dadd00c` (committed
   2026-09-17 15:50 -0700, "Update dependencies of litert_lm"; `WORKSPACE` `LITERT_REF = 0da36b31`, UPDATED 2026-09-17), pulled
-  with `GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach ~/code/litert-lm-1dadd00c-wt 1dadd00c` then
+  with `GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach <dir> 1dadd00c` then
   `git lfs pull origin --include="prebuilt/macos_arm64/libLiteRtMetalAccelerator.dylib"` (origin =
   https://github.com/google-ai-edge/litert-lm.git): sha256 `49df4fd58976d981bdb338a7fe8b6ad26424cacbc632d135b6f79b4eb6ee0ed9`,
   16,535,552 B, Mach-O arm64, codesign identifier `build_ml_drift_metal_accelerator_dylib`; `otool -L` lists the same seven
@@ -30,12 +30,12 @@ binary, the same host.
   `run-4453b286/libLiteRtMetalAccelerator.dylib` = the 09-17 prebuilt (LiteRT-LM `4453b286`, LiteRT `1901301f`), sha256
   `dcd3c3ef5e475daa04a32151c1c8bffb31df7095a9633d8200679a7e2167b21a`, 16,483,888 B (identity recorded in the 09-17 directory).
   `run-release/libLiteRtMetalAccelerator.dylib` = v0.17.0 (`ac988ae2…`, 11,486,320 B) — present, not used in today's legs.
-- LiteRT ancestry of the new pin (`~/code/LiteRT`, `git fetch origin main`, `git merge-base --is-ancestor`): `0da36b31` =
+- LiteRT ancestry of the new pin (in a LiteRT clone: `git fetch origin main`, `git merge-base --is-ancestor`): `0da36b31` =
   2026-09-17 13:55 -0700 (merge of PR #9905); `428d2792` (09-01, sdpa), `e7135510` (09-03, QkvNormRope dynamic head
   attributes), `761d99cb` (09-05), `1901301f` (09-15, the 4453b286 pin) AND `89116780` (fused FlashAttention-2 prefill kernel,
   2026-09-15 15:19 -0700) are all ancestors — 35 commits from `1901301f` to `0da36b31`, among them `1b7a2c23` (short_conv_step
   fusion), `c4acb188` (GPU accelerator Maven target), `876bb8d5` (Metal xcframework fix).
-- Exporter and the flag (`~/code/litert-torch-main`, `git fetch upstream main`, upstream = google-ai-edge/litert-torch):
+- Exporter and the flag (in a litert-torch clone: `git fetch upstream main`, upstream = google-ai-edge/litert-torch):
   `use_sdpa_composite_for_prefill` was introduced by `9f8a33f` (2026-08-31, "Optimize sdpa op."); it is read from
   `extra_kwargs` in `LiteRTExportableModuleForDecoderOnlyLMPrefill.forward` (`core/exportable_module.py`) and sets
   `use_sdpa_composite=True` for the prefill signature, so `odml.sdpa_transposed` composites are emitted there too (the published
@@ -61,9 +61,9 @@ binary, the same host.
   `--backend=gpu --disable_cache=true --benchmark=true --num_iterations=3 --max_num_tokens=1280 --benchmark_prefill_tokens=1024
   --benchmark_decode_tokens=256`; `b31k` = same with `--max_num_tokens=32768 --benchmark_prefill_tokens=31744`; `run` =
   `--input_prompt=<996-token passage> /no_think --max_num_tokens=4096 --disable_cache=true` (text check); `runv` / `runp` = `run`
-  + `--min_log_severity=0` / `--enable_profiling=true` (one informational leg each); 8Q gate = `scripts/gate8q_adv.py` (one process
+  + `--min_log_severity=0` / `--enable_profiling=true` (one informational leg each); 8-question check = `scripts/gate8q_adv.py` (one process
   per question, `/no_think`, 8 questions/regexes). Driver: `scripts/run_all.sh`
-  (GPU-serial: compatibility leg → text runs → b1k A/B new/09-17 → b31k A/B → 8Q gates → the 12-flag files on the 09-17 dylib);
+  (GPU-serial: compatibility leg → text runs → b1k A/B new/09-17 → b31k A/B → 8-question checks → the 12-flag files on the 09-17 dylib);
   `scripts/orchestrate.sh` runs the exports, the inventory gate and the driver in one go. Pre-registered decision rule:
   `PREREG.md`. Every command with its timestamp, GPU-utilization samples, load and any other >20 % process: `logs/runlog.txt`;
   per-leg summaries: `logs/driver.log`.

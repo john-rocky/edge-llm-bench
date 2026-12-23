@@ -5,7 +5,7 @@ it after every sitting) through render_leaderboard.arm_row (the one aggregation;
 
 CAMPAIGN = a campaign dir name under results/raw (e.g. 2026-10-19-dashboard-v1-m4max-q06cand-mac). The headline regime
 is warm on the Mac and the iPhone, cold on Android (every Android run is a fresh process). Per pair: decode and prefill
-of the candidate against the current file in the same sitting; "not slower" = both within -3 %; the text check counts
+of the candidate against the current file in the same session; "not slower" = both within -3 %; the text check counts
 come from the rows (text_check). Prints a markdown table.
 """
 import csv

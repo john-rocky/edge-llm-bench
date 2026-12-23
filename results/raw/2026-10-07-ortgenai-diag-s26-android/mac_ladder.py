@@ -1,4 +1,4 @@
-"""Mac CPU prefill ladder: the shape reference for the Galaxy S26 ladder
+"""Mac CPU prefill at rising prompt lengths: the shape reference for the same series on the Galaxy S26
 (ORT GenAI 1K prefill diagnosis, round r2b, 2026-10-07). Its numbers are for
 the shape (does the per-token prefill cost stay flat as the prompt grows?),
 not for comparison with any other row.

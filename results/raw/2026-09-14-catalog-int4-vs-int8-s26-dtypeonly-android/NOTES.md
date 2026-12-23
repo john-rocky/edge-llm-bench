@@ -16,7 +16,7 @@ Cells `matrices/catalog-int4-vs-int8-s26-dtypeonly.cells`, profile pair `…-s26
 12:12 after the anchor phase; at 12:42, after the profile pair, both clusters read 2.23 GHz (the charge/thermal cap this
 phone applies after heavy legs, `devices/galaxy-s26.md`). When it engaged between 12:12 and 12:42 is not known. The two
 files ran interleaved, so the dtype comparison inside this sitting stands; comparisons of these rows with other sessions
-(the 2026-09-13 published-file rows) carry that caveat. A retake with the cap checked before each leg is the fix if a
+(the 2026-09-13 published-file rows) carry that caveat. A retake with the cap checked before each block of runs is the fix if a
 cross-session number is ever quoted from here.
 
 **Both files answer the prompt** (thinking on, as shipped): int8 "On-device AI means that the artificial intelligence

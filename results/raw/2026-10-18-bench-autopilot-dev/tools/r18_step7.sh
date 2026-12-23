@@ -1,5 +1,5 @@
 #!/bin/bash
-# Round 18, step 7 (after the supervisor's go, the cells files in main): the candidate's sittings, one per device and
+# The candidate's sittings (the cells files in main), one per device and
 # cells file, from the main checkout's job route. Lines that start with "R18 " are the ones to read.
 #   mac-stage           APFS clone of the candidate into the yardstick's side-load dir, sha256-checked (no device)
 #   mac-job             the Mac sitting: DD_MAC=.build/dd-mac-q06cand, the job takes the window itself; waits for it
@@ -123,7 +123,7 @@ EOF
     xcrun devicectl device install app --device "$UDID" "$APP" > "$OUT/install.txt" 2>&1 || { say "FAIL install ($OUT/install.txt)"; exit 1; }
     grep -iE 'installationURL|bundleID|databaseSequenceNumber' "$OUT/install.txt" | head -3 | sed 's/^/    /'
     xcrun devicectl device info apps --device "$UDID" --bundle-id "$APPID" > "$OUT/apps-after.txt" 2>&1
-    # the supervisor's 2x2 (13:5x): one GPU short-chat launch per graph x LlmMetadata, engine built or not and the first
+    # the 2x2: one GPU short-chat launch per graph x LlmMetadata, engine built or not and the first
     # error line; (a) and (c) are put in the candidate's place under its name for one launch each (diagnostic, their
     # records stay on the phone outside every campaign: a sitting pulls only records newer than its own start), then
     # the candidate goes back and is hashed again; --purge-engine-cache before every launch (the GPU cache key is the

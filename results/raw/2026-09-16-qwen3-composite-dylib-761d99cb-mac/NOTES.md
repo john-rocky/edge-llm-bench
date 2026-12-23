@@ -27,7 +27,7 @@ graph runs faster; the kernels at the v0.17.0 pin execute it wrong.
 
 ## Correctness on the release dylib (this binary), `logs/rel_*_run.log`
 
-- 0.6B 9 flags: answers the 996-token passage question (industries in order, railway 1879); 8Q gate: see the gate section.
+- 0.6B 9 flags: answers the 996-token passage question (industries in order, railway 1879); 8-question check: see its section.
 - 4B 9 flags: sawmill → fishing → brick works → tourism, railway 1879 — correct.
 - 0.6B / 4B 11 flags: 28 / 108 shape mismatches at load, mixed-script token salad (0.6B), "closures closures …" (4B).
 - `litert_prebuilts.zip` (08-13) dylib on the 11-flag bundles: `14 operations will run on the GPU, and the remaining 560 / 720
@@ -41,7 +41,7 @@ run dir, the tag-built CLI, the bundles and `scripts/leg.sh` are unchanged; drop
 `scripts/run_all.sh`. LiteRT head does not work with the exporter used here (fused FA2 prefill kernel
 + old exporter = wrong output without an error).
 
-## 8-question gate (release dylib, this binary; `logs/gate8q_*.json`, `logs/gates_driver.log`)
+## 8-question check (release dylib, this binary; `logs/gate8q_*.json`, `logs/gates_driver.log`)
 
 - Qwen3-0.6B without the two composites: **8/8**. Qwen3-4B without the two composites: **8/8**. Qwen3-0.6B composite bundle:
   **0/8** — every question loads with the 28 `flash_decode_sdpa` mismatches and returns the same token salad.

@@ -42,7 +42,7 @@ First-ever: the GPU program cache of Qwen3-1.7B, Gemma 4 E2B and Gemma 4 E4B
 during launch 1 of each (file mtime 20:43:44 / 20:48:47 / 20:58:55 = inside that launch) and not by
 any of the 15 later launches, and launch 1's engine init was the longest of the four — so those three
 records carry `metrics.firstEver: true` (fairness-rules §2: the cache build is never the engine's
-speed). The Qwen3-0.6B and Qwen3-4B caches were not written in this sitting (mtimes 2026-10-05 02:03
+speed). The Qwen3-0.6B and Qwen3-4B caches were not written in this session (mtimes 2026-10-05 02:03
 and 2026-10-06 13:08); their launch 1 stays a cold launch.
 Prefill across launches falls into two levels for Qwen3-0.6B, Qwen3-1.7B and Gemma 4 E2B with no
 cache write in between (round 2, which ran the models largest first): the per-launch values below

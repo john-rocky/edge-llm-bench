@@ -18,7 +18,7 @@ TOTAL: 1 objects, 40382152 bytes (38.51MiB)
 exit=0
 ### END 10:43:11 JST
 
-### CMD: source <work>/.venv-nightly/bin/activate && pip show litert-cli-nightly 2>/dev/null | head -2  (the venv (recreated this session: the 10-08 lane's scratchpad venv is gone) and its CLI version)
+### CMD: source <work>/.venv-nightly/bin/activate && pip show litert-cli-nightly 2>/dev/null | head -2  (the venv (recreated this session: the scratchpad venv of 10-08 is gone) and its CLI version)
 ### START 2026-10-09 10:43:11 JST
 Name: litert-cli-nightly
 Version: 0.3.0.dev20261006

@@ -116,7 +116,7 @@ the medians stand (finding 8).
    caches and launches 2–3 wrote new ones. In both cells the cache work sits before the
    request marker, inside the load seconds (Gemma 4 launch 1: 3.25 s vs 0.49 / 0.63).
 
-## Not in this sitting
+## Not measured here
 
 - The folded LFM2.5-VL bundles (litert-torch#1260) on OpenCL; InternVL3-1B and Qwen2-VL-2B
   on the Mac.

@@ -1,6 +1,6 @@
 # attrib3446.py — #3446 rollover attribution, 3 runs (same command, same script). Generated 2026-10-08 02:15 JST.
 # command: python3 K/tools/attrib3446.py <turns.ndjson>   (K = ~/code/litert-lm-0171-retest/retest_work)
-# order: v0.16.0 (2026-09-01, ctx 2048 budget) / v0.17.1 (r2, 2026-10-08, ctx 2048 budget) / v0.18.0 reference (2026-10-07 3444 lane, ctx 4096, kv-wall path)
+# order: v0.16.0 (2026-09-01, ctx 2048 budget) / v0.17.1 (r2, 2026-10-08, ctx 2048 budget) / v0.18.0 reference (2026-10-07, the runs for #3444, ctx 4096, kv-wall path)
 
 /Users/USER/code/edge-llm-bench/results/raw/2026-09-01-mac-litert-endurance-v0160/litert-lm_litert-community_gemma-4-E2B-it-litert-lm_endurance-chat-30m.turns.ndjson
   turns 3547 rollovers 197 first 680.1 MB last 827.2 MB total +147.1 MB

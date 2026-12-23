@@ -31,7 +31,7 @@ Session 09:26:27 -> 09:56:31, gate verdict OK (started nominal; a single-run end
   Resident runs the other way: 892 MB at turn 1, peak 1143 MB inside the first 10 minutes, then settling to ~955-965 MB
   for the rest of the session — per-turn resident median 966 MB, peak 1143 MB (record memoryMedianResidentMB 966.7,
   memoryPeakResidentMB 1143.1). Read the peak from the series, not from the tail.
-  Lane gap worth knowing: the iOS endurance record carries no `endurance.memorySlopeBasis` field at all, while the
+  A gap worth knowing: the iOS endurance record carries no `endurance.memorySlopeBasis` field at all, while the
   Android record writes `"resident-vmrss"`. The iOS basis has to be inferred from the sidecar (footprint, above).
 Sidecar: 737 NDJSON rows, turns 1..737 contiguous, every row carrying the full per-turn block (`rolloverReason` appears
   only on the 40 rollover rows, by design). The record validates against schema/result.v1.json with nothing required

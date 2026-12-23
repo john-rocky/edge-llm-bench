@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# r18_mac_native_import.sh - the supervisor's ask (2026-10-19 14:5x): the Mac sitting's two native-benchmark rows into
+# r18_mac_native_import.sh - the Mac sitting's two native-benchmark rows into
 # MAIN/results/raw/2026-10-19-dashboard-v1-m4max-q06cand-mac/app-path-native/ as schema-v1 records, the form of
 # 2026-10-06-dashboard-v1-m4max-protocol1024-mac/NOTES.md (scripts/import_native_benchmark.py --schema-v1, --like = the same
 # model's short-chat record of this campaign, --launch-times = the runner's CELL line in UTC), then NOTES.md beside them.
-# Run through quiet_wait.py (a python call while another lane's window is open is refused). Nothing else is written.
+# Nothing else is written.
 set -uo pipefail
 cd "$HOME/code/edge-llm-bench" || exit 1
 D=results/raw/2026-10-19-dashboard-v1-m4max-q06cand-mac

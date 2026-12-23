@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Waits for run_all.sh (pid $1) to exit, then runs the 8Q gates on the release dylib (GPU-serial).
+# Waits for run_all.sh (pid $1) to exit, then runs the 8-question checks on the release dylib (GPU-serial).
 set -u
 PID=$1
 while kill -0 $PID 2>/dev/null; do sleep 10; done

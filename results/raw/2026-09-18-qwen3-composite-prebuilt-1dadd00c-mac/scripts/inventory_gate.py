@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hard gate before any benchmark leg (2026-09-18, v2): did --use_sdpa_composite_for_prefill=True take effect, and did the
+"""Hard check before any benchmark run (2026-09-18, v2): did --use_sdpa_composite_for_prefill=True take effect, and did the
 weights / the other composites move? Compares two tflite_ops.py inventories (A = the export under test, B = the reference):
   * prefill_1024: A and B must carry the odml.sdpa_transposed counts given as the 4th/5th args (N = layers for a prefill-flag
     export, 0 for an 11-flag file); decode: both N;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diagnostics on the Pixel 8a for the 2026-09-14 dtype-only pair, run under the sibling lane's
+"""Diagnostics on the Pixel 8a for the 2026-09-14 dtype-only pair, run under another job's
 device hold with THIS process's pid (hold_cli.py), one engine process at a time, thermal-gated:
 
   1. the int8 GPU-graph bundle on the CPU backend (short-chat, 1 run) — does the graph itself

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""8-question gate through litert_lm_advanced_main (LiteRT-LM v0.17.0 tag build) on the Metal accelerator path.
+"""8-question check through litert_lm_advanced_main (LiteRT-LM v0.17.0 tag build) on the Metal accelerator path.
 Same questions/regexes as qwen3_gpuopt_work/gate8q_cli.py; one process per question, /no_think appended,
 max_num_tokens 4096, --disable_cache=true. RUN dir = binary + the three Metal-path dylibs (DYLD_LIBRARY_PATH).
     python3 gate8q_adv.py --run <run-dir> --label L --json out.json model.litertlm

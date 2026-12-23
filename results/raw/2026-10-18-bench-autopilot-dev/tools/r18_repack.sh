@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # r18_repack.sh STEP - round r18's metadata-only re-pack of the Qwen3 0.6B dynamic INT4 file, with the
-# litertlm-convert team_repack_20261012 tools (read only), each step through quiet_wait.py (no model runs here,
-# but the unpack / pack moves ~700 MB on the shared Mac).
+# tools in $T (read only). No model runs here, but the unpack / pack moves ~700 MB.
 #   identity   --identity self-test on IN (the 2026-08-05 file, Hub 8414150f) and on CUR (the current file,
 #              Hub a3c5d805, HF cache blob); the reports' evidence holds both LlmMetadataProto.pbtext
 #   describe   litert-lm 0.18.0 describe of IN and CUR (header read only)
@@ -47,7 +46,7 @@ case "${1:-}" in
     "${QW[@]}" bash "$T/describe.sh" "$OUT" "$CAND/describe/out_0180.txt" > /dev/null; echo "### describe out exit $?"
     ;;
   repack-diag)
-    # the supervisor's 2x2 (13:5x): diagnostic file (c) = CUR's graph + IN's LlmMetadata (the 2026-08-05 template),
+    # the 2x2: diagnostic file (c) = CUR's graph + IN's LlmMetadata (the 2026-08-05 template),
     # for one iPhone GPU engine-build launch only; never on the Hub or the page
     mkdir -p "$CAND/diag"
     "${QW[@]}" "${PY[@]}" "$T/repack_metadata.py" "$CUR" "$CAND/diag/Qwen3-0.6B_dynamic_wi4b32_afp32.r0921meta0805.litertlm" \

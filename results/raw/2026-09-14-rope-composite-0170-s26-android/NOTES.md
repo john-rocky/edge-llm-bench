@@ -5,7 +5,7 @@
 with thinking, and so do the four 2026-09-14 dtype-only exports (rope composite on / rope inlined, int8 / int4).
 The same files swapped back to v0.16.0 on the same phone the same hour repeat the 2026-09-13 off-prompt sentence.
 Two independent 0.17.0 runtimes agree: the OSS `litert_lm_main` (android_arm64 source build at the tag) and the
-`litertlm-android` 0.17.0 Maven AAR (through the Route B APK). Nothing to file upstream from this sitting; the
+`litertlm-android` 0.17.0 Maven AAR (through the Route B APK). Nothing here to file upstream; the
 defect is a property of the v0.16.0 pin this bench measured on 2026-09-13/14.
 
 Not measured: the Pixel 8a (Mali) on 0.17.0 — the phone was off the adb bus all afternoon (`adb devices` and

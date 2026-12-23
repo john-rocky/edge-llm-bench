@@ -70,7 +70,7 @@ for P in A B; do
   leg $CTL $M/p1024_4b_9flags/model.litertlm   ctl_4b_9_$P   b31k
 done
 echo "=== benchmarks done $(date '+%F %T')  load=$(uptime | sed 's/.*load averages: //')"
-# --- (4) 8Q gates on the new dylib: the two 12-flag exports first, then the two published 11-flag files
+# --- (4) 8-question checks on the new dylib: the two 12-flag exports first, then the two published 11-flag files
 PY=$HOME/venvs/lt094dev/bin/python3; [ -x "$PY" ] || PY=python3
 for pair in new_06b_12:p1024_06b_12flags new_4b_12:p1024_4b_12flags new_06b_11:p1024_06b_11flags new_4b_11:p1024_4b_11flags; do
   L=${pair%%:*}; B=${pair##*:}

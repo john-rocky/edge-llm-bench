@@ -8,7 +8,7 @@
 #   PLAN="g1:gpu:A c1:cpu:A g2:gpu:A c2:cpu:A g3:gpu:B c3:cpu:B" bash s26_3577.sh
 #
 # Plan item = <tag>:<gpu|cpu>:<A|B>. Prompt A = "What is the capital of France?" (the issue's kit control);
-# prompt B = "What is the capital of France? Answer with one word." (the issue's AAR gate prompt).
+# prompt B = "What is the capital of France? Answer with one word." (the issue's AAR test prompt).
 # LIBSET=opencl pushes only the OpenCL accelerator + sampler + constraint provider (default: every .so of the kit).
 set -u
 SERIAL=${SERIAL:-"<serial>"}

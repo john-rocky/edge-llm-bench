@@ -62,7 +62,7 @@ Reading, against the rule pre-registered in `PREREG.md`:
 - Text runs (`logs/new_*_run.log`, the 996-token passage + `/no_think`): all eight bundles exit 0, `Shape mismatch` 0, `Validation error` 0,
   `name=GPU Metal`, `Created a Metal device`, `cache_dir: :nocache`; every answer names four industries and the 1879 railway
   (`logs/*_answer.txt`; the 12-flag answers differ in wording from the 11-flag ones — a different prefill graph, not a byte-identical one).
-- 8-question gate on Metal (`scripts/gate8q_adv.py`, one process per question, `/no_think`; `logs/gate8q_new_*.json`): **Qwen3-4B 12 flags
+- 8-question check on Metal (`scripts/gate8q_adv.py`, one process per question, `/no_think`; `logs/gate8q_new_*.json`): **Qwen3-4B 12 flags
   8/8, Qwen3-4B 11 flags 8/8, Qwen3-0.6B 11 flags 7/8** (rhyme → "violets.", as on 09-17), **Qwen3-0.6B 12 flags 6/8**: the same rhyme
   miss ("violets") plus "What is the capital of Japan?" answered "东京." — Tokyo in Chinese script, which the regex (`tokyo`) counts as a
   miss. The flag-only control (11 flags @1e2d37f, no prefill composite) on Metal: 7/8 — the rhyme miss only, capital → "The capital of Japan is
