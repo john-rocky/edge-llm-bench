@@ -129,7 +129,7 @@ cannot use a phone on your cable yet. You need:
 - a full clone of LiteRT-LM (not a partial one);
 - to build it: an Android NDK (r28b or newer, `ANDROID_NDK_HOME`), `bazelisk` and `git-lfs`.
 
-In this clone:
+In the folder of this repository:
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/google-ai-edge/LiteRT-LM ~/LiteRT-LM
@@ -142,9 +142,13 @@ echo 'android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu file=
 
 # the search, billed to your project
 ./bench bisect --src ~/LiteRT-LM --good 945edf3 --bad 8cd9c91e --cells mine.cells --row 1 \
-    --verdict 'text:contains=on-device ai' --route ddp:m1q-36 \
+    --verdict 'text:contains=on-device ai' --route ddp:m1q-36 --campaign qwen3-answer \
     --project <your project> --bucket gs://<your bucket>
 ```
+
+`--campaign` is the name of the search and of its folder in `results/raw/`. When the search stops before its end, type the
+same command again: it goes on where it stopped, and no commit is paid for twice. Without `--campaign` the folder is named
+after the day, so a search that you take up on another day starts from the beginning and is billed again.
 
 For your own case, change `--good` and `--bad` (a commit, tag or branch of the clone), the words after `contains=`
 and the line in `mine.cells` (engine, model, task, `backend`, `file`, `revision`; `--row` is its line number). In this
@@ -152,8 +156,8 @@ example the good commit is the newer one, so the search is for the commit that b
 
 **What it costs and how long it takes.** One session on the phone for each commit it tries. The example has 152 commits
 and takes at most 10 sessions (`--max-sessions`). The dry run plans about 5 minutes of a Galaxy S26 for a session: at
-0.083 dollars a minute about 0.45 dollars, about 4 dollars for 10. From April 2027 Google names 0.20 dollars a minute,
-so about 11 dollars for 10. A first build takes 10 to 20 minutes and a few GB; later ones use its cache. Builds and
+0.083 dollars a minute about 0.43 dollars, so 4.30 dollars for 10. From April 2027 Google names 0.20 dollars a minute,
+so 10.50 dollars for 10. A first build takes 10 to 20 minutes and a few GB; later ones use its cache. Builds and
 sessions run one after the other, and each session also waits for a free phone.
 
 **Its limits.** It looks only for words in the answer. It tries LiteRT-LM commits on the first-parent line, and the GPU
