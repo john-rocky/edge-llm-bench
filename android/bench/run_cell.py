@@ -1620,6 +1620,16 @@ def llama_bench_tests(launch):
             for t in launch["tests"]]
 
 
+def ubatch_problem(runtime, backend, engine_build):
+    """Why a row takes no ubatch= (llama.cpp's -ub, the prompt tokens of one step), in words; None when it does. It is for the plain
+    Android file, which reads a prompt faster in small steps on some phones; the Snapdragon file is slower with them."""
+    if runtime != "llama.cpp" or backend:
+        return "ubatch= is for a llama.cpp row on the CPU"
+    if (engine_build or "").endswith("-snapdragon"):
+        return "ubatch= is for llama.cpp's plain Android file: the Snapdragon file is slower with it"
+    return None
+
+
 # No number here is taken while a second, smaller model guesses the next tokens (speculative decoding). Every engine's own
 # default is off; the command says it too, so a release with another default changes nothing. {tool: (flag, the first release
 # that takes it, how a build's tag names its release)}; llama-bench has no such option.
@@ -1649,7 +1659,7 @@ def guessing_conditions(cmd):
 @guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False):
+                   regime="cold", two_pass=False, ubatch=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -1660,7 +1670,10 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     fresh process, the command unchanged byte for byte) or "warm" (warm_capable rows only: the same
     command with --num_iterations=2 appended, one process, main() records iteration 2). two_pass =
     the text task twice in one process (counts_second_pass); without it llama-cli's one pass and
-    LiteRT-LM's iterations as before."""
+    LiteRT-LM's iterations as before. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
+    None = no flag, the engine's own 512."""
+    if ubatch and ubatch_problem(runtime, backend, engine_build):
+        raise SystemExit(ubatch_problem(runtime, backend, engine_build))
     if regime not in ("cold", "warm"):
         raise SystemExit(f"regime {regime!r}: cold or warm")
     if two_pass and task == "short-chat" and context_tokens is None and not (runtime == "litert-lm" and backend == "npu"):
@@ -1747,7 +1760,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # taskset f0 mask (4 mid cores): llama-bench defaults to 9 threads, which busy-poll
         # against a 4-core mask and hang (measured: >5 min without output; -t 4 completes in
         # seconds).
-        cpu_threads = f"-t {phone_settings.THREADS['llama.cpp']}"
+        cpu_threads = f"-t {phone_settings.THREADS['llama.cpp']}" + (f" -ub {ubatch}" if ubatch else "")
         ctx = context_tokens or DEFAULT_LLAMA_CTX
         pick, sampler = ((parsers.LLAMA_GREEDY_FLAGS, LLAMA_GREEDY) if SAMPLER_TOP_1 else
                          (parsers.LLAMA_SAMPLER_FLAGS, LLAMA_SAMPLER))
@@ -2001,7 +2014,7 @@ def dry_run(args, arm, engine_dir):
                                               budget, args.max_tokens, args.context_tokens,
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
                                               engine_build=args.engine_build, regime=args.regime,
-                                              two_pass=counts_second_pass(args.runtime, args.task))
+                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch)
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, args.backend, args.runtime)
@@ -2015,7 +2028,7 @@ def dry_run(args, arm, engine_dir):
         launches = [{"phase": phase, "command": shell(engine_command(
             args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
             args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
-            bench_phase=phase)[0])} for phase in LLAMA_BENCH_PHASES]
+            bench_phase=phase, ubatch=args.ubatch)[0])} for phase in LLAMA_BENCH_PHASES]
     plan.update(command=launches[0]["command"] if launches else shell(cmd),
                 binary=(side_path(engine_dir, SIDE_DIRS[args.runtime][0], binname) if engine_dir
                         else f"{DEV_DIR}/{binname}"), sampler=sampler)
@@ -2538,6 +2551,9 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--max-tokens", type=int, default=None)
     ap.add_argument("--context-tokens", type=int, default=None)
+    ap.add_argument("--ubatch", type=int, default=None,
+                    help="llama.cpp on the CPU, the plain Android file: -ub, the prompt tokens of one step (cells ubatch=); "
+                         "without it the engine's own 512")
     ap.add_argument("--out", required=True)
     ap.add_argument("--serial", default=None)
     ap.add_argument("--first-ever", action="store_true",
@@ -2725,7 +2741,7 @@ def main():
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass)
+        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch)
     dev = device_info(args.serial)
     mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
     if CPU_MASK is None:
@@ -2742,7 +2758,7 @@ def main():
     phase_cmds = ([(phase, engine_command(
         args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
         args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
-        bench_phase=phase)[0]) for phase in LLAMA_BENCH_PHASES] if two_launch else [(None, cmd)])
+        bench_phase=phase, ubatch=args.ubatch)[0]) for phase in LLAMA_BENCH_PHASES] if two_launch else [(None, cmd)])
     if binname == "llama-bench":
         # one record per run: the largest context any of its launches sizes
         ctx_note = max(llama_bench_context(args.task, phase) for phase, _ in phase_cmds)
@@ -3124,6 +3140,7 @@ def main():
                            # names its commands per launch
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),
                            **cpu_cond,
+                           **({"ubatch": args.ubatch} if args.ubatch else {}),
                            "contextTokens": ctx_note,
                            **({"contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}
                               if binname == "llama-bench" else {}),

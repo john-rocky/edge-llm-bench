@@ -203,6 +203,11 @@ records have none and get none.
   `Cpus_allowed_list` during the run and the record keeps the last read in
   `conditions.cpusAllowedList` (since 2026-10-07; for a two-launch llama-bench
   run the union of its two launches' CPUs).
+- llama.cpp on the CPU, prompt tokens a step: a row can name them (`ubatch=60`, the
+  engine's `-ub`; `conditions.ubatch`; without it the engine's 512). On a Pixel 8a and a
+  Pixel 11 Pro the plain Android file reads a 1K prompt of Qwen3 0.6B faster in steps of
+  60 than in steps of 512. The Snapdragon file takes no `ubatch=`: on a Galaxy S26 it
+  was slower with 60.
 - Thermal: `dumpsys thermalservice` status int; 0 → `"nominal"` so the repo's
   nominal gate works unchanged; the raw int rides along in
   `conditions.thermalRawStatus`. Gate: wait for status 0 up to `THERMAL_WAIT`

@@ -85,9 +85,9 @@ def beside_builds(runtime, backend, tag):
 # context-was: the context-tokens= a row had before; the tables show its older numbers under it until the first number
 # with the new one is in (render_dashboard.context_of). No runner reads it.
 INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "cool-wait",
-            # android: a launch of the row starts with the phone's battery at that many degrees C or less, else the row
-            # is left out (android/bench/run_campaign.py cool_enough); for rows that heat a phone for minutes
-            "battery-max"}
+            # llama.cpp's plain Android file on the CPU: -ub, the prompt tokens of one step (android/bench/run_cell.py
+            # ubatch_problem). Not part of the cell's identity: one list measures a cell in one form
+            "ubatch", "battery-max"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
@@ -670,6 +670,10 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "android/engine-pins.json)")
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
+            if "ubatch" in opts and (plat != "android" or rt != "llama.cpp" or opts.get("backend")
+                                     or opts.get("engine-build", "").endswith("-snapdragon") or int(opts["ubatch"]) < 1):
+                errors.append(f"{where}: ubatch=<n> is for an android llama.cpp row on the CPU with the plain release file "
+                              "(no backend=, no Snapdragon build)")
             if plat == "android" and rt == "llama.cpp":
                 if opts.get("backend") and opts["backend"] not in ANDROID_LLAMA_BACKENDS:
                     errors.append(f"{where}: android llama.cpp takes backend=npu|gpu (a side build's "

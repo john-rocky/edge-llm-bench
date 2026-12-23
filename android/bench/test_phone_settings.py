@@ -50,6 +50,35 @@ class Commands(unittest.TestCase):
         for runtime, model in (("litert-lm", "/m.litertlm"), ("onnxruntime-genai", "/m")):
             self.assertNotRegex(cell.engine_command(runtime, "cpu", model, LONG, "/p.txt", 256, None, 2048)[0], r"thread| -t ")
 
+    def test_ubatch_reaches_every_llama_cpp_tool_of_the_plain_file_and_no_other_row(self):
+        for task in (SHORT, LONG, NATIVE):
+            old, new = (campaign.planned_command(row("llama.cpp", task=task, **opts))[0] for opts in ({}, {"ubatch": "60"}))
+            self.assertNotIn("-ub", old)
+            self.assertEqual(new, old.replace(" -t 4 ", " -t 4 -ub 60 "), task)
+            self.assertEqual(new.count(" -ub 60 "), 1, new)
+        for phase in cell.LLAMA_BENCH_PHASES:       # a protocol row's two launches
+            self.assertIn(" -t 4 -ub 60 ", cell.engine_command("llama.cpp", None, "/m.gguf", NATIVE, None, None, None, None,
+                                                               bench_phase=phase, ubatch=60)[0])
+        beside = {"engine-build": "b13642", "beside": "b13642"}      # the plain file of a newer release, in its own folder
+        old, new = (campaign.planned_command(row("llama.cpp", task=LONG, **beside, **opts))[0] for opts in ({}, {"ubatch": "60"}))
+        self.assertEqual(new, old.replace(" -t 4 ", " -t 4 -ub 60 "))
+        self.assertIn("/engines/b13642/bin", new)
+        for runtime, opts in (("llama.cpp", {"engine-build": "b13368-snapdragon"}), ("litert-lm", {"backend": "cpu"}),
+                              ("llama.cpp", {"engine-build": "b13368-snapdragon", "backend": "gpu"})):
+            with self.assertRaises(SystemExit):
+                campaign.planned_command(row(runtime, task=NATIVE, ubatch="60", **opts))
+
+    def test_the_checker_takes_ubatch_on_a_row_the_runner_takes(self):
+        import validate_cells
+        head = "android llama.cpp o/m native-benchmark-1024x256 file=m-Q4_K_M.gguf ubatch="
+        for line, red in ((head + "60", 0), (head + "0", 1), (head + "60 engine-build=b13368-snapdragon", 1),
+                          (head + "60 engine-build=b13368-snapdragon backend=gpu", 1),
+                          ("android litert-lm o/m native-benchmark-1024x256 backend=cpu file=m.litertlm ubatch=60", 1)):
+            with tempfile.TemporaryDirectory() as d:
+                path = Path(d) / "x.cells"
+                path.write_text(line + "\n")
+                self.assertEqual(sum("ubatch=" in e for e in validate_cells.validate_file(str(path))[0]), red, line)
+
     def test_a_phones_mask_is_for_every_engine_that_does_not_set_its_cores(self):
         rows = [row("llama.cpp"), row("executorch", "xnnpack", file="Qwen3-0.6B.pte"), row("onnxruntime-genai", "cpu", file="a/b")]
         litert = [row("litert-lm", backend, file="m.litertlm") for backend in ("cpu", "gpu")]
@@ -166,6 +195,12 @@ class Records(unittest.TestCase):
             rows, runs, _ = self.run_main(["--runtime", "llama.cpp", "--task", SHORT], phone=phone, mask=None)
             self.assertEqual({r.kwargs["mask"] for r in runs}, {want}, phone)
             self.assertEqual({r["conditions"]["cpuAffinity"] for r in rows}, {"taskset f0" if want else "none"}, phone)
+
+    def test_the_record_says_ubatch(self):
+        for task in (NATIVE, SHORT):
+            for more, want in (([], None), (["--ubatch", "60"], 60)):
+                rows, _, _ = self.run_main(["--runtime", "llama.cpp", "--task", task, *more], phone=PIXEL_8A, mask="f0")
+                self.assertEqual({r["conditions"].get("ubatch") for r in rows}, {want}, (task, more))
 
     def test_a_cpu_launch_waits_for_the_clock(self):
         args = ["--runtime", "llama.cpp", "--task", NATIVE]

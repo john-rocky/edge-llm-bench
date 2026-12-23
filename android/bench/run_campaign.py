@@ -295,6 +295,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--context-tokens", cell["opts"]["context-tokens"]]
     if cell["opts"].get("battery-max"):
         cmd += ["--battery-max", cell["opts"]["battery-max"]]     # before the second launch of a llama-bench run
+    if cell["opts"].get("ubatch"):
+        cmd += ["--ubatch", cell["opts"]["ubatch"]]
     if cell["opts"].get("regime"):
         # regime=warm|cold (scripts/validate_cells.py: warm only on a litert-lm native-benchmark row on
         # cpu / gpu); run_cell.py refuses warm on any other row before a device call
@@ -697,7 +699,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
         engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
         engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
-        two_pass=counts_second_pass(cell["runtime"], cell["task"]))
+        two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"])
