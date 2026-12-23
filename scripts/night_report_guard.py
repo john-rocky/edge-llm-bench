@@ -102,6 +102,16 @@ def tell(why, now):
     return True
 
 
+def send_heartbeat():
+    """The check that did not start could not start this either (scripts/heartbeat.py, which loads nothing of the check)."""
+    try:
+        with open(os.path.join(LOGS, "morning-check.out"), "a", encoding="utf-8") as out:
+            subprocess.Popen([sys.executable, os.path.join(ROOT, "scripts", "heartbeat.py"), "--send"], cwd=ROOT,
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"the heartbeat was not started ({type(e).__name__})", file=sys.stderr)
+
+
 def main(argv):
     failed = os.path.join(MORNING, "FAILED")
     before = size(failed)
@@ -120,7 +130,10 @@ def main(argv):
             fh.write(f"{now:%F %H:%M}\tdid not start: {why}\n")
     except OSError as e:
         why += f" (and morning/FAILED was not written: {e})"
-    call(why, now)
+    try:
+        call(why, now)
+    finally:
+        send_heartbeat()
     return code
 
 

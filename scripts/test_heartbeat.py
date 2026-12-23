@@ -126,7 +126,7 @@ class Checkout(unittest.TestCase):
         for args in (["read-tree", head], ["add", "a"]):
             self.assertEqual(post.git(str(self.top), *args, index=index)[0], 0)
         pathlib.Path(msg).write_text("results\n")
-        sha, why = post.commit_index(str(self.top), index, head, "main", msg, ["a"])
+        sha, why, *_ = post.commit_index(str(self.top), index, head, "main", msg, ["a"])
         self.assertIsNone(why)
         return post.push(str(self.top), sha, {sha}, True, "bench")
 
@@ -219,6 +219,58 @@ class WhatItSays(Checkout):
                 ({"called": 2}, {}, "N"), ({"called": 0}, {}, "-"), ({}, {}, "-")):
             self.assertEqual(heartbeat.letter(last, broken), want, (last, broken))
 
+    def test_check_that_broke_and_whose_call_did_not_go_out_shows_on_the_same_day(self):
+        finding = [night_report.Finding("x", True, "made up", "cd / && ls", "x", "")]
+        self.keys(morning_call="cat > /dev/null")
+        self.morning(finding)
+        before = self.outside()
+        self.assertEqual(before["call_sent"], "Y")
+        self.keys(morning_call="exit 1")
+        self.assertEqual(self.morning(broken=True), 1)
+        self.assertEqual((self.outside()["check_ended"], self.outside()["call_sent"]), (before["check_ended"], "N"))
+        time.sleep(1.1)
+        self.assertEqual(self.morning(), 0)     # a whole check: what broke before is over
+        self.assertNotEqual(self.outside()["check_ended"], before["check_ended"])
+        self.assertEqual(self.outside()["call_sent"], "-")
+
+    def test_finding_that_has_stood_for_days_shows_on_one_day(self):
+        finding = [night_report.Finding("x", True, "made up", "cd / && ls", "x", "")]
+        notes = self.logs / "morning" / "since.json"
+
+        def days_ago(**keys):
+            day = {k: str(datetime.date.today() - datetime.timedelta(days=n)) for k, n in keys.items()}
+            notes.write_text(json.dumps({k: dict(n, **day) for k, n in json.loads(notes.read_text()).items()}))
+        self.keys(morning_call="cat > /dev/null")
+        self.morning(finding)
+        self.assertEqual(self.outside()["call_sent"], "Y")
+        time.sleep(1.1)
+        days_ago(since=night_report.STANDING_DAYS)
+        self.morning(finding)
+        self.assertEqual(self.outside()["call_sent"], "W")
+        time.sleep(1.1)
+        days_ago(since=night_report.STANDING_DAYS + 1, said=1)
+        self.morning(finding)
+        self.assertEqual(self.outside()["call_sent"], "-")
+
+    def test_check_that_does_not_load_still_shows_the_night(self):
+        """The night's start goes out by the guard when neither the check nor the weekly job loads."""
+        scripts = self.top / "scripts"
+        scripts.unlink()
+        scripts.mkdir()
+        for f in (ROOT / "scripts").iterdir():
+            if f.name not in ("night_report.py", "dashboard_job.py", "__pycache__"):
+                (scripts / f.name).symlink_to(f)
+        for name in ("night_report.py", "dashboard_job.py"):
+            (scripts / name).write_text("import (\n")
+        self.night(ago(hours=3))
+        p = subprocess.run([sys.executable, str(scripts / "night_report_guard.py")], cwd=self.top, capture_output=True, text=True, timeout=100)
+        self.assertNotEqual(p.returncode, 0)
+        end = time.monotonic() + 60
+        while self.commits() == 1 and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertEqual((self.outside()["night_started"], self.outside()["check_ended"]),
+                         ((self.logs / job.NIGHT_BEGAN).read_text().strip(), "-"))
+
     def test_no_night_for_three_days_shows_beside_a_check_that_goes_on(self):
         self.night(ago(days=3, hours=6))
         for days in (3, 2, 1, 0):
@@ -262,7 +314,7 @@ class InNobodysWay(Checkout):
 
     def test_results_go_out_while_the_heartbeat_is_being_pushed(self):
         there, go = os.path.join(self.tmp.name, "there"), os.path.join(self.tmp.name, "go")
-        self.at_push(f"touch {there}; while [ ! -e {go} ]; do sleep 0.1; done")
+        self.at_push(f"touch {there}; while [ ! -e {go} ] && [ -d {self.tmp.name} ]; do sleep 0.1; done")
         self.check_ended(ago(minutes=1))
         p = self.start()
         end = time.monotonic() + 60
@@ -378,10 +430,10 @@ class InNobodysWay(Checkout):
         self.assertEqual(self.commits(), 3)
 
     def test_nothing_waits_for_a_sender_that_waits(self):
-        """The real check, with its output read through a pipe, ends while the sender still looks for a moment."""
+        """The real check, by its guard and with its output read through a pipe, ends while the sender still looks for a moment."""
         self.timing()
         self.night(ago(hours=3))
-        p = subprocess.run([sys.executable, str(self.top / "scripts" / "night_report.py")], cwd=self.top, capture_output=True,
+        p = subprocess.run([sys.executable, str(self.top / "scripts" / "night_report_guard.py")], cwd=self.top, capture_output=True,
                            text=True, timeout=100)
         self.assertEqual(p.returncode, 1)               # this checkout has no schedule: the check breaks, and says so
         self.assertTrue((self.logs / "morning" / "FAILED").exists())
