@@ -112,6 +112,38 @@ class BatteryAtTheStart(unittest.TestCase):
         self.assertEqual(run_flags.flags_of(launch("mac", "mlx-swift", 80, device={"batteryLevel": 0.05})[0]), [])
 
 
+class TokensDrawnAtRandom(unittest.TestCase):
+    """Tokens drawn at random: the number stays and says it, the order goes."""
+
+    def on(self, plat, arm, rate, temperature):
+        records = launch(plat, arm, rate)
+        for record in records:
+            record["parameters"] = {"maxTokens": 256, "topP": 1} | ({} if temperature is None else {"temperature": temperature})
+        return number(plat, records)
+
+    def test_a_sampled_run_has_no_order(self):
+        for plat in ("mac", "ios"):
+            drawn, other = self.on(plat, "mlx-swift", 130, 0.8), self.on(plat, "llama.cpp", 60, 0)
+            self.assertEqual((drawn[1]["warm"], drawn[1]["n"], drawn[1]["sampled"]), (130.2, 4, ["0.8"]))
+            for metric in board.SPEEDS:
+                self.assertIsNone(board.order(plat, LONG, drawn, other, metric))
+                self.assertIsNone(board.order(plat, LONG, other, drawn, metric))
+            marks = board.unlike_marks(plat, LONG, {0: drawn, 1: other})
+            self.assertIn("tokens drawn at temperature 0.8", marks[0])
+            self.assertNotIn("temperature", marks.get(1, ""))
+            self.assertIsNone(board.order(plat, LONG, drawn, self.on(plat, "llama.cpp", 60, 0.8)))
+
+    def test_the_endurance_chat_draws_its_tokens_in_every_run(self):
+        record = {**launch("mac", "litert-lm", 80)[0], "parameters": {"temperature": 0.7}}
+        self.assertEqual(run_flags.flags_of(record), ["sampled-at-temperature-0.7"])
+        self.assertEqual(run_flags.flags_of({**record, "task": "endurance-chat-30m"}), [])
+
+    def test_zero_and_a_runner_that_says_nothing_are_alike(self):
+        for temperature in (0, 0.0, None):
+            self.assertEqual(run_flags.flags_of({**launch("mac", "mlx-swift", 80)[0], "parameters": {"temperature": temperature}}), [])
+            self.assertEqual(board.order("mac", LONG, self.on("mac", "mlx-swift", 130, temperature), self.on("mac", "llama.cpp", 60, 0)), (0, board.SAME_BITS))
+
+
 class OtherPrograms(unittest.TestCase):
     """mac_busy_recorded: from half a core on beside a CPU row, from one core on beside a GPU or NPU row. The rule for the order is
     held_back's (test_same_state.py); here is what a Mac record says and what stands at the number."""

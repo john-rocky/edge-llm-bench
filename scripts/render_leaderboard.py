@@ -254,7 +254,8 @@ MARK_LEGEND = (
     "phone also `a phone in a device lab` where only one of the two is one. On a phone's CPU also the day (`measured <day>`), "
     "`another set of runs` or, in a lab, `another job`, `one launch`, `not in turns`, and the clock limit "
     "(on an iPhone the heat state) at the start. `wrong clock`: llama.cpp in the Mac and iPhone app before 2026-12-05. "
-    "On an iPhone also `battery at the start: N %`, where a run started with less than 20 %. "
+    "On an iPhone also `battery at the start: N %`, where a run started with less than 20 %. `tokens drawn at temperature N`: every other run "
+    "takes the most likely token. "
     "Read no order into a difference between them (same-state-rule). "
     "⚠ other programs ran beside a launch = just before it, on Windows also just after it, they kept half a core or more busy (a CPU row) "
     "or one core or more (a GPU or NPU row): such a number is never called the slower one, because it could have been the faster one, and it "
@@ -626,6 +627,9 @@ def unlike(plat, task, one, other, metric="decode_tps"):
     if plat == "ios" and any(x["start_battery"] is not None for x in (a, b)):
         out.append(("a run started with less than 20 % of the battery",
                     *("" if x["start_battery"] is None else f"battery at the start: {x['start_battery']} %" for x in (a, b))))
+    if any(x["sampled"] for x in (a, b)):
+        out.append(("tokens drawn at random",
+                    *(f"tokens drawn at temperature {' and '.join(x['sampled'])}" if x["sampled"] else "" for x in (a, b))))
     early = [bool(x.get("prompt_clock_early_n")) for x in (a, b)]
     if early[0] != early[1]:
         out.append((WRONG_CLOCK, *("wrong clock" if e else "" for e in early)))
@@ -1624,6 +1628,8 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
         # first, that of the runs behind the number
         "start_heat": sorted({r.get("thermal_initial") or "" for r in [r for r in sess if r["cold_run"] == "True"] or p_runs} - {""}),
+        # the temperatures above 0 at which runs behind the number drew their tokens
+        "sampled": sorted({run_flags.sampled_at(r) for r in p_runs} - {""}),
         # the lowest battery level that a run behind the number started at, where one was too low (None: none was)
         "start_battery": min((level for r in p_runs if (level := run_flags.battery_low(r)) is not None), default=None),
         "device": sess[0].get("device") or "" if sess else "",

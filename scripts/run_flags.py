@@ -90,6 +90,7 @@ TABLE = [
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
     (r"start-temperature-unread", TELLS, NONE, "the phone's temperature was not read before the launch"),
     (r"battery-low-at-start-\d+", TELLS, NONE, "an iPhone's run started with so many percent of its battery, less than 20 (same-state-rule)"),
+    (r"sampled-at-temperature-[\d.e-]+", TELLS, NONE, "the engine drew its tokens at this temperature, where the task takes the most likely one"),
     (r"end-state-unavailable", TELLS, NONE, "the phone's temperature and battery were not read after the run"),
     (r"prompt-clock-early", TELLS, NONE, "the app stopped llama.cpp's prompt clock too early: its prompt rate is in no number"),
     (r"text-repetition-loop|reply-loop|reply-repeats-itself", TELLS, NONE,
@@ -143,6 +144,7 @@ def prompt_clock_early(record):
             and str(record.get("timestamp") or PROMPT_CLOCK_FIXED) < PROMPT_CLOCK_FIXED)
 
 
+SAMPLED = "sampled-at-temperature-"
 # An iPhone gives its battery level in steps of 5 %.
 BATTERY_LOW, BATTERY_LEAST = "battery-low-at-start-", 20
 
@@ -167,6 +169,11 @@ def state_flags(record):
     battery = battery_at_start(record)
     if battery is not None and battery < BATTERY_LEAST:
         flags.append(f"{BATTERY_LOW}{battery}")
+    parameters = record.get("parameters") if isinstance(record.get("parameters"), dict) else {}
+    heat = parameters.get("temperature")
+    # the endurance chat draws its tokens in every run (methodology/endurance.md)
+    if isinstance(heat, (int, float)) and heat > 0 and not str(record.get("task")).startswith("endurance-"):
+        flags.append(f"{SAMPLED}{heat:g}")
     # ONNX Runtime GenAI names the provider that ran the model
     if record.get("runtime") == "onnxruntime-genai-webgpu" and conditions.get("executionProvider") not in (None, "WebGpuExecutionProvider"):
         flags.append("backend-not-registered")
@@ -176,6 +183,12 @@ def state_flags(record):
 def battery_low(row):
     """The battery level in percent that the run of a summary row started at, where that is less than BATTERY_LEAST, else None."""
     return next((int(flag.removeprefix(BATTERY_LOW)) for flag in row_flags(row) if re.fullmatch(BATTERY_LOW + r"\d+", flag)), None)
+
+
+def sampled_at(row):
+    """The temperature at which the run of a summary row drew its tokens, as its flag writes it; "" = it took the most likely ones, or
+    its runner does not record it."""
+    return next((flag.removeprefix(SAMPLED) for flag in row_flags(row) if flag.startswith(SAMPLED)), "")
 
 
 @functools.lru_cache(maxsize=None)
