@@ -127,7 +127,8 @@ cat {self.root}/dump.$n''')
         env = dict(os.environ, PATH=os.path.join(self.root, "bin") + os.pathsep + os.environ["PATH"])
         done = subprocess.run([SH, "-c", shell], capture_output=True, text=True, env=env, timeout=60)
         self.stderr = done.stderr
-        return done.stdout
+        # as the phone prints it: a record keeps 120 characters of what was said, and the folder's name can be as long
+        return done.stdout.replace(str(self.root), "")
 
     def calls(self):
         path = os.path.join(self.root, "calls")
