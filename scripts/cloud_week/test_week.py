@@ -1069,6 +1069,18 @@ class WeekTest(unittest.TestCase):
         self.assertRegex(self.lines("told.txt")[0], "^The weekly run did not start. Nothing was billed: ")
         self.assertNotIn("made-up-project", self.lines("told.txt")[0])
 
+    def test_a_start_whose_results_are_on_a_disk_that_is_away_is_told_once_a_day(self):
+        home = self.folder / "home"
+        home.mkdir()
+        self.settings(results="/Volumes/Jo Example SSD/results")
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            for arguments in (), (), ("--fetch",):
+                text = self.week(*arguments, code=2)
+                self.assertIn("not connected: the disk Jo Example SSD\n", text)
+                self.assertEqual(text.splitlines()[-1], "cloud-week: nothing was billed: the results folder lies on a disk that is not connected")
+        self.assertEqual(self.lines("told.txt"), ["The weekly run did not start. Nothing was billed: the results folder lies on a disk that is not connected"])
+        self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
+
     def test_a_bucket_that_does_not_exist(self):
         self.settings(bucket="gs://made-up-bukket")
         self.assertRegex(self.week(code=2).splitlines()[-1],

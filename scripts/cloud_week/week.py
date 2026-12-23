@@ -44,6 +44,7 @@ import release
 import run_cell
 import run_ddp
 import session
+import measured_files        # scripts/, on the path since settings
 from release import same_row
 from store import Bucket, Folder, StoreError, read_doc, write_doc
 try:
@@ -1004,15 +1005,21 @@ def main(argv=None):
         if not os.path.isfile(settings.list_of(s, first, True)):
             return last(2, "--first needs a cloud phone: name one with --device")
     def nothing(exc):
-        """Settings or sign-in wrong. A start that nobody watches tells it too, once a day."""
+        """Settings or sign-in wrong, or the results folder is away. A start that nobody watches tells it too, once a day."""
         words = f"nothing was billed: {log.clean(str(exc) or type(exc).__name__)}"
-        path = os.path.join("log", f"{time.strftime('%Y-%m-%d')}-nothing")
-        if s["tell"] and not (args.dry_run or args.fetch or args.stop or sys.stdout.isatty()) \
-                and not os.path.exists(os.path.join(s["results"], f"{path}.txt")):
-            os.makedirs(os.path.join(s["results"], "log"), exist_ok=True)
-            with open(os.path.join(s["results"], f"{path}.txt"), "w") as fh:
-                fh.write(f"The weekly run did not start. {words[0].upper()}{words[1:]}\n")
-            call(s, "tell", os.path.join(s["results"], f"{path}.txt"), f"{path}-told.txt")
+        folders = [os.path.join(s["results"], "log"), os.path.expanduser("~/.cache/edge-llm-bench/not-started")]
+        if s["tell"] and not (args.dry_run or args.fetch or args.stop or sys.stdout.isatty()):
+            for folder in folders[bool(measured_files.missing_volume(s["results"])):]:
+                path = os.path.join(folder, f"{time.strftime('%Y-%m-%d')}-nothing")
+                try:
+                    os.makedirs(folder, exist_ok=True)
+                    if not os.path.exists(f"{path}.txt"):
+                        with open(f"{path}.txt", "w") as fh:
+                            fh.write(f"The weekly run did not start. {words[0].upper()}{words[1:]}\n")
+                        call(s, "tell", f"{path}.txt", f"{path}-told.txt")
+                    break
+                except OSError:     # nothing can be written there: the text goes out from the home folder
+                    continue
         return last(2, words)
 
     ends = []
@@ -1031,6 +1038,9 @@ def main(argv=None):
     while True:
         lease = None
         try:
+            if not (seen or args.dry_run or args.stop) and (disk := measured_files.missing_volume(s["results"])):
+                log(f"not connected: the disk {os.path.basename(disk)}")
+                raise OSError("the results folder lies on a disk that is not connected")
             if args.dry_run:
                 code = show(s, log, first)
                 if code == 2:       # its last line is the one with which the run itself would end

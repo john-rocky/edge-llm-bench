@@ -173,6 +173,7 @@ because its prepared weights are deleted after each launch.
 | "this Mac runs on its battery" | Plug it in. The next night goes on. |
 | "the disk has … GB free and … GB are needed" | Free some space, or make `disk_gb` smaller. |
 | "… lies on a disk that is not connected" | Connect it; the log has its name. The other models are measured without it, and this one at the next start with its disk. |
+| "the results folder lies on a disk that is not connected" | Nothing ran. Connect it, or name another folder (`results` in the settings file); the next start begins the week. The setting `tell` hears of it once a day. |
 
 ## As a GitHub Actions runner
 
