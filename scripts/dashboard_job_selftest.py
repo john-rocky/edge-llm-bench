@@ -6146,7 +6146,8 @@ def hold_cases(tmp, dj):
                 finally:
                     over.append(c)
             threading.Thread(target=take, daemon=True).start()
-    threading.Thread(target=target, daemon=True).start()
+    accepting = threading.Thread(target=target, daemon=True)
+    accepting.start()
 
     def connect(proxy, n):
         c = socket.create_connection(adb_throttle.parse_socket(proxy.socket))
@@ -6176,7 +6177,14 @@ def hold_cases(tmp, dj):
     ok(p_error and p_waits and n == 1 and p_over and 0 < sum(got) <= adb_throttle.CHUNK and not slow.open,
        f"proxy: a client that is gone by an error ends the connection both ways; one ended here sends nothing more, not "
        f"the chunk that waited for the bucket ({p_error}; {p_waits}; {n}; {p_over}; {sum(got)} bytes)")
-    srv.close()
+    before = set(threading.enumerate())
+    shut = adb_throttle.Proxy(where, None)
+    its = set(threading.enumerate()) - before
+    shut.close()
+    ok(its and not any(t.is_alive() for t in its),
+       f"proxy: a closed one waits for no connection any more ({len(its)} thread): one left in accept() can take a "
+       f"connection of a later listener, whose server then lacks it")
+    adb_throttle.end_listener(srv, accepting)
     for c in kept:
         c.close()
 
@@ -6761,7 +6769,8 @@ def pause_cases(tmp, dj):
             except OSError:
                 return
             threading.Thread(target=serve, args=(c,), daemon=True).start()
-    threading.Thread(target=accept, daemon=True).start()
+    accepting = threading.Thread(target=accept, daemon=True)
+    accepting.start()
     target = f"tcp:127.0.0.1:{srv.getsockname()[1]}"
     rc = dj.phone_runner()
     send = dj.Send(dj.Part("a.cells", 1.0, "a", dj.HALF), rc.Copy("/data/local/tmp/llmbench/models/" + name, name, local, sha),
@@ -6832,7 +6841,7 @@ def pause_cases(tmp, dj):
             t0 = time.time()
             stuck = dj.send_one(None, {"serial": "S"}, send, datetime.datetime.now() + datetime.timedelta(minutes=5))
             stuck_s = time.time() - t0
-    srv.close()
+    adb_throttle.end_listener(srv, accepting)
     ok(done[0] and same and first["first"] is not None and 1_000_000 < first["first"] < whole
        and first["second"] == first["first"] and done[2] >= 1.5,
        f"timing run: a send that is under way when one begins stops where it is, its connection open, and goes on to the end "
@@ -7100,7 +7109,8 @@ def night_cases(tmp, dj):
                 c.sendall(hashlib.sha256(data).hexdigest().encode() + b"x" * 2_000_000)
                 c.close()
             threading.Thread(target=take, daemon=True).start()
-    threading.Thread(target=sink, daemon=True).start()
+    accepting = threading.Thread(target=sink, daemon=True)
+    accepting.start()
     target = f"tcp:127.0.0.1:{srv.getsockname()[1]}"
     bucket = os.path.join(base, "bucket")
     p1 = adb_throttle.Proxy(target, adb_throttle.Bucket(bucket, 1e6))
@@ -7130,7 +7140,7 @@ def night_cases(tmp, dj):
     for t in ts:
         t.join(60)
     both_s = time.time() - t0
-    srv.close()
+    adb_throttle.end_listener(srv, accepting)
     ok(one and 1.8 <= one[0][0] < 30 and one[0][1] and one[0][2] == 64 + 2_000_000,
        f"send limit: 3 MB at 1 MB/s through the proxy takes about 2 s (1 s of burst), arrives whole, and the way back "
        f"is not held ({one[0][0] if one else None:.1f} s)")

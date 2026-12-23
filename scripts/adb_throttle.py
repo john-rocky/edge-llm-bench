@@ -127,6 +127,19 @@ def parse_socket(spec):
     return host, int(port)
 
 
+def end_listener(sock, thread):
+    """Close the listener `sock` whose `thread` waits in accept(), and see that thread out. Closed under it, on Linux, the
+    thread stays in the call; when any signal makes the kernel start the call again it asks by the descriptor's number,
+    which a later listener may have by then, and takes a connection of that one."""
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+        thread.join(10)
+    except OSError:
+        pass    # macOS: close() itself ends the waiting call
+    sock.close()
+    thread.join(10)
+
+
 class Connection:
     """One adb connection through the proxy: the client's socket and the one to the target, and the two pumps between
     them. It ends when both pumps have: an end of input on one side is passed on as such (the other direction goes on:
@@ -183,7 +196,8 @@ class Proxy:
         self.socket = f"tcp:127.0.0.1:{self.port}"
         self.sent = 0
         self.open, self.lock = set(), threading.Lock()
-        threading.Thread(target=self._accept, daemon=True).start()
+        self.accepting = threading.Thread(target=self._accept, daemon=True)
+        self.accepting.start()
 
     def _accept(self):
         while True:
@@ -272,10 +286,7 @@ class Proxy:
 
     def close(self):
         """Stop listening and end what is open."""
-        try:
-            self.sock.close()
-        except OSError:
-            pass
+        end_listener(self.sock, self.accepting)
         self.drop_connections()
 
 
