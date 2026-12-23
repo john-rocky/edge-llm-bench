@@ -969,14 +969,31 @@ def week_plan(m: dict) -> dict:
 
 def put_in_place(d: dict, m: dict, place: int) -> None:
     """Give the model this place in the weekly run; one that has it moves back by one, and so on up to the first gap."""
-    def put(x: dict, n: int) -> None:
-        plan = week_plan(x)
-        x["week"] = {**plan, "order": n} if set(plan) - {"order", "skip"} else n
     held = {week_plan(x)["order"]: x for x in d["models"] if x is not m and "order" in week_plan(x)}
-    put(m, place)
+    set_place(m, place)
     while place in held:
         moved, place = held[place], place + 1
-        put(moved, place)
+        set_place(moved, place)
+
+
+def set_place(m: dict, place: int) -> None:
+    plan = week_plan(m)
+    m["week"] = {"order": place, **{k: v for k, v in plan.items() if k != "order"}} if set(plan) - {"order", "skip"} else place
+
+
+def leave_place(d: dict, m: dict) -> None:
+    """Take the model's place in the weekly run from it; the models behind it move up by one, up to the first gap."""
+    plan = dict(week_plan(m))
+    place = plan.pop("order", None)
+    if place is None:
+        return
+    held = {week_plan(x)["order"]: x for x in d["models"] if x is not m and "order" in week_plan(x)}
+    m.pop("week")
+    if plan:
+        m["week"] = plan
+    while place + 1 in held:
+        set_place(held[place + 1], place)
+        place += 1
 
 
 def week_errors(d: dict, known: dict | None = None) -> list[str]:
@@ -1779,7 +1796,7 @@ def check(d: dict) -> list[str]:
     errors += cuts_unscheduled(list(android_cuts(d)))
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
     errors += [f"{m['id']}: cloud_sets names the set the cloud phones' week runs" for m in d["models"]
-               if "cloud_sets" in m and m["cloud_sets"] != cloud.get(m["id"])]
+               if "cloud_sets" in m and not m.get("retired") and m["cloud_sets"] != cloud.get(m["id"])]
     errors += [f"{path.relative_to(ROOT)}: a part the list no longer makes: run scripts/model_list.py write"
                for path in sorted((ROOT / "matrices").glob(CUT_GLOB)) if path not in outputs]
     if not errors:

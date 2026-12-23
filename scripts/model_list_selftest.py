@@ -897,6 +897,12 @@ def place_cases() -> None:
     d["models"][0]["week"] = {"skip": "why"}
     ml.put_in_place(d, d["models"][0], 1)
     eq([m["week"] for m in d["models"]], [1, {**plan, "order": 3}, 4, 5, 2], "a model that was out comes in, a free place moves nobody")
+    ml.leave_place(d, d["models"][-1])
+    eq([m.get("week") for m in d["models"]], [1, {**plan, "order": 2}, 3, 4, None], "one leaves its place, and those behind it move up")
+    ml.leave_place(d, d["models"][1])
+    eq([m.get("week") for m in d["models"]], [1, {"set": {"mac": "w8"}}, 2, 3, None], "a set chosen by hand stays without the place")
+    ml.leave_place(d, d["models"][1])
+    eq([m.get("week") for m in d["models"]], [1, {"set": {"mac": "w8"}}, 2, 3, None], "a model without a place moves nobody")
 
 
 def week_cases(d: dict) -> None:

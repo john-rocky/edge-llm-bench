@@ -181,6 +181,14 @@ prints what never ran: run it after adding a model of more than about 2 GB. Then
 `./bench track NAME --fetch` once on the computer the phones hang on: at night the job downloads nothing.
 `--dry-run` shows all of this and writes nothing.
 
+    ./bench track --list                    # the models of the week with their places, those that left it, the versions
+    ./bench track LFM3-1.7B --stop "why"    # out of every weekly run
+
+A stopped model gets `retired` with the date and the reason. Its rows leave every list made from this one, the models behind
+it move up by one place, and its entry and its results stay. Lists written by hand are not changed: the command names those
+that run and still measure the model, and ends with exit code 1 until a person has taken its lines out. A stopped model stays
+out, also when its name stands in `models/wanted.txt`, until `./bench track NAME --again`.
+
 To ask one file by hand, on a Mac too, install its runtime's Python package or program at the pinned version
 (`android/engine-pins.json`), and run the line of that runtime. The first word of the last line is the verdict:
 

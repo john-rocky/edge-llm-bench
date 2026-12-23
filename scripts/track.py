@@ -6,6 +6,9 @@
     ./bench track                            # every model of models/wanted.txt that the list does not follow yet
     ./bench track LFM3-1.7B --dry-run        # where it would stand; writes nothing, downloads no model file
     ./bench track LFM3-1.7B --fetch          # on the computer the phones hang on: the files its weekly rows need there
+    ./bench track --list                     # the models of the week with their places, those that left it, and the versions
+    ./bench track LFM3-1.7B --stop "why"     # it leaves every weekly run; its results stay
+    ./bench track LFM3-1.7B --again          # a stopped model comes back
 
 For each model: find its repo and the files of every runtime on the Hub, read their bits and the licence
 (scripts/model_list.py add), ask one file per runtime the four questions of scripts/answer_check.py, put the model into
@@ -43,6 +46,7 @@ import model_bits  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import prefetch_models  # noqa: E402
+import validate_cells  # noqa: E402
 
 ROOT = model_list.ROOT
 WANTED = ROOT / "models" / "wanted.txt"
@@ -51,6 +55,8 @@ SPARE_BYTES = 10_000_000_000   # what a download leaves free on the disk
 MLX = ("mlx-lm==0.32.2", "mlx[cpu]")   # what the stored records of MLX files on Linux were made with
 TRIES = 2                      # files of one runtime that are asked for one set before a person looks
 MEASURED = 5                   # how many models of the list a cloud week measures unless its settings say otherwise
+WEEKS = {"android": "cloud Android phones", "ios": "cloud iPhones", "mac": "a Mac's own week"}
+CLOUD = ("android", "ios")
 CONVERTERS = {x.lower() for x in (*model_files.LITERT_ORGS, *model_files.GGUF_ORGS, "mlx-community")}
 
 
@@ -292,7 +298,7 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
         else:
             out.append(f"{names.get(key, key)}: no row. " + (model_list.holds(d, m, key, m["files"]) or why
                                                               if not why or "over this" in why else why))
-    for where, what in (("android", "cloud Android phones"), ("ios", "cloud iPhones"), ("mac", "a Mac's own week")):
+    for where, what in WEEKS.items():
         week = model_list.week(where, d)
         at = next((n for n, j in enumerate(week["jobs"], 1) if j["model"] == m["id"]), None)
         if at is None:
@@ -314,7 +320,9 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     base = find(name, d)
     m = next((x for x in d["models"] if x["base"].lower() == base.lower()), None)
     if m is not None and m.get("retired"):
-        raise Stop(f"{base} left the list on {m['retired']['date']}: {m['retired']['reason']}")
+        if not a.again:
+            raise Stop(f"{left_on(m)}. To follow it again: ./bench track {base} --again")
+        del m["retired"]
     print(f"{name}: {base}" + ("" if m is None else ", in the list since " + m["added"]), flush=True)
     if m is None:
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
@@ -346,6 +354,78 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     return waits
 
 
+# ---------------------------------------------------------------- a model that leaves, and the list as it stands
+def left_on(m: dict) -> str:
+    return f"{m['base']} left the weekly runs on {m['retired']['date']}: {m['retired']['reason']}"
+
+
+def by_hand(made: set[str], m: dict) -> list[str]:
+    """The lists that run and name a file of this model, without those the list's command writes (`made`)."""
+    out = []
+    for name in validate_cells.lists_that_run(model_list.SCHEDULE, ROOT):
+        rows = [x.split() for x in (ROOT / name).read_text(encoding="utf-8").splitlines() if not x.startswith("#")]
+        if name not in made and any(len(x) > 3 and model_list.covers(m, x[2]) for x in rows):
+            out.append(name)
+    return out
+
+
+def runs_of(d: dict) -> dict[str, dict[str, str]]:
+    """{id: {run: its place or its number of rows}} for every model that a weekly run has."""
+    out: dict[str, dict[str, str]] = {}
+    for where, what in WEEKS.items():
+        for n, j in enumerate(model_list.week(where, d)["jobs"], 1):
+            out.setdefault(j["model"], {})[what] = f"place {n}"
+    names = {k: v.get("display", k) for k, v in json.loads(model_list.SCHEDULE.read_text())["devices"].items()}
+    for m in d["models"]:
+        for key in d["devices"] if m["weekly_round"] and not m.get("retired") else ():
+            if rows := part_rows_of(d, m, key):
+                out.setdefault(m["id"], {})[names.get(key, key)] = f"{len(rows)} rows"
+    return out
+
+
+def stop(d: dict, name: str, why: str) -> dict:
+    """Take one model out of every weekly run and say what that changes -> the model."""
+    m = listed(d, name)
+    if m is None:
+        raise Stop("not in the list; ./bench track --list shows the models that are")
+    if m.get("retired"):
+        raise Stop(left_on(m))
+    runs, first = runs_of(d).get(m["id"], {}), {w: measured_first(d, w) for w in CLOUD}
+    m["retired"] = {"date": datetime.datetime.now(datetime.timezone.utc).date().isoformat(), "reason": why}
+    model_list.leave_place(d, m)
+    print(f"{name}: {m['base']} leaves " + (", ".join(f"{k} ({v})" for k, v in runs.items()) or "the list; no weekly run had it"))
+    for where in CLOUD:
+        if come := [x for i, x in measured_first(d, where).items() if i not in first[where]]:
+            print(f"  {WEEKS[where]}: a week now measures {', '.join(come)} in its place")
+    print("  its entry and its results stay")
+    return m
+
+
+def show(d: dict) -> None:
+    """The models of the week in their order, those that left it, and the versions they are measured with."""
+    runs, order = runs_of(d), model_list.week_order(d)
+    phones = [x for x in dict.fromkeys(k for r in runs.values() for k in r) if x not in WEEKS.values()]
+    heads = [*WEEKS.values(), *phones]
+    here = [m for m in order if m["id"] in runs]
+    wide = max(len(m["base"]) for m in here)
+    print(f"{'model':{wide}}  " + "  ".join(heads))
+    for m in here:
+        cells = (runs[m["id"]].get(h, "-").removeprefix("place ") for h in heads)
+        print(f"{m['base']:{wide}}  " + "  ".join(f"{c:>{len(h)}}" for c, h in zip(cells, heads)).rstrip())
+    print(f"\nThe first three columns are places: a cloud week measures the first {MEASURED} unless its settings say otherwise, a Mac's "
+          "week goes down the list as long as its time lasts.\nThe phones and the Mac also run lists written by hand, which are not in "
+          f"this table: {model_list.SCHEDULE.relative_to(ROOT)} names them.")
+    if waiting := len(order) - len(here):
+        print(f"{waiting} more models are listed and in no weekly run; ./bench track NAME --dry-run says what one waits for.")
+    for m in d["models"]:
+        if m.get("retired"):
+            print(left_on(m))
+    pins = json.loads((ROOT / "android" / "engine-pins.json").read_text(encoding="utf-8"))["android_pins"]
+    print("Versions on the phones: " + ", ".join(f"{model_list.RUNTIME_NAMES[r]} {pins[r]}" for r in ("litert-lm", "llama.cpp"))
+          + ". To move to a new release: docs/OPERATIONS.md, \"Runbook: an engine shipped a release\".")
+    print("To add a model or give it a place: ./bench track NAME --place N. To stop one: ./bench track NAME --stop \"why\".")
+
+
 def wanted() -> list[tuple[str, int | None]]:
     """[(name, place or None)] of models/wanted.txt."""
     out = []
@@ -360,6 +440,42 @@ def wanted() -> list[tuple[str, int | None]]:
     return out
 
 
+def written(d: dict, code: int) -> int:
+    if errors := model_list.check(d):
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    print("Every list is written. Commit models, matrices, ops, scripts/testdata and results/answer-check: the weekly runs read them from main.")
+    return code
+
+
+def stop_all(d: dict, a) -> int:
+    known, code, stopped = json.loads(model_files.BITS_FILE.read_text()), 0, []
+    made = {p.relative_to(ROOT).as_posix() for p in model_list.generated(d) if p.is_relative_to(ROOT)}
+    places = {m["id"]: model_list.week_plan(m).get("order") for m in d["models"]}
+    for name in a.model:
+        try:
+            stopped.append(stop(d, name, a.stop.strip()))
+        except Stop as e:
+            print(f"{name}: nothing to stop. {e}", file=sys.stderr)
+            code = 1
+    for m in stopped:
+        if left := by_hand(made, m):
+            print(f"  WAITS for a person to take {m['base']} out of the lists written by hand, which still measure it: {', '.join(left)}")
+            code = 1
+    if errors := model_list.validate(d, known) if stopped else []:
+        print("nothing written: " + "; ".join(errors[:5]), file=sys.stderr)
+        return 1
+    if a.dry_run:
+        print("nothing was written (--dry-run)")
+        return code
+    if not stopped:
+        return code
+    model_list.write(d, known)
+    for m in stopped:
+        print(f"  to undo: ./bench track {m['base']} --again" + (f" --place {places[m['id']]}" if places[m["id"]] else ""))
+    return written(d, code)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="./bench track", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model", nargs="*", help="a name, ORG/NAME or a link; none: the lines of models/wanted.txt")
@@ -369,12 +485,27 @@ def main(argv=None) -> int:
     ap.add_argument("--threads", type=int, default=min(8, os.cpu_count() or 4))
     ap.add_argument("--dry-run", action="store_true", help="say where it would stand; write nothing")
     ap.add_argument("--fetch", action="store_true", help="only fetch the files its weekly rows need on this computer")
+    ap.add_argument("--list", action="store_true", help="show the models of the week, those that left it, and the versions")
+    ap.add_argument("--stop", metavar="WHY", help="take the model out of every weekly run, for this reason; its results stay")
+    ap.add_argument("--again", action="store_true", help="follow a stopped model again")
     a = ap.parse_args(argv)
+    others = [f"--{k.replace('_', '-')}" for k in ("place", "licence_read", "no_answers", "fetch", "again") if getattr(a, k)]
+    if a.list and (a.model or others or a.stop is not None or a.dry_run):
+        ap.error("--list stands alone")
+    if a.stop is not None and (not a.model or not a.stop.strip() or others):
+        ap.error("--stop takes a model and the reason, and nothing else but --dry-run")
+    if a.again and not a.model:
+        ap.error("--again takes the model that comes back")
     if a.place is not None and (a.place < 1 or len(a.model) != 1):
         ap.error("--place takes a number from 1 and one model")
     if a.licence_read is not None and (len(a.model) != 1 or not a.licence_read.strip()):
         ap.error("--licence-read takes what the text allows, for one model")
     d = model_list.load()
+    if a.list:
+        show(d)
+        return 0
+    if a.stop is not None:
+        return stop_all(d, a)
     if a.fetch:
         code = 0
         for name in a.model or [name for name, _ in wanted()]:
@@ -387,10 +518,13 @@ def main(argv=None) -> int:
     if not asked:
         for name, place in wanted():
             m = listed(d, name)
-            if m is None or not m["weekly_round"] or files_to_ask(d, m):
+            if m is not None and m.get("retired"):
+                print(f"{name}: stays out. {left_on(m)}")
+            elif m is None or not m["weekly_round"] or files_to_ask(d, m):
                 asked.append((name, place))
         if not asked:
-            print(f"every model of {WANTED.relative_to(ROOT)} is followed")
+            print(f"every other model of {WANTED.relative_to(ROOT)} is followed" if any((listed(d, x) or {}).get("retired") for x, _ in wanted())
+                  else f"every model of {WANTED.relative_to(ROOT)} is followed")
             return 0
     known = json.loads(model_files.BITS_FILE.read_text())
     code = 0
@@ -424,11 +558,7 @@ def main(argv=None) -> int:
     if a.dry_run:
         print("nothing was written (--dry-run)")
         return code
-    if errors := model_list.check(d):
-        print("\n".join(errors), file=sys.stderr)
-        return 1
-    print("Every list is written. Commit models, matrices, ops, scripts/testdata and results/answer-check: the weekly runs read them from main.")
-    return code
+    return written(d, code)
 
 
 if __name__ == "__main__":

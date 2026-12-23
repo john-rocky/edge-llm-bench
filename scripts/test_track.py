@@ -40,10 +40,24 @@ def hub(models: list[dict]):
     return mock.patch.object(track.model_bits, "hub_json", side_effect=answer)
 
 
+FIRST = ("qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7b", "minicpm5-2b")
+
+
 class Case(unittest.TestCase):
+    """The checked-in list with these six models in its first places, whoever has a place there today and whoever was stopped."""
     def setUp(self):
         self.d = model_list.load()
+        for m in self.d["models"]:
+            model_list.leave_place(self.d, m)
+        for n, i in enumerate(FIRST, 1):
+            m = next(m for m in self.d["models"] if m["id"] == i)
+            m.pop("retired", None)
+            m["weekly_round"] = True
+            model_list.set_place(m, n)
         self.m = next(m for m in self.d["models"] if m["id"] == "lfm3-1.7b")
+        stand_in = mock.patch.object(model_list, "load", lambda: copy.deepcopy(self.d))
+        stand_in.start()
+        self.addCleanup(stand_in.stop)
 
     def unanswered(self) -> dict:
         for f in self.m["files"]:
@@ -182,6 +196,92 @@ class Command(Case):
                     with self.assertRaisesRegex(SystemExit, "line 1"):
                         track.wanted()
         track.wanted()   # the checked-in file reads
+
+    def test_a_stopped_model_is_in_no_list_and_the_others_move_up(self):
+        kept = []
+        jobs = {w: [j["model"] for j in model_list.week(w, self.d)["jobs"]] for w in track.WEEKS}
+        with mock.patch.object(model_list, "write", lambda d, known: kept.append(copy.deepcopy(d))), hub([]) as asked, \
+                mock.patch.object(model_list, "check", return_value=[]):
+            _, out, _ = self.main("LFM3-1.7B", "--stop", "its successor is in the list")
+        asked.assert_not_called()
+        d = kept[0]
+        m = next(m for m in d["models"] if m["id"] == self.m["id"])
+        self.assertEqual((m["retired"]["reason"], m["files"]), ("its successor is in the list", self.m["files"]))
+        for w, before in jobs.items():
+            self.assertEqual([j["model"] for j in model_list.week(w, d)["jobs"]], [x for x in before if x != m["id"]], w)
+        self.assertEqual(model_list.validate(d, None), [])
+        self.assertEqual({p: track.weekly_lines(d, m, p) for p in model_list.PLATFORMS}, dict.fromkeys(model_list.PLATFORMS, []))
+        places = sorted(p["order"] for x in d["models"] if "order" in (p := model_list.week_plan(x)))
+        self.assertEqual(places, list(range(1, len(places) + 1)))
+        sixth = model_list.week("android", self.d)["jobs"][track.MEASURED]["name"]
+        self.assertIn("LFM3-1.7B: LiquidAI/LFM3-1.7B leaves cloud Android phones (place 2), cloud iPhones (place 2), a Mac's own week (place 2), ", out)
+        self.assertIn("Galaxy S26 (6 rows)", out)
+        self.assertIn("to undo: ./bench track LiquidAI/LFM3-1.7B --again --place 2", out)
+        self.assertNotIn("matrices/rungs/", out, "a list that the command writes waits for nobody")
+        self.assertIn(f"cloud Android phones: a week now measures {sixth} in its place", out)
+
+    def test_stop_names_the_lists_by_hand_that_still_measure_the_model(self):
+        with tempfile.TemporaryDirectory(dir=track.ROOT / "matrices") as t:
+            name = (Path(t) / "hand.cells").relative_to(track.ROOT).as_posix()
+            text = {f"android litert-lm {self.m['files'][0]['repo']} chat file=x\n": True, "# android litert-lm "
+                    f"{self.m['files'][0]['repo']} chat file=x\n": False, "android litert-lm somebody/else chat file=x\n": False}
+            for row, named in text.items():
+                (track.ROOT / name).write_text(row)
+                with mock.patch.object(track.validate_cells, "lists_that_run",
+                                       return_value=[name, "matrices/dashboard-tracked-v1-mac.cells"]), mock.patch.object(model_list, "write") as write:
+                    code, out, _ = self.main("LFM3-1.7B", "--stop", "why", "--dry-run")
+                write.assert_not_called()
+                self.assertEqual((code, name in out), (int(named), named), row)
+                self.assertNotIn("dashboard-tracked", out, "a list that the command writes waits for nobody")
+
+    def test_a_stopped_model_comes_back_only_by_the_word_again(self):
+        self.m["retired"] = {"date": "2026-01-02", "reason": "too slow"}
+        with tempfile.TemporaryDirectory() as t, hub([]), \
+                mock.patch.object(model_list, "check", return_value=[]), mock.patch.object(model_list, "write") as write, \
+                mock.patch.object(track, "WANTED", Path(t) / "wanted.txt"):
+            code, _, err = self.main("LFM3-1.7B")
+            self.assertEqual(code, 1)
+            self.assertIn("left the weekly runs on 2026-01-02: too slow. To follow it again: ./bench track LiquidAI/LFM3-1.7B --again", err)
+            code, _, err = self.main("LFM3-1.7B", "--stop", "again")
+            self.assertEqual(code, 1)
+            self.assertIn("nothing to stop. LiquidAI/LFM3-1.7B left the weekly runs on 2026-01-02", err)
+            write.assert_not_called()
+            self.main("LFM3-1.7B", "--again", "--place", "1")
+            d = write.call_args[0][0]
+        m = next(m for m in d["models"] if m["id"] == self.m["id"])
+        self.assertNotIn("retired", m)
+        self.assertEqual(model_list.week("android", d)["jobs"][0]["model"], m["id"])
+
+    def test_a_stopped_model_of_the_wanted_file_stays_out(self):
+        self.m["retired"] = {"date": "2026-01-02", "reason": "too slow"}
+        with tempfile.TemporaryDirectory() as t, \
+                mock.patch.object(track, "WANTED", Path(t) / "wanted.txt"), mock.patch.object(track, "ROOT", Path(t)), hub([]) as asked:
+            track.WANTED.write_text("LFM3-1.7B place=1\n")
+            code, out, _ = self.main()
+        asked.assert_not_called()
+        self.assertEqual((code, out), (0, "LFM3-1.7B: stays out. LiquidAI/LFM3-1.7B left the weekly runs on 2026-01-02: too slow\n"
+                                          "every other model of wanted.txt is followed\n"))
+
+    def test_the_list_shows_who_is_in_who_left_and_the_versions(self):
+        gone = next(m for m in self.d["models"] if m["id"] == "gemma-4-e2b-it")
+        gone["retired"] = {"date": "2026-01-02", "reason": "too slow"}
+        with mock.patch.object(model_list, "write") as write, hub([]) as asked:
+            code, out, _ = self.main("--list")
+        write.assert_not_called()
+        asked.assert_not_called()
+        self.assertEqual(code, 0)
+        table = out.split("\n\n")[0].splitlines()
+        self.assertRegex(table[2], r"^LiquidAI/LFM3-1.7B +2 +2 +2 +6 rows")
+        everywhere = {j["model"] for w in track.WEEKS for j in model_list.week(w, self.d)["jobs"]}
+        self.assertGreaterEqual(len(table) - 1, len(everywhere))
+        self.assertFalse(any(x.startswith(gone["base"] + " ") for x in table))
+        self.assertIn(f"{gone['base']} left the weekly runs on 2026-01-02: too slow", out)
+        self.assertRegex(out, r"Versions on the phones: LiteRT-LM v\d\S+, llama.cpp b\d+\.")
+
+    def test_words_that_do_not_go_together(self):
+        for args in (["--list", "x"], ["--stop", "why"], ["x", "--stop", " "], ["x", "--stop", "why", "--place", "1"], ["--again"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                track.main(args)
 
     def test_fetch_asks_for_the_files_of_the_phones_rows(self):
         seen = []
