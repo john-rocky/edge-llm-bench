@@ -93,7 +93,7 @@ A row of theirs is put beside a row of ours with the same device model, model, r
 lengths. When several fit, the one with the nearest conditions is taken, then the newest. The speeds play no part in that
 choice. The pair is compared only when all conditions above are the same on both sides:
 
-- The prompt length has to be the same number of tokens. An output length may differ by up to 2 %, and the row says so.
+- The prompt length has to be the same. An output length may differ by up to 2 %, and the row says so.
 - Two clock limits of a phone's CPU go together when both stood at most 5 % down at the start, or within 2 points of each
   other, or when both numbers come from one job on a lab phone. How far the limit falls during a run does not count.
 - Two iPhone runs of this repository go together when both started cool. No program can read the limit there.
@@ -107,12 +107,13 @@ Which of our runs count is decided in `scripts/render_leaderboard.py`. In a fold
 `./bench cloud-week` wrote, CPU runs count even when the phone held its clock low, and the report says how low.
 `--include-cpu-capped` does the same for any other folder or file.
 
-The README's small clone leaves out the raw records. When a row needs one, the report prints the command that gets it.
+In the README's small clone the report prints the command that gets a record it needs.
 
 ## The result
 
 The first line puts each row of theirs into one group: beside ours, waiting only for columns of their sheet, in need of their
 file or build, not measured here yet. Other groups are named when they occur.
+When no row can be compared, one more sentence counts the speeds that lie near theirs. It is no proof of agreement.
 
 | Word | Meaning |
 |---|---|
@@ -147,7 +148,7 @@ DIFFER
 
 Read the condition with care:
 
-- It is the first in a fixed order that starts with chip, version and file. The others are listed after it. It proves no
+- It is the first in a fixed order that starts with chip, version and file. It proves no
   cause: for that, measure again with only that condition changed.
 - "Not known" lists what a side does not give. Look there when nothing differs.
 

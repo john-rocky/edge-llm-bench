@@ -596,6 +596,10 @@ class Sheets(Case):
             _, text, rows = self.pair(theirs, ours)
             self.assertEqual({r["ours"] for r in rows if r["number"] == "decode"}, {"40.0"}, text)
             self.assertIn("backend (not in theirs)", text)
+        # one condition that ours lacks is nearer than two, wherever they stand in the order
+        for ours in ((dict(threads=""), dict(context="", clock="")), (dict(context="", clock=""), dict(threads=""))):
+            _, text, rows = self.pair(line(version="9.9.9"), "".join(line(decode=40 if "threads" in more else 30, **more) for more in ours))
+            self.assertEqual({r["ours"] for r in rows if r["number"] == "decode"}, {"40.0"}, text)
         # with the same kind of file on both sides the run with the usual backend is taken, and a row that can be compared comes first
         _, text, rows = self.pair(theirs, line(file="c.litertlm", bits="int4", decode=30) + plain)
         self.assertEqual({r["ours"] for r in rows if r["number"] == "decode"}, {"30.0"}, text)
