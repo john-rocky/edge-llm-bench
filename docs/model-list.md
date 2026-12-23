@@ -55,7 +55,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
 | `base_revision` | the commit SHA (40 hex digits) the Hub reported for `base` when `add` last read it. Older entries may lack it until the next read |
 | `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (initially the 2026-12-21 part k sitting). |
-| `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (a team member asked for it by name), `pipeline` (a conversion that passed its checks) |
+| `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (asked for by name), `pipeline` (a conversion that passed its checks) |
 | `licence` | the Hub tag, the licence and policy files and their hashes (a changed or added one ends an approval), and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the Hub tag says Apache-2.0 or MIT and the repo ships no file: enough to measure files others published, not to make or host one). When the publisher's card or README says Apache-2.0 or MIT in a sentence of its own, not only in the tag, a person quotes that sentence and the revision with `licence --note`, which sets `read`: a made file may then be made and hosted, its card quoting the same sentence beside the standard text |
 | `files` | per file: runtime, repo, file, revision, content hash (for an MLX folder it covers the config, the tokenizer and the template too), size, the set it belongs to, and `answers` |
 | `files[].answers` | per backend: pass or fail, the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
@@ -135,7 +135,7 @@ is the same.
 ## Making a same-bits file
 
 `gaps` lists the GGUF and MLX files this bench would make: for a model of interest (a `why` other than `pipeline`
-alone; `named` is a model a team member asked for by name) whose licence text was read and that `make_skip` does not
+alone; `named` is a model asked for by name) whose licence text was read and that `make_skip` does not
 name, each set where a LiteRT-LM file is listed and llama.cpp or MLX has none. `make_skip` maps a base repo to the reason,
 as text, why no file of it is made. A w4e8 set of a model whose GGUF or MLX file was read with a tied head is left out:
 the tied table stores the embedding's width, so such a file would be a w4h8 one. That sign comes from files others
