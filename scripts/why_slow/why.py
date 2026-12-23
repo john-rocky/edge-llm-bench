@@ -143,15 +143,16 @@ def phone_lock(args):
 
 def start_folder(out, name, record, stored, lab):
     """The run's folder with row.json. A try that ended before its first launch (an upload that failed) leaves one that is used again."""
+    import legs
     ddp = os.path.join(out, "ddp")
-    asked, refused, answered = (os.path.join(ddp, f) for f in ("asked-1.txt", "error-1.json", "operation-create-1.json"))
+    asked, error, answered = (os.path.join(ddp, f) for f in ("creates.json", "error-1.json", "operation-create-1.json"))
     if os.path.exists(out):
         if not os.path.isdir(out) or set(os.listdir(out)) - {"row.json", "legs.json", "legs.tsv", "ddp"} or os.path.exists(answered):
             raise FileExistsError(f"{out} exists. --out <folder> names another, --page {out} makes its page again")
-        if os.path.exists(asked) and not os.path.exists(refused):
-            raise FileExistsError(f"{out}: the lab was asked for a session from here and its answer did not arrive, so one may have run and been "
-                                  "billed. The Cloud project lists its sessions; --out <folder> starts another")
-        for left in (asked, refused):
+        if "1" in (legs.run_ddp.sent_sessions(out) or {}):       # it takes a session out again that the lab refused, and no other
+            raise FileExistsError(f"{out}: the lab was asked for a session from here and did not say that it has none, so one may have run and "
+                                  "been billed. The Cloud project lists its sessions; --out <folder> starts another")
+        for left in (asked, error):
             if os.path.exists(left):
                 os.remove(left)
     os.makedirs(out, exist_ok=True)

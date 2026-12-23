@@ -1216,7 +1216,6 @@ class OnALabPhone(unittest.TestCase):
         self.assertEqual(os.listdir(phone), ["progress.txt"])
         self.assertEqual(len(self.asked), 1)
         self.assertEqual(sorted(self.copied), ["legs.tsv", "why_unit.sh"])
-        self.assertTrue(os.path.isfile(os.path.join(self.out, "ddp", "asked-1.txt")))
         binary = self.asked[0]["sessionConfig"]["jobConfigs"][0]["action"]["androidNativeBinary"]
         self.assertEqual(binary["executionTimeout"], "900s")
         self.assertIn("--budget=810", binary["args"])
@@ -1385,25 +1384,36 @@ class ABilledSession(unittest.TestCase):
         self.assertFalse(os.path.exists(self.out))
 
     def test_a_try_that_never_started_is_not_in_the_way(self):
+        import phone
         again = (self.row, "--ddp", "akita-35", "--project", "p", "--out", self.out)
         ddp = os.path.join(self.out, "ddp")
+        options = types.SimpleNamespace(endpoint="e", project="p", bucket="gs://b", poll_seconds=1)
+        self.addCleanup(setattr, phone.run_ddp, "rest", phone.run_ddp.rest)
 
-        def left(*names):
+        def asked(status, body="said"):                          # the lab code's own POST, with this answer
             os.makedirs(ddp, exist_ok=True)
-            for name in names:
-                OnThePhone.write(os.path.join(ddp, name), "{}")
-        for names in ((), ("request-1.json",), ("request-1.json", "asked-1.txt", "error-1.json")):   # the upload failed; the lab said no
-            left(*names)
-            self.assertEqual(self.main(*again), 0, names)
+            phone.run_ddp.rest = lambda *a, **k: (status, body)
+            try:
+                phone.run_ddp.create_session({"index": 1, "request": {}}, self.out, options)
+            except SystemExit:
+                self.assertTrue(os.path.exists(os.path.join(ddp, "error-1.json")))
+        self.assertEqual(self.main(*again), 0)
+        OnThePhone.write(os.path.join(ddp, "request-1.json"), "{}") if os.path.isdir(ddp) else os.makedirs(ddp)      # the upload failed
+        self.assertEqual(self.main(*again), 0)
+        for status in (400, 403, 429):                           # the lab said no
+            asked(status)
+            self.assertEqual(self.main(*again), 0, status)
             self.assertFalse(os.path.exists(os.path.join(ddp, "error-1.json")))
-        self.assertEqual(len(self.started), 3)
-        left("asked-1.txt")                                                                           # asked, and no answer came
-        self.assertEqual(self.main(*again), 2)
-        self.assertIn("may have run and been billed", self.wrong.getvalue())
-        left("operation-create-1.json")                                                               # a session of its own
+        self.assertEqual(len(self.started), 5)
+        for status in (500, 503, 408, 0):                        # an answer that does not say whether there is a session
+            asked(status)
+            self.assertEqual(self.main(*again), 2, status)
+            self.assertIn("may have run and been billed", self.wrong.getvalue())
+            self.wrong.truncate(0)
+        asked(200, {"name": "projects/p/operations/o"})          # a session of its own
         self.assertEqual(self.main(*again), 2)
         self.assertIn(f"--page {self.out} makes its page again", self.wrong.getvalue())
-        self.assertEqual(len(self.started), 3)
+        self.assertEqual(len(self.started), 5)
 
     def test_a_dry_run_needs_no_project(self):
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out, "--dry-run"), 0)
