@@ -1579,6 +1579,16 @@ def main() -> int:
     eq(broken(lambda m: m["files"].append(dict(m["files"][0]))), True, "a file listed twice is an error")
     eq(broken(lambda m: m["files"][0].update(answers={"cpu": {"result": "pass", "on": "x", "date": "x", "record": "none.json"}})), True,
        "a pass without its record is an error")
+    of = lambda result, usable, on: {"cpu": {"result": result, "usable": usable, "on": on}}  # noqa: E731
+    recs = {("r/done", "s", "x"): of("pass", True, 1), ("r/last", "s", "x"): of("fail", False, 2), ("r/fail", "s", "x"): of("fail", True, 3),
+            ("a/other", "t", "x"): of("fail", False, 4), ("a/other", "s", "y"): of("fail", False, 5)}
+    with patch.object(ml, "records", lambda: recs):
+        eq(ml.stored_answers({"sha256": "s", "runtime": "x"})["cpu"]["on"], 2,
+           "of the records of one file under several names a failing one counts, before all one that is not usable")
+        eq(ml.stored_answers({"sha256": "u", "runtime": "x"}), {}, "a file without a record has no answers")
+    two = {k: v for k, v in recs.items() if k[0] != "r/last"}
+    with patch.object(ml, "records", lambda: two):
+        eq(ml.stored_answers({"sha256": "s", "runtime": "x"})["cpu"]["on"], 3, "of a passing and a failing record of one file the failing one counts")
     c = copy.deepcopy(d)
     m = c["models"][i]
     c["models"] = [m]

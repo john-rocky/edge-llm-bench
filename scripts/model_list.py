@@ -228,16 +228,29 @@ def records() -> dict:
     return out
 
 
+_by_content: list = [None, {}]  # the records() it was made from, {(content, runtime): [{backend: answer}]}
+
+
+def records_by_content() -> dict:
+    """records() by content and runtime, each list in the order of its records' names."""
+    now = records()
+    if _by_content[0] is not now:
+        by: dict = {}
+        for (_, sha, runtime), got in sorted(now.items(), key=lambda kv: str(kv[0])):
+            by.setdefault((sha, runtime), []).append(got)
+        _by_content[:] = now, by
+    return _by_content[1]
+
+
 def stored_answers(f: dict) -> dict:
     """{backend: answer} from every record of this content and runtime, under any name: a record without a pass wins, else
     the first passing one by path. Of two without a pass the one that is not usable wins."""
     out: dict = {}
-    for (_, sha, runtime), got in sorted(records().items(), key=lambda kv: str(kv[0])):
-        if sha == f["sha256"] and runtime == f["runtime"]:
-            for backend, a in got.items():
-                if backend not in out or (a["result"] != "pass" and out[backend]["result"] == "pass") \
-                        or (a["result"] != "pass" and not a["usable"] and out[backend]["usable"]):
-                    out[backend] = a
+    for got in records_by_content().get((f["sha256"], f["runtime"]), ()):
+        for backend, a in got.items():
+            if backend not in out or (a["result"] != "pass" and out[backend]["result"] == "pass") \
+                    or (a["result"] != "pass" and not a["usable"] and out[backend]["usable"]):
+                out[backend] = a
     return out
 
 

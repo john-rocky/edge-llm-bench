@@ -48,7 +48,7 @@ class MadeUpHub(unittest.TestCase):
         licence = {k: v for k, v in self.m["licence"].items() if k != "history"}
         for target, name, by in ((model_bits, "hub_json", self.hub_json), (model_bits, "hub_pages", self.hub_pages),
                                  (model_bits, "read_model", lambda ref, commit=None: self.bits[self.content(ref)]),
-                                 (ml, "read_licence", lambda *a: dict(licence)), (ml, "records", lambda: self.answers)):
+                                 (ml, "read_licence", lambda *a: dict(licence)), (ml, "records", lambda: dict(self.answers))):
             self.enterContext(mock.patch.object(target, name, by))
         model_files.repos_of.cache_clear()
         self.addCleanup(model_files.repos_of.cache_clear)
