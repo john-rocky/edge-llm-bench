@@ -3635,6 +3635,28 @@ class HistoryPage(unittest.TestCase):
                 self.assertIn(f"<p>The whole list lies beside the records: <code>raw/{name}/list.cells</code>.</p>", page)
                 self.assertEqual(page.count("./bench matrix"), 1 if not more else 0, block[:400])
 
+    def test_each_number_has_the_command_that_says_where_its_time_goes(self):
+        """The finished ./bench profile line under a number names the row of that number, and stands under none that it cannot run."""
+        import shlex
+        import subprocess
+        self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 100, 1000), ("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13368", 18, 90),
+                                            ("llama.cpp-gpu", "b13368", 90, 900)], run="0001")
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 21, 100, {"task": "short-chat"})], run="0002", tag="own", phone={"ddp": None},
+                             device_identifier="SM-S942U1")
+        named = []
+        for block in self.page().split("<h4>")[1:]:
+            command = re.search(r"<pre>(\./bench profile [^<]*)</pre>", block)
+            if not command:
+                continue
+            said = subprocess.run([sys.executable, *shlex.split(html.unescape(command[1])), "--dry-run"], cwd=records.ROOT, capture_output=True, text=True)
+            row = re.search(r"^The row: \S+ (\S+) (\S+) (\S+) (\S+) ctx2048$", said.stdout, re.M)
+            self.assertTrue(row, said.stdout + said.stderr)
+            self.assertIn(f"File: <code>{row[3]}</code> from <code>{row[2]}</code>", block)
+            self.assertEqual("LiteRT-LM" if row[1].startswith("litert") else "llama.cpp", block.split()[0])
+            named.append((row[1], row[4], "--ddp m1q-36" in block))
+        self.assertEqual(sorted(named), [("litert-lm-cpu", self.head.split()[1], True), ("litert-lm-cpu", "short-chat", False),
+                                         ("litert-lm-gpu", self.head.split()[1], True), ("llama.cpp", self.head.split()[1], True)])
+
     def test_a_phone_that_the_run_before_had_is_missed(self):
         other = {"device": "p10-36", "device_name": "Pixel 10", "device_identifier": "GLBW0 (DDP p10-36)", "list": {"file": "p10.cells"}, "tag": "other"}
 

@@ -15,6 +15,7 @@ import cpu_library
 import digest
 import fastest_forms
 import records
+import profile_next
 import render_leaderboard as judge
 from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
                           fmt_bw, logical_model)
@@ -1309,6 +1310,7 @@ def run_block(data, rt, line, older=False):
         facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
     out.append(f"<p>{' '.join(facts)}</p>")
     out.append(command_block(data, p))
+    out.append(profile_block(data, p))
     out.append(runs_table(p))
     if len(line["points"]) > 1:
         out.append(history_table(line))
@@ -1333,6 +1335,17 @@ def command_block(data, p):
         elif p["sitting"] in data["folder"].copied:
             out += f"<p>The whole list lies beside the records: <code>raw/{esc(p['sitting'])}/list.cells</code>.</p>"
     return out or "<p>The records of this run do not hold the command.</p>"
+
+
+def profile_block(data, p):
+    """The finished command that shows where the time of this very run went; nothing for a row that ./bench profile cannot run."""
+    command = profile_next.command_of(p["rows"][-1], shared=True)
+    if not command:
+        return ""
+    lab, name = re.search(r" \(DDP ([^)]+)\)$", p["device"]), device_name(p["device"], data["folder"].sessions.values())[0]
+    where = f"on a {name} connected by USB" if p["platform"] == "android" else "on this kind of computer"
+    paid = f" With <code>--ddp {esc(lab[1])}</code> behind it, on the same phone of the device lab, in your own Cloud project; that is billed." if lab else ""
+    return f"<p>Where the time goes, {esc(where)}:{paid}</p><pre>{esc(command)}</pre>"
 
 
 def runs_table(p):
