@@ -330,7 +330,8 @@ rows, "ONNX Runtime GenAI arm in the weekly set"). `schedule.json` carries them 
 `timeout_hours` = 1.5 × the estimate — for a phone in storage halves, 1.5 ×
 its longest half times three, because the job gives each half an equal share
 of the timeout; an extra file's session (below) runs under its own
-`timeout_hours` instead (S26: ONNX Runtime 1, NPU / GPU 4). The Mac's 3.8 was the whole set
+`timeout_hours` instead (S26: ONNX Runtime 1, NPU / GPU 4). The evening step
+names a list whose limit is less than 1.15 × its length. The Mac's 3.8 was the whole set
 as one sitting; since 2026-10-28 the set is two sittings, part b 3.1 and part a 2.5, each under
 the 5 h timeout ("The Mac set in two parts", below). The iPhone 18 Pro's whole set ran 4.1 h on
 2026-11-04 and 4.7 h on 2026-10-29; since 2026-11-04 it is two sittings, part b 2.2 and part a 2.0,
@@ -1823,11 +1824,12 @@ before this change.
 - `until` (`"2026-12-27T12:00"`, local time) is compared with the time a firing **begins**. A night that has begun is never
   cut by it; the evening step asks with the time of the night it sends for. From that moment on the job, the evening step and
   the morning check read the schedule as if the block were not there. Nobody has to take it back; the block and its cells
-  files can go any time later.
+  files can go any time later. To end the change early, set `until` to a time that has passed.
 - `devices.<phone>.first`: the lists that run first, in this order. An entry with `cells`, `tag` and `expected_hours` is a list
   that exists for these days alone; a tag alone is a list of the standing week.
 - `set`: the halves of the weekly set that stay its set. The set runs before every other list, so it keeps the halves that
-  have run this week; the others follow after `first`. Without `set` all of them stay.
+  have run this week; the others follow after `first`. Without `set` all of them stay. A half that follows runs under the
+  phone's whole `timeout_hours`, not under an extra file's one hour (`list_limit`).
 - `instead_of` in an entry: the standing lists whose rows the entry has. They rest meanwhile, and so do the lists in `rests`,
   each with a word why. The ledger line of every sitting names them.
 - `env` in an entry, of the standing week too: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs

@@ -7154,6 +7154,7 @@ class WeekBench(NightBench):
         self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
+        self.limits = []        # (tag, begin, seconds it needs, the time limit the job gave it) of every weekly run
         self.real_copies = self.rc.cell_copies
         args = argparse.Namespace(cells=None, part_entry=None, week_left=None, rerun_files={}, skip_tonight=set(),
                                   profile=False, one_part=True)
@@ -7284,8 +7285,11 @@ class WeekBench(NightBench):
     def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
         missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
-        self.pass_time(self.need.get(cells, 900))       # a retake's file: a quarter of an hour
+        need = self.need.get(cells, 900)                # a retake's file: a quarter of an hour
+        self.pass_time(min(need, timeout_s))
         self.held(cells)
+        if cells in self.tags:
+            self.limits.append((self.tags[cells], begin, need, timeout_s))
         if cells not in self.tags and cells != self.schedule["anchors"]:
             self.took.setdefault("retake", []).append((begin, self.clock.now(), len(missing)))
         self.low = min(self.low, self.phone.gb - self.used())
@@ -7299,7 +7303,12 @@ class WeekBench(NightBench):
             if self.red and self.tags[cells] == self.red[0]:
                 self.retake(self.clock.now(), self.red[1])      # its red point is queued when the run is judged
                 self.red = None
-        return 0
+        return 124 if need > timeout_s else 0       # a run its limit ends is done for the week all the same, as in the job
+
+    def tight(self):
+        """The runs whose time limit was less than their length and the usual share more."""
+        return [f"{tag} {at:%a %H:%M} {limit / 3600:.1f} h for {need / 3600:.2f}" for tag, at, need, limit in self.limits
+                if limit < self.dj.LIMIT_SHARE * need]
 
     def note(self, words):
         """The last reason given for each run that did not start or was not sent for."""
@@ -7581,6 +7590,41 @@ def native_hours_case(tmp, dj):
     ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)})")
 
 
+def list_limit_cases(tmp, dj):
+    """The time limit of every list of the phones, in the standing week and while for_now holds: it holds the list's length on
+    record, or its expected_hours, and the usual share more. And the evening's word for a list whose limit does not."""
+    print("--- the time limit of each run: long enough for it, else named the evening before")
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        real = json.load(fh)
+    with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+        logged = json.load(fh)["lengths"]
+    plain = {k: v for k, v in real.items() if k != "for_now"}
+    # the halves that leave the set, those of `first` and those named nowhere, are extra files for that time
+    moved = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {
+        key: {"set": ["t"], "first": ["a"]} for key in ("s26", "pixel11pro", "pixel8a")}})
+    short, seen = [], collections.Counter()
+    for name, schedule in (("the week", plain), ("halves moved", moved), ("for_now", real)):
+        for key in moved["for_now"]["devices"]:
+            dev = dj.schedule_at(schedule, datetime.datetime.min)["devices"][key]
+            for tag, e in dj.tagged_lists(dev).items():
+                p = dj.Part(e["cells"], 0.0, tag, dj.HALF if e in dev["split"] else dj.EXTRA)
+                took = logged[key]["stages"].get("matrix|" + p.cells, [3600 * e.get("expected_hours", 0)])[0]
+                limit = dj.list_limit(dev, p, [p])
+                seen[name] += 1
+                if limit < dj.LIMIT_SHARE * took:
+                    short.append(f"{name}: {key} {p.tag} {limit / 3600:.1f} h for {took / 3600:.2f}")
+    ok(not short and min(seen.values()) > 20, f"time limits: each list's holds its length and {dj.LIMIT_SHARE - 1:.0%} more ({dict(seen)} lists; {short})")
+    said = []
+    for hours in (4, 1):
+        w = WeekBench(tmp, dj, "pixel11pro", f"limit-{hours}", 232.6, ("t",))
+        w.expected = []
+        dj.tagged_lists(w.dev)["native-b1"]["timeout_hours"] = hours
+        w.an_evening(datetime.datetime(2099, 1, 5, 20, 30))
+        said.append([ln for ln in w.said.getvalue().splitlines() if "its time limit of" in ln])
+    ok(not said[0] and len(said[1]) == 1 and "native-b1: its time limit of 1h00m" in said[1][0] and "timeout_hours" in said[1][0],
+       f"a list its time limit would cut is named in the evening, no other one is ({said})")
+
+
 def native_nights(tmp, dj):
     """The nights of 2026-12-25 to 12-27 with schedule.json for_now, by the job's own code, from each state the phones can be
     in on the evening of 12-24; and the week after them, with nothing taken back by hand."""
@@ -7659,19 +7703,20 @@ def native_nights(tmp, dj):
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
            and (key != "pixel8a" or first_night == ("t" not in done or tree == beside))
-           and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor
+           and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
            and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
            f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner, over by "
            f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
-           f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f})")
+           f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f}), each with a time limit "
+           f"that holds it ({w.tight()})")
         # the change is over: the next evening and night are the standing week's
         first, w.envs, w.expected = len(w.done), {}, []
         w.an_evening(monday + datetime.timedelta(days=6, hours=20, minutes=30))
         w.a_night(monday + datetime.timedelta(days=7, hours=2))
         after = [w.tags[f] for f, _ in list(w.done.values())[first:]]
-        ok(after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
+        ok(not w.tight() and after and set(after) <= set(dj.tagged_lists(schedule["devices"][key]))
            and not ours & {t for ln in w.expected for t in ln},
            f"native nights: {key}, the evening of 12-27 and the night after it: lists of the standing week alone ({after})")
 
@@ -7759,12 +7804,14 @@ def whole_weeks(tmp, dj, share=0, shares=1):
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
            and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
-           and (not released or released[1][key]["lines"] > 0 and w.beside > 0) and not w.unlabelled and not w.stayed,
+           and (not released or released[1][key]["lines"] > 0 and w.beside > 0) and not w.unlabelled and not w.stayed
+           and w.limits and not w.tight(),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
            f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
            f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
            f"every weight cache built again labelled so "
-           f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))})")
+           f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))}), each with a time limit "
+           f"that holds it ({w.tight()})")
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
@@ -8549,7 +8596,8 @@ GROUPS = {
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
-               night_cases, for_now_cases, native_hours_case, native_nights, turns_case),
+               night_cases, for_now_cases, native_hours_case, list_limit_cases, native_nights,
+               turns_case),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, cut_night_cases, gate_deadline_cases),

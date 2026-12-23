@@ -1604,8 +1604,10 @@ def schedule_at(schedule, begins):
         for tag in halves:
             if tag not in keep and tag not in resting:
                 first.setdefault(tag, standing[tag])
-        # every_week: plan_left takes these before the others, in this order
-        front = [dict(e, tag=tag, every_week=True) for tag, e in first.items()]
+        # every_week: plan_left takes these before the others, in this order. A half among the extra files keeps the time
+        # limit a half has when it runs alone (half_limit); without it it had an extra file's one hour (list_limit)
+        front = [dict({"timeout_hours": half_limit(dev, []) / 3600} if tag in halves else {}, **dict(e, tag=tag, every_week=True))
+                 for tag, e in first.items()]
         dev["split"] = [standing[t] for t in halves if t in keep]
         dev["extra_cells"] = front + [e for tag, e in standing.items()
                                       if tag not in halves and tag not in first and tag not in resting]
@@ -2295,6 +2297,23 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True):
     stages = hold_eta.plan_stages(runs, dev, key, lengths, platform_token=PLATFORM_TOKEN[dev["platform"]],
                                   budget_s=budget)
     return hold_eta.Sitting(stages, lengths, deadline=deadline, send=send_seconds(key, dev, runs) if send else {})
+
+
+def half_limit(dev, plan):
+    """Seconds a storage half or the whole set of `dev` may take: the device's timeout_hours, shared by those of `plan`."""
+    return float(dev.get("timeout_hours", 6)) * 3600 / max(sum(p.kind in (HALF, WHOLE) for p in plan), 1)
+
+
+def list_limit(dev, part, plan):
+    """Seconds the run `part` of `plan` may take before run_matrix ends it: an extra file has its entry's timeout_hours (one
+    hour without), every other run a half's."""
+    if part.kind != EXTRA:
+        return half_limit(dev, plan)
+    return float(next(e for e in dev["extra_cells"] if e["cells"] == part.cells).get("timeout_hours", 1)) * 3600
+
+
+# a run's limit holds its length and this share more; a list with less is named the evening before (night_runs)
+LIMIT_SHARE = 1.15
 
 
 def first_need(sitting, cells_file, profile=False):
@@ -4663,7 +4682,6 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         # an explicit --cells retake never fans out into them
         extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
         plan = payload_plan(schedule, dev, args, info)
-        timeout_s = float(dev.get("timeout_hours", 6)) * 3600 / max(sum(p.kind in (HALF, WHOLE) for p in plan), 1)
         one_part = getattr(args, "one_part", False)
         worst = EXIT_OK
         last_rel = None
@@ -4762,7 +4780,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     if passed_over(p, st):
                         continue
             rel_path = campaign_rel(camp, platform)
-            session_timeout = (float(extras[cells_file].get("timeout_hours", 1)) * 3600 if kind == EXTRA else timeout_s)
+            session_timeout = list_limit(dev, p, plan)
             # Capture the runnable payload before launch, independently of later regeneration.
             rung = not dry and platform == "mac" and is_rung_file(
                 cells_key(cells_file), {cells_key(f) for q in device_parts(dev) for f in q.get("rungs", [])})
@@ -6245,9 +6263,16 @@ def night_runs(schedule, key, dev, args, start, builds):
     out = []
     for sargs, plan in sittings:
         s = planned_sitting(schedule, key, dev, sargs, info, send=False)
-        out += [(p, 7 * 86400.0 if p.cells in info["side_build_missing"] else
-                 sum(first_need(s, p.cells, profile=getattr(sargs, "profile", False))) + hold_eta.GATE_RESERVE_S)
-                for p in plan if p.kind == RETAKE or p.cells not in info["side_build_missing"]]
+        for p in plan:
+            if p.cells in info["side_build_missing"]:
+                out += [(p, 7 * 86400.0)] if p.kind == RETAKE else []
+                continue
+            before, need = first_need(s, p.cells, profile=getattr(sargs, "profile", False))
+            limit = list_limit(dev, p, plan)
+            if limit < LIMIT_SHARE * need:
+                log(f"{p.tag}: its time limit of {hold_eta.fmt_span(limit)} is short for a run of ~{hold_eta.fmt_span(need)}: "
+                    "it may be cut before its end (timeout_hours in ops/dashboard-v1/schedule.json)")
+            out.append((p, before + need + hold_eta.GATE_RESERVE_S))
     return out
 
 
