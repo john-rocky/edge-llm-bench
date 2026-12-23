@@ -1436,8 +1436,9 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
     if dry:
         cmd.append("--dry-run")
     try:
+        # the builds are looked for in this checkout: the commit's tree has none
         p = subprocess.run(cmd, cwd=tree, capture_output=True, text=True, timeout=600,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                           env={"BENCH_ANDROID_BIN_DIR": os.path.join(top, "android", "bin"), **os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         rc, text = p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
     except subprocess.TimeoutExpired:
         return "red: error (regression_watch.py ran past 600 s)", False

@@ -387,11 +387,15 @@ def pair_cases(tmp, root, cfg, doc, sitting, now):
     note = got["notes"][0]
     ok("v0.16.0 runs beside v0.19.0 on this file in the device's next session" in note and "the answer stands in ./bench digest" in note and "; " not in note,
        f"the note says what runs and where the answer will stand ({note[-230:]})")
+    ok("once the build v0.16.0 is on this computer (the evening step fetches it, by hand: " in note and rw.missing_build(root, e) == "v0.16.0"
+       and rw.pending_counts(state) == {"s26": 1} and rw.pending_counts(state, root=root) == {},
+       f"the older build is not here: the note says so and how to get it, and no session is made for it ({note[-420:-230]})")
+    ok("https://" in rw.get_build(root, "v0.21.0") and "android/README.md" in rw.get_build(root, "v0.0.1"), "a published build: the finished command; another one: where it says how to build it")
     again = rw.respond(doc, sitting, root, state, cfg, now=now)
     ok(not again["queued"] and "covers it" in again["notes"][0], "the same sitting again: no second pair")
-    text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
-    ok(want not in rows and "its build is not on this computer" in text, "without the older build here the row runs alone: one that cannot run would hold up every retake of its session")
     os.makedirs(os.path.join(bins, "v0.16.0"))
+    note = rw.respond(doc, sitting, root, os.path.join(tmp, "state-pair-here"), cfg, now=now)["notes"][0]
+    ok("once the build" not in note and not rw.missing_build(root, e) and rw.pending_counts(state, root=root) == {"s26": 1}, "with the older build here it runs in the next session")
     text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
     ok(rows[-2:] == [CPU_ROW, want], "the session's list: the row, and right after it the older version")
     path = os.path.join(tmp, "pair.cells")

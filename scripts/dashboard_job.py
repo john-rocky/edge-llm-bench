@@ -6135,9 +6135,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)")
 
 
-def retake_groups(key, dev, write=True):
+def retake_groups(key, dev, write=True, builds=True):
     """The device's pending retakes -> {entry catalog: [retake]}, one sitting each (retake_sitting; the evening step asks
-    too: night_runs); {} when there is none or the retake state is unusable. `write`: mark the expired and superseded."""
+    too: night_runs); {} when there is none or the retake state is unusable. `write`: mark the expired and superseded.
+    `builds`: a pair of versions whose older build is not on this computer stays out and pending. The evening step takes
+    it along (False), and so gets the build for the night (NightBuilds)."""
     try:
         gone = []
         entries = regression_watch.pending_retakes(LOG_DIR, key, write=write, root=ROOT, gone=gone)
@@ -6145,6 +6147,10 @@ def retake_groups(key, dev, write=True):
             log(f"retake {rid} superseded: {why} (the cell's row changed after it was queued; not run)")
         groups = {}
         for entry in entries:
+            label = regression_watch.missing_build(ROOT, entry) if builds else ""
+            if label:
+                log(f"retake {entry['id']} waits: the build {label} of its pair is not on this computer (the evening step fetches it)")
+                continue
             session = read_session_json(entry["red_campaign"]) if entry.get("red_campaign") else {}
             source = entry.get("cells_file")
             catalog = session.get("extra_catalog") or (entry_catalog(dev, source) if source else None)
@@ -7766,7 +7772,7 @@ def night_runs(schedule, key, dev, args, start, builds):
     info = {"window_halves": True} if dev.get("split") else {}
     sittings = []
     for catalog, entries in ({} if getattr(args, "no_retake", False) else
-                             retake_groups(key, dev, write=not args.dry_run)).items():
+                             retake_groups(key, dev, write=not args.dry_run, builds=False)).items():
         made = retake_file(schedule, key, dev, catalog, entries, date)
         if made is not None:
             rargs = argparse.Namespace(**dict(vars(largs), cells=made[0],

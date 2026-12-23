@@ -421,6 +421,15 @@ def entry_catalog_test(dj, tmp):
            and any("bench matrix " in line and str(special.name) in line and f"BENCH_EXTRA_CATALOG={extra_catalog!r}" in line
                    for line in buf.getvalue().splitlines()),
            "entry catalog: retake files retain the source catalog and ordinary retake bytes")
+        # a pair of versions whose older build is not here: no session of the night, but the evening step has it, and so fetches the build
+        pair = dict(retakes[0], id="pair", pair={"older": "v0.0.1", "row": base_row.strip() + " engine-build=v0.0.1 beside=v0.0.1"})
+        with mock.patch.object(dj.regression_watch, "pending_retakes", return_value=[pair]), mock.patch.dict(os.environ, {"BENCH_ANDROID_BIN_DIR": str(root)}), \
+                contextlib.redirect_stdout(io.StringIO()) as buf:
+            waits, evening = dj.retake_groups("test", dev), dj.retake_groups("test", dev, builds=False)
+            (root / "v0.0.1").mkdir()
+            there = dj.retake_groups("test", dev)
+        ok(waits == {} and [g for g in evening.values()] == [[pair]] and there == evening and "retake pair waits: the build v0.0.1 of its pair is not on this computer" in buf.getvalue(),
+           f"a pair waits for its older build, and the evening step takes it along ({waits}, {len(evening)}, {len(there)})")
         ok(dev["env"] == before, "entry catalog: device defaults remain untouched")
     dj.check_extra_catalogs(schedule)
     for invalid in ([], "", None):

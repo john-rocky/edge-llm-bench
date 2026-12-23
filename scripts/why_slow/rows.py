@@ -19,6 +19,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from release_manifest import android_litert_release  # noqa: E402
 from bench_common import DEVICE_DISPLAY, get_records, left_out_here, logical_model  # noqa: E402
 
 RUNS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
@@ -82,8 +83,7 @@ def command(record, *more, shared=False):
 def release_of(tag):
     """The entry of a LiteRT-LM build for Android in releases/index.json (tag: v0.21.0, or v0.21.0-pregpu for its GPU build), None for any other."""
     with open(os.path.join(ROOT, "releases", "index.json"), encoding="utf-8") as fh:
-        published = json.load(fh)["latest"].get("android-arm64", {})
-    return published.get(tag.removesuffix("-pregpu"), {}).get("pregpu" if tag.endswith("-pregpu") else "standard")
+        return android_litert_release(json.load(fh), tag)
 
 
 def published(row):
