@@ -106,7 +106,7 @@ names it.
 | `--test` | the archive, uploaded once to `<bucket>/automation/inputs/edge-llm-bench/ios-xctest/<sha256>/` |
 | `--other-files-to-push` | the model from `<bucket>/automation/inputs/edge-llm-bench/models/<sha256>/<file>` (uploaded from the local HF cache when missing) to `<app>:/Documents/models/litert-lm/<org>__<repo>/<file>`; the argv file to `<app>:/Documents/yardstick_args.json` |
 | `--paths-to-pull` | `<app>:/Documents/results`, `<app>:/Documents/out` |
-| `--xctest-timeout` | 15m for gpu, 30m for cpu (`--timeout`). The Developer Device Platform allows 1m to 1h for the test, excluding preparation and cleanup. |
+| `--xctest-timeout` | 15m for gpu, 30m for cpu (`--timeout`). The driver takes 1m to 1h for the test, excluding preparation and cleanup (the Developer Device Platform allows up to 3h since 2026-12-15). |
 | `--xcode-version` | `xcode-26-2` (`gcloud beta device-run software-versions list`) |
 | `--labels` | harness, campaign, runtime, model, task, backend, deviceid, engine, run (the session is found by `run`) |
 
