@@ -245,10 +245,16 @@ print('fake bump' + (' --dry-run' if '--dry-run' in sys.argv else ''))
         assert git(root, "status", "--porcelain") == "" and git(root, "rev-parse", "HEAD") == base
         assert not any((temp / "work").iterdir())
         assert request["beside"]["device_steps"] == [
-            "Android (phone): stage the v0.21.0 side build at /data/local/tmp/llmbench/engines/v0.21.0/ "
-            '(android/README.md, "Side builds"), checked against android/engine-pins.json; the weekly job '
-            "skips a whole cells file when a side build it names is missing on the phone"]
-        assert "Before the beside lines reach the weekly job" in (folder / "SUMMARY.md").read_text()
+            "Android (phone), after the push: nothing by hand. The v0.21.0 side build goes to a phone in the evening "
+            "(evening_send in ops/dashboard-v1/schedule.json) before the first night that runs one of these files there, "
+            "checked against android/engine-pins.json. A person puts it there (android/README.md, \"Side builds\") only "
+            "when logs/dashboard-job/<date>-<phone>-evening.log says "
+            "\"not run tonight, nothing sent for it: side build\" and why; the file waits for a later night then"]
+        # the words the request sends a person to are the ones the evening step logs
+        assert "not run tonight, nothing sent for it: side build" in (
+            SCRIPTS / "dashboard_job.py").read_text(encoding="utf-8")
+        assert "On the devices, after the word:\n- Android (phone), after the push: nothing by hand." in (
+            folder / "SUMMARY.md").read_text()
         case("request records twins, reasons, validator, pin move and leaves root clean")
 
         target = temp / "apply-target"

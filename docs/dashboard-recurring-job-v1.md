@@ -1334,7 +1334,7 @@ in the line, give the phone back between parts, keep a free-space floor while
 a part runs, and send model files only outside the night's measuring hours.
 The settings are in `schedule.json` (`_line_doc`).
 
-Three questions come up at several steps of a sitting. Each has one answer in
+Four questions come up at several steps of a sitting. Each has one answer in
 the code, and every step asks it there:
 
 - who has the phone: the job, from the first byte of the hold to its release
@@ -1342,6 +1342,8 @@ the code, and every step asks it there:
   `scripts/phone_line.py`);
 - which model files a run needs, and whether the phone holds them: the runner
   (`run_cell.cell_copies`, `run_cell.phone_states`), which also sends them;
+- whether the phone has the side builds a run launches:
+  `dashboard_job.android_side_builds_missing`, by the runner's own witness;
 - whether a run can start now: `dashboard_job.part_state`.
 
 **Waiting in the line** (`own_firing_line`, default on). A phone's own firing
@@ -1399,9 +1401,10 @@ into the file that was read, so it can never land on a hold another lane has
 taken meanwhile.
 
 **Which run can start.** `part_state` answers for one run: it can start, or it
-was made or given up earlier in this firing, or a side build is missing, or its
-model files are not on the phone in the no-send window, or the free space is
-too small for it, or it would take the phone below its floor. The same answer
+was made or given up earlier in this firing, or a side build is missing or
+differs from `android/engine-pins.json`, or its model files are not on the
+phone in the no-send window, or the free space is too small for it, or it would
+take the phone below its floor. The same answer
 is used for the time the firing may wait in the line, for the start test before
 the anchor phase, again when the phone is the sitting's, for the release
 estimate (§10: a run that cannot start is not counted), and right before each
@@ -1543,28 +1546,28 @@ does not take the next night's: the phone is reported as "too late" and nothing
 runs. A run by hand names the device, or gives `--release-by`.
 
 **The evening step** (`evening_send`: 20:30 to 01:50). `./bench dashboard-job
-auto --only <key> --evening-send` sends ahead the copies that tonight's
-expected parts do not find on the phone. The expected parts are the pending
-retakes, which the firing runs first, and then what the week of the phone's next
-firing still lacks (on a Sunday evening: the new week; none when the week is
-done), as far as they end by the phone's `release_by` from that firing, one
-sitting each, counted as the firing counts them.
+auto --only <key> --evening-send` sends ahead the side builds and the model
+files that tonight's expected parts do not find on the phone. The expected
+parts are the pending retakes, which the firing runs first, and then what the
+week of the phone's next firing still lacks (on a Sunday evening: the new week;
+none when the week is done), as far as they end by the phone's `release_by` from
+that firing, one sitting each, counted as the firing counts them.
 
 - A part that cannot run tonight (too little room, no file of it on this host, a
-  send that failed) gives its hours to the next one, as the firing passes over
-  it at night. The log names the reason and the new list of the night. Its own
-  copies on the phone may then go for the others, a retake's never.
+  side build that cannot be sent, a send that failed) gives its hours to the next
+  one, as the firing passes over it at night. The log names the reason and the
+  new list of the night. Its own copies on the phone may then go for the others, a
+  retake's never.
 - When a sitting by hand has the phone as the step begins, the step looks again
   every `busy_poll_minutes` until its end.
-
-- It sends one file per turn in the phone's line and gives the phone back
-  between files, so short phone checks can get in between.
+- It sends one file, or one side build, per turn in the phone's line and gives
+  the phone back in between, so short phone checks can get in.
 - What to send is decided with the phone held, from the files and the free
   space as they are then. The floor is held against everything this part and
   the parts before it still add, their caches included.
 - It sends the very file this host checked, under the send limit and with the
   runner's own checks: the file of the Hub cache at the row's revision, an
-  export, each file of a folder. Nothing is downloaded: a file this host lacks
+  export, each file of a folder. No model file is downloaded: one this host lacks
   is named in one line and the part's other files are sent.
 - It makes room for a part's files as described above, also for a part whose
   files are all there and that lacks room for its caches.
@@ -1581,6 +1584,30 @@ sitting each, counted as the firing counts them.
 - `scripts/dashboard_plists.py` renders one evening plist per Android phone
   with an own firing (label `com.edge-llm-bench.dashboard-v1.<key>.evening`).
   Installing it is the owner's step, as in §12.
+
+**Side builds in the evening step** (`android/README.md`, "Side builds"). A
+build that a list of tonight launches (`engine-build=`, an ExecuTorch runner)
+and that is not on the phone goes over before the list's model files:
+
+- Its files come from `android/bin/` on this computer. Without a folder there, a
+  LiteRT-LM build comes from the public archive that `releases/index.json` names,
+  and a llama.cpp release from `android/scripts/fetch_llama_android.sh`
+  (`scripts/side_build_fetch.py`). Every file that its entry in
+  `android/engine-pins.json` lists must have the SHA-256 given there before the
+  build is kept or sent.
+- On the phone the files go into `engines/<build>.part`. The phone reads the
+  SHA-256 of each back, and one rename gives the folder its name. A send that is
+  stopped or cut off therefore never leaves part of a build under that name.
+- A build that is there is never written over. When it differs from its pin, or
+  its folder lacks the tool, the log says so and its list is skipped. The files
+  are read only while the phone is held: by this step before each send, and by
+  every sitting before its anchor phase.
+- A build that cannot be sent (no pin, no public archive, a file that differs) is
+  named in the log with the step by hand. Its list is left out of tonight's
+  expected parts.
+- The free-space floor counts a build like a model file.
+- Builds on the phone that no pin and no weekly list of the device names are
+  named in the log. The step deletes none.
 
 **A timing run on this computer.** A send costs this host some CPU time, which
 a timing run on it would count as noise. When `ops/local-paths.json` (this
@@ -1601,6 +1628,8 @@ for it:
 - The log line of the file says how long it was paused in all.
 - The phone stays held during a pause.
 
+The fetch of a side build waits for the end of the timing run before it starts.
+
 Without the key nothing waits. A sitting's own sends do not use it: they wait
 for the host's measurement window before they start (`host_stage`).
 
@@ -1611,9 +1640,9 @@ expires.
 
 `scripts/dashboard_job_selftest.py` pins the behaviour above ("the phone's
 line", "the phone's hold under a run", "a timing run on this computer", "the runs
-of a night", "the evening", "the room on the phone", "the evening before a
-retake", "whole weeks", "the night"). The line cases need the sibling lanes'
-`queue_cli.py`,
+of a night", "the evening", "the side builds of the night's lists", "the room on
+the phone", "the evening before a retake", "whole weeks", "the night"). The line
+cases need the sibling lanes' `queue_cli.py`,
 `device_hold.py` and `hold_cli.py`: the folder `EDGE_LLM_BENCH_LINE_TOOLS`
 names, or the one of `schedule.json`'s `hold_cli`. They run on macOS and Linux
 and are skipped where neither has the tools.

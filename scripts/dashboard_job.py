@@ -76,7 +76,7 @@ Since 2026-12-23 (design §13) a phone's own firing waits in the phone's line (s
 sitting and joins the line again for the next; on every Android sitting one function (part_state) says which run can
 start: its model files on the phone in the no-send window, its room, the phone's free-space floor. The hold names this
 process from its first byte to its release (PhoneHold), and all that runs on the phone runs under it (run_on_phone).
-`auto --only <key> --evening-send` sends the night's missing model files ahead.
+`auto --only <key> --evening-send` sends the night's missing side builds and model files ahead.
 
 --hold-held-by <pid> (one device, never `auto`): the device hold is already taken by that live
 pid (a keeper script that queued for the phone through the sibling lane's queue); the job
@@ -135,6 +135,7 @@ import fcntl
 import glob
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import queue
@@ -1010,18 +1011,30 @@ def side_build_tools(cells_file):
     return sorted(tools)
 
 
-def android_side_builds_missing(serial, cells_files):
-    """cells file -> the side-build tools it launches that are not on the phone (one `ls` for
-    all of them). run_cell.py stops each such cell before its launch (observed_engine), so the
-    job skips that file as a whole and runs the others."""
+def android_side_builds_missing(serial, cells_files, mine=False):
+    """cells file -> {side-build tool it launches: what is wrong} for the tools the phone does not have as
+    android/engine-pins.json says: "" when the build's folder is not there, else words about what is there in its
+    place. run_cell.py stops each such cell before its launch (observed_engine), so the job skips that file as a whole
+    and runs the others; the evening step sends the builds that are not there. One `ls` tells what is there; on a phone
+    that is the caller's (`mine`) the runner's witness reads the files too (run_cell.side_build_witness)."""
     tools = {f: side_build_tools(f) for f in cells_files}
-    wanted = sorted({t for ts in tools.values() for t in ts})
+    wanted = {t: phone_runner().side_build(t).path for ts in tools.values() for t in ts}
     if not wanted:
         return {}
-    rc, out = sh(adb_cmd(serial, "shell", "ls " + " ".join(wanted) + " 2>/dev/null"))
-    present = set(out.split())
-    return {f: [t for t in ts if t not in present] for f, ts in tools.items()
-            if any(t not in present for t in ts)}
+    rc, out = sh(adb_cmd(serial, "shell", "ls -d " + " ".join(sorted({*wanted, *wanted.values()})) + " 2>/dev/null"))
+    there, wrong = set(out.split()), {}
+    for tool, folder in wanted.items():
+        if tool not in there:
+            wrong[tool] = "its folder is there without it" if folder in there else ""
+        elif mine:
+            wrong[tool] = phone_runner().side_build_witness(tool, serial)
+    wrong = {t: why for t, why in wrong.items() if why is not None}
+    return {f: {t: wrong[t] for t in ts if t in wrong} for f, ts in tools.items() if any(t in wrong for t in ts)}
+
+
+def builds_words(tools):
+    """One cells file's entry of android_side_builds_missing, for a log line."""
+    return ", ".join(tool + (f" ({why})" if why else "") for tool, why in tools.items())
 
 
 def preflight_android(dev, dry, cells_files=()):
@@ -1088,7 +1101,7 @@ def preflight_android(dev, dry, cells_files=()):
     # device is not ready
     missing = android_side_builds_missing(serial, cells_files)
     for f, tools in missing.items():
-        log(f"side build not on the phone for {f}: {', '.join(tools)} — that file is skipped")
+        log(f"side build not on the phone for {f}: {builds_words(tools)} — that file is skipped")
     if cells_files and all(f in missing for f in cells_files):
         raise NotReady("side build not on the phone for " + ", ".join(cells_files)
                        + " — push it first (android/README.md, 'Side builds')")
@@ -1745,6 +1758,11 @@ class PhoneNow:
     def lacks(self, cells_file):
         return self._once(("lacks", cells_file), lambda: android_lacks(self.serial, cells_file, self.dev, self.mine))
 
+    def builds(self, cells_file):
+        """{tool: what is wrong} of the side builds a run launches (android_side_builds_missing)."""
+        return self._once(("builds", cells_file), lambda: android_side_builds_missing(
+            self.serial, [cells_file], self.mine).get(cells_file, {}))
+
     def present(self, cells_file):
         return android_present_gb(self.serial, cells_file, self.dev, self.sizes)
 
@@ -1832,7 +1850,7 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
         return PartState(SKIPPED, "ran or was skipped earlier this firing; not tried again tonight", [])
     tools = info.get("side_build_missing", {}).get(part.cells)
     if tools:
-        return PartState(NO_BUILD, f"side build not on the phone ({', '.join(tools)}; android/README.md, 'Side builds')", [])
+        return PartState(NO_BUILD, f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
     if phone is None:
         return PartState(RUNS, "", [])
     why = send_block(key, phone, part.cells, now)
@@ -1947,7 +1965,11 @@ def first_part_gate(schedule, key, dev, args, info, dry):
     first (None: a dry run in which none could). The runs that cannot start as the phone reads now go into info not_now:
     the release estimate counts none of them (sitting_runs). NoSend when the anchors' model copies cannot be there for
     the anchor phase; with no run that can start, FloorShort (the phone's space kept one out: a person looks) or NoSend
-    (all of them wait for a send): the anchor phase never runs for nothing."""
+    (all of them wait for a send): the anchor phase never runs for nothing. The side builds are asked again too: with the
+    phone held their files are read, so a run whose build differs from its pin is skipped, as without one."""
+    if not dry:
+        info["side_build_missing"] = android_side_builds_missing(
+            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)], mine=True)
     phone = PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None)
     why = send_block(key, phone, schedule["anchors"])
     if why:
@@ -3173,8 +3195,8 @@ def host_lacks_words(names, rest):
 
 
 def copy_name(copy):
-    """A copy's path under models/, as the logs name it."""
-    return copy.path.split("/models/", 1)[-1]
+    """A copy's path under models/, as the logs name it; a side build's is engines/<label>."""
+    return copy.path.removeprefix(ANDROID_DEV_DIR + "/").removeprefix("models/")
 
 
 def android_names(cells_file, dev=None, every=False):
@@ -5296,10 +5318,100 @@ def open_log(name):
 
 
 # the evening step (§13): one file of a run's models sent as the runner sends it (run_cell.push_verified), the very file
-# this host holds, to the runner's own path on the phone, in a child of its own (run_on_phone)
+# this host holds, to the runner's own path on the phone, in a child of its own (run_on_phone); a side build the same way,
+# as a whole (run_cell.push_side_build)
 SEND_ONE = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
             "run_cell.push_verified(sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] or None); print('SENT', flush=True)")
+SEND_BUILD = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
+              "run_cell.push_side_build(run_cell.SideBuild(*sys.argv[3:7]), sys.argv[7]); print('SENT', flush=True)")
 Send = collections.namedtuple("Send", "part copy gb seconds latest drops", defaults=((),))
+
+# a side build as the evening step sends it, beside run_cell.Copy for a model file: its folder on the phone, this host's
+# folder (None: it cannot be sent, `said` tells why), the bytes to send, where they come from, and its run_cell.SideBuild
+BuildCopy = collections.namedtuple("BuildCopy", "path local bytes said build")
+
+
+class NightBuilds:
+    """The side builds of a night's runs, for the evening step (§13): which of them the phone lacks
+    (android_side_builds_missing; what was read with the phone held stays known for the evening), and the copy this host
+    sends: android/bin/, else what side_build_fetch gets there, always checked against android/engine-pins.json."""
+
+    def __init__(self, dry, end):
+        self.dry, self.end, self.copies, self.read, self.pins = dry, end, {}, {}, phone_runner().load_pins()
+
+    def lacks(self, phone, cells_file):
+        """([BuildCopy] a run needs sent, words about one that is there with other files, "" when none is). A build that
+        is there is never written over: a person decides about it."""
+        wrong = phone.builds(cells_file)
+        if phone.mine:
+            self.read.update({t: wrong.get(t) for t in side_build_tools(cells_file)})
+        else:
+            wrong = {**wrong, **{t: self.read[t] for t in side_build_tools(cells_file)
+                                 if t not in wrong and self.read.get(t)}}
+        if any(wrong.values()):
+            return [], builds_words({t: why for t, why in wrong.items() if why})
+        builds = {b.path: b for b in map(phone_runner().side_build, wrong)}
+        return [self.copy(b, phone.mine) for b in builds.values()], ""
+
+    def copy(self, build, held=False):
+        """The BuildCopy of a build, found once an evening; nothing is fetched while the phone is `held`."""
+        if build.path in self.copies:
+            return self.copies[build.path]
+        if held:
+            return BuildCopy(build.path, None, 0, "not looked for with the phone held", build)
+        try:
+            got = self._find(build)
+        except Exception as e:  # noqa: BLE001 — a build that cannot be had costs its own runs only
+            got = BuildCopy(build.path, None, 0, f"{type(e).__name__}: {one_line(str(e), 300)}", build)
+        self.copies[build.path] = got
+        return got
+
+    def _find(self, build):
+        rc, home, said = phone_runner(), os.path.relpath(build.local, ROOT), ""
+        if not rc.side_build_pins(build, self.pins):
+            return BuildCopy(build.path, None, 0, "android/engine-pins.json has no entry for it", build)
+        if not os.path.isdir(build.local):
+            import side_build_fetch
+            found = side_build_fetch.source(build)
+            if found is None:
+                return BuildCopy(build.path, None, 0, f"not in {home}, and it has no public archive", build)
+            if self.dry:
+                return BuildCopy(build.path, build.local, found.bytes, f"to be fetched: {found.name}, "
+                                 + ("its packed size" if found.bytes else "its size is not known before"), build)
+            timing = adb_throttle.TimingRun(timing_run_file())
+            if timing.on():
+                log(f"{copy_name(build)}: the fetch of {found.name} waits, a timing run uses this computer")
+            while timing.on() and datetime.datetime.now() < self.end:
+                time.sleep(timing.POLL_S)
+            if timing.on():
+                return BuildCopy(build.path, None, 0, f"{found.name} not fetched, a timing run uses this computer", build)
+            with contextlib.redirect_stdout(io.StringIO()):
+                side_build_fetch.fetch(build, found, lambda b: rc.side_build_problem(b, self.pins))
+            said = f"fetched: {found.name}"
+            log(f"{copy_name(build)}: {said} -> {home}")
+        why = rc.side_build_problem(build, self.pins)
+        if why:
+            return BuildCopy(build.path, None, 0, f"{home}: {why}", build)
+        return BuildCopy(build.path, build.local, sum(os.path.getsize(c.local) for c in rc.side_build_files(
+            build, self.pins)), said or f"from {home}", build)
+
+
+def send_bytes(copy):
+    """What the send of a model file (run_cell.Copy) or of a side build (BuildCopy) moves."""
+    return copy.bytes if isinstance(copy, BuildCopy) else os.path.getsize(copy.local)
+
+
+def stray_builds(serial, schedule, dev):
+    """The folders of side builds on the phone that neither android/engine-pins.json nor a list of the device's weeks
+    names (weekly_files: the lists are the same every week). For the log only: nothing here deletes one."""
+    rc = phone_runner()
+    _, out = sh(adb_cmd(serial, "shell", f"ls -d {ANDROID_DEV_DIR}/engines/* {ANDROID_DEV_DIR}/executorch-* 2>/dev/null"))
+    known = {rc.side_build(t).path for f in weekly_files(schedule, dev) for t in side_build_tools(f)}
+    pins = rc.load_pins()
+    known |= {f"{ANDROID_DEV_DIR}/engines/{label}" for engine in rc.SIDE_DIRS for label in pins.get(engine, {})}
+    known |= {f"{ANDROID_DEV_DIR}/executorch-{tag}{b}" for tag in pins.get("executorch", {})
+              for b in ("", *("-" + b for b in rc.EXECUTORCH_BACKENDS))}
+    return sorted(set(out.split()) - known)
 
 
 def evening_window(win, now=None):
@@ -5318,12 +5430,14 @@ def evening_window(win, now=None):
     return b if now < b else None
 
 
-def night_runs(schedule, key, dev, args, start):
+def night_runs(schedule, key, dev, args, start, builds):
     """Every payload run the phone's own firing has to make from `start` on (its first firing, naive local), in its order
     -> [(Part, seconds)]: one for each of its retake sittings (retake_sitting goes first), then the runs the week `start`
     falls in still lacks then (week_state: none when it is done, though a sitting by hand would run it all again), less
-    those whose side build is not on the phone. `seconds`: a sitting of its own as the firing itself counts it (line_room:
-    first_need and GATE_RESERVE_S; no send counted, the copies are sent ahead)."""
+    those whose side build is not on the phone and cannot be sent (`builds`, NightBuilds; the log names it and the step by
+    hand). `seconds`: a sitting of its own as the firing itself counts it (line_room: first_need and GATE_RESERVE_S; no
+    send counted, the copies are sent ahead). A retake without its build stays, with more of them than a night has: none
+    is expected to run it, and no cleanup takes its copies."""
     at, date = start.astimezone(), start.date().isoformat()
     known = dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
                  session_cells=load_session_cells(), session_gate=load_session_gate())
@@ -5343,12 +5457,22 @@ def night_runs(schedule, key, dev, args, start):
         largs.week_left = sitting_left(schedule, key, dev, largs, now=at, **known)
         largs.rerun_files = week_reruns(schedule, key, dev, largs.week_left, date)
         sittings.append((largs, payload_plan(schedule, dev, largs, info)))
-    info["side_build_missing"] = android_side_builds_missing(dev["serial"], [p.cells for _, plan in sittings for p in plan])
+    phone, info["side_build_missing"] = PhoneNow(dev), {}
+    for p in [p for _, plan in sittings for p in plan]:
+        copies, wrong = builds.lacks(phone, p.cells)
+        stuck = [f"{copy_name(c)}: {c.said}" for c in copies if c.local is None]
+        if wrong or stuck:
+            info["side_build_missing"][p.cells] = phone.builds(p.cells)
+            log(f"{p.tag}: not run tonight, nothing sent for it: side build "
+                + (f"on the phone, not as android/engine-pins.json has it, and never written over: {wrong}" if wrong else
+                   f"not on the phone and not to be had here: {'; '.join(stuck)}")
+                + " (by hand: android/README.md, 'Side builds')")
     out = []
     for sargs, plan in sittings:
         s = planned_sitting(schedule, key, dev, sargs, info, send=False)
-        out += [(p, sum(first_need(s, p.cells, profile=getattr(sargs, "profile", False))) + hold_eta.GATE_RESERVE_S)
-                for p in plan if p.cells not in info["side_build_missing"]]
+        out += [(p, 7 * 86400.0 if p.cells in info["side_build_missing"] else
+                 sum(first_need(s, p.cells, profile=getattr(sargs, "profile", False))) + hold_eta.GATE_RESERVE_S)
+                for p in plan if p.kind == RETAKE or p.cells not in info["side_build_missing"]]
     return out
 
 
@@ -5396,11 +5520,11 @@ def evening_spare(dev, week, plan):
     return out
 
 
-def evening_next(schedule, key, dev, runs, week, phone, start, end, sent=(), gave_up=(), now=None, roomed=()):
+def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent=(), gave_up=(), now=None, roomed=()):
     """(Send or None, {tag: words}, the runs expected tonight): the file the evening step sends next, as the phone reads
     now, and why a run of the night (`runs`, night_runs) gets none. It is asked before a turn in the phone's line and again
-    with the phone held: only the second answer is sent. The first file missing of the first run that could then run
-    tonight whole:
+    with the phone held: only the second answer is sent. A side build the run launches (`builds`, NightBuilds) counts as
+    one file and goes first. The first file missing of the first run that could then run tonight whole:
     - none of the files it lacks was given up this evening; one this host has no copy of (nothing is downloaded) keeps
       only its own rows out (host_lacks), a run of which nothing is left gets none;
     - all of them would be over by `end`;
@@ -5416,7 +5540,7 @@ def evening_next(schedule, key, dev, runs, week, phone, start, end, sent=(), gav
     words, out, dfloor = {}, set(), free_floor_gb(dev)
     held = [schedule["anchors"], *(p.cells for p, _ in runs if p.kind == RETAKE)]
     while True:
-        plan, reserved = night_plan(runs, dev, start, out), 0.0
+        plan, reserved, counted = night_plan(runs, dev, start, out), 0.0, set()
         keep = models_of(held + [p.cells for p in plan], dev)
         spare = evening_spare(dev, week, plan) if week else []
         for p in plan:
@@ -5424,7 +5548,18 @@ def evening_next(schedule, key, dev, runs, week, phone, start, end, sent=(), gav
             if lacks is None:
                 words[p.tag] = "the phone's model files could not be read: nothing sent for it"
                 continue
-            lacks = [(c, s) for c, s in lacks if c.path not in sent]
+            engines, wrong = builds.lacks(phone, p.cells)
+            if wrong:
+                words[p.tag] = ("nothing sent for it: its side build on the phone is not as android/engine-pins.json has "
+                                f"it and is never written over, its list is skipped: {wrong}")
+                out.add(p.cells)
+                break
+            stuck = [f"{copy_name(c)}: {c.said}" for c in engines if c.local is None]
+            if stuck:
+                words[p.tag] = f"not sent ahead: side build {'; '.join(stuck)}"
+                out.add(p.cells)
+                break
+            lacks = [(c, s) for c, s in [(c, "") for c in engines] + lacks if c.path not in sent]
             if any(not c.local for c, _ in lacks):
                 names, rest = host_lacks(p.cells, dev)
                 if not rest:
@@ -5438,6 +5573,10 @@ def evening_next(schedule, key, dev, runs, week, phone, start, end, sent=(), gav
                 out.add(p.cells)
                 break
             _, adds, figures = part_takes(schedule, dev, p, phone)
+            engines = {c.path: send_bytes(c) / 1e9 for c in engines if c.path not in counted}
+            if engines:
+                adds += sum(engines.values())
+                figures += f", and {sum(engines.values()):.2f} GB of side builds"
             # what the run needs whatever the floor is; a phone with no floor of its own is held to that
             short = float("inf") if phone.free is None else reserved + adds + (dfloor or 0.0) - phone.free
             drops = copies_for_room(phone.sizes, short, spare, keep) if 0 < short < float("inf") else []
@@ -5453,18 +5592,21 @@ def evening_next(schedule, key, dev, runs, week, phone, start, end, sent=(), gav
                                                      f"floor {dev['free_floor_gib']:g} GiB = {dfloor:.1f} GB"))
                 out.add(p.cells)
                 break
-            seconds = [os.path.getsize(c.local) / send_pace(key) for c, _ in lacks]
+            seconds = [send_bytes(c) / send_pace(key) for c, _ in lacks]
             if lacks and now + datetime.timedelta(seconds=sum(seconds)) > end:
                 words[p.tag] = (f"not sent ahead: its {len(lacks)} files (~{hold_eta.fmt_span(sum(seconds))}) would end "
                                 f"past {end:%H:%M}")
                 out.add(p.cells)
                 break
             reserved += adds
+            counted |= engines.keys()
             if lacks:
                 copy = lacks[0][0]
-                return Send(p, copy, os.path.getsize(copy.local) / 1e9, seconds[0],
+                return Send(p, copy, send_bytes(copy) / 1e9, seconds[0],
                             end - datetime.timedelta(seconds=sum(seconds)), drops), words, plan
             words[p.tag] = "every copy on the phone"
+            if any(t not in builds.read for t in side_build_tools(p.cells)):
+                words[p.tag] += "; its side build is there by name, its files are read before the run"
         else:
             return None, words, plan
 
@@ -5517,8 +5659,9 @@ def send_one(hold, dev, send, end, env=None):
     if NO_SEND:
         env["BENCH_NO_SEND_WINDOW"] = f"{NO_SEND[0]}-{NO_SEND[1]}"
     here = os.path.dirname(os.path.abspath(__file__))
-    cmd = [PY, "-c", SEND_ONE, os.path.join(os.path.dirname(here), "android", "bench"), here, send.copy.local,
-           send.copy.path, dev["serial"], send.copy.sha or ""]
+    what = ([SEND_ONE, send.copy.local, send.copy.path, dev["serial"], send.copy.sha or ""]
+            if not isinstance(send.copy, BuildCopy) else [SEND_BUILD, *send.copy.build, dev["serial"]])
+    cmd = [PY, "-c", what[0], os.path.join(os.path.dirname(here), "android", "bench"), here, *what[1:]]
     spent = SendTime()
     with tempfile.TemporaryFile("w+", errors="replace") as out:
         try:
@@ -5541,12 +5684,13 @@ def save_sent_ahead(key, data):
 
 def evening_send(schedule, args):
     """The evening step of a phone's own firing (`auto --only <key> --evening-send`, §13) -> exit code. Inside
-    schedule.json evening_send it sends the model files the runs expected tonight (night_runs, night_plan) do not find
-    on the phone, in their order (evening_next): each file in a turn of its own in the phone's line (line_join: the keeper at
-    the bench rank, the phone given back after the file, so short checks get in between), under the send limit (the
-    proxy, use_adb_server). What is on the phone for tonight goes into logs/dashboard-job/sent-ahead-<key>.json for the
-    night (no cleanup takes it: kept_models). Its log: logs/dashboard-job/<date>-<key>-evening.log. Exit 0 (sent, or
-    nothing to send), 3 (the phone busy, or the line left no turn), 5 (the phone not ready)."""
+    schedule.json evening_send it sends the side builds and the model files the runs expected tonight (night_runs,
+    night_plan) do not find on the phone, in their order (evening_next): each in a turn of its own in the phone's line
+    (line_join: the keeper at the bench rank, the phone given back after the file, so short checks get in between), under
+    the send limit (the proxy, use_adb_server). What is on the phone for tonight goes into
+    logs/dashboard-job/sent-ahead-<key>.json for the night (no cleanup takes it: kept_models). Its log:
+    logs/dashboard-job/<date>-<key>-evening.log. Exit 0 (sent, or nothing to send), 3 (the phone busy, or the line left no
+    turn), 5 (the phone not ready)."""
     key, dry = args.only, args.dry_run
     dev = schedule["devices"][key]
     open_log(f"{key}-evening")
@@ -5590,7 +5734,12 @@ def evening_turns(schedule, key, dev, args, start, end):
         log(f"{serial} not ready (adb state {state!r}): nothing sent")
         return EXIT_DEVICE
     use_adb_server(serial, key, evening=True)
-    runs = night_runs(schedule, key, dev, args, start)
+    strays = stray_builds(serial, schedule, dev)
+    if strays:
+        log("side builds on the phone that no pin and no weekly list names (only named here, nothing is deleted): "
+            + ", ".join(strays))
+    builds = NightBuilds(dry, end)
+    runs = night_runs(schedule, key, dev, args, start, builds)
     week = week_files(schedule, key, dev, start) if runs else None
 
     def tags(plan):
@@ -5599,13 +5748,14 @@ def evening_turns(schedule, key, dev, args, start, end):
     log(f"expected tonight from {start:%H:%M}: {expected}; the sends end by {end:%H:%M}")
     night = night_of(start - datetime.timedelta(minutes=1))
     there = sent_ahead(key, now=start - datetime.timedelta(minutes=1))    # {cells file: what is there for tonight}
-    sent, through, gave_up, roomed, said, count, stop = set(), set(), set(), set(), {}, 0, None
+    sent, through, gave_up, roomed, said, count, engines, stop = set(), set(), set(), set(), {}, 0, 0, None
     named, gone = set(), set()      # the runs whose files this host lacks are said; what a dry run would have deleted
     while True:
         phone = PhoneNow(dev)
         if gone:
             phone.leave_out(gone)
-        send, words, plan = evening_next(schedule, key, dev, runs, week, phone, start, end, sent, gave_up, roomed=roomed)
+        send, words, plan = evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent, gave_up,
+                                         roomed=roomed)
         for p in plan:
             missing, rest = host_lacks(p.cells, dev) if p.cells not in named else ([], True)
             named.add(p.cells)
@@ -5633,6 +5783,8 @@ def evening_turns(schedule, key, dev, args, start, end):
         name, about = "room for its caches", "every copy is there"
         if send.copy is not None:
             name, about = copy_name(send.copy), f"{send.gb:.2f} GB, ~{hold_eta.fmt_span(send.seconds)}"
+            if isinstance(send.copy, BuildCopy):
+                about += f"; side build, {send.copy.said}"
         if dry:
             android_drop(serial, {n: phone.sizes[n] for n in send.drops}, dry)
             gone.update(send.drops)
@@ -5647,7 +5799,8 @@ def evening_turns(schedule, key, dev, args, start, end):
             hold = hold_acquire(schedule, dev, line=hold)
             # the phone is this process's now: what to send is asked again, with its files and its space read again
             mine = PhoneNow(dev, mine=True)
-            again, words, _ = evening_next(schedule, key, dev, runs, week, mine, start, end, sent, gave_up, roomed=roomed)
+            again, words, _ = evening_next(schedule, key, dev, runs, week, builds, mine, start, end, sent, gave_up,
+                                           roomed=roomed)
             if again is not None and again.drops:
                 log(f"{again.part.tag}: room for it: {len(again.drops)} entries of models/ go, copies of weekly runs that "
                     f"are done or not expected tonight ({sum(mine.sizes[n] for n in again.drops):.1f} GB; free "
@@ -5655,8 +5808,8 @@ def evening_turns(schedule, key, dev, args, start, end):
                 android_drop(serial, {n: mine.sizes[n] for n in again.drops}, dry)
                 if again.copy is None:
                     roomed.add(again.part.tag)
-                again, words, _ = evening_next(schedule, key, dev, runs, None, PhoneNow(dev, mine=True), start, end, sent,
-                                               gave_up)
+                again, words, _ = evening_next(schedule, key, dev, runs, None, builds, PhoneNow(dev, mine=True), start, end,
+                                               sent, gave_up)
             asked = send.copy.path if send.copy else None
             if (again.copy.path if again else None) != asked:
                 log(f"{send.part.tag}: {name} is not what to send now that the phone is held ("
@@ -5675,7 +5828,7 @@ def evening_turns(schedule, key, dev, args, start, end):
         waited = (f"; paused for {hold_eta.fmt_span(paused)} of it in all, a timing run used this computer" if paused >= 1
                   else "")
         if done:
-            count += 1
+            count, engines = count + (not isinstance(again.copy, BuildCopy)), engines + isinstance(again.copy, BuildCopy)
             if again.copy.path in through:
                 gave_up.add(again.copy.path)    # it went through before and is read as missing again: not a third time
             through.add(again.copy.path)
@@ -5686,7 +5839,8 @@ def evening_turns(schedule, key, dev, args, start, end):
             log(f"{again.part.tag}: {name} not sent ({text}{waited})")
     if stop:
         log(f"stopped: {stop}")
-    log(f"=== evening send done: {count} file{'s' if count != 1 else ''} sent ahead for {night}"
+    log(f"=== evening send done: {count} file{'s' if count != 1 else ''}"
+        + (f" and {engines} side build{'s' if engines != 1 else ''}" if engines else "") + f" sent ahead for {night}"
         + (f"; stopped: {stop}" if stop else ""))
     return EXIT_BUSY if stop else EXIT_OK
 

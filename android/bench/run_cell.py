@@ -942,6 +942,119 @@ def push_verified(local, dev_path, serial, want_sha=None):
     return want_sha
 
 
+# one engine build in a folder of its own on the phone (a row's engine-build=, or an ExecuTorch tag and backend): its engine
+# and its label in the registry (android/engine-pins.json), its folder on the phone, and the folder this host keeps it in
+SideBuild = collections.namedtuple("SideBuild", "engine label path local")
+
+
+def side_build(tool):
+    """The SideBuild a tool on the phone belongs to, from the tool's path there."""
+    folder, rest = tool[len(DEV_DIR) + 1:].split("/", 1)
+    if folder != "engines":     # executorch-<tag>[-<backend>]/<runner> (executorch_binname)
+        label = folder.removeprefix("executorch-")
+        label = next((label[:-len(b) - 1] for b in EXECUTORCH_BACKENDS if label.endswith("-" + b)), label)
+        return SideBuild("executorch", label, f"{DEV_DIR}/{folder}", os.path.join(ANDROID_BIN_DIR, folder))
+    engine, label = pin_key(os.path.basename(rest))[0], rest.split("/")[0]
+    return SideBuild(engine, label, f"{ENGINES_DIR}/{label}",
+                     os.path.join(ANDROID_BIN_DIR, ("llama-" if engine == "llama.cpp" else "") + label))
+
+
+def side_build_pins(build, pins):
+    """{name in the build's folder on the phone: sha256} of the files its registry entry names, laid out as SIDE_DIRS says;
+    {} when it has none. The endurance driver is left out: its rows run the flat build only."""
+    entry = pins.get(build.engine, {}).get(build.label, {})
+    if build.engine == "executorch":
+        backend = os.path.basename(build.path)[len(f"executorch-{build.label}"):].replace("-", "_")
+        return {r: entry[f"{r}{backend}_sha256"] for r in EXECUTORCH_RSS_NOTE if f"{r}{backend}_sha256" in entry}
+    tools, libs = SIDE_DIRS[build.engine]
+    return {**{os.path.join(tools, t): entry[field] for t, (engine, field) in KEY_BY_BIN.items()
+               if engine == build.engine and field in entry and t != "litert_lm_endurance_main"},
+            **{os.path.join(libs, name): sha for name, sha in (entry.get("so_files") or {}).items()}}
+
+
+def side_build_files(build, pins):
+    """Every file the build's folder on the phone gets -> [Copy]: its path there, this host's file (None: it has none) and
+    the registry's sha256 (None: not in its entry). Those are the files of its entry and, for llama.cpp, every other library
+    of the release: its tools need them too, and the entry lists only the ones the witness reads. A release that comes in
+    one flat folder gets SIDE_DIRS' folders here."""
+    names = dict(side_build_pins(build, pins))
+    if names and build.engine == "llama.cpp":
+        libs = SIDE_DIRS[build.engine][1]
+        for so in sorted(glob.glob(os.path.join(glob.escape(build.local), libs, "*.so"))
+                         or glob.glob(os.path.join(glob.escape(build.local), "*.so"))):
+            names.setdefault(os.path.join(libs, os.path.basename(so)), None)
+
+    def here(name):
+        paths = (os.path.join(build.local, name), os.path.join(build.local, os.path.basename(name)))
+        return next((p for p in paths if os.path.isfile(p)), None)
+    return [Copy(f"{build.path}/{name}", None, here(name), sha) for name, sha in sorted(names.items())]
+
+
+def side_build_problem(build, pins):
+    """Why this host's folder is not that build, in words; None when it has every file of the registry's entry, each with
+    the entry's sha256 (the files are read whole)."""
+    files = [c for c in side_build_files(build, pins) if c.sha]
+    if not files:
+        return "android/engine-pins.json has no entry for it"
+    bad = [os.path.basename(c.path) + (" is missing" if c.local is None else " differs from android/engine-pins.json")
+           for c in files if c.local is None or sha256_file(c.local) != c.sha]
+    return ", ".join(bad) or None
+
+
+def side_build_witness(tool, serial):
+    """What the phone has in place of the build this tool belongs to, as the runner reads it before a launch
+    (observed_engine: the tool and the libraries, by sha256), in words; None when it is that build. The tool is on the
+    phone."""
+    build = side_build(tool)
+    in_engines = build.engine != "executorch"
+    try:
+        tag, _ = observed_engine(os.path.basename(tool) if in_engines else tool[len(DEV_DIR) + 1:], load_pins(serial), serial,
+                                 build.path if in_engines else None)
+    except (SystemExit, OSError, subprocess.SubprocessError) as e:
+        return f"could not be read: {e}"
+    return None if tag == build.label else tag if tag.startswith("unknown") else f"these are the files of {tag}"
+
+
+def push_side_build(build, serial):
+    """Put this host's copy of a side build on the phone, whole or not at all: its files go into a new folder beside the
+    final one, the phone's sha256 of each is read back, and one rename gives the folder its name. A folder that is there
+    under that name is never written over. The caller has checked this host's copy (side_build_problem) and has the phone.
+    SystemExit when it is not there at the end; the new folder is taken away then, or by the next send of the build."""
+    part = f"{build.path}.part"
+    files = [(c, part + c.path[len(build.path):], c.sha or sha256_file(c.local))
+             for c in side_build_files(build, load_pins(serial))]
+
+    def there():
+        return adb(["shell", f"ls -d {build.path} {part} 2>/dev/null; true"], serial).split()
+    if build.path in there():
+        raise SystemExit(f"{build.path} is on the phone already: not written over")
+    try:
+        adb(["shell", f"rm -rf {part}"], serial)
+        adb(["shell", "mkdir -p " + " ".join(sorted({os.path.dirname(at) for _, at, _ in files}))], serial)
+        for c, at, _ in files:
+            refuse_in_window(c.local, at)
+            push_by(c.local, at, serial, 1800)
+        adb(["shell", "chmod 755 " + " ".join(at for _, at, _ in files if not at.endswith(".so"))], serial)
+        read = adb(["shell", "sha256sum " + " ".join(at for _, at, _ in files)], serial, timeout=900)
+        got = {p[1]: p[0] for p in (line.split() for line in read.splitlines()) if len(p) == 2}
+        bad = [os.path.basename(at) for _, at, sha in files if got.get(at) != sha]
+        if bad:
+            raise SystemExit(f"push verification failed: other bytes on the phone than here: {', '.join(bad)} ({part})")
+        # a folder that was deleted leaves its firstEver markers behind (litert_marker): the caches they speak of are gone,
+        # and the first run on this copy builds them again
+        adb(["shell", f"rm -f {DEV_DIR}/markers/*.{build.label}.sidecache*.cachebuilt"], serial)
+        if build.path not in there():
+            adb(["shell", f"mv {part} {build.path}"], serial, retries=1)
+        if there() != [build.path]:
+            raise SystemExit(f"{build.path} did not get its name")
+    except BaseException:
+        try:
+            adb(["shell", f"rm -rf {part}"], serial, retries=1)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"{part} is still on the phone ({e}); the next send of the build deletes it first", file=sys.stderr)
+        raise
+
+
 def ortgenai_dev_dir(model_id, folder):
     """The device folder one ORT GenAI model folder is pushed to (run_campaign.py removes it
     when the campaign ends): {DEV_DIR}/models/<repo>_<folder name>."""

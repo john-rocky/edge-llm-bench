@@ -176,7 +176,10 @@ The `llama.cpp-npu` / `llama.cpp-gpu` rows (cells `backend=npu|gpu
 engine-build=<tag>`) run llama.cpp's official Snapdragon release asset from a
 directory of its own on the phone, `/data/local/tmp/llmbench/engines/<tag>/{bin,lib}`
 — never the flat directory above, where the pinned CPU build's libraries carry
-the same names. `<tag>` is the build's key in `android/engine-pins.json`.
+the same names. `<tag>` is the build's key in `android/engine-pins.json`. The
+dashboard job's evening step puts the builds a weekly list names on the phone
+(`docs/dashboard-recurring-job-v1.md` §13); the commands below are for a phone
+outside the job, and for a build the step's log names as one it cannot send.
 
 ```bash
 LLAMA_FLAVOR=snapdragon LLAMA_TAG=b11469 android/scripts/fetch_llama_android.sh

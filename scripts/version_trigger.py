@@ -362,20 +362,22 @@ def queue_twins(root, runtime, version, pinned, day):
 
 
 def device_steps(version, devices, twinned):
-    """What must be on each device before the beside lines reach the branch the weekly job reads."""
+    """What a person does for each device so that the beside lines can run, and when: the Android phones get their
+    build from the evening step of the weekly job (docs/dashboard-recurring-job-v1.md, section 13)."""
     steps = []
     phones = sorted({device for file in twinned.get("android", ()) for device in devices[file]
                      if device != "(all, page)"})
     if phones:
-        steps.append(f"Android ({', '.join(phones)}): stage the {version} side build at "
-                     f"/data/local/tmp/llmbench/engines/{version}/ (android/README.md, \"Side builds\"), "
-                     "checked against android/engine-pins.json; the weekly job skips a whole cells file "
-                     "when a side build it names is missing on the phone")
+        steps.append(f"Android ({', '.join(phones)}), after the push: nothing by hand. The {version} side build goes to a "
+                     "phone in the evening (evening_send in ops/dashboard-v1/schedule.json) before the first night that "
+                     "runs one of these files there, checked against android/engine-pins.json. A person puts it there "
+                     "(android/README.md, \"Side builds\") only when logs/dashboard-job/<date>-<phone>-evening.log says "
+                     "\"not run tonight, nothing sent for it: side build\" and why; the file waits for a later night then")
     macs = sorted({device for file in twinned.get("mac", ()) for device in devices[file]
                    if device != "(all, page)"})
     if macs:
-        steps.append(f"Mac ({', '.join(macs)}): stage the {version} runners at .build/executorch-{version}[-<backend>]/ "
-                     "with the SHA-256 that ops/beside-pins.json records")
+        steps.append(f"Mac ({', '.join(macs)}), before the push: stage the {version} runners at "
+                     f".build/executorch-{version}[-<backend>]/ with the SHA-256 that ops/beside-pins.json records")
     return steps
 
 
@@ -595,7 +597,7 @@ def summary(folder, request, destination):
         lines.append(f"Cells validator exit code: {validator['rc']}.")
         lines.extend("  " + line for line in validator["output"].splitlines()[-12:] if validator["rc"])
     if beside["device_steps"]:
-        lines.extend(["", "Before the beside lines reach the weekly job (device steps, after the word):"])
+        lines.extend(["", "On the devices, after the word:"])
         lines.extend(f"- {step}" for step in beside["device_steps"])
     move = request["move"]
     lines.extend(["", f"Beside patch: {beside['patch'] or 'none'}.",
@@ -776,7 +778,7 @@ def apply(args):
         git(root, "apply", "--index", str(patch))
     if part == "beside":
         for step in request["beside"].get("device_steps", []):
-            print(f"before the push: {step}")
+            print(step)
     print("review the staged change, commit it and push it; the next weekly sitting runs the queued lines")
 
 
