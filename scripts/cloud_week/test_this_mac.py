@@ -162,7 +162,13 @@ class WeekTest(unittest.TestCase):
         bits.write_text(json.dumps(known))
         home = self.top / "home"
         home.mkdir()
-        environment = {"HOME": str(home), "FAKE": str(self.fake), "YS_BIN": str(program), "BASE_COOLDOWN": "0",
+        # The runner's guard reads the machine's process list: here it reads one of a quiet Mac, so a job of this machine changes no test.
+        ps = self.top / "quiet" / "ps"
+        ps.parent.mkdir()
+        ps.write_text(f'#!/bin/sh\n[ "$*" = "-Awwo stat=,command=" ] && {{ echo "S /sbin/launchd"; exit 0; }}\nPATH="{os.environ["PATH"]}" exec ps "$@"\n')
+        ps.chmod(0o755)
+        environment = {"PATH": f"{ps.parent}{os.pathsep}{os.environ['PATH']}", "HOME": str(home),
+                       "FAKE": str(self.fake), "YS_BIN": str(program), "BASE_COOLDOWN": "0",
                        "HF_HOME": str(self.top / "hf"), "HF_HUB_CACHE": str(self.top / "hf/hub"),
                        "BENCH_MODELS_DIR": str(self.top / "models")}
         self.memory, self.disk, self.free = 16 * this_mac.GIB, 1000 * GB, 900 * GB
