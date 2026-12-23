@@ -40,8 +40,8 @@ gate's lines):
   length: a night is planned with the time the phone works (2026-12-18, iPhone 18 Pro: 61 of the 174 minutes on
   record for its second part were such waits, and the next night read it as too long to start);
 - a device with a release_by (schedule.json, docs/dashboard-recurring-job-v1.md §11): a run not yet
-  started whose end would pass it is not started (dashboard_job.attempt), so the time ends with the
-  runs before it and the basis names the runs left for a later firing (Sitting.start_length is the
+  started whose end would pass it is not started and a shorter one after it is (dashboard_job.attempt), so
+  the time counts the runs that fit and the basis names those left for a later firing (Sitting.start_length is the
   length the job tests a run by: the run's rounds, and CAP_WAIT_S when it follows a payload run); the
   Android runner starts a gate re-run only when it ends by release_by less GATE_RESERVE_S
   (BENCH_GATE_DEADLINE, android/bench/run_campaign.py) and defers the others (`gate: ... re-run
@@ -683,18 +683,17 @@ class Sitting:
 
     def estimate(self, now):
         """(expected release datetime, basis) at `now`. With a deadline (release_by), a run not yet started
-        counts its start_length, the length the job tests it by, and the walk ends at the first such run that
-        would end past the deadline from the time the runs before it are taken to end: the job does not start
-        that run nor any after it (dashboard_job.attempt), and the basis names them. A retake's profile pair
-        goes with its matrix run, never alone."""
+        counts its start_length, the length the job tests it by, and one that would end past the deadline from the time
+        the runs before it are taken to end is left out: the job does not start it (dashboard_job.attempt), and the basis
+        names it. A retake's profile pair goes with its matrix run, and no run goes without the anchor phase."""
         own = self.own_lengths()
-        total, parts, open_gates, cut, bounded = 0.0, [], [], [], False
+        total, parts, open_gates, cut, bounded, late = 0.0, [], [], [], False, set()
         open_ios, bounded_ios = [], False
         gd = self.gate_deadline
         for st in self.stages:
             if st.skipped or st.end is not None:
                 continue
-            if cut:
+            if late & {st.cells, self.stages[0].cells}:
                 cut.append(st.tag)
                 continue
             rounds, gate, words, gate_open = self.stage_split(st, now, own)
@@ -705,6 +704,7 @@ class Sitting:
                     if p.kind == "profile" and p.cells == st.cells and p.start is None and not p.skipped))
                 if st.kind != "profile" and now + datetime.timedelta(seconds=total + need) > self.deadline:
                     cut.append(st.tag)
+                    late.add(st.cells)
                     continue
             if gd is not None and (st.rows is not None or st.ios) and gate > 0:
                 # the runner starts a re-run only when it ends by the gate deadline: none is counted past it

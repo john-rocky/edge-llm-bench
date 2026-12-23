@@ -1057,8 +1057,11 @@ What the job does (`scripts/dashboard_job.py`):
 - The whole set gives way to the storage halves when it would end past
   release_by and the device has halves: the same rows, one session each, so
   the sitting can stop between them.
-- Before each later run (a half, an extra file): a run expected to end past
-  release_by is not started, nor any run after it. A run under way is not
+- Before each run (a half, an extra file): a run expected to end past
+  release_by is not started, and it is not cut to what fits. A shorter run
+  after it still starts, before the line and the anchor phase too
+  (`late_parts`); the ledger reason names the one passed over, and it stays
+  the first of the next night. A run under way is not
   stopped (one is: "A list too long for a night"), so the overshoot is at most
   that run's estimate error. The length
   tested is `hold_eta.Sitting.start_length`: the launches the run's rows owe,

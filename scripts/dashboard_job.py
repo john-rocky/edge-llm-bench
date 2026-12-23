@@ -2430,7 +2430,7 @@ def part_takes(schedule, dev, part, phone):
 # what part_state answers. The first is the run that starts; NO_SEND passes with the window or an evening's send, the
 # others stand for the night
 RUNS, SKIPPED, NO_BUILD, HELD_BACK, NO_SPACE, UNDER_FLOOR = "runs", "skipped", "no side build", "no-send", "storage", "floor"
-TOO_LONG = "too long"
+TOO_LONG, TOO_LATE = "too long", "too late"
 PartState = collections.namedtuple("PartState", "word why drops")
 
 
@@ -2441,7 +2441,8 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
     `phone`: PhoneNow, None for a device with no adb storage.
 
     SKIPPED: this firing ran it or gave it up (args.skip_tonight). TOO_LONG: no night holds it, or only one that begins
-    with it (info "long": planned_sitting). NO_BUILD: preflight found a side build it launches
+    with it (info "long": planned_sitting). TOO_LATE: it would not end by release_by, and a run after it does (info "late":
+    late_parts). NO_BUILD: preflight found a side build it launches
     missing. HELD_BACK: the no-send window (send_block). NO_SPACE: too little free space for the run itself. UNDER_FLOOR:
     the run would take the phone below its free-space floor (free_floor_gb; free space unread: below). RUNS otherwise:
     `drops` are the entries of models/ that must go first (android_drop) to make the room (copies_for_room), for the run
@@ -2452,6 +2453,8 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
         return PartState(SKIPPED, "ran or was skipped earlier this firing; not tried again tonight", [])
     if part.cells in info.get("long", ()):
         return PartState(TOO_LONG, info["long"][part.cells], [])
+    if part.cells in info.get("late", ()):
+        return PartState(TOO_LATE, info["late"][part.cells], [])
     tools = info.get("side_build_missing", {}).get(part.cells)
     if tools:
         return PartState(NO_BUILD, f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
@@ -2556,6 +2559,23 @@ def part_states(schedule, key, dev, args, info, phone=None, now=None):
     return [(p, part_state(schedule, key, dev, args, info, p, plan[i + 1:], phone, now)) for i, p in enumerate(plan)]
 
 
+def late_parts(s, states, args, dev, deadline, now, spare=0.0):
+    """{cells: why} of the runs that would not end by `deadline` when each came right after the anchor phase, for info "late":
+    a run that is whole or not at all gives the time that is left to a shorter one after it. {} when none of them would
+    end in time: then the first one says so (window_test, line_room). `spare`: seconds more that must be left."""
+    late, fits = {}, False
+    for p, st in states:
+        if st.word == RUNS:
+            anchor_s, need = first_need(s, p.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
+            end = now + datetime.timedelta(seconds=anchor_s + need)
+            if end + datetime.timedelta(seconds=spare) > deadline:
+                late[p.cells] = (f"release_by {deadline:%F %H:%M}: the anchor phase and {p.tag} (~{hold_eta.fmt_span(need)}) "
+                                 f"would end {end:%H:%M}; a shorter run after it goes first")
+            else:
+                fits = True
+    return late if fits else {}
+
+
 def first_part(states, final=True):
     """The run a sitting makes first: the first that can start; None when none can. Not `final` (the phone is not the
     sitting's yet): with none, the first that only lacks space, which the job that has the phone may give back."""
@@ -2591,7 +2611,7 @@ def first_part_gate(schedule, key, dev, args, info, dry):
         return None
     words = {s.word for _, s in states}
     kind = (FloorShort if words & {NO_SPACE, UNDER_FLOOR} else NoSend if HELD_BACK in words else
-            TooLate if TOO_LONG in words else NotReady)
+            TooLate if words & {TOO_LONG, TOO_LATE} else NotReady)
     raise kind(f"no part left to run now: {said}: nothing started")
 
 
@@ -2804,7 +2824,8 @@ def window_plan(schedule, key, dev, args, info, deadline, now=None):
             s = planned_sitting(schedule, key, dev, args, info, deadline)
     phone = PhoneNow(dev, free=info.get("free_gb")) if dev["platform"] == "android" else None
     states = part_states(schedule, key, dev, args, info, phone)
-    first = first_part(states, final=False)
+    info["late"] = late_parts(s, states, args, dev, deadline, now)
+    first = first_part([(p, st) for p, st in states if p.cells not in info["late"]], final=False)
     long = [f"{p.tag}: {st.why}" for p, st in states if st.word == TOO_LONG]
     if first is None and long:
         raise TooLate(f"no list left that a night holds: {'; '.join(long)}: nothing started")
@@ -3024,7 +3045,8 @@ def line_room(schedule, key, dev, args, deadline, now=None):
     """(the latest start, minutes, words, the next run's tag): how long a phone's own firing may wait in the phone's line
     (§13) for the run it would make next, the first that can start as the phone reads now (first_part; the phone may be
     another process's, so a run that only lacks space counts). With a release_by, until the anchor phase and that run
-    (first_need: the measured lengths where the logs have them) still end by it, less GATE_RESERVE_S; without one, the
+    (first_need: the measured lengths where the logs have them) still end by it, less GATE_RESERVE_S; when a shorter run
+    can start too, until that one does: the start test chooses again at the turn (late_parts). Without a release_by, the
     busy window. The tag is None when nothing is left this firing can run. NoSend, the line not joined, when what is
     left waits for a send the no-send window does not allow; BuildShort when it lacks its side build."""
     now = now or datetime.datetime.now()
@@ -3040,6 +3062,8 @@ def line_room(schedule, key, dev, args, deadline, now=None):
             raise NoSend(f"the anchors: {why}: the line not joined")
     s = planned_sitting(schedule, key, dev, args, info, deadline, start=now) if deadline is not None else None
     states = part_states(schedule, key, dev, args, info, phone, now)
+    info["late"] = late_parts(s, states, args, dev, deadline, now, hold_eta.GATE_RESERVE_S) if s is not None else {}
+    states = [(p, PartState(TOO_LATE, info["late"][p.cells], []) if p.cells in info["late"] else st) for p, st in states]
     first = first_part(states, final=False)
     if first is None:
         held = [f"{p.tag}: {s.why}" for p, s in states if s.word == HELD_BACK]
@@ -3058,9 +3082,12 @@ def line_room(schedule, key, dev, args, deadline, now=None):
                 f"no release_by: the busy window of {window / 60:.0f} min", first.tag)
     anchor, part = first_need(s, first.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
     need = anchor + part + hold_eta.GATE_RESERVE_S
-    return (deadline - datetime.timedelta(seconds=need), need / 60,
+    profile = getattr(args, "profile", False) and dev["platform"] == "android"
+    short, tag = min([(first_need(s, p.cells, profile=profile)[1], p.tag) for p, st in states if st.word == RUNS]
+                     + [(part, first.tag)], key=lambda x: x[0])
+    return (deadline - datetime.timedelta(seconds=need - part + short), need / 60,
             f"release_by {deadline:%H:%M} less the anchor phase ~{hold_eta.fmt_span(anchor)} and {first.tag} "
-            f"~{hold_eta.fmt_span(part)}", first.tag)
+            f"~{hold_eta.fmt_span(part)}" + (f", or {tag} ~{hold_eta.fmt_span(short)}" if short < part else ""), first.tag)
 
 
 def line_join(schedule, dev, until, minutes, what):
@@ -5077,7 +5104,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             window_test(fit, first, dev, args, deadline)
     rows_out = {}
     if platform == "iphone" and not dry:
-        runs = [p.cells for p in payload_plan(schedule, dev, args, info)]
+        runs = [p.cells for p in payload_plan(schedule, dev, args, info) if p.cells not in info.get("late", ())]
         spare = None
         if fit is not None and runs:
             anchor_s, run_s = first_need(fit, runs[0])
@@ -5198,7 +5225,6 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         one_part = getattr(args, "one_part", False)
         worst = EXIT_OK
         last_rel = None
-        cut = []        # the runs release_by left for a later firing (§11)
         nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
@@ -5214,8 +5240,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             return phone, part_state(schedule, key, dev, args, info, plan[i], plan[i + 1:], phone)
 
         def passed_over(p, st):
-            """Whether the run does not start; said in the log (hold_eta takes the line) and, but for the no-send
-            window's, not tried again by this firing. A dry run in which none could start goes on as if they could: its
+            """Whether the run does not start; said in the log (hold_eta takes the line) and, but for one that waits for a
+            send or is too late, not tried again by this firing. A dry run in which none could start goes on as if they could: its
             plan is then what a night with the copies there would do."""
             if st.word == RUNS:
                 return False
@@ -5227,7 +5253,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 # no run before the next one: the plan's own start test must say what the first one said (first_need)
                 s.skipped = s.skipped or s.cells == p.cells
             out[st.word].append(p)
-            if st.word != HELD_BACK:
+            if st.word not in (HELD_BACK, TOO_LATE):
                 skip_tonight.add(p.cells)
             return True
         for i, p in enumerate(plan):
@@ -5257,7 +5283,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
             camp = base if kind == WHOLE else f"{base}-{tag}"
             if deadline is not None:
-                # release_by (§11): a run expected to end past it is not started, nor any after it;
+                # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
                 # the run under way was never stopped. The hold's own estimate has read this sitting's
                 # launches; a dry run's clock is the plan's
                 at = clock if dry else datetime.datetime.now()
@@ -5269,12 +5295,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 if need is None:
                     log(f"WARN release_by: no estimate of {cells_file}; it runs")
                 elif end > deadline:
-                    cut = [q.tag for q in plan[i:] if q.cells not in skip_tonight]
-                    log(f"release_by {deadline:%F %H:%M}: {tag} (~{hold_eta.fmt_span(need)}) "
-                        f"would end {end:%H:%M} — not started; the sitting closes with the runs it finished "
-                        f"and gives the hold back; {later_words(schedule, key)}: {', '.join(cut)}"
-                        + (" [dry-run]" if dry else ""))
-                    break
+                    passed_over(p, PartState(TOO_LATE, f"release_by {deadline:%F %H:%M}: {tag} (~{hold_eta.fmt_span(need)}) "
+                                             f"would end {end:%H:%M} — not started, {later_words(schedule, key)}; a shorter "
+                                             "run after it goes on" + (" [dry-run]" if dry else ""), []))
+                    continue
                 elif dry:
                     clock = end
             if platform == "android":
@@ -5473,8 +5497,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += "; not started: " + "; ".join(f"{', '.join(names)}: {why}" for why, names in by.items())
         if no_number:
             reason += f"; no number for {len(no_number)} cell{'s' if len(no_number) > 1 else ''}: {failed_words(no_number)}"
-        if cut:
-            why = f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: {', '.join(cut)}"
+        if out[TOO_LATE]:
+            why = (f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: "
+                   + ", ".join(p.tag for p in out[TOO_LATE]))
             if last_rel is None:
                 # the anchor phase ran and no payload run fits after it (it overran its estimate):
                 # nothing measured, no post; the device is tried again at a later firing

@@ -3387,9 +3387,33 @@ def long_night_cases(tmp, dj):
     ok(made == ["anchors", "a", "b", "x"], f"too long: a sitting in the day that has the time runs it ({out}; {made})")
     slots = nb.schedule.pop("slots")
     out, made = nb.sit(D(2099, 1, 1, 6, 0))
+    short = made
+    none, nothing = nb.sit(D(2099, 1, 1, 7, 45))
     nb.schedule["slots"] = slots
-    ok(made == [] and isinstance(out, dj.TooLate) and "would end" in str(out),
-       f"too long: without a firing's time no list is called too long for a night, only too late for this one ({out}; {made})")
+    ok(short == ["anchors", "b", "x"] and out[0] == dj.EXIT_OK and "release_by 08:00: not started" in out[1] and out[1].endswith(": a")
+       and nothing == [] and isinstance(none, dj.TooLate) and "and a (~" in str(none) and "would end" in str(none),
+       f"too long: without a firing's time no list is called too long for a night, only too late for this one: the shorter ones "
+       f"run; when none fits, nothing starts ({out}; {short}; {none})")
+    # a list that does not fit any more holds up no shorter one after it, before the start, in the line and in the firing
+    rounds((3,), b=(1,), x=(0.5,))
+    code, made, reasons = nb.fire(D(2099, 1, 1, 5, 30))
+    ok(code == dj.EXIT_BUSY and made == ["anchors", "b", "x"] and "not started" in reasons[0] and reasons[0].endswith(": a")
+       and len(reasons) == 2 and "and a (~3h" in reasons[1] and reasons[1].endswith("nothing started"),
+       f"too late: at 05:30 a (3 h) is passed over, b and x run, and the firing ends ({code}; {made}; {reasons})")
+
+    def turn(schedule, dev, until, minutes, what):
+        """The phone was somebody else's until 06:15."""
+        if not made_before:
+            made_before.append((until, what))
+            nb.clock.at = D(2099, 1, 1, 6, 15)
+        return nb.join(schedule, dev, until, minutes, what)
+    made_before = []
+    code, made, reasons = nb.fire(D(2099, 1, 1, 3, 0), line_join=turn)
+    until, what = made_before[0]
+    ok(made == ["anchors", "b", "x"] and D(2099, 1, 1, 7, 0) < until < D(2099, 1, 1, 7, 30) and "a ~3h" in what and "or x ~" in what,
+       f"too late: the firing waits in the line until its shortest list no longer fits, and runs what fits at its turn "
+       f"({made}; {until:%H:%M}; {what})")
+    rounds((7, 7, 3))
     nb.phone = FakePhone()
     _, sent, _ = nb.evening(D(2099, 1, 1, 21, 0))
     names = sorted(os.path.basename(n) for n, _ in sent)
@@ -3577,8 +3601,8 @@ def release_by_cases(tmp, dj):
         base = f"{datetime.date.today().isoformat()}-dashboard-v1-sx"
         cut_line = next((ln for ln in text.splitlines() if "x (~3h05m) would end" in ln), "")
         ok(code == dj.EXIT_OK and matrix(text, h1) and matrix(text, h2) and not matrix(text, xf)
-           and "not started; the sitting closes with the runs it finished and gives the hold back; "
-               + dj.later_words(sched, "sx") + ": x [dry-run]" in cut_line
+           and f"skipping {xf}: release_by " in cut_line
+           and f"not started, {dj.later_words(sched, 'sx')}; a shorter run after it goes on [dry-run]" in cut_line
            and dirs == [f"results/raw/{base}-{t}-android" for t in ("anchor", "h1", "h2")]
            and reason.endswith("release_by " + by + f": not started, {dj.later_words(sched, 'sx')}: x"),
            f"a dry run with release_by 5 h ahead: h1 and h2 run, x is not started (the cut line, the dirs, the reason: "
@@ -3586,6 +3610,15 @@ def release_by_cases(tmp, dj):
         eta_line = next((ln for ln in text.splitlines() if "the hold would read expected_release" in ln), "")
         ok("x not started, left for a later firing" in eta_line and " x ~" not in eta_line,
            f"the hold's estimate ends with the runs before the cut and names x: {eta_line.strip()[-120:]}")
+        # a run that does not fit is passed over, a shorter one after it runs: 4 h 25 min hold h1 and x, not h2 behind h1
+        by = at_hhmm(hours=4, minutes=25)
+        code, reason, dirs, text = dry("sx", sx, by)
+        eta_line = next((ln for ln in text.splitlines() if "the hold would read expected_release" in ln), "")
+        ok(code == dj.EXIT_OK and matrix(text, h1) and matrix(text, xf) and not matrix(text, h2)
+           and reason.endswith(f"release_by {by}: not started, {dj.later_words(sched, 'sx')}: h2")
+           and "h2 not started, left for a later firing" in eta_line and "x ~3h05m" in eta_line,
+           f"release_by 4 h 25 min ahead: h2 (4 h) is passed over and x (3 h) runs; the reason and the hold's estimate say so "
+           f"({reason}; {eta_line.strip()[-160:]})")
         # the whole set gives way to its halves: free 60 GB above storage_gb_full 28 runs the set whole, 8 h
         sw = dict(sx, storage_gb_full=28, hold=os.path.join(rdir, "hold_w"))
         code, reason, dirs, text = dry("sw", sw, at_hhmm(hours=5))
@@ -5745,9 +5778,9 @@ def part_cases(tmp, dj):
     nb.stage(nb.anchors, nb.b, nb.x)
     nb.lengths["rounds"][f"matrix|{nb.a}"] = [5 * 3600.0]
     out, made = nb.sit(day.replace(hour=7, minute=1))
-    ok(made == [] and isinstance(out, dj.TooLate) and nb.phone.removed == [],
-       f"room: a run that does not start (it would end past release_by) costs no copy ({str(out)[:70]}; "
-       f"{nb.phone.removed})")
+    ok(made == ["anchors", "x"] and str(out[1]).endswith(": a, b") and nb.phone.removed == [],
+       f"room: a run that does not start (it would end past release_by) costs no copy, the one that fits runs ({made}; "
+       f"{str(out)[:110]}; {nb.phone.removed})")
     nb.lengths["rounds"][f"matrix|{nb.a}"] = [3600.0]
 
     # --- a sitting that made no run is no progress, and a run made is not made again (#11)
