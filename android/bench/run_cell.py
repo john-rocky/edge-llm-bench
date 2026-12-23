@@ -1430,6 +1430,20 @@ def litert_chat_conditions(cmd):
     return {"thinking": m.group(1) == "true"} if m else {}
 
 
+LLAMA_LOG_SINCE = 10903     # b8999 also logs every token at this level, in the middle of the reply; b10903 and later do not
+
+
+def llama_log_flag(engine_dir=None):
+    """" -lv 4" for a llama-cli prompt row on the CPU with BENCH_LLAMA_LENGTHS=1, else "". With the flag the log says how many
+    tokens the prompt and the reply had (parsers.parse_llama_cli); without it llama-cli prints two rates and no count. Off
+    unless asked for: the program writes its log while it is timed, and what that costs on a phone is not measured. Always
+    "" for a side build (the folder's name is its tag) before LLAMA_LOG_SINCE."""
+    if os.environ.get("BENCH_LLAMA_LENGTHS") != "1":
+        return ""
+    build = re.match(r"b(\d+)", os.path.basename(engine_dir or ""))
+    return "" if build and int(build[1]) < LLAMA_LOG_SINCE else " -lv 4"
+
+
 def llama_chat_conditions(model, two_pass=False):
     """conditions.chatMode / thinking of a llama.cpp prompt row: llama-cli's flags, or two_pass's request body."""
     value = thinking(model)
@@ -1863,7 +1877,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
                     "llama-server", sampler, ctx
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
-            return (f"{tool_dir}/llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
+            return (f"{tool_dir}/llama-cli{'' if log else llama_log_flag(engine_dir)} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
                 "llama-cli", "greedy", ctx
         if engine_dir:
@@ -1903,7 +1917,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # ON), the models of THINKING with their setting said aloud, disclosed
         # via conditions.chatMode / thinking.
         think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
-        return (f"./llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
+        return (f"./llama-cli{llama_log_flag()} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                 f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
             "llama-cli", "greedy", ctx
     if runtime == "executorch":

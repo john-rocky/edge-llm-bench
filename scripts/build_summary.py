@@ -795,9 +795,10 @@ def counted_later(d):
 
 def lengths_of(f, d):
     """(prompt tokens, reply tokens, where the first is from, where the second is from: None = the record) of the record d stored
-    at f. The records of llama.cpp's text runs on Android and Windows have neither. The GPU and NPU runs print both into their
-    stored logs. The CPU runs print neither: their prompt was counted later (counted_later), and their reply from its text in
-    the log (reply_counted). A run without a prompt rate read nothing and gets none."""
+    at f. A runner writes both where llama-cli's log has them; older records of llama.cpp's text runs on Android and Windows have
+    neither. Older GPU and NPU runs print both into their stored logs. CPU runs without a timing log print neither: their
+    prompt was counted later (counted_later), and their reply from its text in the log (reply_counted). A run without a prompt
+    rate read nothing and gets none."""
     m = d.get("metrics", {})
     prompt, reply = m.get("promptTokenCount"), m.get("generatedTokenCount")
     if (prompt is not None or not m.get("promptTokensPerSecond") or platform_of(d) not in ("android", "windows")
@@ -1301,7 +1302,7 @@ def main(argv=None):
             "beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:\n"
             "the programs at 20 % of a core or more). Empty: not on record, which is not zero.\n\n"
             "`prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come\n"
-            "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, whose records have no lengths.\n"
+            "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, where the record has no lengths.\n"
             "`the run's log`: `llama-cli` printed the number in this run (GPU and NPU).\n"
             "`counted later`: the prompt's length was not read from this run, whose log has no count (CPU). The same build counted the\n"
             "same text with the same model file afterwards: `models/llama-prompt-tokens.tsv` (sha256 of the file and of the text,\n"
@@ -1311,7 +1312,7 @@ def main(argv=None):
             "file and of the reply). Such a count can be a few tokens off, because a text can be cut into tokens in more than one\n"
             "way; a count above the task's limit is the limit, where `llama-cli` stops. A log without the whole reply gives none. A\n"
             "table that uses such a length says \"counted\".\n"
-            "No record is changed.\n\n"
+            "No record is changed. Newer GPU and NPU runs write both numbers themselves, as do CPU runs with a timing log (Snapdragon or `BENCH_LLAMA_LENGTHS=1`).\n\n"
 
             "What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K\n"
             "scores (joined on tag).\n"

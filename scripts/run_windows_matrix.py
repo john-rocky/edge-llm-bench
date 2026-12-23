@@ -412,8 +412,8 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
     words, out = cmd.split()[1:], []
     while words:
         word = words.pop(0)
-        if row.runtime == "llama.cpp" and word in ANDROID_FLAGS:
-            words.pop(0)
+        if row.runtime == "llama.cpp" and (word in ANDROID_FLAGS or word == "-lv" and not row.backend):
+            words.pop(0)    # on the CPU -lv comes from BENCH_LLAMA_LENGTHS, a switch for the phones
         else:
             out.append(word)
     if row.two_launch and row.backend:

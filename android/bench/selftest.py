@@ -318,6 +318,10 @@ def engine(cmd):
         if side:
             for line in side_build_lines(cmd) + side_chat_reply(cmd):
                 print(line)
+        elif " -lv 4 " in cmd:
+            print("0.01.288.347 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 19\\n"
+                  "0.02.617.260 I slot print_timing: id  0 | task 0 | prompt eval time =      95.00 ms /    19 tokens (    5.00 ms per token,   200.00 tokens per second)\\n"
+                  "0.02.617.268 I slot print_timing: id  0 | task 0 |        eval time =    1302.87 ms /   128 tokens (   10.26 ms per token,    97.48 tokens per second)")
         print("[ Prompt: 200.0 t/s | Generation: %%s t/s ]" %% d)
     elif (side and "/litert_lm_advanced_main " in cmd and "--backend=npu" in cmd
           and re.search(r"--benchmark_prefill_tokens=[1-9]", cmd)):
@@ -1366,6 +1370,8 @@ def check_captures():
         and r["conditions"].get("stayOnWhilePluggedIn") == "0" for _, r in lit + lla),
        "screen read before every launch: Awake -> on-usb, screenSource measured, Stay awake setting beside it")
     if len(lla) == 2:
+        ok(not any({"promptTokenCount", "generatedTokenCount"} & set(r["metrics"]) for _, r in lla),
+           "without BENCH_LLAMA_LENGTHS llama-cli prints no lengths, and the record has none")
         ok(all(r["metrics"].get("firstEver") is False for _, r in lla),
            "llama.cpp never labelled firstEver (no persistent compile cache)")
         ok(lla[0][1]["metrics"]["decodeTokensPerSecond"] == 20.6, "llama bracket summary parsed")
@@ -2701,11 +2707,11 @@ def check_side_builds():
         os.remove(cmds)
     schedule([14.1, 20.0, 73.0])
     print("--- campaign T (thinking per model family: Gemma 4 off on the flat and the side build, Qwen3 the template's)")
-    rc = run_campaign(dict(env, CAMPAIGN="selftest-t", BENCH_RAW_ROOT=think_raw), cells_t)
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-t", BENCH_RAW_ROOT=think_raw, BENCH_LLAMA_LENGTHS="1"), cells_t)
     ok(rc == 0, f"campaign T exits 0 (got {rc})")
     shells_t = open(cmds).read().splitlines() if os.path.exists(cmds) else []
-    flat_g4 = [s for s in shells_t if f" ./llama-cli -m {g4_dev} " in s]
-    flat_q3 = [s for s in shells_t if " ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_" in s]
+    flat_g4 = [s for s in shells_t if f" ./llama-cli -lv 4 -m {g4_dev} " in s]
+    flat_q3 = [s for s in shells_t if " ./llama-cli -lv 4 -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_" in s]
     side_g4 = [s for s in shells_t if f" {eng_dev}/bin/llama-cli -lv 4 -m {g4_dev} " in s]
     words = shlex.split(flat_g4[0]) if flat_g4 else []
     ok(len(shells_t) == 3 and len(flat_g4) == len(flat_q3) == len(side_g4) == 1
@@ -2726,6 +2732,11 @@ def check_side_builds():
        and kwargs in conds_t.get(("llama.cpp-npu", "unsloth/gemma-4-E2B-it-GGUF"), {}).get("engineCommand", ""),
        f"thinking: conditions.chatMode / thinking per family, the side build's engineCommand carries the "
        f"flag (got {got})")
+    lengths = {k[1]: (m.get("promptTokenCount"), m.get("generatedTokenCount")) for k, m in
+               (((r["runtime"], r["model"]["id"]), r["metrics"])
+                for _, r in records(os.path.join(think_raw, "selftest-t", "app-path-android"), "llama.cpp")) if k[0] == "llama.cpp"}
+    ok(lengths == {"unsloth/gemma-4-E2B-it-GGUF": (19, 128), "unsloth/Qwen3-0.6B-GGUF": (19, 128)},
+       f"BENCH_LLAMA_LENGTHS=1: the lengths of the prompt and of the reply come from llama-cli's log (got {lengths})")
     p = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_campaign.py"), cells_t,
                         "--dry-run"], env=dict(env, ROUNDS="1"), capture_output=True, text=True)
     plan = [json.loads(line) for line in p.stdout.splitlines() if line.startswith("{")]

@@ -63,10 +63,10 @@ RE_GLOG_TIME = re.compile(r"[IWEF]\d{4} \d\d:\d\d:(\d{6,}\.\d+)")
 LINE_OPENING = "] Creating engine"
 LINE_RUNNING = "] Running single-turn conversation"
 
-# llama-cli perf lines. b8999's -st mode prints the bracket summary
-# "[ Prompt: 217.7 t/s | Generation: 20.6 t/s ]" (no token counts — those stay
-# absent); the llama_perf_context_print form is kept as a fallback for other
-# builds.
+# llama-cli perf lines. The bracket summary "[ Prompt: 217.7 t/s | Generation: 20.6 t/s ]" of the
+# -st mode has the two rates and no token counts. The counts stand in the log, which a launch with
+# -lv 4 prints: "prompt eval time = … / 19 tokens", "eval time = … / 128 tokens". A log without
+# them leaves the counts out.
 RE_LLAMA_BRACKET = re.compile(
     r"\[ Prompt: ([\d.]+) t/s \| Generation: ([\d.]+) t/s \]")
 RE_LLAMA_PROMPT = re.compile(
@@ -338,13 +338,9 @@ def text_integrity(value):
 
 
 def parse_llama_cli(text):
-    """llama-cli perf print -> metrics dict. No TTFT (absent, not derived)."""
+    """llama-cli perf print -> metrics dict. No TTFT (absent, not derived). The rates are the bracket
+    summary's where it was printed; the lengths of the prompt and of the reply are the log's."""
     m = {}
-    b = RE_LLAMA_BRACKET.search(text)
-    if b:
-        m["promptTokensPerSecond"] = float(b.group(1))
-        m["decodeTokensPerSecond"] = float(b.group(2))
-        return m
     p = RE_LLAMA_PROMPT.search(text)
     if p:
         m["promptTokenCount"] = int(p.group(1))
@@ -353,6 +349,10 @@ def parse_llama_cli(text):
     if e:
         m["generatedTokenCount"] = int(e.group(1))
         m["decodeTokensPerSecond"] = float(e.group(2))
+    b = RE_LLAMA_BRACKET.search(text)
+    if b:
+        m["promptTokensPerSecond"] = float(b.group(1))
+        m["decodeTokensPerSecond"] = float(b.group(2))
     return m
 
 
