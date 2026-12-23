@@ -3917,7 +3917,7 @@ def main():
         with open(os.path.join(dev, "engines", new_side, path), "w") as fh:
             fh.write("sha256=" + gp_sha[path])
     gp_pins["llama.cpp"][new_side] = {"engine_version": new_side, "llama_bench_sha256": gp_sha["bin/llama-bench"],
-                                      "llama_cli_sha256": gp_sha["bin/llama-cli"],
+                                      "llama_cli_sha256": gp_sha["bin/llama-cli"], "script_settings": pin["script_settings"],
                                       "so_files": {lib: gp_sha[f"lib/{lib}"] for lib in pin["so_files"]}}
     gp_path, cells_gp = os.path.join(tmp, "engine-pins.gpu-beside.json"), os.path.join(tmp, "gpu-beside.cells")
     json.dump(gp_pins, open(gp_path, "w"))

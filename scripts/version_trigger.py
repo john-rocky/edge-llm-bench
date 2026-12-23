@@ -565,7 +565,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     android = read_optional(root / "android/engine-pins.json")
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
-    platforms, sources, twins, again = {}, {}, defaultdict(dict), {}
+    platforms, sources, twins = {}, {}, defaultdict(dict)
+    again = {}
 
     def count(platform, reason):
         reasons = platforms[platform]["reasons"]

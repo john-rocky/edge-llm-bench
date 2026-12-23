@@ -286,6 +286,13 @@ def bytes_only():
 
 
 LINE = "android litert-lm example/more short-chat backend=cpu file=more.litertlm"
+SIZES = "scripts/testdata/phone-week.json"
+
+
+def with_size(w):
+    """{SIZES: the sizes with that of LINE's file}: the validator asks for the size of every file on a phone"""
+    sizes = json.loads(w.on_main(SIZES))
+    return {SIZES: {**sizes, "sizes": {**sizes["sizes"], "example_more.litertlm": 1_000_000_000}}}
 
 
 # ---------------------------------------------------------------- the road
@@ -690,7 +697,7 @@ def moves_lists(w):
     """a commit that changes the lists makes it a new request: a person's word is void, the switch still counts"""
     w.tick()
     w.approve()
-    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n"})
+    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", **with_size(w)})
     said = w.tick()
     assert "main changed the lists, so this is a new request; waits for a person's word: 4 lines" in said and not w.beside(), said
     assert (w.folder / "request-1/WORD.json").is_file() and not (w.folder / "request/WORD.json").exists()
@@ -948,7 +955,7 @@ def drop(w):
     w.switch(beside_auto=True)
     w.tick()
     assert NEW in json.loads(w.on_main(rr.PINS))["litert-lm"]
-    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", "docs/notes.md": "words\n"})
+    w.push({CELLS: w.on_main(CELLS) + "\n" + LINE + "\n", "docs/notes.md": "words\n", **with_size(w)})
     tip = w.tip
     said = w.road("drop", NAME, "--why", "it answers nonsense")
     assert f"its 3 lines beside the pin went out of the lists ({w.tip[:9]}): it answers nonsense" in said, said
@@ -1754,7 +1761,8 @@ def windows_list(w):
     schedule["devices"]["pc"] = {"platform": "windows", "cells": "matrices/pc.cells"}
     text = (SCRIPTS / "version_trigger.py").read_text(encoding="utf-8")
     here = '    if platform == "mac":\n        if runtime != "executorch":\n'
-    assert text.count(here) == 1
+    for words in (here, "    platforms, sources, twins = {}, {}, defaultdict(dict)\n"):
+        assert text.count(words) == 1, words
     w.push({SCHEDULE: schedule, "matrices/pc.cells": WINDOWS + "\n", rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD)}}, indent=2) + "\n",
             "scripts/version_trigger.py": text.replace(here, '''    if (platform, runtime) == ("windows", "litert-lm"):
         return ({"beside": version}, None) if version in PROGRAMS_ON_RECORD.get(runtime, {}) else (None, "no program on record")
