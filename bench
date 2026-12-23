@@ -22,7 +22,7 @@
                   # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
                   # a Linux one) or on a phone (docs/compare.md)
   ./bench versions OLD NEW --model <model> [--device PHONE] [--dry-run]   # two versions of one engine, or a release and a
-                  # build of your own, in turns on one Android phone, with a verdict at the end
+                  # build of your own, in turns on one Android phone, with a verdict at the end (docs/versions.md)
   ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
   ./bench track <model> [--place N] [--dry-run]   # follow a model every week: its files, its answers, every list
   ./bench track <model> --stop "why"              # it leaves every weekly run; ./bench track --list shows who is in
@@ -94,7 +94,7 @@ HELP = """Compare local LLM engines on your own computer or phone. Nothing is bu
   ./bench compare Qwen/Qwen3-0.6B --set w4            measure, then print the comparison
   ./bench doctor                                      what is missing, with the command that fixes it
   ./bench setup android                               the programs for an Android phone on a USB cable
-  ./bench versions v0.20.2 v0.21.0 --model qwen3-0.6b is a new version slower on your phone?
+  ./bench versions v0.20.2 v0.21.0 --model qwen3-0.6b is a new version slower on your phone? (docs/versions.md)
   ./bench cloud-week --first                          the comparison on rented cloud phones (docs/cloud-week.md)
 
 docs/compare.md explains the comparison. The other commands below keep this repository's stored runs up to date:
