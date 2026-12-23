@@ -3273,6 +3273,40 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual((code, "leaves out records" in said and line in said), (0, said_so), said)
             git(*line.split()[1:], cwd=small)
 
+    # ---------------------------------------------------------------- the share of the memory's bandwidth under a reply speed
+
+    def test_a_reply_speed_stands_with_its_share_of_the_bandwidth(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 100.0, 1000.0), ("llama.cpp", "b13500", 25.0, 50.0)], run="0001")
+        page = self.page()
+        with open(os.path.join(records.ROOT, "devices", "memory-bandwidth.json")) as fh:
+            gbps = json.load(fh)["devices"]["SM-S942U1 (DDP m1q-36)"]["gbps"]
+        with open(os.path.join(records.ROOT, "models", "artifact-bytes.json")) as fh:
+            found = [e for e in json.load(fh)["artifacts"] if e["arm"] == "litert-lm-cpu" and e["model_id"] == FILES["litert-lm"][0]
+                     and e.get("platform") in (None, "", "android") and FILES["litert-lm"][1] in (e.get("files") or [])]
+        entry = max(found, key=lambda e: e.get("since") or "")
+        share = 100.0 * (entry.get("streamed_bytes") or entry["bytes"]) / (gbps * 1e9) * 100
+        said = f'<span class="share">bandwidth ~{share:.1f}%</span>'
+        # in the first table, the wide one and the card of a narrow screen, each under a head that says how to read it
+        self.assertEqual(page.count(said), 3, said)
+        self.assertEqual(page.count("Far below 100\u00a0%, it may still get faster"), 3)
+
+    def test_a_reply_speed_without_a_share_says_which_of_the_two_is_missing(self):
+        unknown = "how many bytes this model file reads for one token"
+        for phone, model, said in (
+                (PHONE, "Made-Up-1B", "How many bytes this model file reads for one token is not known."),
+                (PHONE, "Qwen4-35B-A3B", "How many bytes a mixture-of-experts model reads for one token is not known."),
+                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "", "The memory bandwidth of this device is not known."),
+                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "Made-Up-1B",
+                 f"The memory bandwidth of this device and {unknown} are not known.")):
+            with self.subTest(said=said):
+                self.setUp()
+                self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 20.0, 200.0, {"model": model} if model else {})],
+                                     run="0001", phone=phone)
+                page = self.page()
+                self.assertIn(said, page)
+                self.assertIn('share not known<sup class="bw">a</sup>', page)
+                self.assertNotIn('class="share">bandwidth ', page)
+
 
 if __name__ == "__main__":
     unittest.main()

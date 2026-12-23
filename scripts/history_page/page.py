@@ -14,7 +14,8 @@ import re
 import digest
 import records
 import render_leaderboard as judge
-from bench_common import KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD
+from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, artifact_bytes, bandwidth_ceiling, bandwidth_utilization,
+                          fmt_bw, logical_model)
 import standings as S
 from names import COLOURS, OTHER_COLOUR, device_name, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
@@ -33,6 +34,7 @@ MARKED = None   # the runtime whose columns and lines stand out (--subject); Non
 REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
 MEMORY_PAGE = REPOSITORY + "/blob/main/methodology/memory.md#peak-memory"   # what each program's memory number counts
 WORDS_PAGE = REPOSITORY + "/blob/main/docs/what-the-numbers-mean.md"
+LISTED = {}     # sitting -> the lines of the lists it ran (records.Folder.commands), for a point's file=
 
 
 def esc(text):
@@ -58,8 +60,8 @@ def title(data):
 
 def render(data, extra=""):
     """The whole document. extra = an HTML fragment for its own section before the foot."""
-    global MARKED
-    MARKED = data["subject"]
+    global MARKED, LISTED
+    MARKED, LISTED = data["subject"], data["folder"].commands
     for (_, device, processor, task), rows in data["tables"].items():
         for count, row in enumerate(rows, 1):
             row["id"] = slug(device, processor, task, count)   # the anchor of its commands and records
@@ -131,11 +133,52 @@ def colour(runtime):
     return next((css for name, css in COLOURS.items() if runtime.startswith(name)), OTHER_COLOUR)
 
 
+# The head of the reply speed, where it is shown with its share of the memory's bandwidth.
+BANDWIDTH_HEAD = ("Under each: how much of the memory's bandwidth that speed already uses (an estimate). Far below 100 %, it may still "
+                  "get faster; near 100 %, hardly with the same model file.")
+NO_SHARE = "Share of the memory's bandwidth not known"
+
+
+def bandwidth_head(metric):
+    """The line at the head of the reply speed; "" at every other head. A table's caption is as wide as its table: without
+    a width of its own the line ran past the edge of a narrow screen."""
+    wide = "display:block;max-width:calc(100vw - 72px)"
+    return f'<small style="{wide}">{esc(BANDWIDTH_HEAD)}</small>' if metric == "decode_tps" else ""
+
+
+def share_of_bandwidth(point, notes):
+    """The line under a reply speed: the share by the function and the two tables of the dashboard's `bw`
+    (bench_common.bandwidth_utilization; devices/memory-bandwidth.json, models/artifact-bytes.json), or which
+    of the two it lacks."""
+    listed = [c["opts"].get("file", "") for c in LISTED.get(point["sitting"], [])
+              if (c["arm"], c["model_id"], c["task"]) == (point["arm"], point["model_id"], point["task"])]
+    file = next((f for f in listed if f and os.path.basename(f) == os.path.basename(point["file"])), point["file"])
+    what = (point["arm"], point["model_id"], point["platform"], file, point["captured"])
+    used = bandwidth_utilization(point["decode_tps"], what[0], what[1], point["device"], *what[2:], session_file=point["file"])
+    if used:
+        return f'<span class="share">bandwidth {esc(fmt_bw(used))}</span>'
+    missing = []
+    if not bandwidth_ceiling(point["device"])[0]:
+        missing.append("the memory bandwidth of this device")
+    if not artifact_bytes(*what):
+        mixed = logical_model(point["model_id"]).endswith("(MoE)")
+        missing.append("how many bytes a mixture-of-experts model reads for one token" if mixed else
+                       "how many bytes this model file reads for one token")
+    why = f"{' and '.join(missing)} {'are' if len(missing) > 1 else 'is'} not known."
+    return f'<span class="share">share not known{notes.mark_share(why[0].upper() + why[1:])}</span>'
+
+
 class Notes:
     """The numbered notes under one table. The same text keeps its number; `about` is a heading several notes share."""
 
     def __init__(self):
         self.found = []
+        self.shares = []   # why a share of the bandwidth is not known, marked a, b, c beside the numbered notes
+
+    def mark_share(self, text):
+        if text not in self.shares:
+            self.shares.append(text)
+        return f'<sup class="bw">{chr(ord("a") + self.shares.index(text))}</sup>'
 
     def mark(self, text, about=""):
         if (about, text) not in self.found:
@@ -155,6 +198,8 @@ class Notes:
         groups = {}
         for count, (about, text) in enumerate(self.found, 1):
             groups.setdefault(about, []).append(f"<li><sup>{count}</sup> {esc(text)}</li>")
+        if self.shares:
+            groups[NO_SHARE] = [f'<li><sup class="bw">{chr(ord("a") + i)}</sup> {esc(text)}</li>' for i, text in enumerate(self.shares)]
         return "".join(f'<div class="notes">{f"<p>{esc(about)}:</p>" if about else ""}<ul>{"".join(found)}</ul></div>'
                        for about, found in groups.items())
 
@@ -479,7 +524,7 @@ def small_table(groups, runtimes, metric, notes, last, dated=False):
             cells = "".join(small_cell(row, rt, metric, versions, ranks, notes, last) for rt in runtimes)
             body += f'<tr><th scope="row">{row_name(row)}</th>{cells}</tr>'
     name, unit, _ = METRIC[metric]
-    return (f'<div class="card scroll"><table class="small"><caption><b>{esc(name)}</b>, {esc(unit)}</caption>'
+    return (f'<div class="card scroll"><table class="small"><caption><b>{esc(name)}</b>, {esc(unit)}{bandwidth_head(metric)}</caption>'
             f'<thead><tr><th scope="col">Model</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
 
 
@@ -501,8 +546,11 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
     small = [", ".join(when), runs_apart(point, metric), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
-    return (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
-        + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t) + "</td>"
+    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
+        + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
+    if metric == "decode_tps":
+        out += f"<small>{share_of_bandwidth(point, notes)}</small>"
+    return out + "</td>"
 
 
 def own_bits(row, line):
@@ -771,7 +819,8 @@ def number_tables(data, rows, dated=False):
         split = (S.METRICS[:2], S.METRICS[2:]) if len(group) > 2 else (S.METRICS,)
         out += [f'<div class="wide-only">{wide_table(data, rows, group, notes, dated, metrics, not count)}</div>'
                 for count, metrics in enumerate(split)]
-    out.append(f'<div class="narrow">{"".join(narrow_card(data, row, runtimes, notes, dated) for row in rows)}</div>')
+    cards = "".join(narrow_card(data, row, runtimes, notes, dated) for row in rows)
+    out.append(f'<div class="narrow"><p class="soft">{esc(METRIC["decode_tps"][0])}. {esc(BANDWIDTH_HEAD)}</p>{cards}</div>')
     out.append(legend(data, rows, notes))
     return "\n".join(out)
 
@@ -843,6 +892,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(point["reply_note"])])
         small += [esc(text) for text in own_bits(row, line)]
+        small.append(share_of_bandwidth(point, notes))
     return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
 
 
@@ -875,7 +925,7 @@ def why_missing(data, row, rt):
 def wide_table(data, rows, runtimes, notes, dated=False, metrics=S.METRICS, first_of_group=True):
     versions = {} if dated else newest_versions(rows, runtimes)
     head = "" if dated or not first_of_group else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
-    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{column(m)}<small>{esc(METRIC[m][1])}</small></th>' for m in metrics)
+    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{column(m)}<small>{esc(METRIC[m][1])}</small>{bandwidth_head(m)}</th>' for m in metrics)
     second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in metrics for i, rt in enumerate(runtimes))
     body = []
     for row in rows:

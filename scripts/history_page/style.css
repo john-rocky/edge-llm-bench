@@ -42,6 +42,7 @@ small { font-size: 13px; line-height: 1.35; }
 .small thead th { font-size: 13px; }
 .small tbody th { font-weight: 500; }
 .small small { font-size: 12px; }
+.narrow .share { font-size: 11px; letter-spacing: -0.02em; }   /* "bandwidth" no wider than "Decode" */
 .small .group th { font-weight: 400; font-size: 13px; color: var(--soft); text-align: left; padding-top: 14px; }
 .cap { font-size: 12px; color: var(--soft); white-space: nowrap; }
 .notes { color: var(--soft); font-size: 14px; margin: 8px 0; }
