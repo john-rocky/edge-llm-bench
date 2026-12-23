@@ -42,6 +42,8 @@
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench page    [--results DIR]           # one HTML file: the newest numbers, their history, what changed
   ./bench digest  [--results DIR] [--link URL]   # the same in at most five lines, and changes.json for a program
+  ./bench remeasure [--why] [--device NAME] [--tsv FILE] [--cells DIR]
+                  # which sessions would give more pairs of numbers an order, and which reasons no session can settle
   ./bench dashboard-job <device-key|auto>   # one slot of the recurring job (docs/dashboard-recurring-job-v1.md)
   ./bench dashboard-job auto --only <phone> # a phone's own firing (the design's section 12)
 
@@ -493,6 +495,10 @@ def main():
     sub.add_parser("digest", help="what changed since the last run, in at most five lines and as changes.json")
     if forwarded[:1] in (["page"], ["digest"]):
         return call([PY, os.path.join(ROOT, "scripts", "history_page", "history.py"), *forwarded])
+
+    sub.add_parser("remeasure", help="which sessions would give more pairs of numbers an order")
+    if forwarded[:1] == ["remeasure"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "remeasure.py"), *forwarded[1:]])
 
     sub.add_parser("cloud-week", help="LiteRT-LM, llama.cpp and MLX on cloud phones every week, in your own Cloud project")
     if forwarded[:1] == ["cloud-week"]:

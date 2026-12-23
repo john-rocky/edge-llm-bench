@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""./bench remeasure: which reasons a new sitting settles, which lines it writes, and what the list counts."""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "history_page"))
+
+import records
+import remeasure
+import render_leaderboard as judge
+import standings
+
+
+class Reasons(unittest.TestCase):
+    def test_what_a_sitting_settles(self):
+        for why, kind in (("one side has fewer than 3 launches", "sitting"),
+                          ("one side has fewer than 3 counted passes", "sitting"),
+                          ("measured on different days (measured 2026-12-01 / measured 2026-12-02)", "sitting"),
+                          ("the reply did not start at the same place (a / b)", "sitting"),
+                          ("the reply had not the same number of tokens (reply of 90 tokens / reply of 256 tokens)", "cannot"),
+                          ("a reply was longer than its task allows (the reply was longer than the task allows (492 of 128 tokens) / reply of 128 tokens)", "sitting"),
+                          ("a reply ended before its token limit (the reply ended after 90 of 256 tokens / reply of 256 tokens)", "cannot"),
+                          ("one side was measured by the Mac and iPhone program of before 23 December 2026, which ran it another way (a / )", "sitting"),
+                          ("one of the two phones is in a device lab: another phone (a phone in a device lab / )", "sitting"),
+                          ("the size of a model file is not known, and a large one heats the machine", "sitting"),
+                          ("the speeds of one side do not fit the time its runs took", "sitting"),
+                          ("the launches of one side are not one build", "sitting"),
+                          ("one side had a helper model (a / b)", "cannot"),
+                          ("one side took the likeliest token each time (a / b)", "cannot"),
+                          ("the model files have different bits (body 4 vs 8)", "cannot"),
+                          ("the model files are not known to have the same bits", "read"),
+                          ("still rising: pass 5 over the middle of passes 2 to 4, reply 9 %", "maybe"),
+                          ("llama.cpp may be faster here with a Q4_0 file: not measured", "cannot"),
+                          ("the number of the prompt's tokens was not recorded", "maybe"),
+                          ("the number of the reply's tokens was not recorded", "maybe"),
+                          ("one reply went round in circles", "cannot"),
+                          ("the heavier file reads 12.3 % more bits per step (4.50 against 4.01)", "cannot"),
+                          ("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart", "sitting"),
+                          ("a reason nobody has written down", "unknown")):
+            self.assertEqual(remeasure.classify(why)[0], kind, why)
+
+    def test_a_state_is_settled_only_where_both_would_be_timed_alike(self):
+        self.assertEqual(remeasure.classify("not timed in the same state (a / b)", True)[0], "sitting")
+        self.assertEqual(remeasure.classify("not timed in the same state (a / b)", False)[0], "cannot")
+
+    def test_one_reason_that_stays_keeps_the_pair_without_an_order(self):
+        self.assertEqual(remeasure.worst(["sitting", "cannot", "read"]), "cannot")
+        self.assertEqual(remeasure.worst(["sitting", "sitting"]), "sitting")
+
+    def test_every_reason_of_the_page_is_known(self):
+        """The judge's own phrases: a new one would be listed as unknown, so it is named here."""
+        for why in remeasure.REASONS:
+            self.assertIn(why[1], remeasure.ORDER_OF_KINDS)
+
+    def test_a_line_is_written_as_the_sitting_runs_it(self):
+        line = {"platform": "android", "task": "native-benchmark-1024x256", "arm": "litert-lm-cpu"}
+        self.assertEqual(remeasure.written("android litert-lm a/b native-benchmark-1024x256 backend=cpu runs=1 file=f", line),
+                         "android litert-lm a/b native-benchmark-1024x256 backend=cpu file=f runs=3 regime=warm")
+
+
+    def test_minutes_go_from_one_launch_to_the_next(self):
+        row = lambda stamp, cold: {"campaign": "c", "device": "d", "runtime": "litert-lm", "task": "t", "cold_run": cold,
+                                   "timestamp": stamp, "model_file": "f", "source": "s", "model_id": "m"}
+        rows = [row("2026-12-01T10:00:00Z", "True"), row("2026-12-01T10:00:30Z", "False"), row("2026-12-01T10:01:00Z", "False"),
+                row("2026-12-01T10:09:00Z", "True"), row("2026-12-01T10:09:30Z", "False")]
+        minutes = remeasure.minutes_of(rows, standings)
+        self.assertEqual(minutes({"device": "d", "arm": "litert-lm", "file": "f", "task": "t"}), 9.0)
+
+    def test_a_line_no_standing_or_earlier_list_holds_is_taken_from_any_list(self):
+        line = {"platform": "windows", "arm": "llama.cpp-cuda", "task": "short-chat", "file": "f.gguf",
+                "current": {"model_id": "a/b", "sitting": "s"}}
+        other = {"platform": "windows", "arm": "llama.cpp-cuda", "model_id": "a/b", "task": "short-chat", "opts": {"file": "f.gguf"},
+                 "file": "matrices/x.cells", "line": "windows llama.cpp a/b short-chat backend=cuda file=f.gguf context-tokens=2048"}
+        self.assertEqual(remeasure.cells_line(line, {}, [other]), other["line"] + " runs=3")
+
+    def test_the_windows_file_says_how_many_passes(self):
+        sitting = {"platform": "windows", "model": "m", "processor": "GPU", "freed": 1, "minutes": 3, "settles": ["x"], "cells": ["windows a"]}
+        self.assertIn("--passes 4", remeasure.cells_file("PC", [sitting]))
+
+class TheList(unittest.TestCase):
+    def test_the_stored_results_give_a_list_whose_counts_add_up(self):
+        import news
+        folder = records.read(os.path.join(records.ROOT, "results"))
+        pairs = remeasure.pairs_of(news.compute(folder)["tables"], standings, judge,
+                                   remeasure.listed_lines(records, folder))
+        self.assertTrue(pairs)
+        self.assertEqual([p for p in pairs if p["kind"] == "unknown"], [])
+        sittings = remeasure.sittings_of(pairs, remeasure.minutes_of(folder.rows, standings), folder.commands)
+        self.assertEqual(sum(s["freed"] for s in sittings), sum(p["kind"] == "sitting" for p in pairs))
+        for s in sittings:
+            self.assertTrue(s["cells"] and s["minutes"] > 0, s["model"])
+            for text in s["cells"]:
+                self.assertIsNotNone(records.row_of(text), text)
+
+
+if __name__ == "__main__":
+    unittest.main()
