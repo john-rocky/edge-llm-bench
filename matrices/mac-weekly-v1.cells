@@ -177,20 +177,17 @@ mac mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit short-cha
 mac litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf short-chat runs=4 cooldown=60 context-tokens=2048
 
-# --- K2 Horizon 7B w8 ---
-# From a Mac with 16 GB, 28.2 GB of files:
+# --- K2 Horizon 7B w8: followed from release to release, not ranked between runtimes ---
+# From a Mac with 16 GB, 18.6 GB of files:
 #   mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm revision a0b16b0380e0
 #   IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf revision e8af51bf1a8c
-#   mlx-community/K2-Horizon-7B-8bit revision 713b027d9416
 mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/K2-Horizon-7B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/K2-Horizon-7B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/K2-Horizon-7B-8bit short-chat runs=4 cooldown=60 context-tokens=2048
 mac litert-lm mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift IFM/K2-Horizon-7B native-benchmark-1024x256 exclude=the-pinned-MLX-has-no-code-for-k2-horizon-which-is-the-type-of-mlx-community-K2-Horizon-7B-8bit context-tokens=2048
 
 # --- Ornith-1.5-9B (Q4_K_M) w8 ---
 # From a Mac with 16 GB, 28.5 GB of files:

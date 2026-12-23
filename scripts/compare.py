@@ -851,7 +851,7 @@ def hub_cache():
 def mlx_types():
     """Read the pinned Swift model factory registries, or the checked-in type list."""
     scripts_root = Path(__file__).resolve().parents[1]
-    fallback = json.loads((scripts_root / "models/mlx-swift-types.json").read_text())
+    fallback = json.loads(model_files.MLX_TYPES.read_text())
     lock = json.loads((scripts_root / "environment.lock.json").read_text())
     revision = lock["arms"]["mlx-swift-lm"]["mac"]["revision"]
     derived = Path(os.environ.get("DD_MAC") or ROOT / ".build/dd-mac")
@@ -942,7 +942,7 @@ def unsupported_mlx(files, args):
             continue
         config = json.loads((directory / "config.json").read_text())
         model_type = config.get("model_type") if isinstance(config, dict) else None
-        if not isinstance(model_type, str) or model_type not in mlx_types():
+        if not model_files.mlx_runs(model_type, mlx_types()):
             reason = f"unsupported model type: {model_type!r} (pinned mlx-swift-lm)"
             dropped.append({"runtime": file["runtime"], "ref": file["ref"], "reason": reason})
             print(f"Dropped mlx-swift {file['ref']}: {reason}")

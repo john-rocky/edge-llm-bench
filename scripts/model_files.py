@@ -36,6 +36,7 @@ import model_bits  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BITS_FILE = ROOT / "models" / "file-bits.json"
+MLX_TYPES = ROOT / "models" / "mlx-swift-types.json"    # the types of model that the pinned mlx-swift-lm has code for
 RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift")
 EXTRA_RUNTIMES = ("executorch", "core-ai")
 LITERT_ORGS = ("litert-community", "mlboydaisuke")
@@ -254,6 +255,19 @@ def remember(known: dict, key: str, ref: str, bits: dict) -> None:
     if bits["format"] == "pte":
         fields += ("backend",)
     known[key] = {"read_from": ref, **{k: bits[k] for k in fields}}
+    if bits["format"] == "mlx":
+        known[key]["model_type"] = bits["architecture"]     # of its config.json: which code of the runtime loads it
+
+
+@functools.lru_cache(maxsize=None)
+def pinned_mlx_types() -> frozenset[str]:
+    return frozenset(json.loads(MLX_TYPES.read_text(encoding="utf-8"))["model_types"])
+
+
+def mlx_runs(model_type: str | None, types=None) -> bool:
+    """Does the pinned MLX (mlx-swift-lm) know this type of model? The one answer for ./bench compare and for the lists.
+    `types`: what a source of it on this computer names; None: the list in this repository."""
+    return isinstance(model_type, str) and model_type in (pinned_mlx_types() if types is None else types)
 
 
 def coreai_bundle(repo: str, folder: str, known: dict | None) -> dict:
@@ -444,7 +458,7 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
                 if ref < f"{twin['repo']}/{twin['file']}".rstrip("/"):  # one rule, whatever was read before
                     files[files.index(twin)] = {"runtime": runtime, **f, "set": None}
                 continue
-            files.append({"runtime": runtime, **f, "set": None})
+            files.append({"runtime": runtime, **f, "set": None, **({"model_type": known[f["sha256"]]["model_type"]} if runtime == "mlx-swift" else {})})
     sets = sets_of(files, known)
     return {"base": base, "files": files, "unread": unread, "sets": sets,
             "complete": [s for s in SETS if all(isinstance(sets[s][r], list) for r in RUNTIMES)]}

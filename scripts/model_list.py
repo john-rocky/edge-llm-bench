@@ -1215,12 +1215,16 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
         return None, {}, {}, "its licence is not read yet"
     limit = d["week"]["max_file_bytes"][where]
 
+    def runs(f: dict) -> bool:
+        return f["runtime"] != "mlx-swift" or model_files.mlx_runs(f.get("model_type"))
+
     def arms(s: str) -> dict:
         backends = {"android": ("cpu", "gpu"), "ios": ("gpu", "cpu") if (m["params_b"] or 9) < 1 else ("gpu",), "mac": ("gpu",)}
-        return {(r, b): f for r in runtimes for b in (backends[where] if r == "litert-lm" else ("",)) if (f := pick(m, s, r, b, where))}
+        return {(r, b): f for r in runtimes for b in (backends[where] if r == "litert-lm" else ("",))
+                if (f := pick(m, s, r, b, where)) and runs(f)}
 
     if named := plan.get("files", {}).get(where):
-        files = {f["runtime"]: f for f in m["files"] if ref_of(f) in named}
+        files = {f["runtime"]: f for f in m["files"] if ref_of(f) in named and runs(f)}
         got = {(r, b): files[r] for r in runtimes if r in files
                for b in (("cpu", "gpu") if (r, where) == ("litert-lm", "android") else ("gpu",) if r == "litert-lm" else ("",))}
         if bad := sorted({ref_of(f) for f in got.values() if not passed(f)}):
@@ -1250,7 +1254,10 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
         if not any(x == r for x, _ in got):
             other = [f for f in m["files"] if f["runtime"] == r and passed(f) and (chosen_set is None or f["set"] == chosen_set)]
             listed = members(m, chosen_set, r) if chosen_set else []
-            missing[r] = ("needs more memory than an app gets on this phone" if other and where == "ios" else
+            unknown = [f for f in other or listed if not runs(f)]
+            missing[r] = (f"the pinned MLX has no code for {unknown[0].get('model_type')} which is the type of {unknown[0]['repo']}"
+                          if unknown and len(unknown) == len(other or listed) else
+                          "needs more memory than an app gets on this phone" if other and where == "ios" else
                           "its file is over the size this run takes" if other else
                           "the answer check of its file with the same bits has not run yet" if not_asked(listed) else
                           "no file with the same bits passed the answer check" if listed else "no file with the same bits is in the model list")
@@ -1864,6 +1871,8 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             if f["sha256"] not in known:
                 errors.append(f"{where}: {r}: its bits were never read (models/file-bits.json)")
                 continue
+            if f["runtime"] == "mlx-swift" and not (f.get("model_type") and f["model_type"] == known[f["sha256"]].get("model_type")):
+                errors.append(f"{where}: {r}: its type of model was never read, or is not that of models/file-bits.json")
             if known[f["sha256"]]["format"] != model_files.FORMATS[f["runtime"]]:
                 errors.append(f"{where}: {r}: a {f['runtime']} file whose bits are of a {known[f['sha256']]['format']} file")
             if f["set"] != in_set.get(r):

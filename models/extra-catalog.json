@@ -2177,18 +2177,6 @@
    "primaryFile": "",
    "onDiskSizeMB": 1001,
    "parameterCountB": 0.87
-  },
-  {
-   "id": "mlx-community/K2-Horizon-7B-8bit",
-   "displayName": "K2 Horizon 7B (w8)",
-   "quantization": "body 8-bit group 64; embedding 8-bit group 64; head 8-bit group 64",
-   "hfRepoId": "mlx-community/K2-Horizon-7B-8bit",
-   "hfFilePatterns": [
-    "*"
-   ],
-   "primaryFile": "",
-   "onDiskSizeMB": 9562,
-   "parameterCountB": 9.0
   }
  ]
 }

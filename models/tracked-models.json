@@ -410,7 +410,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-230M-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -421,7 +422,8 @@
      "shards": 1,
      "bytes": 146091243,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -621,7 +623,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_granite-4.0-350m-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "granitemoehybrid"
     },
     {
      "runtime": "mlx-swift",
@@ -641,7 +644,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_granite-4.0-350m-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "granitemoehybrid"
     }
    ],
    "sets": {
@@ -920,7 +924,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-350M-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -940,7 +945,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-350M-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -951,7 +957,8 @@
      "shards": 1,
      "bytes": 376737380,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -1229,7 +1236,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2-700M-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -1249,7 +1257,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_LFM2-700M-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -1543,7 +1552,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-0.6B-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -1563,7 +1573,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-0.6B-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -1583,7 +1594,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-0.6B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -1603,7 +1615,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-0.6B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     }
    ],
    "sets": {
@@ -1982,7 +1995,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -2002,7 +2016,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-0.8B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -2022,7 +2037,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -2042,7 +2058,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-0.8B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -2425,7 +2442,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__openbmb_MiniCPM5-1B-MLX__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -2445,7 +2463,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_MiniCPM5-1B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -2465,7 +2484,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-1B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -2485,7 +2505,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_MiniCPM5-1B-MLX-w4h8__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     }
    ],
    "sets": {
@@ -2835,7 +2856,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Instruct-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -2855,7 +2877,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-Instruct-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -2875,7 +2898,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Instruct-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -2895,7 +2919,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Instruct-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -2915,7 +2940,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Instruct-MLX-w4h8__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -3201,7 +3227,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-JP-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3221,7 +3248,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-JP-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3241,7 +3269,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-JP-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3261,7 +3290,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-JP-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -3424,7 +3454,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-JP-202606-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3435,7 +3466,8 @@
      "shards": 1,
      "bytes": 692094682,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -3790,7 +3822,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3810,7 +3843,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3830,7 +3864,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Thinking-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3850,7 +3885,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2.5-1.2B-Thinking-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -3870,7 +3906,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Thinking-MLX-w4h8__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -4080,7 +4117,8 @@
      "shards": 1,
      "bytes": 2665920710,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "minicpmv4_7"
     },
     {
      "runtime": "mlx-swift",
@@ -4091,7 +4129,8 @@
      "shards": 1,
      "bytes": 2820061492,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "minicpmv4_7"
     }
    ],
    "sets": {
@@ -4414,7 +4453,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM3-1.7B-MLX-8bit__cpu__2026-12-22T180728.321966.json"
       }
-     }
+     },
+     "model_type": "lfm3"
     },
     {
      "runtime": "mlx-swift",
@@ -4425,7 +4465,8 @@
      "shards": 1,
      "bytes": 973083386,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm3"
     }
    ],
    "sets": {
@@ -4628,7 +4669,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Hy-MT3-1.8B-MLX-w8__gpu.json"
       }
-     }
+     },
+     "model_type": "hunyuan_v1_dense"
     }
    ],
    "sets": {
@@ -4726,7 +4768,8 @@
      "shards": 1,
      "bytes": 2216068156,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm3_vl"
     },
     {
      "runtime": "mlx-swift",
@@ -4737,7 +4780,8 @@
      "shards": 1,
      "bytes": 1590959088,
      "set": "w4h8",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm3_vl"
     }
    ],
    "sets": {
@@ -5028,7 +5072,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__Qwen_Qwen3-1.7B-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -5048,7 +5093,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-1.7B-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -5068,7 +5114,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-1.7B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -5088,7 +5135,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-1.7B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     }
    ],
    "sets": {
@@ -5342,7 +5390,8 @@
      "shards": 1,
      "bytes": 2713590678,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm3_omni"
     },
     {
      "runtime": "mlx-swift",
@@ -5353,7 +5402,8 @@
      "shards": 1,
      "bytes": 1963416258,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm3_omni"
     }
    ],
    "sets": {
@@ -5627,7 +5677,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-2B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -5647,7 +5698,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-2B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -5667,7 +5719,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-2B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -5687,7 +5740,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-2B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -5871,7 +5925,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_MiniTranslator-2B-MLX-w8__gpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     }
    ],
    "sets": {
@@ -6225,7 +6280,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__openbmb_MiniCPM5-2B-MLX__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -6245,7 +6301,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-2B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -6265,7 +6322,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_MiniCPM5-2B-mlx-4Bit__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -6285,7 +6343,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_MiniCPM5-2B-MLX-w4e8__cpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     }
    ],
    "sets": {
@@ -6574,7 +6633,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2-2.6B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -6594,7 +6654,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_LFM2-2.6B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -6895,7 +6956,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_LFM2-2.6B-Exp-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -6915,7 +6977,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_LFM2-2.6B-Exp-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -7223,7 +7286,8 @@
      "shards": 1,
      "bytes": 1583152892,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -7243,7 +7307,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-2.6B-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -7254,7 +7319,8 @@
      "shards": 1,
      "bytes": 1517625850,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -7265,7 +7331,8 @@
      "shards": 1,
      "bytes": 2866094994,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2"
     },
     {
      "runtime": "mlx-swift",
@@ -7285,7 +7352,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-2.6B-MLX-w4h8__cpu.json"
       }
-     }
+     },
+     "model_type": "lfm2"
     }
    ],
    "sets": {
@@ -7492,7 +7560,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_G9v3-3B-MLX-w4h8__gpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     },
     {
      "runtime": "mlx-swift",
@@ -7512,7 +7581,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_G9v3-3B-MLX-w8__gpu.json"
       }
-     }
+     },
+     "model_type": "llama"
     }
    ],
    "sets": {
@@ -7765,7 +7835,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_granite-4.0-micro-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "granitemoehybrid"
     }
    ],
    "sets": {
@@ -8038,7 +8109,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w8__gpu.json"
       }
-     }
+     },
+     "model_type": "granite"
     },
     {
      "runtime": "mlx-swift",
@@ -8058,7 +8130,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_granite-4.2-3b-MLX-w4e8__gpu.json"
       }
-     }
+     },
+     "model_type": "granite"
     }
    ],
    "sets": {
@@ -8344,7 +8417,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "mistral3"
     },
     {
      "runtime": "mlx-swift",
@@ -8364,7 +8438,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "mistral3"
     }
    ],
    "sets": {
@@ -8563,7 +8638,8 @@
      "shards": 1,
      "bytes": 2237078664,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "nemotron_h"
     },
     {
      "runtime": "mlx-swift",
@@ -8583,7 +8659,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_NVIDIA-Nemotron-3-Nano-4B-8bit__cpu__2026-12-22T154209.553026.json"
       }
-     }
+     },
+     "model_type": "nemotron_h"
     }
    ],
    "sets": {
@@ -8878,7 +8955,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-4B-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -8898,7 +8976,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__Qwen_Qwen3-4B-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -8918,7 +8997,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-4B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     },
     {
      "runtime": "mlx-swift",
@@ -8938,7 +9018,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3-4B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3"
     }
    ],
    "sets": {
@@ -9515,7 +9596,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-4B-3D-Coder-MLX-w4h8__gpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -9897,7 +9979,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -9917,7 +10000,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -9937,7 +10021,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -9957,7 +10042,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -9977,7 +10063,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-4B-MLX-w4h8__gpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -10292,7 +10379,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e2b-it-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     },
     {
      "runtime": "mlx-swift",
@@ -10312,7 +10400,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e2b-it-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     }
    ],
    "sets": {
@@ -10614,7 +10703,8 @@
      "shards": 1,
      "bytes": 7754724604,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "olmo3"
     },
     {
      "runtime": "mlx-swift",
@@ -10625,7 +10715,8 @@
      "shards": 1,
      "bytes": 4105983200,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "olmo3"
     }
    ],
    "sets": {
@@ -10826,7 +10917,8 @@
      "shards": 1,
      "bytes": 4268829059,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "falcon_h1"
     },
     {
      "runtime": "mlx-swift",
@@ -10837,7 +10929,8 @@
      "shards": 1,
      "bytes": 8061053079,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "falcon_h1"
     }
    ],
    "sets": {
@@ -11162,7 +11255,8 @@
      "shards": 1,
      "bytes": 5146800534,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "gemma4"
     },
     {
      "runtime": "mlx-swift",
@@ -11182,7 +11276,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e4b-it-8bit__cpu__2026-12-22T154327.706603.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     }
    ],
    "sets": {
@@ -11446,7 +11541,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__lmstudio-community_NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit__cpu__2026-12-22T193102.339951.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     },
     {
      "runtime": "mlx-swift",
@@ -11457,7 +11553,8 @@
      "shards": 1,
      "bytes": 7930152848,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "gemma4"
     }
    ],
    "sets": {
@@ -11597,7 +11694,8 @@
      "shards": 1,
      "bytes": 4834029941,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2_moe"
     },
     {
      "runtime": "mlx-swift",
@@ -11617,7 +11715,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-8B-A1B-MLX-8bit__cpu__2026-12-22T055400.919150.json"
       }
-     }
+     },
+     "model_type": "lfm2_moe"
     },
     {
      "runtime": "mlx-swift",
@@ -11628,7 +11727,8 @@
      "shards": 1,
      "bytes": 4764265165,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2_moe"
     },
     {
      "runtime": "mlx-swift",
@@ -11639,7 +11739,8 @@
      "shards": 1,
      "bytes": 8997366385,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "lfm2_moe"
     }
    ],
    "sets": {
@@ -11894,7 +11995,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w4e8__cpu.json"
       }
-     }
+     },
+     "model_type": "granite"
     },
     {
      "runtime": "mlx-swift",
@@ -11914,7 +12016,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w8__cpu.json"
       }
-     }
+     },
+     "model_type": "granite"
     }
    ],
    "id": "granite-4.2-8b",
@@ -12114,7 +12217,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8__cpu.json"
       }
-     }
+     },
+     "model_type": "nemotron_h"
     },
     {
      "runtime": "mlx-swift",
@@ -12134,7 +12238,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w8__cpu.json"
       }
-     }
+     },
+     "model_type": "nemotron_h"
     }
    ],
    "sets": {
@@ -12409,7 +12514,8 @@
      "shards": 1,
      "bytes": 5596684559,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "mistral3"
     },
     {
      "runtime": "mlx-swift",
@@ -12429,7 +12535,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-8B-Instruct-2512-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "mistral3"
     },
     {
      "runtime": "mlx-swift",
@@ -12449,7 +12556,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-23/mlx-swift__mlboydaisuke_Ministral-3-8B-Instruct-2512-MLX-w4e8__cpu.json"
       }
-     }
+     },
+     "model_type": "mistral3"
     }
    ],
    "sets": {
@@ -12619,7 +12727,8 @@
      "shards": 1,
      "bytes": 7183832504,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "k2_horizon"
     },
     {
      "runtime": "mlx-swift",
@@ -12639,7 +12748,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_K2-Horizon-7B-8bit__cpu__2026-12-22T042803.162475.json"
       }
-     }
+     },
+     "model_type": "k2_horizon"
     }
    ],
    "id": "k2-horizon-7b",
@@ -13078,7 +13188,8 @@
      "shards": 1,
      "bytes": 17907662447,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -13098,7 +13209,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__ornith-ai_Ornith-1.5-9B-MLX-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -13118,7 +13230,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__ornith-ai_Ornith-1.5-9B-MLX-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -13455,7 +13568,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -13475,7 +13589,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -13495,7 +13610,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -13515,7 +13631,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-9B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -13535,7 +13652,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-9B-MLX-w4h8__gpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -13806,7 +13924,8 @@
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_gemma-4-12B-it-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "gemma4_unified"
     },
     {
      "runtime": "mlx-swift",
@@ -13826,7 +13945,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-12B-it-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "gemma4_unified"
     }
    ],
    "sets": {
@@ -13969,7 +14089,8 @@
      "shards": 1,
      "bytes": 9220689496,
      "set": null,
-     "answers": {}
+     "answers": {},
+     "model_type": "minicpm5_moe"
     }
    ],
    "sets": {
@@ -14247,7 +14368,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-26b-a4b-it-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     },
     {
      "runtime": "mlx-swift",
@@ -14267,7 +14389,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-26b-a4b-it-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     }
    ],
    "sets": {
@@ -14730,7 +14853,8 @@
      "shards": 1,
      "bytes": 16054541599,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -14750,7 +14874,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-23/mlx-swift__mlx-community_Qwen3.6-27B-8bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -15064,7 +15189,8 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.8-27B-4bit__cpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -15075,7 +15201,8 @@
      "shards": 1,
      "bytes": 29501218479,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen3_5"
     },
     {
      "runtime": "mlx-swift",
@@ -15095,7 +15222,8 @@
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.8-27B-MLX-w4h8__gpu.json"
       }
-     }
+     },
+     "model_type": "qwen3_5"
     }
    ],
    "sets": {
@@ -15328,7 +15456,8 @@
      "shards": 1,
      "bytes": 19514287992,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "muse_glimmer"
     }
    ],
    "sets": {
@@ -15523,7 +15652,8 @@
      "shards": 1,
      "bytes": 16852441819,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "glm4_moe_lite"
     },
     {
      "runtime": "mlx-swift",
@@ -15534,7 +15664,8 @@
      "shards": 1,
      "bytes": 31820995674,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "glm4_moe_lite"
     }
    ],
    "sets": {
@@ -15776,7 +15907,8 @@
      "shards": 1,
      "bytes": 33763120415,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "gemma4"
     },
     {
      "runtime": "mlx-swift",
@@ -15796,7 +15928,8 @@
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-31b-it-4bit__cpu__2026-12-22T161501.964437.json"
       }
-     }
+     },
+     "model_type": "gemma4"
     }
    ],
    "sets": {
@@ -16059,7 +16192,8 @@
      "shards": 1,
      "bytes": 20402204271,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen3_5_moe"
     },
     {
      "runtime": "mlx-swift",
@@ -16070,7 +16204,8 @@
      "shards": 1,
      "bytes": 37721403002,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen3_5_moe"
     }
    ],
    "sets": {
@@ -16355,7 +16490,8 @@
      "shards": 1,
      "bytes": 32154957785,
      "set": "w4",
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen4_moe"
     },
     {
      "runtime": "mlx-swift",
@@ -16366,7 +16502,8 @@
      "shards": 1,
      "bytes": 59883154624,
      "set": "w8",
-     "answers": {}
+     "answers": {},
+     "model_type": "qwen4_moe"
     }
    ],
    "sets": {

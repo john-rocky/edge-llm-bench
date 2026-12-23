@@ -871,7 +871,7 @@ def size_cases(d: dict, model: dict) -> None:
     def said(where: str, *files: tuple) -> str:
         """The reason of a model with these files: (runtime, set, GB)."""
         made = [{"runtime": r, "set": s, "repo": f"example/{r}-{n}", "file": f"{n}.bin", "bytes": int(gb * 1e9), "sha256": f"{n + 1:064x}",
-                 "revision": "0" * 40, "answers": ok} for n, (r, s, gb) in enumerate(files)]
+                 "revision": "0" * 40, "answers": ok, **({"model_type": "gemma4"} if r == mlx_ else {})} for n, (r, s, gb) in enumerate(files)]
         return ml.week_files(d, {**model, "files": made}, where)[3]
 
     alone = "; its LiteRT-LM file of 3.5 GB passed the answer check, but is at the bits of no set this run compares"
@@ -1001,6 +1001,15 @@ def week_cases(d: dict) -> None:
     eq([x.split()[1:5] for x in job["rows"] if " exclude=" in x],
        [["llama.cpp", "example/New-Model-1B", "native-benchmark-1024x256", "exclude=no-file-with-the-same-bits-is-in-the-model-list"]],
        "week: and has an excluded row that says why")
+    strange = {**late, "files": [{**f, "model_type": "a_new_type"} if f["runtime"] == "mlx-swift" else f for f in late["files"]]}
+    for where in ("ios", "mac"):
+        job = next(j for j in ml.week(where, {**d, "models": [*d["models"], strange]})["jobs"] if j["model"] == "new-model-1b")
+        eq((job["compare"], list(job["missing"]), any(f["runtime"] == "mlx-swift" for f in job["files"]), [x.split()[2] for x in job["rows"] if " mlx-swift " in x]),
+           (False, ["mlx-swift"], False, ["example/New-Model-1B"]), f"week {where}: a file whose type the pinned MLX does not know is no row and no download")
+        eq(job["missing"]["mlx-swift"].startswith("the pinned MLX has no code for a_new_type which is the type of "), True, "week: and the reason names the type and the file")
+    eq([(m["id"], f["repo"]) for m in d["models"] for where in ("ios", "mac") for j in ml.week(where, d)["jobs"] if j["model"] == m["id"]
+        for f in m["files"] if f["repo"] in {x["repo"] for x in j["files"] if x["runtime"] == "mlx-swift"} and not mf.mlx_runs(f["model_type"])], [],
+       "week: every MLX file of the two weeks is of a type that the pinned MLX knows")
     count = lambda where, *has: {x.split("runs=")[1].split()[0] for j in ml.week(where, d)["jobs"] for x in j["rows"]  # noqa: E731
                                  if "runs=" in x and all(h in x for h in has)}
     eq([count("ios"), count("mac"), count("android", " litert-lm "), count("android", " llama.cpp ", " backend=gpu ", " long-context-"),
