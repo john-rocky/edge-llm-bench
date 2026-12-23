@@ -4096,16 +4096,16 @@ def whole_parts(dirs):
     return [d for d in dirs if d in whole or d not in parts] if whole else []
 
 
-def leave_post(dev, args, code, dirs):
+def leave_post(key, dev, args, code, dirs):
     """The post of a sitting (post_sitting): a phone's is left for after_phone, behind the summary. After another exit
     code than 0 there is one when a part came home whole."""
     if not dirs or (code != EXIT_OK and not whole_parts(dirs)):
         return
-    post = functools.partial(post_sitting, code, dirs, args.dry_run, post_args(args, dirs))
     if args.dry_run or NO_POST or dev["platform"] not in FIRING_PLATFORMS:
-        post()
+        post_sitting(code, dirs, args.dry_run, post_args(args, dirs))
     else:
-        _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True), post))
+        _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
+                       functools.partial(post_noted, key, dirs, post_args(args, dirs), code)))
 
 
 def post_sitting(code, dirs, dry, extra=(), *, whole_only=False):
@@ -4149,6 +4149,78 @@ def post_sitting(code, dirs, dry, extra=(), *, whole_only=False):
     return cmd
 
 
+# What still owes its post. A sitting is measured once a week, so one whose firing ended before its post did (a restart or a
+# kill while the post waited for this machine's timing, a post that gave up behind another one) would never become public. The
+# note is written before anything says that the sitting is done, and goes when a commit holds it or a post gave it to a person
+# (REVIEW.md). A sitting measured with --no-post gets no note: whoever ran it posts it by hand.
+POST_TRIES = 3      # firings that try one sitting's post before a person has to
+
+
+def _write_owed(key, owed):
+    """A note that cannot be written (a full disk) costs a log line: neither the sitting nor its post fails over it."""
+    path = os.path.join(LOG_DIR, f"{key}-post.json")
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(path + ".part", "w") as fh:
+            json.dump(owed, fh, indent=1)
+        os.replace(path + ".part", path)
+    except OSError as e:
+        log(f"WARN the note of the posts still to come was not written ({e})")
+
+
+def owed_posts(key):
+    """[{"dirs", "extra", "tries"}]: the sittings of this machine or phone that are home and whose post did not end."""
+    def open_still(rel):
+        d = os.path.join(ROOT, rel)
+        return os.path.isdir(d) and not os.path.exists(os.path.join(d, "REVIEW.md")) and not subprocess.run(
+            ["git", "-C", ROOT, "ls-tree", "--name-only", "HEAD", "--", rel], capture_output=True, text=True).stdout.strip()
+    try:
+        with open(os.path.join(LOG_DIR, f"{key}-post.json")) as fh:
+            return [o for o in json.load(fh) if any(map(open_still, o["dirs"]))]
+    except (OSError, ValueError):
+        return []
+
+
+def owe_post(key, dirs, extra=()):
+    """Note that the post of these campaign dirs is still to come; they may still be on their way to results/raw."""
+    if dirs and not NO_POST:
+        _write_owed(key, [o for o in owed_posts(key) if o["dirs"] != list(dirs)]
+                    + [{"dirs": list(dirs), "extra": list(extra), "tries": 0}])
+
+
+def post_noted(key, dirs, extra=(), code=EXIT_OK):
+    """The post of a phone's sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
+    gives the sitting to a person, in a line of its own, once."""
+    t0, started = time.time(), time.strftime("%F %T")
+    _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
+    post_sitting(code, dirs, False, extra)
+    owed = owed_posts(key)
+    _write_owed(key, owed)
+    if any(o["dirs"] == list(dirs) and o["tries"] >= POST_TRIES for o in owed):
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": NOTHING,
+                "reason": f"NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {' '.join(dirs)}",
+                "exit": EXIT_OK, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+
+
+def owing_phones(schedule, key, own=None):
+    """The phones whose owed posts main() takes up: the one it measured, and for the shared firing (`own`: own_firings()) every
+    one without a loaded firing of its own, whichever it chose."""
+    return [k for k in schedule["devices"] if k == key or (own is not None and not own.get(k, {}).get("loaded"))]
+
+
+def take_owed(key, dev, args):
+    """What earlier firings of this phone still owe goes to this firing's own work after the phone (after_phone). None while the
+    firing that owes it is still at it: that one keeps .post.lock.<key> until its process ends, however it ends."""
+    name = f".post.lock.{key}"
+    if args.dry_run or NO_POST or dev.get("platform") not in FIRING_PLATFORMS or (name not in _LOCKS and _try_lock(name) is not None):
+        return
+    for owed in owed_posts(key):
+        if owed["tries"] < POST_TRIES:
+            log(f"the post of {' '.join(owed['dirs'])} had not ended: it follows, try {owed['tries'] + 1} of {POST_TRIES}")
+            _AFTER.append(("post-sitting", phone_gate_env(dev, args, after_release=True),
+                           functools.partial(post_noted, key, owed["dirs"], owed["extra"])))
+
+
 # ---------------------------------------------------------------- one attempt
 
 class Desk:
@@ -4165,7 +4237,10 @@ def attempt(schedule, key, dev, attempt_no, args):
     desk = Desk()
     with stoppable(dev["platform"] in FIRING_PLATFORMS and not args.dry_run):
         try:
-            return sitting_of(schedule, key, dev, attempt_no, args, desk)
+            got = sitting_of(schedule, key, dev, attempt_no, args, desk)
+            if got[0] == EXIT_OK and not args.dry_run and dev["platform"] in FIRING_PLATFORMS:
+                owe_post(key, got[3], post_args(args, got[3]))      # before the ledger says that it is done
+            return got
         finally:
             hold_release(desk.hold)
 
@@ -4778,7 +4853,7 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
                 "verdict": VERDICT_NAME.get(code, str(code)), "reason": f"retake {', '.join(ids)}: {reason}",
                 "exit": code, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
     log(f"=== retake done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-    leave_post(dev, args, code, sitting)
+    leave_post(key, dev, args, code, sitting)
     after_phone(more=more)
     return code
 
@@ -6379,7 +6454,9 @@ def payload_dirs(dirs):
 
 
 def own_firing(schedule, args):
-    """A phone's own firing (own_sittings), then what its sittings left for this host -> its exit code."""
+    """A phone's own firing (own_sittings), then what its sittings, and those of a firing that ended too early, left for this
+    host -> its exit code."""
+    take_owed(args.only, schedule["devices"][args.only], args)
     code = own_sittings(schedule, args)
     after_phone()
     return code
@@ -6510,7 +6587,7 @@ def own_sittings(schedule, args):
                     "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason, "exit": code,
                     "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
         log(f"=== sitting done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-        leave_post(dev, largs, code, sitting)
+        leave_post(k, dev, largs, code, sitting)
         after_phone(more=True)      # the last of it after the loop (own_firing)
         _unlock(f".job.lock.{k}")
         open_log("auto")
@@ -6716,7 +6793,7 @@ def main():
     def post_cut():
         """The whole parts of an attempt that another one follows go to the post before it starts."""
         nonlocal sitting
-        leave_post(dev, args, code, sitting)
+        leave_post(key, dev, args, code, sitting)
         after_phone(more=True)
         sitting = []
 
@@ -6887,7 +6964,9 @@ def main():
     log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
     # after the ledger line and outside the hold (attempt() released it): the sitting's
     # campaign dirs to the post step; nothing it does changes `code` or the line above
-    leave_post(dev, args, code, sitting)
+    for k in owing_phones(schedule, key, own if auto and args.only is None else None):
+        take_owed(k, schedule["devices"][k], args)
+    leave_post(key, dev, args, code, sitting)
     after_phone()
     if auto and not args.no_ddp and args.only is None:
         # the lab units after the attached device's sitting: that device is free again first (the shared

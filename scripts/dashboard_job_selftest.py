@@ -7829,6 +7829,96 @@ def told_cases(tmp, dj):
        f"week get none ({out})")
 
 
+def owed_cases(tmp, dj):
+    """A firing that ends between its ledger line and its post (a kill, a restart): the next one of the phone posts the sitting."""
+    print("--- a sitting whose post did not end is posted by the next firing")
+    night = datetime.datetime(2099, 1, 1, 3)
+    done = {"resolve_device": lambda *a, **k: (None, None, [{"key": "nb", "state": "done", "detail": "admitted"}])}
+
+    def bench(name):
+        """A phone with a night's work, in a repository of its own."""
+        nb = NightBench(tmp, dj, "owed-" + name)
+        nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+        for words in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "t"]):
+            subprocess.run(["git", "-C", nb.base, *words], check=True)
+        dj._AFTER.clear()
+        return nb
+
+    def killed(*a, **k):
+        raise KeyboardInterrupt
+
+    def fire(nb, post, **patches):
+        """(what the firing posted, its ledger's verdicts and words); one that is killed leaves its campaign dirs."""
+        posts = []
+
+        def sent(code, dirs, dry, extra=()):
+            posts.append([re.sub(r".*-nb-?|-?android$", "", d) for d in dirs])
+            post(nb, dirs)
+        with mock.patch.object(shutil, "rmtree", lambda *a, **k: None):     # the bench clears the dirs of a night: here they stay
+            try:
+                nb.fire(night, post_sitting=sent, **patches)
+            except KeyboardInterrupt:
+                dj._AFTER.clear()       # that process is gone
+        return posts, [(r["verdict"], r["reason"]) for r in nb.ledger]
+
+    def commits(nb, dirs):
+        subprocess.run(["git", "-C", nb.base, "add", "-f", "--", *dirs], check=True)
+        subprocess.run(["git", "-C", nb.base, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "post"], check=True)
+    whole, out = ["anchor", "a", "b", "x"], {}
+    for name, first in (("in its post", dict(post=killed)), ("at its ledger line", dict(post=commits, ledger=killed))):
+        nb = bench(name.replace(" ", "-"))
+        fire(nb, **first)
+        out[name] = fire(nb, commits, **done)[0], fire(nb, commits, **done)[0]
+    ok(all(got == ([whole], []) for got in out.values()),
+       f"owed post: a firing that was killed leaves its night to the next one, which has nothing to measure and posts it, once ({out})")
+    nb = bench("stuck")
+    tries = [fire(nb, lambda nb, dirs: None, **(done if n else {})) for n in range(5)]
+    said = [r for _, rows in tries for v, r in rows if v == "NOTHING"]
+    ok([len(posts) for posts, _ in tries] == [1, 1, 1, 0, 0] and len(said) == 1 and tries[2][1]
+       and re.match(r"NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/\S+-anchor-android results/", said[0]),
+       f"owed post: after three posts without a commit it is a person's, said once with the command ({[len(p) for p, _ in tries]}; {said})")
+    nb = bench("held")
+
+    def held(nb, dirs):
+        for d in dirs:
+            Path(nb.base, d, "REVIEW.md").write_text("what a person does")
+    with_review = fire(nb, held)[0], fire(nb, commits, **done)[0]
+    nb = bench("by-hand")
+    with mock.patch.object(dj, "NO_POST", True):
+        by_hand = [len(fire(nb, lambda nb, dirs: None)[0])]
+    by_hand += [len(fire(nb, commits, **done)[0])]
+    ok(with_review == ([whole], []) and by_hand == [1, 0],
+       f"owed post: a held sitting and one measured with --no-post are a person's already ({with_review}; {by_hand})")
+    nb = bench("no-note")
+    real = os.replace
+
+    def full(src, dst, **k):
+        if str(dst).endswith("-post.json"):
+            raise OSError(28, "No space left on device")
+        return real(src, dst, **k)
+    with mock.patch.object(os, "replace", full):
+        posts, said = fire(nb, commits)
+    ok(posts == [whole] and said and {v for v, _ in said} == {"OK"},
+       f"owed post: a note that cannot be written (a full disk) costs neither the sitting nor its post ({posts}; {said})")
+    nb = bench("at-work")
+    fire(nb, killed)
+    lock = os.path.join(nb.base, ".post.lock.nb")
+    dj._unlock(".post.lock.nb") if ".post.lock.nb" in dj._LOCKS else None
+    other = subprocess.Popen([sys.executable, "-c", "import fcntl, sys, time\nf = open(sys.argv[1], 'a+')\nfcntl.flock(f, fcntl.LOCK_EX)\n"
+                              "print('held', flush=True)\ntime.sleep(300)", lock], stdout=subprocess.PIPE, text=True)
+    other.stdout.readline()
+    beside = fire(nb, commits, **done)[0]
+    other.kill()
+    other.wait()
+    after = fire(nb, commits, **done)[0]
+    dj._unlock(".post.lock.nb")
+    three = {"devices": {"p1": {}, "p2": {}, "mac": {}}}
+    asked = [dj.owing_phones(three, *x) for x in (("p1", None), (None, {"p1": {"loaded": True}, "p2": {"loaded": False}}), (None, None))]
+    ok(asked == [["p1"], ["p2", "mac"], []],
+       f"owed post: the shared firing takes up what a phone without a loaded firing of its own owes, whichever it chose ({asked})")
+    ok((beside, after) == ([], [whole]), f"owed post: while the firing that owes it is still at it no other one posts it ({beside}; {after})")
+
+
 def night_cases(tmp, dj):
     """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window
     (the job's checks and the runner's guard), the rotation keeping what tonight needs, the night list, the send limit
@@ -8130,7 +8220,7 @@ GROUPS = {
     "line": (own_firing_cases, line_cases, hold_cases),
     "side-builds": (side_build_cases,),
     "ios": (ios_gate_cases, missing_id_cases),
-    "pause": (pause_cases, told_cases, host_step_cases),
+    "pause": (pause_cases, told_cases, host_step_cases, owed_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,

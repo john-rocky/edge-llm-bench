@@ -279,10 +279,10 @@ class PhoneHostGateTest(unittest.TestCase):
         post = self.root / "post.py"
         post.write_text(f"from pathlib import Path\nPath({str(ran)!r}).touch()\n")
         with (patch.object(dashboard_job, "ROOT", str(self.root)), patch.object(dashboard_job, "POST", str(post)),
-              patch.object(dashboard_job, "log") as log,
+              patch.object(dashboard_job, "LOG_DIR", str(self.root)), patch.object(dashboard_job, "log") as log,
               patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() - 10)})):
             self.assertNotIn(gate.RELEASE_BY, dashboard_job.phone_gate_env(dev, args, after_release=True))
-            dashboard_job.leave_post(dev, args, dashboard_job.EXIT_OK, ["fixture"])
+            dashboard_job.leave_post("fixture", dev, args, dashboard_job.EXIT_OK, ["fixture"])
             self.assertFalse(ran.exists())
             dashboard_job.after_phone()
         self.assertTrue(ran.is_file())

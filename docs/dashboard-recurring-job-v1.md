@@ -1796,6 +1796,14 @@ sets `BENCH_SUMMARY_LATER`; run by hand it builds the summary itself.
   from their own records (`load_rows`). So a firing that is killed before the
   rebuild loses nothing of the week.
 
+**A sitting that owes its post.** Before the ledger says that a phone's sitting is
+done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
+come. The note goes when a commit holds the sitting's dirs, or a post gave them to a
+person (`REVIEW.md`). When the firing ends before its post did (a kill, a restart),
+the next firing of that phone posts the sitting, also when it finds nothing to
+measure; the shared firing does it for a phone without a firing of its own. After three posts that left no commit one ledger line names the command for
+a person. A sitting measured with `--no-post` gets no note.
+
 **A length on record is the time the phone worked.** `hold_eta` takes the waits in a
 log (`phone host <step>: waited N s`) out of every length, also in logs written
 before this change.
