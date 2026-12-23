@@ -242,6 +242,7 @@ NOT_HERE = re.compile(r"left out, model file not here: ([^;]+)")       # dashboa
 ROWS_LEFT_OUT = re.compile(re.escape(job.ROWS_LEFT_OUT) + r": ((?:\S+ \([^()]*\)(?:, )?)+)")
 ROWS_NIGHTS = 2
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
+CPU_PART_UNREAD = re.compile(r"no llama\.cpp launch on (.+?) named its CPU part: [^;]+")      # the session check's sentence, in a post's note
 NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
 # `step`: the one command to type next, whole, with its folder; or "no command: look at <file>". `then`: what follows on it.
 # `names`: the runs it is about, where other ones at the same number are news
@@ -2159,6 +2160,10 @@ def build(schedule, now, probes, before=None, earlier=None):
         pages.append(f"the page is switched off here ({' and '.join(off)} in ops/autopilot/switch.local.json): no post renews it until {'they are' if len(off) > 1 else 'it is'} on again")
     f = f or page_finding(posted, built, main_at, bool(off))
     findings += [f] if f else []
+    unread = {m[1]: (m[0], p) for p in mine for m in CPU_PART_UNREAD.finditer(p.get("note") or "")}
+    findings += [Finding(f"cpu-part:{phone}", True, words, look(f"results/raw/{(p.get('dirs') or '').split(' ')[0]}/app-path-android"), phone,
+                         "a llama.cpp log there has no CPUPART line above its output: android/bench/run_cell.py sampler_shell writes it")
+                 for phone, (words, p) in sorted(unread.items())]
 
     asked = {k: probes.phone(k, devices[k]) for k in plan}      # before the releases: a slow net leaves no phone unknown
     for k, p in asked.items():

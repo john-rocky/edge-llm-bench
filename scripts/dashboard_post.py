@@ -3011,6 +3011,10 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     results, waived, dirs_of, the_plan = seen
     verdicts = {r["name"]: verdict_of(r) for r in results}
     row["check"] = " ".join(f"{n}={verdicts.get(n, '?')}" for n in names)
+    # no launch of a phone named its CPU part: the ledger note says it once, and scripts/night_report.py calls for it
+    for text in dict.fromkeys(text for r in results for text in r.get("cpu_part_unread") or []):
+        notes.append(text)
+        log("WARN " + text)
     for n, left, what in waived:
         log(f"--allow-subset: {n}: {left} ({what}) left out of this commit")
     # a flag no reader knows costs its own runs, and holds the sitting only where it empties a row that had a number

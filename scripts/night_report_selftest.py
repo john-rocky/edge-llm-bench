@@ -563,6 +563,15 @@ def main_cases(nr):
     f = w.facts(at(0, "18:00"))
     ok(not [x for x in f["findings"] if x.person] and any("trial2-android, held by the session check: protocol-off; next: whoever ran it by hand" in x for x in f["stopped"]),
        "the same held by the session check: whoever ran it was there, so the sheet shows it and nobody is called")
+    said = "no llama.cpp launch on {} named its CPU part: the look into the running program does not work there"
+    w.post(at(0, "14:00"), ["one-android"], note=f"scrub 2 files; {said.format('Pixel 9x')}; pushed")
+    w.post(at(0, "15:00"), ["two-android", "three-android"], note=said.format("Pixel 9x"))
+    f = w.calls(at(0, "18:00"))
+    ok([(k, x.what, x.print) for k, x in f.items() if k.startswith("cpu-part:")] == [("cpu-part:Pixel 9x", said.format("Pixel 9x"), "Pixel 9x")]
+       and f["cpu-part:Pixel 9x"].step.endswith("results/raw/two-android/app-path-android"),
+       "no launch of a phone named its CPU part, in two posts: one call, with the session check's sentence and the newest folder")
+    w.posts = w.posts[:-2]
+    ok(starts(w.calls(at(0, "18:00"))), "and none without that sentence")
     w.given = {"on_main": None}
     f = w.facts(at(0))
     ok(any(x.id == "unread:main" for x in f["findings"]) and not [x for x in f["findings"] if x.person], "origin/main unreadable: said as not known")

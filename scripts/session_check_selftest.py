@@ -1095,7 +1095,7 @@ def check_engine_parts(tmp):
         ("wrong-flat", None, own, True, {}),
         ("wrong-old", "b900", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False, {}),
         ("wrong-nolog", "b900", None, True, {"parts": [f"CPU {home}/libggml-cpu-x.so"]}),
-        ("flagged", "b900", flat, True, {"flag": "engine-part-of-another-build"}),
+        ("flagged", "b900", flat, True, {"flag": "engine-part-of-another-build", "failed": 3}),
         ("silent", "b900", "", True, {"beside": True}),
         ("silent-first", "b900", two("", own), True, {"beside": True}),
         ("silent-old", "b900", "", False, {"beside": True}),
@@ -1107,6 +1107,11 @@ def check_engine_parts(tmp):
         ("linked-wrong", "b900-snapdragon", flat, True, {"arm": "llama.cpp-gpu"}),
         ("linked-old", "b900-snapdragon", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False,
          {"arm": "llama.cpp-gpu"}),
+        ("silent-mixed", "b900", "", True, {"then": flat}),
+        ("silent-flagged", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 3}),
+        ("silent-crash", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 4}),
+        ("silent-exit", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 1, "last": "engine-exit-1"}),
+        ("silent-lost", "b900", "", True, {"beside": True, "flag": "host-adb-failure", "failed": 3}),
         ("kinds", "b900", own, True, {"then": flat.replace("armv9.0_1", "armv8.0_1")}),
     ]
     units = {}
@@ -1115,10 +1120,14 @@ def check_engine_parts(tmp):
         unit = units[name] = gate_unit(raw, f"2099-08-05-dashboard-v1-s26-ddp-m1q-36-{name}-android", f"fake/{name}", [900] * 3,
                                        runtime=arm)
         folder = os.path.join(unit, "app-path-android")
+        last = max(f for f in os.listdir(folder) if f.endswith(".json"))
         for f in sorted(os.listdir(folder)):
             path = os.path.join(folder, f)
             with open(path) as fh:
                 text = fh.read()
+            if "failed" in more:
+                with open(os.path.join(unit, "FAILURES.txt"), "w") as fh:
+                    fh.write(f"{arm} fake/{name} short-chat beside=b900 rc=1\n" * more["failed"])
             if f.endswith(".log"):
                 os.remove(path)
                 if head is not None:
@@ -1129,6 +1138,8 @@ def check_engine_parts(tmp):
                 continue
             rec = json.loads(text)
             rec["conditions"].update(protocolFlags=[more["flag"]] if "flag" in more else [], elapsedSeconds=more.get("seconds", 5.0))
+            if "last" in more and f == last:
+                rec["conditions"]["protocolFlags"] = [more["last"]]
             if build:
                 rec["conditions"]["engineBuild"] = build
             if new:
@@ -1153,11 +1164,23 @@ def check_engine_parts(tmp):
        f"name begins like the build's, in the pinned build's run, without a log; and a beside row that names none ({held})")
     ok("3 of 3 runs do not count: llama.cpp took its CPU part from /data/local/tmp/llmbench, which is not the folder of b900: "
        in find["wrong"][0]["detail"], f"one sentence says why ({find['wrong'][0]['detail']})")
-    ok(sorted(n for n in notes if notes[n]) == ["kinds", "linked-old", "silent-alone", "silent-flat", "silent-old"],
+    ok(sorted(n for n in notes if notes[n]) == ["kinds", "linked-old", "silent-mixed", "silent-old"],
        "a note: a launch of more than 2 s that does not say it, a side build's old record that does not, and the Snapdragon file's "
        f"old runs, which computed with the part they start with ({ {n: t for n, t in notes.items() if t} })")
     ok(any("with different kinds of CPU part: android_armv8.0_1 (b700), android_armv9.0_1 (" in t for t in notes["kinds"]),
        f"two builds with different kinds of CPU part on one phone: a note names both ({notes['kinds']})")
+    unread = {n: res[os.path.basename(u)]["cpu_part_unread"] for n, u in units.items()}
+    told = {n: [t for t in res[os.path.basename(u)]["notes"] if "named its CPU part" in t] for n, u in units.items()}
+    ok(sorted(n for n in unread if unread[n]) == ["silent", "silent-alone", "silent-crash", "silent-exit", "silent-flagged", "silent-flat"]
+       and unread == told
+       and all(len(t) == 1 and t[0].startswith("no llama.cpp launch on SM-S942U1 named its CPU part: ") and ";" not in t[0]
+               for t in unread.values() if t),
+       f"no launch of a phone named its part, flagged runs included: one sentence instead of a note per cell ({unread['silent-flagged']})")
+    failed = {n: sum(f["rule"] == "failures" for f in res[os.path.basename(units[n])]["findings"])
+              for n in ("silent-flagged", "silent-crash", "silent-exit", "silent-lost", "flagged")}
+    ok(failed == {"silent-flagged": 0, "silent-crash": 4, "silent-exit": 1, "silent-lost": 3, "flagged": 3}
+       and rules(res[os.path.basename(units["silent-flagged"])]) == rules(res[os.path.basename(units["own"])]),
+       f"it stands for the FAILURES.txt lines of those runs too, but not where a launch failed for another reason ({failed})")
 
 
 def beside_stamp_cases(tmp, raw, hist):

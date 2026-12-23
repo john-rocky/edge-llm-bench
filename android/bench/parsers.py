@@ -931,12 +931,22 @@ MAPPED_CPU_PART = re.compile(r"^CPUPART (.+)$", re.M)
 ENGINE_FOLDER = "/data/local/tmp/llmbench"
 
 
-def llama_launch_parts(text):
-    """The parts each launch of a llama.cpp run names, one list per launch: "<part> <file>", each once. A llama-bench run is
-    two launches in one log, each under its ===LAUNCH line with sampler lines and an output of its own."""
+def llama_launches(text):
+    """The launches of a llama.cpp run's log. A llama-bench run is two in one log, each under its ===LAUNCH line with
+    sampler lines and an output of its own."""
     launches = re.split(r"^===LAUNCH .*$", text or "", flags=re.M)
+    return launches[1:] or launches
+
+
+def llama_looks(text):
+    """For each launch: whether its sampler found the CPU part in the process's memory map (the CPUPART line)."""
+    return [bool(MAPPED_CPU_PART.search(launch.partition("===ENGINE_OUTPUT===")[0])) for launch in llama_launches(text)]
+
+
+def llama_launch_parts(text):
+    """The parts each launch of a llama.cpp run names, one list per launch: "<part> <file>", each once."""
     out = []
-    for launch in launches[1:] or launches:
+    for launch in llama_launches(text):
         sampled, _, _ = launch.partition("===ENGINE_OUTPUT===")
         parts = [f"CPU {path}" for line in MAPPED_CPU_PART.findall(sampled)[-1:] for path in line.split()]
         out.append(list(dict.fromkeys(parts + [" ".join(part) for part in ENGINE_PART.findall(launch)])))
