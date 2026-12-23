@@ -10,6 +10,8 @@ from names import own_build, version_name
 
 DEVICES, SCHEDULE = (os.path.join(records.ROOT, *path) for path in (("android", "ddp", "devices.json"), ("ops", "dashboard-v1", "schedule.json")))
 
+FOLDER = "Put the results folder of this page in place of <results>: the one with raw/ in it."
+
 
 def commands(data, c):
     """[(what it tells, the command)] for a change on an Android phone. Empty for any other device: its commands stand with the runs."""

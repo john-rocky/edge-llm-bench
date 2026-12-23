@@ -8,8 +8,8 @@ paste, with the names of your row in it.
 It works for LiteRT-LM on Android phones. For llama.cpp there are steps 3 and 5 (step 5 on the CPU only). A Mac, an
 iPhone and a Windows laptop have no such way yet: the page shows the command and the list of each run.
 
-You need a full clone (about 1 GB of records) and Python 3. After the short clone of the README: `git sparse-checkout
-disable`.
+You need Python 3 and a clone of this repository. With the page in front of you, start at step 3: its commands run in the
+short clone of the README. Steps 1 and 2 read every record (about 1 GB): `git sparse-checkout disable` gets them.
 
 **1. What got worse, and is it certain?**
 

@@ -384,7 +384,7 @@ def next_steps(data):
             what = (f"{c['runtime']}, {(row['model'] + ' ' + row['label']).strip()}, {device(data, row['device'])}, {row['processor']}{', ' + task if task else ''}: "
                     f"{METRIC[c['metric']][0].lower()}")
             return (f"\nTo look into one of them ({what}):\n" + "".join(f"\n  # {why}\n  {command}\n" for why, command in commands)
-                    + "\nThe page has such commands under every change for the worse on an Android phone: ./bench page\n")
+                    + (f"\n{steps.FOLDER}\n" if any("<results>" in command for _, command in commands) else "") + "\nThe page has such commands under every change for the worse on an Android phone: ./bench page\n")
     return ""
 
 

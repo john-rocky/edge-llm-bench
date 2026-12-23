@@ -718,6 +718,8 @@ def change_steps(data, c):
     if not found:
         return ""
     said = "".join(f"<p>{esc(what)}</p><pre>{esc(command)}</pre>" for what, command in found)
+    if any("<results>" in command for _, command in found):
+        said += f"<p>{esc(steps.FOLDER)}</p>"
     return f'<tr class="steps"><td colspan="3"><details><summary>Look into it: {plural(len(found), "command")} to paste</summary>{said}</details></td></tr>'
 
 

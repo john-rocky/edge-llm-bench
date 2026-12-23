@@ -219,6 +219,8 @@ class HistoryPage(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ):
             os.environ.pop("CI", None)
             printed = self.run_command("digest", *self.subject, "--print")[1]
+        said = "Put the results folder of this page in place of <results>"
+        self.assertEqual((said in html.unescape(page), said in printed), (bool(shown), bool(shown)))
         with open(os.path.join(self.results.path, "page", "digest.txt")) as fh:
             self.assertNotIn("./bench", fh.read())     # the text for a chat stays as short as it is
         return shown, re.findall(r"^  (\./bench .*|sed .*)$", printed, re.M), last
