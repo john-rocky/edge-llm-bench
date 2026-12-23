@@ -1820,16 +1820,17 @@ class Check:
                           f"file, not compared")
                 continue
             camp, value, before = prev
+            builds = f"{release or 'a version not recorded'} now, {before or 'a version not recorded'} then"
             drop = (value - mine) / value * 100
             self.note(f"prefill: {cell} on {k[1]}, file {sha[:12]}: {mine:.1f} against {value:.1f} in {camp} "
-                      f"({-drop:+.1f} %)")
+                      f"({-drop:+.1f} %); {builds}")
             if drop > PREFILL_DROP_PCT:
                 self.falls.append({
                     "cell": cell, "key": k, "sha": sha, "release": release, "before": before, "drop": drop, "when": when,
                     "newer": bool(release_of(release) and release_of(before) and release_of(release) > release_of(before)),
                     "items": [(p, r) for p, r, _ in runs], "records": sorted({os.path.relpath(p, self.path) for p, _, _ in runs}),
                     "what": f"{cell} on {k[1]}, context {k[5] or 'none'}, file {sha[:12]}: prefill {mine:.1f} tok/s, "
-                            f"{drop:.1f} % below {value:.1f} in {camp}"})
+                            f"{drop:.1f} % below {value:.1f} in {camp}", "builds": builds})
 
     def check_release_prefill(self):
         """prefill-drop's findings: the sitting's falls less those that are a newer release's own (beside_older). Those are a
@@ -1852,7 +1853,7 @@ class Check:
                 self.release_slower.append({"cell": f["cell"], "records": f["records"], "detail": detail, "measure": seen["measure"],
                                             "older_drop": round(seen["low"], 1), "repeat": seen["low"] >= SLOWER_OLD_LOW_PCT})
                 continue
-            self.add("prefill-drop", f"{f['what']} (the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %)"
+            self.add("prefill-drop", f"{f['what']} (the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %): {f['builds']}"
                                      + (f"; {f['release']} against {f['before']}: {why}" if why else ""), f["items"])
 
     def halved_in_the_night(self):

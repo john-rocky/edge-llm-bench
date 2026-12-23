@@ -507,7 +507,7 @@ def clean(r, expected, pin=False):
 
 
 def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minutes=0, admitted=True,
-              runtime="litert-lm-gpu"):
+              runtime="litert-lm-gpu", engine=PINS["litert-lm"]):
     """A lab unit's sitting for the gate: one short-chat cell of `model`, run 1 firstEver, prefill
     `runs` (one value a run), the model sha256 `sha`, timed `minutes` from now, one engine log whose
     accelerator line is set by `accel`: field-dynamic / field-static / field-unknown = the record names
@@ -518,7 +518,7 @@ def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minut
             "log-dynamic": GPU_DYNAMIC_LINE}.get(accel)
     recs = []
     for i, v in enumerate(runs):
-        r = ddp_record(i, runtime, PINS["litert-lm"], model=model, log=None if accel == "no-log" else log)
+        r = ddp_record(i, runtime, engine, model=model, log=None if accel == "no-log" else log)
         r["timestamp"] = now(minutes + i)
         r["model"].update(sha256=sha, file=model.split("/")[-1] + ".litertlm")
         r["metrics"]["promptTokensPerSecond"] = v
@@ -583,7 +583,7 @@ def check_gpu_gate(tmp):
                      accel="log-static", runtime="litert-lm-cpu")
     # prefill-drop: history sittings two hours before the checked ones, each case its own model id
     hist_units = [
-        gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp1-android", "fake/p1", [500, 1000, 1000], minutes=-120),
+        gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp1-android", "fake/p1", [500, 1000, 1000], minutes=-120, engine="v0.1.0"),
         gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp2-android", "fake/p2", [500, 1000, 1000], minutes=-120),
         gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp3-android", "fake/p3", [500, 1000, 1000], minutes=-120),
         # p5: an admitted sitting at 1000, then a refused one at 2000 (never the line's reference)
@@ -712,6 +712,7 @@ def check_gpu_gate(tmp):
     fp1 = find(p["1"], "prefill-drop")
     ok(fp1 and fp1[0]["severity"] == "HOLD" and "prefill 700.0 tok/s, 30.0 % below 1000.0 in "
        f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp1-android" in fp1[0]["detail"]
+       and f": {PINS['litert-lm']} now, v0.1.0 then" in fp1[0]["detail"]
        and res[os.path.basename(p["1"])]["verdict"] in ("HOLD", "FAIL"),
        f"30 % below the previous admitted sitting on the same file (firstEver run out): prefill-drop, a HOLD "
        f"({fp1[0]['detail'] if fp1 else None})")
