@@ -18,6 +18,7 @@ rm -f "$RESULTS/verified-bundle.txt"
     printf 'Symlinks: %s\n' "$count"
     [[ "$count" = 0 ]]
     shasum -a 256 -c BUNDLE.sha256
+    grep -q ' ./LICENSES.txt$' BUNDLE.sha256 || echo "WARNING: NOT FOR A RELEASE: this bundle holds no LICENSES.txt" >&2
     release_python verify-images "$bundle" "$COREAI_REV"
     DYLD_PRINT_LIBRARIES=1 BENCH_ENGINE_PINS_FILE="$bundle/engine-pins.json" \
         ./yardstick version > "$verify_dir/version.stdout" 2> "$verify_dir/dyld.log"

@@ -17,6 +17,9 @@ for engine in "${IOS_ENGINES[@]}"; do
     release_python ios-check-test-zip "$bundle/$engine/BenchmarkAppDDPTests.zip" \
         "$RUN" "$SRC" "${HOME:?}" "$developer_dir"
 done
+pack_notices "$bundle" "LICENSES-ios-${bench_commit:0:8}.txt" \
+    "LiteRT-LM=$LITERT_ZIPS_TAG" "llama.cpp and ggml=$LLAMA_TAG" "mlx-swift=$MLX_VERSION" \
+    "mlx-swift-lm=$MLX_LM_REV"
 release_python ios-write-manifest "$bundle"
 build_date="$(/usr/bin/python3 -I -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["context"]["date"])' "$bundle/litert/BUILD_INFO")"
 [[ "$build_date" =~ ^[0-9]{8}$ ]] || die "Missing UTC build date."

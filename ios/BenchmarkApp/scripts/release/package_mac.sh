@@ -14,6 +14,9 @@ staging="$(mktemp -d "$CACHE/package.XXXXXXXX")"
 bundle="$staging/payload"
 mkdir "$bundle"
 release_python stage-bundle "$RUN" "$bundle" 2>&1 | tee "$RESULTS/package.log"
+pack_notices "$bundle" "LICENSES-${bench_commit:0:8}.txt" \
+    "LiteRT-LM=$LITERT_ZIPS_TAG" "llama.cpp and ggml=$LLAMA_TAG" "mlx-swift=$MLX_VERSION" \
+    "mlx-swift-lm=$MLX_LM_REV" "coreai-models=$COREAI_REV" 2>&1 | tee -a "$RESULTS/package.log"
 release_python write-manifest "$RUN" "$bundle" "$bench_commit" "$LLAMA_TAG" "$LITERT_TAG"
 
 manifest_sum="$(sha256 "$bundle/BUNDLE.sha256")"

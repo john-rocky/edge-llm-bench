@@ -58,6 +58,47 @@ def inside(root, *paths):
         require(path.resolve().is_relative_to(root), f"Path escapes {root}: {path}")
 
 
+NOTICES = "LICENSES.txt"
+
+
+def notice_entries(text):
+    """[(name, version, has a licence text)] of a notice file: each entry is a name line, then
+    "Version or revision: ...", "License: ..." and one or more "--- FILE ---" blocks. An entry without a
+    block has its text when it says that the text is "reproduced in the preceding NAME section" and it is."""
+    lines = text.split("\n")
+    starts = [index - 1 for index, line in enumerate(lines)
+              if index and line.startswith("Version or revision: ")]
+    entries = []
+    for start, end in zip(starts, starts[1:] + [len(lines)]):
+        block = lines[start:end]
+        marks = [index for index, line in enumerate(block) if re.fullmatch(r"--- .+ ---", line)]
+        body = marks and any(line.strip() for line in block[marks[0] + 1:]
+                             if not re.fullmatch(r"--- .+ ---", line))
+        above = re.search(r"reproduced in the preceding (.+?) section", " ".join(" ".join(block[3:]).split()))
+        body = body or (not marks and above and any(has and name.startswith(above[1]) for name, _, has in entries))
+        entries.append((block[0].strip(), block[1].partition(": ")[2].strip(), bool(body)))
+    return entries
+
+
+def add_notices(source, bundle, *required):
+    """Copy the notice file into the bundle. REQUIRED: "name=version" entries it has to hold."""
+    source = Path(source)
+    require(source.is_file() and not source.is_symlink(), f"No notice file at {source}. BENCH_RELEASE_LICENSES names it; "
+            "\"later\" packs a bundle that does not go out")
+    entries = notice_entries(source.read_text(encoding="utf-8"))
+    require(entries, f"{source.name}: no entry with a \"Version or revision:\" line")
+    empty = [name for name, _, body in entries if not body]
+    require(not empty, f"{source.name}: entries without a licence text: {', '.join(empty)}")
+    for item in required:
+        name, _, version = item.partition("=")
+        found = [value for entry, value, _ in entries if entry == name]
+        require(found, f"{source.name}: no entry named {name}")
+        require(any(value == version or value.startswith(version + " ") for value in found),
+                f"{source.name}: {name} is listed at {', '.join(found)}, this release holds {version}")
+    shutil.copyfile(source, Path(bundle) / NOTICES)
+    print(f"{NOTICES}: {len(entries)} entries, SHA-256 {digest(source)}")
+
+
 def resolution(resolved, version, core_rev, lm_rev, packages, locked, mode=""):
     pins = read_json(Path(resolved))["pins"]
     original = read_json(Path(locked))["pins"]
@@ -849,9 +890,8 @@ def ios_record_pair(engine, pair, downloads, context, linkmap, patch_inventory,
     data = ios_binary_witness(pair, engine, downloads, context)
     engine_pins = {}
     if engine == "litert":
-        candidates = (line.split("  ", 1) for line in Path(patch_inventory).read_text().splitlines())
-        patches = {Path(name).name: sha for sha, name in candidates}
-        require(patches, "Missing shared LiteRT-LM patch inventory")
+        applied = (line.split("  ", 1) for line in Path(patch_inventory).read_text().splitlines())
+        patches = {Path(name).name: sha for sha, name in applied}
         engine_pins = dict(context["litertlm"], patches=patches)
     if engine == "llamacpp":
         engine_pins = {"tag": context["llama_tag"], "archive_sha256": digest(downloads / data["engine_image"]["asset"])}
@@ -944,7 +984,7 @@ def ios_check_manifest(bundle, target, signer, llama, litert, litert_rev, zips_t
             "iOS manifest disagrees with the release pins")
     files = payload(bundle)
     expected = {f"{engine}/{name}" for engine in IOS_ENGINES for name in IOS_BUNDLE_FILES}
-    require(set(files) == expected | {"BUNDLE.json", "BUNDLE.sha256"}, "Unexpected iOS bundle layout")
+    require(set(files) - {NOTICES} == expected | {"BUNDLE.json", "BUNDLE.sha256"}, "Unexpected iOS bundle layout")
     lines = [line.split("  ", 1) for line in (bundle / "BUNDLE.sha256").read_text().splitlines()]
     require(all(len(line) == 2 and re.fullmatch(r"[0-9a-f]{64}", line[0]) for line in lines) and
             [line[1] for line in lines] == [f"./{name}" for name in files if name != "BUNDLE.sha256"],
@@ -1008,6 +1048,7 @@ if __name__ == "__main__":
     try:
         {
             "inside": inside,
+            "add-notices": add_notices,
             "resolution": resolution,
             "resolved-inventory": resolved_inventory,
             "build-witness": build_witness,

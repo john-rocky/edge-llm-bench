@@ -77,6 +77,21 @@ sha256() {
     shasum -a 256 "$1" | cut -d ' ' -f 1
 }
 
+# The notice file of everything linked into this release goes into the bundle as LICENSES.txt: the file
+# BENCH_RELEASE_LICENSES names, else release/NAME beside the work folder, where the file made for a
+# release's binaries is written. No file, or one that does not fit, stops the packaging. That file is
+# made from the finished binaries, so the first packaging of a build says BENCH_RELEASE_LICENSES=later:
+# such a bundle is for that step alone and is packed again before it goes out.
+pack_notices() { # BUNDLE NAME REQUIRED...
+    local bundle=$1 file="${BENCH_RELEASE_LICENSES:-$RUN/../release/$2}"
+    shift 2
+    if [[ "$file" = later ]]; then
+        echo "WARNING: NOT FOR A RELEASE: this bundle holds no third-party notices (BENCH_RELEASE_LICENSES=later)." >&2
+        return 0
+    fi
+    release_python add-notices "$file" "$bundle" "$@"
+}
+
 check_sha256() {
     local actual
     actual="$(sha256 "$2")"

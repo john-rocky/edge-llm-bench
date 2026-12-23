@@ -21,6 +21,7 @@ mkdir "$verify_dir/archive"
         "$LITERT_REV" "$LITERT_ZIPS_TAG" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV"
     printf 'Outer bundle symlinks: 0\n'
     (cd "$bundle" && shasum -a 256 -c BUNDLE.sha256)
+    [[ -f "$bundle/LICENSES.txt" ]] || echo "WARNING: NOT FOR A RELEASE: this bundle holds no LICENSES.txt" >&2
     release_python check-private-paths "$bundle" "$RUN" "$SRC" "${HOME:?}" "$DEVELOPER_DIR"
     for engine in "${IOS_ENGINES[@]}"; do
         release_python ios-verify-pair "$engine" "$bundle/$engine" "$verify_dir/$engine" "$DOWNLOADS" \
