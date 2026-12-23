@@ -938,7 +938,9 @@ names each of its buffers, and the record keeps these lines (`conditions.backend
 in which the weights, the KV cache or a graph's memory lie anywhere but on the CPU carries
 `backend-not-registered`, and no number counts it. `offloaded 0/29 layers to GPU` is not used as
 evidence: it repeats the flag. llama-bench writes no such log; its JSON has to name the device
-`none` and 0 layers.
+`none` and 0 layers. A log that names no place for the weights or for the graphs is no sign that
+anything left the CPU: the run counts, and its record says so (`conditions.backendNotKnown`, no
+`backendRegistered`).
 
 Quantization. The same unsloth Q4_K_M GGUF files as the CPU arm's rows (the
 OpenCL and Hexagon backends of b11469 run Q4_K, Q5_K and Q6_K tensors).

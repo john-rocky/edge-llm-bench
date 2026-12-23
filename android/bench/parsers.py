@@ -939,16 +939,19 @@ BUFFER_LINE = re.compile(r"\w+:\s+(\S+)\s+(model|KV|RS|compute|output) buffer si
 
 
 def llama_cpu_only(text, tool, bench_tests=None):
-    """(lines, whether nothing left the CPU) of a CPU launch of a file that brings a GPU's and an NPU's backend too. The chat
-    tools: every buffer the engine names is a CPU one, those of the weights and of the graphs among them. The line "offloaded
-    0/29 layers to GPU" is no evidence, it repeats the flag: a file without a GPU writes 29/29. llama-bench, whose llama log is
-    silenced: every JSON test names no device and 0 layers."""
+    """(lines, stayed) of a CPU launch of a file that brings a GPU's and an NPU's backend too. stayed = True: nothing left the
+    CPU; False: the engine names another place; None: not known, because the lines are not there (another release can word them
+    in another way). The chat tools: every buffer the engine names is a CPU one, those of the weights and of the graphs among
+    them. The line "offloaded 0/29 layers to GPU" is no evidence, it repeats the flag: a file without a GPU writes 29/29.
+    llama-bench, whose llama log is silenced: every JSON test names no device and 0 layers."""
     if tool == "llama-bench":
-        return llama_bench_device_lines(bench_tests), bool(bench_tests) and all(
-            t.get("devices") == "none" and t.get("n_gpu_layers") == 0 for t in bench_tests)
+        said = [(t.get("devices"), t.get("n_gpu_layers")) for t in bench_tests or []]
+        away = any(device not in (None, "none") or layers not in (None, 0) for device, layers in said)
+        return llama_bench_device_lines(bench_tests), False if away else True if said and set(said) == {("none", 0)} else None
     found = {re.sub(r"\s+", " ", m.group(0)): (m[1], m[2]) for m in BUFFER_LINE.finditer(text.split("===ENGINE_OUTPUT===", 1)[-1])}
-    return list(found), ({"model", "compute"} <= {what for _, what in found.values()}
-                         and all(where.startswith("CPU") for where, _ in found.values()))
+    if not all(where.startswith("CPU") for where, _ in found.values()):
+        return list(found), False
+    return list(found), True if {"model", "compute"} <= {what for _, what in found.values()} else None
 
 
 def llama_backend_registered(lines, device, buffer, tool, bench_tests=None):

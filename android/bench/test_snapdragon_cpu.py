@@ -59,16 +59,22 @@ class SnapdragonCpuTests(unittest.TestCase):
         self.assertEqual(lines[0], "load_tensors: CPU_Mapped model buffer size = 121.72 MiB")
         self.assertEqual(len(lines), 6)
         for old, new in (("CPU_REPACK model", "OpenCL model"), ("CPU KV", "GPUOpenCL KV"), ("CPU compute", "HTP0 compute"),
-                         ("CPU compute", "x"), ("model buffer", "x"), (BUFFERS, "")):
-            self.assertFalse(parsers.llama_cpu_only(BUFFERS.replace(old, new), "llama-server")[1], (old, new))
+                         ("CPU  output", "OpenCL  output")):
+            self.assertIs(parsers.llama_cpu_only(BUFFERS.replace(old, new), "llama-server")[1], False, (old, new))
+        # lines that are not there, or in other words, say nothing: neither that it stayed nor that it left
+        for old, new in (("CPU compute", "x"), ("model buffer", "x"), ("buffer size", "memory"), (BUFFERS, "")):
+            self.assertIsNone(parsers.llama_cpu_only(BUFFERS.replace(old, new), "llama-server")[1], (old, new))
+        self.assertIs(parsers.llama_cpu_only("load_tensors: OpenCL model buffer size = 9.00 MiB", "llama-server")[1], False)
         # what was asked for is no evidence: a file without a GPU writes "offloaded 29/29 layers to GPU" (same phone and day)
         self.assertTrue(parsers.llama_cpu_only(BUFFERS.replace("offloaded 0/29", "offloaded 29/29"), "llama-cli")[1])
 
     def test_llama_bench_names_its_devices_in_its_json(self):
         test = {"devices": "none", "n_gpu_layers": 0, "backends": "OpenCL,HTP"}
         self.assertTrue(parsers.llama_cpu_only("", "llama-bench", [test, test])[1])
-        for other in ([], None, [test, dict(test, devices="auto")], [dict(test, n_gpu_layers=99)]):
-            self.assertFalse(parsers.llama_cpu_only("", "llama-bench", other)[1])
+        for other in ([test, dict(test, devices="auto")], [dict(test, n_gpu_layers=99)], [{"n_gpu_layers": 99}]):
+            self.assertIs(parsers.llama_cpu_only("", "llama-bench", other)[1], False)
+        for other in ([], None, [{"backends": "OpenCL,HTP"}], [test, {"n_gpu_layers": 0}]):
+            self.assertIsNone(parsers.llama_cpu_only("", "llama-bench", other)[1])
 
     def test_the_dsp_library_is_looked_for_beside_the_file(self):
         self.assertEqual(cell.launch_env(SNAPDRAGON), f"LD_LIBRARY_PATH={SNAPDRAGON}/lib ADSP_LIBRARY_PATH={SNAPDRAGON}/lib")
@@ -96,8 +102,11 @@ class SnapdragonCpuTests(unittest.TestCase):
 
     def test_the_record_says_that_it_stayed_on_the_cpu(self):
         away = BUFFERS.replace("CPU compute", "OpenCL compute")
+        other_words = BUFFERS.replace("buffer size", "memory")
         for tag, log, wanted, flags in ((TAG, BUFFERS, ("none", 0), []), (TAG, away, ("none", 0), ["backend-not-registered"]),
+                                        (TAG, "", ("none", 0), []), (TAG, other_words, ("none", 0), []),
                                         ("b13368", "", (None, None), [])):
+            known = "buffer size" in log
             with tempfile.TemporaryDirectory(prefix="snapdragon-cpu-") as tmp:
                 model = Path(tmp, "m.gguf")
                 model.write_bytes(b"offline fixture")
@@ -125,7 +134,8 @@ class SnapdragonCpuTests(unittest.TestCase):
                 for said in (r["conditions"] for r in records):
                     self.assertEqual((said["engineBuild"], said.get("ggmlDevice"), said.get("nGpuLayers")), (tag, *wanted))
                     self.assertEqual(FLAGS in said["engineCommand"], tag == TAG)
-                    self.assertEqual("backendRegistered" in said, tag == TAG)
+                    self.assertEqual("backendRegistered" in said, known)
+                    self.assertEqual("backendNotKnown" in said, tag == TAG and not known)
                     self.assertEqual(":/vendor/lib64 " in said["engineCommand"], tag == TAG)
                     # without the clock two rows on a CPU are not compared
                     self.assertEqual((said["cpuMaxFreqMHz"]["policy0"]["start"], said["cpusAllowedList"]), (3000, "0-3"))

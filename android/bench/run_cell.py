@@ -426,10 +426,14 @@ def script_conditions(command):
 
 
 def snapdragon_cpu(console, binname, tests):
-    """(conditions, flags) of a CPU row's launch of a Snapdragon build: no device was named, and what the engine says of it."""
+    """(conditions, flags) of a CPU row's launch of a Snapdragon build: no device was named, and what the engine says of it. An
+    engine that names another place than the CPU gets the flag. One that says nothing does not: the record then says "not known"
+    (backendNotKnown) and has no backendRegistered."""
     lines, stayed = parsers.llama_cpu_only(console, binname, tests)
-    flags = [] if stayed else ["backend-not-registered"]
-    return {"ggmlDevice": "none", "nGpuLayers": 0, "backendRegistered": lines}, flags
+    said = {"ggmlDevice": "none", "nGpuLayers": 0}
+    if stayed is None:
+        return {**said, "backendNotKnown": "the engine's log does not say where its weights and its graphs lie"}, []
+    return {**said, "backendRegistered": lines}, [] if stayed else ["backend-not-registered"]
 
 
 # the launched tool -> (engine, the pins field of its sha256); any other tool is a llama.cpp one
@@ -3477,6 +3481,8 @@ def main():
         if bench_flags:
             print(f"llama-bench counts {stem}_{stamp}_run{i}: " + ", ".join(bench_flags)
                   + " — the record stays, without that launch's rate")
+        if "backendNotKnown" in side_cond:
+            print(f"not known {stem}_{stamp}_run{i}: {side_cond['backendNotKnown']} — the run counts, --device none was asked for")
         if backend_flags:
             shown = ("the NPU dispatch" if litert_npu
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side
