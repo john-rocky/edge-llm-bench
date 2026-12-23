@@ -1369,6 +1369,20 @@ in the line, give the phone back between parts, keep a free-space floor while
 a part runs, and send model files only outside the night's measuring hours.
 The settings are in `schedule.json` (`_line_doc`).
 
+**Every firing begins on origin/main.** A firing (`auto`, the evening step
+too, not a dry run) first brings its checkout to origin/main and starts itself
+again with the code, the schedule, the lists and the builds of that commit
+(`dashboard_job.begin_on_main`). Until 2026-12-23 only the post after a sitting
+did that, so lines pushed at 19:00 were neither sent at 20:30 nor measured at
+02:00. It is the post's own fast-forward (docs/dashboard-autopilot-v1.md) with
+the same rules: not under a running sitting, not over local changes, only with
+`push_bench` on, and on another branch than main only when
+`DASHBOARD_POST_FF_BRANCHES` names it. Firings that launchd starts in the same
+minute take turns and do not count as sittings to each other until they are
+through. When it cannot be done the firing goes on with the tree it has, and
+its ledger line ends with "the checkout stayed behind origin/main" and why; the
+evening step, which writes no line of its own, writes one then (EVENING).
+
 Four questions come up at several steps of a sitting. Each has one answer in
 the code, and every step asks it there:
 

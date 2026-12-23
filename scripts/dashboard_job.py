@@ -3800,7 +3800,87 @@ def write_session(rel_path, payload):
         f"verdict={payload.get('verdict')})")
 
 
+# a firing begins on origin/main (begin_on_main, set by the command line alone). The second start finds in this variable why the
+# checkout stayed behind, or ""
+FORWARD_ENV = "BENCH_JOB_BEGUN_ON"
+FROM_COMMAND_LINE = False
+ENTERING_S = 10     # the firings launchd starts in one minute are all at their beginning by then
+
+
+def behind():
+    """Why this firing runs with a checkout behind origin/main, or ""."""
+    return os.environ.get(FORWARD_ENV, "")
+
+
+def begin_on_main():
+    """A firing (`auto`, the evening step too) begins by bringing its checkout to origin/main, then starts again with the code,
+    the schedule, the lists and the builds of that commit: what was pushed at 19:00 is sent at 20:30 and measured at 02:00.
+    It is the post's own fast-forward with its rules (never under a running sitting, never over local changes). The firings
+    of one minute take turns, and count as no sitting to each other until they are through. When it cannot be done the firing
+    goes on with the tree it has, and its ledger line says why."""
+    if FORWARD_ENV in os.environ:
+        return
+    entry, why = f".job.lock.entering.{os.getpid()}", ""
+    try:
+        _try_lock(entry)
+        with open(os.path.join(LOG_DIR, ".forward.lock"), "a") as turn:
+            end = time.monotonic() + 600
+            while True:
+                try:
+                    fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() > end:
+                        raise TimeoutError("another firing kept its turn for 10 minutes") from None
+                    time.sleep(0.5)
+            why = bring_forward()
+    except Exception as e:  # noqa: BLE001 - nothing here may cost the night
+        why = f"{type(e).__name__}: {e}"
+    if why:
+        log(f"the checkout stays behind origin/main: {why}")
+    _unlock(entry)
+    try:
+        os.remove(os.path.join(LOG_DIR, entry))
+    except OSError:
+        pass
+    os.environ[FORWARD_ENV] = " ".join(why.split())[:300]
+    os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+
+def bring_forward():
+    """The checkout to origin/main -> why it stays behind, or ""."""
+    import dashboard_post as post
+    rc, out = post.git(ROOT, "fetch", "-q", "origin", post.PUSH_BRANCH, timeout=120)
+    if rc != 0:
+        return f"the fetch failed ({post.short(out, 120)}), so how far is unknown"
+    left = lambda: post.git(ROOT, "rev-list", "--count", f"HEAD..refs/remotes/origin/{post.PUSH_BRANCH}")   # noqa: E731
+    if left() == (0, "0\n"):
+        return ""
+    time.sleep(ENTERING_S)
+    entering = set()
+    for name in os.listdir(LOG_DIR):
+        pid = name.removeprefix(".job.lock.entering.")
+        if pid != name and pid.isdigit() and int(pid) != os.getpid():
+            if _try_lock(name) is not None:     # its firing holds it: alive, and not begun
+                entering.add(int(pid))
+            else:
+                _unlock(name)
+                os.remove(os.path.join(LOG_DIR, name))
+    branch = post.branch_of(ROOT)
+    on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
+    note, saved = post.fast_forward(ROOT, branch, on, False, entering)
+    if saved:       # the last sitting's rebuild of results/summary, as it was
+        post.put_back(ROOT, saved)
+    rc, out = left()
+    if (rc, out) == (0, "0\n"):
+        return ""
+    return note or ("push_bench is off" if not on else f"it is on {branch}, which is not {post.PUSH_BRANCH} and not in "
+                    "DASHBOARD_POST_FF_BRANCHES" if branch not in post.ff_branches() else f"{out.strip()} commits, the log says why")
+
+
 def ledger(row):
+    if behind():
+        row = dict(row, reason=f"{row.get('reason', '')}; the checkout stayed behind origin/main: {behind()}")
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
     new = not os.path.exists(path)
@@ -6318,6 +6398,8 @@ def main():
                  "auto --dry-run, without --only")
     if args.release_by is not None and args.release_by.lower() != "none" and not RELEASE_BY_RE.match(args.release_by):
         ap.error(f"--release-by {args.release_by}: HH:MM local time, or none")
+    if FROM_COMMAND_LINE and args.device == "auto" and not args.dry_run:
+        begin_on_main()     # once: it starts this command again
     # the invocation's start: a sitting's release_by is the first after it (release_deadline)
     args.started_at = datetime.datetime.now()
     global HOLD_KEEPER, NO_POST, SEND_LIMIT, NO_SEND, LINE_PREVIEW
@@ -6358,7 +6440,14 @@ def main():
     if args.evening_send:
         if not auto or args.only is None or args.cells or args.part is not None or args.retake_only:
             ap.error("--evening-send: with auto --only <phone key> alone")
-        return evening_send(schedule, args)
+        code = evening_send(schedule, args)
+        if behind() and not args.dry_run:       # it writes no line of its own
+            log(f"the checkout stayed behind origin/main: {behind()}")
+            at = f"{args.started_at:%F %T}"
+            ledger({"started": at, "ended": time.strftime("%F %T"), "device": args.only, "campaign": "", "verdict": "EVENING",
+                    "reason": f"evening send exit {code}", "exit": code, "attempt": 1,
+                    "minutes": round((datetime.datetime.now() - args.started_at).total_seconds() / 60, 1)})
+        return code
     if args.retake_only and (auto or args.cells or args.no_retake or args.part is not None):
         ap.error("--retake-only runs one device's pending retakes: not with auto, --cells, --part or --no-retake")
     if args.part is not None and (auto or args.cells):
@@ -6594,4 +6683,5 @@ def main():
 
 
 if __name__ == "__main__":
+    FROM_COMMAND_LINE = True
     sys.exit(main())

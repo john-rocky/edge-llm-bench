@@ -437,6 +437,9 @@ jobs:
       - name: a request to move a pin, from the release to the patch
         if: ${{ !cancelled() }}
         run: python scripts/version_trigger_selftest.py
+      - name: how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/dashboard_job_forward_selftest.py
       - name: the pin writer
         if: ${{ !cancelled() }}
         run: python scripts/test_pin_bump.py

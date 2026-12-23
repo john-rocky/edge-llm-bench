@@ -1646,11 +1646,12 @@ def ff_branches():
     return {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
 
 
-def fast_forward(top, branch, on, dry):
+def fast_forward(top, branch, on, dry, entering=()):
     """Before the commit: main up to origin/main (the module docstring's ff step) -> (the ledger
     note's phrase or None, the results/summary files set aside {path: (bytes, mode), or None for a
     missing one} or None). `on`: the switch's push_bench. A dry run fetches nothing and moves
-    nothing: it reads origin/main as last fetched and says what it would do."""
+    nothing: it reads origin/main as last fetched and says what it would do. `entering`: pids of
+    firings that have not begun yet (dashboard_job.begin_on_main): no sitting to keep main still for."""
     if not on:
         log("fast-forward: not tried (push_bench off: the commit stays local)")
         return None, None
@@ -1695,6 +1696,7 @@ def fast_forward(top, branch, on, dry):
     drivers = running_drivers(top)
     if drivers is None:
         return no("the process table could not be read (ps)")
+    drivers = [d for d in drivers if d[0] not in entering]
     if drivers:
         pid, what = drivers[0]
         return no(f"a sitting or a campaign driver runs from this checkout (pid {pid}: {short(what, 100)}"
