@@ -594,6 +594,8 @@ class SameFolder(unittest.TestCase):
         want, seen = self.put("d.jsonl", self.rival()), []
         old = why.on_phone
         self.addCleanup(setattr, why, "on_phone", old)
+        self.addCleanup(setattr, why.shutil, "which", why.shutil.which)
+        why.shutil.which = lambda tool, *a, **k: tool                # gcloud need not be installed here
         why.on_phone = lambda record, stored, name, args, all_rows, out: seen.append(args.beside)
         self.assertEqual(why.main([self.mine, "--beside", "llama.cpp", "--beside", "v0.20.2", "--beside", "executorch-xnnpack", "--ddp", "akita-35"]), 0)
         self.assertEqual(seen, [[want, "v0.20.2", "executorch-xnnpack"]])
@@ -1421,9 +1423,11 @@ class ABilledSession(unittest.TestCase):
 
         def asked(status, body="said"):                          # the lab code's own POST, with this answer
             os.makedirs(ddp, exist_ok=True)
+            if os.path.exists(os.path.join(ddp, "creates.json")):  # each answer is the first of its folder: run_ddp asks once
+                os.remove(os.path.join(ddp, "creates.json"))
             phone.run_ddp.rest = lambda *a, **k: (status, body)
             try:
-                phone.run_ddp.create_session({"index": 1, "request": {}}, self.out, options)
+                phone.run_ddp.create_session({"index": 1, "displayName": "d", "request": {}}, self.out, options)
             except SystemExit:
                 self.assertTrue(os.path.exists(os.path.join(ddp, "error-1.json")))
         self.assertEqual(self.main(*again), 0)
