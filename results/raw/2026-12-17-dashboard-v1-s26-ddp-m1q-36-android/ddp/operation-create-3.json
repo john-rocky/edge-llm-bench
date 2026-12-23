@@ -1,9 +1,9 @@
 {
-  "name": "projects/litert-edge-portal/locations/global/operations/operation-1797452140800-662c5f05a6989-e02fbaaa-61785465",
+  "name": "projects/<project>/locations/global/operations/operation-1797452140800-662c5f05a6989-e02fbaaa-61785465",
   "metadata": {
     "@type": "type.googleapis.com/google.cloud.devicerun.v1alpha.OperationMetadata",
     "createTime": "2026-12-16T20:15:40.939982811Z",
-    "target": "projects/litert-edge-portal/locations/global/sessions/session-ad2fdfbd",
+    "target": "projects/<project>/locations/global/sessions/session-ad2fdfbd",
     "verb": "create",
     "requestedCancellation": false,
     "apiVersion": "v1alpha"
