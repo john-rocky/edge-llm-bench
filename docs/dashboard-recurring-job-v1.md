@@ -1972,6 +1972,9 @@ before this change.
   phone's whole `timeout_hours`, not under an extra file's one hour (`list_limit`).
 - `instead_of` in an entry: the standing lists whose rows the entry has. They rest meanwhile, and so do the lists in `rests`,
   each with a word why. The ledger line of every sitting names them.
+- `waits_for` in an entry: the name of an engine build. While no row of its cells file has it as `engine-build=`, the entry is
+  not in the week, and the lists of its `instead_of` run, unless another entry names them too. The day the rows name the build, the
+  list is there.
 - `env` in an entry, of the standing week too: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs
   off. Every extra list with LiteRT-LM and llama.cpp in one task has it: a row that is run again after the last round has no
   other engine beside it, and the pair is lost. Its rows keep their scatter mark. The halves of the weekly set keep the

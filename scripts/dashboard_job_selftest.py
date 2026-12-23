@@ -8214,6 +8214,20 @@ def for_now_cases(tmp, dj):
        f"others; one that begins at that minute has the standing week, word for word ({list(dj.tagged_lists(dev))})")
     ok(dj.resting_words(dev) == "native-b1 rests until 01-11 12:00: its rows are in new; stress rests until 01-11 12:00: not now"
        and dj.resting_words(s26) == "", f"the lists that rest are named with the reason ({dj.resting_words(dev)})")
+    # an entry that waits for a build is not in the week while no row of its file names that build, and the list it stands for is
+    gpu = dict(new, tag="gpu", cells="matrices/dashboard-llama-thinkoff-android.cells", instead_of=["native-b1"])
+    copy = os.path.join(tmp, "waits.cells")
+    seen = {}
+    for name, build in (("before", "b8"), ("after", "b9")):
+        with open(copy, "w", encoding="utf-8") as fh:
+            fh.write(f"android llama.cpp m/x-GGUF short-chat file=x.gguf engine-build={build}\n")
+        entry = dict(gpu, cells=copy, waits_for="b9")
+        waits = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {"set": ["t"], "first": [entry, "npu"]}}})
+        dj.check_for_now(waits)
+        there = dj.schedule_at(waits, D(2099, 1, 8))["devices"]["s26"]
+        seen[name] = ["gpu" in dj.tagged_lists(there), "native-b1" in dj.tagged_lists(there), dj.resting_words(there)]
+    ok(seen == {"before": [False, True, ""], "after": [True, False, "native-b1 rests until 01-11 12:00: its rows are in gpu"]},
+       f"waits_for: the list is in the week from the moment a row of its file names the build, until then the one it stands for runs ({seen})")
     sessions = [(D(2099, 1, 6, 5).astimezone(), "c1")]
     left = dj.plan_left(during, dev, sessions, {"c1": s26["split"][0]["cells"]}, D(2099, 1, 5).astimezone())
     ok(left["set"] is None and left["extras"][:3] == [new["cells"], *(dj.tagged_lists(s26)[t]["cells"] for t in ("npu", "b2"))],
@@ -8233,7 +8247,7 @@ def for_now_cases(tmp, dj):
             ("a tag the week has", phone(first=[dict(new, tag="npu")])), ("a file the week has", phone(first=[dict(new, cells=s26["split"][0]["cells"])])),
             ("a list twice", phone(first=["npu", "npu"])), ("env with a number", phone(first=[dict(new, env={"GATE_RETRY": 0})])),
             ("again a list that rests", phone(again=["npu"], rests={"npu": "x"})), ("again no list of the phone", phone(again=["zz"])),
-            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
+            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
             ("a rest with no word", phone(rests={"npu": ""}))):
         try:
             dj.check_for_now(dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {}}, **change}))

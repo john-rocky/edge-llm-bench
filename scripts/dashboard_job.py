@@ -1840,12 +1840,18 @@ def tagged_lists(dev):
     return {run_tag(e["cells"], extras): e for e in (dev.get("split") or []) + list(extras.values())}
 
 
+def for_now_waits(entry):
+    """Whether an entry of for_now `first` waits: its `waits_for` names a build that no row of its cells file has as engine-build=."""
+    build = entry.get("waits_for") if isinstance(entry, dict) else None
+    return bool(build) and all(c["opts"].get("engine-build") != build for c in load_cells(os.path.join(ROOT, entry["cells"])))
+
+
 def for_now_rests(change):
     """{tag of a standing list that rests while the change holds: why, in words}: the lists whose rows entries of the
     change have ("instead_of"), and those that need no run ("rests": {tag: why})."""
     has = {}
     for e in change.get("first") or []:
-        for tag in (e.get("instead_of") or []) if isinstance(e, dict) else []:
+        for tag in (e.get("instead_of") or []) if isinstance(e, dict) and not for_now_waits(e) else []:
             has.setdefault(tag, []).append(e["tag"])
     return {**{tag: f"its rows are in {' and '.join(by)}" for tag, by in has.items()},
             **(change.get("rests") or {})}
@@ -1856,7 +1862,7 @@ def check_for_now(schedule):
     {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}, "again": {tag: moment}}}} with nothing else
     but `_` notes.
     A tag is that of a standing list; an entry is a list of its own, with a cells file that is there, a tag no standing
-    list has and its hours."""
+    list has and its hours. One with `waits_for` is not there yet (for_now_waits), and its `instead_of` lists run."""
     block = schedule.get("for_now")
     if block is None:
         return
@@ -1900,6 +1906,8 @@ def check_for_now(schedule):
             need(isinstance(e.get("env", {}), dict) and all(isinstance(v, str) for v in e.get("env", {}).values()),
                  f"devices.{key}.first: {tag}: env is an object of texts")
             need(isinstance(e.get("instead_of", []), list), f"devices.{key}.first: {tag}: instead_of is a list of tags")
+            need("waits_for" not in e or isinstance(e["waits_for"], str) and e["waits_for"],
+                 f"devices.{key}.first: {tag}: waits_for is the name of a build (engine-build=)")
             named.append(tag)
         twice = sorted({t for t in named if named.count(t) > 1})
         need(not twice, f"devices.{key}.first: twice: {', '.join(twice)}")
@@ -1938,7 +1946,7 @@ def schedule_at(schedule, begins):
         halves = [run_tag(e["cells"], {}) for e in dev.get("split") or []]
         keep = change.get("set", halves)
         first = {e if isinstance(e, str) else e["tag"]: standing[e] if isinstance(e, str) else e
-                 for e in change.get("first") or []}
+                 for e in change.get("first") or [] if not for_now_waits(e)}
         for tag in halves:
             if tag not in keep and tag not in resting:
                 first.setdefault(tag, standing[tag])
