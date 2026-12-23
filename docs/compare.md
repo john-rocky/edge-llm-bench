@@ -2,6 +2,7 @@
 
 `./bench compare` measures one model's LiteRT-LM, llama.cpp and MLX files that store the weights at the same number of
 bits, in one session on one Mac, Linux computer or phone. Without `--device` it measures the computer it runs on.
+The MLX files run in MLX's Swift package; no row of its Python package (mlx-lm) is in this repository yet.
 On a Mac, an ExecuTorch file and a Core AI file of the model join them when the model list
 ([model-list.md](model-list.md)) has one at these bits. It has one only after the file's answers passed the list's check.
 

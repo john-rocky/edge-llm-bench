@@ -1,6 +1,6 @@
 # edge-llm-bench
 
-A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX, Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
+A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop. No row of MLX's Python package (mlx-lm) is in this repository yet.
 
 | Your question | What to type or open |
 |---|---|
@@ -15,7 +15,7 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 
 ## Compare one model on your own machine
 
-These lines measure Qwen3-0.6B with 4-bit weights in LiteRT-LM and llama.cpp, on a Mac in MLX too, and print the comparison. Nothing is built, and you do not need Xcode.
+These lines measure Qwen3-0.6B with 4-bit weights in LiteRT-LM and llama.cpp, on a Mac in MLX (Swift package) too, and print the comparison. Nothing is built, and you do not need Xcode.
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
@@ -43,7 +43,7 @@ This clone leaves out the raw records, which take about 1 GB of disk space. `git
 
 ## Compare on cloud phones, every week
 
-`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model:
+`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX (Swift package) too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model:
 
 ```bash
 export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>

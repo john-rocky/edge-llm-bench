@@ -223,13 +223,38 @@ class LeaderboardColumns(unittest.TestCase):
             r["text_check"] = OFF
         with patch.object(render_leaderboard, "load", lambda name: sum(rows.values(), []) if name == "device-runs.csv" else []):
             text = render_leaderboard.generate()
-        line = {arm: next(row for row in text.splitlines() if row.startswith(f"| {arm} |")) for arm in rows}
+        line = {arm: next(row for row in text.splitlines() if row.startswith(f"| {arm} (")) for arm in rows}
         for arm, cold, words in (("litert-lm-cpu", "21.0", "⚠ the clock's ceiling fell by more than 15 % during these launches, no order"),
                                  ("litert-lm-gpu", "21.0", "⚠ each of these launches also built the engine's file cache, no order"),
                                  ("llama.cpp", "—", "✕ left out: the reply is empty or meaningless (6 of 6 runs)"), ("executorch-xnnpack", "21.0", "")):
             self.assertEqual(line[arm].split("|")[6].split()[0], cold, arm)
             self.assertIn(words, line[arm])
         self.assertNotIn("no order", line["executorch-xnnpack"])
+
+    def test_every_row_names_its_place_and_the_places_stand_apart(self):
+        """The CPU's 90 is the best number of the table and stands below the GPU's 40: numbers of two places are in no order."""
+        speeds = {"litert-lm": 50, "mlx-swift": 40, "executorch-xnnpack": 90, "litert-lm-cpu": 30, "core-ai-ane": 70}
+        rows = [dict(r, decode_tps=str(speeds[arm])) for arm in speeds for r in self.rows("mac", arm, "org/two")]
+        rows += [r for arm in ("llama.cpp", "litert-lm-npu") for r in self.rows("android", arm, "org/two")] + self.rows("ios", "llama.cpp-cpu", "org/two")
+        with patch.object(render_leaderboard, "load", lambda name: rows if name == "device-runs.csv" else []):
+            text = render_leaderboard.generate()
+        self.assertEqual([[c.strip() for c in line.split("|")[1:3]][len(line.split("|")) < 13] for line in text.splitlines() if "`org/two`" in line], [
+            "litert-lm (GPU)", "mlx-swift (GPU)", "executorch-xnnpack (CPU)", "litert-lm-cpu (CPU)", "core-ai-ane (Neural Engine)",
+            "llama.cpp-cpu (CPU)", "llama.cpp (CPU)", "litert-lm-npu (NPU)"])
+
+    def test_mlx_is_named_by_its_package_while_only_one_has_rows(self):
+        for arms, said in ((("mlx-swift", "llama.cpp"), True), (("mlx-swift", "mlx-lm"), False), (("mlx-swift", "mlx-lm v0.33.0"), False), (("llama.cpp",), False)):
+            rows = [r for arm in arms for r in self.rows("mac", arm, "org/two")]
+            with patch.object(render_leaderboard, "load", lambda name: rows if name == "device-runs.csv" else []):
+                self.assertEqual("No row of its Python package (mlx-lm) is in this repository yet." in render_leaderboard.generate(), said, arms)
+
+    def test_the_guides_say_what_has_no_row_only_while_that_is_so(self):
+        """The tables lose the sentence on MLX's Python package by themselves (mlx_words). These three pages are written by hand."""
+        rows = any(r["runtime"].split(" ")[0] == "mlx-lm" for r in render_leaderboard.load("device-runs.csv"))
+        for name in ("README.md", "docs/compare.md", "docs/weekly-on-your-mac.md"):
+            with open(os.path.join(render_leaderboard.ROOT, name), encoding="utf-8") as fh:
+                said = "(mlx-lm) is in this repository yet" in " ".join(fh.read().split())
+            self.assertFalse(said and rows, f"{name}: there are rows of mlx-lm now, so take out the sentence that says there are none")
 
     def test_the_charts_print_the_same_number(self):
         with patch.dict(sys.modules, {"matplotlib": MagicMock(), "matplotlib.pyplot": MagicMock()}), patch("os.makedirs"):

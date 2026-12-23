@@ -1,4 +1,4 @@
-# LiteRT-LM, llama.cpp and MLX on cloud phones, every week
+# LiteRT-LM, llama.cpp and MLX (Swift package) on cloud phones, every week
 
 `./bench cloud-week` rents phones from Google's Device Run (part of the Developer Device Platform, DDP) and pays for them from your own Cloud project. On each Android phone, LiteRT-LM and llama.cpp run in turns, on the CPU and on the GPU. (llama.cpp has two builds for Android. A phone with a Qualcomm chip, here the S26, runs the one for Snapdragon, on the GPU and on the CPU. Every other phone, here the Pixel 9, runs the general one, on the CPU only. On a Galaxy S26 the Snapdragon build of llama.cpp reads a prompt of about 1,000 tokens faster on the CPU; how much depends on the model. The page names the build.) On an iPhone, MLX (Swift package) takes its turn beside them. All three use the GPU there, and LiteRT-LM also runs small models on the CPU. The iPhone needs no Mac, no Apple account and no signing key.
 
@@ -35,7 +35,7 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 
 This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 1.83 dollars at most. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
 
-For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
+For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
 
 The last line of the output says how it ended and where the page is.
 
@@ -117,7 +117,7 @@ The workflow runs the code of this repository at the commit whose sha you wrote.
 
 Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. Set the first one when you [put a model into the list](model-list.md) of your own clone: without it the public list counts, and a line of the run says so. If your version cannot read the newest list or index, or they cannot be fetched, a run goes by those of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
 
-We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX are inside our app, so their versions change only when we release a new app.
+We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX (Swift package) are inside our app, so their versions change only when we release a new app.
 
 ## Settings
 

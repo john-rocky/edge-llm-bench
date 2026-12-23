@@ -12,8 +12,8 @@ the command that fixes it:
 
 ## Mac
 
-You need Apple silicon and macOS 27 or newer. The published program has LiteRT-LM, llama.cpp, MLX and Core AI in it, so
-you need no Xcode, no Homebrew and no build:
+You need Apple silicon and macOS 27 or newer. The published program has LiteRT-LM, llama.cpp, MLX (Swift package) and
+Core AI in it, so you need no Xcode, no Homebrew and no build:
 
 ```bash
 ./bench setup

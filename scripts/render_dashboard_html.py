@@ -45,7 +45,7 @@ from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_m
                               rel, rising_mark, same_file)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD  # noqa: E402
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside, with_place,  # noqa: E402
                                 run_ended_reason, text_fail_reason, ttft_note, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -406,7 +406,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         rng = f"{dates[0]} … {dates[-1]}" if dates else "—"
         L.append(f"<tr><td>{esc(display)} <span class=\"gap\">({esc(ident)})</span></td><td>{esc(dc[0]['regime'])}</td>"
                  f"<td class=\"n\">{len(meas)} / {len(dc)}</td><td class=\"n\">{sum(1 for c in meas if c['stale'])}</td>"
-                 f"<td>{esc(rng)}</td><td>{esc(', '.join(sorted({c['arm'] for c in dc})))}</td></tr>")
+                 f"<td>{esc(rng)}</td><td>{esc(', '.join(with_place(plat, arm) for arm in sorted({c['arm'] for c in dc})))}</td></tr>")
     L.append("</tbody></table>")
 
     for key in shown:
@@ -453,7 +453,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
             L.append(f"<div class=\"head-grid\"><h3>task <code>{esc(task)}</code></h3>")
             L.append("<table class=\"grid\"><thead><tr><th class=\"model\">model</th>")
             for a in arms:
-                L.append(f"<th>{esc(a)} <span class=\"gap\">({esc(regime)} tok/s)</span></th>")
+                L.append(f"<th>{esc(with_place(plat, a))} <span class=\"gap\">{esc(regime)} tok/s</span></th>")
             L.append("</tr></thead><tbody>")
             for (m, ctx), slots in grid:
                 ctx_label = f"<span class=\"ctx\">ctx {esc(ctx)}</span>" if ctx else ""
@@ -485,7 +485,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                      "<th>session</th><th class=\"n\">sessions</th></tr></thead><tbody>")
             for c in tcells:
                 ns = len(sessions.get((c["device"], c["model_id"], c["arm"], c["task"], c["context_tokens"]), ()))
-                lead = (f"<tr><td>{esc(c['model'])}</td><td>{esc(c['arm'])}</td><td>{esc(c['context_tokens'] or '—')}</td>"
+                lead = (f"<tr><td>{esc(c['model'])}</td><td>{esc(with_place(plat, c['arm']))}</td><td>{esc(c['context_tokens'] or '—')}</td>"
                         f"<td><code>{esc(c['model_id'])}</code></td>")
                 if c["status"] in ("measured", "text-fail", "cpu-capped", "run-ended"):
                     # a row without a valid run keeps its recipe and session (the runs

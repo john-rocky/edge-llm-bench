@@ -347,6 +347,9 @@ def prompt_speed(r):
     return None if run_flags.PROMPT_CLOCK_EARLY in run_flags.row_flags(r) else prompt_clock.speed(r, _first_steps)
 
 
+PLACES = ("GPU", "integrated GPU", "CPU", "NPU")      # what place() says, in the order of a table's rows
+
+
 def place(plat, arm):
     """Where a number was computed: "CPU", "GPU", "integrated GPU" or "NPU". A bare arm runs on the CPU on Android, Windows and
     Linux and on the GPU on the Mac and the iPhone (render_dashboard.arm_of)."""
@@ -358,6 +361,12 @@ def place(plat, arm):
     if words & {"gpu", "cuda", "vulkan", "webgpu", "mlx"}:
         return "GPU"
     return "CPU" if words & {"cpu", "xnnpack", "ynnpack"} or plat not in ("mac", "ios") else "GPU"
+
+
+def with_place(plat, arm):
+    """An arm as a table names it: "executorch-xnnpack (CPU)". Apple calls its NPU the Neural Engine."""
+    where = place(plat, arm)
+    return f"{arm} ({'Neural Engine' if where == 'NPU' and plat in ('mac', 'ios') else where})"
 
 
 def _wording(a):
@@ -1331,7 +1340,8 @@ def _budgets():
 
 
 ENGINES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX", "core-ai": "Core AI", "executorch": "ExecuTorch",
-           "onnxruntime-genai": "ONNX Runtime"}     # the name a reader knows, by how its arms begin
+           "onnxruntime-genai": "ONNX Runtime"}     # the word for a runtime in a caller's file of questions, by how its arms begin. "MLX" there is
+#                                                     the Swift package, and a page says so (history_page/names.py, mlx_words); another word here finds no line of such a file
 
 
 def runtime_name(arm):
@@ -2180,6 +2190,12 @@ def fmt(v, unit=""):
     return f"{v:.1f}{unit}"
 
 
+def mlx_words(arms):
+    """What a table says of MLX, which has two packages: [] where it has no row of the Swift one, or has rows of both."""
+    both = {"mlx-swift", "mlx-lm"} & {arm.split(" ")[0] for arm in arms}
+    return ["`mlx-swift` is MLX's Swift package. No row of its Python package (mlx-lm) is in this repository yet.", ""] if both == {"mlx-swift"} else []
+
+
 def generate():
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
@@ -2209,8 +2225,9 @@ def generate():
         "by `scripts/render_leaderboard.py` — do not edit inside the markers.",
         "",
         f"Headline task: **{HEADLINE_TASK}**, warm = median of same-session warm runs, "
-        "cold = median of the session's cold runs, each the first pass of a new process (cold-warm-split); other tasks and full history: RESULTS.md. Rows sort by warm "
-        "decode; the recipe (quantization, engine build) is part of every row — a faster "
+        "cold = median of the session's cold runs, each the first pass of a new process (cold-warm-split); other tasks and full history: RESULTS.md. Behind each "
+        "runtime stands the place that computed the number (CPU, GPU, integrated GPU, NPU or Neural Engine). In a model's table the rows of one place stand together, sorted by warm "
+        "decode; numbers of two places are in no order. The recipe (quantization, engine build) is part of every row — a faster "
         "number under a different recipe is a different deployment profile, not a win.",
         "",
         "† = quantization label carries the audited in-place correction "
@@ -2228,6 +2245,7 @@ def generate():
         "",
         MARK_LEGEND,
         "",
+        *mlx_words(r["runtime"] for r in device_rows),
         KNOWN_WRONG_HEAD,
         "",
         *(f"- {line}" for line in KNOWN_WRONG),
@@ -2290,7 +2308,8 @@ def generate():
                 # a number that is in no order for its reply stands below the others
                 last = {key for key, (_, a) in settled(plat, HEADLINE_TASK, line).items()
                         if headline_reply(plat, HEADLINE_TASK, a, "told") and not a.get("every_reply")}
-                for _, rt, mid, a, qtxt in sorted(entries, key=lambda e: (e[1:3] not in last, e[:3]), reverse=True):
+                entries.sort(key=lambda e: (e[1:3] not in last, e[:3]), reverse=True)
+                for _, rt, mid, a, qtxt in sorted(entries, key=lambda e: PLACES.index(place(plat, e[1]))):
                     warm_txt, cold_txt = fmt(a["warm"]), fmt(a["cold_median"])
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
@@ -2311,7 +2330,7 @@ def generate():
                         cold_txt += at.get("decode_tps", "")
                     bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"]))
                     lines.append(
-                        f"| {rt} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
+                        f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "
                         f"{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} | "
                         f"{fmt(a['mem'])} | {qtxt} | {a['date']}{left_out_note(a)} |")
@@ -2335,7 +2354,7 @@ def generate():
                         # this table has no column for the prompt: the mark stands at the reply whatever the form is faster at, and its note says what
                         headline = a["warm"] if plat != "android" else a["cold_median"]
                         at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
-                        lines.append(f"| {model} | {rt} | `{mid}` | {a['quant']} | {a['engine']} | "
+                        lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | "
                                      f"{warm_txt}{note_beside(beside_words(a, 'warm'))}{at if plat != 'android' else ''} | {fmt(a['cold_median'])}"
                                      f"{note_beside(beside_words(a, 'cold'))}{at if plat == 'android' else ''} | {a['date']}{left_out_note(a)} |")
                 lines.append("")

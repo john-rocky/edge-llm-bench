@@ -83,7 +83,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, note_beside, runtime_name,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -721,7 +721,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "not a win. One grid per device and task; columns are alphabetical, rows are in "
              "cells-file order, a cell that pins `context-tokens=` gets a row per allocation "
              "(`ctx N`), and a slot holding two artifacts of one arm lists both, named; nothing "
-             "is ranked. `⚠ N%` = trial spread above the "
+             "is ranked. Behind each arm stands the place that computed the number (CPU, GPU, integrated GPU, NPU or Neural Engine): numbers of two places are in no order. `⚠ N%` = trial spread above the "
              f"{SPREAD_FLAG:.0f}% bar (spread-rule; Android cold trials legitimately "
              f"spread wider, the mark is information, not a verdict). `stale` = older "
              f"than {stale_days} days. `↗` = the launches' fifth pass was still more than 5 % faster than the middle of "
@@ -784,6 +784,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "derivation or an estimate, not a vendor figure; n/a where no ceiling is "
              "citable or the artifact is unregistered. An estimate, not a bus counter.")
     L.append("")
+    L += mlx_words(c["arm"] for c in out_cells if c["status"] == "measured")
     L += [KNOWN_WRONG_HEAD, "", *(f"- {line}" for line in KNOWN_WRONG), ""]
     with open(ANDROID_PINS) as fh:
         pin = json.load(fh)["android_pins"]["litert-lm"]
@@ -824,7 +825,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         for task, arms, grid in grid_sections(dcells):
             L.append(f"### `{task}`")
             L.append("")
-            L.append("| model | " + " | ".join(f"{a} ({REGIME[plat]} tok/s)" for a in arms) + " |")
+            L.append("| model | " + " | ".join(f"{with_place(plat, a)}, {REGIME[plat]} tok/s" for a in arms) + " |")
             L.append("|---|" + "---|" * len(arms))
             for (m, ctx), slots in grid:
                 line = [f"**{m}**" + (f" · ctx {ctx}" if ctx else "")]
@@ -851,7 +852,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
             for c in dcells:
                 if c["task"] != task:
                     continue
-                head = [c["model"], c["arm"], c["context_tokens"] or "—", f"`{c['model_id']}`"]
+                head = [c["model"], with_place(plat, c["arm"]), c["context_tokens"] or "—", f"`{c['model_id']}`"]
                 if c["status"] in ("excluded", "missing"):
                     why = f"— ({c['reason']})" if c["status"] == "excluded" else "not yet measured"
                     row = head + ["", "", why] + [""] * (len(header) - len(head) - 3)

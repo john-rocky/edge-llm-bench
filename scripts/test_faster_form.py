@@ -236,10 +236,10 @@ class ThePages(Table):
 
     def test_the_leaderboard_marks_the_number_and_names_the_form_below(self):
         text = self.leaderboard(self.ROWS)
-        mine, = (x for x in text.splitlines() if x.startswith("| llama.cpp |"))
+        mine, = (x for x in text.splitlines() if x.startswith("| llama.cpp (CPU) |"))
         self.assertRegex(mine, r"\| — \| 20\.5[^|]* ⇡\d \|")
         self.assertRegex(mine, r"\| 100\.0 \| 300\.0 \|", "the form is not known to be faster at the prompt of a short chat")
-        self.assertRegex(next(x for x in text.splitlines() if "| litert-lm-gpu |" in x), r"\| 30\.5[^|⇡]*\|")
+        self.assertRegex(next(x for x in text.splitlines() if "| litert-lm-gpu (GPU) |" in x), r"\| 30\.5[^|⇡]*\|")
         self.assertRegex(text, r"\n- ⇡\d A faster public form of llama\.cpp is known; this number was not measured in it\. The form: a Q4_0 file\. Where it was measured, it was up to 1\.2 times as fast at the reply \(measured once;")
         self.assertIn("\nOf the 3 numbers in these tables, 1 ran the fastest public form of their runtime that is known", text)
         self.assertLess(text.index("Of the 3 numbers"), text.index("## mac"))

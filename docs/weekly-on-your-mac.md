@@ -1,7 +1,8 @@
 # The weekly comparison on your Mac
 
 Your Mac measures LiteRT-LM, llama.cpp and MLX (Swift package) on the same models at the same bits, once a week, at
-night. Nothing is built: the benchmark program and the model files are downloaded and checked.
+night. Nothing is built: the benchmark program and the model files are downloaded and checked. No row of MLX's Python
+package (mlx-lm) is in this repository yet.
 
 ## Switch it on and off
 
@@ -79,7 +80,7 @@ bandwidth Apple gives for the other chips. They leave out the waiting for a quie
 run this list yet. A week that takes longer than one night goes on the next night.
 
 The week runs the published program with the LiteRT-LM release this checkout names (`environment.lock.json`), and with the
-llama.cpp and MLX that program holds. A newer one comes with a `git pull`. The old and the new release next to each other
+llama.cpp and MLX (Swift package) that program holds. A newer one comes with a `git pull`. The old and the new release next to each other
 in the same night are not part of this week yet.
 
 Where the list says "not ranked between runtimes", a runtime has no file with the same bits. Its rows show how a model
