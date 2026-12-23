@@ -9881,12 +9881,23 @@ def short_list_cases(tmp, dj):
             code, made, said = nb.fire(now, run_matrix=run, load_rows=lambda path=None: week(), resolve_device=choose,
                                        **readers)
         return [m for m in made if m != "anchors"], said
+    # --- a list that its limit ended: its rows come after the lists that had no sitting this week
+    nb.missing, nb.runs = {nb.a: rows[1:]}, {"a": lambda: setattr(nb.clock, "at", D(2098, 12, 29, 7, 40)) or 124}
+    cut_night, _ = fire(D(2098, 12, 29, 2))
+    nb.missing, nb.runs = {}, {}
+    night_after, _ = fire(D(2098, 12, 30, 2))
+    ok(cut_night == ["a"] and night_after == ["b", "x", "rerun-once"] and taken == [[f"{rows[0]} anchor=1", rows[1]]],
+       f"short list: the rows of a list that was ended in the middle run after the lists that had no sitting this week ({cut_night}; "
+       f"{night_after}; {taken})")
+    taken.clear()
+    for d in os.listdir(raw):
+        os.rename(os.path.join(raw, d), os.path.join(nb.base, f"order-{d}"))
     monday = D(2099, 1, 5)
     nb.missing = {nb.a: rows[1:]}
     first, said = fire(monday.replace(hour=2))
     second, _ = fire(monday.replace(hour=5, minute=30))
     third, _ = fire(monday.replace(day=6, hour=2))
-    ok(first == ["a", "b", "x"] and second == ["rerun"] and third == [] and taken == [[f"{rows[0]} anchor=1", rows[1]]]
+    ok(first == ["a", "b", "x"] and second == ["rerun-once"] and third == [] and taken == [[f"{rows[0]} anchor=1", rows[1]]]
        and any("rows without all their runs, due again this week: a (1 of 1)" in w for w in said),
        f"short list: the next firing takes its missing rows alone, not the firing that lost them, and no third one "
        f"({first}; {second} {taken}; {third}; {said})")
@@ -9936,6 +9947,18 @@ def short_list_cases(tmp, dj):
     ok(got == {"after it": ["r3", "r1", "r2"], "whole list again": ["r3"], "again short": ["r3"], "taken": [], "last week": []},
        f"short list: a row without a number is tried twice in a week, by the rerun run or by its whole list; one the gate "
        f"deferred stays until it is taken ({got})")
+    once = {}
+    for name, gate in {"both": lost, "again once": {"c1": {"missing": ["r1"]}}, "until": {"c1": {"deferred": ["r3"]}},
+                       "then deferred": {**lost, "c3": {"carries": ["r1", "r2"], "deferred": ["r1"]}}}.items():
+        once[name] = []
+        dj.week_rerun([(t[2], "c3"), (t[0], "c1")], names, monday.astimezone(), gate, dev=dev, once=once[name])
+    with nb.on(monday):
+        files = dj.week_reruns(nb.schedule, "nb", nb.dev, {"rerun": ["r3", "r1", "r2"], "rerun_once": once["both"]}, "2099-01-05")
+        plan = dj.payload_plan(nb.schedule, nb.dev, argparse.Namespace(cells=None, part_entry=None, week_left=None, rerun_files=files), {})
+    order = [(p.tag, files.get(p.cells)) for p in plan]
+    ok(once == {"both": ["r1", "r2"], "again once": ["r1"], "until": [], "then deferred": []}
+       and order == [("rerun", ["r3"]), ("set", None), ("x", None), ("rerun-once", ["r1", "r2"])],
+       f"short list: the rows the gate deferred go before the week's lists, those that are due once more behind them ({once}; {order})")
 
     # --- which rows came home without a number, and which have a reason known beforehand
     path = os.path.join(nb.base, "short.cells")

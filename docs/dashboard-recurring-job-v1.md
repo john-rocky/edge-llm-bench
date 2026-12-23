@@ -1844,6 +1844,10 @@ what kept them from their number is still there. After the rerun run, or a secon
 session of the whole list, the list is over whatever came of it. `week_rerun` in
 `scripts/dashboard_job.py` is the one place that says which rows are due. The Mac's
 lists and the lab units' keep their own rules.
+The rows that are due once have a generated file and a run of their own (`rerun-once`), and it comes after the lists that had no
+session this week: the list of these rows had one. This holds also for a list that was ended in the middle by its time limit
+or by `release_by`, whose rows all have a launch or two of their three. The rows that are due until a session has them (`week` in
+the table below) stay in the rerun run before the week's lists.
 
 **One list of the rows that did not run.** `not_run` in a payload run's `SESSION.json`
 names each row without a number or with too few runs once, with the reason (`why`, in words `said`) and

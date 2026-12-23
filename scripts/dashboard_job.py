@@ -2060,6 +2060,7 @@ def release_deadline(dev, start, override=None):
     return t if t > start else t + datetime.timedelta(days=1)
 
 
+ONCE_SUFFIX = "-once"     # of the rerun run with the rows that are due once more, behind the week's lists
 RERUN_TAG = "rerun"   # the run that takes the rows the week's runs left open (week_rerun, §11)
 # the runners that take BENCH_GATE_DEADLINE: android/bench/run_campaign.py (since 2026-11-02) and
 # scripts/bench_matrix_iphone.sh (since 2026-11-07); the Mac has no device hold and no release_by
@@ -2097,17 +2098,18 @@ def rerun_rows_text(schedule, dev, rows):
     return "\n".join(head + [anchor] + body) + "\n"
 
 
-def rerun_cells_path(key, date, catalog=None):
-    """rerun-<date>-<key>.cells under the job's log dir, as `bench matrix` takes it (relative to ROOT when inside it)."""
-    path = os.path.join(LOG_DIR, f"rerun-{date}-{key}{catalog_suffix(catalog)}.cells")
+def rerun_cells_path(key, date, catalog=None, once=False):
+    """rerun-<date>-<key>.cells under the job's log dir, as `bench matrix` takes it (relative to ROOT when inside it);
+    rerun-<date>-<key>-once.cells for the rows that are due once more (`once`: runs_once)."""
+    path = os.path.join(LOG_DIR, f"rerun-{date}-{key}{catalog_suffix(catalog)}{ONCE_SUFFIX if once else ''}.cells")
     rel = os.path.relpath(path, ROOT)
     return path if rel.startswith("..") else rel
 
 
-def write_rerun_cells(schedule, key, dev, rows, date, catalog=None):
+def write_rerun_cells(schedule, key, dev, rows, date, catalog=None, once=False):
     """Write the cells file of a rerun run -> rerun_cells_path."""
     os.makedirs(LOG_DIR, exist_ok=True)
-    path = rerun_cells_path(key, date, catalog)
+    path = rerun_cells_path(key, date, catalog, once)
     with open(os.path.join(ROOT, path), "w") as fh:
         fh.write(rerun_rows_text(schedule, dev, rows))
         if catalog:
@@ -2266,10 +2268,18 @@ RERUN, HALF, WHOLE, EXTRA, RETAKE = "rerun", "half", "set", "extra", "retake"
 
 def week_reruns(schedule, key, dev, left, date):
     """{generated cells file: its rows} of the rerun runs a sitting on `date` makes for the rows `left` (sitting_left)
-    says the week's runs left open, one file per entry catalog (write_rerun_cells)."""
+    says the week's runs left open, one file per entry catalog (write_rerun_cells), and one more for those of them that are due
+    once ("rerun_once")."""
     left = left or {}
-    groups = left.get("rerun_catalogs") or {None: left.get("rerun") or []}
-    return {write_rerun_cells(schedule, key, dev, rows, date, catalog): rows for catalog, rows in groups.items() if rows}
+    groups, last = left.get("rerun_catalogs") or {None: left.get("rerun") or []}, left.get("rerun_once") or ()
+    parts = [(catalog, once, [r for r in rows if (r in last) == once]) for once in (False, True) for catalog, rows in groups.items()]
+    return {write_rerun_cells(schedule, key, dev, rows, date, catalog, once): rows for catalog, once, rows in parts if rows}
+
+
+def runs_once(cells_file):
+    """Whether a generated file holds the rows that are due once more (week_reruns). Their list had its sitting this week, so they
+    come after the lists that had none. A row that is due until a session has it comes before them."""
+    return os.path.basename(cells_file).startswith("rerun-") and cells_file.endswith(f"{ONCE_SUFFIX}.cells")
 
 
 def first_of_week(runs, left, files=lambda f: [f]):
@@ -2285,7 +2295,8 @@ def first_of_week(runs, left, files=lambda f: [f]):
 
 
 def payload_plan(schedule, dev, args, info):
-    """The payload runs a sitting makes after its anchor phase, in order -> [Part]: the rerun runs (args.rerun_files),
+    """The payload runs a sitting makes after its anchor phase, in order -> [Part]: the rerun runs (args.rerun_files; the rows due
+    once more last of all, runs_once),
     then phase B's files (phase_b_plan: the storage halves, the set, the sitting's part or the --cells file) and the
     device's extra files, the week's "first" before the others (plan_left); before them all the one that info "again" names
     (planned_sitting). Every step that asks what a sitting runs asks here."""
@@ -2300,13 +2311,15 @@ def payload_plan(schedule, dev, args, info):
             return os.path.basename(f).replace(".cells", "")
         return part["tag"] if part else "set"
     reruns = {} if args.cells else getattr(args, "rerun_files", None) or {}
-    plan = ([Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)), RERUN)
+    again = [Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)) + (ONCE_SUFFIX if runs_once(f) else ""), RERUN)
              for f, rows in reruns.items()]
+    plan = ([p for p in again if not runs_once(p.cells)]
             + first_of_week(
                 [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
                 + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()],
                 getattr(args, "week_left", None), lambda p: [p.cells, *([h["cells"] for h in dev.get("split") or []]
-                                                                        if p.kind == WHOLE and not part else [])]))
+                                                                        if p.kind == WHOLE and not part else [])])
+            + [p for p in again if runs_once(p.cells)])
     # a list that starts once more after one slow run goes first (long_lists)
     return sorted(plan, key=lambda p: p.cells != info["again"]) if info.get("again") else plan
 
@@ -5464,7 +5477,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"{tag}: {len(missing)} of {expected} rows without a number or with too few runs; due again at a later firing this week, once "
                     f"(the rerun run): {'; '.join(missing)}")
                 # not by this firing: what kept them from their number is still there
-                skip_tonight.add(rerun_cells_path(key, date, catalog or entry_catalog(dev, cells_file)))
+                skip_tonight.add(rerun_cells_path(key, date, catalog or entry_catalog(dev, cells_file), once=True))
             # the payload session runs its own anchor row first; re-judge it
             # so a contention that began after phase A is not admitted blindly
             with light_step("admission scan", env=gate, logger=log):
@@ -6499,7 +6512,8 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
     sitting can stop at the device's release_by with runs left (§11), and the week is done only when
     every run of the plan was admitted. Since 2026-11-02 the runner defers a gate re-run that would end
     past release_by (`session_gate`: load_session_gate): "rerun" lists the rows the admitted sessions of this week left
-    open (week_rerun), in order; the key is there only when it lists a row, and a hand run clears it."""
+    open (week_rerun), in order, "rerun_once" those of them that are due once more only; each key is there only when it lists a
+    row, and a hand run clears them."""
     files, hand = set(), False
     for t, camp in sessions:
         if t < monday:
@@ -6529,23 +6543,26 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
     behind = [f for f in cut_lists(schedule, dev, last, now) if f in todo or (rest == "whole" and f == schedule.get("cells"))]
     first = [f for f in first if f in todo and f not in behind]
     out.update({"first": first} if first else {}, **({"behind": behind} if behind else {}))
-    catalogs = {}
-    rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs)
+    catalogs, once = {}, []
+    rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs, once=once)
     if rerun:
         out["rerun"] = rerun
+        if once:
+            out["rerun_once"] = once
         if any(catalogs):
             out["rerun_catalogs"] = catalogs
     return out
 
 
-def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, catalogs=None):
+def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, catalogs=None, once=None):
     """The rows of the device's lists that are due again: what the admitted sessions since `monday` left open and none
     after them took, in order (`session_gate`: load_session_gate). This is what says that a list which ran is not over
     (plan_left "rerun", sitting_left, week_state and the morning check all ask here). A row whose gate re-run release_by
     deferred stays until a session takes it (its "carries") without deferring it again. A row without a number (not_run.ONCE)
     is tried twice in a week: a rerun run that carried it, or a second session of its list, ends it whatever came of it.
-    None when a hand run (no SESSION.json) is among the sessions: it covers the plan."""
-    rerun, hand, lacked = [], False, {}
+    None when a hand run (no SESSION.json) is among the sessions: it covers the plan. `once` (a list) gets those that are due only
+    once more."""
+    rerun, hand, lacked, until = [], False, {}, set()
     for t, camp in sorted(sessions):          # oldest first: a row deferred again stays left
         if t < monday:
             continue
@@ -6564,11 +6581,14 @@ def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, cat
         carries = [(catalog, row) for row in g.get("carries") or []]
         rerun = [r for r in rerun if r not in carries or r in again]
         rerun += [r for r in again if r not in rerun]
+        until |= {(catalog, row) for row in g.get("deferred") or []}
     if hand:
         return []
     if catalogs is not None:
         for catalog, row in rerun:
             catalogs.setdefault(catalog, []).append(row)
+    if once is not None:
+        once += [row for catalog, row in rerun if (catalog, row) not in until]
     return [row for _, row in rerun]
 
 
@@ -6596,9 +6616,9 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     session_gate = load_session_gate() if session_gate is None else session_gate
     sessions = device_sessions({"devices": {key: dev}}, rows, admitted, skip)[key]
     if device_parts(dev):
-        catalogs = {}
-        rerun = week_rerun(sessions, session_cells, week_start(now), session_gate, dev=dev, catalogs=catalogs)
-        return ({"set": None, "extras": [], "rerun": rerun,
+        catalogs, once = {}, []
+        rerun = week_rerun(sessions, session_cells, week_start(now), session_gate, dev=dev, catalogs=catalogs, once=once)
+        return ({"set": None, "extras": [], "rerun": rerun, **({"rerun_once": once} if once else {}),
                  **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
     left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate, now=now)
     if not left.get("rerun") and "first" not in left and "behind" not in left and ((left["set"] is None and not left["extras"]) or (
