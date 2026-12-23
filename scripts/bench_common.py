@@ -312,7 +312,7 @@ def _artifact_matches(model_file, model_id, files):
 
 def artifact_entry(arm: str, model_id: str, platform: str = "",
                    model_file: str = "", captured: str = "", *, device: str = "",
-                   session_file: str = ""):
+                   session_file: str = "", sha256: str = ""):
     """The registry entry for (arm, model id), or None. `arm` is the
     device-runs.csv runtime string (Android LiteRT carries its backend:
     litert-lm-cpu / litert-lm-gpu). An entry with a `platform` wins over a
@@ -327,9 +327,16 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
     date) is on or after `since`; the latest such entry wins over every
     entry without `since`. A dated entry may also require a `device`.
     `session_file` supplies the recorded filename for that dated lookup when
-    the cell has no file=. Undated entries still use only `model_file`."""
-    best, dated = None, None
-    for e in _load_json(ARTIFACT_BYTES_JSON).get("artifacts", []):
+    the cell has no file=. Undated entries still use only `model_file`.
+
+    `sha256`: the content that ran, where the records have it. It decides alone:
+    the entry with that `sha256`, else the registry's `contents` of that file, else
+    None, whatever the file is called and whenever it ran. Without it, a row of a
+    file that the Hub has `replaced` by its day has None too, unless an entry with
+    `since` covers it: its name does not say which content it ran."""
+    best, dated, named = None, None, []
+    registry = _load_json(ARTIFACT_BYTES_JSON)
+    for e in registry.get("artifacts", []):
         if e.get("arm") != arm or e.get("model_id") != model_id:
             continue
         plat = e.get("platform") or ""
@@ -340,6 +347,7 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
         match_file = model_file or (session_file if since else "")
         if match_file and not _artifact_matches(match_file, model_id, files):
             continue
+        named.append(e)
         if since:
             if (match_file and captured and captured[:10] >= since
                     and (not e.get("device") or e["device"] == device)
@@ -348,6 +356,16 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
             continue
         if best is None or (plat and not (best.get("platform") or "")):
             best = e
+    if sha256 and any(e.get("sha256") for e in named):
+        same = [e for e in named if e.get("sha256") == sha256]
+        if same:
+            return next((e for e in same if e.get("platform")), same[0])
+        return next(({**named[0], **c} for c in registry.get("contents", [])
+                     if c["sha256"] == sha256 and c["files"] == named[0]["files"]), None)
+    first = (dated or best or {}).get("files")
+    if any(r["model_id"] == model_id and [r["file"]] == first and captured[:10] >= r["on"] > (dated or {}).get("since", "")
+           for r in registry.get("replaced", [])):
+        return None
     if dated is not None:
         return dated
     # A llama.cpp side build on another device (llama.cpp-npu / llama.cpp-gpu, the
@@ -355,7 +373,7 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
     # registers (cells file= is the same file), so its bytes are that entry's.
     if best is None and arm.startswith("llama.cpp-"):
         return artifact_entry("llama.cpp", model_id, platform, model_file, captured,
-                              device=device, session_file=session_file)
+                              device=device, session_file=session_file, sha256=sha256)
     return best
 
 
@@ -373,16 +391,16 @@ def artifact_bytes(arm: str, model_id: str, platform: str = "",
 
 def bandwidth_utilization(decode_tps, arm: str, model_id: str,
                           device_identifier: str, platform: str = "",
-                          model_file: str = "", captured: str = "", *, session_file: str = ""):
+                          model_file: str = "", captured: str = "", *, session_file: str = "", sha256: str = ""):
     """-> dict(pct, bytes, artifact_bytes, streamed, gbps, basis) or None when
     any input is missing. pct = decode_tps * bytes / (gbps * 1e9) * 100, with
     bytes = the per-token figure (streamed_bytes if registered, else the
-    artifact). model_file / captured / session_file: artifact_entry."""
+    artifact). model_file / captured / session_file / sha256: artifact_entry."""
     if not decode_tps:
         return None
     e = artifact_entry(arm, model_id, platform, model_file, captured,
                        device=device_identifier if arm.startswith("litert-lm") else "",
-                       session_file=session_file)
+                       session_file=session_file, sha256=sha256)
     gbps, basis, _ = bandwidth_ceiling(device_identifier, arm)
     nbytes = (e.get("streamed_bytes") or e.get("bytes")) if e else None
     if not nbytes or not gbps:

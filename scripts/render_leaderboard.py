@@ -873,7 +873,7 @@ def _heavy(plat, one):
     arm, a = one
     if entry := _bits(a):
         return sum(g["weights"] * g["bpw"] / 8 for g in entry["groups"].values()) >= HEAVY
-    entry = artifact_entry(arm.split(" ")[0], a["model_id"], plat, a["model_file"], a["date"])
+    entry = artifact_entry(arm.split(" ")[0], a["model_id"], plat, a["model_file"], a["date"], sha256=a.get("model_sha256") or "")
     size = entry and entry.get("bytes") or a.get("model_bytes") or (a.get("model_disk_mb") or 0) * 1e6
     return size >= HEAVY if size else None
 
@@ -2269,8 +2269,8 @@ def generate():
         "bytes per token (the artifact minus per-token-gathered tables such as Gemma 4's "
         "per-layer embeddings; `models/artifact-bytes.json`) ÷ the device's memory-bandwidth "
         "ceiling (`devices/memory-bandwidth.json`, cited per device; `~` = derived or "
-        "estimated ceiling, not a vendor figure; — = no citable ceiling or unregistered "
-        "artifact). A recipe-normalized estimate, never a ranking. "
+        "estimated ceiling, not a vendor figure; — = no citable ceiling, or the size of the file "
+        "that ran is not known). A recipe-normalized estimate, never a ranking. "
         "✕ left out: <flags> (k of N runs) = k of the session's N runs ended badly or were not the "
         "run the cell asks for, and no number counts them (scripts/run_flags.py).",
         "",
@@ -2359,7 +2359,7 @@ def generate():
                         warm_txt += at.get("decode_tps", "")
                     else:
                         cold_txt += at.get("decode_tps", "")
-                    bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"]))
+                    bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"], sha256=a["model_sha256"]))
                     lines.append(
                         f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "

@@ -72,7 +72,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
+from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
                           bandwidth_utilization, fmt_bw, left_out_records, logical_model, KNOWN_WRONG, KNOWN_WRONG_HEAD)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
@@ -350,6 +350,18 @@ def devices_for(plat, schedule, rows):
 
 def fmt(v, nd=1):
     return "—" if v is None else f"{v:.{nd}f}"
+
+
+def session_name(platform, arm, model_file):
+    """The file name that the session recorded, for the dated entries of models/artifact-bytes.json: a LiteRT-LM matrix of the Mac or the
+    iPhone can name just the catalog model."""
+    return model_file if platform in ("mac", "ios") and arm.startswith("litert-lm") else ""
+
+
+def size_words(c):
+    """What stands in place of a size where the registry has the file by its name, and nothing says which content of it a measured cell ran,
+    or the registry does not have that content. A file that it does not name at all keeps the dash."""
+    return "size not known" if c["status"] == "measured" and c.get("size_known") is False else ""
 
 
 def bw_of(c):
@@ -700,11 +712,11 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # cold-warm-split: the launches make a second pass and none is valid. The first pass is another
                         # state and never stands in for it (it stays beside the cell as the cold number)
                         rec.update(spread_pct=None, reason=f"no valid later pass: {a['cold_n']} launches have a valid first one")
-                    # Mac LiteRT-LM matrices can name just the catalog model. Use the
-                    # session file for a dated entry when the matrix has no file=.
-                    session_file = a["model_file"] if plat == "mac" and c.get("base_arm", c["arm"]) == "litert-lm" else ""
-                    u = bandwidth_utilization(dec, c.get("base_arm", c["arm"]), c["model_id"], ident, plat,
-                                              c["opts"].get("file") or "", captured, session_file=session_file)
+                    arm, file = c.get("base_arm", c["arm"]), c["opts"].get("file") or ""
+                    ran = dict(session_file=session_name(plat, arm, a["model_file"]), sha256=a["model_sha256"])
+                    u = bandwidth_utilization(dec, arm, c["model_id"], ident, plat, file, captured, **ran)
+                    entry = artifact_entry(arm, c["model_id"], plat, file, captured, device=ident, **ran)
+                    rec["size_known"] = entry is not None or not artifact_entry(arm, c["model_id"], plat, file)
                     if u:
                         rec.update(artifact_bytes=u["artifact_bytes"], stream_bytes=u["bytes"],
                                    bw_ceiling_gbps=u["gbps"], bw_basis=u["basis"],
@@ -905,7 +917,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                     why = f"— ({c['reason']})" if c["status"] == "excluded" else "not yet measured"
                     row = head + ["", "", why] + [""] * (len(header) - len(head) - 3)
                 else:
-                    mb = f"{c['artifact_bytes'] / 1e6:.0f}" if c["artifact_bytes"] else "—"
+                    mb = f"{c['artifact_bytes'] / 1e6:.0f}" if c["artifact_bytes"] else size_words(c) or "—"
                     tok = f"{c['stream_bytes'] / 1e6:.0f}" if c["stream_bytes"] else "—"
                     dec = (f"— ({c['reason']})" if c["status"] == "text-fail"
                            else f"— (no valid run: {c['reason']})" if c["status"] in ("cpu-capped", "run-ended")

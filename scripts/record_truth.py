@@ -281,7 +281,8 @@ def speed_time(run):
         if need > wall * slack[0] + slack[1]:
             return f"{made:g} tokens at {reply:g} a second and the prompt take {need:.1f} s, but the whole run took {wall:.1f} s"
     used = bandwidth_utilization(reply, run.runtime, run.model.get("id") or "", (run.record.get("device") or {}).get("modelIdentifier") or "",
-                                 run.platform, str(run.model.get("file") or ""), str(run.record.get("timestamp") or "")[:10]) if reply else None
+                                 run.platform, str(run.model.get("file") or ""), str(run.record.get("timestamp") or "")[:10],
+                                 sha256=str(run.model.get("sha256") or "")) if reply else None
     if used:
         asked = True
         if used["pct"] > MEMORY_CEILING:

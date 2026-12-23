@@ -1,5 +1,133 @@
 {
- "_doc": "Bytes of the artifact each arm loads per dashboard model id, with the source of the number (scripts/artifact_bytes.py --refresh reads `bytes` from the Hub/local file; --check re-verifies). Read by scripts/bench_common.py artifact_bytes() for the 'bw util' column: decode tok/s x bytes-per-token / the device ceiling in devices/memory-bandwidth.json. `bytes` = the whole artifact; `streamed_bytes` (where present) = the bytes a decode step actually reads — the artifact's tensor bytes minus tables gathered per token (Gemma 4's per-layer-embedding table; a LiteRT bundle's separate input-embedding table; audio/vision/drafter sections) — computed by scripts/artifact_streamed_bytes.py on the file named in `streamed_basis`; the column uses streamed_bytes when present, else bytes. Keys: arm = the device-runs.csv runtime string (Android LiteRT carries its backend), model_id = as the records carry it (Apple llama.cpp ids include /Q4_K_M, Android ids do not), platform (optional) = an entry that applies to one platform only. Tied embeddings are streamed as the LM head and stay counted; the figure is an estimate of bytes per token, never a bus counter. `since` (with platform and files): an entry for one content of a file the Hub replaced in place under the same name; it applies to a row of one of its `files` captured (UTC date) on or after `since`, the latest one winning over the entries without `since` (bench_common.artifact_entry); rows of other files, or a caller that names no file and date, get the entries without it.",
+ "_doc": "Bytes of the artifact each arm loads per dashboard model id, with the source of the number (scripts/artifact_bytes.py --refresh reads `bytes` from the Hub/local file; --check re-verifies). Read by scripts/bench_common.py artifact_bytes() for the 'bw util' column: decode tok/s x bytes-per-token / the device ceiling in devices/memory-bandwidth.json. `bytes` = the whole artifact; `streamed_bytes` (where present) = the bytes a decode step actually reads — the artifact's tensor bytes minus tables gathered per token (Gemma 4's per-layer-embedding table; a LiteRT bundle's separate input-embedding table; audio/vision/drafter sections) — computed by scripts/artifact_streamed_bytes.py on the file named in `streamed_basis`; the column uses streamed_bytes when present, else bytes. Keys: arm = the device-runs.csv runtime string (Android LiteRT carries its backend), model_id = as the records carry it (Apple llama.cpp ids include /Q4_K_M, Android ids do not), platform (optional) = an entry that applies to one platform only. Tied embeddings are streamed as the LM head and stay counted; the figure is an estimate of bytes per token, never a bus counter. `since` (with platform and files): an entry for one content of a file the Hub replaced in place under the same name; it applies to a row of one of its `files` captured (UTC date) on or after `since`, the latest one winning over the entries without `since` (bench_common.artifact_entry); rows of other files, or a caller that names no file and date, get the entries without it. `sha256` = the content of the entry's file at its `revision`. A row whose record has the sha256 of the file that ran gets the entry of that content, or the one in `contents` (more contents of the same files, for every arm that has an entry for the file), or no size; its date and the file's name do not decide. `replaced` = files the Hub replaced in place, with the day: a row of such a file captured `on` that day or later without a sha256 has no size, unless an entry with `since` covers it, because nothing says which content it ran.",
+ "replaced": [
+  {
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "file": "gemma-4-E2B-it.litertlm",
+   "on": "2026-12-14"
+  },
+  {
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "file": "gemma-4-E4B-it.litertlm",
+   "on": "2026-12-14"
+  }
+ ],
+ "contents": [
+  {
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "in the repository since 2026-12-14T23:16Z",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "note": "in the repository since 2026-12-14T23:11Z",
+   "bytes": 3486040064,
+   "checked": "2026-12-23",
+   "revision": "80a37bb066c198b9464c839124b8541c33d5463f",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2198098244,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "model_id": "litert-community/Qwen3-0.6B",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "qwen3_0_6b_mixed_int4.litertlm"
+   ],
+   "sha256": "7900eb4e7362d88c58782c6f9999bb7a129e03544aa98b8f338ea0cc5d8c22c1",
+   "note": "in the repository since 2026-09-19 (native RoPE, simpler graphs)",
+   "bytes": 497516544,
+   "checked": "2026-12-23",
+   "revision": "154c5de0fc0fc5002a7da570ba8c67edffa32ca2",
+   "resolved_files": [
+    "qwen3_0_6b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 335513404,
+   "streamed_basis": "litertlm: decode section 491,095,868 B minus the int8 embed_tokens lookup table 155,582,464 B",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "model_id": "litert-community/Qwen3-1.7B",
+   "source": "hf:litert-community/Qwen3-1.7B",
+   "files": [
+    "Qwen3_1.7B.litertlm"
+   ],
+   "sha256": "362ec1c906a49bbe1e68b118fdb789b70a713063b00ac914043cbda03bcf3d9a",
+   "note": "in the repository from 2026-10-11 to 2026-10-31 (newer LlmMetadata)",
+   "bytes": 2056729520,
+   "checked": "2026-12-23",
+   "revision": "87603f0ff3fe74b9b77ed0477edb773b4b596f32",
+   "resolved_files": [
+    "Qwen3_1.7B.litertlm"
+   ],
+   "streamed_bytes": 1720947388,
+   "streamed_basis": "litertlm: decode section 1,720,947,388 B, as in the content before",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "model_id": "litert-community/Qwen3-1.7B",
+   "source": "hf:litert-community/Qwen3-1.7B",
+   "files": [
+    "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+   "note": "in the repository since 2026-10-11 (newer LlmMetadata)",
+   "bytes": 977184032,
+   "checked": "2026-12-23",
+   "revision": "87603f0ff3fe74b9b77ed0477edb773b4b596f32",
+   "resolved_files": [
+    "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "streamed_bytes": 968250436,
+   "streamed_basis": "litertlm: single decode section 968,250,436 B, as in the content before",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "model_id": "litert-community/Qwen3-4B",
+   "source": "hf:litert-community/Qwen3-4B",
+   "files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "sha256": "569fe029f51e55b6377f98ebd7f6d26431bc73e1d632034f5389f2fd720da701",
+   "note": "in the repository from 2026-10-11 to 2026-10-31 (newer LlmMetadata)",
+   "bytes": 2659053760,
+   "checked": "2026-12-23",
+   "revision": "2f7415b4e3a149c16b929659d146a6eaf6d99a34",
+   "resolved_files": [
+    "qwen3_4b_mixed_int4.litertlm"
+   ],
+   "streamed_bytes": 2263336228,
+   "streamed_basis": "litertlm: decode section 2,652,292,388 B minus the int8 embed_tokens lookup table 388,956,160 B, as in the content before",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  }
+ ],
  "artifacts": [
   {
    "arm": "litert-lm",
@@ -18,7 +146,8 @@
    "streamed_bytes": 335522084,
    "streamed_basis": "litertlm: decode section 491,104,548 B minus the int8 embed_tokens lookup table 155,582,464 B (the int4 output head stays)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "b1baab462f6be49d70eada79d715c2c52cd9ece0cad00bddf6a2c097d23498e9"
   },
   {
    "arm": "litert-lm-cpu",
@@ -37,7 +166,8 @@
    "streamed_bytes": 335522084,
    "streamed_basis": "litertlm: decode section 491,104,548 B minus the int8 embed_tokens lookup table 155,582,464 B (the int4 output head stays)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "b1baab462f6be49d70eada79d715c2c52cd9ece0cad00bddf6a2c097d23498e9"
   },
   {
    "arm": "litert-lm-gpu",
@@ -56,7 +186,8 @@
    "streamed_bytes": 335522084,
    "streamed_basis": "litertlm: decode section 491,104,548 B minus the int8 embed_tokens lookup table 155,582,464 B (the int4 output head stays)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "b1baab462f6be49d70eada79d715c2c52cd9ece0cad00bddf6a2c097d23498e9"
   },
   {
    "arm": "litert-lm-cpu",
@@ -77,7 +208,8 @@
    "streamed_bytes": 335504440,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,440 B; no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "e3e290109da4388d65a17510a0c66af91c8039f52d2c465868dbc43c09a776cf"
   },
   {
    "arm": "litert-lm-gpu",
@@ -98,7 +230,8 @@
    "streamed_bytes": 335504440,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,440 B; no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "e3e290109da4388d65a17510a0c66af91c8039f52d2c465868dbc43c09a776cf"
   },
   {
    "arm": "litert-lm-cpu",
@@ -119,7 +252,8 @@
    "streamed_bytes": 335504528,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,528 B; no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
   },
   {
    "arm": "litert-lm-gpu",
@@ -140,7 +274,8 @@
    "streamed_bytes": 335504528,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,528 B; no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
   },
   {
    "arm": "litert-lm-cpu",
@@ -161,7 +296,8 @@
    "streamed_bytes": 335504520,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
   },
   {
    "arm": "litert-lm-gpu",
@@ -182,7 +318,8 @@
    "streamed_bytes": 335504520,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
   },
   {
    "arm": "litert-lm-cpu",
@@ -203,7 +340,8 @@
    "streamed_bytes": 335504520,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
   },
   {
    "arm": "litert-lm-gpu",
@@ -224,7 +362,8 @@
    "streamed_bytes": 335504520,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
   },
   {
    "arm": "litert-lm-gpu-igpu",
@@ -245,7 +384,8 @@
    "streamed_bytes": 335504520,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
   },
   {
    "arm": "litert-lm",
@@ -264,7 +404,8 @@
    "streamed_bytes": 968250436,
    "streamed_basis": "litertlm: single decode section 968,250,436 B, one tied embedding/head table (streamed as the head)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "2eeffef7b51bc3e1225ea69fe7aa5f417397934b56a5b6c20cc068d6fd2c918b"
   },
   {
    "arm": "litert-lm-cpu",
@@ -283,7 +424,8 @@
    "streamed_bytes": 1720947388,
    "streamed_basis": "litertlm: decode section 1,720,947,388 B (includes the int8 lm_head); the separate decode_embedder section 311,164,968 B is gathered",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "66064a4e9269cb693e124c4e3040bcb8a446b10bca42663896329495add3861c"
   },
   {
    "arm": "litert-lm-gpu",
@@ -302,7 +444,8 @@
    "streamed_bytes": 968250436,
    "streamed_basis": "litertlm: single decode section 968,250,436 B, one tied embedding/head table (streamed as the head)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "2eeffef7b51bc3e1225ea69fe7aa5f417397934b56a5b6c20cc068d6fd2c918b"
   },
   {
    "arm": "litert-lm-gpu-igpu",
@@ -321,7 +464,8 @@
    "streamed_bytes": 968250436,
    "streamed_basis": "litertlm: single decode section 968,250,436 B, one tied embedding/head table (streamed as the head)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "2eeffef7b51bc3e1225ea69fe7aa5f417397934b56a5b6c20cc068d6fd2c918b"
   },
   {
    "arm": "litert-lm-cpu",
@@ -342,7 +486,8 @@
    "streamed_bytes": 1720947860,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 1,720,947,860 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
   },
   {
    "arm": "litert-lm-gpu",
@@ -363,7 +508,8 @@
    "streamed_bytes": 1720947860,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 1,720,947,860 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
   },
   {
    "arm": "litert-lm-cpu",
@@ -384,7 +530,8 @@
    "streamed_bytes": 1720947860,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 1,720,947,860 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
   },
   {
    "arm": "litert-lm",
@@ -403,7 +550,8 @@
    "streamed_bytes": 2263336228,
    "streamed_basis": "litertlm: decode section 2,652,292,388 B minus the int8 embed_tokens lookup table 388,956,160 B",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "f0794bc77efeaaf4f7af815f04c483b19b8f2ae4a102cef1b7b760a25848a18e"
   },
   {
    "arm": "litert-lm-cpu",
@@ -422,7 +570,8 @@
    "streamed_bytes": 2263336228,
    "streamed_basis": "litertlm: decode section 2,652,292,388 B minus the int8 embed_tokens lookup table 388,956,160 B",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "f0794bc77efeaaf4f7af815f04c483b19b8f2ae4a102cef1b7b760a25848a18e"
   },
   {
    "arm": "litert-lm-gpu",
@@ -441,7 +590,8 @@
    "streamed_bytes": 2263336228,
    "streamed_basis": "litertlm: decode section 2,652,292,388 B minus the int8 embed_tokens lookup table 388,956,160 B",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "f0794bc77efeaaf4f7af815f04c483b19b8f2ae4a102cef1b7b760a25848a18e"
   },
   {
    "arm": "litert-lm-cpu",
@@ -462,7 +612,8 @@
    "streamed_bytes": 2263313592,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
   },
   {
    "arm": "litert-lm-gpu",
@@ -483,7 +634,8 @@
    "streamed_bytes": 2263313592,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
   },
   {
    "arm": "litert-lm-cpu",
@@ -504,7 +656,8 @@
    "streamed_bytes": 2263313592,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
   },
   {
    "arm": "litert-lm-gpu",
@@ -525,7 +678,8 @@
    "streamed_bytes": 2263313592,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
   },
   {
    "arm": "litert-lm-gpu-igpu",
@@ -546,7 +700,8 @@
    "streamed_bytes": 2263313592,
    "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 2,263,313,592 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-11-03"
+   "streamed_checked": "2026-11-03",
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
   },
   {
    "arm": "litert-lm",
@@ -565,7 +720,8 @@
    "streamed_bytes": 777983264,
    "streamed_basis": "litertlm: decode section (sigs decode/prefill_128/prefill_1024/verify) 777,983,264 B; the embedder (100.7 MB) and per_layer_embedder (1.17 GB) sections are per-token gathers, audio/vision/eoa/eoi/mtp_drafter sections are not run by text decode (the 41 MB drafter only under speculative decoding, not enabled here)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
   },
   {
    "arm": "litert-lm-cpu",
@@ -584,7 +740,8 @@
    "streamed_bytes": 777983264,
    "streamed_basis": "litertlm: decode section (sigs decode/prefill_128/prefill_1024/verify) 777,983,264 B; the embedder (100.7 MB) and per_layer_embedder (1.17 GB) sections are per-token gathers, audio/vision/eoa/eoi/mtp_drafter sections are not run by text decode (the 41 MB drafter only under speculative decoding, not enabled here)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
   },
   {
    "arm": "litert-lm-gpu",
@@ -603,7 +760,8 @@
    "streamed_bytes": 777983264,
    "streamed_basis": "litertlm: decode section (sigs decode/prefill_128/prefill_1024/verify) 777,983,264 B; the embedder (100.7 MB) and per_layer_embedder (1.17 GB) sections are per-token gathers, audio/vision/eoa/eoi/mtp_drafter sections are not run by text decode (the 41 MB drafter only under speculative decoding, not enabled here)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
   },
   {
    "arm": "litert-lm-gpu-igpu",
@@ -612,7 +770,7 @@
    "files": [
     "gemma-4-E2B-it.litertlm"
    ],
-   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size. The Hub replaced it in place on 2026-12-14, after these rows: a run of the newer content needs its own entry with `since`",
+   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size. Rows captured since 2026-12-15 have their own entry",
    "bytes": 2588147712,
    "checked": "2026-12-23",
    "revision": "b3ca0d2f076785a8f4b2219ddbd2bdb99954eae1",
@@ -622,7 +780,143 @@
    "streamed_bytes": 777983264,
    "streamed_basis": "litertlm: decode section (sigs decode/prefill_128/prefill_1024/verify) 777,983,264 B; the embedder (100.7 MB) and per_layer_embedder (1.17 GB) sections are per-token gathers, audio/vision/eoa/eoi/mtp_drafter sections are not run by text decode (the 41 MB drafter only under speculative decoding, not enabled here)",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+  },
+  {
+   "arm": "litert-lm-cpu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "Windows rows of gemma-4-E2B-it.litertlm captured since 2026-12-15 (UTC): the records give this size, and this sha256 where they have one",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm-gpu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "Windows rows of gemma-4-E2B-it.litertlm captured since 2026-12-15 (UTC): the records give this size, and this sha256 where they have one",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm-gpu-igpu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "Windows rows of gemma-4-E2B-it.litertlm captured since 2026-12-15 (UTC): the records give this size, and this sha256 where they have one",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm",
+   "platform": "mac",
+   "device": "Mac16,9",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "Mac16,9 rows of gemma-4-E2B-it.litertlm captured since 2026-12-15 (UTC): the records carry the Hub revision c6a1202a, where the file is this content",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm-cpu",
+   "platform": "mac",
+   "device": "Mac16,9",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "Mac16,9 rows of gemma-4-E2B-it.litertlm captured since 2026-12-15 (UTC): the records carry the Hub revision c6a1202a, where the file is this content",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm",
+   "platform": "ios",
+   "device": "iPhone19,2",
+   "model_id": "litert-community/gemma-4-E2B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E2B-it-litert-lm",
+   "files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "note": "iPhone19,2 rows of gemma-4-E2B-it.litertlm captured since 2026-12-15 (UTC): the records carry the Hub revision ee5aff3c, where the file is this content",
+   "bytes": 2481831936,
+   "checked": "2026-12-23",
+   "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0",
+   "resolved_files": [
+    "gemma-4-E2B-it.litertlm"
+   ],
+   "streamed_bytes": 778143884,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
   },
   {
    "arm": "litert-lm-npu",
@@ -642,7 +936,8 @@
    "streamed_bytes": 799679920,
    "streamed_basis": "litertlm: the one-token network in the tf_lite_prefill_decode section is compiled for the NPU (810,405,888 B) and keeps its constants in one block, 799,679,920 B; that is the size of the block and not a count of tensors, which a compiled network does not name. The embedder (107.0 MB) and per_layer_embedder (1.39 GB) sections are per-token gathers, the network for the prompt and the audio/vision sections are not run by text decode",
    "streamed_tool": "the section table of the compiled network (ELF), read from the file by hand",
-   "streamed_checked": "2026-12-23"
+   "streamed_checked": "2026-12-23",
+   "sha256": "8c0877f721ff0c057a007b330bbf9f6ec4d0278e730f88db95f2252372c701e8"
   },
   {
    "arm": "litert-lm",
@@ -661,7 +956,8 @@
    "streamed_bytes": 2197937652,
    "streamed_basis": "litertlm: decode section 2,197,937,652 B; embedder (167.8 MB) + per_layer_embedder (704.6 MB) sections gathered; audio/vision/mtp sections not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0"
   },
   {
    "arm": "litert-lm-cpu",
@@ -680,7 +976,8 @@
    "streamed_bytes": 2197937652,
    "streamed_basis": "litertlm: decode section 2,197,937,652 B; embedder (167.8 MB) + per_layer_embedder (704.6 MB) sections gathered; audio/vision/mtp sections not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0"
   },
   {
    "arm": "litert-lm-gpu",
@@ -699,7 +996,8 @@
    "streamed_bytes": 2197937652,
    "streamed_basis": "litertlm: decode section 2,197,937,652 B; embedder (167.8 MB) + per_layer_embedder (704.6 MB) sections gathered; audio/vision/mtp sections not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0"
   },
   {
    "arm": "litert-lm-gpu-igpu",
@@ -708,7 +1006,7 @@
    "files": [
     "gemma-4-E4B-it.litertlm"
    ],
-   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size. The Hub replaced it in place on 2026-12-14, after these rows: a run of the newer content needs its own entry with `since`",
+   "note": "Windows rows on the integrated GPU (adapter=igpu): the file of the litert-lm-gpu entry; the records give the same size. Rows captured since 2026-12-15 have their own entry",
    "bytes": 3659530240,
    "checked": "2026-12-23",
    "revision": "2eee7ac325f20eb8c9ac1d0e972f7c84663062da",
@@ -718,7 +1016,120 @@
    "streamed_bytes": 2197937652,
    "streamed_basis": "litertlm: decode section 2,197,937,652 B; embedder (167.8 MB) + per_layer_embedder (704.6 MB) sections gathered; audio/vision/mtp sections not run by text decode",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0"
+  },
+  {
+   "arm": "litert-lm-cpu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "note": "Windows rows of gemma-4-E4B-it.litertlm captured since 2026-12-15 (UTC): the records give this size, and this sha256 where they have one",
+   "bytes": 3486040064,
+   "checked": "2026-12-23",
+   "revision": "80a37bb066c198b9464c839124b8541c33d5463f",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2198098244,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm-gpu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "note": "Windows rows of gemma-4-E4B-it.litertlm captured since 2026-12-15 (UTC): the records give this size, and this sha256 where they have one",
+   "bytes": 3486040064,
+   "checked": "2026-12-23",
+   "revision": "80a37bb066c198b9464c839124b8541c33d5463f",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2198098244,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm-gpu-igpu",
+   "platform": "windows",
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "note": "Windows rows of gemma-4-E4B-it.litertlm captured since 2026-12-15 (UTC): the records give this size, and this sha256 where they have one",
+   "bytes": 3486040064,
+   "checked": "2026-12-23",
+   "revision": "80a37bb066c198b9464c839124b8541c33d5463f",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2198098244,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm",
+   "platform": "mac",
+   "device": "Mac16,9",
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "note": "Mac16,9 rows of gemma-4-E4B-it.litertlm captured since 2026-12-15 (UTC): the records carry the Hub revision 80a37bb0, where the file is this content",
+   "bytes": 3486040064,
+   "checked": "2026-12-23",
+   "revision": "80a37bb066c198b9464c839124b8541c33d5463f",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2198098244,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
+  },
+  {
+   "arm": "litert-lm",
+   "platform": "ios",
+   "device": "iPhone19,2",
+   "model_id": "litert-community/gemma-4-E4B-it-litert-lm",
+   "since": "2026-12-15",
+   "source": "hf:litert-community/gemma-4-E4B-it-litert-lm",
+   "files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "note": "iPhone19,2 rows of gemma-4-E4B-it.litertlm captured since 2026-12-15 (UTC): the records carry the Hub revision b36a4801, where the file is this content",
+   "bytes": 3486040064,
+   "checked": "2026-12-23",
+   "revision": "80a37bb066c198b9464c839124b8541c33d5463f",
+   "resolved_files": [
+    "gemma-4-E4B-it.litertlm"
+   ],
+   "streamed_bytes": 2198098244,
+   "streamed_basis": "litertlm: the decode section's tensor bytes; the output table, whose bytes it shares with the embedder's section, is counted once",
+   "streamed_tool": "the rule of scripts/artifact_streamed_bytes.py, applied to the file's tables read by range requests",
+   "streamed_checked": "2026-12-23"
   },
   {
    "arm": "llama.cpp",
@@ -733,7 +1144,8 @@
    "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
    "resolved_files": [
     "Qwen3-0.6B-Q4_K_M.gguf"
-   ]
+   ],
+   "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
   },
   {
    "arm": "llama.cpp",
@@ -748,7 +1160,8 @@
    "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
    "resolved_files": [
     "Qwen3-0.6B-Q4_K_M.gguf"
-   ]
+   ],
+   "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
   },
   {
    "arm": "llama.cpp",
@@ -763,7 +1176,8 @@
    "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
    "resolved_files": [
     "Qwen3-1.7B-Q4_K_M.gguf"
-   ]
+   ],
+   "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
   },
   {
    "arm": "llama.cpp",
@@ -778,7 +1192,8 @@
    "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
    "resolved_files": [
     "Qwen3-1.7B-Q4_K_M.gguf"
-   ]
+   ],
+   "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
   },
   {
    "arm": "llama.cpp",
@@ -793,7 +1208,8 @@
    "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
    "resolved_files": [
     "Qwen3-4B-Q4_K_M.gguf"
-   ]
+   ],
+   "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
   },
   {
    "arm": "llama.cpp",
@@ -808,7 +1224,8 @@
    "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
    "resolved_files": [
     "Qwen3-4B-Q4_K_M.gguf"
-   ]
+   ],
+   "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
   },
   {
    "arm": "llama.cpp",
@@ -827,7 +1244,8 @@
    "streamed_bytes": 1476110476,
    "streamed_basis": "gguf: tensor bytes 3,090,917,516 minus per_layer_token_embd.weight (Q5_K) 1,614,807,040; token_embd (tied head) stays",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
   },
   {
    "arm": "llama.cpp",
@@ -846,7 +1264,8 @@
    "streamed_bytes": 1476110476,
    "streamed_basis": "gguf: tensor bytes 3,090,917,516 minus per_layer_token_embd.weight (Q5_K) 1,614,807,040; token_embd (tied head) stays",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
   },
   {
    "arm": "llama.cpp",
@@ -865,7 +1284,8 @@
    "streamed_bytes": 3023575208,
    "streamed_basis": "gguf: tensor bytes 4,961,343,656 minus per_layer_token_embd.weight (Q5_K) 1,937,768,448; token_embd (tied head) stays",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"
   },
   {
    "arm": "llama.cpp",
@@ -884,7 +1304,8 @@
    "streamed_bytes": 3023575208,
    "streamed_basis": "gguf: tensor bytes 4,961,343,656 minus per_layer_token_embd.weight (Q5_K) 1,937,768,448; token_embd (tied head) stays",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"
   },
   {
    "arm": "mlx-swift",
@@ -898,7 +1319,8 @@
    "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
    "resolved_files": [
     "model.safetensors"
-   ]
+   ],
+   "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
   },
   {
    "arm": "mlx-swift",
@@ -912,7 +1334,8 @@
    "revision": "3b1b1768f8f8cf8351c712464f906e86c2b8269e",
    "resolved_files": [
     "model.safetensors"
-   ]
+   ],
+   "sha256": "0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f"
   },
   {
    "arm": "mlx-swift",
@@ -926,7 +1349,8 @@
    "revision": "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25",
    "resolved_files": [
     "model.safetensors"
-   ]
+   ],
+   "sha256": "e240c0bdc0ebb0681bf0da0f98d9719fd6ebe269a3633f81542c13e81345651d"
   },
   {
    "arm": "mlx-swift",
@@ -948,7 +1372,8 @@
    "streamed_bytes": 1774688838,
    "streamed_basis": "safetensors: 4,270,299,718 minus embed_tokens_per_layer.{weight,scales,biases} 2,495,610,880 (8-bit-packed U32 rows, gathered per token); embed_tokens (tied head) stays",
    "streamed_tool": "scripts/artifact_streamed_bytes.py",
-   "streamed_checked": "2026-09-08"
+   "streamed_checked": "2026-09-08",
+   "sha256": "fd6e9b685b208c8f7a6b2be2cfab1f9ce0319d803c2395db533006e2d1cdf979"
   },
   {
    "arm": "mlx-swift",
@@ -986,7 +1411,8 @@
    "revision": "99c068ceeca9041275c78fbc298d193f6002bb56",
    "resolved_files": [
     "macos/qwen3_0_6b_4bit_dynamic.aimodel/main.mlirb"
-   ]
+   ],
+   "sha256": "9752caf7f72d1d38e2f3e63409f70312f6791ca6772bbace4a0b364905fed8b8"
   },
   {
    "arm": "core-ai",
@@ -1001,7 +1427,8 @@
    "revision": "02661bf3f7ea9e8ba6261c9d924cd573cd6eb5bb",
    "resolved_files": [
     "macos/qwen3_4b_4bit_dynamic.aimodel/main.mlirb"
-   ]
+   ],
+   "sha256": "9942c85b98d16a122a948bd1dfe787f1f1e280781d9513310f0804ad4705d5f3"
   },
   {
    "arm": "core-ai",
@@ -1304,7 +1731,8 @@
    "checked": "2026-10-08",
    "resolved_files": [
     "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/model.onnx"
-   ]
+   ],
+   "sha256": "35fe34321ea9b1eaa43dfa648dd199903d01d93f97dc2b24fe1d16079ebea957"
   },
   {
    "arm": "onnxruntime-genai-webgpu",
@@ -1319,7 +1747,8 @@
    "checked": "2026-10-08",
    "resolved_files": [
     "onnxruntime/webgpu/webgpu-int4-kld-block-32/model.onnx"
-   ]
+   ],
+   "sha256": "5e9fb386cb1a14009b02b43b0e0f0043e248ad5a6d3c3521c9a516062509909a"
   },
   {
    "arm": "onnxruntime-genai-cpu",
@@ -1334,7 +1763,8 @@
    "checked": "2026-10-08",
    "resolved_files": [
     "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/model.onnx"
-   ]
+   ],
+   "sha256": "9fddc5a0a7f9c51132c376db8fe44774b17a8e42d721c4d289ade16af87da0bd"
   },
   {
    "arm": "onnxruntime-genai-webgpu",
@@ -1349,7 +1779,8 @@
    "checked": "2026-10-08",
    "resolved_files": [
     "onnxruntime/webgpu/webgpu-int4-kld-block-32/model.onnx"
-   ]
+   ],
+   "sha256": "46d813105b1ae677c28f2e83a79de0d2db1b84ec6a5e344a6fcfa8ce3eba90bf"
   },
   {
    "arm": "onnxruntime-genai-cpu",

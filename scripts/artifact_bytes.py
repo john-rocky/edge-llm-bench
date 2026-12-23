@@ -28,6 +28,7 @@ Stdlib only; no network without --refresh/--check.
 import argparse
 import datetime
 import fnmatch
+import functools
 import json
 import os
 import sys
@@ -37,15 +38,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY = os.path.join(ROOT, "models", "artifact-bytes.json")
 
 
+@functools.cache
 def hf_sizes(repo, revision=None):
-    """-> (sha, {rfilename: size}) from the Hub API."""
+    """-> (sha, {rfilename: size}, {rfilename: sha256 of its content}) from the Hub API."""
     url = f"https://huggingface.co/api/models/{repo}?blobs=true"
     if revision:
         url = f"https://huggingface.co/api/models/{repo}/revision/{revision}?blobs=true"
     req = urllib.request.Request(url, headers={"User-Agent": "edge-llm-bench/artifact_bytes"})
     with urllib.request.urlopen(req, timeout=60) as r:
         d = json.load(r)
-    return d.get("sha"), {s["rfilename"]: s.get("size") for s in d.get("siblings", [])}
+    files = d.get("siblings", [])
+    return d.get("sha"), {s["rfilename"]: s.get("size") for s in files}, {s["rfilename"]: (s.get("lfs") or {}).get("sha256") for s in files}
 
 
 def local_sizes(path, files):
@@ -81,12 +84,13 @@ def resolve(entry):
     src = entry["source"]
     if src.startswith("hf:"):
         repo = src[3:]
-        sha, sizes = hf_sizes(repo, entry.get("revision"))
+        sha, sizes, hashes = hf_sizes(repo, entry.get("revision"))
         chosen = select(sizes, entry["files"], entry.get("exclude", ()))
         missing = [f for f in chosen if sizes.get(f) is None]
         if missing:
             raise RuntimeError(f"{repo}: no size for {missing} at {entry.get('revision') or 'main'}")
-        return sum(sizes[f] for f in chosen), {"revision": sha, "resolved_files": chosen}
+        return sum(sizes[f] for f in chosen), {"revision": sha, "resolved_files": chosen,
+                                               "sha256": hashes[chosen[0]] if len(chosen) == 1 else None}
     if src.startswith("local:"):
         h, sizes = local_sizes(src[6:], entry["files"])
         missing = [f for f, s in sizes.items() if s is None]
@@ -105,21 +109,22 @@ def main():
     reg = json.load(open(REGISTRY))
     today = datetime.date.today().isoformat()
     rc = 0
-    for e in reg["artifacts"]:
+    for e in reg["artifacts"] + reg.get("contents", []):
+        arm = e.get("arm", "(content)")
         if args.refresh or args.check:
             try:
                 n, detail = resolve(e)
             except Exception as ex:  # network, missing file — say which entry
-                print(f"ERROR {e['arm']} {e['model_id']}: {ex}", file=sys.stderr)
+                print(f"ERROR {arm} {e['model_id']}: {ex}", file=sys.stderr)
                 rc = 1
                 continue
             if args.check:
                 if n != e.get("bytes"):
-                    print(f"DIFF {e['arm']} {e['model_id']}: registry {e.get('bytes')} vs source {n}")
+                    print(f"DIFF {arm} {e['model_id']}: registry {e.get('bytes')} vs source {n}")
                     rc = 1
                 for k, v in detail.items():
                     if v and e.get(k) and v != e.get(k):
-                        print(f"DIFF {e['arm']} {e['model_id']}: {k} registry {e.get(k)} vs source {v}")
+                        print(f"DIFF {arm} {e['model_id']}: {k} registry {e.get(k)} vs source {v}")
                         rc = 1
             else:
                 e["bytes"] = n
@@ -128,7 +133,7 @@ def main():
                     if v:
                         e[k] = v
         b = e.get("bytes")
-        print(f"{e['arm']:<14} {e.get('platform') or '*':<8} {e['model_id']:<52} "
+        print(f"{arm:<14} {e.get('platform') or '*':<8} {e['model_id']:<52} "
               f"{(b / 1e6) if b else 0:>9.1f} MB  {e['source']}")
     if args.refresh:
         with open(REGISTRY, "w") as fh:

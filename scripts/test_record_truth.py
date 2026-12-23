@@ -146,6 +146,16 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama(), iphone()):
             self.assertIn("speed-time", doubts({**made[0], "metrics": {**made[0]["metrics"], "decodeTokensPerSecond": -1}}, made[1]))
 
+    def test_a_speed_the_memory_cannot_deliver(self):
+        """Asked too of a file that the Hub has replaced under its name: the record's sha256 says which content ran."""
+        record = litert()[0]
+        record["model"].update(id="litert-community/gemma-4-E2B-it-litert-lm", file="gemma-4-E2B-it.litertlm",
+                               sha256="3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415")
+        del record["conditions"]["elapsedSeconds"], record["metrics"]["promptTokensPerSecond"]
+        for speed, said in ((50.0, ""), (200.0, "200 tokens a second would read 1.8 times what this device's memory can deliver")):
+            record["metrics"].update(decodeTokensPerSecond=speed)
+            self.assertEqual(asked(record, "").get("speed-time"), said)
+
     def test_a_speed_written_as_text(self):
         for made in (litert(), llama(), iphone()):
             self.planted(made, "speed-time", lambda r: r["metrics"].update(decodeTokensPerSecond="97,90"))

@@ -42,7 +42,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
-                              rel, rising_mark, same_file)
+                              rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside, with_place,  # noqa: E402
@@ -492,7 +492,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     # a row without a valid run keeps its recipe and session (the runs
                     # are in raw); its decode is "—" and the grid cell carries the reason
                     approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
-                    bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else "n/a"
+                    bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else f"n/a{size_words(c) and f' ({size_words(c)})'}"
                     L.append(
                         lead + f"<td>{esc(c['quant'])}</td><td><code>{esc(c['engine'])}</code></td>"
                         f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + form_mark(c, 'decode_tps'))}</td>"

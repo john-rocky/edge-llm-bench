@@ -2613,6 +2613,45 @@ class BandwidthRegistry(unittest.TestCase):
                 self.assertEqual(used["artifact_bytes"], ran[file], (c["arm"], file))
                 self.assertTrue(used["streamed"], (c["arm"], file))
 
+    def test_the_size_is_that_of_the_content_that_ran(self):
+        older, newer = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+        model, file = "litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm"
+        def size(arm, device, platform, day, sha256=""):
+            entry = bench_common.artifact_entry(arm, model, platform, file, day, device=device, sha256=sha256)
+            return entry and (entry["bytes"], entry["streamed_bytes"])
+        for arm in ("litert-lm-cpu", "litert-lm-gpu"):
+            for day in ("2026-11-10", "2026-12-14", "2026-12-22"):      # the day does not decide
+                self.assertEqual(size(arm, "SM-S942Q", "android", day, older), (2588147712, 777983264), (arm, day))
+                self.assertEqual(size(arm, "SM-S942Q", "android", day, newer), (2481831936, 778143884), (arm, day))
+            used = bench_common.bandwidth_utilization(10.0, arm, model, "SM-S942Q", "android", file, "2026-12-22", sha256=newer)
+            self.assertEqual((used["artifact_bytes"], used["bytes"]), (2481831936, 778143884))
+            # a content nobody read, and two contents behind one number
+            self.assertIsNone(size(arm, "SM-S942Q", "android", "2026-12-22", "f" * 64))
+            self.assertIsNone(size(arm, "SM-S942Q", "android", "2026-12-22", f"{older} / {newer}"))
+        # no sha256: known until the Hub replaced the file, then only where the records gave the size or the revision
+        for arm, device, platform, known in (("litert-lm", "Mac16,9", "mac", True), ("litert-lm-cpu", "Mac16,9", "mac", True), ("litert-lm", "Mac15,7", "mac", False),
+                                             ("litert-lm", "iPhone18,1", "ios", False)):
+            self.assertEqual(size(arm, device, platform, "2026-12-13"), (2588147712, 777983264), (arm, platform))
+            self.assertEqual(size(arm, device, platform, "2026-12-20"), (2481831936, 778143884) if known else None, (arm, device))
+        for arm in ("litert-lm-cpu", "litert-lm-gpu", "litert-lm-gpu-igpu"):
+            self.assertEqual(size(arm, self.PC, "windows", "2026-11-10"), (2588147712, 777983264), arm)
+            self.assertEqual(size(arm, self.PC, "windows", "2026-12-22"), (2481831936, 778143884), arm)
+
+    def test_a_size_that_nothing_says_is_said_to_be_not_known(self):
+        self.assertEqual(render_dashboard.size_words({"status": "measured", "size_known": False}), "size not known")
+        self.assertEqual(render_dashboard.size_words({"status": "measured", "size_known": True}), "")
+        self.assertEqual(render_dashboard.size_words({"status": "missing"}), "")
+
+    def test_a_dated_entry_is_found_where_the_matrix_names_no_file(self):
+        # the Mac Studio's and the iPhone 18 Pro's Gemma rows since 2026-12-15, on the GPU and on the CPU
+        with open(bench_common.ARTIFACT_BYTES_JSON) as fh:
+            dated = [e for e in json.load(fh)["artifacts"] if e.get("since") and e.get("platform") in ("mac", "ios")]
+        self.assertTrue(any(e["arm"] == "litert-lm-cpu" for e in dated) and any(e["platform"] == "ios" for e in dated))
+        for e in dated:
+            name = render_dashboard.session_name(e["platform"], e["arm"], e["files"][0])
+            got = bench_common.artifact_entry(e["arm"], e["model_id"], e["platform"], "", e["since"], device=e.get("device") or "", session_file=name)
+            self.assertEqual((got or {}).get("bytes"), e["bytes"], (e["arm"], e["platform"], e["files"]))
+
     def test_what_our_program_read_stands_beside_the_ceiling(self):
         read, card = bench_common.bandwidth_beside(self.PC)
         self.assertTrue(read.startswith("Read by our own program on 2026-12-23, best of 15 windows: 80.4 GB/s with 12 threads (mean 79.8)."))
