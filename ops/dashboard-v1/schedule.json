@@ -22,6 +22,28 @@
         },
         "first": [
           {
+            "cells": "matrices/nights-1225-s26-gpu-first.cells",
+            "tag": "native-gpu-first",
+            "expected_hours": 4.33,
+            "timeout_hours": 6,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "native-e2b",
+              "native-b1"
+            ]
+          },
+          {
+            "cells": "matrices/nights-1225-beside-qwen06.cells",
+            "tag": "beside-qwen06",
+            "expected_hours": 0.2,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
             "cells": "matrices/nights-1225-beside-e2b.cells",
             "tag": "beside-e2b",
             "expected_hours": 1.2,
@@ -40,26 +62,14 @@
             }
           },
           {
-            "cells": "matrices/nights-1225-beside-qwen06.cells",
-            "tag": "beside-qwen06",
-            "expected_hours": 0.2,
+            "cells": "matrices/nights-1225-s26-gpu-1.cells",
+            "tag": "native-gpu-1",
+            "waits_for": "b13642-snapdragon",
+            "expected_hours": 1.04,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
             }
-          },
-          {
-            "cells": "matrices/nights-1225-s26-gpu-1.cells",
-            "tag": "native-gpu-1",
-            "waits_for": "b13642-snapdragon",
-            "expected_hours": 4.4,
-            "timeout_hours": 6,
-            "env": {
-              "GATE_RETRY": "0"
-            },
-            "instead_of": [
-              "native-e2b"
-            ]
           },
           {
             "cells": "matrices/nights-1225-s26-cpu-e2b.cells",
@@ -106,33 +116,6 @@
             "env": {
               "GATE_RETRY": "0"
             }
-          },
-          {
-            "cells": "matrices/nights-1225-s26-gpu-4b.cells",
-            "tag": "native-gpu-4b",
-            "waits_for": "b13642-snapdragon",
-            "expected_hours": 2.6,
-            "timeout_hours": 4,
-            "env": {
-              "GATE_RETRY": "0"
-            },
-            "instead_of": [
-              "native-b1",
-              "native-b2"
-            ]
-          },
-          {
-            "cells": "matrices/nights-1225-s26-cpu-gemma.cells",
-            "tag": "native-cpu-gemma",
-            "expected_hours": 2.25,
-            "timeout_hours": 4,
-            "env": {
-              "GATE_RETRY": "0"
-            },
-            "instead_of": [
-              "native-b2",
-              "native-e2b"
-            ]
           },
           {
             "cells": "matrices/nights-1225-qwen4b-chat.cells",

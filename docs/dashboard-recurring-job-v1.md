@@ -1991,7 +1991,8 @@ before the others (§16).
 `check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
 
 **The nights of 2026-12-25 to 12-27.** The first night has llama.cpp b13642 beside the pinned b13368 on every phone, in the text
-rows of Qwen3 0.6B and 1.7B, on the Galaxy S26 of Gemma 4 E2B too. They are in lists of one model each, `beside-qwen17`,
+rows of Qwen3 0.6B, on the Pixels of Qwen3 1.7B too. On the Galaxy S26 those of Qwen3 1.7B and Gemma 4 E2B follow in the second.
+They are in lists of one model each, `beside-qwen17`,
 `beside-qwen06` and `beside-e2b`, with LiteRT-LM's CPU rows in each but the S26's `beside-qwen06`, which leaves the first night room to
 spare. With these lines the text list `a` takes a whole night on the Pixel 8a and more than one on the other two, so for those two it
 has them no more (`exclude-on=`). For the same reason `t` has none on the Pixel 8a.
@@ -1999,11 +2000,15 @@ Qwen3 0.6B's short chat on the CPU has b13642 beside LiteRT-LM in turns, in `a`,
 `beside-qwen06`: the pinned llama.cpp runs it as the anchor alone, three times at the start.
 
 The S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task measured in turns on today's builds.
-`native-gpu-1` (Gemma 4 E2B, Qwen3 0.6B and 1.7B, LFM3 1.7B, MiniCPM5 2B) comes in the second night, `native-gpu-2` (four smaller
-or older models) in the third, `native-gpu-4b` (Qwen3 4B, Gemma 4 E4B) and `gpu-text` (the reply to a 1,024-token prompt) by day.
-These four wait until their llama.cpp rows name b13642 (`waits_for`). Until then the CPU lists take their hours: `native-cpu`
-(Qwen3 4B), `native-cpu-e2b` and `native-cpu-gemma` (Gemma 4). The CPU and GPU rows of `native-e2b`, `native-b1` and `native-b2`
-are in these lists, so the three rest, and their GPU rows run in no list while the four wait.
+`native-gpu-first` has four models (Qwen3 0.6B, 1.7B and 4B, Gemma 4 E2B) and begins the first night;
+`beside-qwen06` runs behind it. E2B's UD-Q4_K_XL file has no hour there: on the GPU it runs by day, with LiteRT-LM beside it,
+and its row for the CPU, in `matrices/nights-1225-s26-cpu-gemma.cells`, is in no night either.
+`native-gpu-1` (LFM3 1.7B, MiniCPM5 2B), `native-gpu-2` (four smaller or older models) and `gpu-text` (the reply to a 1,024-token
+prompt) come later. These three wait until their llama.cpp rows name b13642 (`waits_for`).
+Until then the CPU lists take their hours: `native-cpu` (Qwen3 4B) and `native-cpu-e2b`. The CPU and GPU rows of `native-e2b` and
+`native-b1` are in these lists, so the two rest. Gemma 4 E4B stays in `native-b2`: `matrices/nights-1225-s26-gpu-4b.cells` and
+`matrices/nights-1225-s26-cpu-gemma.cells` have its UD-Q4_K_XL file, 4.2 GB, and are in no night, because this file has
+no run on this phone yet, and a file of that size runs by day first.
 
 On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
 rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
@@ -2020,15 +2025,13 @@ faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/f
 LiteRT-LM's. Gemma 4 E2B and E4B get the UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's Q4_K_M is above the
 largest file the S26 loads, E2B's above the Pixel 11 Pro's. A list has every file of its models, because two engines are compared
 on a phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night. No row runs twice in
-the three nights, with two exceptions: the GPU row of an `npu1k-` list, there the NPU row's partner in the same session, and
-LiteRT-LM's CPU row of Gemma 4 E2B on the S26, which stands beside other files of llama.cpp in `native-cpu-e2b` and in
-`native-cpu-gemma`.
+the three nights, with one exception: the GPU row of an `npu1k-` list, there the NPU row's partner in the same session.
 
 The evening step reckons which lists the night holds, one behind the other under one anchor phase, and sends their files. A list
 that would end after `release_by` is passed over with a line in the log, and the next one that fits takes its hours, as in the night
 itself. It keeps its place, so it is before those lists again in the next night. A lost night moves the order by one: the next night
-starts with the first list that has not run, and what the third night would have had is left over. The S26's first night has CPU
-rows alone, so it does not depend on a build for the GPU.
+starts with the first list that has not run, and what the third night would have had is left over. The S26's first night begins
+with a GPU list: without the builds that its rows name (`engine-build=`) the job skips it.
 
 The text list `t` is in `again` on the S26: when lines of a newer release come into it, it runs once more, though
 it has run this week already. It stands behind the lists of these nights: before them it would push two of them out.

@@ -8356,8 +8356,7 @@ def protocol_rows(dj, cells, key):
 
 
 # rows that stand in two lists of the three nights, each with its reason: two engines are compared on a phone's CPU only within one set of runs
-IN_TWO_LISTS = {"s26": {"litert-lm-cpu gemma-4-E2B-it.litertlm": "native-cpu-e2b and native-cpu-gemma have different files of llama.cpp for it"},
-                "pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "tracked3 shares it with a in every week, and gpu-text stands in for a"}}
+IN_TWO_LISTS = {"pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "tracked3 shares it with a in every week, and gpu-text stands in for a"}}
 
 
 def npu_partners(rows):
@@ -8532,16 +8531,18 @@ def native_nights(tmp, dj):
                       if len(have) < 2 and not (model in builds and not gpu) and not (gpu and "litert" in have)]
         ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
            f"GPU ({alone})")
-    # the S26's lists for the GPU wait until their rows name the build they are for: until then the lists with CPU rows have their nights
+    # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
+    # rows have their nights
     first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
-    s26 = ({"native-cpu": 1, "native-cpu-e2b": 1, "native-cpu-gemma": 2, "qwen4b-chat": 2, "qwen4b-1k": 2} if any(map(dj.for_now_waits, first))
-           else {"native-gpu-1": 1, "gpu-text": 1, "native-cpu-e2b": 2, "native-gpu-2": 2})
-    s26 = {"beside-e2b": 0, "beside-qwen17": 0, "beside-qwen06": 0, **s26}
+    s26 = ({"native-cpu-e2b": 1, "native-cpu": 2, "qwen4b-chat": 2} if any(map(dj.for_now_waits, first))
+           else {"native-gpu-1": 1, "native-cpu-e2b": 2, "native-gpu-2": 2, "gpu-text": 2})
+    s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
+    tight = {t: n for t, n in s26.items() if t != "gpu-text"}       # with less room its files wait for the day
     pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 1, "native-qwen4b": 2, "qwen4b-1k": 2}
     pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
     for key, free, done, want, tree in (
-            ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), s26, pinned),
+            ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), tight, pinned),
             ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), s26, pinned),
             ("pixel11pro", 249.8, ("t",), pixel11, pinned),
             ("pixel11pro", 249.8, ("t", "a"), pixel11, pinned),
