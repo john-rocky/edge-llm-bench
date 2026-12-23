@@ -249,9 +249,14 @@ def too_few(model, target_set, runtimes, platform):
                                               "What can be compared: ./bench compare --list") + "".join(closed))
 
 
+# The model and the bits that --list begins with, as ./bench setup and the README do. The very smallest models can end without an
+# order: the answer of one shares no word with the question, or the engine's log does not name the context length it made.
+FIRST = bench_setup.FIRST_MODEL, "w4"
+
+
 def print_models(device):
-    """What a reader can compare on this computer: each model of the list with tested files of two runtimes at the same bits,
-    and what their download takes. The smallest first."""
+    """What can be compared on this computer: each model of the list with tested files of two runtimes at the same bits, and
+    what their download takes. The smallest first, behind the one to begin with (FIRST)."""
     data = model_list.load()
     if device == "linux-cpu":
         import linux_engines
@@ -269,17 +274,22 @@ def print_models(device):
                 if max(file["bytes"] for file in files) <= limit}
         large += bool(sets) and not fits
         if fits:
-            rows.append((min(fits.values()), model["id"], model["base"],
-                         ", ".join(f"{name} ({bench_setup.megabytes(size)})" for name, size in fits.items())))
-    wide = [max((len(row[column]) for row in rows), default=0) for column in (1, 2)]
-    print(f"{len(rows)} models can be compared on {where}. Type the short name or the full one.\n")
-    print(f"{'Short name':<{wide[0]}}  {'Full name':<{wide[1]}}  --set (download)")
-    for _, short, full, sets in sorted(rows):
+            first = model["base"] == FIRST[0] and FIRST[1] in fits
+            names = sorted(fits, key=lambda name: first and name != FIRST[1])  # its set to begin with stands first too
+            rows.append((not first, min(fits.values()), model["id"], model["base"],
+                         ", ".join(f"{name} ({bench_setup.megabytes(fits[name])})" for name in names)))
+    rows.sort()
+    wide = [max((len(row[column]) for row in rows), default=0) for column in (2, 3)]
+    print(f"{len(rows)} models can be compared on {where}. Type the short name or the full one.")
+    if rows and not rows[0][0]:
+        print("Begin with the first one: it is small, and its report can say which engine is faster.")
+    print(f"\n{'Short name':<{wide[0]}}  {'Full name':<{wide[1]}}  --set (download)")
+    for _, _, short, full, sets in rows:
         print(f"{short:<{wide[0]}}  {full:<{wide[1]}}  {sets}")
     if large:
         print(f"\n{large} more need more memory than this computer has.")
     if rows:
-        print(f"\nTo download the first one: ./bench compare {min(rows)[1]} --set {min(rows)[3].split()[0]} --fetch")
+        print(f"\nTo download the first one: ./bench compare {rows[0][2]} --set {rows[0][4].split()[0]} --fetch")
     print(f"For files of your own: ./bench compare myteam/MyModel --set w4 {file_words(runtimes)}")
 
 

@@ -3618,6 +3618,62 @@ class CompareTest(unittest.TestCase):
             rc, output, _ = self.cli("--list")
         self.assertIn("1 more need more memory than this computer has.", output)
 
+    # What Qwen3-0.6B-Q4_0.gguf answers to the long text with llama.cpp b13368 on a CPU, whole: 256 tokens, thinking on.
+    FIRST_ANSWER = (
+        "<think>\nOkay, so the user provided a list of 17 numbered blocks, all of which are filler text with no information. They want me to "
+        "list 25 distinct things that on-device AI allows a phone to do that a cloud model cannot. Each item needs two full sentences of "
+        "explanation, and I have to do this for each of the 25 items, not stopping early.\n\nFirst, I need to recall what on-device AI "
+        "entails. On-device AI refers to AI models that run locally on a device, not on a cloud. The key here is that on-device AI doesn't "
+        "require a cloud connection, so it can handle tasks like natural language processing, image recognition, and other tasks that "
+        "require local processing.\n\nNow, I need to come up with 25 distinct things. Let me think of different areas where on-device AI can "
+        "be applied. For example, natural language processing, image recognition, video processing, and other tasks that require local "
+        "processing. Each of these can be a separate item with two sentences explaining their functionality.\n\nLet me start with natural "
+        "language processing. On-device AI can process text input, like answering questions, writing emails, or summarizing text. The "
+        "sentences could explain how it works and its benefits.\n\nNext, image recognition. On")
+    # What LiteRT-LM v0.21.0 writes when it loads Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm with 2,048 tokens of context.
+    FIRST_LOG = ("INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null\n",
+                 "VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 "
+                 "(decode).\n")
+
+    def test_the_first_model_of_the_list_can_be_ordered(self):
+        """A user begins with the first line. On each kind of computer it is a small model whose report can name a faster engine: on
+        Linux with what its two files write, on a Mac by its stored runs."""
+        (base, bits), repo = compare.FIRST, Path(compare.__file__).resolve().parents[1]
+        data = json.loads((repo / "models/tracked-models.json").read_text())
+        model = model_list.find(data, base)
+        for device, platform, runtimes in (("linux-cpu", "linux-cpu", ("litert-lm", "llama.cpp")), (compare.DEVICE, "mac", model_files.RUNTIMES)):
+            with self.subTest(device=device), patch.object(model_list, "load", return_value=data), \
+                    patch.object(compare, "memory_bytes", return_value=16_000_000_000), contextlib.redirect_stdout(io.StringIO()) as out:
+                compare.print_models(device)
+                lines = out.getvalue().splitlines()
+                first = lines[next(n for n, line in enumerate(lines) if line.startswith("Short name")) + 1]
+                self.assertRegex(first, rf"^{re.escape(model['id'])} +{re.escape(base)} +{bits} \(\d+ MB\)")
+                self.assertIn(f"To download the first one: ./bench compare {model['id']} --set {bits} --fetch", lines)
+                files = compare.comparable(model, runtimes, platform)[bits]
+                self.assertLessEqual({"litert-lm", "llama.cpp"}, {file["runtime"] for file in files})
+                self.assertLess(sum(file["bytes"] for file in files), 1_500_000_000)
+        # on Linux
+        self.on_linux()
+        real = linux.llama_result
+        with patch.object(linux, "llama_result", lambda *of: (real(*of)[0], real(*of)[1] and self.FIRST_ANSWER)):
+            output, order = self.linux_order(log=self.FIRST_LOG)
+        self.assertEqual(order[1:], ["On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer."], output)
+        self.assertIn("at reading the prompt", order[0])
+        # on a Mac: the listed LiteRT-LM file beside a file of the same bits, in one session
+        task, named, runs = "long-context-1024-gen256", set(), {}
+        litert = next(file["file"] for file in files if file["runtime"] == "litert-lm")
+        with (repo / "results/summary/device-runs.csv").open(newline="") as stream:
+            for row in csv.DictReader(stream):
+                if (row["platform"], row["task"]) == ("mac", task) and base.split("/")[1] in row["model_id"] and (
+                        row["model_file"] == litert if row["runtime"] == "litert-lm" else row["runtime"] in model_files.RUNTIMES):
+                    runs.setdefault(row["campaign"], {}).setdefault((row["runtime"], row["model_id"]), []).append(row)
+        for sides in runs.values():
+            arms = {runtime: (runtime, compare.warm_arm(rows)) for (runtime, _), rows in sides.items()}
+            for other in arms.keys() - {"litert-lm"} if "litert-lm" in arms else ():
+                named |= {metric for metric in ("prefill_tps", "decode_tps") if render_leaderboard.order_words(
+                    "mac", task, arms["litert-lm"], arms[other], metric).endswith(" is faster (same bits)")}
+        self.assertEqual(named, {"prefill_tps", "decode_tps"})
+
     def test_every_listed_name_is_taken(self):
         """What --list of this checkout prints is what compare takes."""
         data = json.loads((Path(compare.__file__).resolve().parents[1] / "models/tracked-models.json").read_text())

@@ -9,7 +9,8 @@ On a Mac, an ExecuTorch file and a Core AI file of the model join them when the 
 ./bench compare --list
 ```
 
-This prints the models that this computer can compare, with their download sizes. `compare` takes the short name in the
+This prints the models that this computer can compare, with their download sizes. The first one is the one to begin with: it
+is small, and its report can say which engine is faster. The others follow by size. `compare` takes the short name in the
 first column as well as the full name. It also takes the full name of any other model on the Hugging Face Hub, and looks
 for its files there.
 
