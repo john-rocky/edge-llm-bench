@@ -295,9 +295,10 @@ def headline(side):
     if not kind:
         return "No profile: neither the engine's timers nor the sampler left a usable result. The notes say why.", ""
     group = side[kind]["decode"]["groups"][0]
-    first = f"{round(100 * group['share'])} % of decode time is spent {'' if group['words'].split()[0].endswith('ing') else 'in '}{group['words']}."
+    whose = "the decode time of the thread that gives the answer" if kind == "functions" else "decode time, by the engine's own timers,"
+    first = f"{round(100 * group['share'])} % of {whose} is spent {'' if group['words'].split()[0].endswith('ing') else 'in '}{group['words']}."
     named = [i for i in group["items"] if i["name"] and i["share"] >= 0.01][:3] if group["words"] != read_ops.BETWEEN else []
-    return first, "Mostly " + ", ".join(f"{i['name']} ({round(100 * i['share'])} %)" for i in named) + "." if named else ""
+    return first, "Mostly, as shares of the same time: " + ", ".join(f"{i['name']} ({round(100 * i['share'])} %)" for i in named) + "." if named else ""
 
 
 def load(out):
@@ -402,7 +403,8 @@ def analyse(row, sides, launches, unit):
             side["operations"] = operations(side, mine, control)
         except read_ops.NoTimers as e:
             notes.append(f"{side['label']}, per operation: {e}.")
-            complete = complete and side["runtime"] != "litert-lm"
+            # LiteRT-LM's library for a computer has no such timers at all: nothing is missing there
+            complete = complete and not (side["runtime"] == "litert-lm" and row["record"]["device"].get("systemName") == "Android")
         try:
             side["functions"], side["flames"], more = functions(side, mine, control)
             notes += more
@@ -472,6 +474,8 @@ def build(out):
     with open(os.path.join(out, "profile.json"), "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=1)
         fh.write("\n")
+    import where
+    result["next"] = where.steps(row["record"], row["stored"])      # of today's lists: on the page, not among the run's data
     with open(os.path.join(out, "profile.html"), "w", encoding="utf-8") as fh:
         fh.write(render(result))
     return result

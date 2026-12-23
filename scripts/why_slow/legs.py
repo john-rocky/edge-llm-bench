@@ -58,13 +58,16 @@ def is_engine_version(text, runtime, pins):
 
 
 def sides_for(record, beside, all_rows, pins):
-    """The row's side, then one per --beside: an engine version, a runtime's name, or another row's name."""
+    """The row's side, then one per --beside: an engine version, a runtime's name, a model file, or another row's name."""
     first = side_of(record)
     out = [first]
     for text in beside:
         if is_engine_version(text, first["runtime"], pins):
             gpu = f"{text}-pregpu"       # the row ran a release's GPU build: of the other release the same kind
             out.append(side_of(record, engine=gpu if first["engine"].endswith("-pregpu") and gpu in pins.get(first["runtime"], {}) else text))
+            continue
+        if path := rows_mod.model_file(text, first["runtime"]):
+            out.append(rows_mod.with_file(first, path))
             continue
         if rows_mod.ARM.match(text):
             _, source = rows_mod.beside_runtime(record, text, all_rows)

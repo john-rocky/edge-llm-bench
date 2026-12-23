@@ -52,8 +52,8 @@ def device_minutes(text):
 
 def options(argv):
     ap = argparse.ArgumentParser(prog="bench profile", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("row", nargs="*", help="a record file, words of the row's name, or a .cells file")
-    ap.add_argument("--beside", action="append", default=[], metavar="VERSION|RUNTIME|ROW",
+    ap.add_argument("row", nargs="*", help="a record file, the folder of a comparison, words of the row's name, or a .cells file")
+    ap.add_argument("--beside", action="append", default=[], metavar="VERSION|RUNTIME|MODEL FILE|ROW",
                     help="profile this too and show the difference, largest first (may be given again)")
     ap.add_argument("--dry-run", action="store_true", help="print what would run; no phone, no network")
     ap.add_argument("--page", metavar="FOLDER", help="make the page again from an earlier run's folder")
@@ -204,12 +204,23 @@ def default_folder(record):
     return os.path.join(ROOT, "results", "raw", f"{datetime.date.today().isoformat()}-profile-{slug(device)}-{slug(record['runtime'])}-{slug(model)}")
 
 
+def next_folder(folder):
+    """The folder, or the first of <folder>-2, -3, ... when a finished run is in it: the same row runs again the same day, with a new model
+    file for example. One without a page is not stepped over: start_folder says what is in it."""
+    n, free = 1, folder
+    while os.path.isfile(os.path.join(free, "profile.html")):
+        n += 1
+        free = f"{folder}-{n}"
+    return free
+
+
 def profile_row(name, args, all_rows, out=None):
     """One row by name or record file -> report.build's result, or None after a dry run."""
     record, stored = rows_mod.record_of(name, all_rows)
-    out = os.path.abspath(out or args.out or default_folder(record))
+    out = os.path.abspath(out or args.out or next_folder(default_folder(record)))
     beside = [(rows_mod.ARM.match(text) and rows_mod.in_same_folder(name, record, text)) or text for text in args.beside]
-    args = argparse.Namespace(**dict(vars(args), beside=beside))
+    args = argparse.Namespace(**dict(vars(args), beside=beside, around=rows_mod.compared_files([name, *beside])))
+    print(f"The row: {rows_mod.name_of_record(record)}", flush=True)
     run = on_phone if record.get("device", {}).get("systemName") == "Android" else on_this_computer
     return run(record, stored, name, args, all_rows, out)
 
@@ -248,6 +259,11 @@ def main(argv=None):
                 print(NOTHING_RAN)
             return code
         name = " ".join(args.row)
+        if os.path.isdir(os.path.expanduser(name)):
+            import profile_next
+            name, beside, chosen = profile_next.row_in(os.path.expanduser(name))
+            args.beside = args.beside or beside
+            print(chosen)
         android = rows_mod.record_of(name)[0].get("device", {}).get("systemName") == "Android"
         tool = "gcloud" if args.ddp else "adb"
         if android and not args.dry_run and not shutil.which(tool):

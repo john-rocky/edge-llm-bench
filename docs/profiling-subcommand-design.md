@@ -42,16 +42,23 @@ git sparse-checkout add '/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-
 ./bench profile "Pixel 8a litert-lm-cpu litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm long-context-1024-gen256" --beside llama.cpp
 ./bench profile results/raw/<campaign>/app-path-android/<record>.json --beside <runtime>
 ./bench profile <row> --ddp akita-35              # a phone of a device lab (billed; at most 15 device minutes)
+./bench profile <a comparison's folder>           # the place where LiteRT-LM is furthest behind, beside the runtime ahead of it
+./bench profile <row> --beside path/to/the/new.litertlm    # a repaired model file beside the row's own
 ./bench profile <file>.cells --campaign <name>    # its Android rows: LiteRT-LM, and llama.cpp on the CPU
 ./bench profile --page <folder>                   # the page again, from what an earlier run left
 ```
 
 A row is a record file, or words of the row as `results/summary/device-runs.csv` has them. Words that fit no
-row, or rows that differ, are answered with what to add. `--beside` takes an engine version, a runtime or another row, and
-may be given again. At the end the command also says where the row stands on the page of `./bench page`, when it was last
-measured and which list measures it again. A runtime is looked for in the record file's own folder first, where a comparison keeps both sides, then in
-the table. `--dry-run` prints what would run. Exit: 0 the page is complete, 1 something is missing in it (the page
-says what), 2 nothing to run, 3 another driver is on the phone.
+row, or rows that differ, are answered with what to add. `--beside` takes an engine version, a runtime, a model file or another
+row, and may be given again. A runtime is looked for in the record file's own folder first, where a comparison keeps both sides,
+then in the table. The page of `./bench page` has the finished command under each number that can be profiled. `--dry-run` prints
+what would run. Exit: 0 the page is complete, 1 something is missing in it (the page says what), 2 nothing to run, 3 another
+driver is on the phone.
+
+**From a slow number to its reason, and on to the next number.** Where LiteRT-LM is behind, the report of
+[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. The profile ends with three lines, on the page
+under "What comes next": the command that runs a changed model file beside the row's own on the same machine, where the row
+stands on the page of `./bench page` or in its comparison, and when it is measured next or how to measure it now.
 
 **`--beside` says where two sides spend their time, not which is faster.** Its parts come from one sampled launch a side. A
 sentence on speed comes only from the launches without a profiler, and only where the rule of every table here allows an order
@@ -97,7 +104,9 @@ where `kernel.perf_event_paranoid` allows it, `sample` on a Mac.
   time it was not running. The parts are shares of the time the engine itself measured for the same launch. The other
   threads have a table of their own: four threads that share a step are not four times its length.
 - **By operation** is the engine's table. Sampling, copies and handing work to a delegate are in none of its rows; they are
-  the row "between the operations", so that the parts add up.
+  the row "between the operations", so that the parts add up. An operation's time holds everything that happens while it runs,
+  waiting for the other threads and repacking too. By function those have lines of their own, so the two tables give the same
+  kind of work different shares: 6.8 % and 16 % for the attention of the stored example.
 - LiteRT-LM's prompt and decode are told apart by names on the stacks (`Tasks::Prefill`, `Tasks::Decode`). llama.cpp's
   stacks have none: its own two durations are laid back from its last computation.
 - The page's notes say what is wrong or missing: samples the profiler's report left out, a launch that ran on another

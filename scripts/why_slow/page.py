@@ -5,6 +5,8 @@ import json
 
 PHASE = {"decode": "Decode", "prefill": "Prompt"}
 KIND = {"functions": "by function, of the thread that gives the answer", "operations": "by operation (the engine's own timers)"}
+SPANS = ("An operation's time holds everything that happens while it runs, waiting for the other threads and repacking too; by function those stand "
+         "in lines of their own. So the two tables give one kind of work different shares. ")
 QUIET = ("waiting for the other threads", "not running", "not running, or in a sample that is missing", "not running, which includes waiting for the GPU", "between the operations")
 
 CSS = """
@@ -150,7 +152,8 @@ def phase_section(side, phase, many):
     out = [f"<section><h2>{PHASE[phase]}: where the time goes{': ' + e(side['label']) if many else ''}</h2>"]
     for n, kind in enumerate(kinds):
         t = side[kind][phase]
-        body = (f"<p class=soft>{ms(t['ms'])} ms per {t['per']}, {KIND[kind]}. {check(kind, t)} Tap a line for the names in it.</p>" + group_list(t))
+        body = (f"<p class=soft>{ms(t['ms'])} ms per {t['per']}, {KIND[kind]}. {check(kind, t)} Every percentage is a share of the {ms(t['ms'])} ms. "
+                f"{SPANS if kind == 'operations' and len(kinds) > 1 else ''}Tap a line for the names in it.</p>" + group_list(t))
         if t.get("ggml"):
             body += ("<h3>The same samples by graph operation</h3><div class=scroll><table><tr><th>operation</th><th>share</th><th>ms</th></tr>" +
                      "".join(f"<tr><td>{e(o['name'])}</td><td>{share(o['share'])}</td><td>{ms(o['ms'])}</td></tr>" for o in t["ggml"][:15]) + "</table></div>")
@@ -243,6 +246,9 @@ def render(result):
     parts += [flame_section(result, quiet_names(result)), speed_section(result)]
     if result["notes"]:
         parts.append("<section><h2>What to keep in mind</h2><ul>" + "".join(f"<li>{e(n)}</li>" for n in result["notes"]) + "</ul></section>")
+    if result.get("next"):
+        parts.append("<section><h2>What comes next</h2>" + "".join(f"<p>{e(words)}{f'<br><code>{e(command)}</code>' if command else ''}</p>"
+                                                                   for words, command in result["next"]) + "</section>")
     launches = "".join(f"<p><b>{e(leg['name'])}</b><br><code>{e(leg['command'])}</code></p>" for leg in result["launches"])
     unit = "; ".join(f"{k} {v}" for k, v in result["unit"].items())
     parts.append(f"<section><details><summary><b>What ran</b></summary><p class=soft>{e(unit)}</p>{launches}</details></section>")

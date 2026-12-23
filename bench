@@ -13,7 +13,8 @@
   ./bench autopilot --switches              # what this checkout may push, publish or spend, and which file says so
   ./bench regress <cells-file> --engine <runtime> --baseline engine:<version>|campaign:<part of a folder name>
                   [--version vX] [--platform ...] [--campaign NAME] [--report]
-  ./bench profile <row> [--beside <version|runtime|row>] [--ddp <DDP device id>]   # a row name, a record or a cells file
+  ./bench profile <row> [--beside <version|runtime|model file|row>] [--ddp <DDP device id>]   # a row name, a record, a cells file or
+                  # a comparison's folder
                   # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
   ./bench memory  <record | row>            # one stored run's memory over time: load, prompt and reply apart
                   # (docs/memory-of-one-run.md)
@@ -458,7 +459,7 @@ def main():
         from pair import main as pair_main
         return pair_main(forwarded[1:])
 
-    sub.add_parser("profile", help="where an Android row's time goes: it runs again with a profiler")
+    sub.add_parser("profile", help="where a row's time goes: it runs again with a profiler")
     if forwarded[:1] == ["profile"]:
         return do_profile(forwarded[1:])
 

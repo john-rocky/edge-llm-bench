@@ -59,6 +59,7 @@ from litertlm_npu_mac import first_step_at_most
 import model_bits
 import model_list
 import no_winner
+import profile_next
 import program_names
 import render_leaderboard
 import run_mac_matrix as matrix
@@ -1288,6 +1289,7 @@ def stopped(directory, manifest):
     return f"stopped after {len(done)} of {len(planned)} measurements; there is no report"
 
 
+@profile_next.closes
 def report(directory, manifest):
     """Whether all checks passed, the tables of one comparison and the lines under them. A number is the median of the starts
     that count."""

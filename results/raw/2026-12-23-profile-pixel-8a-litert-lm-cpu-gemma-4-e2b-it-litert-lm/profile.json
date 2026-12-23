@@ -3520,8 +3520,8 @@
   "litert-lm-cpu v0.19.0: the same command read the prompt at 260.6 tokens a second now and at 193.5 in the stored row. The profile explains the run of now."
  ],
  "complete": true,
- "headline": "69 % of decode time is spent in matrix multiplication.",
- "names": "Mostly xnn_qs8_qc4w_gemm_minmax_fp32_ukernel_1x16c8__neoni8mm (26 %), xnn_qs8_qc2w_gemm_minmax_fp32_ukernel_1x8c4__neondot (25 %), xnn_qd8_f32_qc2w_gemm_minmax_ukernel_1x8c4__neondot (8 %).",
+ "headline": "69 % of the decode time of the thread that gives the answer is spent in matrix multiplication.",
+ "names": "Mostly, as shares of the same time: xnn_qs8_qc4w_gemm_minmax_fp32_ukernel_1x16c8__neoni8mm (26 %), xnn_qs8_qc2w_gemm_minmax_fp32_ukernel_1x8c4__neondot (25 %), xnn_qd8_f32_qc2w_gemm_minmax_ukernel_1x8c4__neondot (8 %).",
  "differences": [],
  "launches": [
   {

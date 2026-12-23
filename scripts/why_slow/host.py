@@ -29,9 +29,15 @@ MATRIX = os.path.join(ROOT, "scripts", "bench_matrix_mac.sh")
 
 
 def sides_for(record, beside, all_rows):
-    """The row, then one record per --beside: a runtime's name or another row's name on the same machine."""
-    records = [record]
+    """The row, then one record per --beside: a runtime's name, a model file, or another row's name on the same machine."""
+    records, files = [record], {}
     for text in beside:
+        if path := rows_mod.model_file(text, rows_mod.arm(record["runtime"])[0]):
+            if record["device"].get("systemName") != "Linux":
+                raise CannotProfile("--beside a model file: on Android and Linux. A Mac's runner takes a model by its name on the Hugging Face Hub")
+            files[len(records)] = path
+            records.append(record)
+            continue
         if rows_mod.ARM.match(text) or text in {r["runtime"] for r in all_rows}:
             text = rows_mod.beside_runtime(record, text, all_rows)[1]
         records.append(rows_mod.record_of(text, all_rows)[0])
@@ -45,7 +51,10 @@ def sides_for(record, beside, all_rows):
             backend = "gpu"          # the Mac runner's default for every runtime
         out.append({"key": "abcdefgh"[n], "label": f"{rec['runtime']} {rec['engineVersion'][:12]}", "arm": rec["runtime"], "runtime": runtime,
                     "backend": backend or "cpu", "engine": rec["engineVersion"], "modelId": model["id"],
-                    "file": os.path.basename(model.get("file") or model.get("primaryFile") or model["id"]), "task": rec["task"], "record": rec})
+                    "file": os.path.basename(model.get("file") or model.get("primaryFile") or model["id"]), "task": rec["task"], "record": rec,
+                    "repo": model.get("hfRepoId"), "modelSha256": model.get("sha256"), "modelBytes": None})
+        if n in files:
+            out[n] = dict(rows_mod.with_file(out[0], files[n]), key=out[n]["key"], record=rec)
     return rows_mod.say_models(out)
 
 
@@ -240,10 +249,10 @@ def linux(sides, args, keep):
             asset = releases.get(side["runtime"])
             if not asset or asset["tag"] != side["engine"]:
                 raise CannotProfile(f"{side['label']}: the Linux builds on record are " + ", ".join(f"{k} {v['tag']}" for k, v in releases.items()))
-            model = side["record"]["model"]
-            path = phone.own_model({"modelId": model["id"], "repo": model.get("hfRepoId"), "file": side["file"], "modelSha256": model.get("sha256"), "modelBytes": None}, given.get(side["key"]))
+            path = phone.own_model(side, given.get(side["key"]), getattr(args, "around", ()))
             if not path:
-                raise CannotProfile(f"{side['label']}: {side['file']} is not on this computer: --model-file <path>")
+                raise CannotProfile(f"{side['label']}: {side['file']} is not on this computer: not in the Hugging Face cache, and not where the row's "
+                                    f"comparison had it. {rows_mod.how_to_download(side)}--model-file names it")
             if args.dry_run:        # says what would run; the engine is not downloaded for that
                 program = runner.Path(f"llama-{asset['tag']}") / "llama-server"
             else:

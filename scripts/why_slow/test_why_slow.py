@@ -5,11 +5,13 @@ real file format, and the script that runs on the phone runs here under sh.
   python3 scripts/why_slow/test_why_slow.py
 """
 import contextlib
+import html
 import io
 import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -18,6 +20,7 @@ import tempfile
 import time
 import types
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -597,7 +600,8 @@ class SameFolder(unittest.TestCase):
         self.addCleanup(setattr, why.shutil, "which", why.shutil.which)
         why.shutil.which = lambda tool, *a, **k: tool                # gcloud need not be installed here
         why.on_phone = lambda record, stored, name, args, all_rows, out: seen.append(args.beside)
-        self.assertEqual(why.main([self.mine, "--beside", "llama.cpp", "--beside", "v0.20.2", "--beside", "executorch-xnnpack", "--ddp", "akita-35"]), 0)
+        with unittest.mock.patch.object(why.shutil, "which", lambda tool: f"/bin/{tool}"):        # not every computer has gcloud
+            self.assertEqual(why.main([self.mine, "--beside", "llama.cpp", "--beside", "v0.20.2", "--beside", "executorch-xnnpack", "--ddp", "akita-35"]), 0)
         self.assertEqual(seen, [[want, "v0.20.2", "executorch-xnnpack"]])
 
 
@@ -628,8 +632,13 @@ class WhereTheRowStands(unittest.TestCase):
         self.put("t.cells", self.line.replace("1024-gen256", "4096-gen256"), self.line)
         self.put("s.cells", self.line)
         place, again = self.said()
+        now = f"echo {shlex.quote(self.line)} > /tmp/row.cells && ./bench matrix /tmp/row.cells --platform android"
         self.assertEqual(place, "This row on the page of ./bench page: Pixel 8a, CPU, Qwen 3 0.6B, long-context-1024-gen256. Last measured 2026-12-14.")
-        self.assertEqual(again, "Measured again by matrices/t.cells:3, on the schedule of the Pixel 8a. When: ./bench dashboard-job auto --dry-run")
+        self.assertEqual(again, "Measured again by matrices/t.cells:3, on the schedule of the Pixel 8a; ./bench dashboard-job auto --dry-run says when. "
+                                f"Now, on a phone of your own: {now}")
+        alone = os.path.join(self.tmp, "row.cells")
+        subprocess.run(["sh", "-c", now.partition(" > ")[0] + f" > {shlex.quote(alone)}"], check=True)       # the line is a list of its own
+        self.assertEqual(self.where.line_of(record(), alone), 1)
         self.put("m.cells", self.line)
         self.assertIn("matrices/m.cells:2, on the schedule of the Pixel 8a, once a month", self.said()[1])
 
@@ -642,11 +651,277 @@ class WhereTheRowStands(unittest.TestCase):
     def test_a_list_nobody_schedules(self):
         self.put("s.cells", self.line)                                # another phone's
         self.put("tracked-onchange.cells", self.line)
-        self.assertEqual(self.said()[1], "No schedule measures it again. It is in matrices/tracked-onchange.cells:2, matrices/s.cells:2, which a person starts with ./bench matrix.")
+        self.assertEqual(self.said()[1], f"Nothing measures it again by itself. Now: echo {shlex.quote(self.line)} > /tmp/row.cells && "
+                                         "./bench matrix /tmp/row.cells --platform android")
 
     def test_no_list_and_no_table(self):
         self.put("t.cells", "not a line of a list")
-        self.assertEqual(self.said(campaign=""), ["This run is in no table of this repository.", "No list measures it again: a new number comes when somebody runs it."])
+        self.assertEqual(self.said(campaign=""), ["This run is in no table of this repository.",
+                                                     "Nothing measures it again by itself: no list in matrices/ has this row."])
+
+    def test_a_new_file_beside_this_one(self):
+        source = "results/raw/c/app-path-android/x.json"
+        for rec, more in ((record(), " --controls 2"), (record("litert-lm-gpu"), " --controls 3")):
+            self.assertEqual(self.said(rec, source=source)[0], "Changed the model file? This runs the new one beside this row's, on the same machine: "
+                             f"./bench profile {source} --beside path/to/the/new.litertlm{more}")
+        self.assertIn("--beside path/to/the/new.gguf", self.said(record("llama.cpp"), source=source)[0])
+        linux = dict(record("litert-lm"), device={"systemName": "Linux", "modelIdentifier": "Example CPU"})
+        self.assertTrue(self.said(linux, source=source)[0].endswith("--beside path/to/the/new.litertlm"))          # one launch a side there
+        for rec in (record("litert-lm-npu"), dict(record(), device={"systemName": "macOS", "modelIdentifier": "Mac16,9"})):
+            self.assertNotIn("Changed the model file", self.said(rec, source=source)[0])
+        self.assertEqual(len(self.said(source=source)), 3)
+
+    def test_a_run_of_a_comparison(self):
+        folder = os.path.join(self.tmp, "c w")
+        os.makedirs(os.path.join(folder, "app-path-android"))
+        plan = {"base": "test/toy", "set": "w8", "files": [{"runtime": "litert-lm", "local": "/m/old.litertlm"}, {"runtime": "llama.cpp", "local": "/m/x.gguf"}]}
+        source = os.path.join(folder, "app-path-android", "x.json")
+        for more, device in (({"platform": "android", "device": "s26"}, " --device s26"), ({"platform": "linux-cpu"}, ""), ({}, "")):
+            OnThePhone.write(os.path.join(folder, "compare.json"), json.dumps(dict(plan, **more)))
+            new, report_, again = self.said(source=source)
+            self.assertIn(f"./bench profile {shlex.quote(source)} --beside path/to/the/new.litertlm", new)
+            self.assertTrue(report_.endswith(f"./bench compare --report {shlex.quote(folder)}"), report_)
+            self.assertTrue(again.endswith(f": ./bench compare test/toy --set w8{device} --file llama.cpp=/m/x.gguf --file litert-lm=path/to/the/new.litertlm"), again)
+            self.assertIn("(with litert-lm=/m/old.litertlm there: with the old one)", again)
+        plan = {"base": "test/toy", "set": "w8", "files": [{"runtime": "litert-lm", "file": "old.litertlm"}]}      # a file of the Hub
+        self.assertEqual(self.where.compare_again(plan, "litert-lm"), (
+            "Nothing measures it again by itself. The same comparison now, with the new file (without the last --file: with the old one):",
+            "./bench compare test/toy --set w8 --file litert-lm=path/to/the/new.litertlm"))
+
+
+class FromAComparison(unittest.TestCase):
+    """The way from a comparison's report to the profile: one line to copy, or the comparison's folder."""
+
+    def setUp(self):
+        import test_compare
+        self.kinds = test_compare.CompareTest, test_compare.PhoneCompareTest
+
+    def case(self, kind=0):
+        """A comparison of compare's own tests, in its own folder."""
+        case = self.kinds[kind]("cli")
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        return case
+
+    def linux(self, **speeds):
+        case = self.case()
+        case.on_linux()
+        import run_linux_cpu
+        run_linux_cpu.machine.return_value[0].update(systemName="Linux")
+        rc, screen, error, _ = case.linux_run("test/toy", replies=("fits",) * 4, **speeds)
+        self.assertEqual((rc, error), (0, ""))
+        return case, case.private_record_dir(), screen
+
+    def profile(self, *argv):
+        """(exit code, what it printed) of a dry run."""
+        import host
+        import run_linux_cpu
+        import why
+        out = io.StringIO()
+        with unittest.mock.patch.object(why.rows_mod, "load", lambda path=None: []), unittest.mock.patch.object(host, "perf_allowed", lambda: None), \
+                unittest.mock.patch.object(run_linux_cpu, "machine", lambda: ({}, {"cpuThreads": 3, "cpusAllowedList": "1,3,5"})), \
+                unittest.mock.patch.object(run_linux_cpu, "RUNS", run_linux_cpu.RUNS), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            return why.main([*argv, "--dry-run"]), out.getvalue()
+
+    def the_line(self, text):
+        """(its words, its command) of a report. Under it stands only what every report ends with."""
+        above, _, rest = text.partition(" Where the time goes")
+        command, *end = rest.split("\n", 1)[1].strip("\n").splitlines()
+        self.assertRegex(end[-1], "^(All checks passed|Not all checks passed|Every)", text)
+        self.assertLessEqual(len([line for line in end if line]), 2, text)          # where the log is, and the last line
+        return above.splitlines()[-1] + " Where the time goes" + rest.split("\n", 1)[0], command
+
+    def test_the_report_of_a_linux_computer_has_the_line(self):
+        case, folder, screen = self.linux(llama=(4, 4, 4))
+        report_again = case.cli("--report", str(folder))[1]
+        for text in (screen, report_again):
+            words, command = self.the_line(text)
+            self.assertEqual(words, "LiteRT-LM is furthest behind at reading the prompt in native-benchmark-1024x256: the number of llama.cpp is 2.00 times "
+                                    "as high. Where the time goes, in both:")
+            self.assertRegex(text, r"On the CPU, llama\.cpp (?:is|gives) 2\.00 times ")       # the report's own words
+            argv = shlex.split(command)
+            self.assertEqual((argv[:2], argv[3:]), (["./bench", "profile"], ["--beside", "llama.cpp"]))
+        rc, said = self.profile(*argv[2:])
+        self.assertEqual(rc, 0, said)
+        self.assertIn("The row: Example CPU litert-lm test/toy-litert", said)
+        self.assertIn(" native-benchmark-1024x256 ctx2048\n", said)
+        self.assertIn("litert-lm ", said)
+        self.assertIn("llama-server -m ", said)                       # the model file is found without --model-file
+        by_folder = self.profile(str(folder))
+        self.assertEqual(by_folder[0], 0, by_folder[1])
+        self.assertTrue(by_folder[1].startswith(words.partition(" Where the time goes")[0] + "\n"), by_folder[1])
+        self.assertEqual(by_folder[1].splitlines()[1:], said.splitlines())
+
+    def test_nowhere_behind(self):
+        case, folder, screen = self.linux()
+        self.assertNotIn("bench profile", screen + case.cli("--report", str(folder))[1])
+        rc, said = self.profile(str(folder))
+        self.assertEqual(rc, 2)
+        self.assertIn("behind nowhere. One of these profiles a row of it:\n  ./bench profile ", said)
+        rc, said = self.profile(*shlex.split(said.splitlines()[-1])[2:])
+        self.assertEqual((rc, said.count("The row: ")), (0, 1), said)
+
+    def test_no_order_no_line(self):
+        """A number that may not be called the worse one leads nowhere: here the starts overlap."""
+        case, folder, _ = self.linux(llama=(4, 1, 4))
+        self.assertNotIn("bench profile", case.cli("--report", str(folder))[1])
+
+    def test_a_phone(self):
+        case = self.case(1)
+        folder = case.phone_records()
+        listed = {f["runtime"]: f["file"] for f in json.loads((folder / "compare.json").read_text())["files"]}
+        for path in (folder / "app-path-android").glob("l*.json"):
+            rec = json.loads(path.read_text())
+            rec["model"]["file"] = listed[rows_mod.arm(rec["runtime"])[0]]
+            rec["metrics"].update(decodeTokensPerSecond=rec["metrics"]["decodeTokensPerSecond"] * {"litert-lm-cpu": 1, "litert-lm-gpu": 1, "llama.cpp": 9}[rec["runtime"]])
+            path.write_text(json.dumps(rec))
+        with unittest.mock.patch("render_leaderboard.order", lambda plat, task, one, other, metric, digits=2: (1, "same bits") if metric == "decode_tps" else None):
+            rc, report_, error = case.cli("--report", str(folder))
+            self.assertEqual(rc, 0, error)
+            words, command = self.the_line(report_)
+            self.assertEqual(words, "LiteRT-LM is furthest behind at writing the answer in long-context-1024-gen256: the number of llama.cpp is 4.09 to 5.40 "
+                                    "times as high. Where the time goes, in both:")
+            self.assertIn(", 4.09 to 5.40 times\n", report_)              # a rough number: the report has the same range
+            self.assertRegex(command, r"^  \./bench profile \S+/app-path-android/litert-lm-cpu-long-context-1024-gen256-2\.json --beside llama\.cpp$")
+            self.assertIn("The row: Example litert-lm-cpu ", self.profile(*shlex.split(command)[2:])[1])
+            self.assertIn("The row: Example litert-lm-cpu ", self.profile(str(folder))[1])
+
+    def test_a_row_that_cannot_be_profiled_gives_way_to_the_next(self):
+        import profile_next
+        case = self.case(1)
+        folder = case.phone_records()
+        far, near, rival = (profile_next.Behind(times, "android", "long-context-1024-gen256", "decode_tps", ours, theirs, f"{times:.2f}") for times, ours, theirs in (
+            (3.0, "litert-lm-npu", "llama.cpp"), (2.0, "litert-lm-cpu", "llama.cpp"), (4.0, "litert-lm-gpu", "llama.cpp-gpu")))
+        self.assertIn("2.00 times", profile_next.place(folder, [far, near])[0])
+        self.assertEqual(profile_next.place(folder, [rival])[2], [])       # profile runs llama.cpp on a phone's CPU only
+        self.assertIsNone(profile_next.place(folder, [far]))
+
+    def test_an_iphone_has_no_line(self):
+        case = self.case(1)
+        folder = case.iphone_records({})
+        with unittest.mock.patch("render_leaderboard.order", lambda plat, task, one, other, metric, digits=2: (1, "same bits") if metric == "decode_tps" else None):
+            self.assertNotIn("bench profile", case.cli("--report", str(folder))[1])
+            rc, said = self.profile(str(folder))
+        self.assertEqual(rc, 2)
+        self.assertIn("has no row of LiteRT-LM that `profile` can run", said)
+
+    def test_a_folder_that_is_no_comparison(self):
+        with tempfile.TemporaryDirectory() as folder:
+            rc, said = self.profile(folder)
+            self.assertEqual(rc, 2)
+            self.assertIn("no comparison is in this folder", said)
+            self.assertNotIn("no stored row", said)
+
+
+class ANewModelFile(unittest.TestCase):
+    """--beside <file>: the row's own command with another model file, and the lines after a profile that lead there."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="why-new-")
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.file = os.path.join(self.tmp, "new.litertlm")
+        OnThePhone.write(self.file, "other weights")
+
+    def test_on_a_phone(self):
+        import phone
+        rec = record()
+        rec["model"].update(bytes=5, hfRepoId="litert-community/Qwen3-0.6B")
+        sides = legs_mod.sides_for(rec, [self.file], [], {})
+        self.assertEqual([s["label"] for s in sides], ["litert-lm-cpu v0.21.0 with the row's file", "litert-lm-cpu v0.21.0 with new.litertlm"])
+        self.assertEqual({k for k in sides[0] if sides[0][k] != sides[1].get(k)}, {"label", "key", "file", "modelSha256", "modelBytes", "repo"})
+        self.assertEqual(phone.own_model(sides[1], "/not/this"), self.file)
+
+    def test_two_files_of_one_name(self):
+        """The repaired file often has the old one's name: on the phone they lie apart, and both are pushed."""
+        import phone
+        rec = record()
+        same = os.path.join(self.tmp, os.path.basename(legs_mod.raw_file(rec)))
+        OnThePhone.write(same, "other weights")
+        sides = legs_mod.sides_for(rec, [same], [], {})
+        with unittest.mock.patch.object(legs_mod, "engine_files", lambda *a: []):
+            import why
+            args = why.options(["x"])[1]
+            args.around = []
+            push, _ = phone.prepare(sides, args, {}, "f0")
+        models = [entry for entry in push if entry["kind"] == "model"]
+        self.assertEqual(len({entry["device"] for entry in models}), 2, models)
+        self.assertEqual(models[1]["local"], same)
+        self.assertNotEqual(sides[0]["modelSha256"], sides[1]["modelSha256"])
+
+    def test_the_second_run_of_a_day_has_a_folder_of_its_own(self):
+        import why
+        folder = os.path.join(self.tmp, "2026-12-23-profile-x")
+        self.assertEqual(why.next_folder(folder), folder)
+        os.makedirs(folder)
+        self.assertEqual(why.next_folder(folder), folder)              # a try without a page: start_folder judges it
+        for name in ("", "-2"):
+            os.makedirs(folder + name, exist_ok=True)
+            OnThePhone.write(os.path.join(folder + name, "profile.html"), "a page")
+        self.assertEqual(why.next_folder(folder), folder + "-3")
+        rec, seen = os.path.join(self.tmp, "r.json"), []
+        OnThePhone.write(rec, json.dumps(record()))
+        with unittest.mock.patch.object(why, "default_folder", lambda record: folder), unittest.mock.patch.object(why, "on_phone", lambda *a: seen.append(a[-1])), \
+                contextlib.redirect_stdout(io.StringIO()):
+            why.profile_row(rec, why.options([rec])[1], [])
+            why.profile_row(rec, why.options([rec, "--out", folder])[1], [])
+        self.assertEqual(seen, [folder + "-3", folder])
+
+    def test_a_file_that_does_not_fit(self):
+        import host
+        rec = record()
+        for text, said in ((self.file + "x.litertlm", "no such file"), (os.path.join(self.tmp, "m.gguf"), "does not run such a file")):
+            if said.startswith("does"):
+                OnThePhone.write(text, "x")
+            with self.assertRaisesRegex(legs_mod.CannotProfile, said):
+                legs_mod.sides_for(rec, [text], [], {})
+        rec["device"] = {"modelIdentifier": "Mac16,9", "systemName": "macOS"}
+        with self.assertRaisesRegex(legs_mod.CannotProfile, "on Android and Linux"):
+            host.sides_for(rec, [self.file], [])
+
+    def test_on_linux(self):
+        import host
+        rec = record()
+        rec["device"] = {"modelIdentifier": "Example CPU", "systemName": "Linux"}
+        first, second = host.sides_for(rec, [self.file], [])
+        self.assertEqual((first["key"], second["key"], second["modelPath"], second["file"]), ("a", "b", self.file, "new.litertlm"))
+        self.assertNotIn("modelPath", first)
+        self.assertEqual(second["engine"], first["engine"])
+
+
+class Lines(unittest.TestCase):
+    """The one function that writes a finished command, for a report, a page and the terminal."""
+
+    def row(self, **changes):
+        return dict({"platform": "android", "runtime": "litert-lm-cpu", "source": "results/raw/c/app-path-android/a b.json", "source_record": ""}, **changes)
+
+    def test_which_rows_have_one(self):
+        self.assertEqual(rows_mod.command_of(self.row()), "./bench profile 'results/raw/c/app-path-android/a b.json'")
+        self.assertEqual(rows_mod.command_of(self.row(source="results/raw/x.jsonl", source_record="ID7")), "./bench profile results/raw/x.jsonl:ID7")
+        for changes in ({"runtime": "litert-lm-npu"}, {"runtime": "llama.cpp-gpu"}, {"platform": "ios"}, {"platform": "windows"}, {"platform": "mac"},
+                        {"runtime": "mlx-swift"}, {"runtime": "executorch-xnnpack"}, {"source": ""}):
+            self.assertIsNone(rows_mod.command_of(self.row(**changes)), changes)
+
+    def test_a_shared_page_names_no_folder_of_this_computer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "raw", "c", "x.json")
+            self.assertIn(shlex.quote(path), rows_mod.command_of(self.row(source=path)))
+            self.assertNotIn(f" {folder}", rows_mod.command_of(self.row(source=path), shared=True))
+            self.assertEqual(os.path.normpath(os.path.join(rows_mod.ROOT, rows_mod.command_of(self.row(source=path), shared=True).split()[2])), path)
+
+    def test_one_record_of_a_file_with_many(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "x.jsonl")
+            made = []
+            for n, task in enumerate(("short-chat", "long-context-1024-gen256")):
+                made.append(dict(record(), id=f"ID{n}", task=task))
+            OnThePhone.write(path, "\n".join(map(json.dumps, made)) + "\n")
+            self.assertEqual([rows_mod.record_of(name, [])[0]["task"] for name in (path, path + ":ID0", path + ":ID1")],
+                             ["long-context-1024-gen256", "short-chat", "long-context-1024-gen256"])
+            with self.assertRaisesRegex(rows_mod.CannotProfile, "has no record ID9"):
+                rows_mod.record_of(path + ":ID9", [])
+            with self.assertRaises(rows_mod.NoRow):
+                rows_mod.record_of(os.path.join(folder, "y.jsonl:ID0"), [])
 
 
 class Launches(unittest.TestCase):
@@ -1035,11 +1310,35 @@ class OnThePhone(unittest.TestCase):
         self.assertAlmostEqual(sum(by.values()), 1, delta=.001)
         self.assertAlmostEqual(decode["covered"], 1, delta=.02)
         self.assertAlmostEqual(decode["ms"], 4000 / 256, delta=.1)
-        self.assertRegex(result["headline"], r"^60 % of decode time is spent in matrix multiplication\.$")
+        self.assertRegex(result["headline"], r"^60 % of the decode time of the thread that gives the answer is spent in matrix multiplication\.$")
         ops = side["operations"]["decode"]
         self.assertAlmostEqual(sum(g["share"] for g in ops["groups"]), 1, delta=.001)
         self.assertAlmostEqual(ops["covered"], 17 / 20, delta=.005)
         self.assertTrue(any("cover 85 %" in n for n in result["notes"]), result["notes"])
+
+    def test_a_new_model_file_beside_the_rows_own(self):
+        new = os.path.join(self.tmp, "new.litertlm")
+        self.write(new, "other weights")
+        result = self.run_all(new)
+        self.assertTrue(result["complete"], result["notes"])
+        self.assertEqual([s["label"] for s in result["sides"]], ["litert-lm-cpu v0.21.0 with the row's file", "litert-lm-cpu v0.21.0 with new.litertlm"])
+        self.assertIn("decode", result["differences"][0]["speeds"])
+        with open(os.path.join(self.out, "profile.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn("<h2>litert-lm-cpu v0.21.0 with the row&#x27;s file beside litert-lm-cpu v0.21.0 with new.litertlm</h2>", page)
+        self.assertNotIn(self.tmp, page.partition("What ran")[0])
+
+    def test_the_page_says_what_comes_next(self):
+        """The same three steps as the last lines of the terminal, each command alone in a box to copy."""
+        import where
+        self.run_all()
+        with open(os.path.join(self.out, "row.json"), encoding="utf-8") as fh:
+            row = json.load(fh)
+        with open(os.path.join(self.out, "profile.html"), encoding="utf-8") as fh:
+            section = fh.read().partition("<h2>What comes next</h2>")[2].partition("</section>")[0]
+        for words_, command in where.steps(row["record"], row["stored"]):
+            self.assertIn(html.escape(words_), section)
+            self.assertIn(f"<code>{html.escape(command)}</code>" if command else "", section)
 
     def test_the_page_says_that_a_second_prompt_turn_is_taken_off(self):
         ops = {k: (ms * 2, n * 2) for k, (ms, n) in PRE_OPS.items()}
@@ -1361,7 +1660,7 @@ class ABilledSession(unittest.TestCase):
 
     def test_a_model_that_the_matrix_uploaded_is_not_uploaded_again(self):
         import phone
-        for target, name, value in ((phone, "own_model", lambda side, given: None), (phone.legs_mod, "engine_files", lambda side, folder, pins: [])):
+        for target, name, value in ((phone, "own_model", lambda side, given=None, around=(): None), (phone.legs_mod, "engine_files", lambda side, folder, pins: [])):
             self.addCleanup(setattr, target, name, getattr(target, name))
             setattr(target, name, value)
         side = dict(legs_mod.sides_for(record(), [], [], phone.run_cell.load_pins())[0], modelSha256="ab" * 32, modelBytes=5)
@@ -1680,6 +1979,7 @@ open(sys.argv[sys.argv.index('-file') + 1], 'w').write('Call graph:\\n    100 Th
         result = report.build(out)
         self.assertEqual(result["sides"][0]["speeds"]["control"]["decode"]["tps"], 500)
         self.assertIn(words.MATMUL, [g["words"] for g in result["sides"][0]["functions"]["decode"]["groups"]], result["notes"])
+        self.assertTrue(result["complete"], result["notes"])           # LiteRT-LM's library for a computer has no timers: nothing is missing
 
     def test_a_macs_row_starts_nothing_yet(self):
         """Neither an engine nor a recorder: whatever stands on the PATH is not touched."""
@@ -1744,7 +2044,7 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
         self.patch(runner, "machine", lambda: ({}, {"cpuThreads": 2, "cpusAllowedList": "0,1"}))
         self.patch(runner.engines, "releases", lambda: {"llama.cpp": {"tag": "b13368"}})
         self.patch(runner.engines, "install", lambda runtime, asset, folder: (folder / "llama-server", "b13368"))
-        self.patch(phone, "own_model", lambda side, given: "/models/q.gguf")
+        self.patch(phone, "own_model", lambda side, given=None, around=(): "/models/q.gguf")
         rec = record("llama.cpp", "b13368", "unsloth/Qwen3-0.6B-GGUF", "q.gguf")
         rec["device"] = {"modelIdentifier": "Xeon", "systemName": "Linux"}
         out = os.path.join(self.tmp, "run")
@@ -1768,7 +2068,7 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
         self.patch(runner, "machine", lambda: ({}, {"cpuThreads": 2, "cpusAllowedList": "0,1"}))
         self.patch(runner.engines, "releases", lambda: {"llama.cpp": {"tag": "b13368"}, "litert-lm": {"tag": "v0.21.0"}})
         self.patch(runner.engines, "install", lambda *a: self.fail("a dry run downloads an engine"))
-        self.patch(phone, "own_model", lambda side, given: "/models/" + side["file"])
+        self.patch(phone, "own_model", lambda side, given=None, around=(): "/models/" + side["file"])
         rec = record("llama.cpp", "b13368", "unsloth/Qwen3-0.6B-GGUF", "q.gguf")
         rec["device"] = {"modelIdentifier": "Xeon", "systemName": "Linux"}
         sides, said = self.host.sides_for(rec, [], []), io.StringIO()

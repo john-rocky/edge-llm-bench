@@ -69,7 +69,7 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench check-against their.csv` puts a sheet of your own numbers beside the ones stored here. It says which agree, and for the others the first condition that differs ([docs/check-against.md](docs/check-against.md)).
 
-`./bench profile "<row>"` runs one row again on an Android phone with a profiler, and writes one page that says where the time went. A row is a record file, or its device, engine, model and task. It needs a phone on a USB cable, or `--ddp` for a phone of a device lab, which is billed to your Cloud project. [docs/profiling-subcommand-design.md](docs/profiling-subcommand-design.md) explains it and starts with a stored example, `results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm`.
+`./bench profile "<row>"` runs one row again with a profiler, on an Android phone or on a Linux computer, and writes one page that says where the time went. A row is a record file, or its device, engine, model and task. The report of `./bench compare` has this command, filled in, where LiteRT-LM is behind. An Android row needs a phone on a USB cable, or `--ddp` for a phone of a device lab, which is billed to your Cloud project. [docs/profiling-subcommand-design.md](docs/profiling-subcommand-design.md) explains it and starts with a stored example, `results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm`.
 
 `./bench memory <record>` says where one stored run's memory goes: the load, the prompt or the reply ([docs/memory-of-one-run.md](docs/memory-of-one-run.md)).
 

@@ -333,8 +333,11 @@ at exactly those counts. An Android phone runs the first task, and the second to
 list has `native_rows`; ExecuTorch and Core AI run only the first. On a Mac, each file runs four times per task, and the
 first, cold run is not counted.
 
-Why is a row slow? On an Android phone, `./bench profile <the run's record file>` runs it again under a profiler and writes
-one HTML page that says where the time went ([profiling-subcommand-design.md](profiling-subcommand-design.md)).
+Why is LiteRT-LM slower here? Where it is behind, a report from an Android phone or a Linux computer has the finished command
+for the place where it is furthest behind, just above its last lines: `./bench profile <record> --beside llama.cpp`. It runs
+both again under a profiler and writes one HTML page that says where the time went. `./bench profile <the comparison's folder>` does the same.
+The page's last lines have the command that runs a repaired model file beside the old one. Rows of a Mac or an iPhone cannot
+be profiled this way yet ([profiling-subcommand-design.md](profiling-subcommand-design.md)).
 
 Compare numbers inside one report only. The same device can differ by 16 to 25 % between two sessions.
 

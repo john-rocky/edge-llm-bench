@@ -5,11 +5,13 @@ long-context-1024-gen256". Every word has to occur in the row. Words that fit mo
 at: the names that fit are printed and nothing runs.
 """
 import collections
+import copy
 import csv
 import glob
 import json
 import os
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -19,6 +21,8 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import DEVICE_DISPLAY, get_records, left_out_here, logical_model  # noqa: E402
 
 RUNS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
+MAC_WORKS = False         # a Mac's row is refused so far (host.check)
+MODEL_FILE = {"litert-lm": ".litertlm", "llama.cpp": ".gguf"}      # what --beside takes as a file of the reader's own
 CONFIG = ("platform", "device", "runtime", "model_id", "model_file", "task", "context_tokens")
 # the arm name a record carries -> (runtime, backend, ynnpack)
 ARM = re.compile(r"^(litert-lm|llama\.cpp|executorch|onnxruntime-genai)(?:-(cpu|gpu|npu|xnnpack|vulkan|qnn|webgpu))?"
@@ -47,10 +51,60 @@ def device_name(device):
     return DEVICE_DISPLAY.get(device) or DEVICE_DISPLAY.get(plain) or device
 
 
+def can_run(system, runtime):
+    """Whether `profile` runs a row of this runtime's arm on this system, by the csv's names for both (legs.side_of, host.check)."""
+    name, backend, _ = arm(runtime)
+    if system == "android":
+        return name == "litert-lm" and backend in ("cpu", "gpu") or name == "llama.cpp" and backend in (None, "cpu")
+    return system == "linux" and name in ("litert-lm", "llama.cpp") or system == "mac" and MAC_WORKS and name in ("litert-lm", "llama.cpp", "mlx-swift")
+
+
+def shown(path):
+    """A path as the reader's shell takes it in this repository's folder: short inside of it."""
+    short = os.path.relpath(path, ROOT)
+    return os.path.abspath(path) if short.startswith("..") else short
+
+
+def command(record, *more, shared=False):
+    """The finished line that profiles the run of this record file: the one place that writes it. record: its path, or a .jsonl's with
+    ":<the record's key>" behind it. shared: for a page that others open, without the folders of this computer in it."""
+    full = os.path.join(ROOT, record)
+    return shlex.join(["./bench", "profile", os.path.relpath(full, ROOT) if shared else shown(full), *more])
+
+
+def command_of(row, shared=False):
+    """The same for a row of device-runs.csv, or None where `profile` runs no such row."""
+    if not can_run(row["platform"], row["runtime"]) or not row.get("source"):
+        return None
+    key = f":{row['source_record']}" if row["source"].endswith(".jsonl") and row.get("source_record") else ""
+    return command(row["source"] + key, shared=shared)
+
+
 def short_file(row):
     """The model file without the repository's name in front of it, which Android records carry."""
     name = os.path.basename(row["model_file"] or "")
     return name.removeprefix(row["model_id"].replace("/", "_") + "_")
+
+
+def model_file(text, runtime):
+    """The path behind a --beside that names a model file, None when it names something else."""
+    path = os.path.abspath(os.path.expanduser(text))
+    if not text.endswith(tuple(MODEL_FILE.values())):
+        return None
+    if not os.path.isfile(path):
+        raise CannotProfile(f"--beside {text}: no such file")
+    if not text.endswith(MODEL_FILE.get(runtime, "/")):
+        raise CannotProfile(f"--beside {text}: {runtime} does not run such a file")
+    return path
+
+
+def with_file(first, path):
+    """The side that runs the row's own command with another model file. Both sides say in their label which file is theirs."""
+    other = copy.deepcopy(first)
+    first["label"] += " with the row's file"
+    other.update(label=other["label"].removesuffix(" with the row's file") + f" with {os.path.basename(path)}", file=os.path.basename(path),
+                 modelPath=path, modelSha256=None, modelBytes=None, repo=None)
+    return other
 
 
 def name_of(row):
@@ -59,6 +113,14 @@ def name_of(row):
     if row["context_tokens"]:
         parts.append(f"ctx{row['context_tokens']}")
     return " ".join(p for p in parts if p)
+
+
+def name_of_record(record):
+    """The same name from the record itself: a run that no table holds has one too."""
+    model = record["model"]
+    context = record.get("conditions", {}).get("contextTokens") or record.get("metrics", {}).get("contextTokensConfigured")
+    return name_of({"device": record["device"]["modelIdentifier"], "runtime": record["runtime"], "model_id": model["id"], "task": record["task"],
+                    "model_file": model.get("file") or model.get("primaryFile"), "context_tokens": context if isinstance(context, int) else ""})
 
 
 def _text(row):
@@ -85,12 +147,17 @@ def _group(rows):
     return [r for r in rows if r["campaign"] == rows[0]["campaign"]]
 
 
+def _campaign(row, rows=None):
+    """The runs of this row's configuration in its campaign, the row itself first."""
+    return [row] + [r for r in (rows if rows is not None else load()) if r is not row and _config(r) == _config(row) and r["campaign"] == row["campaign"]
+                    and (r["source"], r.get("source_record")) != (row["source"], row.get("source_record"))]
+
+
 def find(name, rows):
     """The newest campaign's runs of the one configuration that `name` says."""
     exact = [r for r in rows if r["source"] and (r["source"] == name or os.path.join(ROOT, r["source"]) == os.path.abspath(name))]
     if exact:
-        same = [r for r in rows if _config(r) == _config(exact[0]) and r["campaign"] == exact[0]["campaign"]]
-        return exact + [r for r in same if r is not exact[0]]
+        return _campaign(exact[0], rows)
     full = [r for r in rows if name_of(r).lower() == " ".join(name.lower().split())]
     words = [w for w in re.split(r"[\s·|,;]+", name.lower()) if w]
     if not words:
@@ -125,33 +192,45 @@ def _from_record(record, source):
             "timestamp": record.get("timestamp", ""), "campaign": "", "source": source}
 
 
-def _record_file(path):
-    """The record in a file that the reader named, of a .jsonl the last one."""
+def _record_file(path, key=None):
+    """The record in a file that the reader named, of a .jsonl the one of this key, else the last."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read().strip()
     try:
-        record = json.loads(text.splitlines()[-1] if path.endswith(".jsonl") and text else text)
+        if key:
+            from build_summary import keyed_jsonl
+            record = keyed_jsonl(path).get(key)
+        else:
+            record = json.loads(text.splitlines()[-1] if path.endswith(".jsonl") and text else text)
     except ValueError:
         record = None
     parts = [record.get(k) for k in ("runtime", "task")] if isinstance(record, dict) else [None]
     if not all(parts) or not (record.get("device") or {}).get("modelIdentifier") or not (record.get("model") or {}).get("id"):
-        raise CannotProfile(f"{path} is not the record of a run: it lacks a runtime, a task, a model or a device")
+        raise CannotProfile(f"{path}{f' has no record {key}, or it' if key else ''} is not the record of a run: it lacks a runtime, a task, a model or a device")
     return record
 
 
 def record_of(name, rows=None):
     """(record, stored speeds) of a name. The speeds are those of every run of that campaign, so that the page can show
     the number the reader came from."""
-    path = os.path.expanduser(name)
+    path, dot, key = os.path.expanduser(name), "", ""
+    if ".jsonl:" in path:                                 # one record of a file that holds many, as command_of() writes it
+        path, dot, key = path.partition(".jsonl:")
+        path += ".jsonl"
+    rel = os.path.relpath(os.path.abspath(path), ROOT)
+    if key:
+        runs = [r for r in (rows if rows is not None else load()) if r["source"] in (rel, path) and r.get("source_record") == key]
+        if not runs and not os.path.isfile(path):
+            raise NoRow(f"{name}: no such record")
+        record = _record_file(path, key) if os.path.isfile(path) else read_record(runs[0])
+        return record, stored(_campaign(runs[0], rows) if runs else [_from_record(record, name)])
     if os.path.isfile(path) and path.endswith(".jsonl"):
         record = _record_file(path)
         return record, stored([_from_record(record, path)])
     if os.path.isfile(path) and path.endswith(".json"):
         record = _record_file(path)
-        rel = os.path.relpath(os.path.abspath(path), ROOT)
         runs = [r for r in (rows if rows is not None else load()) if r["source"] == rel]
-        runs = find(rel, rows if rows is not None else load()) if runs else []
-        return record, stored(runs or [_from_record(record, rel)])
+        return record, stored(_campaign(runs[0], rows) if runs else [_from_record(record, rel)])
     runs = find(name, rows if rows is not None else load())
     return read_record(runs[0]), stored(runs)
 
@@ -173,7 +252,8 @@ def read_record(row):
     if not source.endswith(".jsonl"):
         return json.loads(text)
     records = [json.loads(line) for line in text.split("\n") if line.strip()]
-    return next((r for r in records if r.get("timestamp") == row["timestamp"]), records[-1])
+    mine = [r for r in records if r.get("id") and r["id"] == row.get("source_record")]
+    return mine[0] if mine else next((r for r in records if r.get("timestamp") == row["timestamp"]), records[-1])
 
 
 def stored(runs):
@@ -199,6 +279,44 @@ def stored(runs):
     left = collections.Counter(why for why in map(board.why_not_counted, runs) if why)
     return dict(out, decode=a["warm"] if warm else a["cold_median"], prefill=prefill, runs=a["warm_n"] if warm else a["cold_n"],
                 regime="warm" if warm else "cold", left_out=dict(left))
+
+
+def comparison_of(record):
+    """(folder, compare.json's content) of the comparison that this record file belongs to, or (None, None)."""
+    folder = os.path.dirname(os.path.abspath(os.path.expanduser(record.partition(".jsonl:")[0] if ".jsonl:" in record else record)))
+    for _ in range(3):                             # the records lie in it, or in app-path-<system>/ below it
+        try:
+            with open(os.path.join(folder, "compare.json"), encoding="utf-8") as fh:
+                found = json.load(fh)
+        except (OSError, ValueError):
+            found = None
+        if isinstance(found, dict) and isinstance(found.get("files"), list):
+            return folder, found
+        folder = os.path.dirname(folder)
+    return None, None
+
+
+def compared_files(names):
+    """The paths of the model files that the comparisons of these record files used, outside of the Hugging Face cache: a file of the
+    reader's own (compare --file), or one in the models folder. Whether it is the row's very file is for the one who takes it."""
+    out = []
+    for name in names:
+        for file in (comparison_of(name)[1] or {}).get("files", []):
+            if file.get("local"):
+                out.append(file["local"])
+            elif file.get("file"):
+                import compare
+                try:
+                    folders = [file["source_directory"]] if file.get("source_directory") else [compare.model_directory(file)]
+                except (KeyError, ValueError, TypeError):
+                    continue
+                out += [os.path.join(folder, file["file"]) for folder in folders]
+    return out
+
+
+def how_to_download(side):
+    """"`hf download ...` gets it; " for a file that a repository of the Hugging Face Hub has, else nothing."""
+    return f"`hf download {shlex.quote(side['repo'])} {shlex.quote(side['file'])}` gets the newest one of that name; " if side.get("repo") else ""
 
 
 def in_same_folder(name, record, runtime):
@@ -231,6 +349,7 @@ def say_models(sides):
         for side in sides:
             side["label"] += f" ({os.path.basename(side['modelId'])})"
     return sides
+
 
 def beside_runtime(record, runtime, rows):
     """The newest row of another runtime for the same model, device and task."""

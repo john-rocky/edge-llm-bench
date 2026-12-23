@@ -57,6 +57,7 @@ import model_bits
 import model_files
 import model_list
 import no_winner
+import profile_next
 import render_dashboard
 import render_leaderboard
 import run_flags
@@ -2033,7 +2034,9 @@ def faster(platform, task, one, another, metric, rough=False, names=()):
     number = "prefill_ordered" if metric == "prefill_tps" else (
         "warm" if render_leaderboard.headline_regime(platform, task, one[1]) == "warm" else "cold_median")
     sides = [(arm[number], arm["ranges"][metric]) for _, arm in (pair[found[0]], pair[1 - found[0]])]
-    return found[0], compare_screen.times_as_fast(*sides, rough), words
+    times = compare_screen.times_as_fast(*sides, rough)
+    profile_next.heard(platform, task, metric, pair, found[0], sides[0][0] / sides[1][0], times)
+    return found[0], times, words
 
 
 def starts_first(words, pair, names=()):
@@ -2210,6 +2213,7 @@ def print_mac_engines(records):
         print(f"Engines: {mac_program.engines_line(engines, ROOT)}")
 
 
+@profile_next.closes
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
     if not directory.is_dir() or not manifest_path.is_file():

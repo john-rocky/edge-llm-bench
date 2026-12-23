@@ -65,15 +65,18 @@ def budgets():
         return dict(line.strip().split("\t") for line in fh if line.strip())
 
 
-def own_model(side, given=None):
-    """The local copy of the very file the row ran, or None. A newer file of the same name is not that file."""
+def own_model(side, given=None, around=()):
+    """The local copy of the very file the row ran, or None. A newer file of the same name is not that file. around: files that the
+    row's comparison used, wherever they lie (rows.compared_files)."""
+    if side.get("modelPath"):          # --beside names the file itself
+        return side["modelPath"]
     if given:
         found = [os.path.expanduser(given)]
         if not os.path.isfile(found[0]):
             raise legs_mod.CannotProfile(f"--model-file {given}: no such file")
     else:
         cache = os.environ.get("HF_HUB_CACHE") or os.path.join(os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface")), "hub")
-        found = []
+        found = [path for path in around if os.path.isfile(path)]
         for repo in dict.fromkeys(r for r in (side.get("repo"), side["modelId"]) if r):    # a catalog id may name more than the repository
             found += glob.glob(os.path.join(glob.escape(cache), f"models--{glob.escape(repo.replace('/', '--'))}", "snapshots", "*", "**", glob.escape(side["file"])),
                                recursive=True)
@@ -109,8 +112,8 @@ def prepare(sides, args, pins, mask):
         raise legs_mod.CannotProfile("\n".join(missing))
     for side in sides:
         name = f"{side['modelId'].replace('/', '_')}_{side['file']}"
-        local = own_model(side, given.get(side["key"]))
-        sha = side["modelSha256"] or (run_ddp.sha256_file(local) if local else None)
+        local = own_model(side, given.get(side["key"]), getattr(args, "around", ()))
+        sha = side["modelSha256"] = side["modelSha256"] or (run_ddp.sha256_file(local) if local else None)
         if not sha:
             raise legs_mod.CannotProfile(f"{side['label']}: the row does not say which model file it ran; give it with --model-file")
         # two sides may run two files of one name
