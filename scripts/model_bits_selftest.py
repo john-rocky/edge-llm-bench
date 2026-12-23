@@ -3,6 +3,8 @@ import contextlib
 import http.server
 import io
 import json
+import socket
+import ssl
 import threading
 import time
 import types
@@ -363,6 +365,45 @@ class HubTrouble(unittest.TestCase):
         server = self.hub(answer)
         self.assertEqual(self.said(lambda: mb.hub_json("models/org/name")),
                          ({"id": "org/name"}, ["Hugging Face closed the connection, try 2 of 4"]))
+
+    def test_a_link_that_has_expired_is_asked_for_again(self):
+        def answer(call, path, span):
+            links = sum(asked.startswith("/org/") for asked, _ in server.asked)
+            if path.startswith("/org/"):
+                call.send(302, Location=f"/store/{links}")
+            elif span == (0, 0) or path != "/store/1":
+                call.part(span)
+            else:
+                call.send(403)
+        server = self.hub(answer)
+        out, lines = self.said(lambda: self.file().read(0, 8))
+        self.assertEqual((out, lines), (server.data[:8], ["Hugging Face answers with HTTP 403, try 2 of 4"]))
+        self.assertEqual(server.asked[-1][0], "/store/2")
+
+    def test_a_range_that_came_short_is_asked_for_again(self):
+        def answer(call, path, span):
+            short = sum(asked != (0, 0) for _, asked in server.asked) == 1 and span != (0, 0)
+            call.send(206, server.data[span[0]:span[1] + 1][:1000 if short else None])
+        server = self.hub(answer)
+        (out,), lines = self.said(lambda: self.file()._get([(0, 2000)]))
+        self.assertEqual((out == server.data[:2000], lines),
+                         (True, ["Hugging Face answers with 1000 bytes for a range of 2000, try 2 of 4"]))
+
+    def test_a_certificate_that_is_not_trusted_is_not_tried_again(self):
+        fault = ssl.SSLCertVerificationError(1, "certificate verify failed")
+        for error in (fault, urllib.error.URLError(fault)):
+            with mock.patch.object(mb, "ask", side_effect=error) as asked:
+                caught, lines = self.said(lambda: mb.hub_json("models"), type(error))
+            self.assertEqual((caught, asked.call_count, lines), (error, 1, []))
+
+    def test_the_next_address_is_tried_and_reading_keeps_its_own_wait(self):
+        with socket.socket() as closed, socket.socket() as living:
+            for one in (closed, living):
+                one.bind(("127.0.0.1", 0))
+            living.listen()
+            places = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", one.getsockname()) for one in (closed, closed, living, living)]
+            with mock.patch.object(mb.socket, "getaddrinfo", return_value=places), mb.connect(("hub", 443), 40) as conn:
+                self.assertEqual((conn.getpeername(), conn.gettimeout()), (living.getsockname(), 40))
 
     def test_all_addresses_share_one_wait(self):
         now = [0.0]
