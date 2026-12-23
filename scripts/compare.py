@@ -2020,7 +2020,12 @@ def report(path, private):
         try:
             measured |= report_campaign(directory)
         except ValueError as exc:
-            failures.append(f"{directory.name}: {exc}")
+            line = f"{directory.name}: {exc}"
+            if (str(exc).startswith("incomplete comparison cells") and (directory / "compare.log").is_file()
+                    and not (directory / "artifact_hashes.json").is_file()):   # written when a run has ended well
+                line += (f". The run stopped before its end. {directory / 'compare.log'} has what the programs printed. "
+                         "A comparison cannot be continued: run the same ./bench compare command again to start a new one")
+            failures.append(line)
     if failures:
         raise ValueError("\n".join(failures))
     if not measured:

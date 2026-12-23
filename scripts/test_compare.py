@@ -4086,5 +4086,22 @@ class PhoneCompareTest(unittest.TestCase):
                 compare.submit_phone(["job"], plan)
 
 
+class StoppedRunTest(unittest.TestCase):
+    def test_a_run_that_stopped_early_says_where_to_look_and_what_to_do(self):
+        with tempfile.TemporaryDirectory() as scratch, \
+                patch.object(compare, "report_campaign", side_effect=ValueError("incomplete comparison cells: mlx-swift x")):
+            folder = Path(scratch).resolve()
+            with self.assertRaises(ValueError) as bare:
+                compare.report(folder, False)
+            self.assertEqual(str(bare.exception), f"{folder.name}: incomplete comparison cells: mlx-swift x")
+            (folder / "compare.log").write_text("the phone was lost\n")
+            with self.assertRaisesRegex(ValueError, "stopped before its end.*compare.log has what.*again to start a new one$"):
+                compare.report(folder, False)
+            (folder / "artifact_hashes.json").write_text("{}")   # the run ended: what is missing is not for want of time
+            with self.assertRaises(ValueError) as ended:
+                compare.report(folder, False)
+            self.assertEqual(str(ended.exception), str(bare.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
