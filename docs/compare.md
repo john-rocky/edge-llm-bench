@@ -75,11 +75,11 @@ Everything the programs print is in results/raw/<date>-compare-<model>-<set>-<id
         Reads … and writes … tokens per second. About 2 minutes left.
 ```
 
-Before the report, it says whether all checks passed. If not, it says which speed is missing or only a rough one, and
-why.
-On a Mac the report ends with the other programs that ran beside the measurements: those that were there the whole time, and
-those beside single ones. The command looks once, just before each start, and names what takes 20 % of a core or more. A program
-that starts later is not in it.
+Before the report, it says whether all checks passed. If not, it says which speed is missing, must not be used or is only
+a rough one, and why. The last line says it again.
+On a Mac the report also names, above that last line, the other programs that ran beside the measurements: those that were
+there the whole time, and those beside single ones. The command looks once, just before each start, and names what takes 20 % of
+a core or more. A program that starts later is not in it.
 
 Under each table stands which engine is faster, or why none is called so. Two of these reasons come from the Mac or from a clock:
 
@@ -149,11 +149,15 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 when they are missing. The last command downloads nothing. It measures and prints the report, with the same lines on the
 screen, the same `compare.log` and the same `--dry-run` and `--verbose` as on a Mac. `--dry-run` also says how much is
 still to download, and whether the computer is busy now. The minutes it names are a guess from the size of the files.
-Two things are different while it runs:
+Three things are different while it runs:
 
 - Each measurement waits until the computer is quiet, for up to an hour. Every minute it says how busy the computer is
   now, which programs cause it, and when it gives up. Quiet means that other programs use 10 % of the engine's cores at
   most. Before the first measurement the load of the last minute counts too: a quarter of the cores at most.
+- With other programs on half a core or more, the speeds stand, but the report may not say which engine is faster (the
+  [fairness rules](../methodology/fairness-rules.md) say when). So the
+  first start of the benchmark waits up to 5 minutes for less than half a core, and each later one up to 30 seconds. Then it
+  runs all the same. With `--quick` there is no such wait.
 - The engines use one thread per processor core, on one processor. The first lines and the report say how many. In a
   container that may use only a share of the processor's time (`docker run --cpus`), the command stops: the speeds would
   be those of the limit. Give the container whole cores: `docker run --cpuset-cpus=0-7`.
@@ -170,7 +174,8 @@ The report names a faster engine only when all of this holds:
 
 - three starts of each engine count, and they took turns;
 - the slowest start of the faster engine is above the fastest start of the other one;
-- the medians are more than 5 % apart; two times to the first token are also more than 10 ms apart;
+- the medians are more than 5 % apart. For the prompt this has to hold for every value that LiteRT-LM's speed can have: its own
+  speed stops before the first token of the answer, and that token's time is known only as "at most";
 - both engines had the same context length. The usual one is 2,048 tokens. Many files for LiteRT-LM are made for another
   one, such as 4,096, and keep it. The command reads it from the file before the run and gives llama.cpp the same in the
   benchmark. The title of the table says which one it was;
@@ -328,5 +333,13 @@ In the report:
   the reason. A fast wrong answer is not a result.
 - A benchmark run with other token counts than 1,024 and 256 gives its file no speed on that task.
 - When the counted runs of a file read at speeds more than 5 % apart, the ratio line has no prefill ratio and says so.
-- When a file has no speed on a task, the command prints the table and exits with 2.
+- The command prints the table, says `Not all checks passed` and exits with 2 when a speed is missing or must not be used:
+  a run did not finish, a reply is broken or off the question or could not be checked, the speed an engine reports does not
+  fit the time its runs took, or the computer was busy.
+- When the runs or starts of an engine lie more than 5 % apart, the command exits with 0, but that speed is marked
+  `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
+  when the computer is quiet.
+- When every number may be used, the last line says `All checks passed`. On Linux it then says which engine is faster, or why
+  neither is called so.
+- `--report` on the folder of a comparison ends with the same last line and the same exit code.
 - A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

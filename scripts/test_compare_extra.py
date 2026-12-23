@@ -795,6 +795,10 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                     everything.extend(records)
                     slug = f"{file['runtime']}_{mid}_{task}".translate(str.maketrans("/.", "__"))
                     (directory / f"{slug}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+            _, runtime, mid, task, *_ = fixtures.model_list.MAC_ANCHOR.split()
+            (directory / "reference.jsonl").write_text("".join(json.dumps(
+                {"id": f"reference-{i}", "runtime": runtime, "task": task, "model": {"id": mid}, "timestamp": f"2026-12-23T00:00:0{i}Z",
+                 "metrics": {"promptTokensPerSecond": 900, "decodeTokensPerSecond": 90, "coldRun": i == 0}}) + "\n" for i in range(3)))
             return 0
 
         with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
@@ -993,7 +997,7 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertEqual(compare_screen.comparable(rows), "ExecuTorch ran on the CPU and LiteRT-LM on the GPU, so the speeds "
                                                           "below do not show which engine is faster.")
         rows[1] = compare_screen.Measurement(f"mac executorch b {TEXT} runs=4 backend=mlx")
-        self.assertEqual(compare_screen.comparable(rows), "The speeds below can be compared with each other.")
+        self.assertEqual(compare_screen.comparable(rows), "Within one table, the speeds can be compared with each other.")
         self.assertRegex(compare_screen.comparable(rows, alike=False), "^Not every two .* or why neither is called so.$")
 
     def test_screen_when_every_executorch_reply_fails(self):
@@ -1007,9 +1011,9 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
 
     def test_screen_when_the_executorch_program_ends_with_an_error(self):
         rc, output, error, _ = self.measured(broken={"executorch"})
-        self.assertEqual((rc, error), (0, ""))
-        self.assertIn("Not all checks passed.\n  The program of ExecuTorch on the long text ended with an error after its runs.",
-                      output)
+        self.assertEqual((rc, error), (0, ""))  # every number is there and can be used
+        self.assertTrue(output.endswith("\nEverything was measured. The program of ExecuTorch on the long text ended with an error after "
+                                        "its runs. All its runs are recorded; the log has the error.\n"), output)
 
     def test_screen_when_core_ai_cannot_load_its_model(self):
         rc, output, error, _ = self.measured(lost={"core-ai"})

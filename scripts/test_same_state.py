@@ -1512,7 +1512,7 @@ class SameState(unittest.TestCase):
             self.questions(*[{"name": "a", "which": {"tasks": [LONG]}, "times": {"decode_tps": 2}}] * 2)
 
     def test_the_screen_does_not_call_unlike_numbers_comparable(self):
-        said = lambda alike: compare_screen.verdict([], {}, {}, {}, 0, {}, set(), alike)[1]  # noqa: E731
+        said = lambda alike: compare_screen.verdict([], compare_screen.Checks([], []), alike=alike)[1]  # noqa: E731
         self.assertIn("can be compared", said(True))
         self.assertIn("Not every two", said(False))
 

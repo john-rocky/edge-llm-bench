@@ -100,7 +100,9 @@ class LinuxTest(unittest.TestCase):
             self.assertEqual(engines.engine_env(engines.LLAMA, Path("/b/llama-server")),
                              {"HOME": "/h", "LD_LIBRARY_PATH": "/b"})
 
-    def gate(self, looks, max_wait=3600, now=False, cores=8, first=True):
+    beside = 0.5    # the cores of other programs from which on the report's rule holds a number back, in these tests
+
+    def gate(self, looks, max_wait=3600, now=False, cores=8, first=True, patience=300):
         """cpu.gate() on [(one-minute load, busy cores)], one per look -> its record, the printed lines, the seconds it took.
         The clock moves only while it looks."""
         looks, clock = iter(looks), [0]
@@ -113,13 +115,13 @@ class LinuxTest(unittest.TestCase):
 
         printed = io.StringIO()
         with patch.object(cpu.os, "getloadavg", side_effect=lambda: (current[0], 0, 0)), \
-                patch.object(cpu, "busy_cores", side_effect=busy), patch.object(cpu.os, "cpu_count", return_value=24), \
+                patch.object(cpu.render_leaderboard, "BESIDE_CPU", self.beside), patch.object(cpu, "busy_cores", side_effect=busy), patch.object(cpu.os, "cpu_count", return_value=24), \
                 patch.object(cpu.time, "monotonic", side_effect=lambda: clock[0]), contextlib.redirect_stdout(printed):
-            launch = cpu.gate(max_wait, now, cores, first)
+            launch = cpu.gate(max_wait, now, cores, first, patience)
         return launch, printed.getvalue().splitlines(), clock[0]
 
     def test_gate_waits_until_quiet(self):
-        launch, printed, waited = self.gate([(2.1, 0.3), (1, 0.9), (2, 0.8)])
+        launch, printed, waited = self.gate([(2.1, 0.3), (1, 0.9), (2, 0.4)])
         self.assertEqual((launch["loadAverage"], launch["quietHost"], waited), ((2, 0, 0), True, 21))
         self.assertEqual(printed[-1], compare_screen.QUIET)
         # nothing was waited for: nothing is said
@@ -159,6 +161,51 @@ class LinuxTest(unittest.TestCase):
         self.assertEqual((launch["quietHost"], launch["loadAverage"], waited), (False, (9, 0, 0), 1))
         self.assertRegex(printed[-1], r"^busy machine, measured at once: its load is 9\.0, ")
         self.assertTrue(self.gate([(1, 0.5)], now=True)[0]["quietHost"])
+
+    def test_other_programs_that_only_cost_the_order(self):
+        """A browser on more than the report's limit for an order, and on less than a tenth of eight cores: the start waits a while for less,
+        then it runs and counts."""
+        for beside, share in ((0.5, 0.6), (0.7, 0.75)):
+            with self.subTest(beside), patch.object(self, "beside", beside):
+                launch, printed, waited = self.gate([(1, share)] * 40)
+                self.assertEqual((launch["quietHost"], waited, cpu.why_busy([launch, {}, {}, {}])), (True, 301, ""))
+                said = [line for line in printed if not line.startswith("load average ")]
+                self.assertRegex(said[0], rf"^waiting for a quiet machine: other programs take {share:.1f} processor threads \(.*bash 0\.6\)\. "
+                                          rf"From {beside} on the report may not say which engine is faster\. It waits 5 minutes for less, then ")
+                self.assertRegex(said[-1], "^quiet enough for a speed: other programs take ")
+                self.assertEqual([re.sub("^.* faster\\. ", "", line) for line in said[:-1]],
+                                 ["It waits 5 minutes for less, then it measures all the same."] +
+                                 [f"Waited {minute} of 5 minutes; then it measures all the same." for minute in (1, 2, 3, 4)])
+                self.assertEqual(self.gate([(1, share)] * 9, first=False, patience=30)[2], 30)
+                launch, printed, waited = self.gate([(1, share)], patience=0)     # a start that gives no order
+                self.assertEqual((launch["quietHost"], waited, len(printed)), (True, 1, 1))
+                self.assertEqual(self.gate([(1, share)], now=True)[2], 1)
+                said = [line for line in self.gate([(9, 7)] * 9 + [(1, share)] * 30)[1] if not line.startswith("load average ")]
+                self.assertRegex(said[0], r"its load is 9\.0, .* It waits until \d\d:\d\d at most\.$")     # busy first, then this
+                self.assertRegex(said[2], r"other programs take .* Waited 2 of 5 minutes; then it measures all the same\.$")
+                self.assertRegex(said[-1], "^quiet enough for a speed: ")
+                launch, printed, waited = self.gate([(1, share), (1, share), (1, beside - 0.1)])
+                self.assertEqual((launch["quietHost"], waited, printed[-1]), (True, 21, compare_screen.QUIET))
+
+    def test_the_log_names_no_program_of_a_person(self):
+        """What is printed goes into compare.log, beside the records. The exact name goes into a file that git ignores."""
+        names = cpu.program_names
+        with tempfile.TemporaryDirectory() as folder, patch.object(names, "_log", None):
+            names.log_beside(folder)
+            _, printed, _ = self.gate([(1, 0.79)] * 40)
+            said = [line for line in printed if not line.startswith("load average ")]
+            self.assertEqual([line.split(":")[0] for line in said], ["waiting for a quiet machine"] * 5 + ["quiet enough for a speed"])
+            for line in said:
+                self.assertIn("other programs take 0.8 processor threads (another app 0.2, bash 0.6). ", line)
+            self.assertNotIn("cc1plus", "".join(printed))
+            self.assertEqual((Path(folder) / names.LOCAL_LOG).read_text().count("cc1plus"), len(said))
+
+    def test_the_guide_names_the_report_s_limit(self):
+        words = {0.5: "half a core", 1: "one core"}[cpu.render_leaderboard.BESIDE_CPU]
+        guide = " ".join((Path(cpu.matrix.REPO) / "docs/compare.md").read_text().split())
+        self.assertIn(f"With other programs on {words} or more, the speeds stand", guide)
+        self.assertIn(f"waits up to {compare_screen.pause(cpu.FOR_AN_ORDER[0])} for less than {words}, and each later one up to "
+                      f"{compare_screen.pause(cpu.FOR_AN_ORDER[1])}.", guide)
 
     def test_other_programs_on_the_engines_cores(self):
         """Two cores with two threads each, of a processor with more. What the engine used itself is not another program's."""
@@ -435,6 +482,20 @@ class LinuxTest(unittest.TestCase):
             with self.subTest(times), self.assertRaisesRegex(ValueError, r"for the answer, and the run took 6\.100 s"):
                 run(*times)
 
+    def test_the_first_token_at_most(self):
+        """The engine opened in 2 s and counts from there. The third run began 10 s after the opening, read its prompt in 0.5 s and had
+        its first token 0.52 s after its start. A package without that counter gives no bound."""
+        console = CONSOLE.read_text()
+        row = {"init_time_in_second": 2.0, "time_to_first_token_in_second": 0.51, "last_prefill_token_count": 1024,
+               "last_prefill_tokens_per_second": 2048.0, "last_decode_token_count": 256, "last_decode_tokens_per_second": 100.0}
+        for more, bound in (({"init_to_first_token_time_in_second": 12.52, "after_open_in_second": 10.0}, 20.0),
+                            ({"init_to_first_token_time_in_second": 0.0, "after_open_in_second": 10.0}, None),
+                            ({"init_to_first_token_time_in_second": 12.52}, None)):
+            with self.subTest(more):
+                *_, last = cpu.litert_results("\n".join(cpu.RUN_MARK + json.dumps({**row, **more}) for _ in range(cpu.RUNS)))
+                self.assertEqual(last.get("firstStepAtMostMS") and round(last["firstStepAtMostMS"], 6), bound)
+        self.assertNotIn("firstStepAtMostMS", next(cpu.litert_results(console)))   # a record made before the instrument kept the clock
+
     def test_package_runs_that_do_not_match_are_refused(self):
         console = CONSOLE.read_text()
         with self.assertRaisesRegex(ValueError, "printed 3 runs"):
@@ -484,6 +545,7 @@ class Benchmark:
         print("asked", json.dumps([model, options]))
     def __enter__(self): return self
     def __exit__(self, *_): print("closed")
+    def _get_or_create_engine(self): print("opened")
     def run(self): return Info(256)
 '''
         with tempfile.TemporaryDirectory() as temp:
@@ -497,7 +559,11 @@ class Benchmark:
         self.assertEqual(json.loads(lines[1].removeprefix("asked ")), ["m", {
             "backend": {"thread_count": 3}, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048,
             "cache_dir": ":nocache", "speculative_decoding_config": "OFF"}])
-        self.assertEqual(lines[2:], [cpu.RUN_MARK + '{"last_decode_token_count": 256}'] * 4 + ["closed"])
+        self.assertEqual((lines[2], lines[-1]), ("opened", "closed"))
+        runs = [json.loads(line.removeprefix(cpu.RUN_MARK)) for line in lines[3:-1]]
+        self.assertEqual([run["last_decode_token_count"] for run in runs], [256] * 4)
+        began = [run["after_open_in_second"] for run in runs]
+        self.assertTrue(0 <= began[0] < began[1] < began[2] < began[3] < 60, began)
 
     def test_the_short_questions_to_the_package(self):
         """litertlm_answers.py against a stand-in package: how it asks, and which answers count as cut."""

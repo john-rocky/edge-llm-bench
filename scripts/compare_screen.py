@@ -7,6 +7,7 @@ the records they wrote, so a comparison is the same with it and without it (--ve
 
 Every line is printed once and never redrawn, so a pipe or a file gets the same text as a terminal.
 """
+from collections import namedtuple
 import contextlib
 import copy
 import io
@@ -23,11 +24,15 @@ import bench_setup
 import compare_extra
 import mac_program
 import model_list
+import render_leaderboard
 from render_leaderboard import SPREAD_FLAG
+import run_flags
 import run_mac_matrix
 
 LOG = "compare.log"
 NOT_COUNTED = "none of its runs can be counted"
+NOT_ALL, MEASURED, ALL_PASSED = "Not all checks passed.", "Everything was measured.", "All checks passed."
+DOING = {"prefill_tps": "reading the prompt", "decode_tps": "writing the answer"}
 NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX", "executorch": "ExecuTorch",
          "core-ai": "Core AI"}
 SETS = {"w4": "4-bit weights", "w8": "8-bit weights", "w4e8": "4-bit weights and an 8-bit token embedding",
@@ -50,6 +55,7 @@ NATIVE = re.compile(r"native-benchmark-(\d+)x(\d+)$")
 WAITING = re.compile(r"waiting for a quiet machine: (.+)")
 QUIET = "quiet machine again: measuring"
 BUSY = re.compile(r"busy machine, measured at once: (.+)")
+ENOUGH = re.compile(r"quiet enough for a speed: (.+)")
 BUSY_START = re.compile(r"busy start: (.+)")
 NOT_USED = re.compile(r"start not used: (.+)")
 DIED = re.compile(r"start failed: (.+)")
@@ -166,11 +172,7 @@ class Measurement:
 
     def subject(self):
         """The measurement in the middle of a sentence."""
-        if self.reference:
-            return "the reference"
-        return (f"{NAMES.get(self.runtime, self.runtime)} on "
-                + ("its own benchmark" if NATIVE.match(self.task) else
-                   "the long text" if self.task.startswith("long-context-") else self.task))
+        return "the reference" if self.reference else subject(self.runtime, self.task)
 
 
 def trouble(kind, value, runs):
@@ -183,6 +185,23 @@ def trouble(kind, value, runs):
         "COLLAPSE": "one run was less than half as fast as the others",
         "DEGENERATE": f"the answer repeats itself in {value} of the {runs} runs",
     }.get(kind, "the runs did not pass their check")
+
+
+def called(runtime):
+    """The name a reader knows, of a runtime or of ExecuTorch with its delegate (executorch-xnnpack)."""
+    return NAMES.get(runtime) or NAMES.get(runtime.rpartition("-")[0], runtime)
+
+
+def too_few(starts, needed):
+    """Why there is no order yet, and how many more starts it takes: the one text for every device. starts: {the engine: how many count}."""
+    more = [f"{needed - count} more of {name}" for name, count in starts.items() if count < needed]
+    return f"too few starts. An order needs {needed} of each engine that count: {listing(more)}"
+
+
+def subject(runtime, task):
+    """A runtime's number on a task, in the middle of a sentence."""
+    return (f"{called(runtime)} on "
+            + ("its own benchmark" if NATIVE.match(task) else "the long text" if task.startswith("long-context-") else task))
 
 
 class Screen:
@@ -204,7 +223,7 @@ class Screen:
         # The measurement that runs now: it started on a busy machine; what kept the machine busy; its speeds do not fit the clock;
         # the engine ended early; how many of its answers failed the text check.
         self.busy = self.lost = self.apart = self.died = self.wrong = None
-        self.repeats, self.error, self.flagged = 0, None, {}
+        self.repeats, self.error, self.ended = 0, None, 0     # ended: the exit code of the program that measures
 
     def say(self, text=""):
         if not self.verbose:
@@ -431,13 +450,14 @@ class Screen:
         elif found := FLAGGED.match(line):
             kind, value = found[4], found[5]
             reason = trouble(kind, value, self.now.runs)
-            self.flagged[self.now.key] = kind, reason
             self.say(f"        {reason[0].upper()}{reason[1:]}. That speed is not a result." if kind == "DEGENERATE" else
                      f"        The repeat was no better: {reason}. Take its speed as a rough one.")
         elif found := WAITING.match(line):
             self.say(f"        Waiting for a quiet machine: {found[1]}")
         elif line == QUIET:
             self.say("        The machine is quiet now. Measuring.")
+        elif found := ENOUGH.match(line):
+            self.say(f"        Measuring, though {found[1]}")
         elif found := BUSY.match(line):
             self.busy = True
             self.say(f"        The machine is busy: {found[1]} Measured all the same (--now).")
@@ -502,8 +522,18 @@ class Screen:
 
     # ---------- the end ----------
 
-    def closing(self):
-        self.say(f"\nEverything the programs printed is in {shown(self.log_path)}")
+    def report(self, lines, tables):
+        """What `verdict` says, the tables, where the log is, and last_line. `tables` prints them -> Checks. -> the exit code"""
+        self.say()
+        if lines:
+            print(*lines, sep="\n", file=self.out, flush=True)      # with --verbose too: the exit code follows from it
+        with contextlib.redirect_stdout(self.out):
+            checks = tables()
+        if self.ended and not checks.wrong:
+            print(f"\nThe program that measures ended with exit code {self.ended} after every number was there. The log has the reason.",
+                  file=self.out)
+        print(ending(checks, self.log_path), file=self.out, flush=True)
+        return exit_code(checks)
 
     def failure(self, step, code):
         """What a step that failed leaves on the screen: the log's last lines, its path, and the one thing to do."""
@@ -577,7 +607,7 @@ def comparable(rows, alike=True, under="ratio"):
         return (f"Not every two of the speeds below can be compared: under each {under} stands which is faster, or why neither "
                 "is called so." + (f" {cpu[0]} ran on the CPU and the others on the GPU." if cpu else ""))
     if not cpu:
-        return "The speeds below can be compared with each other."
+        return "Within one table, the speeds can be compared with each other."
     if len(others) == 1:
         return (f"{cpu[0]} ran on the CPU and {others[0]} on the GPU, so the speeds below do not show which engine is "
                 "faster.")
@@ -585,18 +615,96 @@ def comparable(rows, alike=True, under="ratio"):
             "on the GPU, so its speed does not show which engine is faster.")
 
 
-def verdict(rows, arms, problems, flagged, repeats, runs, failed, alike=True, busy=False, more=(), under="ratio"):
-    """Whether every check passed and what that means for the numbers.
+EARLIER = " on the same build in "     # in the words of a number that is far from an earlier one (compare.doubts)
+# What a comparison that ran to its end leaves to say, as phrases. wrong: a number is missing or must not be used. rough: a speed whose
+# runs, or starts, lie too far apart. notes: what changes no number. device: what has to be quiet for a better one. found: what the
+# comparison found, in whole sentences.
+Checks = namedtuple("Checks", "wrong rough notes device found", defaults=((), "computer", ()))
 
-    rows: the plan's measurements. arms: {key: the report's own aggregate}. problems: {key: why it has no speed}.
-    flagged: {key: (the runner's verdict, its words)} of what a repeat did not repair. runs: {key: runs with a record}.
-    failed: the keys whose program ended with an error. alike: may the runtimes of each task that ran
-    on one part of the machine be called faster and slower by these numbers (render_leaderboard.not_ranked)? busy: a
-    measurement started on a busy machine (--now), so none of the speeds is a result. more: lines of the caller about what did
-    not pass. under: what the lines on who is faster stand under. -> lines"""
-    lines = ["The machine was busy during a measurement, so none of the speeds below is a result."] if busy else []
-    lines.extend(more)
-    passes = "starts" if rows and rows[0].start else "runs"  # what a spread is of
+
+def exit_code(checks):
+    """The one rule for the exit code of a comparison that ran to its end, on every device, measured now or read again with --report:
+    2 when a number is missing or must not be used, else 0. A rough speed is no such number, nor is one that is in no order."""
+    return 2 if checks.wrong else 0
+
+
+def percent(apart):
+    """A spread above SPREAD_FLAG with as many decimals as show that it is: 5.04, not 5.0."""
+    return next((text for text in (f"{apart:.1f}", f"{apart:.2f}") if float(text) > SPREAD_FLAG), f"{apart:.3f}")
+
+
+def rough_speeds(arm, passes="runs", regime="warm"):
+    """{the kind of speed: why it is only a rough one}, of an arm_row result; "unsteady" in it: what else the runner's check found, in
+    the repeat too. Such a number stands with its mark (marked), and how many times another it is, is said as a range (times_as_fast)."""
+    decode, spread = ("warm", "spread") if regime == "warm" else ("cold_median", "cold_spread")
+    return {metric: f"its {passes} lie {percent(arm[apart])} % apart" if arm[apart] > SPREAD_FLAG else arm["unsteady"]
+            for metric, speed, apart in (("prefill_tps", "prefill", "prefill_spread"), ("decode_tps", decode, spread))
+            if arm.get(speed) and (arm[apart] > SPREAD_FLAG or arm.get("unsteady"))}
+
+
+def marked(text, metric, rough):
+    """A number of a table, with its mark when it is a rough one."""
+    return f"{text} (rough)" if metric in rough else text
+
+
+def times_as_fast(one, other, rough, digits=2):
+    """How many times the speed of `one` is that of `other`, each as (its number, [the lowest, the highest, ...] of its runs or starts):
+    "1.20", or, when one of the two is rough, from its slowest against the other's fastest to its fastest against the slowest:
+    "1.03 to 1.60"."""
+    (mine, (low, high, *_)), (its, (least, most, *_)) = one, other
+    return f"{low / most:.{digits}f} to {high / least:.{digits}f}" if rough else f"{mine / its:.{digits}f}"
+
+
+def rough_phrase(subject, rough):
+    """The rough speeds of one file on one task: "llama.cpp on the long text, reading the prompt and writing the answer, its runs lie 9.1 %
+    and 7.0 % apart"."""
+    first, *more = dict.fromkeys(rough.values())
+    if more and first.endswith(" apart") and more[0].endswith(" apart"):
+        first, more = f"{first.removesuffix(' apart')} and {more[0].rpartition(' lie ')[2]}", []
+    return f"{subject}, {' and '.join(DOING[metric] for metric in rough)}, {' and '.join([first, *more])}"
+
+
+def reply_lines(runtime, task, arm, regime="warm"):
+    """(what the checks of the replies say against a number, what they only remark). The number stays in the table with its note."""
+    wrong, told = [], arm.get(f"{regime}_told")
+    if arm["text_fail_n"]:
+        wrong.append(f"{arm['text_fail_n']} of the {arm['text_checked_n']} answers of {subject(runtime, task)} failed the text check. "
+                     "Those runs are not counted.")
+    if not told or arm.get("every_reply"):
+        return wrong, []
+    line = f"{called(runtime)}: {told}. Its speeds are as measured but are not ranked."
+    # an answer in other words than the question can be a good one: its number may be used, and it is in no order
+    faulty = any(said in told for flag, said in run_flags.SAID.items() if flag != run_flags.OTHER_WORDS)
+    return (wrong + [line], []) if faulty else (wrong, [line])
+
+
+def doubt_lines(cell, words):
+    """(what makes a number false by its own records, what only sets it apart from an earlier one), from compare.doubts: the first of each,
+    in the words of the last line. Such a number stays in the table and is in no order."""
+    told = [f"{subject(cell[0], cell[2])[:1].upper()}{subject(cell[0], cell[2])[1:]}: {line.removeprefix(' '.join(cell)).strip(' :.')}." for line in words]
+    moved = [EARLIER in line for line in words]
+    return ([f"{line} That speed is not a result." for line, late in zip(told, moved) if not late][:1],
+            [f"{line} It is in no order." for line, late in zip(told, moved) if late][:1])
+
+
+def clock_lines(runtime, task, arm):
+    """What the clock of the program around an engine says against its speeds; [] when they fit, and when no record has that clock. The
+    leaderboard's own rule: such a number is in no order, and it must not be used alone either."""
+    unfit, _ = render_leaderboard._second_clock(task, tuple(arm["records"]))
+    doing = [words for metric, words in DOING.items() if metric in unfit]
+    return [f"{subject(runtime, task)}: its speed at {' and at '.join(doing)} does not fit the time its runs took, so it is not a result."
+            ] if doing else []
+
+
+def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=(), passes="runs"):
+    """-> Checks. rows: the plan's measurements. arms: {key: the report's own aggregate}. problems: {key: why it has no speed}. runs:
+    {key: runs with a record}. failed: the keys whose program ended with an error. flagged: {key: (the
+    kind, the words)} of what the runner's check found in the repeat too. busy: a measurement started on a busy machine (--now), so none of the speeds is a result. more: lines of the caller
+    about what is missing. passes: what a spread is of."""
+    wrong = ["The machine was busy during a measurement, so none of the speeds below is a result. Close the other programs, then "
+             "measure again without --now."] if busy else []
+    wrong.extend(more)
+    rough, notes = [], []
     compared = [row for row in rows if not row.reference]
     for runtime in dict.fromkeys(row.runtime for row in compared):
         why = dict.fromkeys(problems[row.key] for row in compared if row.runtime == runtime and row.key in problems)
@@ -610,45 +718,77 @@ def verdict(rows, arms, problems, flagged, repeats, runs, failed, alike=True, bu
         half = next((word for word, gone, other in (("prompt", "prefill", "warm"), ("writing", "warm", "prefill"))
                      if all(arm.get(other) and not arm.get(gone) for arm in got)), "")
         if half and list(why) == [NOT_COUNTED]:     # the table shows the other speed
-            lines.append(f"{name} has no {half} speed{where} below: none of its runs gave one.")
+            wrong.append(f"{name} has no {half} speed{where} below: none of its runs gave one.")
             continue
-        lines.append(f"{name} has no speed{where} below: {'; '.join(why)}.")
+        wrong.append(f"{name} has no speed{where} below: {'; '.join(why)}.")
     for row in rows:
-        arm = arms.get(row.key)
+        arm = arms.get(row.key) if row.key not in problems else None
         if row.reference and not runs.get(row.key):
-            lines.append("The reference did not finish. The speeds below stand without it, but nothing shows whether this "
+            wrong.append("The reference did not finish. The speeds below stand without it, but nothing shows whether this "
                          "Mac was as fast as usual.")
-        elif row.key in flagged and row.key not in problems:
-            kind, reason = flagged[row.key]
-            means = ("that speed is not a result" if kind == "DEGENERATE" else
-                     "this Mac was not steady, so take every speed below as a rough one" if row.reference else
-                     "take that speed as a rough one")
-            again = "" if kind == "DEGENERATE" else ", in the repeat too"
-            lines.append(f"For {row.subject()}, {reason}{again}: {means}.")
-        elif arm and arm["warm"] and arm["spread"] > SPREAD_FLAG and row.key not in problems:
-            lines.append(f"For {row.subject()}, the {passes} are {arm['spread']:.0f} % apart: take that speed as a rough one.")
-        if arm and arm["prefill_spread"] > SPREAD_FLAG and row.key not in problems:
-            lines.append(f"For {row.subject()}, the reading speeds of the {passes} are {arm['prefill_spread']:.1f} % apart: take that "
-                         f"reading speed as a rough one.{'' if row.start else ' It has no prefill ratio below.'}")
+        elif row.reference and row.key in flagged:
+            notes.append(f"This Mac was not steady: for the reference, {flagged[row.key][1]}, in the repeat too.")
         if 0 < runs.get(row.key, 0) < row.runs:
-            lines.append(f"Only {runs[row.key]} of the {row.runs} runs of {row.subject()} finished.")
+            wrong.append(f"Only {runs[row.key]} of the {row.runs} runs of {row.subject()} finished.")
         elif row.key in failed and runs.get(row.key):
-            lines.append(f"The program of {row.subject()} ended with an error after its runs. All its runs are recorded; "
+            notes.append(f"The program of {row.subject()} ended with an error after its runs. All its runs are recorded; "
                          "the log has the error.")
-        if arm and arm["text_fail_n"] and row.key not in problems:
-            lines.append(f"{arm['text_fail_n']} of the {arm['text_checked_n']} answers of {row.subject()} failed the text "
-                         "check. Those runs are not counted.")
-        if arm and arm.get("warm_told") and not arm.get("every_reply") and row.key not in problems:
-            subject = row.subject()
-            lines.append(f"{subject[0].upper()}{subject[1:]}: {arm['warm_told']}. Its speeds are as measured but are not ranked.")
-    if lines:
-        return ["Not all checks passed.", *(f"  {line}" for line in lines)]
+        if arm:
+            if unlike := rough_speeds(arm, passes):
+                rough.append(rough_phrase(row.subject(), unlike))
+            told, remarks = reply_lines(row.runtime, row.task, arm)
+            notes.extend(remarks)
+            kind, why = flagged.get(row.key, ("", ""))
+            if kind == "DEAD" or kind == "DEGENERATE" and not told:
+                told = [*told, f"For {row.subject()}, {why}{'' if kind == 'DEGENERATE' else ', in the repeat too'}: that speed is not a result."]
+            wrong.extend([*told, *clock_lines(row.runtime, row.task, arm)])
+    return Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(notes)))     # a reply says the same of both tasks
+
+
+def rough_line(rough):
+    """The speeds that are only rough ones, in one sentence without its end."""
+    one = len(rough) == 1 and " and " not in rough[0]
+    return f"{'One speed is' if one else 'These speeds are'} rough: {'; '.join(rough)}" if rough else ""
+
+
+def last_line(checks):
+    """The end of a comparison in one line, the same when it was measured and when --report reads it again: whether the numbers can be used,
+    and then what they say."""
+    return " ".join([warning(checks) or ALL_PASSED, *(() if checks.wrong or checks.notes else checks.found)])
+
+
+def warning(checks):
+    """What a reader has to know before the numbers are used; "" when every one can be used and none is rough."""
+    rough = rough_line(checks.rough)
+    if checks.wrong:
+        said = [NOT_ALL, *checks.wrong, *checks.notes, *([f"{rough}."] if rough else [])]
+    elif rough or checks.notes:
+        said = [MEASURED, *checks.notes, *([f"{rough}; run it again when the {checks.device} is quiet."] if rough else [])]
+    else:
+        return ""
+    return " ".join(said).replace(" below", "")  # it stands under the tables
+
+
+def ending(checks, log):
+    """What stands under the tables of a comparison, measured now or read again: where its log is, if it has one, and last_line."""
+    said = [f"\nEverything the programs printed is in {shown(log)}"] if log.is_file() else []
+    return "\n".join([*said, last_line(checks)])
+
+
+def verdict(rows, checks, repeats=0, alike=True, under="ratio", passes="runs", single=False):
+    """What was found, before the report, and what it means for the numbers. alike: may the runtimes of each task that ran
+    on one part of the machine be called faster and slower by these numbers (render_leaderboard.not_ranked)? under: what the lines on
+    who is faster stand under. single: each engine started once, so there is nothing to agree with. -> lines"""
+    if checks.wrong:
+        rough = rough_line(checks.rough)
+        return [NOT_ALL, *(f"  {line}" for line in (*checks.wrong, *checks.notes, *([f"{rough}."] if rough else [])))]
+    compared = [row for row in rows if not row.reference]
     read = {row.runtime for row in compared if row.task.startswith("long-context-")}
     answers = "every answer" if read >= {row.runtime for row in compared} else "every answer that was checked"
-    single = passes == "starts" and all(arm["warm_n"] < 2 for arm in arms.values())  # nothing to agree with
-    lines = [f"All checks passed: every run finished, and {answers} passed the text check." if single else
-             f"All checks passed: every run finished, {answers} passed the text check, and the {passes} of each file agree "
-             f"within {SPREAD_FLAG:g} %, in reading and in writing.", comparable(compared, alike, under)]
+    lines = [warning(checks) or (
+        f"All checks passed: every run finished, and {answers} passed the text check." if single else
+        f"All checks passed: every run finished, {answers} passed the text check, and the {passes} of each file agree "
+        f"within {SPREAD_FLAG:g} %, in reading and in writing."), comparable(compared, alike, under)]
     if repeats:
         lines[1] += (" One measurement had to be repeated; only the repeat counts." if repeats == 1 else
                      f" {repeats} measurements had to be repeated; only the repeats count.")

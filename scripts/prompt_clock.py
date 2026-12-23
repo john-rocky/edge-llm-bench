@@ -9,7 +9,7 @@ GPU in a new process, where the first step also sets the sampler up. The step co
   2. the median of the measured steps of the same device, runtime, model file, engine version and task, in the same state;
   3. nobody measured it. The speed is then an estimate with an average reply step, and it is a span: at most the engine's own
      rate, at least the rate with the longest first step the records allow. That is the run's own upper bound (first_step_max_ms,
-     on the Mac and the iPhone; own_bound), else the longest step or bound on record for the device, runtime and model (FirstSteps.longest).
+     on the Mac, the iPhone and Linux; own_bound), else the longest step or bound on record for the device, runtime and model (FirstSteps.longest).
      With none on record there is no speed: nobody knows.
 """
 import collections

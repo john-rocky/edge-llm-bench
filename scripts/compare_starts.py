@@ -9,15 +9,16 @@ import statistics
 
 import answer_check
 import cell_gate
+import compare_screen
 import render_leaderboard
 
 STARTS = 3             # of each engine for a task (--quick: one)
 RUNS, COUNTED = 4, (2, 3, 4)  # of the task in a start, and those that make its number (start_row)
 NUMBER = "The number of a start is the median of its runs 2 to 4; the first run never counts."
-ONE_START = f"One start of each engine, so this does not say who is faster. Without --quick each engine has {STARTS}."
-# When one engine may be called faster (no_order, faster). Medians this close are the same speed, and so are first tokens
-# this few milliseconds apart; prompts or answers this far apart in length are not the same work.
-MEDIANS_APART, FIRST_TOKENS_APART_MS, TOKENS_APART = 0.05, 10, 0.10
+ONE_START = (f"No order: too few starts. Each engine has 1, and an order needs {STARTS} of each that count: {STARTS - 1} more of each. Without --quick "
+             f"each engine starts {STARTS} times.")
+# Speeds this close are the same speed; prompts or answers this far apart in length are not the same work (no_order).
+MEDIANS_APART, TOKENS_APART = 0.05, 0.10
 REPLY_TOKENS = 32      # an engine whose reply is shorter is not called faster or slower (short_reply)
 # How far a speed may be off the clock (check_clock): CLOCK_APART times, and CLOCK_SPARE seconds when the engine's times add up
 # to more than the run took.
@@ -65,6 +66,12 @@ def check_clock(metrics, seconds):
 Side = namedtuple("Side", "runtime runs gpu file known places")
 
 
+# Under the sentences on who is faster, and under the tables.
+TO_THE_FIRST_TOKEN = ("Reading is counted up to the first token of the answer. LiteRT-LM's own prefill speed stops one step before it, so the "
+                      "two prefill speeds in the table divided give another ratio.")
+WORDS = "In the tables, prefill is reading the prompt and decode is writing the answer."
+
+
 def side_name(side):
     return "LiteRT-LM" if side.runtime.startswith("litert") else side.runtime
 
@@ -72,9 +79,10 @@ def side_name(side):
 def first_token_ms(side):
     """How long each run took from the start of the prompt to the first token of the answer. llama.cpp's prompt clock
     stops there. LiteRT-LM's stops one step earlier. The time to the first token it reports is an estimate: the time of the
-    prompt and one average step of the answer."""
+    prompt and one average step of the answer. A shorter one is named where the engine counted that the token was there by then."""
     if side.runtime.startswith("litert"):
-        return [float(row["ttft_ms"]) for row in side.runs if float(row["ttft_ms"] or 0) > 0]
+        return [min(float(row["ttft_ms"]), 1000 * float(row["prompt_tokens"]) / float(row["prefill_tps"]) + float(row.get("first_step_max_ms") or "inf"))
+                for row in side.runs if float(row["ttft_ms"] or 0) > 0]
     return [1000 * float(row["prompt_tokens"]) / float(row["prefill_tps"]) for row in side.runs]
 
 
@@ -98,9 +106,8 @@ def short_reply(name, tokens):
 
 def no_order(one, other, computer="PC"):
     """Why neither engine may be called faster, whatever the numbers say; None when the numbers may."""
-    for side in (one, other):
-        if len(side.runs) < STARTS:
-            return f"{len(side.runs)} of the {STARTS} starts of {side_name(side)} count"
+    if min(len(side.runs) for side in (one, other)) < STARTS:
+        return compare_screen.too_few({side_name(side): len(side.runs) for side in (one, other)}, STARTS)
     if not took_turns(one, other):
         return "the starts that count did not take turns"
     if not (one.known and other.known):
@@ -113,29 +120,6 @@ def no_order(one, other, computer="PC"):
         if high > low * (1 + TOKENS_APART):
             return f"their {words} are {low:.0f} and {high:.0f} tokens long"
     return None
-
-
-def faster(one, other, reading):
-    """The sentence that names the faster engine at reading the prompt or at writing the answer, or says that neither is.
-    The slowest start of the faster one has to be above the fastest start of the slower one, and the medians more than
-    MEDIANS_APART apart, two first tokens also more than FIRST_TOKENS_APART_MS."""
-    doing = "reading the prompt" if reading else "writing the answer"
-    found = [(side_name(side), speeds(side, reading)) for side in (one, other)]
-    if any(len(read) < STARTS for _, read in found):
-        return f"nobody can say which is faster at {doing}: a run has no time to the first token."
-    (name, read), (slower, against) = sorted(found, key=lambda pair: -statistics.median(pair[1]))
-    times = statistics.median(read) / statistics.median(against)
-    if times <= 1 + MEDIANS_APART:
-        return f"neither is faster at {doing}: they are within {MEDIANS_APART:.0%} of each other."
-    if min(read) <= max(against):
-        return (f"neither is faster at {doing}: their starts overlap ({name} {min(read):.0f} to {max(read):.0f}, "
-                f"{slower} {min(against):.0f} to {max(against):.0f} tok/s).")
-    if reading:
-        first, second = (statistics.median(first_token_ms(side)) for side in (one, other))
-        if abs(first - second) <= FIRST_TOKENS_APART_MS:
-            return (f"neither is faster at {doing}: their first tokens come within {FIRST_TOKENS_APART_MS} ms of each "
-                    "other.")
-    return f"{name} is {times:.2f} times as fast as {slower} at {doing}."
 
 
 # ---------------------------------------------------------------- the short questions of answer_check.py
@@ -203,10 +187,10 @@ def answer_lines(kept, wrong):
 
 
 def foot(rounds):
-    """What "warm" means under the tables."""
+    """What the words of the tables mean, under them."""
     if rounds < STARTS:
-        return f"Warm: {NUMBER[0].lower()}{NUMBER[1:]}"
-    return (f"Warm: each engine started {STARTS} times for a task, the engines in turns. {NUMBER} The speeds are the medians "
+        return f"{WORDS}\nWarm: {NUMBER[0].lower()}{NUMBER[1:]}"
+    return (f"{WORDS}\nWarm: each engine started {STARTS} times for a task, the engines in turns. {NUMBER} The speeds are the medians "
             "of the starts.")
 
 
@@ -231,9 +215,3 @@ def not_known(starts, computer):
     """The starts whose load nobody could read, before them or while they ran."""
     return [f"Not known: {row}. How busy the {computer} was could not be read, so this row has no order."
             for row in by_row(starts)]
-
-
-def lacking(short, rows, busy):
-    """The error a comparison ends with when a row has fewer starts that count than planned."""
-    return (f"{short} of {rows} rows lack a start that counts; the report says why."
-            f"{' Close other programs, then type the compare line again.' if busy else ''}")

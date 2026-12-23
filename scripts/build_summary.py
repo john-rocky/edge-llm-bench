@@ -650,7 +650,7 @@ def first_step_of(f, d):
     """(this run's, after a warm-up, at most) milliseconds from the end of a LiteRT-LM run's prompt clock to its first
     output token, each None where the run has no such number. The first two are measured, on Android and Windows, and read
     from the run's stored log (no record is changed). After a warm-up = the second iteration of the same process, for the
-    record of the first one, and the record's own iteration for any later one. At most, on the Mac and iPhone: the
+    record of the first one, and the record's own iteration for any later one. At most, on the Mac, the iPhone and Linux: the
     program's own clock to the first streamed text, which the engine hands over after the token, or the engine's clock
     of this pass alone, where the opening of the conversation may still be in it (firstStepAtMostMS; the programs take the
     earlier passes of an engine that stayed loaded off before they write it)."""

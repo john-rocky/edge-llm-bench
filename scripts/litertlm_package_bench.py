@@ -3,13 +3,15 @@
 
 `litert-lm benchmark` of the same package calls this class (litert_lm.Benchmark), but prints only the average of its
 runs and the token counts it was asked for. Here each run prints the counts and speeds the engine reports. The engine
-is created once: run 1 is cold, the later runs are warm. No weight cache is read or written.
+is created once: run 1 is cold, the later runs are warm. No weight cache is read or written. The engine counts from its
+own start to each run's first token, so a run also says how long after the engine's opening it began (after_open_in_second).
 
 run_linux_cpu.py puts the verified, unpacked package on PYTHONPATH and reads the lines that start with LITERTLM_RUN.
 """
 import argparse
 import dataclasses
 import json
+import time
 
 import litert_lm
 
@@ -30,8 +32,12 @@ def main():
                                     speculative_decoding_config=litert_lm.SpeculativeDecodingConfig(
                                         mode=litert_lm.SpeculativeDecodingMode.OFF))
     with benchmark:
+        benchmark._get_or_create_engine()  # entering a Benchmark does not load it
+        opened = time.perf_counter()
         for _ in range(args.runs):
-            print(MARK + json.dumps(dataclasses.asdict(benchmark.run())), flush=True)
+            sent = time.perf_counter()
+            info = benchmark.run()
+            print(MARK + json.dumps({**dataclasses.asdict(info), "after_open_in_second": sent - opened}), flush=True)
 
 
 if __name__ == "__main__":

@@ -673,9 +673,9 @@ def run_direct(steps, hold, directory, screen):
                           file=sys.stderr)
                 elif not finished:
                     print(f"compare: {screen.failure(step, rc)}", file=sys.stderr)
-                if finished:
-                    show_report(directory, screen)
-                return rc if rc > 0 else 128 - rc
+                screen.ended = rc
+                # a capture that finished has every number, or the reason why not: the report decides, now and with --report
+                return show_report(directory, screen) if finished else rc if rc > 0 else 128 - rc
         return show_report(directory, screen)
     except compare_screen.Stopped as exc:
         print(f"compare: {screen.stopped()}", file=sys.stderr)
@@ -685,47 +685,57 @@ def run_direct(steps, hold, directory, screen):
 
 
 def show_report(directory, screen):
-    """The checks in one line, the report, and where the log is -> the exit code."""
-    if screen.verbose:
-        report(directory, False)
-        return 0
+    """The checks in one line, the report, where the log is, and what the comparison ends with -> the exit code."""
     manifest = json.loads((directory / "compare.json").read_text())
     if manifest.get("platform") == "linux-cpu":
         import run_linux_cpu
         return run_linux_cpu.show_report(directory, manifest, screen)
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    problems = speed_problems(manifest, records)
-    problems.update({key: f"{reason}, in the repeat too" for key, (kind, reason) in screen.flagged.items()
-                     if kind == "HOT" and problems.get(key) == UNFINISHED})  # hot runs are recorded, not compared
-    told = reply_words(records)
-    arms = {row.key: with_replies(warm_arm(found), row.key, told) for row in screen.rows
-            if (found := [build_summary.as_csv_row(r) for r, _ in records
-                          if (r["runtime"], r["model_id"], r["task"]) == row.key])}
-    runs = {row.key: speed[0] for row in screen.rows if (speed := read_speed(directory, row))}
-    import dashboard_job
-    ended = {tuple(line.split()[1:4]) for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])}
-    failed = {row.key for row in screen.rows if row.cell in ended}
+    checks, arms = mac_checks(directory, manifest, records)
     platform = {build_summary.as_csv_row(r)["platform"] for r, _ in records}   # a Mac's compare.json names none
-    arms = {key: arm for task in {key[2] for key in arms} for key, (_, arm) in render_leaderboard.settled(
-        *platform, task, {key: (key[0], arm) for key, arm in arms.items() if key[2] == task}).items()}
     # of the runtimes on one part of the machine; the screen names one that ran on another (compare_screen.comparable)
     alike = not any(render_leaderboard.not_ranked(*platform, a[2], (a[0], arms[a]), (b[0], arms[b]), metric)
                     for a, b in itertools.combinations(arms, 2)
                     if a[2] == b[2] and len({render_leaderboard.place(*platform, key[0]) for key in (a, b)}) == 1
                     for metric in ("prefill_tps", "decode_tps"))
-    screen.say()
-    for line in compare_screen.verdict(screen.rows, arms, problems, screen.flagged, screen.repeats, runs, failed, alike):
-        screen.say(line)
-    try:
-        with contextlib.redirect_stdout(screen.out):
-            report(directory, False)
-    except ValueError:
-        if not problems:
-            raise
-        screen.closing()
-        return 2
-    screen.closing()
-    return 0
+    return screen.report(compare_screen.verdict(screen.rows, checks, screen.repeats, alike), lambda: report_campaign(directory))
+
+
+def mac_checks(directory, manifest, records):
+    """(what the records of a Mac's comparison say against its numbers, {key: its aggregate}), from what is stored beside them alone:
+    --report says the same as the measurement did."""
+    import dashboard_job
+    rows = [compare_screen.Measurement(model_list.MAC_ANCHOR)] if "anchor" in manifest else []
+    names = {run_mac_matrix.identity_of(file): file for file in manifest["files"]}
+    for arm, model_id, task in requested_cells(manifest):
+        file = names[arm, model_id]
+        rows.append(compare_screen.Measurement(" ".join(["mac", file["runtime"], model_id, task, "runs=4", *(
+            [f"backend={file['backend']}"] if file.get("backend") else [])])))
+    flagged, problems = flagged_cells(directory, manifest), speed_problems(manifest, records)
+    problems.update({key: f"{why}, in the repeat too" for key, (kind, why) in flagged.items()  # hot runs are recorded, not compared
+                     if kind == "HOT" and problems.get(key) == UNFINISHED})
+    told, found = reply_words(records), defaultdict(list)
+    for row, _ in records:
+        found[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+    arms = {key: with_check(with_replies(warm_arm(ran), key, told), key, flagged) for key, ran in found.items()}
+    arms = {key: arm for task in {key[2] for key in arms} for key, (_, arm) in render_leaderboard.settled(
+        records[0][0]["platform"], task, {key: (key[0], arm) for key, arm in arms.items() if key[2] == task}).items()}
+    ended = {tuple(line.split()[1:4]) for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])}
+    checks = compare_screen.checked(
+        rows, arms, problems, {row.key: speed[0] for row in rows if (speed := read_speed(directory, row))},
+        {row.key for row in rows if row.cell in ended}, flagged)
+    said = [compare_screen.doubt_lines(key, words) for key, words in doubts(records).items() if key not in problems]
+    return checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
+                           notes=[*checks.notes, *(line for _, moved in said for line in moved)]), arms
+
+
+def flagged_cells(directory, manifest):
+    """{key: (the kind, the words)} of what the runner's check found in a Mac's measurement and in its repeat too (cell_gate.py)."""
+    import dashboard_job
+    arms = {(file["runtime"], file["model_id"]): run_mac_matrix.identity_of(file) for file in manifest["files"]}
+    found = filter(None, map(compare_screen.FLAGGED.match, dashboard_job.campaign_notes(str(directory)).get("flagged", [])))
+    return {(*arms.get((line[1], line[2]), (line[1], line[2])), line[3]): (line[4], compare_screen.trouble(line[4], line[5], 4))
+            for line in found}
 
 
 def read_row(source, record, key, screens, directory):
@@ -787,6 +797,12 @@ def with_replies(arm, cell, words):
     return dict(arm, warm_told=words[cell[:2]], cold_told=words[cell[:2]])
 
 
+def with_check(arm, cell, flagged):
+    """A number with what the runner's check found in the repeat too and its own runs do not show (compare_screen.rough_speeds)."""
+    kind, why = flagged.get(cell, ("", ""))
+    return dict(arm, unsteady=why) if kind in ("HOT", "COLLAPSE", "LEVEL") else arm
+
+
 def told_apart(pair, told, every):
     """(cell, words) of the first of `pair` whose file is in told (reply_words): why the two are in no order. None where neither is,
     and where one reason stands beside every number of the table (`every`, its cells): the model does it, and the order stands."""
@@ -803,6 +819,12 @@ def prefill_ratio(left, right):
         return f"no prefill ratio (of the prefill speeds, {' and '.join(apart)})"
     prefill, other = left[1]["prefill"], right[1]["prefill"]
     return f"prefill {number(prefill / other if prefill is not None and other else None)}x"
+
+
+def ratio(mine, other, metric, one, another, passes="runs", regime="warm"):
+    """One number of a ratio line. It is as rough as the rougher of the two speeds, and marked like one."""
+    rough = any(metric in compare_screen.rough_speeds(arm, passes, regime) for _, arm in (one, another))
+    return f"{number(mine / other if mine is not None and other else None)}x{' (rough)' if rough else ''}"
 
 
 def speed_problems(manifest, records):
@@ -1964,19 +1986,57 @@ def doubts(records):
                           key=lambda s: max(r["timestamp"] for r in s), reverse=True)
         if before := next(filter(render_leaderboard.is_full_and_counted, sittings), None):
             cell = tuple(key[0][i] for i in (2, 3, 4))
-            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f} on the same build in {Path(before[0]['campaign']).name}"
+            found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}"
                             for what, now, then in sitting_facts.moved(key[0][0], cell[2], *map(render_leaderboard.arm_row, (rows, before)))]
     return {cell: words for cell, words in found.items() if words}
 
 
-def print_orders(platform, task, one, another, doubted=()):
+def marked_speeds(arm, decode, rough):
+    """The two speeds of a row, each with its mark when it is only a rough one."""
+    return [compare_screen.marked(number(speed), metric, rough) for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
+
+
+def faster(platform, task, one, another, metric, rough=False, names=()):
+    """Which of two (runtime, arm_row result) is the faster one -> (which: 0, 1 or None, how many times, the report's words). Every
+    `./bench compare` asks this, and it asks the leaderboard's own rule (render_leaderboard.order). rough: one of the two speeds is only
+    a rough one. names: what the words call the two (default: the runtimes as the records name them)."""
+    pair = one, another
+    found, words = (render_leaderboard.order(platform, task, *pair, metric),
+                    render_leaderboard.order_words(platform, task, *pair, metric, names=names))
+    if not found:
+        return None, "", starts_first(words, pair, names)
+    number = "prefill_ordered" if metric == "prefill_tps" else (
+        "warm" if render_leaderboard.headline_regime(platform, task, one[1]) == "warm" else "cold_median")
+    sides = [(arm[number], arm["ranges"][metric]) for _, arm in (pair[found[0]], pair[1 - found[0]])]
+    return found[0], compare_screen.times_as_fast(*sides, rough), words
+
+
+def starts_first(words, pair, names=()):
+    """Why the leaderboard's rule names nobody. Where too few starts are a reason, how many more it takes stands in place of what else follows
+    from them: numbers that lie too near for so few, or too few passes."""
+    why = words.removeprefix("no order: ").split("; ")
+    launches = [re.search(r"\ba single launch\b|fewer than (\d+) launches", reason) for reason in why]
+    needed = max((int(found[1] or 2) for found in launches if found), default=0)
+    if not needed:
+        return words
+    rest = [reason for reason, found in zip(why, launches) if not found and not re.search(r"fewer than \d+ counted passes", reason)]
+    starts = {name: len(arm["launches"]) for name, (_, arm) in zip(names or [compare_screen.called(runtime) for runtime, _ in pair], pair)}
+    return "no order: " + "; ".join([*rest, compare_screen.too_few(starts, needed)])
+
+
+def print_orders(platform, task, one, another, passes="runs", regime="warm", doubted=()):
     """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply. `doubted`: what
     speaks against one of the two numbers (doubts)."""
     if doubted:
         print(f"  no order: {doubted[0]}")
         return
     for word, metric in (("prompt", "prefill_tps"), ("reply", "decode_tps")):
-        print(f"  {word}: {render_leaderboard.order_words(platform, task, one, another, metric)}")
+        rough = any(metric in compare_screen.rough_speeds(arm, passes, regime) for _, arm in (one, another))
+        who, times, words = faster(platform, task, one, another, metric, rough)
+        print(f"  {word}: {words}{f', {times} times' if rough and who is not None else ''}")
+
+
+PASSES = {"cold": "starts", "warm": "runs"}      # what a phone's number is the median of
 
 
 def report_phone(directory, manifest):
@@ -2020,6 +2080,7 @@ def report_phone(directory, manifest):
     arms = {cell: with_replies(render_leaderboard.arm_row(cells[cell]), cell, told) for cell in requested if cells[cell]}
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
+    wrong, rough, remarks = [], [], []
     for task in dict.fromkeys(task for *_, task in requested):
         print(f"\n{manifest['base']} {manifest['set']} | {manifest['platform']} {manifest['device']} | {task} | "
               f"{directory.name}")
@@ -2042,21 +2103,33 @@ def report_phone(directory, manifest):
             decode, count, spread = ((arm["warm"], arm["warm_n"], arm["spread"]) if regime == "warm" else
                                      (arm["cold_median"], arm["cold_n"], arm["cold_spread"]))
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, regime))
-            print(f"| {runtime} | {mid} | {regime} | {number(prefill)} | {number(decode)}{words} | {count} | "
+            unlike = compare_screen.rough_speeds(arm, PASSES[regime], regime)
+            shown = marked_speeds(arm, decode, unlike)
+            print(f"| {runtime} | {mid} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
                   f"{number(spread if count else None)} | {text_label(arm)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
+                rough += [compare_screen.rough_phrase(compare_screen.subject(runtime, task), unlike)] if unlike else []
         print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
         judged = render_leaderboard.settled(manifest["platform"], task, {r[0]: r[4] for r in results})
         results = [(*r[:4], judged[r[0]], r[5]) for r in results]
+        for runtime, regime, _, _, (_, arm), _ in results:
+            for lines, more in zip((wrong, remarks), compare_screen.reply_lines(runtime, task, arm, regime)):
+                lines += more
+            wrong += compare_screen.clock_lines(runtime, task, arm)
         for runtime, regime, prefill, decode, one, why_one in results:
             for other, other_regime, p, d, another, why_other in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
                         and regime == other_regime and None not in (prefill, decode, p, d)):
-                    print(f"{runtime} / {other}: prefill {number(prefill / p)}x, decode {number(decode / d)}x"
+                    both = one, another, PASSES[regime], regime
+                    print(f"{runtime} / {other}: prefill {ratio(prefill, p, 'prefill_tps', *both)}, decode {ratio(decode, d, 'decode_tps', *both)}"
                           + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
-                    print_orders(manifest["platform"], task, one, another, why_one + why_other)
+                    print_orders(manifest["platform"], task, one, another, PASSES[regime], regime, why_one + why_other)
+    for cell in (cell for cell in arms if cell not in missing):
+        false, moved = compare_screen.doubt_lines(cell, doubted.get(cell, []))
+        wrong, remarks = wrong + false, remarks + moved
+    wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])]
     for line in sorted(others):
         print(line)
     compare_extra.print_notes(manifest["platform"], rows)
@@ -2066,7 +2139,7 @@ def report_phone(directory, manifest):
                          "its numbers are not a comparison")
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
-    return True
+    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone")
 
 
 def print_mac_engines(records):
@@ -2098,6 +2171,7 @@ def report_campaign(directory):
         raise ValueError(f"stopped after {min(len(done), planned)} of {planned} measurements; there is no report")
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
     refused, told, doubted = refused_cells(requested_cells(manifest), records), reply_words(records), doubts(records)
+    flagged = flagged_cells(directory, manifest)
     groups = defaultdict(lambda: defaultdict(list))
     for row, record in records:
         identity = row["runtime"], row["model_id"]
@@ -2115,7 +2189,7 @@ def report_campaign(directory):
         for identity, rows in sorted(arms.items(), key=lambda x: (x[0][0] not in model_files.RUNTIMES, str(x[0]))):
             # Every aggregate, including the text-check counts, comes from arm_row.
             runtime, mid, recorded_file = identity
-            arm = with_replies(warm_arm(rows), (runtime, mid, task), told)
+            arm = with_check(with_replies(warm_arm(rows), (runtime, mid, task), told), (runtime, mid, task), flagged)
             read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
             bits = bit_label(file["bits"])
@@ -2128,7 +2202,8 @@ def report_campaign(directory):
                 continue
             words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
             words += f" {mark}" if (mark := render_leaderboard.beside_mark(platform, runtime, arm)) else ""
-            print(f"| {runtime} | {number(arm['prefill'])} | {number(arm['warm'])}{words} | {arm['warm_n']} | "
+            prefill, decode = marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm))
+            print(f"| {runtime} | {prefill} | {decode}{words} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((runtime, ref, arm, doubted.get((runtime, mid, task), [])))
         print_left_out(read)
@@ -2140,19 +2215,17 @@ def report_campaign(directory):
             for other, other_ref, theirs, why_other in results:
                 if other == runtime:
                     continue
-                decode, d = arm["warm"], theirs["warm"]
                 print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
                       f"{prefill_ratio((runtime, arm), (other, theirs))}, "
-                      f"decode {number(decode / d if decode is not None and d else None)}x"
+                      f"decode {ratio(arm['warm'], theirs['warm'], 'decode_tps', (runtime, arm), (other, theirs))}"
                       + render_leaderboard.pair_mark(platform, task, (runtime, arm), (other, theirs)))
-                print_orders(platform, task, (runtime, arm), (other, theirs), why_one + why_other)
+                print_orders(platform, task, (runtime, arm), (other, theirs), doubted=why_one + why_other)
     print_failures(directory)
     print_mac_engines(records)
     compare_extra.print_notes("mac", records)
     for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory)):
         print(line)
-    require_measured_cells(manifest, records)
-    return bool(groups)
+    return mac_checks(directory, manifest, records)[0]
 
 
 def record_folder(path):
@@ -2163,21 +2236,19 @@ def record_folder(path):
 
 
 def report(path, private):
+    """The tables of one stored comparison, or of all private ones, each with the line it ends with -> the exit code."""
     if private:
         root = Path.home().resolve() / ".cache/edge-llm-bench/compare"
-        paths = []
-        if root.is_dir():
-            for campaign in sorted(root.iterdir()):
-                directory = campaign / "raw" / campaign.name
-                if (directory / "compare.json").is_file():
-                    paths.append(directory)
+        paths = [directory for campaign in (sorted(root.iterdir()) if root.is_dir() else [])
+                 if ((directory := campaign / "raw" / campaign.name) / "compare.json").is_file()]
     else:
         paths = [record_folder(path)]
-    measured = False
-    failures = []
+    if not paths:
+        raise ValueError("no measured run is in this folder")
+    code, failures = 0, []
     for directory in paths:
         try:
-            measured |= report_campaign(directory)
+            checks = report_campaign(directory)
         except ValueError as exc:
             line = f"{directory.name}: {exc}"
             if (str(exc).startswith("incomplete comparison cells") and (directory / "compare.log").is_file()
@@ -2185,10 +2256,12 @@ def report(path, private):
                 line += (f". The run stopped before its end. {directory / 'compare.log'} has what the programs printed. "
                          "A comparison cannot be continued: run the same ./bench compare command again to start a new one")
             failures.append(line)
+            continue
+        print(compare_screen.ending(checks, directory / compare_screen.LOG))
+        code = max(code, compare_screen.exit_code(checks))
     if failures:
         raise ValueError("\n".join(failures))
-    if not measured:
-        raise ValueError("no measured run is in this folder")
+    return code
 
 
 def main(argv=None):
@@ -2232,7 +2305,7 @@ def main(argv=None):
             if (args.model or args.file or args.dry_run or args.fetch or args.now or args.quick
                     or bool(args.report) == bool(args.private)):
                 parser.error("--report takes one folder, the one that holds compare.log, or --private")
-            report(Path(args.report) if args.report else None, args.private)
+            return report(Path(args.report) if args.report else None, args.private)
         else:
             if not args.model:
                 parser.error("name a model, for example Qwen/Qwen3-0.6B. All names: ./bench compare --list")

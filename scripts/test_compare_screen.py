@@ -153,6 +153,8 @@ class ScreenTest(unittest.TestCase):
                 ("waiting for a quiet machine: its load is 11.8. Waited 3 of 60 minutes; it gives up at 17:02.",
                  "Waiting for a quiet machine: its load is 11.8. Waited 3 of 60 minutes; it gives up at 17:02.\n"),
                 (compare_screen.QUIET, "The machine is quiet now. Measuring.\n"),
+                ("quiet enough for a speed: other programs take 0.6 processor threads.",
+                 "Measuring, though other programs take 0.6 processor threads.\n"),
                 ("busy machine, measured at once: its load is 9.0.",
                  "The machine is busy: its load is 9.0. Measured all the same (--now).\n")):
             with self.subTest(line=line):
@@ -168,8 +170,48 @@ class ScreenTest(unittest.TestCase):
                             ([*cells, cells[1].replace("native-benchmark-1024x256", "long-context-1024-gen256")],
                              "every answer passed the text check")):
             rows = self.screen(cells="\n".join(rows)).rows
-            lines = compare_screen.verdict(rows, {}, {}, {}, 0, {row.key: row.runs for row in rows}, set())
+            lines = compare_screen.verdict(rows, compare_screen.checked(rows, {}, {}, {row.key: row.runs for row in rows}))
             self.assertIn(f"All checks passed: every run finished, {words}, ", lines[0])
+
+    def test_what_ends_with_2_and_what_does_not(self):
+        """A number that is missing or must not be used ends with 2 and "Not all checks passed"; a rough one ends with 0 and its name."""
+        row = self.screen(cells=CELLS.splitlines()[1]).rows[0]
+        good = {"warm": 80.0, "prefill": 800.0, "warm_n": 3, "spread": 5.0, "prefill_spread": 5.0, "text_fail_n": 0, "text_checked_n": 4, "records": []}
+        said = {"arm": good, "problems": {}, "runs": {row.key: row.runs}}
+        loops = "the reply repeats itself"
+        for change, begins, ends in (
+                ({}, "All checks passed: ", None), ({"arm": dict(good, warm_told=loops, every_reply=True)}, "All checks passed: ", None),
+                ({"arm": dict(good, warm_told=loops)}, "Not all checks passed.", "Its speeds are as measured but are not ranked."),
+                ({"arm": dict(good, warm_told="the reply uses almost no word of the question (2 of 4 runs)")}, "Everything was measured. LiteRT-LM: ",
+                 "Its speeds are as measured but are not ranked."),
+                ({"arm": dict(good, warm_told=f"the reply uses almost no word of the question; {loops}")}, "Not all checks passed.", "not ranked."),
+                ({"arm": dict(good, spread=5.04)}, "Everything was measured. One speed is rough: ",
+                 ", writing the answer, its runs lie 5.04 % apart; run it again when the computer is quiet."),
+                ({"arm": dict(good, text_fail_n=1)}, "Not all checks passed.", "Those runs are not counted."),
+                ({"flagged": {row.key: ("DEGENERATE", "the answer repeats itself in 3 of the 4 runs")}}, "Not all checks passed.", "is not a result."),
+                ({"problems": {row.key: "a reason"}}, "Not all checks passed.", ": a reason."),
+                ({"runs": {row.key: 2}}, "Not all checks passed.", "finished."),
+                ({"busy": True}, "Not all checks passed.", "without --now."),
+                ({"more": ["2 of the 3 starts count."]}, "Not all checks passed.", "2 of the 3 starts count."),
+                ({"failed": {row.key}}, "Everything was measured. The program of ", "the log has the error."),
+                ({"arm": dict(good, spread=5.1)}, "Everything was measured. One speed is rough: ",
+                 ", writing the answer, its runs lie 5.1 % apart; run it again when the computer is quiet."),
+                ({"arm": dict(good, spread=9, prefill_spread=7)}, "Everything was measured. These speeds are rough: ",
+                 ", reading the prompt and writing the answer, its runs lie 7.0 % and 9.0 % apart; run it again when the computer is quiet."),
+                ({"arm": dict(good, spread=9, unsteady="one run was slow")}, "Everything was measured. These speeds are rough: ",
+                 ", reading the prompt and writing the answer, one run was slow and its runs lie 9.0 % apart; run it again when the computer is "
+                 "quiet."),
+                ({"arm": dict(good, spread=9, text_fail_n=1)}, "Not all checks passed.", ", writing the answer, its runs lie 9.0 % apart.")):
+            with self.subTest(change):
+                checks = compare_screen.checked([row], **{"arms": {row.key: change.get("arm", good)}, **{
+                    key: value for key, value in {**said, **change}.items() if key != "arm"}})
+                first, last = compare_screen.verdict([row], checks)[0], compare_screen.last_line(checks)
+                self.assertTrue(first.startswith(begins), first)
+                self.assertEqual(compare_screen.exit_code(checks), 2 if begins.startswith("Not") else 0)
+                self.assertTrue(last.startswith(begins) and last.endswith(ends) if ends else last == "All checks passed.", last)
+                # what was found stands behind it, where nothing but a rough speed is in the way
+                more = compare_screen.last_line(checks._replace(found=("A is faster.", "B is not.")))
+                self.assertEqual(more, last if checks.wrong or checks.notes else f"{last} A is faster. B is not.")
 
     def test_a_runtime_with_one_of_the_two_speeds(self):
         """The table shows the speed it has, so the sentence names the other one."""
@@ -183,8 +225,8 @@ class ScreenTest(unittest.TestCase):
                 (88.0, None, "another reason", "no speed below: another reason.")):
             with self.subTest(words=words):
                 arm = {"warm": writes, "prefill": reads, "spread": 0, "prefill_spread": 0, "text_fail_n": 0}
-                lines = compare_screen.verdict(rows, {rows[0].key: arm}, {rows[0].key: why}, {}, 0,
-                                               {row.key: row.runs for row in rows}, set())
+                lines = compare_screen.verdict(rows, compare_screen.checked(
+                    rows, {rows[0].key: arm}, {rows[0].key: why}, {row.key: row.runs for row in rows}))
                 self.assertIn(f"{name} has {words}", "\n".join(lines))
 
     def test_short_and_missing_results(self):
