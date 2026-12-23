@@ -1056,6 +1056,8 @@ def week_cases(d: dict) -> None:
     ok, no = ({"cpu": {"result": r, "usable": r == "pass", "right": n}} for r, n in (("pass", 4), ("fail", 0)))
     of = lambda **change: {"files": others + [{**f, "sha256": f"{n:064x}", **change} for n, f in enumerate(lm)]}  # noqa: E731
     eq(reason(of(answers={})), "the answer check of its LiteRT-LM files has not run yet", "week: a file nobody asked did not fail")
+    eq(reason(of(answers={}, set=None)), "none of its LiteRT-LM files belongs to a set this run compares (w4, w4e8, w4h8, w8), so an answer check alone "
+       "does not bring it in", "week: ./bench track asks no file that gives no row, so the missing check is not the reason")
     eq(reason(of(answers=no)), "no LiteRT-LM file that passed the answer check", "week: files that failed")
     eq(reason(of(answers=ok, set=None)), "its LiteRT-LM files passed the answer check, but none is at the bits of a set this run "
        "compares (w4, w4e8, w4h8, w8)", "week: files that passed at other bits are not said to have failed")

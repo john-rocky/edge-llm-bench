@@ -1218,15 +1218,16 @@ def week_order(d: dict) -> list[dict]:
 
 
 def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
-    """Why none of a model's LiteRT-LM files gives a job of these sets: no file, not asked yet, not passed, or other bits; and
-    the size, when even the smallest is over the limit."""
+    """Why none of a model's LiteRT-LM files gives a job of these sets: no file, not asked yet, not passed, or in none of the sets;
+    and the size, when even the smallest is over the limit. A check that would change nothing is not named as the reason."""
     have = [f for f in m["files"] if f["runtime"] == "litert-lm"]
     if not have:
         return "no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes"
     failed, small = broken_contents(m), min(f["bytes"] for f in have)
     fine = [f for f in have if passed(f) and f["sha256"] not in failed]
     if not_asked(have):
-        why = "the answer check of its LiteRT-LM files has not run yet"
+        why = ("the answer check of its LiteRT-LM files has not run yet" if any(f["set"] in sets for f in have) else
+               f"none of its LiteRT-LM files belongs to a set this run compares ({', '.join(sets)}), so an answer check alone does not bring it in")
     elif not fine:
         why = "no LiteRT-LM file that passed the answer check"
     elif any(f["set"] in sets for f in fine):  # pick leaves only OLD_GPU_FORM out of these

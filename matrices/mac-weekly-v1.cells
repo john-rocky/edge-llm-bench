@@ -563,7 +563,7 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 #   LFM3-VL-2B (text only): not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM-V-4.7-1B (text only): not chosen for the weekly run yet; give it a place with `week`
 #   Xiaomi-OCR-0 (text only): not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 9B (Q2_0): the answer check of its LiteRT-LM files has not run yet
+#   Bonsai 2 9B (Q2_0): none of its LiteRT-LM files belongs to a set this run compares (w4, w4e8, w4h8, w8), so an answer check alone does not bring it in
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes

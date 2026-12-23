@@ -206,7 +206,7 @@ ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wa
 #   MiniCPM-V-4.7-1B (text only): not chosen for the weekly run yet; give it a place with `week`
 #   Nemotron 3.5 Bolt E4B: its files with the same bits are 4.4 GB; this run takes files of up to 3.4 GB
 #   Xiaomi-OCR-0 (text only): not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 9B (Q2_0): the answer check of its LiteRT-LM files has not run yet; the smallest is 4.3 GB, over the 3.4 GB of this run
+#   Bonsai 2 9B (Q2_0): none of its LiteRT-LM files belongs to a set this run compares (w4, w4e8, w4h8, w8), so an answer check alone does not bring it in; the smallest is 4.3 GB, over the 3.4 GB of this run
 #   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   K2 Horizon 7B: its files with the same bits are 9.6 GB; this run takes files of up to 3.4 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 3.4 GB
