@@ -2904,6 +2904,11 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
         hold_whole(the_plan.whole if the_plan else rules, needs_of(results), sound=set(rules) <= WAITS)
         return 1
 
+    if held_dirs:       # it goes on: the rows that a finding names stay back below
+        notes += the_plan.anchor
+        for text in the_plan.anchor:
+            log("rows: " + text)
+
     def hold_git(why):
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)

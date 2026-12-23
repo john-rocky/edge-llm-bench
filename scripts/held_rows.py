@@ -68,6 +68,7 @@ OPEN_DAYS = 14                              # not measured again by then: a pers
 RUNTIME_VARIANT = re.compile(r"-(?:ynnpack|xnnpack)$")
 SIDE_ARMS = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
 OPEN = ("again", "person")
+ANCHOR_RUNS = 2         # good launches of the anchor row that a session is admitted with (schedule.json min_anchor_runs)
 
 
 def now_text(now=None):
@@ -164,6 +165,13 @@ class Dir:
         name = named_row(a.get("cell") or "")
         return row_group(*name) if name else None
 
+    def anchor_stands(self):
+        """Words for a session that the job admitted on fewer launches of its anchor row than were begun, "" for any other: the
+        launches that are there are enough to compare the run with the one before (dashboard_job.admit), and it was."""
+        a = next((a for a in ((self.session.get("anchor") or {}).get("anchors") or []) if a.get("primary")), None) or {}
+        good = a.get("n") if self.session.get("admitted") is True else None
+        return f"{self.name}: a launch of the anchor row failed, admitted on the {good} others" if isinstance(good, int) and good >= ANCHOR_RUNS else ""
+
     def missing(self):
         """The groups with a row without a record, or None when the rows found missing are not as many as the session
         counted: then nobody can say which they are."""
@@ -259,7 +267,8 @@ def record_files(record, files, raw_log=None):
 
 # ---------------------------------------------------------------- one sitting
 
-Plan = collections.namedtuple("Plan", "whole rows")     # whole: [why], and no row then goes out
+# whole: [why], and no row then goes out; anchor: words for the anchor rows that lost a launch and hold nothing (anchor_stands)
+Plan = collections.namedtuple("Plan", "whole rows anchor", defaults=((),))
 
 
 def live(findings):
@@ -269,10 +278,11 @@ def live(findings):
 def plan(results, dirs):
     """The findings of one sitting (session_check.py's dirs[]) over its dirs ({name: Dir}) -> Plan. The whole sitting
     stays for a FAIL, for a finding about anything but rows, for one that names no row of the dir, for one about the
-    row its admission rests on, and when TOGETHER rows of one build fell. A finding whose every row is one of a release
+    row its admission rests on (but for a launch it lost when the others were enough: anchor_stands), and when TOGETHER rows
+    of one build fell. A finding whose every row is one of a release
     beside the pinned one is that release's, whatever its rule: its rows stay, and all rows of a release that is down
     (DOWN). It says nothing about a pinned number, so it never holds one."""
-    whole, rows, fell = [], collections.OrderedDict(), collections.defaultdict(set)
+    whole, rows, fell, stands = [], collections.OrderedDict(), collections.defaultdict(set), []
     # a DDP unit's sitting has no anchor (each run carries its own cap marks): its rows are judged as rows
     anchors = {d.anchor_group() for d in dirs.values() if d.session.get("platform") != "ddp"}
     for r in results:
@@ -297,6 +307,9 @@ def plan(results, dirs):
                 continue
             if not groups:
                 whole.append(f"{d.name}: {f['rule']} names no row")
+                continue
+            if rule == "failures" and set(groups) == {d.anchor_group()} and d.anchor_stands():
+                stands.append(d.anchor_stands())
                 continue
             if not release and (None in anchors or anchors & set(groups)):
                 whole.append(f"{d.name}: {f['rule']} on the row the admission rests on")
@@ -346,13 +359,13 @@ def plan(results, dirs):
     for tag in {row.group[3] for row in rows.values() if row.down}:
         first = next(row for row in rows.values() if row.down and row.group[3] == tag)
         first.unrun = sum(len(g) > 3 and g[3] == tag and g not in rows for g in asked)
-    return Plan([], list(rows.values()))
+    return Plan([], list(rows.values()), tuple(dict.fromkeys(stands)))
 
 
 def beside_only(the_plan):
     """Is every row this sitting holds back one of a release beside the pinned one? Then no pinned number depends on the
     answer, and the post does it without the switch."""
-    return not the_plan.whole and all(len(r.group) > 3 for r in the_plan.rows)
+    return not the_plan.whole and not the_plan.anchor and all(len(r.group) > 3 for r in the_plan.rows)
 
 
 def release_words(entries):

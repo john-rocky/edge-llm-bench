@@ -841,6 +841,10 @@ session ran to its end, every line of `FAILURES.txt` names a release and every p
 A row that never started (no record, no line in `FAILURES.txt`) says nothing about its release: it alone stays out.
 Without the switch such a row is not measured again out of turn: its next weekly run decides.
 
+**The anchor row** holds the whole sitting, with one exception: a launch of it that failed (its line in `FAILURES.txt`) holds nothing
+when the job admitted the session on at least two good launches of that row (`Dir.anchor_stands`, `admission.min_anchor_runs`).
+The ledger line says so.
+
 **The commit** carries the dirs without the held rows' records and logs, a `WITHHELD.txt` in the dir that names them, and
 their names in the message. The rebuilt summary is searched for them before the commit; one found = nothing is committed.
 The files stay on disk, untracked. A row whose files are all in `HEAD` already is not held again.

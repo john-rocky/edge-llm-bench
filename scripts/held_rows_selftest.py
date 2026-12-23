@@ -95,11 +95,12 @@ def session(top, name, day, phase, **over):
     write(os.path.join(top, "results", "raw", name, "SESSION.json"), json.dumps(s, indent=1))
 
 
-def sitting(top, day, speeds=None, tag="", rows=ALL, text=(), prompt=None, missing=(), anchor_fails=None, exits=None,
+def sitting(top, day, speeds=None, tag="", rows=ALL, text=(), prompt=None, missing=(), anchor_fails=None, anchor_n=1, exits=None,
             failures=(), left=(), short=(), notes=(), dead=(), capped=(), **over):
     """A sitting of `day` -> its dirs (anchor phase first). `speeds`: {row or (row, NEW): prompt speed} (100 otherwise; a
     release's row only when named), `text`: rows whose replies fail, `prompt`: {row: token count}, `missing`: rows
-    without records, `anchor_fails`: a FAILURES.txt line of the anchor phase, `exits`: {row: exit code}, `failures` and
+    without records, `anchor_fails`: a FAILURES.txt line of the anchor phase, which has `anchor_n` launches of the anchor row
+    when the line is that row's, `exits`: {row: exit code}, `failures` and
     `left`: the payload's lines of FAILURES.txt and SKIPPED.txt, `short`: rows with a launch too few, `notes`: other files
     the runner left, `dead`: rows whose launches left no speed and no reply, `capped`: rows run under a lowered CPU clock."""
     speeds, prompt, exits = speeds or {}, prompt or {}, exits or {}
@@ -109,8 +110,15 @@ def sitting(top, day, speeds=None, tag="", rows=ALL, text=(), prompt=None, missi
     when = datetime.datetime.strptime(day + " 02:10", "%Y-%m-%d %H:%M")
     beside = [r for r in rows if (r, NEW) in speeds]
     session(top, anchor, day, "anchor")
+    lost = 3 - anchor_n if anchor_fails and "fake/anchor" in anchor_fails else 0
+    if lost:
+        p = os.path.join(raw, anchor, "SESSION.json")
+        with open(p) as fh:
+            doc = json.load(fh)
+        doc["anchor"]["anchors"][0]["n"] = anchor_n
+        write(p, json.dumps(doc, indent=1))
     for d in (anchor, name):
-        for i in (1, 2, 3):
+        for i in (1, 2, 3)[:3 - lost if d == anchor else 3]:
             put_record(os.path.join(raw, d), ("llama.cpp", "fake/anchor/Q4", "short-chat"), i, when, "b100", 50.0)
     if anchor_fails:
         write(os.path.join(raw, anchor, "FAILURES.txt"), anchor_fails + "\n")
@@ -342,6 +350,12 @@ def plan_cases():
     def plan(*findings, d=d):
         return held.plan([{"name": d.name, "findings": list(findings)}], {d.name: d})
 
+    for admitted, n, goes in ((True, 2, True), (True, 1, False), (True, None, False), (False, 2, False)):
+        x = made("dx", {anchor: 50}, phase="anchor", admitted=admitted,
+                 anchor={"anchors": [{"cell": "llama.cpp fake/anchor short-chat", "primary": True, "n": n}]})
+        p = plan(finding("failures", x, anchor, detail="FAIL llama.cpp fake/anchor short-chat rc=1"), d=x)
+        ok(bool(p.anchor) == goes and bool(p.whole) != goes and not held.beside_only(p),
+           f"a launch of the anchor row failed, {n} good ones, admitted {admitted}: {'goes on with the switch, held without it' if goes else 'held whole'}")
     p = plan(finding("prefill-drop", d, A))
     ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and len(p.rows[0].files["d1"]) == 2,
        "a pinned row held: the release measured beside it stays too, nothing else")
@@ -766,6 +780,18 @@ def look_cases(tmp):
     ok(code == 0 and b.numbers(A)[-1][0] == "2026-11-08" and b.held()[-1]["group"] == ["litert-lm", "fake/other", "short-chat"], f"the payload goes out, the row is named (exit {code})")
     code, out = b.post(sitting(b.top, "2026-11-09", anchor_fails="FAIL llama.cpp fake/anchor/Q4 short-chat rc=1"))
     ok(code == 1 and b.held()[-1]["kind"] == "sitting", f"the row the admission rests on: held whole (exit {code})")
+    line = "FAIL llama.cpp fake/anchor/Q4 short-chat rc=1"
+    for name, kw in (("lost", {}), ("lost-text", dict(text=[A])), ("lost-off", {}), ("lost-off-clean", dict(speeds={}))):
+        c = b.twin(tmp, "whole-anchor-" + name)
+        w = sitting(c.top, "2026-11-10", **{"speeds": {B: 60.0}, "anchor_fails": line, "anchor_n": 2, **kw})
+        code, out = c.post(w, on="off" not in name)
+        note, there = [x["note"] for x in c.ledger() if x["dirs"].startswith("2026-11-10")][0], {r for r in ALL if "2026-11-10" in {d for d, _ in c.numbers(r)}}
+        kept = {B} | set(kw.get("text", ()))
+        if "off" in name:
+            ok(code == 1 and not there, f"the same with the switch off{', nothing else found' * ('clean' in name)}: held whole, as before (exit {code})")
+        else:
+            ok(code == 0 and there == set(ALL) - kept and "admitted on the 2 others" in note and any("anchor" in f and "2026-11-10" in f for f in c.tree()),
+               f"it lost one launch and the job admitted the run on the two others: only the rows with a finding of their own stay ({sorted(set(ALL) - there)}, {note[:150]})")
 
     print("--- the post: a slower release, and a throttled phone")
     clean = Bench(tmp, "slower")
