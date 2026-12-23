@@ -4436,7 +4436,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM3-1.7B-LiteRT",
      "file": "LFM3-1.7B_int8_ekv2048.litertlm",
-     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
      "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
      "shards": 1,
      "bytes": 1801601024,
@@ -4456,7 +4456,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM3-1.7B-LiteRT",
      "file": "LFM3-1.7B_int8_ekv4096.litertlm",
-     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
      "sha256": "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2",
      "shards": 1,
      "bytes": 1801617408,
@@ -4476,7 +4476,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM3-1.7B-LiteRT",
      "file": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
-     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
      "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
      "shards": 1,
      "bytes": 1441677312,
@@ -4496,7 +4496,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM3-1.7B-LiteRT",
      "file": "LFM3-1.7B_mixed_int4_ekv4096.litertlm",
-     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
      "sha256": "662dd1c3d844081ccfaaac8ee26daf477788f08aedbc7588d52465296064de64",
      "shards": 1,
      "bytes": 1441693696,
@@ -4516,7 +4516,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM3-1.7B-LiteRT",
      "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
-     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
      "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
      "shards": 1,
      "bytes": 1443627008,
@@ -4634,36 +4634,45 @@
     },
     {
      "runtime": "mlx-swift",
-     "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+     "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
      "file": "",
-     "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099",
-     "sha256": "679317a593cb043b18926ebaca0b94ca5eb3bf53351e4015267aca05f801abf0",
+     "revision": "356383899812cb71b07f5a0620e0835d316aa3f4",
+     "sha256": "03559ad6746aed5ed62bd5e4fc92a6b9bcae40ad6e0bc595fe92644d2dbecf02",
      "shards": 1,
-     "bytes": 1837290805,
-     "set": "w8",
+     "bytes": 973083386,
+     "set": "w4",
+     "model_type": "lfm3",
      "answers": {
       "cpu": {
        "result": "pass",
        "right": 4,
        "usable": true,
        "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM3-1.7B-MLX-8bit__cpu__2026-12-22T180728.321966.json"
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/mlx-swift__LiquidAI_LFM3-1.7B-MLX-4bit__cpu__2026-12-23T200528.167208.json"
       }
-     },
-     "model_type": "lfm3"
+     }
     },
     {
      "runtime": "mlx-swift",
-     "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
+     "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
      "file": "",
-     "revision": "91f34088d6946482cbcae11b85d4657093618c34",
-     "sha256": "f69ad02ee21c1087b50aa7de457630072f67f39d035bcd1414a4627868e1a6bb",
+     "revision": "a796259df26f811fd81532417a069dff105a47bd",
+     "sha256": "eaf8d22e42800e0f1def3faa47ccfa0a5b6671e72be5ad17a94076768064a700",
      "shards": 1,
-     "bytes": 973083386,
-     "set": "w4",
-     "answers": {},
-     "model_type": "lfm3"
+     "bytes": 1837290805,
+     "set": "w8",
+     "model_type": "lfm3",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/mlx-swift__LiquidAI_LFM3-1.7B-MLX-8bit__cpu__2026-12-23T203859.851874.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -4736,7 +4745,33 @@
     }
    },
    "skip": {},
-   "unread": [],
+   "unread": [
+    {
+     "runtime": "executorch",
+     "ref": "experimentalmachines/LFM3-1.7B-ExecuTorch/xnnpack/LFM3-1.7B-8da4w-gptq-16k.pte",
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
+    },
+    {
+     "runtime": "executorch",
+     "ref": "experimentalmachines/LFM3-1.7B-ExecuTorch/xnnpack/LFM3-1.7B-8da4w-gptq-2k.pte",
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
+    },
+    {
+     "runtime": "executorch",
+     "ref": "experimentalmachines/LFM3-1.7B-ExecuTorch/xnnpack/LFM3-1.7B-8da4w-gptq-32k.pte",
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
+    },
+    {
+     "runtime": "executorch",
+     "ref": "experimentalmachines/LFM3-1.7B-ExecuTorch/xnnpack/LFM3-1.7B-8da4w-gptq-4k.pte",
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
+    },
+    {
+     "runtime": "executorch",
+     "ref": "experimentalmachines/LFM3-1.7B-ExecuTorch/xnnpack/LFM3-1.7B-8da4w-gptq-8k.pte",
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
+    }
+   ],
    "weekly_round": true,
    "native_rows": [
     "android"

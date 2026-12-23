@@ -313,6 +313,37 @@
    }
   }
  },
+ "03559ad6746aed5ed62bd5e4fc92a6b9bcae40ad6e0bc595fe92644d2dbecf02": {
+  "read_from": "LiquidAI/LFM3-1.7B-MLX-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "lfm3"
+ },
  "03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8": {
   "read_from": "tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf",
   "format": "gguf",
@@ -20324,6 +20355,37 @@
     }
    }
   }
+ },
+ "eaf8d22e42800e0f1def3faa47ccfa0a5b6671e72be5ad17a94076768064a700": {
+  "read_from": "LiquidAI/LFM3-1.7B-MLX-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "lfm3"
  },
  "ec11666b6129f0b4fe893760b66797f22e1c478a561b40e365f2b6930729b8d2": {
   "read_from": "unsloth/LFM2.5-8B-A1B-GGUF/LFM2.5-8B-A1B-Q8_0.gguf",

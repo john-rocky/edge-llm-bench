@@ -5,7 +5,7 @@
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 # --- LFM3-1.7B w8 ---
-#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm revision 16aa359477b2 content 1e8f4f143619
+#   litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm revision 338c7bc41063 content 1e8f4f143619
 #   LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf revision cd0c74c575b5 content 8f6b24182258
 android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_int8_ekv2048.litertlm context-tokens=2048
 android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int8_ekv2048.litertlm context-tokens=2048
