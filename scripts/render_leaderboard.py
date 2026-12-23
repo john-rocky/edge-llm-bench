@@ -643,13 +643,86 @@ def unlike(plat, task, one, other, metric="decode_tps"):
     return out
 
 
+# llama.cpp's general Android build on the CPU of a phone. How many times better its Snapdragon build may be there, kept on the CPU: (after a
+# prompt of 64 tokens or more, after a shorter one). b13368 on a Galaxy S26, 2026-12-23, 4 threads, in turns, two launches a side, Qwen3 0.6B
+# and Gemma 4 E2B: the middle of the launches, and the larger of the two models' gains. Only the prompt's is settled (3.4 times or more against
+# every launch of the general build); the others are bounds, on a phone that got warm. The Pixels have not run that build and are asked with
+# the same numbers. Other phones are not asked: what makes the difference depends on the chip.
+SNAPDRAGON_GAIN = {"prefill_tps": (5.7, 1.27), "ttft_ms": (5.7, 1.27), "decode_tps": (1.95, 1.08)}
+# What the general build itself gained there with a prompt step of 60 tokens (-ub 60): b13368, 2026-12-23, in turns, two launches a side,
+# Qwen3 0.6B, 1,355 tokens: 49.5 to 84.0 and 76.3 to 142.5 tok/s, the reply alike.
+PROMPT_STEP_GAIN = {"Pixel 8a": "1.7", "Pixel 11 Pro": "1.9"}
+TRIED_BUILD, TRIED_ON, TRIED_WITH = "b13368", "Galaxy S26", "Qwen3 0.6B and Gemma 4 E2B"    # another model may gain less: the sentences name them
+
+
+def _asked_phone(plat, arm, a):
+    """The phone on whose CPU llama.cpp ran its general Android build, where that is a question, else "". A release's name without
+    "-snapdragon" is the general build (android/engine-pins.json)."""
+    if plat != "android" or not arm.startswith("llama.cpp") or place(plat, arm) != "CPU" or not re.fullmatch(r"b\d+", a["engine"] or ""):
+        return ""
+    phone = a["device"].split(" (DDP ")[0]
+    phone = TRIED_ON if phone.startswith("SM-S942") else phone
+    return phone if phone == TRIED_ON or phone in PROMPT_STEP_GAIN else ""
+
+
+def _short_prompt(task):
+    """Has a task's prompt fewer than 64 tokens? By its name: most llama.cpp chats of a phone have no token count on record."""
+    said = re.search(r"-(\d+)x\d+$", task)
+    return task == "short-chat" or bool(said) and int(said[1]) < 64
+
+
+def _own_prompt_step(a):
+    """Did a launch of this number set llama.cpp's prompt step itself? Its record holds the command."""
+    files = [(_raw_file(source) or {}).get(key) or {} for source, key in a["records"] if source]
+    return any(re.search(r" (-ub|--ubatch-size) \d", str((d.get("conditions") or {}).get("engineCommand") or "")) for d in files)
+
+
+def build_note(plat, task, arm, a):
+    """The sentence beside a row of llama.cpp's general Android build on a phone's CPU: what the same phone read faster with. "" for every
+    other row, for a short chat (its prompt is too short for it), and where the launch had a prompt step of its own."""
+    phone = _asked_phone(plat, arm, a)
+    if not phone or _short_prompt(task) or _own_prompt_step(a):
+        return ""
+    here, same = f"a {phone}" if a["lab_phone"] else "this phone", a["engine"] == TRIED_BUILD
+    if phone == TRIED_ON:
+        return (f"llama.cpp ran its general Android build here. With {TRIED_WITH} the Snapdragon build of {'the same release' if same else TRIED_BUILD} read a 1K prompt "
+                f"more than three times as fast on {here}'s CPU (23 December 2026); this row has not run with it yet.")
+    return (f"llama.cpp ran with its default prompt step here. With a step of 60 tokens {'the same build' if same else TRIED_BUILD} read a 1K prompt of Qwen3 0.6B "
+            f"{PROMPT_STEP_GAIN[phone]} times as fast on {here} (23 December 2026); this row has not run with it yet.")
+
+
+def _build_question(phone, task, a, metric):
+    """Why no other engine is called faster than the general build within what the Snapdragon build may gain (SNAPDRAGON_GAIN)."""
+    release = "the same release" if a["engine"] == TRIED_BUILD else TRIED_BUILD
+    prompt = metric != "decode_tps" and not _short_prompt(task)
+    if phone != TRIED_ON:
+        return (f"another public build of {release} has not been tried on this phone yet" + (f"; on a {TRIED_ON} it read the prompt much faster with {TRIED_WITH}" if prompt else ""))
+    return "llama.cpp ran its general Android build here, and " + (
+        f"with {TRIED_WITH} the Snapdragon build of {release} read a 1K prompt more than three times as fast" if prompt else
+        f"whether the Snapdragon build of {release} is faster at this is not settled")
+
+
+def _build_gain(task, a, metric):
+    """How many times better a number of the general build may be with the other one. Of a first token only the reading of the prompt gets shorter."""
+    gain = SNAPDRAGON_GAIN[metric][_short_prompt(task)]
+    if metric != "ttft_ms" or not (a["ttft"] and a["prompt_tokens"] and a["prefill"]):
+        return gain
+    reading = min(1000 * a["prompt_tokens"] / a["prefill"], a["ttft"])
+    return a["ttft"] / (a["ttft"] - reading * (1 - 1 / gain))
+
+
 def _asked(plat, task, arm, a, metric):
     """The open question about a number (with_questions), and beside it what the clock of a prompt speed leaves open: a number
     without a speed by that clock (the short chat's some 20 tokens are too few for one) is held against nothing; its time to the
     first token is what can be compared. For llama.cpp on a phone's CPU one question is open by default: its Q4_0 file may be faster
     there. It is answered where the number was timed with that file, or where a line of a questions file says what the file
-    was measured to give ("llama_file")."""
+    was measured to give ("llama_file"). Its general Android build is a question too (_asked_phone); a faster file and a faster build
+    touch the same work, so of those two the larger gain counts."""
     asked = a.get("open", {}).get(metric) or {}
+    if phone := _asked_phone(plat, arm, a):
+        known, gain = asked.get("times", 1), _build_gain(task, a, metric)
+        asked = {**asked, "times": None if known is None else max(known, gain) if asked.get("llama_file") else known * gain,
+                 "words": [*asked.get("words", []), _build_question(phone, task, a, metric)]}
     if metric == "prefill_tps" and a["prompt_words"]:
         asked = {**asked, "words": [*asked.get("words", []), *a["prompt_words"]], **({"times": None} if a["prefill_ordered"] is None else {})}
     if metric == "ttft_ms" and a["ttft_words"]:

@@ -648,7 +648,10 @@ between them.
   order. Beside a number of ExecuTorch with 4 threads it is another setting, so a difference between the two says nothing
   about a version of ExecuTorch. How far the ceilings fall during the launch (§13) is shown
   and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
-  always open there: Q4_0 may be faster.
+  always open there: Q4_0 may be faster. A second one is open on the Galaxy S26 and the Pixels where llama.cpp ran its general Android
+  build: its Snapdragon build, kept on the CPU, read a 1K prompt more than three times as fast on a Galaxy S26 with Qwen3 0.6B and Gemma 4 E2B, and whether its reply is
+  faster is not settled. Until a row has that build, llama.cpp keeps its orders there, and another engine is called faster only with a
+  larger lead than `SNAPDRAGON_GAIN`. The sentence for the row is `build_note`.
 - An iPhone's launch that starts in another heat state than `nominal` has no order on its GPU and Neural Engine either.
 - A row was held back where its launches were still getting faster (above), or where other programs ran beside a launch that counts: from
   half a core on beside a CPU row, from one core on beside a GPU or NPU row (`beside_cores` in `results/summary/device-runs.csv`; Windows:

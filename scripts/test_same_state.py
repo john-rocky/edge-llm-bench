@@ -673,6 +673,65 @@ class SameState(unittest.TestCase):
         self.assertTrue(same([0, 0], [30, 30], "litert-lm-gpu"))
         self.assertTrue(same([0, 0], [30, 30], plat="mac"))
 
+    def test_the_general_android_build_of_llama_cpp_is_an_open_question(self):
+        def side(arm, minutes, times=1, engine="v1", device="SM-S942Q", task=LONG, tokens=1355, file=PURE):
+            """Two launches in turns from a free clock (tokens None: no count on record): prompt 100 tok/s, first token 20 ms after it, reply 20 tok/s, all of it `times` as fast."""
+            return arm, dict(board.arm_row([
+                row("android", arm, task, True, 20 * times, minute=m, prefill_tps=str(100 * times), ttft_ms=str(((tokens or 20) * 10 + 20) / times), prompt_tokens=str(tokens or ""),
+                    gen_tokens="256", pass_state=FULL, cpu_cap_start_drop_pct="0", engine_version=engine, device=device, **file) for m in minutes]), first_token_clock="one clock")
+        def got(times, metric, engine="b13368", **more):
+            pair, task = (side("litert-lm-cpu", (0, 10), times, **more), side("llama.cpp", (5, 9), engine=engine, **more)), more.get("task", LONG)
+            return [board.order("android", task, *x, metric) for x in (pair, pair[::-1])], board.not_ranked("android", task, *pair, metric)
+        first, second = [(0, board.SAME_BITS), (1, board.SAME_BITS)], [(1, board.SAME_BITS), (0, board.SAME_BITS)]
+        ran, unsettled = "llama.cpp ran its general Android build here, and ", "whether the Snapdragon build of the same release is faster at this is not settled"
+        read = ran + "with Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast"
+        untried = "another public build of the same release has not been tried on this phone yet"
+        for metric, inside, beyond, here, pixel in (("prefill_tps", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"), ("ttft_ms", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"),
+                                                    ("decode_tps", 1.9, 2.1, ran + unsettled, "")):
+            # twice as fast at the prompt: the other build may be faster still
+            self.assertEqual(got(inside, metric), ([None, None], [here]), metric)
+            self.assertEqual(got(inside, metric, device="Pixel 8a"), ([None, None], [untried + pixel]), metric)
+            self.assertEqual(got(beyond, metric)[0], first, metric)
+            # llama.cpp ahead keeps its order. The Snapdragon build, a build that is no release and another phone are not asked
+            self.assertEqual(got(0.5, metric)[0], second, metric)
+            for more in ({"engine": "b13368-snapdragon"}, {"engine": "v1"}, {"device": "SM-S938Q"}):
+                self.assertEqual(got(inside, metric, **more)[0], first, (metric, more))
+        # the short chat: bounds alone
+        chat = {"task": SHORT, "tokens": 20}
+        self.assertEqual([got(t, "decode_tps", **chat) for t in (1.08, 1.2)], [([None, None], [ran + unsettled]), (first, [])])
+        self.assertEqual(got(1.08, "decode_tps", device="Pixel 8a", **chat)[1], [untried])
+        # most stored chats have no token count: the task says that they are short
+        uncounted, a = {"task": SHORT, "tokens": None}, side("llama.cpp", (5, 9), engine="b13368", task=SHORT, tokens=None)[1]
+        self.assertEqual((a["prompt_tokens"], [board._asked("android", SHORT, "llama.cpp", a, m)["words"][-1] for m in ("decode_tps", "ttft_ms")]), (None, [ran + unsettled] * 2))
+        self.assertEqual([board._build_gain(task, a, "decode_tps") for task in (SHORT, "native-benchmark-20x128", NATIVE, LONG)], [1.08, 1.08, 1.95, 1.95])
+        # the numbers stay, and the sentence beside the row says what is true of it: its release, its phone, its text
+        rival = lambda **k: side("llama.cpp", (5, 9), **{"engine": "b13368", **k})  # noqa: E731
+        note = lambda **k: board.build_note("android", k.get("task", LONG), *rival(**k))  # noqa: E731
+        self.assertEqual(rival()[1]["cold_median"], 20)
+        s26 = ("llama.cpp ran its general Android build here. With Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast on this phone's "
+               "CPU (23 December 2026); this row has not run with it yet.")
+        step = ("llama.cpp ran with its default prompt step here. With a step of 60 tokens the same build read a 1K prompt of Qwen3 0.6B 1.7 times as fast on this phone "
+                "(23 December 2026); this row has not run with it yet.")
+        self.assertEqual([note(), note(device="Pixel 8a"), note(device="Pixel 11 Pro")], [s26, step, step.replace("1.7", "1.9")])
+        self.assertEqual([note(engine="b11721"), note(engine="b11721", device="Pixel 8a")], [s26.replace("the same release", "b13368"), step.replace("the same build", "b13368")])
+        self.assertEqual([note(device="SM-S942U1 (DDP m1q-36)"), note(device="Pixel 8a (DDP akita-35)")], [s26.replace("this phone", "a Galaxy S26"), step.replace("this phone", "a Pixel 8a")])
+        for none in ({"engine": "b13368-snapdragon"}, {"device": "SM-S938Q"}, chat, {"device": "Pixel 8a", **chat}, uncounted, {"device": "Pixel 8a", **uncounted}):
+            self.assertEqual(note(**none), "", none)
+        self.assertEqual([board.build_note("android", LONG, *side(arm, (5, 9), engine=e)) for arm, e in (("litert-lm-cpu", "v1"), ("llama.cpp-gpu", "b13368"))], ["", ""])
+        # a launch with a prompt step of its own: no sentence, and the question stays
+        a = dict(rival(device="Pixel 8a")[1], records=[("results/raw/s/1.json", "")])
+        for command, said in (("./llama-cli -t 4 -st -ub 60", ""), ("./llama-cli -t 4 -st", step)):
+            with patch.object(board, "_raw_file", lambda source, c=command: {"": {"conditions": {"engineCommand": c}}}):
+                self.assertEqual(board.build_note("android", LONG, "llama.cpp", a), said)
+                self.assertEqual(board._asked("android", LONG, "llama.cpp", a, "prefill_tps")["times"], 5.7)
+        # a first token gains with the reading of the prompt alone
+        a = rival()[1]
+        self.assertAlmostEqual(board._build_gain(LONG, a, "ttft_ms"), 13570 / (13550 / 5.7 + 20))
+        self.assertEqual(board._build_gain(LONG, dict(a, prefill=None), "ttft_ms"), 5.7)
+        # a line that says what the Q4_0 file gives is about the same work: the larger one counts. Any other question multiplies
+        asked = lambda **q: board._asked("android", LONG, "llama.cpp", dict(a, open={"decode_tps": {"words": ["w"], **q}}), "decode_tps")["times"]  # noqa: E731
+        self.assertEqual([asked(times=1.2, llama_file=True), asked(times=2.2, llama_file=True), asked(times=2), asked(times=None)], [1.95, 2.2, 3.9, None])
+
     def test_a_launch_that_built_the_file_cache_is_in_no_number(self):
         def record(launch, i, value, cache, plat="android", first=False):
             return {"runtime": "litert-lm-cpu", "task": LONG, "timestamp": f"2026-12-23T01:{launch}0:00Z", "engineVersion": "v0.21.0",
