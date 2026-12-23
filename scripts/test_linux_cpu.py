@@ -76,20 +76,58 @@ class LinuxTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Python 3.11 or newer"):
                     engines.install(engines.LITERT, asset, Path(temp))
 
-    def test_a_missing_system_library_is_named(self):
+    def install_llama(self, script):
+        """engines.install with an archive whose llama-server is this shell script."""
         with tempfile.TemporaryDirectory() as temp:
             server = Path(temp) / "llama-b1" / "llama-server"
             server.parent.mkdir()
-            words = "llama-server: error while loading shared libraries: libgomp.so.1: cannot open shared object file"
-            server.write_text(f"#!/bin/sh\necho '{words}' >&2\nexit 127\n")
+            server.write_text(f"#!/bin/sh\n{script}\n")
             server.chmod(0o755)
             archive = Path(temp) / "llama.tar.gz"
             with tarfile.open(archive, "w:gz") as packed:
                 packed.add(server.parent, "llama-b1")
             (Path(temp) / "unpacked").mkdir()
-            with patch.object(engines, "download", return_value=archive), \
-                    self.assertRaisesRegex(ValueError, "^llama.cpp b1 does not start on this system: .*libgomp"):
-                engines.install(engines.LLAMA, {"tag": "b1"}, Path(temp) / "unpacked")
+            with patch.object(engines, "download", return_value=archive):
+                return engines.install(engines.LLAMA, {"tag": "b1"}, Path(temp) / "unpacked")
+
+    NEEDS = ("llama.cpp needs the library {}, which this computer does not have: install the package that holds it{}, "
+             "then run ./bench setup again.")
+
+    def test_a_program_that_the_loader_does_not_start(self):
+        """The loader's line, made up here -> what to type."""
+        lacks = "llama-server: error while loading shared libraries: {}: cannot open shared object file: No such file or directory"
+        too_old = "llama-server: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.34' not found (required by llama-server)"
+        for line, words in ((lacks.format("libgomp.so.1"), self.NEEDS.format("libgomp.so.1", " (Ubuntu, Debian: sudo apt install libgomp1)")),
+                            (lacks.format("libother.so.3"), self.NEEDS.format("libother.so.3", "")),
+                            (too_old, f"llama.cpp b1 does not start on this system: {too_old}")):
+            with self.subTest(line):
+                with self.assertRaises(ValueError) as stopped:
+                    self.install_llama(f"cat >&2 <<'END'\n{line}\nEND\nexit 127")
+                self.assertEqual(str(stopped.exception), words)
+
+    def test_a_missing_library_stops_before_the_download(self):
+        line = "ERROR: ld.so: object 'libgomp.so.1' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.\n"
+        for runtime, stops in ((engines.LLAMA, True), (engines.LITERT, False)):
+            with self.subTest(runtime), patch.object(engines, "LITERT_PYTHON", (3, 9)), patch.object(engines, "missing", return_value=[]), \
+                    patch.object(engines, "damaged", return_value=None), patch.object(engines, "install"), \
+                    patch.object(engines, "download") as download, \
+                    patch.object(engines.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, None, line)):
+                if stops:
+                    with self.assertRaises(ValueError) as stopped:
+                        engines.fetch([runtime], "./bench setup")
+                    self.assertEqual(str(stopped.exception), self.NEEDS.format("libgomp.so.1", " (Ubuntu, Debian: sudo apt install libgomp1)"))
+                else:
+                    engines.fetch([runtime], "./bench setup")
+                self.assertEqual(download.called, not stops)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "asks the loader of Linux")
+    def test_the_loader_of_this_system_is_asked(self):
+        with patch.object(engines, "LIBRARIES", {"libc.so.6": "libc6"}):
+            engines.require_libraries("./bench setup")
+        with patch.object(engines, "LIBRARIES", {"libc.so.6": "libc6", "libnot-there.so.9": "libnot-there9"}), \
+                self.assertRaises(ValueError) as stopped:
+            engines.require_libraries("./bench setup")
+        self.assertEqual(str(stopped.exception), self.NEEDS.format("libnot-there.so.9", " (Ubuntu, Debian: sudo apt install libnot-there9)"))
 
     def test_engine_env_ignores_shell_overrides(self):
         shell = {"PYTHONPATH": "/other", "PYTHONHOME": "/other", "LD_PRELOAD": "x.so", "GGML_N": "1", "OMP_THREAD_LIMIT": "1",

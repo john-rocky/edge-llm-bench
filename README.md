@@ -32,7 +32,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 | Your machine | The command | What it needs |
 |---|---|---|
 | Mac | the six lines above | Apple silicon, macOS 27 or newer |
-| Linux | the six lines above; they measure its CPU | an x86-64 processor, Python 3.11 or newer |
+| Linux | the six lines above; they measure its CPU | an x86-64 processor, Python 3.11 or newer, and the library libgomp (Ubuntu, Debian: `sudo apt install libgomp1`) |
 | Windows | [`windows/README.md`](windows/README.md) has the lines | a build of LiteRT-LM, about an hour |
 | Android phone on a USB cable | `./bench setup android`, which prints the next line | a Mac with `adb` |
 

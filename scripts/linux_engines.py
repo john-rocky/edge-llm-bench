@@ -42,6 +42,8 @@ LITERT_LINUX = {
                        "litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl"},
 }
 LITERT_PYTHON = (3, 11)  # the package's Requires-Python
+# a library that llama.cpp's file takes from the system and a small system lacks -> its package in Ubuntu and Debian
+LIBRARIES = {"libgomp.so.1": "libgomp1"}
 NAMES = {LITERT: "LiteRT-LM", LLAMA: "llama.cpp"}
 
 
@@ -82,6 +84,8 @@ def fetch(runtimes, again, say=print):
     assets, names = releases(), []
     if LITERT in runtimes:
         require_python(again)
+    if LLAMA in runtimes:
+        require_libraries(again)
     for runtime in runtimes:
         asset = assets[runtime]
         name = f"{NAMES[runtime]} {asset['tag']}"
@@ -98,7 +102,7 @@ def fetch(runtimes, again, say=print):
             raise ValueError(bench_setup.network_reason(exc, asset["artifact"], again)) from exc
         try:
             with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
-                install(runtime, asset, Path(temp))
+                install(runtime, asset, Path(temp), again)
         except OSError as exc:
             if exc.errno not in bench_setup.FULL:
                 raise
@@ -143,7 +147,22 @@ def require_python(command="the command"):
                          f"Install a newer one and put its name first: python{needed} {command}")
 
 
-def install(runtime, asset, directory):
+def library_reason(name, again):
+    package = f" (Ubuntu, Debian: sudo apt install {LIBRARIES[name]})" if name in LIBRARIES else ""
+    return (f"llama.cpp needs the library {name}, which this computer does not have: install the package that holds it{package}, "
+            f"then run {again} again.")
+
+
+def require_libraries(again):
+    """Stop when this system's loader does not find one of LIBRARIES. Told to load them into a shell, it names on stderr
+    those it cannot open."""
+    asked = subprocess.run(["/bin/sh", "-c", ":"], env={"LD_PRELOAD": " ".join(LIBRARIES)}, stderr=subprocess.PIPE, text=True)
+    for name in LIBRARIES:
+        if f"object '{name}' from LD_PRELOAD cannot be preloaded" in asked.stderr:
+            raise ValueError(library_reason(name, again))
+
+
+def install(runtime, asset, directory, again="./bench setup"):
     """(llama-server or the LiteRT-LM package's folder, version it reports), unpacked from the verified file."""
     if runtime == LITERT:
         require_python()
@@ -164,8 +183,11 @@ def install(runtime, asset, directory):
     try:
         output = subprocess.check_output([binary, "--version"], env=engine_env(runtime, binary),
                                          text=True, stderr=subprocess.STDOUT, timeout=30)
-    except subprocess.CalledProcessError as exc:  # a small system without libgomp1 or OpenSSL 3, or one that is too old
-        raise ValueError(f"llama.cpp {tag} does not start on this system: {(exc.output or str(exc)).strip()}") from exc
+    except subprocess.CalledProcessError as exc:  # a small system without a library, or one that is too old
+        said = (exc.output or str(exc)).strip()
+        if lacks := re.search(r"error while loading shared libraries: (\S+): cannot open shared object file", said):
+            raise ValueError(library_reason(lacks[1], again)) from exc
+        raise ValueError(f"llama.cpp {tag} does not start on this system: {said}") from exc
     match = re.search(r"\bbuild (\d+), commit ([0-9a-f]+)", output)
     if not match or "b" + match[1] != tag:
         raise ValueError(f"unexpected llama-server version: {output.strip()}")

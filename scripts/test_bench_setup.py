@@ -722,6 +722,9 @@ class FirstScreenTest(unittest.TestCase):
         rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in section.splitlines() if line.startswith("|")]
         self.assertEqual(rows[0][:2], ["Your machine", "The command"])
         commands = {row[0].split()[0]: row[1] for row in rows[2:]}
+        needs = {row[0].split()[0]: row[2] for row in rows[2:]}
+        for package in linux_engines.LIBRARIES.values():
+            self.assertIn(f"sudo apt install {package}", needs["Linux"])
         self.assertEqual(list(commands), ["Mac", "Linux", "Windows", "Android"])
         self.assertIn("six lines", commands["Mac"])
         self.assertIn("six lines", commands["Linux"])
@@ -737,7 +740,7 @@ class ThisLinuxTest(unittest.TestCase):
         host = (dict(modelIdentifier="Example CPU", sockets=1, physicalCores=8), dict(cpuThreads=8))
         for p in (patch.object(sys, "platform", "linux"), patch.object(bench_setup.platform, "machine", return_value="x86_64"),
                   patch.object(run_linux_cpu, "machine", return_value=host), patch.object(linux_engines, "LITERT_PYTHON", (3, 9)),
-                  patch.object(linux_engines, "missing", return_value=["one"]),
+                  patch.object(linux_engines, "missing", return_value=["one"]), patch.object(linux_engines, "require_libraries"),
                   patch.object(linux_engines, "fetch", return_value=["LiteRT-LM v1", "llama.cpp b1"])):
             p.start()
             self.addCleanup(p.stop)
@@ -802,12 +805,18 @@ class ThisLinuxTest(unittest.TestCase):
             code, out, _ = self.doctor()
         self.assertEqual(code, 1)
         self.assertIn("needs Python 99.1 or newer", out)
+        # said before the programs are here and after, once each time
+        for missing in (["one"], []):
+            with self.subTest(missing=missing), patch.object(linux_engines, "missing", return_value=missing), \
+                    patch.object(linux_engines, "require_libraries", side_effect=ValueError("llama.cpp needs the library libgomp.so.1")):
+                code, out, _ = self.doctor()
+                self.assertEqual((code, out.count("libgomp.so.1"), out.endswith("\n1 failure(s)\n")), (1, 1, True), out)
 
     def test_a_program_that_cannot_be_downloaded(self):
         asset = {"tag": "b1", "artifact": "a.tar.gz", "bytes": 25_000_000}
         self.doCleanups()  # the real fetch
         with patch.object(linux_engines, "releases", return_value={"llama.cpp": asset}), \
-                patch.object(linux_engines, "missing", return_value=[asset]):
+                patch.object(linux_engines, "missing", return_value=[asset]), patch.object(linux_engines, "require_libraries"):
             for error, words in ((URLError("no route"), "a.tar.gz"), (OSError(28, "No space left"), "The disk is full: free some space")):
                 said = []
                 with self.subTest(error=error), patch.object(linux_engines, "download", side_effect=error), \
@@ -824,7 +833,7 @@ class ThisLinuxTest(unittest.TestCase):
                  "artifact_sha256": hashlib.sha256(good).hexdigest()}
         with tempfile.TemporaryDirectory() as temp, patch.object(linux_engines, "cache_folder", return_value=Path(temp)), \
                 patch.object(linux_engines, "releases", return_value={"llama.cpp": asset}), \
-                patch.object(linux_engines, "install"), \
+                patch.object(linux_engines, "install"), patch.object(linux_engines, "require_libraries"), \
                 patch.object(linux_engines, "urlopen", side_effect=lambda *_, **__: io.BytesIO(good)) as get:
             path = Path(temp) / "b1/a.tar.gz"
             path.parent.mkdir()
@@ -841,7 +850,7 @@ class ThisLinuxTest(unittest.TestCase):
         self.doCleanups()
         with patch.object(linux_engines, "releases", return_value={"llama.cpp": asset}), \
                 patch.object(linux_engines, "missing", return_value=[]), patch.object(linux_engines, "damaged", return_value=None), \
-                patch.object(linux_engines, "download"), \
+                patch.object(linux_engines, "download"), patch.object(linux_engines, "require_libraries"), \
                 patch.object(linux_engines, "install", side_effect=OSError(28, "No space left on device")):
             with self.assertRaises(ValueError) as stopped:
                 linux_engines.fetch(["llama.cpp"], "./bench setup")

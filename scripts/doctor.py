@@ -90,12 +90,18 @@ def check_linux():
         check(FAIL, "this computer", str(exc))
         return False
     check(OK, "this computer", f"Linux x86-64, {device['modelIdentifier']}: compare uses {conditions['cpuThreads']} threads")
-    try:
-        linux_engines.require_python("./bench compare ...")
-    except ValueError as exc:
-        check(FAIL, "python for LiteRT-LM", str(exc))
+    startable = True
+    for name, require, command in (("python for LiteRT-LM", linux_engines.require_python, "./bench compare ..."),
+                                   ("library for llama.cpp", linux_engines.require_libraries, "./bench doctor")):
+        try:
+            require(command)
+        except ValueError as exc:
+            check(FAIL, name, str(exc))
+            startable = False
     if linux_engines.missing(linux_engines.releases().values()):
         check(WARN, "programs", "not here yet — run ./bench setup")
+        return True
+    if not startable:
         return True
     try:
         check(OK, "programs", ", ".join(linux_engines.fetch([linux_engines.LITERT, linux_engines.LLAMA], "./bench doctor")))
