@@ -5385,7 +5385,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                          "device_display": dev["display"], "device_identifier": dev["identifier"],
                                          "platform": platform, "attempt": attempt_no, "started": started,
                                          "ended": time.strftime("%F %T"), "admitted": False, "verdict": "LOST",
-                                         "reason": why})
+                                         **({"by_day": True} if day is not None else {}), "reason": why})
         # --- phase A: the session anchor as its own short campaign
         anchor_camp = f"{base}-anchor"
         anchor_rel = campaign_rel(anchor_camp, platform)
@@ -6354,7 +6354,8 @@ def list_tags(schedule, dev):
 
 def cut_tries(schedule, key, dev, now):
     """{cells file: [the days it was tried and cut on, oldest first]} of a phone's lists in the last three months: the phone's
-    hold was lost (SESSION.json: LOST), or the job ended before its SESSION.json (cut_sitting)."""
+    hold was lost (SESSION.json: LOST), or the job ended before its SESSION.json (cut_sitting). A sitting by day (by_day,
+    §19) that gave the phone back says nothing of its list."""
     out, tail = {}, PLATFORM_TOKEN.get(dev.get("platform"))
     if not key or dev.get("platform") not in FIRING_PLATFORMS:
         return out
@@ -6366,7 +6367,8 @@ def cut_tries(schedule, key, dev, now):
         if f is None or not 0 <= (now.date() - datetime.date.fromisoformat(m[1])).days < 92:
             continue
         rel = f"results/raw/{name}"
-        if read_session_json(rel).get("verdict") == "LOST" or cut_sitting(rel, key, dev):
+        s = read_session_json(rel)
+        if s.get("verdict") == "LOST" and not s.get("by_day") or cut_sitting(rel, key, dev):
             out.setdefault(f, []).append(datetime.date.fromisoformat(m[1]))
     return out
 

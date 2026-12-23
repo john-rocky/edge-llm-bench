@@ -8503,6 +8503,8 @@ def cut_list_cases(tmp, dj):
             stem, last = (stem + "".join(end), f"-{tag}" if tag else "") if key == "nb" else (f"{stem}-{tag}" + "".join(end), "")
             for camp in (f"{stem}{last}", *(() if how == "hand" else (f"{stem}-anchor",))):
                 os.makedirs(os.path.join(raw, f"{camp}-{platform}"), exist_ok=True)
+            if how == "day":
+                Path(raw, f"{stem}{last}-{platform}", "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST", "by_day": True}))
             if how == "lost":
                 Path(raw, f"{stem}{last}-{platform}", "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST"}))
         rows, camps = [], {}
@@ -8533,6 +8535,7 @@ def cut_list_cases(tmp, dj):
         "both the same night": order("both the same night", "nb", 13, lost[0], ("a", 12, "lost", "-r2")),
         "killed": order("killed", "nb", 14, ("a", 12, "killed"), ("a", 13, "killed")),
         "by hand": order("by hand", "nb", 14, ("a", 12, "hand"), ("a", 13, "hand")),
+        "given back by day": order("given back by day", "nb", 14, ("a", 12, "day"), ("a", 13, "day")),
         "one counted since": order("one counted since", "nb", 13, ("a", 5, "lost"), ("a", 6, "lost"), lost[0], made=(("m-android-a.cells", 8),)),
         "the end of the week": order("the end of the week", "nb", 18, *lost), "a new week": order("a new week", "nb", 19, *lost),
         "and cut again": order("and cut again", "nb", 20, *lost, ("a", 19, "lost")),
@@ -8544,7 +8547,7 @@ def cut_list_cases(tmp, dj):
         "a part, one try": order("a part, one try", "ip", 13, ("k", 12, "lost")),
         "a part": order("a part", "ip", 14, ("k", 12, "lost"), ("k", 13, "killed", "-r2"))}
     want = {"one try": "a b1 w native-b1", "two": "b1 w native-b1 a", "both the same night": "b1 w native-b1 a", "killed": "b1 w native-b1 a",
-            "by hand": "a b1 w native-b1", "one counted since": "b1 a w native-b1", "the end of the week": "b1 w native-b1 a", "a new week": "a b1 w native-b1",
+            "by hand": "a b1 w native-b1", "given back by day": "a b1 w native-b1", "one counted since": "b1 a w native-b1", "the end of the week": "b1 w native-b1 a", "a new week": "a b1 w native-b1",
             "and cut again": "b1 w native-b1 a", "tries of two weeks": "b1 w native-b1 a", "an extra list": "a b1 native-b1 w",
             "a name that ends like another": "a b1 w native-b1", "two lists": "b1 native-b1 a w", "the whole set": "w native-b1 set",
             "a part, one try": "k t b1", "a part": "t b1 k"}
