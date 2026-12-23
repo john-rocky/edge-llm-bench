@@ -7537,6 +7537,43 @@ def told_cases(tmp, dj):
                 dj._LOG.close()
     ok(not ended, f"log: a disk that is full costs the log its lines, the sitting goes on ({ended})")
 
+    # --- a phone that is busy when its retake asks for it is asked again after the poll, as it is without one
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    a1 = "android litert-lm m/a1 short-chat backend=cpu file=a1.litertlm"
+    out = {}
+    for busy in (1, 99):
+        asked = []
+
+        def join(*a):
+            asked.append(a)
+            if len(asked) <= busy:
+                raise dj.Busy("the CPU clock is held down")
+            return nb.join(*a)
+        nb.retake(monday, a1)
+        code, made, reasons = nb.fire(night, no_retake=False, line_join=join)
+        out[busy] = code, made, len(asked), nb.retakes()
+    ok(out[1] == (dj.EXIT_OK, ["anchors", "retake", "anchors", "a", "b", "x"], 3, ["done"])
+       and out[99] == (dj.EXIT_BUSY, [], 3, ["pending"]),
+       f"retakes: a phone that is busy for a moment is asked again after the poll, and the week's runs follow the retake; one that "
+       f"stays busy ends the firing with its busy window ({out})")
+
+    # --- a retake that was measured and refused, tried again the same day: each try has campaigns of its own
+    camps, admitted = [], iter([True, False, True, True])      # the first try is refused on the anchor rows of its own run
+
+    def run(cells, platform, camp, *a, **k):
+        camps.append(camp)
+        os.makedirs(os.path.join(nb.base, dj.campaign_rel(camp, platform)), exist_ok=True)
+        return 0
+    nb.retake(monday, a1)
+    with nb.on(night, run_matrix=run, admit=lambda *a, **k: (next(admitted), "x", {"anchors": []})):
+        tries = [dj.retake_sitting(nb.schedule, "nb", nb.dev, argparse.Namespace(
+            suffix=None, dry_run=False, cells=None, part=None, one_part=True, line=True, skip_tonight=set(), started_at=night))
+            for _ in range(2)]
+    shutil.rmtree(os.path.join(nb.base, "results", "raw"))
+    os.makedirs(os.path.join(nb.base, "results", "raw"))
+    ok(tries == [dj.EXIT_ABORTED, dj.EXIT_OK] and len(camps) == 4 == len(set(camps)) and nb.retakes() == ["done"],
+       f"retakes: one that is tried again on its day never runs in the refused try's campaign ({tries}; {camps})")
+
 
 def night_cases(tmp, dj):
     """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window

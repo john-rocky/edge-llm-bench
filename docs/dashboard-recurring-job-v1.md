@@ -1493,7 +1493,10 @@ A firing makes a run at most once, whatever came of it; what it lacks is left
 for a later firing. A sitting that made no payload run is not a measured
 sitting: it ends BUSY or DEVICE, nothing is posted, and the firing stops. A
 retake with no room that night stays pending and says so in the ledger; the
-week's runs go on. A retake counts as done only when its run was made with a
+week's runs go on. A retake that finds the phone busy is asked for again after the
+busy poll, within the busy window, like any run. One that was refused and is tried
+again on the same day gets campaigns of its own (`…-r2`), so no number is the
+median of both tries. A retake counts as done only when its run was made with a
 record for every row.
 
 **Measured lengths.** A run's start length already took the larger of its

@@ -4106,8 +4106,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     n = attempt_no
     # a weekly sitting never runs in a campaign an earlier sitting of the day ran in (its anchor phase's
     # dir is on disk): admit() would pool both sittings' anchor rows;
-    # the next -r<n> is free
-    while not args.cells and os.path.isdir(os.path.join(ROOT, campaign_rel(
+    # the next -r<n> is free. Nor does a retake that is tried again on its day: its number would be the median of both tries
+    while (not args.cells or getattr(args, "retake", None)) and os.path.isdir(os.path.join(ROOT, campaign_rel(
             stem + (f"-r{n}" if n > 1 else "") + "-anchor", platform))):
         n += 1
     base = stem + (f"-r{n}" if n > 1 else "")
@@ -6362,6 +6362,16 @@ def own_firing(schedule, args):
                         "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
                 stop = weekly_done
             else:
+                if rcode == EXIT_BUSY and busy_left > 0:
+                    # nothing of it was made (the clock held down, another engine on the phone): the phone is chosen again
+                    # after the poll, the week's runs behind it included
+                    busy_left -= 1
+                    retaken = False
+                    _unlock(f".job.lock.{k}")
+                    open_log("auto")
+                    log(f"busy (its retake sitting) — choosing again in {poll / 60:.0f} min")
+                    time.sleep(poll)
+                    continue
                 if weekly_done:
                     code = EXIT_OK if rcode is None else rcode
                     reason, stop = "the retake sitting only: the weekly set is done this week", True
