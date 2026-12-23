@@ -9,7 +9,7 @@ from names import device_name, own_build, same_version, version_key, version_nam
 from news import CALLED, FIRST_ANSWERS, before_run, list_row
 from regression_rule import SPREAD_FLAG
 from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, sentence,
-                   shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version)
+                   shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version, cut_name)
 
 LINES = 5
 FEW = 2   # so many cases at most are told with their numbers, more are counted
@@ -19,8 +19,8 @@ def text(data, link=""):
     """At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
     no build of one's own has something to say."""
     if not data["lines"]:
-        lost = [m for m in data["missing"] if not m["never"]]
-        return _with_link(" ".join([empty_reason(data), *([lost_line(data, lost)] if lost else [])]), link) + "\n"
+        lost = [m for m in data["missing"] if not m["never"] and not m["cut"]]
+        return _with_link(" ".join([empty_reason(data), *([lost_line(data, lost)] if lost else []), *filter(None, [cut_line(data)])]), link) + "\n"
     found, own = data["changes"], own_lines(data)
     said = {c["line"]["own"] for c in (*found["new"], *found["moved"])} | {own_build(m["version"]) for m in data["missing"]}
     archives = archives_line(data, said)        # the others stand in the line of their build
@@ -559,9 +559,22 @@ def absent_line(data):
 def not_run(data):
     """What gave no number: a whole device, then the rows, one of them with its reason: a version that stopped where another one
     has a number comes first, the subject's own before others, else the reason that stands there most often. A build of one's own has
-    its own line (own_lines), and a row that the device can never run is on the page only."""
-    missing = [m for m in data["missing"] if not m["never"] and not own_build(m["version"])]
-    return " ".join(filter(None, (absent_line(data), lost_line(data, missing) if missing else "")))
+    its own line (own_lines), and a row that the device can never run is on the page only. What the limit left out is told by name."""
+    missing = [m for m in data["missing"] if not m["never"] and not m["cut"] and not own_build(m["version"])]
+    return " ".join(filter(None, (absent_line(data), lost_line(data, missing) if missing else "", cut_line(data))))
+
+
+def cut_line(data, most=4):
+    """What the cost limit left out of the last run, each once with its devices; `most` names, the page has them all."""
+    found = collections.defaultdict(dict)
+    cut = [m for m in data["missing"] if m["cut"] and not own_build(m["version"])]
+    for m in cut:
+        found[cut_name(m)][device(data, m["device"])] = None
+    if not found:
+        return ""
+    names = [f"{what} on the {listing(devices)}" for what, devices in found.items()]
+    rest = f", and {len(names) - most} more" if len(names) > most else ""
+    return f"Not measured in the last run, {cut[0]['why'].removesuffix(' by the estimate')}: {', '.join(names[:most])}{rest}."
 
 
 def lost_line(data, missing):

@@ -44,7 +44,7 @@ def compute(folder, subject=None, next_session=""):
     mark_newest(lines, last)
     tables = build_rows(lines, last, subject)
     return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
-            "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last),
+            "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last), "less": less(folder, last),
             "failed_runs": failed_runs(folder, lines, last, subject),
             "subject": subject, "next_session": next_session}
 
@@ -660,6 +660,15 @@ QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the dev
 NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
 
 
+CUT = "over the limit"      # so begins the reason of a row that the cost limit left out (scripts/cloud_week/cloud.py, OVER)
+
+
+def less(folder, last):
+    """What the last run says it did not do although it was asked to, in whole sentences: "less" of its SESSION.json files, each once."""
+    said = [folder.sessions.get(sitting, {}).get("less") for sitting in sorted(last)]
+    return list(dict.fromkeys(str(words) for some in said if isinstance(some, list) for words in some if words))
+
+
 def reason_text(reason):
     reason = re.sub(r"\s*\(.*\)$", "", reason.strip())
     return REASONS.get(reason) or (reason.replace("-", " ").replace("_", " ") if " " not in reason else reason)
@@ -671,7 +680,8 @@ def missing(folder, lines, last):
     entry names its version: a new release that stops beside the old one must not pass as if all went well. Where no version has
     one, a release is named only if it alone was asked for that row, and a build of one's own always. A row that left no record and no
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
-    device cannot run it at all."""
+    device cannot run it at all, or its own list says of the runtime alone, with no file and no processor, why there is nothing to run (listed: true for every task). cut: the
+    cost limit left it out. second: it belongs to a model's second job, with each runtime's own file."""
     seen, asked, counted = {}, {}, collections.defaultdict(list)
     gone = {sitting: _vanished(folder, sitting) for sitting in sorted(last)}
     for line in lines:
@@ -679,7 +689,7 @@ def missing(folder, lines, last):
             if p["sitting"] in last and p["decode_tps"]:
                 counted[line["device"], line["arm"], p["model_id"], line["task"]].append(p)
 
-    def add(sitting, arm, model_id, file, task, why, beside=None, line=""):
+    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False):
         session = folder.sessions.get(sitting, {})
         platform = platform_of(session)
         if not platform:
@@ -695,10 +705,10 @@ def missing(folder, lines, last):
             for version, release in without:
                 named = numbers or own_build(version)
                 key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model_name(model_id, file), task,
-                       named and version or "", "" if one else why)    # each reason is a row of its own where the row is not known
+                       named and version or "", "" if one else why, second)    # each reason is a row of its own where the row is not known
                 if key not in seen:
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version"), key), family=family, why=why,
-                                     sitting=sitting, never=why in NEVER)
+                                     sitting=sitting, never=listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT))
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
 
@@ -709,7 +719,8 @@ def missing(folder, lines, last):
                 text = f"{platform_of(folder.sessions[sitting])} {text}"
             if row := row_of(text):
                 arm, model_id, task = row
-                add(sitting, arm, model_id, file_of(text), task, reason_text(str(entry.get("reason") or "no reason given")), beside_of(text) or PINNED)
+                add(sitting, arm, model_id, file_of(text), task, reason_text(str(entry.get("reason") or "no reason given")), beside_of(text) or PINNED,
+                    listed=" exclude=" in text and " backend=" not in text and " file=" not in text, second=bool(re.search(r" turns=\S+-own(\s|$)", text)))
     for f in folder.failed:
         if f["sitting"] in last:
             add(f["sitting"], f["arm"], f["model_id"], f["file"], f["task"], f["why"], f["beside"], line="FAILURES.txt")
@@ -735,7 +746,7 @@ def missing(folder, lines, last):
                 or (row in known and known[row]["version"] in ("", p["engine"]))):
             continue
         known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"],
-                          why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False)
+                          why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut=False)
         seen[*row, p["engine"], "records"] = known[row]
     return list(seen.values())
 

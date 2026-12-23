@@ -21,7 +21,7 @@ from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
 from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number,
                    pass_words, plural, processor_of, rule_sentences, sentence, speed_name, task_name, task_words,
-                   why_no_order, with_version)
+                   why_no_order, with_version, cut_name)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIVALS_PER_TABLE = 3
@@ -158,8 +158,11 @@ class Notes:
 
 def top(data):
     out = [f"<h1>{esc(title(data))}</h1>"]
+    # what the run did not do: before any number, for a reader takes the numbers below for the whole
+    less = "".join(f"<li>{esc(words)}</li>" for words in data["less"])
+    less = f'<div class="notes"><p>The last run measured less than was asked:</p><ul>{less}</ul></div>' if less else ""
     if not data["lines"]:
-        return "\n".join(out + [f"<p>{esc(empty_reason(data))}</p>"])
+        return "\n".join(out + [f"<p>{esc(empty_reason(data))}</p>", less])
     out.append(board(data))
     fresh = [line for line in data["lines"] if line["current"]["sitting"] in data["last"]]
     families = sorted({line["family"] for line in fresh}, key=lambda name: (name != data["subject"], name))
@@ -172,6 +175,10 @@ def top(data):
                    f"<b>{esc(days(data['first_day'], data['last_day']))}</b> on {listing(names)}.</p>")
     if data["folder"].note:
         out.append(f'<p>{esc(data["folder"].note)}</p>')
+    if less:
+        out.append(less)
+    if cut := digest.cut_line(data):
+        out.append(f'<p>{esc(cut)} <a href="#not-measured">Details</a>.</p>')
     few = digest.cases(data)
     if 1 < len(few) <= digest.FEW:
         out.append(f"<p>With {esc(task_words(S.HEAD_TASK)[0])}:</p><ul>" + "".join(f"<li>{esc(digest.case_words(data, row))}.</li>" for row in few) + "</ul>")
@@ -793,6 +800,9 @@ def step_words(step):
 def why_missing(data, row, rt):
     for m in data["missing"]:
         if (m["device"], m["processor"], m["model"], m["task"], m["runtime"]) == (row["device"], row["processor"], row["model"], row["task"], rt):
+            return f"{rt}: {'not measured in the last run, ' if m['cut'] else ''}{m['why']}."
+    for m in data["missing"]:       # the list names the runtime once for the model, with the reason
+        if m["listed"] and (m["device"], m["model"]) == (row["device"], row["model"]) and rt.startswith(m["family"]):
             return f"{rt}: {m['why']}."
     if older := row.get("before", {}).get(rt):
         point = older["current"]
@@ -1171,7 +1181,14 @@ def not_measured(data):
     nothing = f"<p>{esc(digest.absent_line(data))}</p>" if data["absent"] else ""
     if not data["missing"]:
         return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}</section>' if nothing else ""
-    return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}{_rows(data, "Why", [(m, m["why"]) for m in data["missing"]])}</section>'
+    cut = collections.defaultdict(list)     # one line for each thing that the limit left out on a device, not one for each of its rows
+    for m in data["missing"]:
+        if m["cut"]:
+            cut[m["device"], cut_name(m), m["why"]].append(m)
+    rows = "".join(f'<tr><td>{esc(of[0]["model"])}<small>{esc(device_words(data, device))}{", with each runtime's own file" if of[0]["second"] else ""}</small></td>'
+                   f'<td>{esc(listing(dict.fromkeys(map(with_version, of))))}<small>{plural(len(of), "row")}</small></td>'
+                   f'<td>Not measured in the last run: {esc(why)}.</td></tr>' for (device, _, why), of in cut.items())
+    return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}{_rows(data, "Why", [(m, m["why"]) for m in data["missing"] if not m["cut"]], rows)}</section>'
 
 
 def failed_runs(data):
@@ -1181,8 +1198,8 @@ def failed_runs(data):
             f'runs.</p>{_rows(data, "Runs with an error", found)}</section>') if found else ""
 
 
-def _rows(data, head, found):
-    rows = "".join(f'<tr><td>{esc(m["model"])}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
+def _rows(data, head, found, first=""):
+    rows = first + "".join(f'<tr><td>{esc(m["model"])}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
                    f'<td>{esc(with_version(m))}<small>{esc(lower(task_words(m["task"])[0]))}</small></td><td>{esc(sentence(words))}</td></tr>'
                    for m, words in found)
     return (f'<div class="scroll"><table class="changes"><thead><tr><th>Model and device</th>'

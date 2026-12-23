@@ -2140,6 +2140,85 @@ class HistoryPage(unittest.TestCase):
 
     ours, theirs = ("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)
 
+    def test_what_the_limit_left_out_is_named(self):
+        """A model without any number, the new version of one that has a number, and a second job: each once by name, not row by row."""
+        head = "android litert-lm litert-community/{} native-benchmark-1024x256 backend=gpu file={} turns={}"
+        qwen, over = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "over the limit of 35 dollars"
+        cut = [(head.format("Other-1B", "Other-1B_int4.litertlm", "other-1b"), over + " by the estimate"),
+               ("android llama.cpp ggml-org/Other-1B-GGUF native-benchmark-1024x256 file=Other-1B-Q4_0.gguf turns=other-1b", over + " by the estimate"),
+               (head.format("Qwen3-0.6B", qwen, "qwen3-0.6b") + " beside=v0.22.0", over),
+               (head.format("Qwen3-0.6B", "Qwen3-0.6B_mixed.litertlm", "qwen3-0.6b-own"), over)]
+        rows = [{"row": row, "reason": why} for row, why in cut]
+        name = self.results.session("2026-12-23", [self.ours, self.theirs], run="0001", rows_without_number=rows)
+        said = ("Not measured in the last run, over the limit of 35 dollars: Other-1B on the Galaxy S26 (cloud), LiteRT-LM v0.22.0 with Qwen 3 0.6B on the "
+                "Galaxy S26 (cloud), Qwen 3 0.6B with each runtime's own file on the Galaxy S26 (cloud).")
+        text, page = self.digest()[0], self.page()
+        self.assertIn(said, text)
+        self.assertNotIn("No number for", text)
+        self.assertIn(html.escape(said), page.split('<section id="changed">')[0], "at the top, before the changes")
+        table = [re.sub(r"<[^>]+>", " ", row).split() for row in re.findall(r"<tr>.*?</tr>", page.split('<section id="not-measured">')[1])[1:]]
+        why = "Not measured in the last run: over the limit of 35 dollars"
+        self.assertEqual(sorted(" ".join(row).replace("\u00a0", " ") for row in table), [
+            f"Other-1B {self.where(page)} LiteRT-LM and llama.cpp 2 rows {why} by the estimate.",
+            f"Qwen 3 0.6B {self.where(page)} LiteRT-LM v0.22.0 1 row {why}.",
+            f"Qwen 3 0.6B {self.where(page)}, with each runtime's own file LiteRT-LM 1 row {why}."])
+        self.assertEqual(len(self.digest()[1]["without_number"]), 4, "a program gets every row")
+        with open(os.path.join(self.results.path, "raw", name, "SESSION.json")) as fh:
+            doc = json.load(fh)
+        doc["rows_without_number"] = [{"row": head.format(f"Model{n}-1B", "x.litertlm", n), "reason": over} for n in range(6)]
+        self.note(name, "SESSION.json", json.dumps(doc))
+        self.assertIn("Model3-1B on the Galaxy S26 (cloud), and 2 more.", self.digest()[0])
+        self.assertIn("Model5-1B", self.page())
+
+    def where(self, page):
+        """The device as the table of the rows without a number writes it."""
+        return re.search(r"<small>(Galaxy S26 [^<,]*)", page.split('<section id="not-measured">')[1])[1]
+
+    def test_the_reason_of_the_list_stands_in_the_cell(self):
+        """The list has one row with exclude= for a runtime without a file: its reason holds for every processor and task of the model."""
+        self.results.session("2026-12-23", [(*side, {"model": model}) for model in ("Tiny-1B", "Other-1B") for side in (self.ours, self.theirs)
+                                            if (model, side) != ("Other-1B", self.theirs)], run="0001", rows_without_number=[
+            {"row": "android llama.cpp example/Other-1B native-benchmark-1024x256 exclude=its-file-is-over-the-size-this-run-takes turns=other-1b",
+             "reason": "its file is over the size this run takes"}])
+        page = self.page()
+        self.assertIn("llama.cpp: its file is over the size this run takes.", page)
+        self.assertNotIn("No run of llama.cpp with this model", page)
+        self.assertNotIn("over the size", self.digest()[0], "the short text does not repeat it every week")
+        self.assertNotIn("LiteRT-LM: its file is over the size", page)
+
+    def test_the_reason_of_one_row_is_not_the_reason_of_another(self):
+        """A row with exclude= that names a file or a processor speaks of that row alone."""
+        rows = ["android litert-lm litert-community/Other-1B long-context-1024-gen256 backend=gpu file=x.litertlm exclude=gpu-garbage-text-at-2k-prefill",
+                "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=cpu exclude=needs-more-memory-than-the-phone-has-on-cpu"]
+        self.results.session("2026-12-23", [self.ours, self.theirs, (*self.theirs, {"model": "Other-1B"})], run="0001", rows_without_number=[
+            {"row": row, "reason": row.split("exclude=")[1].replace("-", " ")} for row in rows])
+        page = self.page()
+        self.assertIn("No run of LiteRT-LM with this model and task could be used.", page)
+        self.assertNotIn("LiteRT-LM: gpu garbage", page)
+        self.assertNotIn("LiteRT-LM: needs more memory", page)
+        self.assertIn("Gpu garbage text at 2k prefill.", page.split('<section id="not-measured">')[1])
+
+    def test_a_run_without_any_number_says_what_was_left_out(self):
+        self.results.session("2026-12-23", [], run="0001", less=["Nothing was asked."], rows_without_number=[
+            {"row": "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=gpu file=x.litertlm", "reason": "over the limit of 1 dollars"}])
+        self.assertIn("Not measured in the last run, over the limit of 1 dollars: Other-1B on the Galaxy S26 (cloud).", self.digest()[0])
+        self.assertNotIn("No number for", self.digest()[0])
+        self.assertIn("<li>Nothing was asked.</li>", self.page())
+
+    def test_what_the_run_did_not_do_stands_before_the_numbers(self):
+        """SESSION.json's `less`: whole sentences of the run, each once, also where no number is."""
+        less = ["The newest list of models could not be fetched; this run measured the list of its own version.", "Second <b>thing</b>."]
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001", less=less)
+        self.results.session("2026-12-23", [self.ours], run="0001", tag="more", less=less[:1])
+        page = self.page()
+        top = page.split('<section id="changed">')[0]
+        self.assertEqual([page.count(html.escape(words)) for words in less], [1, 1])
+        self.assertTrue(all(html.escape(words) in top for words in less))
+        self.results.session("2026-12-30", [self.ours, self.theirs], run="0002")
+        self.assertNotIn("less than was asked", self.page(), "the run after it did all")
+        self.results.session("2027-01-06", [], run="0003", less="no list")
+        self.assertNotIn("less than was asked", self.page())
+
     def missing(self):
         return [(m["runtime"], m["processor"], m["model"], m["reason"]) for m in self.digest()[1]["without_number"]]
 

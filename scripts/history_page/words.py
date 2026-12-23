@@ -119,6 +119,11 @@ def with_version(m):
     return f"{m['runtime']} {version_name(m['version'])}" if m["version"] else m["runtime"]
 
 
+def cut_name(m):
+    """What the limit left out, as a reader names it: a model, a version of a runtime with it, or the model with other files (its second job)."""
+    return f"{m['model']} with each runtime's own file" if m["second"] else f"{with_version(m)} with {m['model']}" if m["version"] else m["model"]
+
+
 def few_runs(count):
     """', 1 run' beside a number that rests on fewer runs than a verdict takes, else ''. 0 = its single runs are not known."""
     return "" if count >= changed.MIN_RUNS or not count else f", {plural(count, 'run')}"
