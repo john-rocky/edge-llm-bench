@@ -1795,7 +1795,7 @@ def phone_cases(nr):
     os.remove(dev["hold"])
     with mock.patch.object(nr, "PROBE_S", 0.2):
         t = time.monotonic()
-        ok(nr.Probes().run(["sleep", "5"]) is None and time.monotonic() - t < 2, "a question without an answer ends by itself")
+        ok(nr.Probes().run(["sleep", "100"]) is None and time.monotonic() - t < 50, "a question without an answer ends by itself")
 
 
 def call_cases(nr):

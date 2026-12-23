@@ -174,7 +174,7 @@ class WeekTest(unittest.TestCase):
         return {key.split("/state/")[1]: json.loads(data) for key, data in self.fake.objects.items()
                 if "/state/" in key and key.endswith(name)}
 
-    def wait_for(self, what, seconds=60):
+    def wait_for(self, what, seconds=250):
         end = time.time() + seconds
         while not what():
             self.assertLess(time.time(), end, "waited too long")
@@ -223,11 +223,13 @@ class WeekTest(unittest.TestCase):
         self.assertNotIn("half", self.fake.objects)
 
     def test_cut_off_and_taken_up(self):
-        self.fake.behave["m1q-36-cpu"] = self.fake.behave["cpu"] = 3
+        over = threading.Event()
+        self.fake.behave["cpu"] = over.is_set
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) >= 2)
         process.send_signal(signal.SIGTERM)
-        text = process.communicate(timeout=60)[0]
+        text = process.communicate(timeout=250)[0]
+        over.set()
         self.assertEqual(process.returncode, 1, text)
         self.assertIn("was cut off here", text.splitlines()[-1])
         self.assertIn("run 0001: complete", self.week())
@@ -235,11 +237,13 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(self.lines("hooked.txt")), 2)
 
     def test_killed_without_a_word(self):
-        self.fake.behave["cpu"] = 3
+        over = threading.Event()
+        self.fake.behave["cpu"] = over.is_set
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) >= 2)
         process.kill()
         process.communicate()
+        over.set()
         self.assertIn("another start works on run 0001", self.week())
         self.fake.ahead += 16 * 60          # its lease has run out
         self.assertIn("run 0001: complete", self.week())
@@ -435,13 +439,15 @@ class WeekTest(unittest.TestCase):
         (self.fake.tools / "sleep").chmod(0o755)
         self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": 2.1})
         self.assertIn("over the limit, without the new version: m1q-36-gpu", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
-        self.fake.behave["gpu"] = 3
+        over = threading.Event()
+        self.fake.behave["gpu"] = over.is_set
         with mock.patch.object(fake_cloud, "MINUTES", 10):
             process = self.fake.start(self.folder / "cloud-week.json")
             self.wait_for(lambda: len(self.fake.paid) == 2)
             process.kill()
             process.communicate()
             self.fake.ahead += 16 * 60          # the lease of the dead start runs out
+            over.set()
             text = self.week(code=3)
         doc = self.session("m1q-36")
         self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], len(self.fake.paid)), ("complete", 5, 4, 2))
@@ -944,20 +950,20 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((len(self.lines("hooked.txt")), len(self.lines("told.txt"))), (2, 1), "neither again")
 
     def test_stop(self):
-        self.fake.behave.update({"cpu": 30, "gpu": 30})
+        self.fake.behave.update({"cpu": 300, "gpu": 300})
         self.assertIn("nothing runs", self.week("--stop"))
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         text = self.week("--stop")
         self.assertIn("is told to stop", text)
         self.assertEqual(text.splitlines()[-1], "cloud-week: run 0001: stopped", "it waits until the other start has ended the run")
-        text = process.communicate(timeout=60)[0]
+        text = process.communicate(timeout=250)[0]
         self.assertEqual(process.returncode, 4, text)
         self.assertIn("stopped with --stop", text)
         self.assertEqual(len(self.fake.paid), 4, "a stopped job is not sent again")
 
     def test_stop_after_a_start_that_was_killed(self):
-        self.fake.behave.update({"cpu": 60, "gpu": 60})
+        self.fake.behave.update({"cpu": 300, "gpu": 300})
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         process.kill()
@@ -966,7 +972,7 @@ class WeekTest(unittest.TestCase):
         time.sleep(1)
         self.assertIsNone(process.poll(), "the lease of the killed start still counts")
         self.fake.ahead += 16 * 60
-        text = process.communicate(timeout=60)[0]
+        text = process.communicate(timeout=250)[0]
         self.assertEqual((process.returncode, sum(s["cancel"].is_set() for s in self.fake.sessions.values())), (0, 4), text)
         self.assertIn("run 0001: stopped", text.splitlines()[-1])
 
@@ -993,18 +999,20 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(self.fake.paid), 4)
 
     def test_a_job_waits_for_a_place(self):
-        self.fake.behave["cpu"] = 3
         self.fake.instead = [{"method": "POST", "part": "-gpu-", "status": 429, "times": 6, "wait": 500}]
+        self.fake.behave["cpu"] = lambda: not self.fake.instead[0]["times"]
         self.assertIn("run 0001: complete", self.week(), "it waits as long as another job of the run is there")
         self.assertEqual(len(self.fake.paid), 4)
 
     def nothing_usable(self, part, status, words="made up"):
         """Four jobs run, and from now on the platform answers a look at some of them with this status."""
-        self.fake.behave.update({"cpu": 1, "gpu": 1})
+        over = threading.Event()
+        self.fake.behave.update({"cpu": over.is_set, "gpu": over.is_set})
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         self.fake.instead = [{"method": "GET", "part": part, "status": status, "times": 10 ** 6, "wait": 900, "words": words}]
-        text = process.communicate(timeout=60)[0]
+        over.set()
+        text = process.communicate(timeout=250)[0]
         self.assertEqual(process.returncode, 1, text)
         self.wait_for(lambda: all(s["doc"]["sessionReport"]["status"]["statusType"] == "DONE" for s in self.fake.sessions.values()))
         return text
@@ -1038,7 +1046,7 @@ class WeekTest(unittest.TestCase):
     def test_the_last_job_is_deleted(self):
         """No other job runs any more. The platform still shows those that are over, so this one is gone and not the sign-in."""
         self.settings(devices=["m1q-36"])
-        self.fake.behave["gpu"] = 60
+        self.fake.behave["gpu"] = 300
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: self.state("-cpu.1.end.json"))
         process.kill()
@@ -1092,11 +1100,13 @@ class WeekTest(unittest.TestCase):
         self.assertEqual((self.fake.paid, self.lines("told.txt")), ([], []))
 
     def test_a_run_nobody_ended_in_its_week(self):
-        self.fake.behave.update({"cpu": 3, "gpu": 3})
+        over = threading.Event()
+        self.fake.behave.update({"cpu": over.is_set, "gpu": over.is_set})
         process = self.fake.start(self.folder / "cloud-week.json")
         self.wait_for(lambda: len(self.fake.paid) == 4)
         process.kill()
         process.communicate()
+        over.set()
         self.wait_for(lambda: all(s["doc"]["sessionReport"]["status"]["statusType"] == "DONE" for s in self.fake.sessions.values()))
         self.fake.behave.clear()
         self.fake.ahead += 8 * DAY

@@ -886,11 +886,8 @@ def test_routes(root):
     # the attached phone: adb played by the shell, the phone by a folder
     fake = os.path.join(root, "adb-bin")
     os.makedirs(fake)
-    # slow = the next question for the progress is not answered in time; deaf = the next question what runs neither; silent = the phone answers nothing
     script(os.path.join(fake, "adb"), f"""#!/bin/bash
 cd {root}; shift 2
-[ -e silent ] && exec sleep 60
-case "$*" in *progress.txt*) [ -e slow ] && rm slow && exec sleep 60 ;; *"ps -A"*) [ -e deaf ] && rm deaf && exec sleep 60 ;; esac
 case "$1" in shell) shift; exec sh -c "$*" ;; push) cp "$2" "$3" ;; pull) cp -r "$2" "$3" ;; esac
 """)
     saved = routes.DEVICE_ROOT, routes.DEVICE_OUT, time.sleep, dict(os.environ)
@@ -950,7 +947,19 @@ def test_phone_goes_back(root, adb, sets, order):
     """The attached phone is given back only when nothing of the session runs on it any more."""
     on_phone, silent = os.path.join(root, "phone") + os.sep, os.path.join(root, "silent")
     token, progress, sleep = os.path.join(routes.DEVICE_OUT, "token"), os.path.join(routes.DEVICE_OUT, "progress.txt"), time.sleep
-    adb.row.cool = 2            # the rest after a launch: the time in which nobody sees an engine on the phone
+    answered = subprocess.run
+
+    def ask_phone(argv, **kw):
+        """A question that the phone leaves open is over at once, as after its whole time; every other one gets its answer, however
+        busy this computer is. slow = the next question for the progress is left open; deaf = the next one what runs; silent = all."""
+        if argv[0] == "adb":
+            assert 0 < kw["timeout"] <= 1800, argv
+            for name, what in (("silent", ""), ("slow", "progress.txt"), ("deaf", "ps -A")):
+                if what in argv[-1] and os.path.exists(os.path.join(root, name)):
+                    if name != "silent":
+                        os.remove(os.path.join(root, name))
+                    raise subprocess.TimeoutExpired(argv, kw["timeout"])
+        return answered(argv, **kw)
 
     def working():
         said = subprocess.run(["ps", "-A", "-o", "pid,args"], capture_output=True, text=True).stdout
@@ -962,6 +971,8 @@ def test_phone_goes_back(root, adb, sets, order):
     def session(name, on_sleep=None, keep=False, **patches):
         """-> (what came of it, what ran on the phone when it went back, what was printed)."""
         seen, said = [], io.StringIO()
+        # the rest after a launch: the time in which nobody sees an engine on the phone. Long where the session is ended in it.
+        adb.row.cool = 30 if on_sleep else 2
         FakeJob.holds.clear()
         FakeJob.at_release = staticmethod(lambda: seen.append(working()))
 
@@ -969,13 +980,14 @@ def test_phone_goes_back(root, adb, sets, order):
             if on_sleep and seconds >= 1:       # subprocess sleeps too, for parts of a second, while it waits for adb
                 on_sleep()
             sleep(seconds)
-        with patch.object(time, "sleep", nap), patch.multiple(routes, ANSWER_S=3, **patches), redirect_stdout(said):
+        with patch.object(time, "sleep", nap), patch.object(subprocess, "run", ask_phone), \
+                patch.multiple(routes, **{"START_S": routes.START_S, **patches}), redirect_stdout(said):
             try:
                 got = adb.sessions("q", sets, order, False, 0, os.path.join(root, name))
             except (KeyboardInterrupt, SystemExit, walk.Halt, subprocess.TimeoutExpired) as exc:
                 got = exc
         FakeJob.at_release = staticmethod(lambda: None)
-        for _ in range(50):     # nothing is carried into the next case
+        for _ in range(600):    # nothing is carried into the next case
             for x in working():
                 subprocess.run(["kill", "-9", x.split()[0]], stderr=subprocess.DEVNULL)
             if not working():
@@ -1042,7 +1054,7 @@ def test_phone_goes_back(root, adb, sets, order):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     script(os.path.join(root, "deaf"), "")      # and the first question whether one runs gets no answer: that is not a no
     got, seen, said = session("adb-orphan")
-    check("adb: the script of a search that was killed is stopped before its files are deleted", whole(got) and left.wait(timeout=5) != 0 and "stopping" in said
+    check("adb: the script of a search that was killed is stopped before its files are deleted", whole(got) and left.wait(timeout=60) != 0 and "stopping" in said
           and not os.path.exists(os.path.join(root, "deaf")), f"{got!r} {said}")
 
     ask = adb.adb
@@ -1059,7 +1071,7 @@ def test_phone_goes_back(root, adb, sets, order):
         with patch.object(adb, "adb", ctrl_c_then):
             got, seen, said = session(f"adb-orphan-{number}")
         check(f"adb: Ctrl-C {when}: it is stopped all the same, then the phone goes back", isinstance(got, KeyboardInterrupt)
-              and seen == [[]] and left.wait(timeout=5) != 0, f"{got!r} {seen} {said}")
+              and seen == [[]] and left.wait(timeout=60) != 0, f"{got!r} {seen} {said}")
 
     # a session of this search waits on the phone, and the cable is loose at the first question of the next start
     def without(word, calls):

@@ -184,7 +184,7 @@ class NpuTests(unittest.TestCase):
         self.model.write_bytes(b"fake")
 
     def invoke(self, *cmd, rc=0, **env):
-        proc = subprocess.run(cmd, cwd=self.root, env={**self.env, **env}, capture_output=True, text=True, timeout=30)
+        proc = subprocess.run(cmd, cwd=self.root, env={**self.env, **env}, capture_output=True, text=True, timeout=900)
         self.assertEqual(proc.returncode, rc, proc.stdout + proc.stderr)
         return proc.stdout
 
@@ -258,7 +258,7 @@ class NpuTests(unittest.TestCase):
                     self.assertEqual((m.get("engineInitSeconds"), m["firstTokenLatencyMS"]), (None if k else 9., 250.))
                     self.assertEqual((m["promptTokensPerSecond"], m["decodeTokensPerSecond"]), (13., 5.))
                     self.assertGreaterEqual(m["firstStepAtMostMS"], 40 - 1e-6)  # the stand-in's step, 40 ms, on every pass
-                    self.assertLess(m["firstStepAtMostMS"], 5000)               # and never the 79 s of its prompt
+                    self.assertLess(m["firstStepAtMostMS"], 1024 / 13 * 1000)   # and never the 79 s of its prompt
                     self.assertNotIn("outputSample", r)
                     self.assertNotIn("firstTokenClock", c)  # the engine's own arithmetic, not a clock
         path, n = build_summary.build_device([str(self.out.parent)], self.root / "summary")

@@ -122,7 +122,8 @@ class Fake:
         self.at_work = set()        # the sessions that have a phone and are not over
         self.ahead = 0              # seconds the clock of the cloud is ahead of this computer's
         self.jump = 3 * 3600        # so far it jumps when nothing is left but a job without a phone
-        self.behave = {}            # part of a job's name -> "no phone", "error", "fail", "twice" or seconds to take
+        # part of a job's name -> "no phone", "error", "fail", "twice", seconds to take, or a function: the job is over once that is true
+        self.behave = {}
         self.lose_answers = 0       # so many answers of "create a session" get lost on their way
         # what Device Run answers in place of its own: {"method", "part" of the session's name, "status" (None = the line
         # breaks), "times", "wait" = seconds the cloud's clock goes on, "words"}; the call itself has no effect
@@ -331,6 +332,9 @@ done
         execution["startTime"] = stamp(self.now())
         if isinstance(way, (int, float)) and session["cancel"].wait(way):
             return over("CANCELLED", 60)
+        while callable(way) and not way():
+            if session["cancel"].wait(0.05):
+                return over("CANCELLED", 60)
         if way == "fail":
             return over("FAILED", 120, "the program did not start")
         self.phone(key, job)

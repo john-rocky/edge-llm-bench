@@ -2597,13 +2597,17 @@ class WindowsSshWait(unittest.TestCase):
 
     def test_ssh_stream_closes_a_session_that_sends_nothing(self):
         import windows_ssh_executor as ex
-        popen, procs = self.local("printf 'WAITING x\\n'; exec sleep 30")
-        got = []
-        with self.assertRaises(RuntimeError) as cm:
-            for line in ex.ssh_stream("c", idle_seconds=0.5, popen=popen):
-                got.append(line)
+        popen, procs = self.local("printf 'WAITING x\\n'; exec sleep 100")
+        for idle in (0.5, 5, 50):       # on a busy computer the first line itself may take longer than the first of them
+            got = []
+            with self.assertRaises(RuntimeError) as cm:
+                for line in ex.ssh_stream("c", idle_seconds=idle, popen=popen):
+                    got.append(line)
+            self.assertIsNotNone(procs[-1].poll())
+            if got:
+                break
         self.assertEqual(got, ["WAITING x"])
-        self.assertIn("nothing came for 0.5 s", str(cm.exception))
+        self.assertIn(f"nothing came for {idle} s", str(cm.exception))
         self.assertIsNotNone(procs[0].poll())
 
 

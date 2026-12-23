@@ -281,22 +281,36 @@ class LinuxTest(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_the_memory_of_an_engine_while_it_runs(self):
-        """A real process that takes 200 MB after a while: each run keeps its own reads, laid over its parts."""
-        code = "import sys, time; time.sleep(0.4); data = bytearray(b'x') * (200 << 20); print(1, flush=True); sys.stdin.readline(); print(2, flush=True); time.sleep(0.6)"
+        """A real process that takes 200 MB when it is told to: each run keeps its own reads, laid over its parts."""
+        code = ("import sys; print(0, flush=True); sys.stdin.readline(); data = bytearray(b'x') * (200 << 20); print(1, flush=True); "
+                "sys.stdin.readline(); print(2, flush=True); sys.stdin.readline()")
         engine = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+        def go_on():
+            engine.stdin.write("\n")
+            engine.stdin.flush()
+
+        def read_twice():
+            """Two more reads: the second began after this call."""
+            count, end = len(memory.reads) + 2, time.monotonic() + 60
+            while len(memory.reads) < count and time.monotonic() < end:
+                time.sleep(0.01)
+        engine.stdout.readline()
         with patch.object(cpu.Memory, "EVERY", 0.05):
             memory = cpu.Memory(engine.pid)
             metrics = dict(promptTokenCount=10, promptTokensPerSecond=200, generatedTokenCount=10, decodeTokensPerSecond=100)
+            read_twice()
+            go_on()
             engine.stdout.readline()
-            time.sleep(0.4)
+            read_twice()
             first = memory.of_run(metrics)
-            engine.stdin.write("\n")
-            engine.stdin.flush()
+            go_on()
             engine.stdout.readline()
-            time.sleep(0.3)
+            read_twice()
             second = memory.of_run(metrics)
+            go_on()
             engine.wait()
-            memory.join(5)
+            memory.join(60)
         engine.stdin.close()
         engine.stdout.close()
         self.assertFalse(memory.is_alive(), "it ends with the engine")

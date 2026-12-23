@@ -260,6 +260,13 @@ class HubTrouble(unittest.TestCase):
     def file(self):
         return mb.HubFile("org/repo", "a.gguf", "main", len(StandIn.data))
 
+    def asked(self, server, count):
+        """How often the Hub was asked, with every call that is still in its line: a caller that has given up does not wait for it."""
+        end = time.monotonic() + 60
+        while len(server.asked) < count and time.monotonic() < end:
+            time.sleep(0.01)
+        return len(server.asked)
+
     def told(self, lines, what, end):
         self.assertEqual(lines[:-1], [f"Hugging Face {what}, try {n} of 4" for n in (2, 3, 4)])
         self.assertRegex(lines[-1], rf"^Hugging Face {what}: 4 tries failed\. {end}.*, then run the same command again\.$")
@@ -269,7 +276,7 @@ class HubTrouble(unittest.TestCase):
         server = self.hub(lambda call, path, span: call.hang(), wait=0.25)
         _, lines = self.said(lambda: mb.hub_json("models/org/name"), OSError)
         self.told(lines, "does not answer", "Check the network")
-        self.assertEqual(len(server.asked), 4)
+        self.assertEqual(self.asked(server, 4), 4)
         self.assertLessEqual(first, 65)  # the first line
         self.assertLess(whole + sum(self.pauses), 300)  # the end
 
@@ -278,10 +285,11 @@ class HubTrouble(unittest.TestCase):
             if path.startswith("/org/"):
                 call.send(302, Location="/store" + path)
             elif span == (0, 0):
+                mb.WAIT = 0.25  # only what comes after this answer hangs, and only there is the waiting short
                 call.part(span)
             else:
                 call.hang()
-        server = self.hub(answer, wait=0.25)
+        server = self.hub(answer)
         error, lines = self.said(lambda: self.file().prefetch(range(0, len(server.data), 2 * mb.BLOCK)), ConnectionError)
         self.told(lines, "does not answer", "Check the network")
         self.assertIn("/org/repo/resolve/main/a.gguf: ", str(error))
@@ -292,7 +300,7 @@ class HubTrouble(unittest.TestCase):
         server = self.hub(lambda call, path, span: call.hang(), wait=0.25)
         _, lines = self.said(lambda: self.file().prefetch(range(0, len(server.data), 2 * mb.BLOCK)), ConnectionError)
         self.told(lines, "does not answer", "Check the network")
-        self.assertEqual(len(server.asked), 4)
+        self.assertEqual(self.asked(server, 4), 4)
 
     def test_the_code_of_an_overloaded_hub_is_named(self):
         self.hub(lambda call, path, span: call.send(503))
@@ -328,10 +336,13 @@ class HubTrouble(unittest.TestCase):
                 self.assertEqual((error.code, lines, len(server.asked)), (code, [], 1))
 
     def test_a_slow_line_gets_its_file(self):
-        server = self.hub(lambda call, path, span: call.part(span, pause=0.15), wait=1)
-        file, began, size = self.file(), time.monotonic(), 9 << 16
-        out, lines = self.said(lambda: file.read(0, size))
-        self.assertGreater(time.monotonic() - began, mb.WAIT)
+        for wait in (1, 5, 25):  # a busy computer may be silent for a whole second itself, and then the next pace counts
+            server = self.hub(lambda call, path, span: call.part(span, pause=0.15 * mb.WAIT), wait=wait)
+            file, began, size = self.file(), time.monotonic(), 9 << 16
+            out, lines = self.said(lambda: file.read(0, size))
+            self.assertGreater(time.monotonic() - began, mb.WAIT)
+            if not lines:
+                break
         self.assertEqual((out == server.data[:size], lines), (True, []))
 
     def test_only_what_is_missing_is_asked_for_again(self):

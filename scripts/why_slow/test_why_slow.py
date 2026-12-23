@@ -2110,17 +2110,17 @@ class OnThisComputer(unittest.TestCase):
 
     def test_a_signal_leaves_no_engine_and_no_sampler(self):
         for name, var in (("sample", "SAMPLER"), ("engine", "ENGINE")):
-            self.program(name, f"import os, time\nopen(os.environ['{var}'], 'w').write(str(os.getpid()))\ntime.sleep(60)")
+            self.program(name, f"import os, time\nopen(os.environ['{var}'], 'w').write(str(os.getpid()))\ntime.sleep(300)")
         temporary, files = os.path.join(self.tmp, "t"), {var: os.path.join(self.tmp, var) for var in ("SAMPLER", "ENGINE")}
         os.makedirs(temporary)
-        code = f"import sys; sys.path.insert(0, {HERE!r}); import host; host.end_cleanly(); host.mac_launch([{os.path.join(self.bin, 'engine')!r}], 30, host.slices)"
+        code = f"import sys; sys.path.insert(0, {HERE!r}); import host; host.end_cleanly(); host.mac_launch([{os.path.join(self.bin, 'engine')!r}], 300, host.slices)"
         run = subprocess.Popen([sys.executable, "-c", code], env=dict(os.environ, TMPDIR=temporary, **files))
-        for _ in range(200):
+        for _ in range(2000):
             if all(os.path.exists(path) and open(path).read() for path in files.values()):
                 break
             time.sleep(.1)
         run.terminate()
-        self.assertEqual(run.wait(timeout=20), 128 + 15)
+        self.assertEqual(run.wait(timeout=100), 128 + 15)
         self.assertEqual(os.listdir(temporary), [])
         for path in files.values():
             with self.assertRaises(ProcessLookupError):

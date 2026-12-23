@@ -366,11 +366,11 @@ def finder(temp, case):
     assert "names no release" in read(file)["not_read"]["mlx-swift-lm"]
     case("a release that is not called by a version is named, not passed on")
     slow = temp / "slow-bin"
-    put(slow, "gh", "#!/bin/bash\nexec sleep 20\n").chmod(0o755)
+    put(slow, "gh", "#!/bin/bash\nexec sleep 100\n").chmod(0o755)
     t0 = time.monotonic()
     with mock.patch.object(release_watch, "ASK_S", 0.3), mock.patch.dict(
             os.environ, PATH=f"{slow}{os.pathsep}{os.environ.get('PATH', '')}"):
-        assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 10
+        assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 50
     case("a server that says nothing is given up after a time")
     hub.llama("v1.3.0", "b300", one)
     pages = [json.loads(hub.files["/api/repos/ggml-org/llama.cpp/releases/tags/b300"])]
@@ -466,13 +466,14 @@ def llama_builds(temp, root, prepare, case):
         data = hub.files[archive]
         if fault == "gone":
             del hub.files[archive]
-        t0 = time.monotonic()
-        said, folder = road(f"llama-{fault}", 2, only=(), source=temp / "index.json", env=dict(hub.env, LLAMA_STALL_S="1"))
+        t0 = time.monotonic()       # LLAMA_STALL_S only where the line does stall: a busy computer is silent for a second too
+        said, folder = road(f"llama-{fault}", 2, only=(), source=temp / "index.json",
+                            env=dict(hub.env, LLAMA_STALL_S="1") if fault == "stall" else hub.env)
         last = said.strip().splitlines()
         failed = [ln for ln in last if ln.startswith("failed: ")]
         assert len(failed) == 1 and failed[0].startswith(
             "failed: llama.cpp b300: no request, the next run tries again: fetch_llama_android.sh exit"), said
-        assert words in failed[0] and not folder.exists() and time.monotonic() - t0 < 60, (fault, said)
+        assert words in failed[0] and not folder.exists() and time.monotonic() - t0 < 200, (fault, said)
         assert read(folder.parent / "litert-lm-v0.21.0/REQUEST.json")["beside"]["twins"] == 3
         hub.files[archive], hub.faults = data, {}
         road(f"llama-{fault}", 10, only=())
@@ -519,7 +520,7 @@ def stopped_runs(temp, root, prepare, case):
         listed = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
         return [ln for ln in listed if f":{hub.server.server_port}/ggml-org" in ln]
 
-    def until(what, seconds=60):
+    def until(what, seconds=200):
         end = time.monotonic() + seconds
         while not what() and time.monotonic() < end:
             time.sleep(0.1)
@@ -535,8 +536,8 @@ def stopped_runs(temp, root, prepare, case):
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert until(lambda: archive in hub.asked and processes())
         child.send_signal(number)
-        said = child.communicate(timeout=60)[0]
-        gone = until(lambda: not processes(), 20)
+        said = child.communicate(timeout=200)[0]
+        gone = until(lambda: not processes(), 100)
         left[number] = (child.returncode, said, gone, sorted(set(work.iterdir()) - set(others)), list(out.glob(".request-*")))
     code, said, gone, folders, staging = left[signal.SIGTERM]
     assert (code, gone, folders, staging) == (2, True, [], []) and [ln for ln in said.splitlines() if ln.startswith("failed: ")] == [

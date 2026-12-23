@@ -2245,7 +2245,7 @@ def queue_dispatch(f):
         "sys.exit(17)\n")
     bench.chmod(0o755)
     line = shlex.split((f.out / "QUEUE.txt").read_text())
-    result = subprocess.run(line, cwd=f.root, text=True, capture_output=True, timeout=30)
+    result = subprocess.run(line, cwd=f.root, text=True, capture_output=True, timeout=600)
     print("fixture receiver:", result.returncode, result.stdout, result.stderr)
     assert result.returncode == 17 and json.loads(result.stdout) == [line[6:], "fixture"]
 
@@ -2288,7 +2288,7 @@ pair.install = stop_after
 sys.exit(pair.main(sys.argv[4:]))
 """
     result = subprocess.run([sys.executable, "-c", driver, str(ROOT / "scripts"), str(f.root), str(destination),
-                             *map(str, command)], text=True, capture_output=True, timeout=30)
+                             *map(str, command)], text=True, capture_output=True, timeout=600)
     print("interrupted writer:", result.returncode, result.stdout, result.stderr)
     assert result.returncode == 73 and not (destination.parent / "COMPLETE").exists()
     if name == "interrupted-plan":

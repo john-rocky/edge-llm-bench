@@ -316,7 +316,7 @@ def read(path):
         return fh.read()
 
 
-def until(true, seconds=60):
+def until(true, seconds=600):
     end = time.monotonic() + seconds
     while not true() and time.monotonic() < end:
         time.sleep(0.05)
