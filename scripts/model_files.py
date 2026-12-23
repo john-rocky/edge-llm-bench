@@ -339,7 +339,7 @@ def recipe_options(recipe: dict, name: str, key: str, bits: dict) -> dict:
 def read_candidate(repo: str, name: str, known: dict) -> dict:
     commit, files = weight_files(repo, name)
     key = identity(repo, commit, files)
-    if key not in known:
+    if key not in known or not name and not known[key].get("model_type"):     # an MLX folder that was read before its type was kept
         ref = f"{repo}/{name}".rstrip("/")
         remember(known, key, ref, model_bits.read_model(ref, commit))
     opts = executorch_options(repo, name, commit, key, known[key]) if name.endswith(".pte") else {}

@@ -128,6 +128,17 @@ def add_cases() -> None:
     eq((code, "did not answer" in words and "run the command again" in words, words.count("\n")), (1, True, 1), "add: no network is said as that")
 
 
+def mlx_type_cases() -> None:
+    """An MLX folder whose stored bits have no type of model is read again, one with a type and a file of another runtime are not."""
+    bits = {"format": "mlx", "bpw": 4.5, "tied_head": True, "groups": {}, "architecture": "toy"}
+    for name, stored, reads in (("", {"format": "mlx"}, 1), ("", {"format": "mlx", "model_type": "toy"}, 0), ("", None, 1), ("a.gguf", {"format": "gguf"}, 0)):
+        known = {"k": dict(stored)} if stored else {}
+        with patch.object(mf, "weight_files", return_value=("c" * 40, {"w": {"size": 1}})), patch.object(mf, "identity", return_value="k"), \
+                patch.object(mb, "read_model", return_value=bits) as read:
+            mf.read_candidate("x/M", name, known)
+        eq((read.call_count, known["k"].get("model_type")), (reads, None if name else "toy"), f"the type of an MLX model: {name or 'a folder'} with {stored}")
+
+
 def intake_cases() -> None:
     """The Hub replaced by a table. After each healthy step: no listed file names content its path no longer holds, no
     published readable file is missing, and the intake exits well only when nothing is left."""
@@ -1451,6 +1462,7 @@ def main() -> int:
         finally:
             ml.records.cache_clear()
     add_cases()
+    mlx_type_cases()
     intake_cases()
     conversion_cases()
     failed = {sha for (_, sha, _), got in ml.records().items() if not all(ml.can_use(a) for a in got.values())}
