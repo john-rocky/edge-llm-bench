@@ -58,6 +58,11 @@ def asked(task: str) -> int:
     return int(fixed[1]) + int(fixed[2]) if fixed else TEXT_TOKENS[task] + OUTPUT
 
 
+# A launch of a long row starts with the phone's battery at this many degrees C or less, as android/scripts/executorch_smoke_s26.sh
+# does. On 2026-10-08 one 1,024-token llama-bench launch raised the Galaxy S26's battery by up to 6.4 C, a short chat by 1.6 C at most.
+BATTERY_MAX = 36
+
+
 def gpu_build(runtime: str) -> tuple[str, bool]:
     """(the phone's GPU build of the release the pin table pins for this runtime, whether that table has the build). Both
     runtimes and their CPU rows, which run the pinned build itself, are so at the releases of one table."""
@@ -115,6 +120,8 @@ def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False
                 o.append(f"file={f['file']}")
                 if not (native and runtime == "llama.cpp"):     # llama-bench sizes its own context
                     o.append(f"context-tokens={n.context}")
+                if not why:
+                    o.append(f"battery-max={BATTERY_MAX}")
                 model = f["repo"]
             else:
                 o += ([f"backend={backend}"] if backend else []) + ["runs=4", f"cooldown={MAC_COOLDOWN}",
@@ -156,7 +163,9 @@ ENGINES = {
     "android": """\
 # llama.cpp: the text rows pass -c; batches of 512 tokens with flash attention on its automatic setting on the CPU,
 # -ub 1024 -fa on in the GPU side build. The speed rows are llama-bench's two launches: it sizes its own context and gets
-# neither flag (batches of 512).""",
+# neither flag (batches of 512).
+# battery-max=: a launch starts with the phone's battery at that many degrees C or less. It waits 15 minutes at most, then
+# the row is left out and SKIPPED.txt has the reason (android/bench/run_campaign.py).""",
     "mac": """\
 # llama.cpp allocates context-tokens= too (n_batch 2,048, n_ubatch 512, flash attention on its automatic setting).
 # MLX (Swift package) grows its cache, reads the prompt in steps of 1,024 at most and only records the number.""",

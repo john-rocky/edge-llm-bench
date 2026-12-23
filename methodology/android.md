@@ -169,6 +169,11 @@ records have none and get none.
   nominal gate works unchanged; the raw int rides along in
   `conditions.thermalRawStatus`. Gate: wait for status 0 up to `THERMAL_WAIT`
   (default 600 s), run anyway after timeout and record it (`THERMAL_GATE.txt`).
+  A row with `battery-max=<C>` (the long inputs of `matrices/dashboard-longinput-v1-android-*.cells`, at 36) also
+  waits for the battery: each launch, both of a llama-bench run too, starts at that many °C or less. After 15
+  minutes the row is left out of the session, and `SKIPPED.txt` says why and how many of its runs were made. Its
+  records carry `batteryMaxC` and the battery's temperature before and after. 36 °C is the limit of
+  `android/scripts/executorch_smoke_s26.sh`; the 15 minutes are chosen, not measured.
 - CPU frequency cap (cpu-cap-rule, `fairness-rules.md` §13): status 0 does not mean
   the clock is free — a charging Pixel 8a held cpu4-7 at 1418-2130 MHz of 2367 during
   runs with the status at 0 (2026-10-07). Before each launch `run_cell.py` waits up to

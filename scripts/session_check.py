@@ -1012,10 +1012,16 @@ class Check:
             # job's week takes it at a later sitting (SESSION.json gate_deferred, docs/dashboard-recurring-job-v1.md
             # §11)
             deferred = [d for d in s.get("gate_deferred") or [] if isinstance(d, dict)]
+            # rows of a list with a battery stop that the phone was too warm for, or had no time for any more
+            out = [r for r in s.get("left_out") or [] if isinstance(r, dict)]
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
                 if explained is not None and have + len(explained) >= exp:
                     self.note(f"{have} of {exp} configurations with a number; SESSION.json gives a reason for each other: "
                               + "; ".join(sorted({short(r.get("reason"), 90) for r in explained})))
+                elif out and have + len(deferred) + len(out) >= exp:
+                    self.note(f"{have} of {exp} cells with records: {len(out)} left out"
+                              + (f", {len(deferred)} gate re-runs deferred" if deferred else "") + ": "
+                              + "; ".join(f"{short(r.get('cell'), 90)}: {short(r.get('reason'), 90)}" for r in out))
                 elif deferred and have + len(deferred) >= exp:
                     self.note(f"{have} of {exp} cells with records: the gate deferred {len(deferred)} re-run"
                               f"{'s' if len(deferred) > 1 else ''} at release_by (quarantined, left for a later "

@@ -69,11 +69,11 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from device_probe import NO_ADB, thermal_status, adb  # noqa: E402
+from device_probe import NO_ADB, battery_wait, thermal_status, adb  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, engine_command, launch_env, side_model_path,  # noqa: E402
                       start_dir, ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, DEV_DIR, CPU_MASK,
-                      ENGINES_DIR, LLAMA_BENCH_PHASES, beside_builds)
+                      ENGINES_DIR, LLAMA_BENCH_PHASES, TOO_WARM, beside_builds)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -189,6 +189,41 @@ def wait_nominal(out_dir):
     return name
 
 
+def cool_enough(cell, out_dir, made):
+    """Whether the next launch of `cell` may start. A row with battery-max=<C> starts one only with the phone's battery at
+    that temperature or less (device_probe.battery_wait: 15 minutes at most), and none that would end past
+    BENCH_GATE_DEADLINE (the phone goes back on time), its longest run so far taken as its length (before its first, 5
+    minutes, 10 for llama-bench). A row that may not
+    start is out of the rest of the session (drop_row). For any other row the battery is not read."""
+    limit = cell["opts"].get("battery-max")
+    if not limit:
+        return True
+    first = 600.0 if llama_bench_two_launch(cell["runtime"], cell["task"]) else 300.0      # two launches and the rest between
+    need = max(LAUNCH_WALL.get(cell_id(cell, True)) or [first])
+    why = battery_wait(int(limit), SERIAL, until=GATE_DEADLINE - need)
+    if why:
+        drop_row(cell, out_dir, why, made)
+    return not why
+
+
+def run_payload_once(cell, out_dir, made):
+    """One run of a payload row, `made` of its runs being there: after its look at the battery and the thermal wait -> the
+    launch's exit code (TOO_WARM: none was made)."""
+    if not cool_enough(cell, out_dir, made):
+        return TOO_WARM
+    wait_nominal(out_dir)
+    rc = run_cell_once(cell, out_dir, 1)
+    if rc == TOO_WARM:
+        drop_row(cell, out_dir, f"battery-over-{cell['opts']['battery-max']}C-between-the-two-launches-of-a-run", made)
+    return rc
+
+
+def drop_row(cell, out_dir, why, made):
+    """`cell` runs no more in this session: SKIPPED.txt says why, and how many of its runs were `made`."""
+    cell["left_out"] = why + (f"-with-{made}-of-{cell['opts'].get('runs', '3')}-runs-made" if made else "")
+    note(out_dir, "SKIPPED.txt", f"CELL_SKIP {cell_id(cell)} reason={cell['left_out']}")
+
+
 def launch_records(out_dir, launch):
     rows = []
     for path in glob.glob(os.path.join(out_dir, "*.json")):
@@ -233,6 +268,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--max-tokens", cell["opts"]["max-tokens"]]
     if cell["opts"].get("context-tokens"):
         cmd += ["--context-tokens", cell["opts"]["context-tokens"]]
+    if cell["opts"].get("battery-max"):
+        cmd += ["--battery-max", cell["opts"]["battery-max"]]     # before the second launch of a llama-bench run
     if cell["opts"].get("regime"):
         # regime=warm|cold (scripts/validate_cells.py: warm only on a litert-lm native-benchmark row on
         # cpu / gpu); run_cell.py refuses warm on any other row before a device call
@@ -246,6 +283,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
     print(f"\n=== {launch_label(cell)} ({time.strftime('%H:%M:%S')})")
     t0 = time.time()
     rc = subprocess.call(cmd)
+    if rc == TOO_WARM:
+        return rc
     if runs == 1:
         LAUNCH_WALL.setdefault(cell_id(cell, True), []).append(time.time() - t0)
     if rc:
@@ -373,6 +412,20 @@ def defer_rerun(cell, out_dir, runs, verdict, quarantined, need_s, deadline):
          f"gate deferred {cell_id(cell)} verdict={verdict} ({why}: quarantined, no block re-run)")
 
 
+def rerun_block(cell, out_dir, runs):
+    """The gate's re-run of a cell: one launch command of all its runs, COOLDOWN between them. The runs of a battery-max=
+    row are launches of their own, each after its look at the battery."""
+    if not cell["opts"].get("battery-max"):
+        run_cell_once(cell, out_dir, runs)
+        return
+    for made in range(runs):
+        if made:
+            time.sleep(COOLDOWN)
+        run_payload_once(cell, out_dir, made)
+        if cell.get("left_out"):
+            return
+
+
 def apply_gate(cell, out_dir, runs, deadline=None):
     """Judge a completed cell; quarantine + re-run ONCE if flagged (spread-rule
     as code, mac/iPhone parity). The retry is a consecutive block — disclosed
@@ -408,7 +461,9 @@ def apply_gate(cell, out_dir, runs, deadline=None):
             # the cooldown and the thermal wait left too little
             defer_rerun(cell, out_dir, runs, verdict, quarantined, need, deadline)
             return
-    run_cell_once(cell, out_dir, runs)
+    rerun_block(cell, out_dir, runs)
+    if cell.get("left_out"):
+        return      # fewer runs than the row asks for: SKIPPED.txt says why
     retry = gate_verdict(cell, out_dir, runs, previous=quarantined)
     if retry == "GATE_ERROR" or retry.split()[0] in RETRY_VERDICTS + ("LEVEL",):
         note(out_dir, "FLAGGED.txt",
@@ -584,6 +639,8 @@ def main():
                               **({"excludeOn": cell["opts"]["exclude-on"]}
                                  if cell["opts"].get("exclude-on") else {})}))
         return 0
+    if rounds is not None and any(c["opts"].get("battery-max") for c in anchors + payload):
+        ap.error("battery-max= is not read in round mode: run the list without ROUNDS")
     if rounds is not None and not SERIAL:
         ap.error("round mode requires BENCH_ANDROID_SERIAL (explicit device)")
     if os.environ.get("BENCH_TEST_LOCK_DIR") and SERIAL != "FAKESELF":
@@ -753,20 +810,21 @@ def main():
     schedule = list(payload_schedule(payload))
     before = own_rest(anchors[-1]) if anchors else 0
     for rnd, place, of, cell in schedule:
-        rest, whose = rest_before(cell, before)
-        time.sleep(rest)
-        wait_nominal(out_dir)
-        os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": place, "of": of})  # conditions.roundPlace
-        os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
-        rc = run_cell_once(cell, out_dir, 1)
-        # a launch that failed may have stopped before the engine ran: then the heat of the one before it still counts
-        before = max(before, own_rest(cell)) if rc else own_rest(cell)
-        if rnd == int(cell["opts"].get("runs", "3")):
-            gate_ahead(cell, out_dir, rnd)
+        if not cell.get("left_out"):
+            rest, whose = rest_before(cell, before)
+            time.sleep(rest)
+            os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": place, "of": of})  # conditions.roundPlace
+            os.environ["BENCH_REST_BEFORE"] = json.dumps({"seconds": rest, "from": whose})  # conditions.restBeforeLaunch
+            rc = run_payload_once(cell, out_dir, rnd - 1)
+            # a launch that failed may have stopped before the engine ran: then the heat of the one before it still counts
+            before = max(before, own_rest(cell)) if rc else own_rest(cell)
+            if rnd == int(cell["opts"].get("runs", "3")) and not cell.get("left_out"):
+                gate_ahead(cell, out_dir, rnd)
         if place == of:
             print(f"--- round {rnd}/{schedule[-1][0]} complete (publish every round)")
     for name in ("BENCH_ROUND_PLACE", "BENCH_REST_BEFORE"):  # a block re-run stands in no round and has a rest of its own
         os.environ.pop(name, None)
+    payload = [c for c in payload if not c.get("left_out")]
     gate_plan(payload, out_dir)
     for cell in payload:  # a payload cell is complete only after its last round
         apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")), deadline=GATE_DEADLINE)

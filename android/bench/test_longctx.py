@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -423,7 +424,7 @@ class LongContextTests(unittest.TestCase):
                 f"VmHWM:\t  400000 kB\nVmRSS:\t  380000 kB\nCpus_allowed_list:\t0-7\nCPUMAX 3628800 {policy6_khz}\n"
                 "===ENGINE_OUTPUT===\n" + json.dumps(tests, indent=2) + "\nEXIT_CODE=0\n")
 
-    def run_mocked_bench(self, consoles, backend=None, thermal=((0, "nominal"),) * 3):
+    def run_mocked_bench(self, consoles, backend=None, thermal=((0, "nominal"),) * 3, extra=(), temps=(31.0,) * 9):
         """run_cell.main on a llama.cpp native-benchmark-1024x256 row, runs=1, --launch-cooldown 120:
         consoles = {phase: console} (the launch's command picks it); every device read mocked."""
         tmp = tempfile.TemporaryDirectory(prefix="llama-bench-unit-")
@@ -436,6 +437,8 @@ class LongContextTests(unittest.TestCase):
                 "--serial", "NEVER-CONNECT", "--launch-cooldown", "120"]
         if backend:
             argv += ["--backend", backend, "--engine-build", "b1"]
+        argv += extra
+        reads = iter(temps)
 
         def launch(cmd, *rest, **kw):
             return consoles["decode" if " -d 1024 " in cmd else "prefill"], 0, 371.0
@@ -447,13 +450,15 @@ class LongContextTests(unittest.TestCase):
              patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": "OFFLINE-FIXTURE"}), \
              patch.object(cell, "thermal_status", side_effect=list(thermal)), \
              patch.object(cell, "screen_conditions", return_value={"screen": "on-usb", "screenSource": "measured"}), \
-             patch.object(cell, "battery", return_value={"batteryLevel": 0.9, "batteryState": "charging", "temperatureC": 31.0}), \
+             patch.object(cell, "battery", side_effect=lambda s: {"batteryLevel": 0.9, "batteryState": "charging", "temperatureC": next(reads)}), \
              patch.object(cell, "wait_cpu_uncapped", return_value=False) as cap_wait, \
              patch.object(cell.time, "sleep") as sleep, \
              patch.object(cell, "run_once", side_effect=launch) as run:
             os.environ.pop("BENCH_SESSION_DEADLINE", None)
             rc = cell.main()
         rows = [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
+        if rc == cell.TOO_WARM:
+            return rc, rows, [c.args[0] for c in run.call_args_list], ""
         self.assertEqual(len(rows), 1)
         self.assertEqual(cap_wait.call_count, 2)                     # the cpu-cap wait before each launch
         self.assertEqual([c.args for c in sleep.call_args_list], [(120,)])   # the cooldown between them
@@ -542,6 +547,23 @@ class LongContextTests(unittest.TestCase):
         self.assertEqual((row["metrics"]["promptTokensPerSecond"], row["metrics"]["decodeTokensPerSecond"]), (900.0, 40.0))
         self.assertEqual(row["metrics"]["harnessStamp"], "2026-08-android-cli-v1+llama-bench-d1024")
 
+    def test_a_battery_stop_holds_for_the_second_launch_of_a_run_too(self):
+        consoles = {"prefill": self.bench_console([self.bench_test(1024, 0, 0, 495.5)]),
+                    "decode": self.bench_console([self.bench_test(0, 256, 1024, 151.25)])}
+        with patch.object(cell, "battery_wait", return_value="") as wait:
+            rc, row, cmds, _ = self.run_mocked_bench(consoles, extra=["--battery-max", "36"], temps=(33.0, 35.5, 37.25))
+        self.assertEqual((rc, len(cmds), [c.args[0] for c in wait.call_args_list]), (0, 2, [36]))
+        c = row["conditions"]
+        self.assertEqual((c["batteryMaxC"], c["batteryTemperatureInitialC"], c["batteryTemperatureFinalC"]), (36, 33.0, 37.25))
+        self.assertEqual([x["batteryTemperatureC"] for x in c["launches"]], [33.0, 35.5])
+        with patch.object(cell, "battery_wait", return_value="battery-39.0C-over-36C-after-15-min"):
+            rc, rows, cmds, _ = self.run_mocked_bench(consoles, extra=["--battery-max", "36"])
+        self.assertEqual((rc, rows, len(cmds)), (cell.TOO_WARM, [], 1))
+        with patch.object(cell, "battery_wait") as wait:        # a row without the word: never waited for
+            _, row, _, _ = self.run_mocked_bench(consoles)
+        self.assertFalse(wait.called)
+        self.assertNotIn("batteryMaxC", row["conditions"])
+
     def test_llama_bench_decode_off_its_depth_gives_no_decode_rate(self):
         consoles = {"prefill": self.bench_console([self.bench_test(1024, 0, 0, 495.5)]),
                     "decode": self.bench_console([self.bench_test(0, 256, 0, 190.0)])}
@@ -564,6 +586,109 @@ class LongContextTests(unittest.TestCase):
             loaded = report.load(tmp, TASK)
             self.assertEqual([r["regime"] for r in loaded], ["cold", "warm", "cold-process"])
             self.assertEqual([r["ctx"] for r in loaded], [4096] * 3)
+
+
+class BatteryStop(unittest.TestCase):
+    """battery-max=<C>, by the runner's own loop: a stand-in phone whose battery cools while it rests and warms with each launch."""
+    LONG = "android litert-lm fixture/long native-benchmark-3072x256 backend=cpu runs=3 file=l.litertlm context-tokens=4096 battery-max=36"
+    HELD = "android llama.cpp fixture/long native-benchmark-3072x256 runs=3 file=l.gguf battery-max=36"
+    PLAIN = "android llama.cpp fixture/plain short-chat runs=3 file=p.gguf"
+
+    def session(self, rows, room=30.0, heat=4.0, start=31.0, cools=0.2, deadline=float("inf"), verdicts=(), rounds=None, codes=None):
+        """-> (exit code, [(seconds, battery at its start, the row's repo, runs)] of the launches, SKIPPED.txt's lines, looks at
+        the battery). `room`: what the battery cools down to, by `cools` degrees a minute; `heat`: what a launch adds;
+        `verdicts`: the gate's, in turn, then OK; `codes`: the exit codes of a row's launches by its repo, in turn, then 0."""
+        world = dict(t=1000.0, temp=start, looks=0)
+        verdicts, codes, launches = iter(verdicts), {k: iter(v) for k, v in (codes or {}).items()}, []
+
+        def rest(seconds):
+            world.update(t=world["t"] + seconds, temp=max(room, world["temp"] - cools * seconds / 60))
+
+        def look(serial=None):
+            world["looks"] += 1
+            return {"temperatureC": world["temp"]}
+
+        def launch(cmd):
+            name = cmd[cmd.index("--model-id") + 1].split("/")[1]
+            launches.append((world["t"], world["temp"], name, int(cmd[cmd.index("--runs") + 1])))
+            world["t"] += 120
+            world["temp"] += heat if name == "long" else 0.5
+            return next(codes.get(name, iter(())), 0)
+        clock = SimpleNamespace(time=lambda: world["t"], sleep=rest, strftime=lambda *a: "00:00:00", localtime=lambda *a: None)
+        with tempfile.TemporaryDirectory(prefix="battery-stop-") as tmp, contextlib.redirect_stdout(io.StringIO()) as said, \
+             contextlib.redirect_stderr(said), \
+             patch.dict(os.environ, {"CAMPAIGN": "c", "BENCH_RAW_ROOT": tmp, "BENCH_TEST_LOCK_DIR": tmp}), \
+             patch.object(sys, "argv", ["run_campaign.py", str(Path(tmp) / "x.cells")]), \
+             patch.object(campaign, "time", clock), patch.object(device_probe, "time", clock), \
+             patch.object(device_probe, "battery", side_effect=look), patch.object(campaign, "SERIAL", "FAKESELF"), \
+             patch.object(campaign, "COOLDOWN", 120), patch.object(campaign, "GATE_COOLDOWN", 180), \
+             patch.object(campaign, "LAUNCH_WALL", {}), patch.object(campaign, "GATE_DEADLINE", deadline), \
+             patch.object(campaign, "thermal_status", return_value=(0, "nominal")), \
+             patch.object(campaign, "gate_verdict", side_effect=lambda *a, **k: next(verdicts, "OK")), \
+             patch.object(campaign.subprocess, "call", side_effect=launch):
+            for name in ("ROUNDS", "BENCH_LOCK_DIR", "BENCH_SESSION_DEADLINE"):
+                os.environ.pop(name, None)
+            if rounds:
+                os.environ["ROUNDS"] = rounds
+            (Path(tmp) / "x.cells").write_text("\n".join(rows) + "\n")
+            try:
+                rc = campaign.main()
+            except SystemExit as e:
+                rc = f"{e.code}: {said.getvalue()}"
+            out = Path(tmp) / "c" / "app-path-android" / "SKIPPED.txt"
+            return rc, launches, out.read_text().splitlines() if out.exists() else [], world["looks"]
+
+    def test_every_launch_starts_at_36_or_less(self):
+        rc, launches, left, _ = self.session([self.LONG, self.PLAIN])
+        self.assertEqual((rc, left, len(launches)), (0, [], 6))
+        warm = [temp for _, temp, name, _ in launches if name == "long"]
+        self.assertTrue(max(warm) <= 36, warm)
+        # the same phone without the word: the battery climbs past it, and nothing looks at it
+        rc, launches, left, looks = self.session([self.LONG.replace(" battery-max=36", ""), self.PLAIN], cools=0.0)
+        self.assertEqual((rc, left, len(launches), looks), (0, [], 6, 0))
+        self.assertTrue(launches[-1][1] > 36, launches)
+
+    def test_a_phone_that_stays_warm_loses_the_row_after_15_minutes_and_nothing_else(self):
+        rc, launches, left, _ = self.session([self.LONG, self.HELD, self.PLAIN], room=38.0, start=39.0)
+        self.assertEqual((rc, [name for _, _, name, _ in launches]), (0, ["plain"] * 3))
+        self.assertEqual(left, [
+            "CELL_SKIP litert-lm-cpu fixture/long native-benchmark-3072x256 reason=battery-38.0C-over-36C-after-15-min",
+            "CELL_SKIP llama.cpp fixture/long native-benchmark-3072x256 reason=battery-38.0C-over-36C-after-15-min"])
+        # both rows' rest and wait before the first launch: 2 x (120 s + 15 min), then its own rest; no wait in a later round
+        self.assertEqual([round(t - 1000) for t, *_ in launches], [2160, 2400, 2640])
+
+    def test_a_row_stopped_on_its_way_says_how_many_runs_it_has(self):
+        rc, launches, left, _ = self.session([self.LONG], heat=12.0, verdicts=["SHORT 1"])
+        self.assertEqual((rc, len(launches)), (0, 1))
+        self.assertTrue(left[0].endswith("-over-36C-after-15-min-with-1-of-3-runs-made"), left)
+
+    def test_no_launch_ends_after_the_phone_has_to_go_back(self):
+        end = 1000.0 + 25 * 60
+        rc, launches, left, _ = self.session([self.LONG, self.HELD], deadline=end)
+        self.assertEqual(rc, 0)
+        self.assertTrue(launches and max(t + 120 for t, *_ in launches) <= end, launches)
+        self.assertEqual(len(left), 2)
+        for line in left:
+            self.assertIn("no-time-left-before-the-phone-goes-back-with-", line)
+
+    def test_the_gates_second_try_looks_at_the_battery_before_each_run(self):
+        rc, launches, left, _ = self.session([self.LONG], heat=2.5, verdicts=["SPREAD 9"] * 3)
+        self.assertEqual((rc, left, [n for *_, n in launches]), (0, [], [1] * 6))
+        self.assertTrue(max(temp for _, temp, *_ in launches) <= 36, launches)
+        plain = self.PLAIN.replace("fixture/plain", "fixture/other")
+        _, launches, _, _ = self.session([plain], verdicts=["SPREAD 9"] * 3)
+        self.assertEqual([n for *_, n in launches], [1, 1, 1, 3])       # any other row: one command, as before
+
+    def test_a_run_stopped_between_its_two_launches_ends_the_row_and_is_no_failure(self):
+        rc, launches, left, _ = self.session([self.HELD, self.PLAIN], codes={"long": [0, cell.TOO_WARM]})
+        self.assertEqual((rc, sorted(name for _, _, name, _ in launches)), (0, ["long"] * 2 + ["plain"] * 3))    # whatever a round's order
+        self.assertEqual(left, ["CELL_SKIP llama.cpp fixture/long native-benchmark-3072x256 "
+                                "reason=battery-over-36C-between-the-two-launches-of-a-run-with-1-of-3-runs-made"])
+
+    def test_the_round_mode_refuses_the_word(self):
+        rc, launches, _, _ = self.session([self.LONG], rounds="2")
+        self.assertIn("battery-max= is not read in round mode", rc)
+        self.assertEqual(launches, [])
 
 
 class PushPromptTests(unittest.TestCase):

@@ -79,7 +79,10 @@ def beside_builds(runtime, backend, tag):
     return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
 
 
-INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait"}
+INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait",
+            # android: a launch of the row starts with the phone's battery at that many degrees C or less, else the row
+            # is left out (android/bench/run_campaign.py cool_enough); for rows that heat a phone for minutes
+            "battery-max"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
@@ -310,6 +313,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "llama.cpp native-benchmark rows only")
             elif "cool-wait" in opts and int(opts["cool-wait"]) < 1:
                 errors.append(f"{where}: cool-wait must be positive")
+            if "battery-max" in opts and (plat != "android" or opts.get("anchor") or any(
+                    t.match(task) for t in (ASR_TASK, VL_TASK, TTS_TASK, ENDURANCE_TASK))):
+                errors.append(f"{where}: battery-max= is for android rows of android/bench/run_campaign.py (no anchor=1, "
+                              "no speech, picture or endurance task)")
+            elif "battery-max" in opts and not 25 <= int(opts["battery-max"]) <= 45:
+                errors.append(f"{where}: battery-max={opts['battery-max']} is not between 25 and 45 (degrees C)")
             if rt == "uzu":
                 if plat != "mac":
                     errors.append(f"{where}: uzu v1 is Mac-only")

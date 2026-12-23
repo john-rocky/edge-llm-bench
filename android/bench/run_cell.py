@@ -115,7 +115,7 @@ import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from device_probe import NO_ADB, adb, battery, device_info, screen_conditions, thermal_status  # noqa: E402
+from device_probe import NO_ADB, adb, battery, battery_wait, device_info, screen_conditions, thermal_status  # noqa: E402
 import endurance_cell  # noqa: E402
 import gpu_memory  # noqa: E402  (a GPU launch's own GPU memory)
 import parsers  # noqa: E402
@@ -1361,6 +1361,7 @@ def capture_stem(runtime, backend, model_id, task, file_hint=None,
 # per run: run_campaign.planned_command, what a --dry-run prints. A DDP job (android/ddp/run_ddp.py) and the Windows
 # runner (scripts/run_windows_matrix.py) run the two launches.
 LLAMA_BENCH_PHASES = ("prefill", "decode")
+TOO_WARM = 6    # exit code: --battery-max kept the second launch of a llama-bench run back, so the run has no record
 # seconds between a run's two launches when the caller names none (--launch-cooldown): the
 # campaign runner's COOLDOWN, its env and its default (run_campaign.py passes the row's own)
 LAUNCH_COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
@@ -2198,6 +2199,10 @@ def main():
                     help="llama.cpp native-benchmark-<P>x<D>: seconds between a run's prefill launch "
                          "and its decode launch (the campaign runner passes the row's own cooldown; "
                          f"default COOLDOWN from the env, else 120: {LAUNCH_COOLDOWN})")
+    ap.add_argument("--battery-max", type=int,
+                    help="the second launch of a llama-bench run starts with the phone's battery at this many degrees C or "
+                         "less (device_probe.battery_wait), else the run ends without a record (exit 6); the campaign "
+                         "runner, which passes it, looks before the first")
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--round-index", type=int)
     ap.add_argument("--launch-index", type=int)
@@ -2478,6 +2483,11 @@ def main():
                 pause = max(0, min(args.launch_cooldown,
                                    float(os.environ.get("BENCH_SESSION_DEADLINE", "inf")) - time.time()))
                 time.sleep(pause)
+                why = args.battery_max and battery_wait(args.battery_max, args.serial, until=float(
+                    os.environ.get("BENCH_GATE_DEADLINE") or "inf") - launches[0]["elapsed"])
+                if why:
+                    print(f"battery gate: no {phase} launch, the run has no record: {why}")
+                    return TOO_WARM
             cool = wait_cool(args.serial, args.out) if COOL_START_C and args.backend in CPU_BACKENDS else None
             start_capped = wait_cpu_uncapped(args.serial, args.out)
             raw_status, thermal_name = thermal_status(args.serial)
@@ -2646,7 +2656,7 @@ def main():
             launch_checks.setdefault("protocolFlags", []).extend(warm_flags)
         try:
             end_status, end_name = thermal_status(args.serial)
-            end_batt = battery(args.serial) if extended else None
+            end_batt = battery(args.serial) if extended or args.battery_max else None
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if not STRICT_SMOKE:
                 raise
@@ -2842,6 +2852,13 @@ def main():
                 "outputTokenBudget": args.max_tokens or budget,
                 "engineCommand": shown_cmd if engine_dir else shown_bare, **launch_checks,
             })
+        if args.battery_max:
+            # what the row's battery stop let through, launch by launch
+            rec["conditions"].update({"batteryMaxC": args.battery_max,
+                                      "batteryTemperatureInitialC": batt.get("temperatureC"),
+                                      "batteryTemperatureFinalC": end_batt.get("temperatureC")})
+            for shown, launch in zip(rec["conditions"].get("launches", ()), launches):
+                shown["batteryTemperatureC"] = launch["battery"].get("temperatureC")
         # Legacy paths retain their one-record shape. Context prompt iterations
         # share a launch/log/state sample, but never share token counters.
         samples = iteration_metrics if paired else [metrics]

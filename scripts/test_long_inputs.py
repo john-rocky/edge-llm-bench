@@ -19,6 +19,7 @@ import dashboard_job as dj  # noqa: E402
 import litertlm_context as lc  # noqa: E402
 import long_inputs as li  # noqa: E402
 import model_list as ml  # noqa: E402
+import validate_cells as vc  # noqa: E402
 
 SCHEDULE = json.loads((ROOT / "ops" / "dashboard-v1" / "schedule.json").read_text())
 MONDAY = datetime.datetime(2027, 1, 11, tzinfo=datetime.timezone.utc)
@@ -67,6 +68,27 @@ class Lists(unittest.TestCase):
                              if r[3].startswith(t)) for t in ("native-benchmark-", "long-context-")}
             self.assertEqual(arm["native-benchmark-"], arm["long-context-"], name)
             self.assertGreaterEqual(len({a[0] for a in arm["long-context-"]}), 3 if "-mac-" in name else 2, name)
+
+    def test_every_long_row_of_a_phone_has_the_battery_stop_and_no_other_list_has(self):
+        for name, text in self.lists.items():
+            for r in rows_of(text):
+                long_row = "-s26-" in name and not {"anchor", "exclude"} & set(opts(r))
+                self.assertEqual(opts(r).get("battery-max"), str(li.BATTERY_MAX) if long_row else None, " ".join(r))
+        named = {p.relative_to(ROOT).as_posix() for p in (ROOT / "matrices").glob("*.cells") if " battery-max=" in p.read_text()}
+        self.assertEqual(named, {n for n in self.lists if "-s26-" in n})
+
+    def test_the_battery_stop_is_for_a_phones_text_and_speed_rows(self):
+        row = "litert-lm litert-community/Qwen3.5-0.8B {} backend=cpu file=x.litertlm context-tokens=4096 battery-max={}"
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "x.cells"
+            for platform, task, limit, more, wrong in (
+                    ("android", "native-benchmark-3072x256", "36", "", None), ("mac", "native-benchmark-3072x256", "36", "", "is for android rows"),
+                    ("android", "endurance-chat-10m", "36", "", "is for android rows"), ("android", "short-chat", "36", " anchor=1", "is for android rows"),
+                    ("android", "native-benchmark-3072x256", "60", "", "is not between 25 and 45"), ("android", "short-chat", "36.5", "", "not an integer")):
+                path.write_text(f"{platform} {row.format(task, limit)}{more}\n")
+                errors = [e for e in vc.validate_file(str(path))[0] if "battery-max" in e]
+                self.assertEqual(len(errors), bool(wrong), (platform, task, limit, errors))
+                self.assertTrue(not wrong or wrong in errors[0], errors)
 
     def test_every_build_is_the_pin_tables(self):
         pins = json.loads(li.PINS.read_text())

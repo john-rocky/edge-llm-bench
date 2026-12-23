@@ -100,6 +100,29 @@ def battery(serial=None):
     }
 
 
+# battery_wait: how long a launch waits for the battery to cool at most, and how often it looks (seconds)
+BATTERY_WAIT, BATTERY_POLL = int(os.environ.get("BATTERY_WAIT", "900")), 30
+
+
+def battery_wait(limit, serial=None, until=float("inf")):
+    """Wait until the phone's battery is at `limit` degrees C or less, BATTERY_WAIT at most and not past `until` (epoch
+    seconds: the last moment the launch may start) -> "" when it may start, else why not, as a reason of SKIPPED.txt. It
+    keeps a phone from heat; run_cell.wait_cool is a measuring condition: it runs the launch all the same and marks it."""
+    began = time.time()
+    while True:
+        temp, now = battery(serial)["temperatureC"], time.time()
+        cool = temp is not None and temp <= limit
+        said = "unread" if temp is None else f"{temp:.1f}C"
+        if now > until:
+            return ("" if cool else f"battery-{said}-over-{limit}C-and-") + "no-time-left-before-the-phone-goes-back"
+        if cool:
+            return ""
+        if now - began >= BATTERY_WAIT:
+            return f"battery-{said}-over-{limit}C-after-{BATTERY_WAIT / 60:.0f}-min"
+        print(f"battery gate: {said}, a launch starts at {limit}C or less: waiting", flush=True)
+        time.sleep(max(min(BATTERY_POLL, began + BATTERY_WAIT - now, until - now), 0.1))
+
+
 def thermal_status(serial=None):
     out = adb(["shell", "dumpsys", "thermalservice"], serial)
     m = re.search(r"Thermal Status: (\d+)", out)

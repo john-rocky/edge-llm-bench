@@ -1770,6 +1770,14 @@ def gate_deferred(rel_path):
     return out
 
 
+def rows_left_out(rel_path):
+    """The battery-max= rows that a payload run left out, or stopped before their last run -> [{"cell", "reason"}]
+    (android/bench/run_campaign.py cool_enough, its lines of SKIPPED.txt)."""
+    found = (re.match(r"^CELL_SKIP (.*?) reason=((?:battery-|no-time-left-).*)$", ln)
+             for ln in read_lines(os.path.join(ROOT, rel_path, "app-path-android", "SKIPPED.txt")))
+    return [{"cell": m[1], "reason": m[2]} for m in found if m]
+
+
 def is_rerun_file(cells_file):
     """Whether a SESSION.json's cells file is a rerun run's (write_rerun_cells: rerun-<date>-<key>.cells)."""
     return bool(cells_file) and os.path.basename(cells_file).startswith("rerun-")
@@ -4849,6 +4857,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"gate: {len(deferred)} re-run{'s' if len(deferred) > 1 else ''} deferred at release_by "
                     f"({'; '.join(d['cell'] for d in deferred)}): quarantined, the cell"
                     f"{'s' if len(deferred) > 1 else ''} left for a later firing this week (the rerun run)")
+            left_out = rows_left_out(rel_path)
+            for r in left_out:
+                log(f"left out: {r['cell']}: {r['reason'].replace('-', ' ')}")
             # the payload session runs its own anchor row first; re-judge it
             # so a contention that began after phase A is not admitted blindly
             with light_step("admission scan", env=gate, logger=log):
@@ -4877,6 +4888,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      **({"rung_rows": sorted(rung_rows)} if rung_rows is not None else {}),
                                      **({"device_lost": lost} if lost else {}),
                                      **({"gate_deferred": deferred} if deferred else {}),
+                                     **({"left_out": left_out} if left_out else {}),
                                      **({"carries": rerun_files[cells_file]} if cells_file in rerun_files else {}),
                                      **({"extra_catalog": catalog} if catalog else {}),
                                      **({"part": part["tag"]} if part else {}),

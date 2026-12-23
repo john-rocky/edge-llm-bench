@@ -1051,6 +1051,16 @@ def main():
     r = res[os.path.basename(dp)]
     ok(rc == 1 and r["verdict"] == "HOLD" and "partial" in rules(r) and clean(r, {"partial"}),
        f"1 of 3 with records and one deferred: one more is missing, HOLD partial ({sorted(rules(r))})")
+    warm = [{"cell": "llama.cpp m/x native-benchmark-3072x256", "reason": "battery-38.0C-over-36C-after-15-min"}]
+    for day, have, want in ((4, 1, "PASS"), (5, 0, "HOLD")):
+        da = anchor_dir(raw, f"2099-03-0{day}-dashboard-v1-m4max-anchor-mac")
+        dp = payload_dir(raw, f"2099-03-0{day}-dashboard-v1-m4max-mac", os.path.basename(da), cells_expected=3,
+                         cells_with_records=have, gate_deferred=dfr, left_out=warm)
+        rc, res, out = run([da, dp], history=hist)
+        r = res[os.path.basename(dp)]
+        ok(r["verdict"] == want and ("partial" in rules(r)) == (want == "HOLD")
+           and any("1 left out, 1 gate re-runs deferred" in n and "battery-38.0C-over-36C" in n for n in r["notes"]) == (want == "PASS"),
+           f"{have} of 3 with records, one deferred, one left out for the battery: {want} ({sorted(rules(r))})")
 
     print("--- the text screen: a Mac / iPhone text cell's reply proxies per run go into text_screen.json, a note")
     # a llama.cpp cell, so the screen's cases read no LiteRT-LM pin (engine-stamp, pin-drift)
