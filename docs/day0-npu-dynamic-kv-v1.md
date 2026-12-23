@@ -26,8 +26,8 @@ Consequences for the three parts:
 - **①** is not "the numbers go stale on day 0". The CPU (XNNPACK) and GPU allocated-KV cost
   in `results/raw/2026-09-18-dashboard-longctx-v1-m4max-mac` and the five S26 sittings
   is untouched by this commit. The re-measure is still worth one sitting per device on
-  a new tag (the column is published in #2568 and any runtime change can move it), and
-  the kit below makes it one command — but the honest expectation is "unchanged", and
+  a new tag (the column is published in #2568 and any runtime change can move it), one
+  command per leg — but the honest expectation is "unchanged", and
   the day-0 trigger for the CPU/GPU column is any release, not this commit specifically.
 - **②** needs three gates before a cell is worth running (a tag with the commit, a
   binary whose dynamism helper is compiled in, a bundle with a `-1` KV dimension).
@@ -41,24 +41,19 @@ Consequences for the three parts:
 ## ① Long-context column re-measure — one command per leg
 
 ```
-scripts/longctx_day0.sh <leg> <tag> [--check-only] [--baseline <campaign-substr>]
-  leg = mac | s26-gemmae2b | s26-qwen06 | s26-gemmae4b | s26-qwen17 | s26-qwen4 | s26-gpu-retake
+# the Mac
+ROUNDS=8 RUNS=2 BASE_COOLDOWN=10 ./bench regress matrices/dashboard-longctx-v1.cells --platform mac \
+    --engine litert-lm --baseline campaign:2026-09-18-dashboard-longctx-v1-m4max-mac
+# the Galaxy S26, one leg at a time: gemmae2b, qwen06, gemmae4b, qwen17, gpu-retake, and qwen4 with --engine llama.cpp (no LiteRT-LM row)
+ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> \
+    ./bench regress matrices/dashboard-longctx-v1-android-s26-<leg>.cells --platform android \
+    --engine litert-lm --baseline campaign:<the leg's sitting, table below>
 ```
 
-What it does, in order: precondition check (the staged engine is the tag:
-`ios/BenchmarkApp/scripts/bootstrap.sh` `LITERTLM_TAG` for the Mac, `android/bin/<tag>/` +
-an `android/engine-pins.json` entry for the S26; no other driver or dashboard job on
-the host; cells validate) → the capture with the stored sitting's exact protocol (Mac:
-`ROUNDS=8 RUNS=2 BASE_COOLDOWN=10`; S26: `ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600
-BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial>`, the cells files' own headers) into
-`results/raw/<date>-dashboard-longctx-v1-<leg>-day0-<tag>/` → `regression_report.py`
-(verdicts, anchor-normalized across sittings; exit 1 = REGRESSION) →
-`longctx_ladder_diff.py` (the allocation ladder, baseline vs candidate, written next to
-the records as `ladder-vs-<baseline>.{md,csv}`).
-
-`--check-only` runs the preconditions and prints the capture line without touching a
-device. Run on 2026-10-02: `mac v0.17.1` fails on the bootstrap tag (v0.16.0 staged),
-`s26-gemmae2b v0.17.0` passes every check.
+The variables are the protocol of the stored sittings (the cells files' own headers). Look first that the staged
+engine is the new tag (`LITERTLM_TAG` in `ios/BenchmarkApp/scripts/bootstrap.sh` for the Mac, `android/bin/<tag>/` and
+an `android/engine-pins.json` entry for the S26) and that no other driver or dashboard job runs on the host. The
+command prints what `./bench digest` says of the new sitting: each allocation is compared with the same allocation before.
 
 Two readers were fixed for this (both 2026-10-02):
 
@@ -74,13 +69,13 @@ Two readers were fixed for this (both 2026-10-02):
   `ctx2304`); anchors match on every other key component. Pre-existing keys are
   unchanged (empty component).
 
-How to read the ladder table: the column's question is within-session — "does decode
-at a fixed filled length fall with the allocated length?" — so compare each side's
-**Δ vs smallest ctx**; the raw candidate/baseline tok/s is cross-session and
-informational (16–25 % drift; CLAUDE.md). The verdict lines come from the regression
-report. Aggregation is `render_leaderboard.arm_row` (the repo's one aggregation).
+How to read the column: its question is within-session — "does decode at a fixed
+filled length fall with the allocated length?" — so compare the three allocations of
+one sitting (`./bench dashboard --cells <the cells file>` gives each a row of its own) and
+hold the fall against the table below; the raw tok/s of two sittings differ by 16–25 %
+without any change (CLAUDE.md).
 
-Stored baselines the script maps to (warm median unless noted; `NOTES.md` of each):
+Stored baselines (warm median unless noted; `NOTES.md` of each):
 
 | leg | sitting | LiteRT-LM CPU decode 2304 → 4096 → 8192 | GPU | control (llama.cpp) |
 |---|---|---|---|---|
@@ -177,7 +172,7 @@ The three probes p9 / p7 / p5 are run again against the two clamp/error fixes
 
 1. `gh release view <tag> --repo google-ai-edge/LiteRT-LM` → `scripts/npu_dynamic_kv_preflight.sh <tag>` (gate 1), and confirm 91a926c16 / dc911c3db are in the tag too (`gh api …/compare/<tag>...main`).
 2. Builds: Android `android/scripts/build_litert_lm_main.sh` at the tag (pinned) + the `-DLITERT_ENABLE_FABRIC_INTEGRATION` variant; Mac bootstrap + yardstick. Preflight gates 2–3 on both Android binaries.
-3. `scripts/longctx_day0.sh mac <tag>` (≈4 h, Mac idle). In parallel on the S26 only if the night job's ledger shows the device free: `scripts/longctx_day0.sh s26-gemmae2b <tag>` first (the sitting with both backends), the other S26 legs on following days.
+3. The Mac leg of ① (≈4 h, Mac idle). In parallel on the S26 only if the night job's ledger shows the device free: the leg `gemmae2b` first (the sitting with both backends), the other S26 legs on following days.
 4. #3444 probes p9 / p7 / p5 on the Mac GPU path (`results/raw/2026-09-18-dashboard-longctx-v1-m4max-mac/probe-evidence/`, same commands, new tag).
 5. ② only if gate 4 is met (a dynamic bundle exists).
 
