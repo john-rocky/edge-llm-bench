@@ -258,6 +258,38 @@ class NothingLivesOn(unittest.TestCase):
         self.assertEqual(p.wait(40), 143)
         self.assertFalse(self.alive(launch), "the launch lives on after the job has ended")
 
+    def test_a_kill_during_the_download_leaves_the_phone_taken(self):
+        """A job killed hard cannot end its launch: the hold then names the launch's process group (phone_line.job_record), so
+        the next program sees that something still runs on the phone. The job is one of its own; the hold is a real file."""
+        hold = os.path.join(self.dir.name, ".device_hold")
+        code = ("import json, os; import dashboard_job as dj; import iphone_store as st\n"
+                f"path = {hold!r}\n"
+                "json.dump({'pid': os.getpid(), 'script': 'x', 'padding': ' ' * 300}, open(path, 'w'))\n"
+                "st.RUN = dj.phone_tool(dj.PhoneHold(None, path, [path]))\n"
+                f"st.fetch_model({DEV!r}, st.Item('mlx-swift', 'o/a', 1, 'o/a'), 50)\n")
+        p = subprocess.Popen([sys.executable, "-c", code], cwd=os.path.dirname(os.path.abspath(st.__file__)), env=self.tool())
+        launch = self.launched()
+        try:
+            p.kill()
+            p.wait(10)
+            self.assertTrue(self.alive(launch), "this case is about a launch that lives on")
+            self.assertIn(os.getpgid(launch), json.loads(Path(hold).read_text())["job"]["groups"])
+        finally:
+            os.killpg(os.getpgid(launch), signal.SIGKILL)
+
+    def test_under_the_hold_a_tool_answers_as_without_it(self):
+        import dashboard_job as dj
+        with mock.patch.object(dj, "log"):
+            run = dj.phone_tool(dj.PhoneHold(None, None))
+            with mock.patch.object(st, "RUN", run):
+                self.assertEqual(st.call([sys.executable, "-c", "import sys; print('x', flush=True); print('y', file=sys.stderr); raise SystemExit(7)"]),
+                                 (7, "x\ny\n"))
+                self.assertEqual(st.call([sys.executable, "-c", "raise SystemExit(124)"]), (124, ""))
+                self.assertEqual(st.call([sys.executable, "-c", "import time; time.sleep(60)"], timeout=1), (124, "no answer in 1 s"))
+                with mock.patch.dict(os.environ, self.tool()):
+                    self.assertEqual(st.fetch_model(DEV, A, 3), "no answer in 3 s")
+                self.assertFalse(self.alive(self.launched()), "the launch lives on")
+
     def test_a_tool_that_ends_by_itself(self):
         self.assertEqual(st.call([sys.executable, "-c", "print('x'); raise SystemExit(7)"]), (7, "x\n"))
         self.assertEqual(st.call(["/no/such/tool"]), (127, "/no/such/tool: No such file or directory"))

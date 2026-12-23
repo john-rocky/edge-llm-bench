@@ -7964,6 +7964,7 @@ class FakeIPhone:
         self.listing_fails = self.locked = 0
         self.ran, self.rate = [], 0.0       # the short chats of Core AI bundles, and what the next one gives
         self.wireless = False   # reached over Wi-Fi alone: its free space cannot be read
+        self.under = {}         # {kind of tool: whether each one of it ran under the phone's hold}
         self.speed = None       # bytes a second of the app's downloads during a run; None: they take no time
         self.breaks = {}        # {bundle: the bytes of its largest file that arrive before its next copy breaks off}
         with open(os.path.join(ROOT, "models", "extra-catalog.json"), encoding="utf-8") as fh:
@@ -7995,10 +7996,13 @@ class FakeIPhone:
             self.files[f"{self.TMP}{item.cached}_123_mldrift_weight_cache.bin"] = int((item.size or 3e8) * 1.27)
 
     def call(self, cmd, timeout=0):
+        import iphone_store
+
         def arg(name):
             return cmd[cmd.index(name) + 1]
         what = next((w for w in ("lockdown", "rm", "files", "screenshot", "swiftc", "to", "launch") if w in cmd), "read")
         self.calls.append(what)
+        self.under[what] = self.under.get(what, True) and iphone_store.RUN is not None
         if what == "swiftc":
             open(arg("-o"), "w").close()
             return 0, ""
@@ -8675,6 +8679,7 @@ def iphone_list_cases(tmp, dj):
     noon, before = D(2099, 1, 4, 12), dict(w.iphone.files)
     dry = by_hand(w, noon, dry=True)
     ok(dry == (dj.EXIT_OK, []) and w.iphone.files == before, f"--part k --dry-run changes nothing ({dry})")
+    w.iphone.under.clear()      # a dry run holds nothing
     code, said = by_hand(w, noon)
     with w.week_on(noon):
         note = dj.iphone_notes(w.key).get("morning")
@@ -8682,6 +8687,8 @@ def iphone_list_cases(tmp, dj):
        and said[0].endswith("part k alone, by hand"),
        f"--part k at noon: its models come, tomorrow's part is not given away by a note ({code}; {note}; {said})")
     ok(by_hand(w, noon) == (dj.EXIT_OK, []), "a second time there is nothing to do")
+    ok(all(w.iphone.under[t] for t in ("files", "lockdown", "screenshot", "to", "launch")) and st.RUN is None,
+       f"every tool of the evening that reaches the phone runs under its hold, and none after it ({w.iphone.under})")
     got = {}
     for free in (9, 26):     # too little beside the other parts' models; enough
         w, k = week(f"hand-{free}", first="t", free=free)

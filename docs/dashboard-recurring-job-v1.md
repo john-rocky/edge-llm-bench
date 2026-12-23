@@ -1996,6 +1996,10 @@ person can mend is one line in the ledger that evening: how much each part needs
 much the bench can free, and the largest other folders of the app. A cable pulled on the
 way, a stop of the job and an error leave their line too, with what was done before.
 
+Each tool of the check runs under the phone's hold, as a sitting's runs do (`phone_tool`, §12). When the job is
+killed hard in the middle of a download, the app's launch lives on until it ends by itself, and the hold names its
+process group: the phone stays taken so long.
+
 **At the sitting** (`iphone_start`, before the anchor phase) the phone is read once more.
 
 - A row whose bundle is not there does not start. The part goes on, and the session is

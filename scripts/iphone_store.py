@@ -358,9 +358,16 @@ def largest_others(store, known, n=3):
 END_S = 10              # what a tool has to end by itself after a TERM; devicectl hands the signal on to the app it started
 
 
+# How `call` runs a tool, run(cmd, timeout), where its caller has a way of its own: the evening check runs them under the
+# phone's hold (dashboard_job.py phone_tool).
+RUN = None
+
+
 def call(cmd, timeout=CALL_S):
     """(exit code, output) of one device tool; 127 without the tool, 124 after `timeout`. However it ends, also when this
     process is told to stop, nothing the tool started lives on: the phone goes to the next program after it."""
+    if RUN is not None:
+        return RUN(cmd, timeout)
     p = None
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

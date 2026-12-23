@@ -7468,6 +7468,7 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
             if not dry:
                 hold = line_join(schedule, dev, end, 15, f"the evening check ends by {end:%H:%M}")
                 hold = hold_acquire(schedule, dev, line=hold)
+                iphone_store.RUN = phone_tool(hold) if hold is not None else None
             busy = iphone_runner_busy(dev["udid"], dev)
             if busy:
                 raise Busy(busy)
@@ -7541,6 +7542,7 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
             stop = str(e)
             break
         finally:
+            iphone_store.RUN = None
             hold_release(hold)
     plan = ([f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []) if by_hand is None else [
         f"part {by_hand} alone, by hand"]
@@ -7560,6 +7562,21 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
         note(code, "; ".join(said + made + plan))
     log(f"=== evening check done: {VERDICT_NAME.get(code, code)}")
     return code
+
+
+def phone_tool(hold):
+    """How iphone_store.call runs a device tool while `hold` is this process's: through run_on_phone, so its process group is
+    in the hold before it starts. A job that is killed hard leaves the tool, and the app's launch under it, running: the phone
+    then stays taken until they have ended, where a hold of a dead process alone would look free."""
+    def run(cmd, timeout):
+        with tempfile.TemporaryFile("w+", errors="replace") as out:
+            began = time.monotonic()
+            rc = run_on_phone(hold, cmd, timeout=timeout, out=out)
+            if rc == 124 and time.monotonic() - began >= timeout:
+                return rc, f"no answer in {timeout:.0f} s"
+            out.seek(0)
+            return rc, out.read()
+    return run
 
 
 def iphone_known():
