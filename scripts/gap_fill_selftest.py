@@ -267,6 +267,20 @@ def case_classes(tmp):
         with machine(d, cells, line={key: 10}, rows=[other, anchor], here=kw["here"]):
             c = look(schedule, d)[1][at]
             ok(c.word == gf.GAP, f"gap: a file above the line that a record of the phone names ({name}) is no question ({c.why})")
+        # the largest file the phone loads (models/tracked-models.json) holds for every file, a record or not; a file here has 10**9 bytes
+        for limit, word in ((10**9, gf.GAP), (10**9 - 1, gf.LEFT)):
+            with machine(d, cells, rows=[other, anchor], here=kw["here"]), \
+                    mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: {"s26": limit, "pixel8a": limit, "pixel11pro": limit}):
+                book, got = look(schedule, d)
+                c = got[at]
+                ok(c.word == word and (word == gf.GAP or f"above the largest file {key} loads" in c.why),
+                   f"limit: {key}, a file of 10**9 bytes that ran there before, limit {limit}: {word} ({c.why})")
+                ok(word == gf.GAP or not gf.open_runs(book, datetime.date.today()), f"limit: {key}, no gap run takes a file above the limit")
+    row = next(r for r in gf.rows_of("matrices/dashboard-native-v1-android-a.cells").values() if not r.cells["anchor"])
+    for limits, words in (({"s26": 10**9}, ""), ({"s26": 10**9 - 1}, "above the largest file s26 loads"), ({}, "no limit for s26")):
+        with machine(d, cells, **kw), mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: limits):
+            why = look(schedule, d)[0].too_large("s26", schedule["devices"]["s26"], row.text)
+            ok(words in why and bool(words) == bool(why), f"limit: one row, limits {limits}: {why!r}")
     ran = summary_row(schedule, "pixel11pro", cells[5], "2099-01-02-native-by-hand-android")
     with machine(d, cells, rows=[ran], here=kw["here"]):
         c = look(schedule, d)[1][5]
@@ -425,6 +439,11 @@ def case_jobs(tmp):
             got = {gf.cell_key(r.cells) for r in book.rows(run)[1:]}
             ok(len(run) == 1 and got and got <= cpu and {k[1] for k in got} == {"litert-lm-cpu", "llama.cpp"},
                f"jobs: {key}: the rows of these files run beside the cell ({sorted(k[1:3] for k in got)})")
+        with machine(d, page), mock.patch.object(gf.validate_cells, "over_limit", lambda name, *a: "too large" if name.endswith(".gguf") else ""):
+            book, _ = look(real, d, key)
+            run = gf.open_runs(book, datetime.date.today())
+            got = {r.cells["arm"] for r in book.rows(run)[1:]}
+            ok(len(run) == 1 and got == {"litert-lm-cpu"}, f"jobs: {key}: a row whose file is above the phone's limit does not run beside it ({got})")
         with machine(d, [page_cell(real, key, warm)], files=(ET, "matrices/dashboard-protocol1024-v1-android.cells")):
             c = look(real, d, key)[1][0]
             ok(c.word == gf.GAP and "regime=warm" in c.row.text, f"jobs: {key}: an open cell of theirs is measured in their form ({c.row.text})")

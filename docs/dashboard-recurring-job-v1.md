@@ -2486,7 +2486,7 @@ open cell of the phone one class. No list is kept by hand.
 | `weekly` | a weekly list of the phone has the row | it comes with that list |
 | `gap` | no weekly list has it, the page gives no other reason, nothing is missing | a gap run |
 | `needs` | a file, a side build or the check of a stored reply comes first | the words say what |
-| `left out` | the row is excluded on this phone alone (`exclude-on=`) | never run; the plan shows what it would cost a week |
+| `left out` | the row is excluded on this phone alone (`exclude-on=`), or its model file is larger than the largest one the phone loads (`models/tracked-models.json`), also when it ran there before | never run; the plan shows what it would cost a week |
 | `no test` | the harness has no 1,024 / 256 test for this runtime or model | never run |
 | `cannot` | an exclusion, another reason of the page, a phone no night measures, a record that says so, two failed nights | never run |
 

@@ -18,7 +18,8 @@ machine that builds none there are no gap runs). A row of a list the device runs
   weekly   a row of one of the phone's weekly lists: it comes with that list's run
   gap      a row of no weekly list, the page gives no other reason for the empty cell, and nothing is missing: a gap run
   needs    something has to come first: a file, a side build, the check of a stored reply; `why` names it
-  left out the row is excluded on this phone alone (exclude-on=): never run here, shown with what it would cost
+  left out the row is excluded on this phone alone (exclude-on=), or its model file is larger than the largest one the phone
+           loads (too_large): never run here, shown with what it would cost
   no test  the harness has no fixed-length test for the runtime or the model: a test to write, no limit of the runtime
   cannot   it does not run: an exclusion, another reason of the page (other_reason), a phone no night measures, a record that
            says so, or two failed nights
@@ -876,8 +877,9 @@ class Book:
             row = row._replace(text=text, cells=dict(row.cells, opts=opts))
             made = (made or f"no weekly list has it; the row of {row.list}:{row.line}") + (
                 f", on the build the week runs ({builds[0] or 'the pinned one'})")
-        why = self.missing(cell, dev, row)
-        out = say(NEEDS if why else GAP, why or made or f"no weekly list has it; the row of {row.list}:{row.line}", row)
+        large = self.too_large(cell.key, dev, row.text)
+        why = large or self.missing(cell, dev, row)
+        out = say(LEFT if large else NEEDS if why else GAP, why or made or f"no weekly list has it; the row of {row.list}:{row.line}", row)
         out.first_day = max(self.tasks[cell.task][0] if self.tasks else out.first_day, self.judged.pause.get(cell, out.first_day))
         out.beside = self.partners(cell, dev, row) if out.word == GAP else []
         out.seconds, out.basis, _ = self.lengths.row(cell.key, row.cells)
@@ -911,6 +913,7 @@ class Book:
             for k, r in rows.items():
                 if (k != cell_id(cell) and k[3] == cell.task and place(k[1]) == place(cell.arm) and not r.cells["anchor"]
                         and self.job_of(r.cells) == job and not exclusion(r.cells, {cell.key})
+                        and not self.too_large(cell.key, dev, r.text)
                         and not files_missing(self.dj, self.trial(dev, [r.text]), dev)):
                     out.setdefault(k, r)
         return list(out.values())
@@ -940,6 +943,18 @@ class Book:
         asked = max(int(row.cells["context_tokens"] or 0), sum(int(n) for n in re.findall(r"\d+", cell.task)))
         return asked <= held[0], (f"the file here holds {held[0]} tokens" if asked <= held[0] else
                                   f"the file here holds {held[0]} tokens and the row asks for {asked}")
+
+    def too_large(self, key, dev, text):
+        """Why a row's model file is too large for the phone (validate_cells.over_limit), or "". Asked of every row of a gap run,
+        whatever ran on the phone before: no list of the schedule names a gap list, so nothing else asks. A folder's files count
+        together; a file that is not here is left to `missing`."""
+        limits, trial = validate_cells.phone_limits(), self.trial(dev, [text])
+        for c, repo in self.dj.part_rows(trial, dev):
+            size = sum(os.path.getsize(x.local) for x in self.dj.row_copies(c, repo) if x.local)
+            why = "" if c["anchor"] else validate_cells.over_limit(c["opts"].get("file", ""), size, key, limits)
+            if why:
+                return why
+        return ""
 
     def missing(self, cell, dev, row):
         """What a gap run of a row lacks, in words, or ""."""

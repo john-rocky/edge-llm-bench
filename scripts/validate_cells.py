@@ -233,6 +233,15 @@ def file_bytes(mid, name, sizes):
     return sum(inside) or (max(alike) if alike else None)
 
 
+def over_limit(name, size, key, limits):
+    """Why a phone does not get a model file of this size, in words, "" when it may: the phone can go down with a file larger
+    than the largest one it loads. One question for the lists of the schedule (limit_errors) and for a list a job writes."""
+    if key not in limits:
+        return f"no limit for {key} in models/tracked-models.json"
+    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the largest file {key} loads ({limits[key]:,}, "
+                                           "models/tracked-models.json)")
+
+
 def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
     """A row of a list the weekly job runs on a phone, whose model file is larger than that phone's limit: the phone can go down
     with it. Such a row stays off that phone by exclude-on=. A file no list of the schedule names has no phone to check."""
@@ -265,9 +274,9 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
                 if size is None:
                     errors.append(f"{path}:{n}: no size of {opts['file']} in {os.path.relpath(SIZES_PATH, ROOT)}: add it")
                     break
-                if size > limits[k]:
-                    errors.append(f"{path}:{n}: {opts['file']} has {size:,} bytes, above the largest file {k} loads ({limits[k]:,}, "
-                                  f"models/tracked-models.json): exclude-on={k}:{OVER_LIMIT}")
+                why = over_limit(opts["file"], size, k, limits)
+                if why:
+                    errors.append(f"{path}:{n}: {why}: exclude-on={k}:{OVER_LIMIT}")
     return errors
 
 
