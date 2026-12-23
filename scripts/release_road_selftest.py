@@ -215,6 +215,8 @@ MOVES = [dict(device=device, processor=processor, runtime="LiteRT-LM", prompt="s
          for device, processor, metric, sizes, seen in (("Known", "GPU", "decode", [], 20), ("Known", "GPU", "prefill", [], 20),
                                                         ("Known", "CPU", "decode", [], 20), ("Known", "CPU", "prefill", [30, 25], 2),
                                                         ("Other", "GPU", "decode", [20, 15], 20), ("Other", "GPU", "prefill", [20, 15], 20))]
+# and long prompts, whose speed doubles by itself from one night to the next: one night judges nothing there
+MOVES += [{**MOVES[0], "prompt": "long", "metric": metric, "sizes": [150, 130]} for metric in ("decode", "prefill")]
 CASES = {}
 
 
@@ -354,6 +356,59 @@ def limit_checks(w):
 
 
 @case()
+def chance(w):
+    """a check that is red by chance holds nothing: not in a request, and not when the checks run again on a main that moved"""
+    seen = w.temp / "seen"
+    steps = WORKFLOW + f"""      - name: red the first time it meets the lines
+        run: test -e {seen} || ! grep -q "beside=v0.21.0" matrices/android.cells || {{ touch {seen}; false; }}
+"""
+    w.push({".github/workflows/data-pipeline.yml": steps})
+    w.tick()
+    path = w.folder / "request/REQUEST.json"
+    found = read(path)["checks"]["beside"]
+    assert (found["passed"], found["failed"], len(found["unsteady"])) == (3, 1, 1), found
+    # once more, on a main that moved
+    seen.unlink()
+    w.approve()
+    w.push({"docs/notes.md": "words\n"})
+    said = w.tick()
+    assert w.runs() == 2 and w.beside() == 3 and "3 of 4 checks passed" in said, said
+
+
+@case()
+def chance_switch(w):
+    """and the switch lands such a request too; the commit names the check"""
+    w.tick()
+    w.switch(beside_auto=True)
+    path = w.folder / "request/REQUEST.json"
+    request = read(path)
+    row = {"step": "sometimes", "with it": ["FAIL(1)", "PASS"], "without it": ["PASS"]}
+    request["checks"]["beside"].update(passed=2, failed=1, failed_steps=["sometimes"], unsteady=[row])
+    put(w.folder, "request/REQUEST.json", request)
+    said = w.tick()
+    assert w.beside() == 3 and "2 of 3 checks passed" in said, said
+    assert "2 of 3 passed; not steady, with it or without: sometimes." in git(w.origin, "log", "-1", "--format=%B", "main")
+
+
+@case()
+def side_by_side(w):
+    """checks_at_once of ops/local-paths.json has the checks run side by side, in a request and when they run again; without it one by one"""
+    meet = "touch {}; for i in $(seq 100); do test ! -e {} || exit 0; sleep 0.1; done; false"
+    steps = WORKFLOW + "".join(f"      - run: {meet.format(*names)}\n" for names in (("here", "there"), ("there", "here")))
+    w.push({".github/workflows/data-pipeline.yml": steps})
+    w.paths(checks_at_once="6")
+    assert "checks_at_once in ops/local-paths.json is no number from 1 to 64" in w.road("tick", rc=1)
+    w.paths(checks_at_once=6)
+    w.tick()
+    checks = read(w.folder / "request/REQUEST.json")["checks"]
+    assert checks["base"]["passed"] == checks["beside"]["passed"] == 5, checks
+    w.approve()
+    w.push({"docs/notes.md": "words\n"})
+    said = w.tick()
+    assert w.runs() == 2 and w.beside() == 3 and "5 of 5 checks passed" in said, said
+
+
+@case()
 def limit_files(w):
     """the switch lands lines beside the pin and the new release's own builds, and no other file"""
     w.tick()
@@ -440,6 +495,15 @@ def evening(w):
     for clock, held in (("28 20:24:59", False), ("28 20:25:00", True), ("29 05:44:59", True), ("29 05:45:00", False)):
         with at(clock):
             assert bool(road.evening(rel, tip)) == held, clock
+    clock = ["28 20:20"]                # a timing run here holds the push up until it is too late
+    with mock.patch.object(rr, "now", lambda: datetime.datetime.fromisoformat(f"2026-12-{clock[0]}")), \
+            mock.patch.object(road, "gap", lambda: clock.__setitem__(0, "28 20:31")):
+        try:
+            road.send(rel, tip, tip, "landed", by="Somebody", lines=3, builds={}, checks="3 of 3")
+        except rr.Waits as e:
+            assert "too late for the evening step of 12-28" in str(e)
+        else:
+            raise AssertionError("pushed after the evening step had begun")
     with at("28 21:00"), mock.patch.object(road, "show", lambda *_: json.dumps({**schedule, "slots": [{"at": "02:00", "only": "phone"}]})):
         assert not road.evening(rel, tip)       # nothing sends in the evening: nothing to be too late for
     with at("29 05:45"):
@@ -691,7 +755,8 @@ def drop(w):
     assert f"Its builds go too, no record names them: {NEW}, {NEW}-pregpu." in message
     assert git(w.top, "rev-parse", "HEAD") == w.tip and w.state["closed"] == "taken out: it answers nonsense"
     tip = w.tip
-    assert w.tick() == "no release newer than its pin" and w.tip == tip      # not put back by itself
+    assert w.tick() == (f"{NAME}: closed, taken out: it answers nonsense; `python3 scripts/release_road.py retry {NAME}` starts again "
+                        "with it") and w.tip == tip     # not put back by itself, and not called an old release
     w.road("drop", NAME)
     assert w.tip == tip
     # but by a person: from the start
@@ -951,6 +1016,13 @@ def numbers(w):
     w.session(TODAY, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
     said = w.tick()
     assert "2 numbers slower by too little to tell on a device without history: one more night" in said and w.state["person"] is None, said
+    # where one night judges nothing a loss waits for the second one, and is not called "no difference"
+    w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
+                           for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])
+    said = w.tick()
+    assert "2 numbers slower where one night cannot judge" in said and w.state["person"] is None, said
+    line = next(ln for ln in sheet().splitlines() if ln.startswith("| wild.litertlm | GPU | long-context-1024 | decode |"))
+    assert "cannot" in line and "no difference" not in line, line
     assert json.loads(w.on_main(rr.PINS))["android_pins"]["litert-lm"] == OLD
 
 
@@ -1175,30 +1247,32 @@ def lookups(w):
     said = w.tick()
     assert "waits for a person's word" in said and "the newest release of llama.cpp is not known: no answer in 60 s" in said, said
     assert "is not known" not in w.tick()
-    put(w.temp, "newest.json", {**found, "llama.cpp": "b300"})
+    put(w.temp, "newest.json", {**found, "executorch": "v1.7.0"})
     said = w.tick()
-    assert "llama.cpp-b300: nothing would run beside the pin: " in said and "no side build b300" in said and w.state["person"], said
-    path = w.top / rr.STATES_REL / "llama.cpp-b300/STATE.json"
+    assert "executorch-v1.7.0: nothing would run beside the pin: " in said and "no runners for v1.7.0" in said and w.state["person"], said
+    path = w.top / rr.STATES_REL / "executorch-v1.7.0/STATE.json"
     state = read(path)
-    assert state["steps"]["found"]["pinned"] == "b100" and state["person"] is None and "prepared" not in state["steps"]
-    # nothing to run asks nobody, and is looked at again: now main has the build
-    assert "llama.cpp-b300: as before" in w.tick() and "prepared" not in read(path)["steps"]
-    pins = json.loads(w.on_main(rr.PINS))
-    pins["llama.cpp"]["b300"] = vts.build("b300")
-    w.push({rr.PINS: pins})
+    assert state["steps"]["found"]["pinned"] == "v1.5.1" and state["person"] is None and "prepared" not in state["steps"]
+    # nothing to run asks nobody, and is looked at again: now main has a build
+    assert "executorch-v1.7.0: as before" in w.tick() and "prepared" not in read(path)["steps"]
+    w.push({rr.MAC_PINS: {"executorch": {"v1.7.0": {"mac_llama_main_sha256": "c" * 64}}}})
     said = w.tick()
-    assert "llama.cpp-b300: waits for a person's word: 1 line beside the pin" in said, said
+    assert "executorch-v1.7.0: waits for a person's word: 2 lines beside the pin" in said and "before that the Mac (mac) step in it, by hand" in said, said
+    # a build that cannot be had is tried again, and stops no other release
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b300"})
+    said = w.tick(1)
+    assert "llama.cpp-b300: the preparation failed: " in said and "SHA-256" in said and "try 1 of 3, tried again at the next tick" in said, said
 
 
 @case()
 def template():
-    """the launchd template starts one tick at a time that lets a request end before the evening step, and never in the night"""
+    """the launchd template starts a tick every half hour, one at a time"""
     import plistlib
     text = (SCRIPTS.parent / "ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template").read_bytes()
     doc = plistlib.loads(text)
     assert doc["ProgramArguments"][1:] == ["__REPO__/scripts/release_road.py", "tick"] and not doc["RunAtLoad"]
-    times = [at["Hour"] * 60 + at["Minute"] for at in doc["StartCalendarInterval"]]
-    assert len(times) == 2 and all(7 * 60 < at <= 20 * 60 + 30 - 90 for at in times), times
+    times = doc["StartCalendarInterval"]
+    assert [list(at) for at in times] == [["Minute"], ["Minute"]] and times[1]["Minute"] - times[0]["Minute"] == 30, times
 
 
 @case()

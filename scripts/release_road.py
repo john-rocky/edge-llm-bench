@@ -14,7 +14,8 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
   prepare  scripts/version_trigger.py run at origin/main: on the page host (ops/local-paths.json, page_host and page_host_dir),
            or here without those keys. The request comes back whole, with a list of its files' sums, or not at all. A connection
            that is cut costs nothing: the next look, or the next tick, finds the same run there
-  word     a person's (WORD.json, `./bench version-trigger approve`), or the switch beside_auto in ops/autopilot/switch.json.
+  word     a person's (WORD.json, `./bench version-trigger approve`), or the switch beside_auto in the checkout's own
+           ops/autopilot/switch.local.json.
            The switch allows less than a person can: every check of the workflow ran and passed, and the change is lines beside
            the pin with the release's own builds, nothing else (limits). It never moves a pin and writes no WORD.json
   land     the beside patch onto origin/main, as one commit, made without a working tree, and by 20:25 or after the night
@@ -44,7 +45,7 @@ STATE.json is what a person has to do now, or null.
 
 Keys of ops/local-paths.json it reads: page_host, page_host_dir, page_host_quiet, mac_timing_lock (git and the reading of the
 numbers wait while that file holds a line), pending_moves (a folder of <name>.ready files, each naming a prepared patch, with
-<name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter.
+<name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter, checks_at_once.
 
 Exit codes: 0 every release is as far as it can go by itself; 1 something new is held (the line says what); 2 usage.
 """
@@ -252,12 +253,12 @@ def prepared(job, folder, bench, work, sh):
         vt.git(scratch, "checkout", "-q", "--detach", job["base"])
         vt.git(scratch, "apply", "--index", patch)
         ref = vt.commit(scratch, f"{name} beside twins again")
-        results = vt.check_trees(scratch, {"base": job["base"], "beside": ref}, Path(work), result)
+        results = vt.check_trees(scratch, {"base": job["base"], "beside": ref}, Path(work), result, job["at_once"])
         checks = dict(base=job["base"], patch=job["approved"], without=results["base"], beside=results["beside"])
         write(str(result / "CHECKS.json"), checks)
         hand_over(result)
         return dict(rc=0, kind="same", why="the same patch")
-    whole = trigger(os.path.join(work, "whole"))
+    whole = trigger(os.path.join(work, "whole"), "--at-once", str(job["at_once"]))
     if not whole:
         raise Held("the version trigger wrote the patches but no request with checks")
     hand_over(whole)
@@ -512,10 +513,13 @@ class Road:
         try:
             doc = read(os.path.join(self.top, "ops", "local-paths.json"))
         except FileNotFoundError:
-            return {}
+            doc = {}
         except ValueError as e:
             raise Held(f"ops/local-paths.json cannot be read ({e})", person=True) from None
         out = {k: v for k, v in doc.items() if isinstance(v, str)}
+        out["checks_at_once"] = doc.get("checks_at_once", 1)
+        if type(out["checks_at_once"]) is not int or not 1 <= out["checks_at_once"] <= 64:
+            raise Held("checks_at_once in ops/local-paths.json is no number from 1 to 64", person=True)
         folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
         for key, form in (("page_host", r"[A-Za-z0-9][A-Za-z0-9._@-]*"), ("page_host_dir", folder),
                           ("page_host_quiet", r"(?:/[A-Za-z0-9._-]+)+")):
@@ -639,7 +643,7 @@ class Road:
 
     def run(self, rel, tip, folder, approved=None):
         """One preparation at TIP -> (END, the folder it brought back or None)."""
-        job = dict(runtime=rel.runtime, version=rel.version, round=rel.round, base=tip, date=read(os.path.join(folder, "day.json")),
+        job = dict(runtime=rel.runtime, version=rel.version, round=rel.round, base=tip, at_once=self.paths["checks_at_once"], date=read(os.path.join(folder, "day.json")),
                    approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
         place = self.place()
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
@@ -747,7 +751,7 @@ class Road:
             path = self.path(tmp) / "workflow.yml"
             path.write_text(self.show((rel.state.get("checked") or {}).get("base") or rel.request["base"], WORKFLOW), encoding="utf-8")
             steps = len(list(self.vt.workflow_steps(path)))
-        if found["failed"] or found["passed"] != steps:
+        if found["passed"] + len(found.get("unsteady", [])) != steps:       # one that is red by chance speaks against nothing
             return f"{found['passed']} of its {steps} checks ran and passed"
         return None
 
@@ -859,7 +863,8 @@ class Road:
                        + (f", for {', '.join(phones)}" if phones else "") + f". Each runs {rel.version} in the same session as the "
                        f"pinned line before it. The pins, the pinned lines and\ntheir numbers do not change; `scripts/release_road.py "
                        f"drop {rel.release}` takes the lines out again.\nChecks on this change: {checks['passed']} of {checks['total']} passed"
-                       + ("" if not checks["failed"] else "; the others fail without it too") + ".\n")
+                       + ("" if not checks["failed"] else "; the others fail without it too" if not checks.get("unsteady") else
+                          f"; not steady, with it or without: {', '.join(row['step'] for row in checks['unsteady'])[:300]}") + ".\n")
             return self.commit(tip, index, message, tmp)
 
     def builds_to_drop(self, rel, tip, files):
@@ -1001,6 +1006,8 @@ class Road:
         if not lock:
             raise Held(f"a post held this checkout for 15 minutes (pid {holder})")
         with lock:
+            if step == "landed":                            # both waits can take it past the last minute of the day
+                self.hold_landing(rel, tip)
             rel.save(sending=dict(commit=commit, step=step, facts=facts))
             said = self.dp.push(self.top, commit, {commit}, True, "bench")
         now = self.fetch()                                  # what counts is what is there, not what the push said
@@ -1505,7 +1512,11 @@ class Road:
         said = os.path.join(self.top, STATES_REL, "notes.json")
         old = read(said) if os.path.exists(said) else []
         write(said, [steady(n) for n in self.notes])
-        return int(held), "; ".join([*parts, *(n for n in self.notes if steady(n) not in old)]) or "no release newer than its pin"
+        # a release that was taken out is still newer than its pin: say that, and how it comes back
+        out = [f"{rel.name}: closed, {rel.state['closed']}; `python3 scripts/release_road.py retry {rel.name}` starts again with it"
+               for rel in known.values() if rel.state.get("closed") and rel.round == 1 and rel.version == newest[rel.runtime]
+               and rel.version in [v for v, _ in self.vt.releases_of(rows.get(rel.runtime, {}))]]
+        return int(held), "; ".join([*parts, *(n for n in self.notes if steady(n) not in old)]) or "; ".join(out) or "no release newer than its pin"
 
 
 def ledger(top, started, t0, verdict, words, code):

@@ -166,12 +166,17 @@ without a person, then ends. It can be started at any time and twice. Its state 
 1. It reads the release index and the pins on origin/main, and the newest named releases of the other runtimes.
 2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
 3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
-   `beside_auto` (`ops/autopilot/switch.json`) is on. The switch covers less than a person can: every check of the
-   workflow ran and passed, and the change adds lines with `beside=` and that release's own builds, nothing else. No
-   pinned line, pin, build of another release or ranking changes. A pin moves only by a person's word.
+   `beside_auto` is on in this checkout's own `ops/autopilot/switch.local.json`. The switch covers less than a person
+   can: every check of the workflow ran and passed (one that is red by chance, with the lines or without them, counts for
+   nothing), and the change adds lines with `beside=` and that release's own builds, nothing else. No pinned line, pin,
+   build of another release or ranking changes. A pin moves only by a person's word.
 4. Main moves all day. Commits that touch only `results/` change nothing. After any other commit the patch is made again:
    the same bytes keep their word and are checked again there, other bytes are a new request.
    The checkout the nights use follows a landing, unless the weekly job would not start with what is on main then.
+   Lines land until 20:25 for the coming night. The evening step reads the lists once, at 20:30 (`evening_send` in
+   `ops/dashboard-v1/schedule.json`), and sends the builds they name; a night reads them again and leaves out a whole
+   list that names a build the phone does not have. So from 20:25 until a quarter of an hour after the night's last
+   phone firing nothing lands. The line says from when on, and which night is the first.
 5. It takes the lines out again when the new version gave no record on any phone in its first two nights, or when its
    build kept a phone's list from running on two nights. `drop` does the same by hand; the words of its `--why` stand in
    the commit message on main. The lists are then the old bytes again. Builds that the landing entered go too, unless a
@@ -180,6 +185,13 @@ without a person, then ends. It can be started at any time and twice. Its state 
    rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
    measured on one more night first.
 7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
+
+A LiteRT-LM release that only some platforms have starts for those at once. When more platforms have it, the same
+release gets a second state, `logs/releases/RELEASE-round2`, with its own request, checks, word and landing: the lines
+of the platforms that came later, and the patch that moves the pin once every platform has the release. The first
+round's lines are followed and compared meanwhile; the word about the pin is asked only when every platform has it.
+`drop RELEASE` takes the lines of all rounds out. A round that has nothing to run is prepared again only after main
+changed outside `results/`.
 
 While another prepared pin move waits (`pending_moves` below), no line goes onto main. Lines are taken out
 then only when it is proved that the waiting patch still applies without them.
@@ -194,12 +206,13 @@ Keys of the untracked `ops/local-paths.json`, all optional:
 |---|---|
 | `page_host`, `page_host_dir` | the machine that prepares and checks, by ssh, and a folder there; without them it runs here |
 | `page_host_quiet` | a file there: while it exists nothing starts |
+| `checks_at_once` | how many steps of the checks run side by side there, a number from 1 to 64; without it one after the other |
 | `mac_timing_lock` | a file here: while it holds a line, git and the reading of numbers wait |
 | `pending_moves` | a folder of prepared pin moves: `NAME.ready` with the lines `patch FILE` and, when it has a day, `monday YYYY-MM-DD` (or a JSON object of the two), and `NAME.landed` or `NAME.restored` once it is on main or taken back |
 | `version_exporter` | a program of your own that writes further version comparisons for the page (switch `export_versions`) |
 
-`ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template` starts it twice a day, early enough for the evening
-step at 20:30 to send the new builds.
+`ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template` starts it every half hour. A start with nothing to do
+takes some seconds.
 
 ## Update it after a release
 

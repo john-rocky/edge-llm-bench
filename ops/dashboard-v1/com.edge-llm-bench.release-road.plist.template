@@ -14,8 +14,10 @@
 
     launchctl bootout gui/$(id -u)/com.edge-llm-bench.release-road
 
-  Twice a day. A request takes about an hour with its checks, so the second start is done before the evening step sends
-  the new builds to the phones at 20:30. None between 02:00 and 07:00, when the nights measure.
+  Every half hour: what is on main by 20:25 runs the same night, because the evening step at 20:30 sends the new builds to
+  the phones. A start with nothing to do takes some seconds; one that finds another still at work ends. It waits by itself
+  while a timing run uses this computer (mac_timing_lock), and puts nothing onto main between the evening step and the
+  night's last phone firing.
 -->
 <plist version="1.0">
 <dict>
@@ -37,16 +39,12 @@
 	<key>StartCalendarInterval</key>
 	<array>
 		<dict>
-			<key>Hour</key>
-			<integer>11</integer>
 			<key>Minute</key>
-			<integer>55</integer>
+			<integer>10</integer>
 		</dict>
 		<dict>
-			<key>Hour</key>
-			<integer>17</integer>
 			<key>Minute</key>
-			<integer>0</integer>
+			<integer>40</integer>
 		</dict>
 	</array>
 	<key>ProcessType</key>
