@@ -496,8 +496,8 @@ entry. Red stays and the engine label differs from the previous point's -> one p
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
 (`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's
 model on the Developer Device Platform (Galaxy S26 `ddp:m1q-36`, Pixel 8a `ddp:akita-35`; the
-iPhone and the Mac `none`), and the command with `--good/--bad/--cells/--row/--verdict/--route`;
-`./bench bisect <id>` is the same walk (`docs/engine-bisect-v1.md`). A Galaxy S26 CPU row carries a note:
+iPhone and the Mac `none`), and the command, which names the request by its id: the request holds the row's text,
+a line number would name another row once the list is written again (`docs/engine-bisect-v1.md`). A Galaxy S26 CPU row carries a note:
 the m1q-36 lab units started every 2026-10-15 run with a CPU ceiling below the cpu-cap line
 (`android/ddp/devices.json`); the bisect measures all its builds under that ceiling. Beside each request,
 `logs/dashboard-job/regression-<date>-<slug>.md`: the issue draft's skeleton in English and

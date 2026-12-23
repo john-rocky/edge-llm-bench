@@ -1028,15 +1028,14 @@ def main():
     ok(not any(x["id"] != e["id"] and x["device"] == "s26" for x in rw.load_state(state, rw.RETAKES)),
        "a retake sitting's red point queues no retake")
     write(os.path.join(root, "scripts", "engine_bisect.py"), "# stub\n")
-    cmd, why, notes = rw.bisect_command(root, dict(e, row=CPU_ROW), "decode_tps", "v0.16.0", "main@1dadd00c", "ddp:m1q-36")
-    ok(cmd == ("python3 scripts/engine_bisect.py --good v0.16.0 --bad 1dadd00c --cells matrices/st-text.cells --row 3 "
-               "--verdict 'speed:decode<=-5%' --route ddp:m1q-36") and why is None and notes,
-       f"with scripts/engine_bisect.py in the tree: the command (--good/--bad/--cells/--row/--verdict/--route): {cmd}")
-    cmd, why, _ = rw.bisect_command(root, e, "decode_tps", "v0.18.0", "v0.18.0", "ddp:m1q-36")
+    cmd, why, notes = rw.bisect_command(root, dict(e, row=CPU_ROW), "decode_tps", "v0.16.0", "main@1dadd00c", "ddp:m1q-36", "2026-01-01-x")
+    ok(cmd == "python3 scripts/engine_bisect.py 2026-01-01-x --route ddp:m1q-36" and why is None and notes,
+       f"with scripts/engine_bisect.py in the tree: the command names the request, which holds the row, and no line number: {cmd}")
+    cmd, why, _ = rw.bisect_command(root, e, "decode_tps", "v0.18.0", "v0.18.0", "ddp:m1q-36", "x")
     ok(cmd is None and "same LiteRT-LM ref" in why, "an artifact-only change supplies no two distinct bisect refs")
-    cmd, why, _ = rw.bisect_command(root, dict(mac_e), "mem_peak_mb", "v0.16.0", "v0.18.0", "none")
+    cmd, why, _ = rw.bisect_command(root, dict(mac_e), "mem_peak_mb", "v0.16.0", "v0.18.0", "none", "x")
     ok(cmd is None and why.startswith("no route"), f"the Mac: route none, no command ({why})")
-    cmd, why, _ = rw.bisect_command(root, dict(e, row=CPU_ROW), "mem_peak_mb", "v0.16.0", "v0.18.0", "ddp:m1q-36")
+    cmd, why, _ = rw.bisect_command(root, dict(e, row=CPU_ROW), "mem_peak_mb", "v0.16.0", "v0.18.0", "ddp:m1q-36", "x")
     ok(cmd is None and "no mem verdict" in why, f"a memory verdict: no command ({why})")
     os.remove(os.path.join(root, "scripts", "engine_bisect.py"))
     for decode, engine, what in ((9.0, "v0.16.0", "red stays on the same engine"), (9.5, "v0.18.0", "back within the line")):

@@ -1020,7 +1020,7 @@ def bisect_ref(label):
     return m.group(1) if m else None
 
 
-def bisect_command(root, entry, metric, good, bad, route):
+def bisect_command(root, entry, metric, good, bad, route, rid):
     """(command or None, why not, notes) for scripts/engine_bisect.py."""
     notes = []
     if not os.path.isfile(os.path.join(root, BISECT_TOOL)):
@@ -1043,10 +1043,8 @@ def bisect_command(root, entry, metric, good, bad, route):
         notes.append("the m1q-36 lab units started every 2026-10-15 run with policy6 at 3398 of 4742 MHz "
                      "(android/ddp/devices.json): the bisect measures all its builds under that ceiling, which "
                      "the alert's phone may not have had; a person picks the route")
-    verdict = f"speed:{VERDICT_WORD[metric]}<=-{SPREAD_FLAG:g}%"
-    cmd = (f"python3 {BISECT_TOOL} --good {g} --bad {b} --cells {entry['cells_file']} --row {entry['line']} "
-           f"--verdict '{verdict}' --route {route}")
-    return cmd, None, notes
+    # by its id: the request holds the row's text, and a line number names another row once the list is written again
+    return f"python3 {BISECT_TOOL} {rid} --route {route}", None, notes
 
 
 def point_files(root, p, cache=None):
@@ -1250,8 +1248,8 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     continue
                 pick = next((r for r in changed if r["metric"] in BISECT_VERDICTS), changed[0])
                 route = BISECT_ROUTE.get(e["device"], "none") if e["platform"] == "android" else "none"
-                cmd, why, cmd_notes = bisect_command(root, e, pick["metric"], pick["prev_engine"], pick["engine"], route)
                 rid = f"{date}-{e['device']}-{e['slug']}"
+                cmd, why, cmd_notes = bisect_command(root, e, pick["metric"], pick["prev_engine"], pick["engine"], route, rid)
                 if any(r.get("id") == rid for r in requests):
                     out["notes"].append(f"bisect request {rid}: already written")
                     continue
