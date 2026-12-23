@@ -1566,7 +1566,9 @@ class Road:
 
     def pairs(self, rel, tip):
         """{(phone, device, arm, model id, file, task, context): [(night, old side, new side)]} from the admitted sessions: the runs of the
-        pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row)."""
+        pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row). A run that may show another build of
+        llama.cpp than its version (run_flags.parts_words) stands on neither side."""
+        import run_flags
         from render_dashboard import ctx_key
         groups, sessions = {}, {}
         beside = [r for r in self.rows(tip) if of_release(r["engine_version"], rel.version)
@@ -1580,6 +1582,8 @@ class Road:
             new = "__beside" in os.path.basename(r["source"])
             if new and not of_release(r["engine_version"], rel.version):
                 continue            # a third release in the same session
+            if run_flags.parts_words([run_flags.row_flags(r)]):
+                continue
             key = (session.get("device_key"), r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"] or ""), r["task"],
                    ctx_key(r["context_tokens"]))
             day = groups.setdefault(key, {}).setdefault(r["campaign"], ([], []))

@@ -216,7 +216,7 @@ FIELDS = ["source", "campaign", "platform", "timestamp", "runtime", "engine_vers
           "prompt_version", "decode_tps", "prefill_tps", "ttft_ms", "mem_footprint_median_mb", "mem_resident_median_mb", "energy_j_per_tok",
           "thermal_initial", "thermal_final", "cold_run", "first_ever", "context_tokens", "device", "text_check", "cpu_capped", "cpu_max_freq",
           "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb", "cpu_cap_start_drop_pct",
-          "mem_footprint_peak_mb", "mem_resident_peak_mb", "prompt_tokens", "gen_tokens"]
+          "mem_footprint_peak_mb", "mem_resident_peak_mb", "prompt_tokens", "gen_tokens", "run_flags"]
 # how far the numbers of one version move by themselves, made up: a known device, whose CPU prefill shows few losses, and one that moves more
 MOVES = [dict(device=device, processor=processor, runtime="LiteRT-LM", prompt="short", metric=metric, pairs=20, sizes=sizes, seen={"20": seen},
               apart={"20": seen})
@@ -1581,6 +1581,13 @@ def numbers(w):
     w.tick()
     assert "| snap.litertlm | GPU | short-chat | decode | 101.00 (100.00 to 102.00, 3) | 101.00 (100.00 to 102.00, 3) |" in sheet()
     assert "third.litertlm" not in sheet()
+    # a run on another build's CPU library shows that build's speed, one that does not say whose library it was shows nobody's: no pair
+    other, silent = "engine-part-of-another-build-b13368", "engine-part-not-said"
+    for n, flags in enumerate(({NEW: other}, {NEW: silent}, {OLD: silent}, {OLD: other, NEW: other}, {})):
+        w.session(TODAY, rows=[{**row, "run_flags": flags.get(row["engine_version"], "")}
+                               for row in rows("litert-lm-gpu", f"example/part{n}", f"part{n}.litertlm", [100, 101, 102], [100, 101, 102])])
+    w.tick()
+    assert [f"| part{n}.litertlm |" in sheet() for n in range(5)] == [False] * 4 + [True], sheet()
     # where one night judges nothing a loss waits for the second one, and is not called "no difference"
     w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
                            for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])
