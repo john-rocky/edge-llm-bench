@@ -194,6 +194,24 @@ Xcode GUI only): a signed-in developer account in Xcode and the device registere
 the team profile — `xcodebuild -allowProvisioningUpdates -allowProvisioningDeviceRegistration
 -destination "platform=iOS,id=<UDID>"` does the registration once the account exists.
 
+## GPU runs without a usable transcript
+
+- **Qwen3-ASR-0.6B** returned no text on the GPU of the Mac, the Galaxy S26 and the
+  iPhone 18 Pro (9 runs, `reply-broken` in `results/summary/device-runs.csv`). On
+  the Galaxy S26 the cause was an error in LiteRT-LM, repaired in v0.20.0
+  ([LiteRT-LM#3684](https://github.com/google-ai-edge/LiteRT-LM/issues/3684)). The
+  Mac and the iPhone ran Metal and failed in the same way. We have not repeated
+  their runs with a repaired version, so the cause there is not confirmed.
+- **moonshine-tiny** wrote text that does not fit the recording on the GPU of the
+  Mac and of the iPhone 18 Pro (6 runs, word error rate 0.97 to 1.93). There is no
+  limit for that rate, so no check marks these runs. They are marked from reading
+  the record: `reply-does-not-fit-its-input`, by the list
+  [`results/failures-found-by-reading.tsv`](../results/failures-found-by-reading.tsv).
+  That problem is closed too, after changes in the GPU path and with a new model
+  file ([LiteRT-LM#3685](https://github.com/google-ai-edge/LiteRT-LM/issues/3685)).
+
+The runs here are from September 2026, before both repairs.
+
 ## Not covered in v1
 
 - Other ASR arms (whisper.cpp, MLX Whisper, Core ML / Speech framework): the

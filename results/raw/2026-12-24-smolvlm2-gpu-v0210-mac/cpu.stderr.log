@@ -1,0 +1,91 @@
+W0000 00:00:1798063072.437684 -2128956298 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798063072.437725 -2128956298 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798063072.437765 -2128955766 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798063072.437797 -2128955766 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798063072.437803 -2128955766 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x10136df40, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x10136dfa0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798063072.448469 -2128956298 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache build for '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache' started.
+VERBOSE: Replacing 1353 out of 1423 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 65 partitions for subgraph 0 (prefill_128).
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: Replacing 1353 out of 1423 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 65 partitions for subgraph 1 (prefill_512).
+VERBOSE: Replacing 1223 out of 1292 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 66 partitions for subgraph 2 (decode).
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.xnnpack_cache'.
+W0000 00:00:1798063073.150728 -2128956298 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x79c6f6c360, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x79c6f6c300, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x79c6f6c3c0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x79c6f6c420, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798063073.159869 -2128956298 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798063073.159878 -2128956298 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_encoder.xnnpack_cache'.
+VERBOSE: XNNPack weight cache build for '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_encoder.xnnpack_cache' started.
+VERBOSE: Replacing 631 out of 632 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (main).
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_encoder.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_encoder.xnnpack_cache'.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_adapter.xnnpack_cache'.
+VERBOSE: XNNPack weight cache build for '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_adapter.xnnpack_cache' started.
+VERBOSE: Replacing 6 out of 6 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 0 (main).
+VERBOSE: XNNPack weight cache: written to '/Users/USER/code/edge-llm-bench/.build/smolvlm2-september/SmolVLM2-500M.litertlm_1798063067_360822960.vision_adapter.xnnpack_cache'.
+I0000 00:00:1798063074.220672 -2128954792 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x10136dfa0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x10136df40, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x79c6f6c420, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x79c6f6c3c0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x79c6f6c300, name=GPU WebGPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x79c6f6c360, name=NpuAccelerator
