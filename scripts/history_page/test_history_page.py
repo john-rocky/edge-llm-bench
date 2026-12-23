@@ -1648,6 +1648,28 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual(sorted(re.findall(r"class=\"[^\"]*(best|worst)\"", first)), ["best", "worst"] if alike else [])
                 self.assertEqual("a reply repeats itself or does not address the question" in page, not alike)
 
+    def test_a_version_whose_reply_repeats_itself_is_named_with_that_reason(self):
+        loop = {"protocolFlags": ["text-repetition-loop"]}
+        for beside in (False, True):
+            for mine, theirs in ((loop, {}), ({}, loop)):
+                with self.subTest(beside=beside, mine=mine, theirs=theirs):
+                    self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+                    old, new = ("litert-lm-gpu", "v1.4.0", 100, 1000, theirs), ("litert-lm-gpu", "v1.5.0", 100, 1000, mine)
+                    self.results.session("2026-12-02", [old], run="0001")
+                    said = []
+                    for n in (9, 16):
+                        self.results.session(f"2026-12-{n:02d}", [old, new] if beside else [new], run=f"{n:04d}")
+                        text, changes = self.digest()
+                        said.append("3 numbers: with v1.5.0 the reply repeats itself." in text if mine else "3 numbers: with v1.4.0 the reply repeats itself." in text)
+                        self.assertNotIn("another way", text)
+                        self.assertEqual((len(changes["not_comparable"]), changes["cells"]), (3, []))
+                    self.assertEqual(said, [True, bool(mine)])      # the older version's reply is said once, the newest one's in every run
+
+    def test_a_reply_does_not_hide_another_way_of_running(self):
+        self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000)], run="0001")
+        self.results.session("2026-12-09", [("litert-lm-gpu", "v1.5.0", 100, 1000, {"protocolFlags": ["text-repetition-loop"], "promptVersion": "v9"})], run="0002")
+        self.assertIn("3 numbers: the task is run in another way.", self.digest()[0])
+
     def test_an_earlier_number_keeps_the_words_on_its_reply(self):
         self.results.session("2026-12-16", [("litert-lm-gpu", "v0.21.0", 19, 100, {"protocolFlags": ["text-repetition-loop"]})], run="0001")
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 20, 100)], run="0002")

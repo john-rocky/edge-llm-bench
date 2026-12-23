@@ -21,8 +21,9 @@ from names import RUNTIMES, file_name, model_name, own_build, runtime_of, same_v
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read_json, row_of
 import prompt_clock
 from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
-from regression_watch import diff_pct, link_previous, measured_beside, regression_value, version_before
+from regression_watch import diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import first_full_pass, same_start
+from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, build_lines, build_rows, last_run, mark_newest, order, order_of, stand_in, why_empty
 from words import number
 
@@ -374,9 +375,12 @@ def _unlike(line, metric, last):
     if any(not why_unlike(line, a, b) for a in before for b in mine):
         return None
     prev = max(before, key=lambda p: p["time"])
-    why = why_unlike(line, prev, new)      # another file or way of running stays: said once. The clock may be another one next time
+    why = why_unlike(line, prev, new)
+    # another file or way of running, or what only the older version replied, stays: said once. The clock may be another one next time, and
+    # a new version that replies like this is named in every run that shows it
+    once = why in (OTHER_FILE, OTHER_WAY) or why.startswith(f"with {version_name(prev['engine'])} ")
     return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, why=[why],
-                 news=new["sitting"] in last and (is_fresh(line, last) or why not in (OTHER_FILE, OTHER_WAY)))
+                 news=new["sitting"] in last and (is_fresh(line, last) or not once))
 
 
 OTHER_FILE, OTHER_WAY = "the model file is another one", "the task is run in another way"
@@ -387,7 +391,7 @@ def why_unlike(line, old, new):
     if old["sha256"] and new["sha256"] and old["sha256"] != new["sha256"]:
         return OTHER_FILE
     if any(old[k] != new[k] for k in ("prompt", "harness", "regime")):
-        return OTHER_WAY
+        return _by_replies(old, new) or OTHER_WAY
     if same_start(line["platform"], line["arm"], old["a"], new["a"]):
         return ""
     then, now = (p["a"]["cpu_start_drops"] for p in (old, new))
@@ -396,6 +400,14 @@ def why_unlike(line, old, new):
     if now[1] == then[1]:
         return "the phone's CPU clock moved from run to run in both sessions"
     return f"the phone's CPU clock stood {'lower' if now[1] > then[1] else 'higher'}"
+
+
+def _by_replies(old, new):
+    """'with v0.21.0 the reply repeats itself': what sets two numbers apart where the runs were made in one way and only the replies differ
+    (regression_watch.harness_of), else ''."""
+    ways = [(p["prompt"], p["regime"], {harness_of([{**r, "run_flags": "", "text_check": ""}]) for r in p["rows"]}) for p in (old, new)]
+    said = [f"with {version_name(p['engine'])} {words}" for p in (new, old) if (words := told_words(p["rows"]))]
+    return " and ".join(said) if ways[0] == ways[1] else ""
 
 
 def is_fresh(line, last):
