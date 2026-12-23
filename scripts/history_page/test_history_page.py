@@ -1765,6 +1765,14 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("before", text)
         self.assertNotIn("New versions", text + self.page())
 
+    def test_the_name_of_onnx_runtime_holds_both_of_its_versions(self):
+        from names import version_name
+        text = "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android {} (Maven)".format
+        for engine, name in ((text("1.30.0"), "1.30.0 with GenAI 0.17.0"), (text("1.32.0"), "1.32.0 with GenAI 0.17.0"),
+                             ("onnxruntime-genai 0.17.1 + onnxruntime 1.30.0 + onnxruntime-ep-webgpu 0.4.0", "1.30.0 with GenAI 0.17.1"),
+                             ("onnxruntime-genai 0.17.0 (release ios xcframework)", "GenAI 0.17.0")):
+            self.assertEqual(version_name(engine), name)
+
     def test_one_version_in_two_spellings_is_one_and_a_development_build_is_no_version_before(self):
         head, npu = {"model": "Other-1B"}, "litert-lm-npu"
         self.results.session("2026-12-16", [("litert-lm-gpu", "v1.4.0", 100, 1000), (npu, "1.4.0", 200, 3000), ("llama.cpp-gpu", "main-abc", 80, 800, head)], run="0001")
