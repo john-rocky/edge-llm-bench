@@ -55,7 +55,7 @@ JOBS = """jobs:
 """
 LITERT_SUFFIX = " engine-build=v0.21.0 beside=v0.21.0"
 GPU_TWIN = GPU.replace("engine-build=v0.19.0-pregpu", "engine-build=v0.21.0-pregpu") + " beside=v0.21.0"
-HEADER = ('# beside twins (2026-12-19): each line ending in beside=v0.21.0 runs the v0.21.0 release '
+HEADER = ('# beside twins (2026-12-19): each line with beside=v0.21.0 runs the v0.21.0 release '
           'in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, '
           '"A newer release beside the pinned row"); the pinned line stays on v0.19.0.')
 WORKFLOW = """jobs:
@@ -422,6 +422,72 @@ def llama_builds(temp, root, prepare, case):
     case("a dry run downloads nothing and writes no request")
 
 
+def stopped_runs(temp, root, prepare, case):
+    """A run that is told to end, and one that is killed, while the release's archive comes: what stays, and who removes it."""
+    hub = GitHub(temp)
+    new, file, work = temp / "stopped-repo", temp / "stopped-newest.json", temp / "stopped-work"
+    git(temp, "clone", "-q", str(root), str(new))
+    pins = read(new / "android/engine-pins.json")
+    pins["llama.cpp"] = {"b100": {"artifact": "llama-b100-bin-android-arm64.tar.gz", "llama_bench_sha256": "1" * 64,
+                                  "llama_cli_sha256": "2" * 64, "so_files": {"libggml-cpu-a.so": "3" * 64}}}
+    put(new, "android/engine-pins.json", pins)
+    commit(new, "b100")
+    hub.llama("v1.3.0", "b300", "1" * 40)
+    hub.tags(("b300", "1" * 40))
+    archive = "/ggml-org/llama.cpp/releases/download/b300/llama-b300-bin-android-arm64.tar.gz"
+    run([sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(file)], temp, 1, hub.env)
+    out = temp / "stopped"
+    opts = ["run", "--root", new, "--index", temp / "blocked.json", "--out", out, "--date", DAY, "--no-checks",
+            "--upstream", file, "--only", "llama.cpp", "--work", work]
+
+    def processes():
+        listed = subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
+        return [ln for ln in listed if f":{hub.server.server_port}/ggml-org" in ln]
+
+    def until(what, seconds=60):
+        end = time.monotonic() + seconds
+        while not what() and time.monotonic() < end:
+            time.sleep(0.1)
+        return what()
+    hub.faults = {archive: "stall"}
+    others = [put(work, "version-trigger-other/file", "not ours").parent, work / "version-trigger-live"]
+    others[1].mkdir()
+    live = version_trigger.own(others[1])
+    left = {}
+    for number in (signal.SIGTERM, signal.SIGKILL):
+        hub.asked.clear()
+        child = subprocess.Popen([sys.executable, "-B", str(TRIGGER), *map(str, opts)], cwd=temp, env=hub.env, text=True,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        assert until(lambda: archive in hub.asked and processes())
+        child.send_signal(number)
+        said = child.communicate(timeout=60)[0]
+        gone = until(lambda: not processes(), 20)
+        left[number] = (child.returncode, said, gone, sorted(set(work.iterdir()) - set(others)), list(out.glob(".request-*")))
+    code, said, gone, folders, staging = left[signal.SIGTERM]
+    assert (code, gone, folders, staging) == (2, True, [], []) and [ln for ln in said.splitlines() if ln.startswith("failed: ")] == [
+        "failed: the run was ended by a signal (SIGTERM): no request, the next run tries again"], left
+    case("a run that is told to end says so in one line, and leaves no folder and no download")
+    code, _, gone, folders, staging = left[signal.SIGKILL]
+    assert code == -signal.SIGKILL and gone and len(folders) == len(staging) == 1, left
+    case("the download of a run that is killed ends with it")
+    hub.faults = {}
+    said = run([sys.executable, "-B", str(TRIGGER), *map(str, opts)], temp, 10, hub.env)
+    assert f"removed what a stopped run left: {folders[0]}" in said and not staging[0].exists()
+    assert sorted(work.iterdir()) == sorted(others) and (out / "llama.cpp-b300/REQUEST.json").is_file()
+    live.close()
+    case("the next run removes what a killed one left, its unfinished request too, and touches no live run's folder and no other's")
+    shutil.rmtree(out)
+    known = read(file)
+    del known["releases"]["llama.cpp"]["archives"][archive.rpartition("/")[2]]
+    for name, data in (("no-sum", known), ("by-hand", {"llama.cpp": "b300"})):
+        put(temp, f"{name}.json", data)
+        hub.asked.clear()
+        said = run([sys.executable, "-B", str(TRIGGER), *map(str, opts), "--upstream", str(temp / f"{name}.json")], temp, 2, hub.env)
+        assert "failed: llama.cpp b300: no request, the next run tries again: the upstream file names no SHA-256 for" in said, said
+        assert archive not in hub.asked and not (out / "llama.cpp-b300").exists()
+    case("a build whose SHA-256 nobody states is not entered: no download, no request, one line")
+
+
 def checked_upstream(temp, case):
     """upstream_index.py: a release of llama.cpp enters releases/index.json with what was checked of each archive."""
     hub, root, found = GitHub(temp), temp / "upstream-root", temp / "upstream-found.json"
@@ -602,7 +668,7 @@ def phone_weeks(temp, case):
 
     def twin(line, build="v0.21.0", left=""):
         if "exclude-on=" in line and left:
-            line = line.replace("exclude-on=", f"exclude-on={left},") if left < "nophone" else line.replace(":", f",{left}:")
+            line += f";{left}:no-time-in-the-week"
         elif left:
             return twin(line, build) + f" exclude-on={left}:no-time-in-the-week"
         return (line.replace("v0.20.0-pregpu", build) if "engine-build=" in line else f"{line} engine-build={build}") + " beside=v0.21.0"
@@ -1172,6 +1238,7 @@ if '--beside' in sys.argv:
         case("the move applies on the base or on the beside tree only")
         finder(temp, case)
         llama_builds(temp, root, prepare, case)
+        stopped_runs(temp, root, prepare, case)
         checked_upstream(temp, case)
         phone_weeks(temp, case)
     print(f"OK {cases} cases")

@@ -1723,7 +1723,9 @@ def main():
     with open(cells_x, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
                  f"android litert-lm fake/model short-chat runs=1 backend=gpu file={litert_model} "
-                 "exclude-on=pixel8a:selftest-does-not-fit\n")
+                 "exclude-on=pixel8a:selftest-does-not-fit\n"
+                 f"android litert-lm fake/model short-chat runs=1 backend=cpu file={litert_model} "
+                 "exclude-on=pixel8a:selftest-does-not-fit;s26:selftest-no-time\n")
     for key, skips in (("pixel8a", True), ("s26", False)):
         env_x = dict(env, BENCH_ANDROID_SERIAL=registry[key]["serial"], BENCH_LOCK_DIR=tmp,
                      EDGE_LLM_BENCH_DEVICE_IDS=ids_x,
@@ -1737,6 +1739,12 @@ def main():
         out_x = os.path.join(raw_root, f"selftest-x-{key}", "app-path-android")
         skip_txt = os.path.join(out_x, "SKIPPED.txt")
         skip_txt = open(skip_txt).read() if os.path.exists(skip_txt) else ""
+        two = [ln for ln in skip_txt.splitlines() if ln.startswith("CELL_SKIP litert-lm-cpu ")]
+        skip_txt = "\n".join(ln for ln in skip_txt.splitlines() if ln not in two)
+        ok(two == ["CELL_SKIP litert-lm-cpu fake/model short-chat "
+                   f"exclude-on={key} reason=selftest-{'does-not-fit' if skips else 'no-time'}"]
+           and not records(out_x, "litert-lm-cpu_"),
+           f"{key}: a row whose exclude-on names both phones is skipped here with this phone's own reason: {two}")
         lit_x, lla_x = records(out_x, "litert-lm-gpu_"), records(out_x, "llama.cpp_")
         ok(len(lla_x) == 1, f"{key}: the row without exclude-on runs (got {len(lla_x)} records)")
         if skips:

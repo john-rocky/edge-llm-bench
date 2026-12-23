@@ -7,6 +7,7 @@ from datetime import date, datetime
 import hashlib
 from http.client import HTTPException
 import io
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -48,6 +49,7 @@ WEEK_NIGHTS = 7
 # some minutes at the firing's time would lose the pinned lines of the run too.
 LATE_START_S = 900
 NATIVE_LIST = re.compile(r"(^|/)dashboard-native-v1-android-\w+\.cells$")
+WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"      # a run's folders, and the mark in the first
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
 # What the scan of a run reads, taken from HEAD (pin_watch.report and the competitor pins).
 SCAN_PATHS = ("environment.lock.json", "android/engine-pins.json", "ios/BenchmarkApp/scripts/bootstrap.sh",
@@ -434,7 +436,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
                 count(platform, reason)
     phones, left, kept = fit_phones(root, twins, logs, lengths) if tables & twins.keys() else ({}, {}, {})
     files, twinned, builds = {}, defaultdict(set), defaultdict(set)
-    note = (f"# beside twins ({day}): each line ending in beside={version} runs the {version} release "
+    note = (f"# beside twins ({day}): each line with beside={version} runs the {version} release "
             "in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "
             f'"A newer release beside the pinned row"); the pinned line stays on {pinned}.')
     for file, found in twins.items():
@@ -450,9 +452,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None):
                 output.append(raw)
                 continue
             if cell in left:
-                keys, _, why = opts.get("exclude-on", "").partition(":")
-                keys = [*filter(None, keys.split(",")), *sorted(set(left[cell]))]
-                twin = twin_of(twin, {"exclude-on": f"{','.join(keys)}:{why or NO_TIME}"})
+                before = [opts["exclude-on"]] if "exclude-on" in opts else []       # another phone's reason stays its own
+                twin = twin_of(twin, {"exclude-on": ";".join([*before, f"{','.join(sorted(set(left[cell])))}:{NO_TIME}"])})
             ending = raw[len(raw.rstrip("\r\n")):]
             separator = ending or ("\r\n" if "\r\n" in raw_lines[0] else "\n")
             if not queued:
@@ -501,9 +502,8 @@ def device_steps(version, devices, twinned, phones):
 
 
 def command_output(command, cwd):
-    result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors="replace")
-    return result.returncode, result.stdout
+    """(exit code, output) of COMMAND, which ends with this process."""
+    return side_build_fetch.run_bound(command, cwd=cwd)
 
 
 def commit(root, message):
@@ -738,13 +738,13 @@ def record_builds(args, scratch, folder, request, directory):
         else:
             name = f"llama-{version}-bin-android-arm64.tar.gz"
             sha256 = (release_of(request).get("archives") or {}).get(name, {}).get("sha256")
+            require(sha256, f"the upstream file names no SHA-256 for {name}: a build is entered only when its archive was compared")
             place = directory / "llama"
             place.mkdir()
             side_build_fetch.fetch_llama(place, version, sha256=sha256)
             after[runtime][version] = read_json(place / "pins.json")[runtime][version]
             shutil.rmtree(place)
-            request["android_build"] = f"{name}, fetched from the project's release page, " + (
-                f"SHA-256 {sha256} as GitHub states it" if sha256 else "its SHA-256 not compared: the upstream file does not name it")
+            request["android_build"] = f"{name}, fetched from the project's release page, SHA-256 {sha256} as GitHub states it"
     # an entry that is there already holds the same files (pin_bump compares them): what it says of them stays as it is
     after[runtime].update({label: before[runtime][label] for label in labels if label in before[runtime]})
     added = after[runtime].keys() - before[runtime].keys()
@@ -899,6 +899,36 @@ def head_files(root, base, directory):
     return tree
 
 
+def own(directory):
+    """Mark a work folder as a live run's: an open file in it, locked until this process ends -> the file."""
+    held = open(directory / f"{OWNED}.new", "x", encoding="utf-8")
+    fcntl.flock(held, fcntl.LOCK_EX)
+    os.rename(held.name, directory / OWNED)
+    return held
+
+
+def clear_left(work):
+    """Remove what a run that was killed left: each work folder under WORK whose lock nobody holds, and the unfinished request
+    folder that it names. Folders without that mark are not ours."""
+    for mark in sorted(work.glob(f"{WORK_NAME}*/{OWNED}")):
+        with open(mark, encoding="utf-8") as held:
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            staging = Path(held.read())
+        if staging.name.startswith(REQUEST_NAME):
+            shutil.rmtree(staging, ignore_errors=True)
+        shutil.rmtree(mark.parent, ignore_errors=True)
+        print(f"removed what a stopped run left: {mark.parent}")
+
+
+def stopped(number, _frame):
+    """A run told to end: its folders go, its downloads end, and one line says so."""
+    os.write(2, f"failed: the run was ended by a signal ({signal.Signals(number).name}): no request, the next run tries again\n".encode())
+    raise SystemExit(2)
+
+
 def run_requests(args, root, base, work, rows, index, upstream):
     """-> how many newer releases got a request, have nothing to run, and failed. One that fails costs the others nothing."""
     candidates = {runtime: row for runtime, row in rows.items()
@@ -914,10 +944,13 @@ def run_requests(args, root, base, work, rows, index, upstream):
             continue
         out.mkdir(parents=True, exist_ok=True)
         work.mkdir(parents=True, exist_ok=True)
-        directory = Path(tempfile.mkdtemp(prefix="version-trigger-", dir=work)).resolve()
+        directory = Path(tempfile.mkdtemp(prefix=WORK_NAME, dir=work)).resolve()
+        held = own(directory)
         try:
-            with tempfile.TemporaryDirectory(prefix=".request-", dir=out) as staging:
+            with tempfile.TemporaryDirectory(prefix=REQUEST_NAME, dir=out) as staging:
                 folder = Path(staging).resolve()
+                held.write(str(folder))
+                held.flush()
                 nothing = prepare_request(args, root, base, runtime, row, index, upstream, folder, destination, directory)
                 if not nothing:
                     folder.rename(destination)
@@ -933,7 +966,9 @@ def run_requests(args, root, base, work, rows, index, upstream):
                   + " ".join(str(error).split()), file=sys.stderr)
             failed += 1
         finally:
+            held.close()
             if args.keep_work:
+                (directory / OWNED).unlink()
                 print(f"kept work: {directory}")
             else:
                 shutil.rmtree(directory)
@@ -1123,6 +1158,8 @@ def main(argv=None):
             # probe file into the directory it tries before outside() can refuse it
             work = outside(root, args.work or os.environ.get("TMPDIR") or "/tmp")
             work.mkdir(parents=True, exist_ok=True)
+            signal.signal(signal.SIGTERM, stopped)
+            clear_left(work)
             with tempfile.TemporaryDirectory(prefix="version-trigger-scan-", dir=work) as scan_dir:
                 rows, index, upstream = scan(head_files(root, base, Path(scan_dir).resolve()),
                                              args.index, args.upstream)

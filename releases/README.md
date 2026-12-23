@@ -102,6 +102,10 @@ is written then; one line, `nothing to run: ...`, counts the lines by the reason
 that keeps them out. A release whose builds could not be downloaded or checked
 gets no request either: one line, `failed: ...`, says why, the exit code is `2`,
 the other releases' requests are written, and the next run tries again.
+A llama.cpp build whose SHA-256 the `--upstream` file does not name is not
+entered: that is such a failure too. A run that is told to end removes its
+folders and says so in one `failed:` line; what a killed run left, the next one
+removes. A download ends with the run that started it.
 Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
 `move.patch` files, the release `index.json`, pin-bump log and report, and check
 logs as applicable. Applying either part requires a person's word in `WORD.json`.

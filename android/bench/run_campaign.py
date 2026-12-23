@@ -80,6 +80,7 @@ SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 sys.path.append(os.path.join(ROOT, "scripts"))
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
 from bench_common import tilde  # noqa: E402
+from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
 THERMAL_WAIT = int(os.environ.get("THERMAL_WAIT", "600"))
 GATE_COOLDOWN = int(os.environ.get("GATE_COOLDOWN", "180"))
@@ -135,13 +136,9 @@ def parse_cells(path):
 
 
 def exclude_on(cell):
-    """exclude-on=<schedule.json device key>[,<key>…]:<reason> -> {key: reason}
-    (scripts/validate_cells.py parse_exclude_on checks the form)."""
+    """exclude-on= of a cell -> {schedule.json device key: reason} (scripts/validate_cells.py parse_exclude_on)."""
     value = cell["opts"].get("exclude-on")
-    if not value:
-        return {}
-    keys, _, reason = value.partition(":")
-    return {key: reason for key in keys.split(",")}
+    return parse_exclude_on(value) if value else {}
 
 
 def skip_on_device(anchors, payload, serial, device_key=None):

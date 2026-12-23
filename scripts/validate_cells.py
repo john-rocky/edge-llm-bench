@@ -167,17 +167,20 @@ SCHEDULE_PLATFORM = {"iphone": "ios"}
 
 
 def parse_exclude_on(value):
-    """exclude-on=<device key>[,<key>…]:<reason> -> {key: reason}: the row stays in
-    the file and runs on every other device; on the devices named by their
+    """exclude-on=<device key>[,<key>…]:<reason>[;<device key>[,<key>…]:<reason>…] -> {key: reason}: the row
+    stays in the file and runs on every other device; on the devices named by their
     ops/dashboard-v1/schedule.json key the Android runner skips it and the
     dashboards show the reason (docs/dashboard-cells-v1.md). Raises ValueError."""
-    keys, sep, reason = value.partition(":")
-    names = keys.split(",")
-    if not sep or not reason or not all(names):
-        raise ValueError(f"exclude-on={value!r} (want <device key>[,<key>…]:<reason>)")
-    if len(set(names)) != len(names):
-        raise ValueError(f"exclude-on={value!r} names a device twice")
-    return {k: reason for k in names}
+    out = {}
+    for group in re.split(r";(?=[\w,-]*:)", value):
+        keys, sep, reason = group.partition(":")
+        names = keys.split(",")
+        if not sep or not reason or not all(names):
+            raise ValueError(f"exclude-on={value!r} (want <device key>[,<key>…]:<reason>, more of them after a ;)")
+        if len(set(names)) != len(names) or out.keys() & set(names):
+            raise ValueError(f"exclude-on={value!r} names a device twice")
+        out.update({k: reason for k in names})
+    return out
 
 
 def load_schedule_devices(path=DEFAULT_SCHEDULE):

@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tarfile
+import sys
 from tempfile import TemporaryDirectory
 
 import pin_bump
@@ -56,15 +57,51 @@ def source(build, index=None):
     return None
 
 
+# Runs argv[1:] in a process group of its own and ends it once standard input does: whoever holds the other end is gone then.
+BOUND = """import os, signal, subprocess, sys, threading
+child = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, start_new_session=True)
+def gone():
+    sys.stdin.buffer.read()
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+threading.Thread(target=gone, daemon=True).start()
+code = child.wait()
+sys.stdout.flush()
+os._exit(code if code >= 0 else 128 - code)
+"""
+
+
+def run_bound(command, cwd=None, env=None, timeout=None):
+    """(exit code, output) of COMMAND. It and what it started end with this process, however that ends, and after `timeout`
+    seconds (subprocess.TimeoutExpired)."""
+    ours, theirs = os.pipe()
+    try:
+        child = subprocess.Popen([sys.executable, "-c", BOUND, *map(str, command)], cwd=cwd, env=env, stdin=ours,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    except BaseException:
+        os.close(theirs)
+        raise
+    finally:
+        os.close(ours)
+    try:
+        said = child.communicate(timeout=timeout)[0]
+    finally:
+        os.close(theirs)
+        child.wait()
+        child.stdout.close()
+    return child.returncode, said
+
+
 def fetch_llama(folder, tag, flavor="", sha256=None):
     """Unpack the Android asset of llama.cpp's release TAG below FOLDER with its fetch script, which writes a pin of what it
     unpacked: into FOLDER's pins.json, not into the registry. `sha256`: the asset's, when the caller knows it."""
-    done = subprocess.run(["bash", str(LLAMA_FETCH)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          errors="replace", timeout=FETCH_TIME_S,
-                          env=dict(os.environ, LLAMA_TAG=tag, LLAMA_FLAVOR=flavor, LLAMA_SHA256=sha256 or "",
-                                   BENCH_BIN_ROOT=str(folder), LLAMA_PINS_FILE=str(folder / "pins.json")))
-    last = re.split(r"[\r\n]+", done.stdout.strip())[-1]      # what stopped it: curl draws its progress before that
-    require(done.returncode == 0, f"{LLAMA_FETCH.name} exit {done.returncode}: {last[:300]}")
+    code, said = run_bound(["bash", LLAMA_FETCH], timeout=FETCH_TIME_S,
+                           env=dict(os.environ, LLAMA_TAG=tag, LLAMA_FLAVOR=flavor, LLAMA_SHA256=sha256 or "",
+                                    BENCH_BIN_ROOT=str(folder), LLAMA_PINS_FILE=str(folder / "pins.json")))
+    last = re.split(r"[\r\n]+", said.strip())[-1]      # what stopped it: curl draws its progress before that
+    require(code == 0, f"{LLAMA_FETCH.name} exit {code}: {last[:300]}")
 
 
 def llama(folder, build, tag, flavor):

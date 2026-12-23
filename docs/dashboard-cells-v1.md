@@ -785,8 +785,9 @@ without a phone sitting.
 
 ## Per-device exclusion (2026-10-07)
 
-`exclude-on=<device key>[,<key>…]:<reason>` keeps a row in the file and takes
-it out only on the devices it names by their `ops/dashboard-v1/schedule.json`
+`exclude-on=<device key>[,<key>…]:<reason>` (another reason for other devices
+follows after a `;`, in the same form) keeps a row in the file and takes it
+out only on the devices it names by their `ops/dashboard-v1/schedule.json`
 key: the Android runner skips it on the phone whose serial that key carries
 (`SKIPPED.txt`: `CELL_SKIP <cell> exclude-on=<key> reason=<reason>`) and runs
 it everywhere else, and both dashboards (`scripts/render_dashboard.py` and the

@@ -2535,8 +2535,7 @@ def release_target(arm, pair, lock):
 
 
 def fetch_releases(command):
-    # release_watch.gh_json does not bound the gh process. Keep its read-only
-    # API request and apply the timeout to the actual network client.
+    # A read-only API request, its time limit on the network client itself.
     raw = subprocess.check_output(command, stderr=subprocess.DEVNULL, timeout=30)
     return decode_json(raw)
 
