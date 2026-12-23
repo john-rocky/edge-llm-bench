@@ -603,7 +603,7 @@ PY
 }
 
 case "${1:-}" in
-  run)    shift; cmd_run "$@" ;;
+  run)    shift; trap 'exit 130' INT; cmd_run "$@" ;;   # as in bench_matrix_mac.sh
   pull)   cmd_pull ;;
   report) cmd_report ;;
   *) sed -n '2,25p' "$0"; exit 1 ;;

@@ -1098,6 +1098,6 @@ cmd_run(){
 }
 
 case "${1:-}" in
-  run) shift; cmd_run "$@" ;;
+  run) shift; trap 'exit 130' INT; cmd_run "$@" ;;   # a Ctrl-C ends the run after its row, not the row alone
   *) sed -n '2,18p' "$0"; exit 1 ;;
 esac

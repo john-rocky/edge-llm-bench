@@ -617,6 +617,10 @@ class CtrlCTest(unittest.TestCase):
         cls.bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_front", loader))
         loader.exec_module(cls.bench)
 
+    def setUp(self):
+        # a test run that was started in the background ignores SIGINT: these tests are about a terminal
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
+
     def stop(self, program):
         """(the exit code bench ends with, its own lines) when a program runs under call()."""
         err = io.StringIO()
@@ -630,6 +634,40 @@ class CtrlCTest(unittest.TestCase):
             done = subprocess.run([sys.executable, str(REPO / "bench"), *words], capture_output=True, text=True)
             self.assertEqual((done.returncode, done.stdout, done.stderr),
                              (2, "", "error: there is no file matrices/no-such.cells; nothing was run\n"))
+
+    def test_a_shell_runner_ends_after_the_row_it_measures(self):
+        """The engine runs under gtimeout, in a process group of its own, so the terminal's Ctrl-C does not reach it."""
+        with tempfile.TemporaryDirectory() as folder:
+            scripts = Path(folder) / "scripts"
+            for name in ("lib/matrix_common.sh", "lib/stand-in/gtimeout", "mac_program.py"):
+                (scripts / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO / "scripts" / name, scripts / name)
+            # the real runner's definitions and command line, with three rows of one second in place of its cmd_run
+            definitions, command = (REPO / "scripts/bench_matrix_mac.sh").read_text().split('\ncase "${1:-}" in\n')
+            rows, probe = Path(folder) / "rows", scripts / "probe.sh"
+            # the engine writes its row once it runs, so that the stop comes while it runs
+            engine = """gtimeout 30 sh -c 'echo "$0" >> "$1"; sleep 1' "$row" "$1\""""
+            probe.write_text(definitions + '\ncmd_run(){ for row in 1 2 3; do ' + engine + '; done; }'
+                             '\ncase "${1:-}" in\n' + command)
+            probe.chmod(0o755)
+            front = ("import importlib.machinery as m, sys; "
+                     f"bench = m.SourceFileLoader('front', {str(REPO / 'bench')!r}).load_module(); "
+                     f"sys.exit(bench.call([{str(probe)!r}, 'run', {str(rows)!r}]))")
+            run = subprocess.Popen([sys.executable, "-c", front], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, start_new_session=True,
+                                   preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+            end = time.monotonic() + 60
+            while not rows.exists() and run.poll() is None and time.monotonic() < end:
+                time.sleep(0.05)
+            os.killpg(run.pid, signal.SIGINT)  # what a terminal does at Ctrl-C
+            _, err = run.communicate(timeout=60)
+            self.assertEqual((run.returncode, rows.read_text()), (130, "1\n"), err)
+            self.assertEqual(err.splitlines()[-1], self.bench.STOPPED)
+
+    def test_a_start_that_ignores_it_hands_that_on(self):
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        program = [sys.executable, "-c", "import signal, sys; sys.exit(signal.getsignal(signal.SIGINT) != signal.SIG_IGN)"]
+        self.assertEqual(self.bench.call(program), 0)
 
     def test_a_program_that_dies_of_it(self):
         program = "signal.signal(signal.SIGINT, signal.SIG_DFL)\nos.kill(os.getpid(), signal.SIGINT)\ntime.sleep(5)"

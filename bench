@@ -111,14 +111,26 @@ STOPPED = "bench: stopped (Ctrl-C) before the work was done."
 
 def call(cmd, env=None):
     """subprocess.call, with a Ctrl-C left to the program: subprocess.call would kill it 0.25 s later, before it has put
-    things back. A stop ends bench too, and the last line says so (the program's own line, when it has one)."""
-    stops = []
-    before = signal.signal(signal.SIGINT, lambda *_: stops.append(1))
+    things back. A stop ends bench too, and the last line says so (the program's own line, when it has one).
+    A shell runner's engine has a process group of its own (gtimeout) and does not get the Ctrl-C: the runner ends after
+    the row it measures, and a second Ctrl-C ends the runner at once."""
+    shell, stops, program = cmd[0].endswith(".sh"), [], []
+
+    def stop(*_):
+        stops.append(1)
+        if shell and len(stops) == 1:
+            os.write(2, b"\nbench: Ctrl-C: the row that is being measured ends first. Ctrl-C again stops at once.\n")
+        elif shell and program:
+            program[0].terminate()
+    before = signal.getsignal(signal.SIGINT)
+    if before != signal.SIG_IGN:  # a start in the background ignores it, and the program inherits that
+        signal.signal(signal.SIGINT, stop)
     try:
-        rc = subprocess.call(cmd, env=env)
+        program.append(subprocess.Popen(cmd, env=env))
+        rc = program[0].wait()
     finally:
         signal.signal(signal.SIGINT, before)
-    if rc == -signal.SIGINT:
+    if rc == -signal.SIGINT or stops and shell:
         print(STOPPED, file=sys.stderr)
         sys.exit(130)
     if stops:
