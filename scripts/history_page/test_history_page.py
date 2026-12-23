@@ -11,6 +11,7 @@ import html
 import importlib.machinery
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -1844,6 +1845,42 @@ class HistoryPage(unittest.TestCase):
                              (True, True, True, "[link]", 5), text)
             for part in ("[confirmed]", "[failed]", "[one] [other]", "[back]", "[unlike]", "[versions]", "[missing]", "[first]"):
                 self.assertIn(part, "\n".join(text))
+
+    def test_the_command_keeps_its_line_beside_numbers_that_nobody_can_tell(self):
+        """However much else there is to say or not, on the night of a fall and on the one that confirms it: at most five lines, the command on
+        the second, the link at the end, and no part is lost."""
+        import digest
+        parts = {"back_line": "[back]", "unlike_line": "[unlike]", "not_run": "[missing]", "failed_line": "[failed]", "own_lines": "[own]", "still_line": "[still]"}
+        released = {"versions": "[versions]", "better": "[better]"}     # said only where something was released
+        for night, says, more in (("a new fall", "[worse]", {**released, "confirmed_line": "[confirmed]"}), ("a fall confirmed", "Confirmed on a second night: ", {}),
+                                  ("a fall confirmed, and a release", "Confirmed on a second night: ", released)):
+            self.setUp()
+            for n, day in enumerate(("2026-12-23",) if night == "a new fall" else ("2026-12-16", "2026-12-23"), 1):
+                self.pair_of_a_list(day, f"{n:04d}", new=60)
+                self.results.session(day, [("litert-lm-cpu", version, 20, 200) for version in ("v0.20.0", "v0.21.0")], run=f"{n:04d}", runs=2, tag="few", at="11:00")
+                if "release" in night:
+                    self.results.session(day, [("llama.cpp", f"b{n}", 100, 1000)], run=f"{n:04d}", tag="other", at="12:00")
+            seen, text_of = [], digest.text
+            with unittest.mock.patch.object(digest, "text", lambda *a, **k: seen.append(a[0]) or text_of(*a, **k)):
+                self.digest()
+            data, all_ = seen[0], {**parts, **more}
+            self.assertEqual((bool(data["changes"]["few"]), bool(data["changes"]["new"]), bool(digest.confirmed(data)), bool(data["changes"]["versions"])),
+                             (True, night == "a new fall", night != "a new fall", night != "a fall confirmed"), night)
+            for some in itertools.product((False, True), repeat=len(all_)):
+                on = {name for name, there in zip(all_, some) if there}
+                say = {name: (lambda data, *a, words=words * (name in on), **k: words) for name, words in all_.items() if name not in ("better", "own_lines")}
+                say["own_lines"] = lambda data: ["[own]"] * ("own_lines" in on)
+                say["change_line"] = lambda data, items, word: {"worse": "[worse]" * (night == "a new fall"), "better": "[better]" * ("better" in on)}[word]
+                say["by_runtime"] = lambda data, items: "[better]"
+                with unittest.mock.patch.multiple(digest, **say):
+                    text = text_of(data, "[link]", "changes.json")
+                lines = text.splitlines()
+                with self.subTest(night, on=sorted(on)):
+                    self.assertLessEqual(len(lines), 5, text)
+                    self.assertEqual((lines[0].startswith(says), lines[1].startswith("Which change in v0.21.0 "), lines[1].endswith(" --dry-run"), lines[-1]),
+                                     (True, True, True, "[link]"), text)
+                    for part in ["Cannot tell for ", *(all_[name] for name in on)]:
+                        self.assertIn(part, text)
 
     def test_a_row_that_a_device_can_never_run_is_on_the_page_only(self):
         """The words are the ones that the runner writes: with others, the text would repeat the row every week."""
