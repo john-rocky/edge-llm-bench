@@ -390,6 +390,9 @@ jobs:
       - name: bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/history_page/test_history_page.py
+      - name: every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_marks.py
       # end of the tests
 
   apple-driver-selftest:

@@ -411,7 +411,7 @@ run_et_cell(){
   # are run_cell locals): one runner process per run, records appended to the cell's JSONL.
   # Exit 75 = the cell's inputs or runner are not staged (nothing ran).
   comparison_write_target "$OUT/${slug}.jsonl" || exit 2
-  et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
+  marked et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
     --timeout "${CELL_TIMEOUT:-1800}" --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
 }
 
@@ -483,6 +483,13 @@ leg_open(){ # -> a handle on stdout (empty when off); the mark lives while this 
 leg_close(){ # <handle>
   [ -n "${1:-}" ] || return 0
   python3 "$LEG_MARK" cell-close "$1" >/dev/null 2>&1; echo "leg mark close: $1 rc=$? $(date +%T)"
+}
+marked(){ # <command...>: one capture that run_capture does not start, under a mark of its own -> the command's exit code
+  local leg="" rc=0
+  leg="$(leg_open)"
+  "$@" || rc=$?
+  leg_close "$leg"
+  return "$rc"
 }
 
 run_mlxlm_cell(){
@@ -821,7 +828,7 @@ run_cell(){
           # Engine-native synthetic benchmark of an own export = Apple's external
           # llm-benchmark binary (own timing, no --context-tokens; the caveat travels
           # in the wrapper's provenance note).
-          "$REPO/scripts/coreai_mac_wrapper.sh" "$mid" "$task" "$runs" "$OUT" \
+          marked "$REPO/scripts/coreai_mac_wrapper.sh" "$mid" "$task" "$runs" "$OUT" \
             || echo "FAIL core-ai $mid $task" >> "$OUT/FAILURES.txt"
           return
         fi ;;  # the stock arm: the same measurement in the yardstick (--coreai-native-benchmark, below)
@@ -856,7 +863,7 @@ run_cell(){
       return
     fi
     log "CELL $rt / $mid / $task recipe=$recipe runs=$runs round=$round (cold processes; smoke only)"
-    "$UZU_PYTHON" "$REPO/scripts/uzu_mac.py" "${uzu_args[@]}" --recipe "$recipe" \
+    marked "$UZU_PYTHON" "$REPO/scripts/uzu_mac.py" "${uzu_args[@]}" --recipe "$recipe" \
       --task "$task" --runs "$runs" --pause "${UZU_PAUSE:-5}" --timeout "${CELL_TIMEOUT:-600}" \
       --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT" \
       || echo "FAIL $rt $mid $task round=$round" >> "$OUT/FAILURES.txt"
@@ -896,7 +903,7 @@ run_cell(){
   fi
   case "$task" in asr-rtf-*)
     log "CELL $rt / $mid / $task backend=$backend runs=$runs round=$round ($(date +%H:%M:%S))"
-    python3 "$REPO/scripts/asr_rtf_mac.py" --model-id "$mid" --task "$task" --backend "$backend" \
+    marked python3 "$REPO/scripts/asr_rtf_mac.py" --model-id "$mid" --task "$task" --backend "$backend" \
       --file "$(cell_opt file "" ${opts[@]+"${opts[@]}"})" --runs "$runs" \
       --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT" \
       || echo "FAIL $rt $mid $task backend=$backend round=$round" >> "$OUT/FAILURES.txt"
@@ -906,7 +913,7 @@ run_cell(){
   # prompt, through scripts/vl_response_mac.py — same campaign dir, same record shape.
   case "$task" in vl-*)
     log "CELL $rt / $mid / $task backend=$backend runs=$runs round=$round ($(date +%H:%M:%S))"
-    python3 "$REPO/scripts/vl_response_mac.py" --model-id "$mid" --task "$task" --backend "$backend" \
+    marked python3 "$REPO/scripts/vl_response_mac.py" --model-id "$mid" --task "$task" --backend "$backend" \
       --file "$(cell_opt file "" ${opts[@]+"${opts[@]}"})" --runs "$runs" \
       --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
     case $? in
@@ -920,7 +927,7 @@ run_cell(){
   # pipeline in its pinned venv, through scripts/tts_rtf_mac.py (runtime `litert`).
   case "$task" in tts-rtf-*)
     log "CELL $rt / $mid / $task runs=$runs round=$round ($(date +%H:%M:%S))"
-    python3 "$REPO/scripts/tts_rtf_mac.py" --model-id "$mid" --task "$task" \
+    marked python3 "$REPO/scripts/tts_rtf_mac.py" --model-id "$mid" --task "$task" \
       --file "$(cell_opt file "" ${opts[@]+"${opts[@]}"})" --runs "$runs" \
       --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT" \
       || echo "FAIL $rt $mid $task round=$round" >> "$OUT/FAILURES.txt"

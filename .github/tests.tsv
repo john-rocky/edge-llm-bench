@@ -86,6 +86,7 @@ own-computer-selftest	3	python scripts/test_linux_cpu.py	the engines' own progra
 own-computer-selftest	2	python scripts/run_windows_matrix_selftest.py	the Windows matrix: plan, command lines and records (no PC)
 own-computer-selftest	60	python scripts/why_slow/test_why_slow.py	bench profile: timers, stacks and the page (stand-in phone, lab and engines)
 own-computer-selftest	10	python scripts/history_page/test_history_page.py	bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
+own-computer-selftest	10	python scripts/test_mac_marks.py	every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
 
 apple-driver-selftest	34	python ios/ddp/selftest.py	iPhones of the lab (fake gcloud and server)
 apple-driver-selftest	12	python scripts/test_iphone_native.py	native benchmark rows of the iPhone runner (stand-in devicectl)
