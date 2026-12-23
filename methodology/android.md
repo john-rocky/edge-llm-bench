@@ -110,8 +110,10 @@ runner's command, read from `/proc/<pid>/status`, `smaps_rollup`, `smaps` and
 So a GPU row's resident figure is not the engine's whole memory on either
 phone, and the part it leaves out differs by GPU.
 
-Since 2026-12-23 a GPU launch's record has the GPU memory in fields of its own
-(`android/bench/gpu_memory.py`). `memoryPeakGpuMB` is the largest read,
+With `BENCH_GPU_MEMORY=1` a GPU launch's record has the GPU memory in fields of
+its own (`android/bench/gpu_memory.py`, since 2026-12-23). It is off without
+that: what the reads cost a launch's speed has not been measured yet.
+`memoryPeakGpuMB` is the largest read,
 `memoryGpuNotInResidentMB` the part of it that VmRSS does not hold: the resident
 peak plus that part counts no page twice. The two are not read at the same
 moment, so the sum is close to the engine's peak, not exactly it.
@@ -136,8 +138,18 @@ records have none and get none.
   open and count the whole phone.
 - A read is made when the process's VmSize has moved by 4 MB since the last one,
   and once more on the next quiet look, inside the 0.5 s sampler loop that reads
-  VmRSS: during the load, and as a rule once after it. `BENCH_GPU_MEMORY=0`
-  leaves the reads out.
+  VmRSS: during the load, and as a rule once after it. At most 30 are made while
+  VmSize moves and 40 in all.
+- `conditions.gpuMemory.reads` counts the good reads (`change`, `settled`), the
+  `failed` ones and those `leftOut` at the limit. A launch has a number only when
+  a quiet read was good and none after it failed or was left out. Without that
+  `conditions.gpuMemory.absent` gives the reason, never the value of the load.
+- `conditions.gpuMemory.driver` names the GPU driver. `/dev/dri/renderD*` is a
+  node of several drivers, so PowerVR is read from the phone's `ro.hardware.egl`.
+  On a driver not in the table the record has no `memoryGpuNotInResidentMB`, and
+  `notInResidentAbsent` says so.
+- The counters do not include the same things, so a table that shows
+  `memoryPeakGpuMB` shows the counter's name beside it. No table does yet.
 - A launch with two iterations gives both records the launch's figures.
 - The cloud lab route (`android/ddp`) does not read it yet; its GPU records say so.
 
