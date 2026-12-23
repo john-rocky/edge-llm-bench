@@ -105,7 +105,7 @@ In a private repository GitHub counts the minutes of the job against your plan. 
 
 ## ExecuTorch beside them
 
-`"executorch": true` in the settings adds ExecuTorch for Qwen3 0.6B and 1.7B on the Android phones, on the CPU only. It adds about 11 minutes and 0.95 dollars to a week, and once 1.6 GB of model files. `./bench cloud-week --dry-run` prints a week with it and without it.
+`"executorch": true` in the settings adds ExecuTorch for Qwen3 0.6B and 1.7B on the Android phones, on the CPU only. It adds about 11 minutes and 0.94 dollars to a week, and once 1.6 GB of model files. `./bench cloud-week --dry-run` prints a week with it and without it.
 
 ExecuTorch then runs in turns with the two others. The bench publishes the ExecuTorch files of these two models, made from the original weights at the same 4 bits: [how](executorch-arm-v1.md#on-cloud-phones). ExecuTorch's speeds come from the first pass of a new process, those of the two others from a pass after a warm-up, so the page names no faster one between them.
 
