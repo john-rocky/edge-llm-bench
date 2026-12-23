@@ -24,12 +24,12 @@ def text(data, link=""):
     found, own = data["changes"], own_lines(data)
     released = [c for c in found["new"] if not c["line"]["own"]]
     if not released and not found["versions"]:
-        first = list(filter(None, (confirmed_line(data), " ".join(own))))
+        first = list(filter(None, (confirmed_line(data), failed_line(data, True), " ".join(own))))
         return "\n".join(filter(None, (*first, quiet_line(data), link))) + "\n" if first else _with_link(quiet_line(data), link) + "\n"
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
-    changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data)), change_line(data, better, "better")]
+    changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), still_line(data, short=True)), [unlike_line(data), versions(data), not_run(data)]
+    open_, rest = _joined(open_line(data), still_line(data, short=True)), [unlike_line(data), versions(data), _joined(not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
@@ -59,7 +59,7 @@ def quiet_line(data):
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
-    return _joined(line, back_line(data), open_line(data), still_line(data), unlike_line(data), not_run(data))
+    return _joined(line, back_line(data), open_line(data), still_line(data), unlike_line(data), not_run(data), failed_line(data, False))
 
 
 # ---------------------------------------------------------------- the lines
@@ -79,8 +79,9 @@ def state(data):
     again = f"{found['again']} with earlier runs of the same version" if older else f"{plural(found['again'], 'comparison')} with earlier runs of the same version"
     known, sure = found["still"] or found["back"], confirmed(data)
     yet = " yet" if any(c.get("waits") for c in found["open"]) else ""        # only where a later night can decide it
+    nothing = "no number changed" if data["failed_runs"] else "nothing changed"
     words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if found["open"] else (
-        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] else "nothing changed")
+        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] else nothing)
     return words, f"({', '.join(filter(None, (older, again if found['again'] else '')))})"
 
 
@@ -510,9 +511,28 @@ def lost_line(data, missing):
         reasons[bool(m["version"]), bool(m["version"]) and m["family"] == data["subject"], m["why"]].append(m)
     (_, _, why), rows = max(reasons.items(), key=lambda kv: (*kv[0][:2], len(kv[1])))
     first = rows[0]
-    task = f" ({task_name(first['task'])})" if task_name(first["task"]) else ""
-    return (f"No number for {plural(len(missing), 'row')}: {with_version(first)} with {first['model']} on the "
-            f"{device(data, first['device'])}, {processor_of(first)}{task}: {why}" + (f", and {len(missing) - 1} more." if len(missing) > 1 else "."))
+    return f"No number for {plural(len(missing), 'row')}: {_row_words(data, first)}: {why}" + (f", and {len(missing) - 1} more." if len(missing) > 1 else ".")
+
+
+def _row_words(data, m):
+    task = f" ({task_name(m['task'])})" if task_name(m["task"]) else ""
+    return f"{with_version(m)} with {m['model']} on the {device(data, m['device'])}, {processor_of(m)}{task}"
+
+
+def failed_words(m):
+    """'2 of 3 runs (exit code 139)'"""
+    return f"{m['failed']} of {plural(m['runs'], 'run')}" + (f" (exit code {listing(map(str, m['codes']))})" if m["codes"] else "")
+
+
+def failed_line(data, tell):
+    """Runs that ended with an error where others of the version gave the number: the first with its count. tell: the line where somebody gets a
+    message for the first of them, which then leads the text, or the one where nobody does."""
+    found = data["failed_runs"]
+    if not found or found[0]["tell"] is not tell:
+        return ""
+    first = found[0]
+    return (f"Some runs ended with an error: {_row_words(data, first)}, {failed_words(first)}."
+            + (f" {plural(len(found) - 1, 'more row')} had such runs." if len(found) > 1 else ""))
 
 
 def empty_reason(data):
@@ -534,7 +554,8 @@ def changes(data):
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
-            "next_session": data["next_session"] or None, "tell": any(c["tell"] for key in ("open", "still", "back") for c in found[key]),
+            "next_session": data["next_session"] or None,
+            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *data["failed_runs"])),
             "changed": bool(found["new"]), "cells": [_cell(data, c) for c in found["new"]],
             "open": [{**_cell(data, c), "tell": c["tell"], **({"said": not_decided_yet(c, data["next_session"])} if c["tell"] else {})}
                      for c in found["open"]], "gaps": [_gap(data, g) for g in found["gaps"]],
@@ -546,6 +567,10 @@ def changes(data):
                                 "processor": m["processor"] or None, "model": m["model"], "task": m["task"], "runtime": m["runtime"],
                                 "version": version_name(m["version"]) if m["version"] else None, "own_build": own_build(m["version"]) or None,
                                 "sitting": m["sitting"], "reason": m["why"], "never": m["never"]} for m in data["missing"]],
+            "failed_runs": [{"device": m["device"], "device_name": _plain_name(data, m["device"]), "processor": m["processor"] or None,
+                             "model": m["model"], "task": m["task"], "runtime": m["runtime"], "version": version_name(m["version"]),
+                             "own_build": own_build(m["version"]) or None, "sitting": m["sitting"], "runs": m["runs"], "failed": m["failed"],
+                             "exit_codes": m["codes"], "tell": m["tell"]} for m in data["failed_runs"]],
             "absent": [{"device": ident, "device_name": _plain_name(data, ident), "list": listed, "seen_in_run": run, "seen_on": seen}
                        for ident, listed, run, seen, _ in data["absent"]]}
 

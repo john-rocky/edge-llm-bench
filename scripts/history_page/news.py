@@ -22,6 +22,7 @@ import changed
 from names import RUNTIMES, file_name, model_name, own_build, runtime_of, same_version, version_key, version_name
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read_json, row_of
 import prompt_clock
+import run_flags
 from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
 from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
@@ -44,6 +45,7 @@ def compute(folder, subject=None, next_session=""):
     tables = build_rows(lines, last, subject)
     return {"folder": folder, "lines": lines, "tables": tables, "last": last, "first_day": first_day, "last_day": last_day,
             "changes": changes(tables, last, subject), "missing": missing(folder, lines, last), "absent": absent(folder, last),
+            "failed_runs": failed_runs(folder, lines, last, subject),
             "subject": subject, "next_session": next_session}
 
 
@@ -672,6 +674,63 @@ def missing(folder, lines, last):
     return list(seen.values())
 
 
+CRASHED = re.compile(r"engine-exit-(-?\d+|None)|(engine-)?timeout|(run|warm-up) raised|two-pass-launch-failed")      # of run_flags.TABLE: how a run ended
+SIGNAL = 128     # an exit code from here on is the runtime's own end; a smaller one, or none, in FAILURES.txt can be the bench's (records._stopped)
+
+
+def failed_runs(folder, lines, last, subject=None):
+    """A version with a number in the last run of which some runs ended with an error: [{device, runtime, processor, model, task, version,
+    family, runs, failed, codes, sitting, tell}], the most telling first. The number hides them, for it is that of the other runs; a version
+    without any is in missing(). A run that left no record counts where FAILURES.txt has the signal that ended it. tell: a signal ended one, and
+    no earlier run of this version on this row had such an end: whoever reads the text hears of it once."""
+    out, here = [], collections.defaultdict(set)      # here: (sitting, arm, model id, task) -> {(file, version, context size)}
+    for r in folder.rows:
+        here[r["campaign"], r["runtime"], r["model_id"], r["task"]].add(_what_ran(r))
+    for line in lines:
+        versions = []       # [points of one version], which may be written in two ways
+        for p in line["every"]:
+            same = next((found for found in versions if same_version(found[0]["engine"], p["engine"])), None)
+            versions.append([p]) if same is None else same.append(p)
+        for points in versions:
+            now, before = ([p for p in points if (p["sitting"] in last) is here] for here in (True, False))
+            counts = [_failed(folder, line, p, here) for p in now]
+            failed = sum(n for n, _, _ in counts)
+            if not failed or not any(p["decode_tps"] or p["prefill_tps"] for p in now):
+                continue
+            codes = sorted({code for _, _, found in counts for code in found})
+            told = any(_failed(folder, line, p, here)[0] for p in before)
+            out.append({**{k: line[k] for k in ("device", "runtime", "processor", "task", "family")}, "version": now[-1]["engine"],
+                        "model": model_name(now[-1]["model_id"], now[-1]["file"]), "runs": sum(n for _, n, _ in counts), "failed": failed, "codes": codes,
+                        "sitting": next(p["sitting"] for p, (n, _, _) in reversed(list(zip(now, counts))) if n),
+                        "tell": not told and line["family"] == (subject or line["family"]) and any(code >= SIGNAL or code < 0 for code in codes)})
+    return sorted(out, key=lambda m: (not m["tell"], m["family"] != subject, -m["failed"] / m["runs"], m["runtime"], m["model"]))
+
+
+def _what_ran(row):
+    return os.path.basename(file_name(row)), row["engine_version"], row["context_tokens"]
+
+
+def _failed(folder, line, point, here):
+    """(how many runs of a point ended with an error, of how many, their exit codes). A line of FAILURES.txt counts where the file, the version,
+    the context size and the processor that it names, or does not name, leave this point alone; the line of a release that ran beside the
+    pinned one names it, so a line without a version is about the pinned one."""
+    beside = _beside(folder, point["sitting"], line["arm"])
+
+    def means(f):
+        fit = {(file, engine, context) for file, engine, context in here[point["sitting"], line["arm"], point["model_id"], line["task"]]
+               if (not f["file"] or os.path.basename(f["file"]) == file) and f["context"] in ("", context)
+               and (same_version(f["beside"], engine) if f["beside"] else not any(same_version(other, engine) for other in beside))}
+        arms = [f["arm"]] if f["arm"] == line["arm"] else _arms(folder, f["sitting"], line["platform"], f["arm"], f["model_id"], f["task"], True, ())
+        return arms == [line["arm"]] and fit == set(map(_what_ran, point["rows"]))
+    ends = [found for r in point["rows"] for flag in run_flags.row_flags(r) if (found := CRASHED.fullmatch(flag))]
+    broken = [r for r in point["rows"] if any(CRASHED.fullmatch(flag) for flag in run_flags.row_flags(r))]
+    noted = [f for f in folder.failed if (f["sitting"], f["model_id"], f["task"]) == (point["sitting"], point["model_id"], line["task"])
+             and f["code"] and int(f["code"]) >= SIGNAL and means(f)]
+    count = max(len(broken), sum(f["times"] for f in noted))        # the same runs, where both name them
+    codes = {int(found[1]) for found in ends if found[1] not in (None, "None")} or {int(f["code"]) for f in noted}
+    return count, len(point["rows"]) + count - len(broken), codes
+
+
 def absent(folder, last):
     """What the run before measured and the last run has no sitting of: [(device, its list, that run, its day, whether nothing else
     of the device is here)]. Only between numbered runs: a run for a new release has a name and measures a part, and sittings
@@ -718,13 +777,18 @@ def _arms(folder, sitting, platform, arm, model_id, task, failed, gone):
     return sorted(ran) if failed and every and ran else [None]
 
 
+def _beside(folder, sitting, arm):
+    """The versions that a sitting ran beside the pinned one, as its list and its SESSION.json say."""
+    found = {c["opts"]["beside"] for c in folder.planned.get(sitting, ()) if c["arm"] == arm and c["opts"].get("beside")}
+    said = folder.sessions.get(sitting, {}).get("beside")
+    return found | {str(version) for runtime, version in (said if isinstance(said, dict) else {}).items() if arm.startswith(runtime)}
+
+
 def _without_number(folder, sitting, arm, model_id, task, beside, stopped, numbers):
     """[(version, whether the line or the list names it as a release beside the pinned one)] of a row that the sitting had to run and
     `numbers` has none of; None stands for a version whose name is written nowhere. stopped: the row was started and gave an error."""
     session, rows = folder.sessions.get(sitting, {}), [c for c in folder.planned.get(sitting, ()) if c["arm"] == arm]
-    extra = {c["opts"]["beside"] for c in rows if c["opts"].get("beside")}      # the versions that ran beside the pinned one
-    if isinstance(session.get("beside"), dict):
-        extra |= {str(version) for runtime, version in session["beside"].items() if arm.startswith(runtime)}
+    extra = _beside(folder, sitting, arm)
     ran = {r["engine_version"] for r in folder.rows if r["campaign"] == sitting and r["runtime"] == arm}
     rest = [version for version in ran if not any(same_version(version, other) for other in extra)]
     pinned = rest[0] if len(rest) == 1 else None

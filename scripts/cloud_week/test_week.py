@@ -1557,6 +1557,17 @@ class WeekTest(unittest.TestCase):
             self.week()
         self.assertEqual(self.told(), "", "said once")
 
+    def test_a_version_that_crashes_in_some_runs_is_told_once(self):
+        """The other runs give its number, so no row is lost and no number changed."""
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "flaky").replace("runs=1", "runs=4") + " turns=cpu"])
+        for said in (r"(?m)^Some runs ended with an error: LiteRT-LM v0\.21\.0 with .*, CPU, 1 of 4 runs \(exit code 139\)\.", ""):
+            self.week()
+            self.assertEqual((self.session("m1q-36")["state"], self.session("m1q-36")["rows_without_number"]), ("complete", []))
+            told = self.told()
+            self.assertRegex(told, said) if said else self.assertEqual(told, "")
+            self.fake.ahead += 7 * DAY
+
     def test_an_own_build_that_got_slower_is_told(self):
         folder = self.fake.litert("own-tenth", 40.125, 3.175, pinned=False)
         packed = io.BytesIO()

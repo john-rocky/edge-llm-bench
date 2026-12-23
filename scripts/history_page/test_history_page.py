@@ -2138,6 +2138,81 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-30", [old, (*new, early), (*new, {"source": source}), self.theirs], run="0005")
         self.assertEqual(self.lost_versions(), [])
 
+    def failed(self):
+        return [(m["runtime"], m["version"], m["failed"], m["runs"], m["exit_codes"], m["tell"]) for m in self.digest()[1]["failed_runs"]]
+
+    def crash(self, name, version, count, code=139):
+        """The first runs of a version in a sitting end like this: the record is there, without a number."""
+        folder = os.path.join(self.results.path, "raw", name, "app-path-android")
+        for file in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, file)) as fh:
+                record = json.load(fh)
+            if record["engineVersion"] == version and count:
+                count -= 1
+                record["conditions"]["exitCode"] = code
+                record["metrics"] = {"memoryPeakResidentMB": 900.0, "harnessStamp": record["metrics"]["harnessStamp"]}
+                with open(os.path.join(folder, file), "w") as fh:
+                    json.dump(record, fh)
+        self.assertEqual(count, 0)
+
+    def test_a_new_version_that_stops_in_some_runs_is_told(self):
+        """Its number is that of the run that came through, and the text said that nothing changed."""
+        old, new = (("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0"))
+        self.results.session("2026-12-02", [old, self.theirs], run="0001")
+        self.assertEqual((self.failed(), "failed-runs" in self.page()), ([], False))
+        said = "Some runs ended with an error: LiteRT-LM v1.5.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU, 2 of 3 runs (exit code 139)."
+        self.crash(self.results.session("2026-12-09", [old, new, self.theirs], run="0002"), "v1.5.0", 2)
+        text, changes = self.digest()
+        self.assertEqual((self.failed(), changes["tell"], changes["cells"], self.lost_versions()), ([("LiteRT-LM", "v1.5.0", 2, 3, [139], True)], True, [], []))
+        self.assertTrue(text.startswith(said), text)
+        self.assertNotIn("othing changed", text)
+        page = self.page()
+        self.assertIn("<h2>Runs that ended with an error in the last run</h2>", page)
+        self.assertIn("<td>2 of 3\u00a0runs (exit code 139).</td>", page)
+        # the same a week later is said again, and nobody gets a message for it
+        self.crash(self.results.session("2026-12-16", [old, new, self.theirs], run="0003"), "v1.5.0", 1)
+        self.assertEqual((self.failed(), self.digest()[1]["tell"]), ([("LiteRT-LM", "v1.5.0", 1, 3, [139], False)], False))
+        self.assertIn("no number changed", self.digest()[0])
+        self.assertIn("GPU, 1 of 3 runs (exit code 139).", self.digest()[0])
+        self.results.session("2026-12-23", [old, new, self.theirs], run="0004")
+        self.assertEqual((self.failed(), "nothing changed" in self.digest()[0]), ([], True))
+        # no run came through: that is a row without a number, and named once
+        self.crash(self.results.session("2026-12-30", [old, new, self.theirs], run="0005"), "v1.5.0", 3)
+        self.assertEqual((self.failed(), [v for _, v, _ in self.lost_versions()]), ([], ["v1.5.0"]))
+
+    def test_a_failure_that_left_no_record_is_counted_where_one_row_is_meant(self):
+        old, new = (("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0"))
+        line = f"FAIL litert-lm-gpu {self.head}"
+        for run, (rows, lines, expected) in enumerate((
+                ([new], [f"{line} rc=139"] * 2, [("LiteRT-LM", "v1.5.0", 2, 5, [139], True)]),
+                ([new], [f"{line} round=2", f"{line} rc=1"], []),                                        # not known to be the runtime's own end
+                ([old, new], [f"{line} rc=139"], []),                                                    # whose?
+                ([old, new], [f"{line} beside=v1.5.0 rc=139"], [("LiteRT-LM", "v1.5.0", 1, 4, [139], False)]),
+                ([new], [f"FAIL litert-lm {self.head} backend=gpu rc=134"], [("LiteRT-LM", "v1.5.0", 1, 4, [134], False)]),
+                ([new], [f"{line} ddp=m1q-36 session=s job=j execution=e result=SUCCEEDED clean=1/3"], []),      # the records say it
+                ([new], [f"{line} ddp=m1q-36 session=s job=j no-job-report"], []),
+                ([new], [f"FAIL litert-lm-cpu {self.head} rc=139"], []),
+                ([new], [f"{line} file=another.litertlm rc=139"], []),
+                ([new], [f"{line} context-tokens=2048 rc=139"], [("LiteRT-LM", "v1.5.0", 1, 4, [139], False)]),
+                ([new], [f"{line} ctx=4096 rc=139"], [])), 1):
+            with self.subTest(lines=lines):
+                self.note(self.results.session(f"2026-12-{run:02d}", [*rows, self.theirs], run=f"{run:04d}"), "FAILURES.txt", *lines)
+                self.assertEqual(self.failed(), expected)
+        # a release beside the pinned one has its own lines: the others are about the pinned one, also where that left no record at all
+        beside = {"beside": {"litert-lm": "v1.5.0"}}
+        self.note(self.results.session("2026-12-15", [new, self.theirs], run="0015", **beside), "FAILURES.txt", *[f"{line} rc=139"] * 3)
+        self.assertEqual((self.failed(), "v1.5.0" in [v for _, v, _ in self.lost_versions()]), ([], False))
+        self.note(self.results.session("2026-12-16", [old, new, self.theirs], run="0016", **beside), "FAILURES.txt", f"{line} rc=139")
+        self.assertEqual(self.failed(), [("LiteRT-LM", "v1.4.0", 1, 4, [139], True)])
+        name = self.results.session("2026-12-18", [new, (*new, {"model": "Other-1B"}), self.theirs], run="0018")
+        self.note(name, "FAILURES.txt", *[f"{line} rc=139"] * 2, "FAIL litert-lm-gpu litert-community/Other-1B native-benchmark-1024x256 rc=139")
+        self.assertIn("with Other-1B on the Galaxy S26 (cloud), GPU, 1 of 4 runs (exit code 139). 1 more row had such runs.", self.digest()[0])
+        # a record and a line about the same run are one
+        name = self.results.session("2026-12-20", [new, self.theirs], run="0020")
+        self.crash(name, "v1.5.0", 2)
+        self.note(name, "FAILURES.txt", *[f"{line} rc=139"] * 2)
+        self.assertEqual(self.failed(), [("LiteRT-LM", "v1.5.0", 2, 3, [139], False)])
+
     def test_a_lost_row_names_its_task(self):
         name = self.results.session("2026-12-02", [("litert-lm-gpu", "v1.4.0", 100, 1000), self.theirs], run="0001")
         self.note(name, "FAILURES.txt", "FAIL litert-lm-gpu litert-community/Qwen3-0.6B short-chat rc=139")

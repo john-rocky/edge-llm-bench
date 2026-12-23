@@ -232,7 +232,8 @@ class Week:
     def pages(self, folders):
         """The summary table, the page and the short text over everything in the results folder. Each folder of this
         run gets the text and what changed in it -> "news": a number of these folders changed, is lower in a way that
-        only a second run can decide, or this is that second run and shows it too; "over": it does not show it; else """""
+        only a second run can decide, or this is that second run and shows it too, or some runs of a version crashed for the
+        first time; "over": the second run does not show the lower number; else """""
         results, cells, waiting, over, kind, link = self.s["results"], [], set(), set(), "", ""
         about = ["--results", results, *(["--subject", self.s["subject"]] if self.s["subject"] else [])]
         about += ["--next", self.next_session()] if self.next_session() else []
@@ -247,6 +248,7 @@ class Week:
                 found = json.load(fh)
             cells = found["cells"]
             waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still"), ("back",)))
+            waiting |= {m["sitting"] for m in found["failed_runs"] if m["tell"]}      # some runs of a version crashed, for the first time
         for folder in folders:
             path = os.path.join(folder, "SESSION.json")
             if os.path.isfile(path):

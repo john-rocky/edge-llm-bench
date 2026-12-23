@@ -58,7 +58,7 @@ def render(data, extra=""):
     if data["lines"]:
         body += [stand(data), changed(data)]
         body += [device_section(data, *key) for key in devices_of(data)]
-    body.append(not_measured(data))
+    body += [not_measured(data), failed_runs(data)]
     if extra:
         body.append(f"<section>{extra}</section>")
     body.append(foot(data))
@@ -1115,11 +1115,22 @@ def not_measured(data):
     nothing = f"<p>{esc(digest.absent_line(data))}</p>" if data["absent"] else ""
     if not data["missing"]:
         return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}</section>' if nothing else ""
+    return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}{_rows(data, "Why", [(m, m["why"]) for m in data["missing"]])}</section>'
+
+
+def failed_runs(data):
+    """The versions of which some runs ended with an error: their numbers stand in the tables and are those of the other runs."""
+    found = [(m, digest.failed_words(m)) for m in data["failed_runs"]]
+    return (f'<section id="failed-runs"><h2>Runs that ended with an error in the last run</h2><p>The numbers of these rows are those of the other '
+            f'runs.</p>{_rows(data, "Runs with an error", found)}</section>') if found else ""
+
+
+def _rows(data, head, found):
     rows = "".join(f'<tr><td>{esc(m["model"])}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
-                   f'<td>{esc(with_version(m))}<small>{esc(lower(task_words(m["task"])[0]))}</small></td><td>{esc(sentence(m["why"]))}</td></tr>'
-                   for m in data["missing"])
-    return (f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}<div class="scroll"><table class="changes"><thead><tr><th>Model and device</th>'
-            f'<th>Runtime and task</th><th>Why</th></tr></thead><tbody>{rows}</tbody></table></div></section>')
+                   f'<td>{esc(with_version(m))}<small>{esc(lower(task_words(m["task"])[0]))}</small></td><td>{esc(sentence(words))}</td></tr>'
+                   for m, words in found)
+    return (f'<div class="scroll"><table class="changes"><thead><tr><th>Model and device</th>'
+            f'<th>Runtime and task</th><th>{head}</th></tr></thead><tbody>{rows}</tbody></table></div>')
 
 
 def foot(data):

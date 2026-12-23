@@ -174,12 +174,12 @@ def _read_notes(folder, name):
             if len(words) < 3:
                 continue
             backend = re.search(r"\bbackend=(\S+)", line)
-            code = re.search(r"\brc=(-?\d+)", line)
+            code, context = re.search(r"\brc=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
             failures[(_with_backend(words[0], backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
-                      _stopped(line, code and int(code.group(1))))] += 1
-        for (arm, model_id, file, task, code, beside, why), times in failures.items():
+                      _stopped(line, code and int(code.group(1))), context.group(1) if context else "")] += 1
+        for (arm, model_id, file, task, code, beside, why, context), times in failures.items():
             folder.failed.append({"sitting": name, "arm": arm, "model_id": model_id, "file": file, "task": task,
-                                  "code": code, "times": times, "beside": beside, "why": why})
+                                  "code": code, "times": times, "beside": beside, "why": why, "context": context})
     session = folder.sessions.get(name, {})
     listed = session.get("list")
     cells = session.get("cells") or (listed.get("file") if isinstance(listed, dict) else None)

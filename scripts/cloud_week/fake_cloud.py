@@ -33,6 +33,7 @@ PHONES = {"m1q-36": ("SM-S942U1", "m1q", "SM8850"), "tokay-35": ("Pixel 9", "tok
 ENGINE = r'''#!/bin/sh
 # %(build)s: prints what the real tool prints, with the speeds of this build
 case "$*" in *_crash.gguf*) echo "cannot load the model"; exit 3 ;; esac
+case "$*" in *_flaky.*) echo >> "$FAKE_OUTPUT/starts"; [ $(($(wc -l < "$FAKE_OUTPUT/starts") %% 4)) != 3 ] || exit 139 ;; esac      # every fourth start
 case "$*" in *"-n 0 "*) KIND=prompt ;; *"-p 0 "*) KIND=reply ;; *) KIND=litert ;; esac
 case "${0##*/}" in llama-*)     # it takes the best CPU part beside the tool and in the folder it is started from; a file holds its score
   BEST=0; PART=
