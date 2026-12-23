@@ -8799,11 +8799,12 @@ def lost_nights_cases(tmp, dj):
 
     sunday = datetime.datetime(2099, 1, 4)
     w = WeekBench(tmp, dj, "pixel8a", "order-two-nights", 25.3, ("t",))
-    weeks = [w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6)) for n in range(3)]
+    # four weeks: after an odd number of them two halves stand in the table's own order again
+    weeks = [w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6)) for n in range(4)]
     halves = {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
     ok(all(halves <= {*x, *y} for x, y in zip(weeks, weeks[1:])),
        f"one night a week: every storage half comes in two weeks ({weeks})")
-    at = sunday + datetime.timedelta(days=21, hours=20, minutes=30)
+    at = sunday + datetime.timedelta(days=28, hours=20, minutes=30)
     with w.week_on(at):
         args = argparse.Namespace(cells=None, one_part=True, skip_tonight=set(), part_entry=None, rerun_files={}, profile=False)
         args.week_left = dj.sitting_left(w.schedule, w.key, w.dev, args, now=(at + datetime.timedelta(hours=6)).astimezone())
@@ -9004,11 +9005,19 @@ def cut_list_cases(tmp, dj):
     for n in (1, 2, 3):
         weeks.append(w.week(sunday + datetime.timedelta(days=7 * n)))
     others = set(w.tags.values()) - {"a"}
-    # the nights, not the tries: a list that is short enough is tried a second time in the same night
-    nights = [len({t.date() for t in w.tries.values() if (t.date() - w.cut[1].date()).days // 7 == n}) for n in range(3)]
-    ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(1 <= n <= 3 for n in nights),
+    # one night at its own place; in another one of the week it is tried only when no other list is left for that week
+    early, nights = [], []
+    for n in range(3):
+        monday = w.cut[1] + datetime.timedelta(days=1 + 7 * n)
+        in_week = lambda at: monday <= at < monday + datetime.timedelta(days=7)  # noqa: B023, E731
+        tries = sorted(t for t in w.tries.values() if in_week(t))
+        made = {tag: min(begins) for tag, runs in w.took.items() if (begins := [b for b, _, _ in runs if in_week(b)])}
+        early += [f"{t:%a %d %H:%M}" for t in tries if t.date() != tries[0].date() and any(made.get(o, t) >= t for o in others)]
+        nights.append(len({t.date() for t in tries}))
+    ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(nights) and not early,
        f"cut lists: a storage half that is cut every night: every other list comes in each week ({[len(x) for x in weeks]} of {len(w.tags)}, "
-       f"missing {[sorted(others - set(x)) for x in weeks]}; its tries a week: {nights})")
+       f"missing {[sorted(others - set(x)) for x in weeks]}), and it is tried in a second night of a week only after them "
+       f"(nights with a try, by week: {nights}; before another list: {early})")
 
 
 class FakeIPhone:
