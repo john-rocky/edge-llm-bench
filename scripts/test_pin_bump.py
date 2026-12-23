@@ -458,7 +458,7 @@ class LlamaPin(unittest.TestCase):
         with TemporaryDirectory() as work:
             build, pins = Path(work) / "llama-b1", Path(work) / "pins.json"
             build.mkdir()
-            for tool in ("llama-bench", "llama-cli"):
+            for tool in ("llama-bench", "llama-cli", "llama-server"):
                 (build / tool).write_text(tool)
                 (build / tool).chmod(0o755)
             shutil.copy2(ROOT / pin_bump.PINS, pins)
