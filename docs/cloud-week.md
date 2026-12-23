@@ -52,7 +52,7 @@ Do eleven things once, with the commands started in your clone. You have 1, 2 an
 5. Turn on four services: `gcloud services enable devicerun.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=<Cloud project>`.
 6. Let one workflow of your GitHub repository start phones, without a key: `PROJECT=<Cloud project> BUCKET=<bucket> REPOSITORY=<owner/name> sh scripts/cloud_week/sign_in.sh --go`. It makes a role, an account, the sign-in and four secrets. Without `--go` it only prints its commands, and `--undo` takes them back: [Sign-in without a key](cloud-week-sign-in.md).
 7. Copy [weekly-phones.yml](examples/weekly-phones.yml) to `.github/workflows/` of your repository, on the branch `main`.
-8. Put the full sha of a commit of this repository into it. Take the newest commit of main: `git rev-parse HEAD` in your clone.
+8. Put the full sha of a commit of this repository into it. Take the newest commit of main: `git rev-parse HEAD` in your clone. What is wrong or untried in it stands in its own guide, under [Known on this version](#known-on-this-version).
 9. Copy [tell-chat.sh](examples/tell-chat.sh) to the top of your repository. It posts to a chat whose incoming webhook takes `{"text": "..."}` (Slack's does).
 10. Write `{"tell": "sh tell-chat.sh"}` into a file `cloud-week.json` beside it.
 11. Store the address of the webhook as a secret: `gh secret set TELL_TO --repo=<owner/name>` asks for it.
@@ -187,3 +187,8 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 | 2 | a setting, the sign-in, the bucket or a right is wrong; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |
+
+## Known on this version
+
+- On an Android phone a row counts as one with a number as soon as one of its runs printed a speed. If no run of it counts, for example because the replies have fewer tokens than asked for, the last line still says "complete", the exit code is 0 and `tell` gets no text. The page and `digest.txt` name the row; the page says why.
+- On real phones this command has measured single models so far, on a cloud Galaxy S26 and on a cloud iPhone 16 Pro. The default week with all its models, the Pixel 9, a new release beside the old one and the job on GitHub have run against a stand-in for Google's services only.
