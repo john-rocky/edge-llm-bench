@@ -206,7 +206,8 @@ MISSED_H = 26           # --if-missed: a report younger than this was not missed
 PROBE_S = 8             # a question to the machine, at most
 ADB_S = 5               # one to an adb server or a phone
 PROBES_S = 25           # all of them together: the rest of BUDGET_S is the sheet's
-BUDGET_S = 55
+BUDGET_S = 300          # over it there is no sheet, so it is far above what one takes; night_report_guard.LIMIT_S is longer
+SLOW_S = 60             # a sheet that takes longer says so, and where it was then
 # words of a device's own log that say more than the ledger's reason: (pattern, words, the step). The job's note about a
 # full container quotes the first one in every iPhone sitting, so a quoted one does not count
 SIGNS = (
@@ -277,6 +278,16 @@ def typed(words, where, top=None):
 
 class Overrun(Exception):
     """BUDGET_S is over."""
+
+
+def place(frame):
+    """Where the check is: its own functions on the way to `frame`, the outermost first."""
+    names = []
+    while frame:
+        if frame.f_code.co_filename == place.__code__.co_filename and frame.f_code.co_name.isidentifier():
+            names.append(frame.f_code.co_name)
+        frame = frame.f_back
+    return " > ".join(dict.fromkeys(n for n in reversed(names) if n != "main")) or "its start"
 
 
 def naive(t):
@@ -2889,10 +2900,17 @@ def main(argv=None):
         return 0
     t0 = time.monotonic()
 
-    def over(*_):
-        raise Overrun(f"not over after {BUDGET_S} s")
+    slow = []
+
+    def over(_, frame):
+        left = BUDGET_S - (time.monotonic() - t0)
+        if left > 0:
+            slow.append(place(frame))
+            signal.setitimer(signal.ITIMER_REAL, left, 3)
+            return
+        raise Overrun(f"not over after {BUDGET_S} s, at {place(frame)}")
     signal.signal(signal.SIGALRM, over)
-    signal.setitimer(signal.ITIMER_REAL, BUDGET_S, 3)     # again every 3 s: a broad except on the way may swallow one
+    signal.setitimer(signal.ITIMER_REAL, min(SLOW_S, BUDGET_S), 3)     # again every 3 s: a broad except on the way may swallow one
     try:
         schedule = read_json(args.schedule, {})
         if not schedule:
@@ -2903,6 +2921,8 @@ def main(argv=None):
         out = last.get("left_out") if isinstance(last.get("left_out"), dict) else {}
         earlier = last.get("left_out_before") if out.get("week") == f"{job.week_start(now):%F}" else out        # of the week before, whichever day it is
         facts = build(schedule, now, probes, before, earlier)
+        if slow:
+            facts["stopped"].insert(0, f"this check itself was slow: {time.monotonic() - t0:.0f} s; after {SLOW_S} s it was at {slow[0]} (over {BUDGET_S} s there is no sheet)")
         if before and now - before > datetime.timedelta(hours=MISSED_H):
             facts["stopped"].insert(0, f"this check itself made no report between {before:%m-%d %H:%M} and now; this one covers the time since")
         calls, state = to_call(facts["findings"], told_before(), now)

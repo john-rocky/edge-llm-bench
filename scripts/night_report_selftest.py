@@ -1815,6 +1815,19 @@ def call_cases(nr):
         rc, _ = w.main_run(at(3))
     ok(rc == 1 and time.monotonic() - t < 80, "it does not end by itself: cut at its budget, though something on the way swallows the first alarm")
     ok("Overrun" in open(w.saved("FAILED")).read(), "and it says so")
+
+    def late(*a, **k):
+        t = time.monotonic()
+        while time.monotonic() - t < 1:
+            time.sleep(0.01)
+        return real(*a, **k)
+    real = nr.build
+    with mock.patch.object(nr, "SLOW_S", 0.2), mock.patch.object(nr, "build", late):
+        w.main_run(at(3))
+    sheet = open(w.saved("2026-03-05.md")).read()
+    ok("this check itself was slow: " in sheet and "after 0.2 s it was at " in sheet, "slow, and not over its budget: a whole sheet, which says so and where it was")
+    import night_report_guard
+    ok(night_report_guard.LIMIT_S > nr.BUDGET_S + 60, "the program around it waits longer than the check itself")
     n = open(got).read().count("the morning check itself")
     with mock.patch.object(nr, "build", side_effect=ValueError("bad")):
         w.main_run(at(4))
