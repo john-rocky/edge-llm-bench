@@ -1399,7 +1399,7 @@ class WeekTest(unittest.TestCase):
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
         once = "Not decided yet: 70 % lower in one session; "
         for name, course in (("holds", ((120.0, once, True), (120.0, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", True), (120.0, "", False),
-                                        (402.0, "No longer slower: ", False))),
+                                        (402.0, "", False))),     # without the older release nobody can say that it is over
                              ("gone", ((120.0, once, True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False)))):
             self.settings(devices=["m1q-36"], name=name, results=f"results-{name}")
             for week, (speed, said, red) in enumerate(course):

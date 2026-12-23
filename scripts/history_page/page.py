@@ -179,12 +179,15 @@ def top(data):
                  f"{down} for the worse, {up} for the better.")
     if same:
         more += f' <a href="#changed">{plural(len(same), "number")} fell with the same version</a>, in more than one run in a row.'
-    still, sure = [c for c in data["changes"]["still"] if not c["tell"]], digest.numbers(digest.confirmed(data))
-    than = {"" if c["same"] else f" than {version_name(c['prev_engine'])}" for c in still}
-    for items, words in ((still, f"still worse{than.pop() if len(than) == 1 else ''}, as an earlier run said"),
-                         (data["changes"]["back"], "no longer what an earlier run said")):
+    still, gone = ([c for c in data["changes"]["still"] if not c["tell"] and c["past"] is side] for side in (False, True))
+    sure = digest.numbers(digest.confirmed(data))
+    than = [{"" if c["same"] else f" than {version_name(c['prev_engine'])}" for c in items} for items in (still, gone)]
+    than = [found.pop() if len(found) == 1 else "" for found in than]
+    for items, words, verbs in ((still, f"still worse{than[0]}, as an earlier run said", ("is", "are")),
+                                (gone, f"worse{than[1]} when last measured side by side", ("was", "were")),
+                                (data["changes"]["back"], "no longer what an earlier run said", ("is", "are"))):
         if count := digest.numbers(items):
-            more += f' <a href="#changed">{plural(count, "number")} {"is" if count == 1 else "are"} {words}</a>.'
+            more += f' <a href="#changed">{plural(count, "number")} {verbs[count > 1]} {words}</a>.'
     sure = f'<a href="#changed"><b>{plural(sure, "number")} worse, confirmed on a second night</b></a>' if sure else ""
     if own:
         down, up = (digest.numbers([c for c in own if (c["pct"] < 0) is side]) for side in (True, False))
@@ -225,7 +228,7 @@ def board(data):
     def of_subject(changes):
         return [c for c in changes if c["metric"] in S.SPEEDS and (not subject or c["line"]["family"] == subject)]
 
-    items, still = of_subject((*found["new"], *found["open"])), of_subject(found["still"])
+    items, still = (of_subject([c for c in some if not c["past"]]) for some in ((*found["new"], *found["open"]), found["still"]))
     if not items and not still:
         return ""
     sides, kinds = [], []
@@ -509,9 +512,10 @@ def changed(data):
         down, up = (digest.numbers([c for c in rest if (c["pct"] < 0) is side]) for side in (True, False))
         out.append(f"<details><summary>Not decided: {digest.numbers(rest)}. More than {SPREAD_FLAG:g} % apart, but the runs do not allow a verdict; "
                    f"{down} for the worse, {up} for the better</summary>" + change_table(data, rest) + "</details>")
-    if still := [c for c in found["still"] if not c["tell"]]:
-        out.append(f"<details><summary>Still worse, as an earlier run said, with no newer version measured: {digest.numbers(still)}</summary>"
-                   + change_table(data, still) + "</details>")
+    for past, words in ((False, "Still worse, as an earlier run said, with no newer version measured"),
+                        (True, "Worse when both versions last ran side by side, which this run did not measure")):
+        if still := [c for c in found["still"] if not c["tell"] and c["past"] is past]:
+            out.append(f"<details><summary>{words}: {digest.numbers(still)}</summary>{change_table(data, still)}</details>")
     out.append("</section>")
     return "\n".join(out)
 
@@ -718,7 +722,12 @@ def cell(data, row, rt, metric, versions, notes, ranks):
 
 
 def step_words(step):
-    """'▼ 25 % vs v1.4.0' for a version measured side by side, '▼ 12 % vs 1 Oct' for one of another day."""
+    """'▼ 25 % vs v1.4.0' for a version measured side by side, '▼ 12 % vs 1 Oct' for one of another day; '30 Dec: 25 % slower than v1.4.0'
+    where the number beside it is newer than the last run that had both."""
+    if step["past"]:
+        words = change_words(step["metric"], step["prev_value"], step["value"])
+        return esc(f"{day(step['point']['captured'], short=True)}: {words} {'as' if words.endswith('as fast') else 'than'} {version_name(step['prev_engine'])}"
+                   f"{', ' + ANSWERS[step['answer']] if step['answer'] else ''}")
     than = f"vs {version_name(step['prev_engine']) if step['beside'] else day(step['prev']['captured'], short=True)}"
     return (arrow(step["verdict"] == "slower") + " "
             + esc(f"{change_words(step['metric'], step['prev_value'], step['value'], short=True)} {than}{', same version' if step['same'] else ''}"
@@ -785,6 +794,9 @@ def legend(data, rows, notes):
     if any(S.ranking(row, m) for row in rows for m in S.METRICS):
         text.append('<span class="best">&nbsp;Green&nbsp;</span> the fastest, <span class="worst">&nbsp;red&nbsp;</span> the slowest of the numbers of a line '
                     "that can be ranked. A number with a note is not one of them.")
+    past, steps = ([step for step in steps if step["past"] is side] for side in (True, False))
+    if past:
+        text.append("A day and an older version under a number: both ran side by side on that day, and this number is newer.")
     if steps:
         how = [words for words, kind in (("vs a version: that older version was measured side by side", (True, False)),
                                          ("vs a day: the older version ran on that day, so the day may be the reason", (False, False)),

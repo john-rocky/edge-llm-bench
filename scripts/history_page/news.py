@@ -118,29 +118,8 @@ def older_versions(line):
     return sorted((e for e in line["first_seen"] if order_of(line, e) < newest), key=lambda e: order_of(line, e), reverse=True)
 
 
-def _since(line, step, metric, last):
-    """A loss that side-by-side runs called, held against what the newest version read alone since then: a weekly run measures the older
-    version beside a release in its first weeks only. A number that is back is not called slower any more, and the first run that
-    shows it says so. Back = within SPREAD_FLAG of the older version, and as far away from what the called runs read."""
-    if not step or step["verdict"] not in CALLED or step["pct"] > 0:
-        return step
-    old, new, points = step["prev"], step["point"], own_sessions(line, metric)
-    if step["answer"] == "later":       # the pair was read from the later answers of the launches
-        points = [p for p in map(later_answers, points) if p and regression_value(p, metric)]
-    alone = [p for p in points if p["began"] > new["began"] and same_start(line["platform"], line["arm"], old["a"], p["a"])
-             and changed.tells(_side(old, metric), _side(p, metric))]
-
-    def is_back(p):
-        return _step(old, p, metric)["pct"] >= -SPREAD_FLAG and _step(new, p, metric)["pct"] > SPREAD_FLAG
-    if not alone or alone[-1]["sitting"] != line["current"]["sitting"] or not is_back(alone[-1]):
-        return step
-    told = any(is_back(p) for p in [p for p in alone if p["sitting"] not in last][-1:])
-    return {**step, **_step(old, alone[-1], metric), "verdict": "small", "news": not told,
-            **({} if told else {"back": _was(old, new, metric, called=True, times=step["times"])})}
-
-
 def _steps(line, metric, last):
-    found = [_since(line, _side_by_side(line, engine, metric, last), metric, last) for engine in older_versions(line)]
+    found = [_side_by_side(line, engine, metric, last) for engine in older_versions(line)]
     out = [step for step in found if step]
     if not found or found[0]:
         return out
@@ -165,7 +144,7 @@ def _runs(point, metric):
 
 def _step(old, new, metric, **more):
     value, before = regression_value(new, metric), regression_value(old, metric)
-    return {"metric": metric, "same": False, "prev": old, "point": new, "prev_engine": old["engine"], "value": value, "prev_value": before,
+    return {"metric": metric, "same": False, "past": False, "prev": old, "point": new, "prev_engine": old["engine"], "value": value, "prev_value": before,
             "pct": diff_pct(value, before, BETTER[metric] == "higher"), "why": [], "spread": None,
             "runs": tuple(len(_runs(p, metric)) for p in (old, new)),
             "answer": "" if metric not in SPEEDS else new.get("answer") or ("first" if answer_of(old) and answer_of(new) else ""), **more}
@@ -224,7 +203,9 @@ def _side_by_side(line, engine, metric, last):
     old, new = (telling or alike or pairs)[-1]
     first = (telling or pairs)[0][1]     # the chart has one point a night
     first = next((p for p in line["points"] if (p["night"], p["engine"]) == (first["night"], first["engine"])), first)
-    step = _step(old, new, metric, beside=True, first=first, times=1)
+    # past: the older version is not in the run any more that the line's number comes from
+    run = last if line["current"]["sitting"] in last else {line["current"]["sitting"]}
+    step = _step(old, new, metric, beside=True, first=first, times=1, past=new["sitting"] not in run)
     if not alike:
         return dict(step, verdict="open", news=new["sitting"] in last, limit=None, judged=False, why=[_not_judged(line, old, new, metric)])
     now, before, nights, up = judge(telling), heard(earlier), judge(earlier)["nights"], 1 if BETTER[metric] == "higher" else -1
@@ -248,6 +229,8 @@ def _side_by_side(line, engine, metric, last):
         step["heard"] = before == "large"
     if verdict in CALLED and before == now["sign"] and nights == 1 and now["nights"] > 1:
         step["confirmed"] = _was(*earlier[-1], metric, called=True, times=1)
+    if step["past"]:        # no later run decides it
+        step["waits"] = 0
     return dict(step, verdict=verdict, limit=limit, news=now["sign"] != before if verdict in CALLED else new["sitting"] in last)
 
 
@@ -465,7 +448,8 @@ def changes(tables, last, subject=None):
     """-> {'new', 'still', 'back', 'open', 'unlike', 'gaps': lists, 'versions': {(runtime, new): {before}}, 'compared', 'again', 'checked': n}.
 
     new    the last run shows that a version's number is lower or higher than an older one's, or than its own of earlier runs ("same")
-    still  a number that got worse, of whichever runtime, as an earlier run showed already, and no newer version is out.
+    still  a number that got worse, of whichever runtime, as an earlier run showed already, and no newer version is out. past: this
+           run did not measure the two versions side by side, so it cannot say that it is still so, nor that it is over
            tell: a fall that an earlier run called after one night, and the last run is the second night that shows it
     back   what an earlier run told and the last one does not show any more. tell: it was a fall, and whoever heard of it hears its end
     open   past 5 %, but nothing may be said: why says what is missing, in every run until it is decided. tell: a number fell in one
@@ -504,7 +488,7 @@ def changes(tables, last, subject=None):
                         if step["verdict"] == "unlike":
                             out["unlike"].append(item)
                             continue
-                        met = not line["own"] and step is not fall and step.get("judged", True)
+                        met = not line["own"] and step is not fall and step.get("judged", True) and not step["past"]
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
                         if ends:
                             out["back"].append(item)

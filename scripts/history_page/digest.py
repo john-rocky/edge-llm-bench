@@ -280,11 +280,14 @@ def change_sentence(data, c):
         return (f"{c['runtime']}{'' if own else ' ' + new} {name.lower()} {where}: {before} on {day(c['prev']['captured'], short=True)}, {now} {unit} "
                 f"now, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row.")
     if not sure:
-        then, today = ("" if c["beside"] else f" ({day(p['captured'], short=True)}{few_runs(n)})" for p, n in zip((c["prev"], c["point"]), c["runs"]))
+        then, today = ("" if c["beside"] and not c["past"] else f" ({day(p['captured'], short=True)}{few_runs(n)})"
+                       for p, n in zip((c["prev"], c["point"]), c["runs"]))
         rest = "; " + "; ".join(c["why"]) if c["why"] else ", not confirmed side by side yet"
         return f"{c['runtime']} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}."
-    verb = f"needs {what} than" if metric == "mem_peak_mb" else f"is {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
-    return f"{c['runtime']}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how_measured(c)}."
+    needs, is_ = ("needed", "was") if c["past"] else ("needs", "is")
+    verb = f"{needs} {what} than" if metric == "mem_peak_mb" else f"{is_} {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
+    how = f"on {c['times']} nights" if c["past"] and c["times"] > 1 else "on one night" if c["past"] else how_measured(c)
+    return f"{c['runtime']}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how}."
 
 
 def _largest(data, items):
@@ -400,8 +403,24 @@ def confirmed_line(data):
 
 
 def still_line(data, short=False):
-    """What an earlier run said already and what holds in this one too, with no newer version out. short: counted only."""
-    items = [c for c in data["changes"]["still"] if not c["tell"]]
+    """What an earlier run said already, with no newer version out: what holds in this one too, and what this one did not measure side
+    by side, as it was on the last day that had both versions. short: counted only."""
+    items, gone = ([c for c in data["changes"]["still"] if not c["tell"] and c["past"] is side] for side in (False, True))
+    return _joined(_still_line(data, items, short), _gone_line(data, gone, short or bool(items)))
+
+
+def _gone_line(data, items, short):
+    if not items:
+        return ""
+    if short:
+        return f"Worse when last measured side by side: {plural(numbers(items), 'number')} ({by_runtime(data, items)})."
+    c = _largest(data, items)
+    more = others(items, [c])
+    return (f"When last measured side by side, on {day(c['point']['captured'])}: {change_sentence(data, c)}"
+            + (f" {plural(numbers(more), 'more number')} {'was' if numbers(more) == 1 else 'were'} worse when last measured so ({by_runtime(data, more)})." if more else ""))
+
+
+def _still_line(data, items, short):
     if not items:
         return ""
     if short:
@@ -553,7 +572,7 @@ def _cell(data, c):
             "measured": "side by side" if c["beside"] else "one version, run after run" if c["same"] else apart, "times": c["times"],
             "limit_pct": None if c["limit"] is None else round(c["limit"], 1),
             "usual_spread_pct": None if c["spread"] is None else round(c["spread"], 1), "why_open": c["why"],
-            "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
+            "in_this_run": not c["past"], "answer": c["answer"] or None, "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
 
 
 def _gap(data, g):
