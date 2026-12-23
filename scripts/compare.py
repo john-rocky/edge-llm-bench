@@ -2129,6 +2129,10 @@ def report_phone(directory, manifest):
     for cell in (cell for cell in arms if cell not in missing):
         false, moved = compare_screen.doubt_lines(cell, doubted.get(cell, []))
         wrong, remarks = wrong + false, remarks + moved
+    planned = manifest.get("starts")
+    short = [(compare_screen.subject(cell[0], cell[2]), arms[cell]["cold_n"], planned) for cell in arms if cell not in missing
+             and planned and regimes[cell] == "cold" and arms[cell]["cold_n"] < planned]
+    wrong += compare_starts.few(short, len(requested), told=False)
     wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])]
     for line in sorted(others):
         print(line)
@@ -2139,7 +2143,8 @@ def report_phone(directory, manifest):
                          "its numbers are not a comparison")
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
-    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone")
+    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", () if planned else (
+        "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))
 
 
 def print_mac_engines(records):

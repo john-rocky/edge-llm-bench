@@ -187,9 +187,18 @@ def trouble(kind, value, runs):
     }.get(kind, "the runs did not pass their check")
 
 
+PLACES = {"cpu": "CPU", "gpu": "GPU", "npu": "NPU", "cuda": "CUDA"}
+
+
 def called(runtime):
     """The name a reader knows, of a runtime or of ExecuTorch with its delegate (executorch-xnnpack)."""
     return NAMES.get(runtime) or NAMES.get(runtime.rpartition("-")[0], runtime)
+
+
+def named(runtime):
+    """That name with the processor, where the runtime's name has one: "LiteRT-LM (GPU)"."""
+    place = PLACES.get(runtime.rpartition("-")[2])
+    return f"{called(runtime)} ({place})" if place and runtime not in NAMES else called(runtime)
 
 
 def too_few(starts, needed):
@@ -200,7 +209,7 @@ def too_few(starts, needed):
 
 def subject(runtime, task):
     """A runtime's number on a task, in the middle of a sentence."""
-    return (f"{called(runtime)} on "
+    return (f"{named(runtime)} on "
             + ("its own benchmark" if NATIVE.match(task) else "the long text" if task.startswith("long-context-") else task))
 
 
@@ -672,7 +681,7 @@ def reply_lines(runtime, task, arm, regime="warm"):
                      "Those runs are not counted.")
     if not told or arm.get("every_reply"):
         return wrong, []
-    line = f"{called(runtime)}: {told}. Its speeds are as measured but are not ranked."
+    line = f"{named(runtime)}: {told}. Its speeds are as measured but are not ranked."
     # an answer in other words than the question can be a good one: its number may be used, and it is in no order
     faulty = any(said in told for flag, said in run_flags.SAID.items() if flag != run_flags.OTHER_WORDS)
     return (wrong + [line], []) if faulty else (wrong, [line])
@@ -710,7 +719,7 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
         why = dict.fromkeys(problems[row.key] for row in compared if row.runtime == runtime and row.key in problems)
         if not why:
             continue
-        name = NAMES.get(runtime, runtime)
+        name = named(runtime)
         whole = all(row.key in problems for row in compared if row.runtime == runtime)
         where = "" if whole else " on " + " and ".join(row.subject().split(" on ", 1)[1] for row in compared
                                                       if row.runtime == runtime and row.key in problems)

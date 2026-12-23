@@ -198,6 +198,15 @@ def not_counted(runtime, task, number, why, computer):
     return f"Not counted: {runtime}, {task}, start {number}. The {computer} was busy {why}."
 
 
+def few(short, rows, told=True):
+    """The rows with fewer starts that count than planned, in lines for the end of a report. short: [(its subject, how many count, how
+    many were planned)]. rows: how many rows the tables have. told: do the lines under the tables name each start that does not count?"""
+    if len(short) == rows > 1 and len({row[1:] for row in short}) == 1:
+        short = [("every row", *short[0][1:])]
+    lines = [f"For {subject}, {count} of the {planned} starts count{'s' if planned == 1 else ''}." for subject, count, planned in short]
+    return lines[:-1] + [f"{line} The lines under the tables say why." for line in lines[-1:]] if told else lines
+
+
 def by_row(starts):
     """[(runtime, task, number)] in words, the starts of one row together."""
     rows = defaultdict(list)

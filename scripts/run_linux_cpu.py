@@ -1316,9 +1316,8 @@ def checked(found):
     runs = {cell: min(len(start.runs) for start in found.starts.values() if start.cell == cell)
             for cell in {start.cell for start in found.starts.values()}}
     rows = planned_rows(found)
-    more = [f"For {row.subject()}, {len(found.counts[row.key])} of the {found.planned[row.key]} starts "
-            f"count{'s' if found.planned[row.key] == 1 else ''}. The lines under the tables say why."
-            for row in rows if row.key in lacking_cells(found) and row.key not in problems]
+    more = compare_starts.few([(row.subject(), len(found.counts[row.key]), found.planned[row.key]) for row in rows
+                               if row.key in lacking_cells(found) and row.key not in problems], len(rows))
     return compare_screen.checked(rows, arms, problems, runs, busy=found.marked, more=more, passes="starts")
 
 
