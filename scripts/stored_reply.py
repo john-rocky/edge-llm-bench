@@ -53,7 +53,7 @@ SCAN_MAX_BYTES = 20_000_000     # content scans skip larger files
 SAMPLE, KEPT = 200, 4000        # the characters outputSample keeps: most runners' cut, and the app's longest reply
 TASKS = ("short-chat", "long-context-")     # the tasks whose reply is one text to one question
 PROMPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts", "text")
-STOPPED, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-not-kept-whole"   # the run counts
+STOPPED, OVER, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-over-{}-of-{}", "reply-not-kept-whole"   # the run counts
 NEW_AT_THE_END = 0.12
 SAID_AGAIN, PASSAGE = 0.25, 20      # the share of a reply's words, and the fewest words. On the stored replies of 2026-12-23: 0.39 in the one it is for, 0.13 in the next
 RE_WORD = re.compile(r"[^\W\d_]+")
@@ -184,6 +184,14 @@ def stopped(rec):
     return (made, budget) if made and budget and made < budget - 1 else None
 
 
+def over(rec):
+    """(generated tokens, token budget) of a run whose reply went past the budget its record names, else None. LiteRT-LM in the
+    Mac and iPhone app could write on past it until the engine itself got the budget (2026-11-09), and its counters then describe
+    the longer reply. One token more is the whole budget, as one less is (stopped)."""
+    made, budget = (rec.get("metrics") or {}).get("generatedTokenCount"), (rec.get("parameters") or {}).get("maxTokens")
+    return (made, budget) if made and budget and made > budget + 1 else None
+
+
 def cut_sample(sample):
     """Whether an outputSample may be only the beginning of the reply: it is as long as a runner cuts it, in code points
     (the Python runners) or in the characters a reader sees (the app: a combining mark, a joiner and what it joins, a
@@ -258,7 +266,8 @@ def flags(path, rec, read=read_text):
                                      (OFF_TASK, lambda: known and not language(reply) and off_task(reply, whole)),
                                      (NO_ANSWER, lambda: whole and READ_BY_HAND.get(reply.strip()) == NO_ANSWER)) if hit()][:1]
     spoken = language(reply) if known and reason not in ([NO_PROMPT], [BROKEN]) else []
-    return reason + spoken + ([STOPPED.format(*stopped(rec))] if stopped(rec) else []) + ([] if whole or reason else [NOT_WHOLE])
+    length = [name.format(*found) for name, found in ((STOPPED, stopped(rec)), (OVER, over(rec))) if found]
+    return reason + spoken + length + ([] if whole or reason else [NOT_WHOLE])
 
 
 def run_flags_of(path, rec, read=read_text):

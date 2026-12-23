@@ -603,8 +603,8 @@ def unlike(plat, task, one, other, metric="decode_tps"):
     for key, what in (("prompt_tokens", "prompt"), ("gen_tokens", "reply")):
         counts = a[key], b[key]
         if key == "gen_tokens" and metric == "decode_tps" and any(ended):
-            # a decode speed over a short reply is held against no other, not even one over a reply as short
-            out.append(("a reply ended before its token limit",
+            # a decode speed over a short reply, or one past its limit, is held against no other, not even one over a reply as long
+            out.append(("a reply was longer than its task allows" if any("longer than" in e for e in ended) else "a reply ended before its token limit",
                         *(e or (f"reply of {n:.0f} tokens" if n else "") for e, n in zip(ended, counts))))
         elif all(counts) and max(counts) - min(counts) > (min(counts) * TOKENS_APART / 100 if what == "prompt" else REPLY_TOKENS_APART):
             out.append((f"the {what} had not the same number of tokens", *(f"{what} of {n:.0f} tokens" for n in counts)))

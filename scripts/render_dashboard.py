@@ -736,6 +736,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "gives a warm protocol cell's cold first-call median beside it. "
              "`the reply ended after 58 tokens (limit 256)` = it stopped before its token limit: the speed is counted over "
              "that short reply and is in no order. "
+             "`the reply was longer than the task allows (492 of 128 tokens)` = the engine wrote past the limit: in no order either. "
              "`the reply repeats itself`, `the reply never mentions what was asked` = why the number beside it is in no order; "
              "where every runtime of a line has the same words, the model does it and the order stands. "
              f"{MARK_LEGEND} "

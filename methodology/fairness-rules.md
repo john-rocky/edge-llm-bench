@@ -292,6 +292,11 @@ that passed every timing check.
   for. The prompt speed of the same run is not touched. One token less than the budget is the whole budget:
   ExecuTorch and ONNX Runtime do not count the token the prompt gives. The llama-cli runs on Android and Windows
   record no token count, so nobody can tell their short replies.
+- **A reply that went past the limit its record names** (`parameters.maxTokens`) keeps its speed too, with "the reply was longer
+  than the task allows (492 of 128 tokens)" beside it, in no order by the same rule. These are short chats of LiteRT-LM on the Mac
+  and iPhone from before 9 November 2026, when the engine itself got the limit. Its Android program ignored the limit up to
+  v0.19.0. Those records do not carry the words, and beside a reply of 128 tokens their speed is in no order either: the
+  number of tokens is not the same.
 - Whether a reply repeats itself or names the subject takes the whole reply: the first 200 characters of a reply
   that repeats itself look healthy. A record that keeps only the beginning is flagged `reply-not-kept-whole`. The
   run counts, and nobody can say of it that it does not repeat itself. Where the screen of the first 200 characters missed

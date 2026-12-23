@@ -383,7 +383,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
     L.append(f"<p><b>≠</b>{marked(MARK_LEGEND.removeprefix('≠'))}</p>")
     L.append(f"<p>{marked(KNOWN_WRONG_HEAD)}</p><ul>" + "".join(f"<li>{marked(line)}</li>" for line in KNOWN_WRONG) + "</ul>")
     L.append("<p><b>The reply ended after 58 tokens (limit 256)</b> = it stopped before its token limit: the speed is counted "
-             "over that short reply and is in no order.</p>")
+             "over that short reply and is in no order. <b>The reply was longer than the task allows (492 of 128 tokens)</b> = the "
+             "engine wrote past the limit: in no order either.</p>")
     L.append("<p><b>The reply repeats itself</b>, <b>the reply never mentions what was asked</b> = why the number beside it is "
              "in no order. Where every runtime of a line has the same words, the model does it, and the order stands.</p>")
     L.append("</div>")

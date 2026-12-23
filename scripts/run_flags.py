@@ -108,11 +108,13 @@ TABLE = [
      "the record keeps only the beginning of the reply, or none of it: nobody can check whether it repeats itself"),
     (r"reply-stopped-\d+-of-\d+", TELLS, NONE,
      "the reply ended before its token budget: the speed stands with these words beside it (stopped_words), in no order"),
+    (r"reply-over-\d+-of-\d+", TELLS, NONE,
+     "the reply went past the token budget its record names: the speed stands with these words beside it (stopped_words), in no order"),
 ]
 # the token counts the task's name asks for, which the Apple runners record and do not compare
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
 COUNT_FLAGS = ("prompt-token-count-mismatch", "decode-token-count-mismatch")
-STOPPED = re.compile(r"reply-stopped-(\d+)-of-(\d+)")
+STOPPED, OVER = re.compile(r"reply-stopped-(\d+)-of-(\d+)"), re.compile(r"reply-over-(\d+)-of-(\d+)")
 # What a reply can say of its run (scripts/stored_reply.py), and the names the runners and the session check have for the same
 NO_PROMPT, BROKEN, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-not-checked"      # no number, only the reason
 # the number with the reason beside it, in no order
@@ -324,15 +326,18 @@ def reason_words(words):
 
 
 def stopped_words(rows):
-    """What stands beside a speed when replies behind it ended before their token budget: "the reply ended after 58 tokens (limit 256)",
-    "(limit 256, 2 of 4 runs)" where the others did not; "" when none did."""
-    ended = [tuple(map(int, m.groups())) for row in rows for flag in row_flags(row) if (m := STOPPED.fullmatch(flag))]
-    if not ended:
-        return ""
-    made, budgets = zip(*ended)
-    some = f", {len(ended)} of {len(rows)} runs" if len(ended) < len(rows) else ""
-    return (f"the reply ended after {' to '.join(map(str, sorted({min(made), max(made)})))} tokens "
-            f"(limit {' or '.join(map(str, sorted(set(budgets))))}{some})")
+    """What stands beside a speed when replies behind it did not end at their token budget: "the reply ended after 58 tokens (limit
+    256)" or "the reply was longer than the task allows (492 of 128 tokens)", with ", 2 of 4 runs" at the end of the brackets where
+    the others did; "" when all did."""
+    said = []
+    for kind, words in ((STOPPED, "the reply ended after {} tokens (limit {}{})"),
+                        (OVER, "the reply was longer than the task allows ({} of {} tokens{})")):
+        found = [tuple(map(int, m.groups())) for row in rows for flag in row_flags(row) if (m := kind.fullmatch(flag))]
+        if found:
+            made, budgets = zip(*found)
+            said.append(words.format(" to ".join(map(str, sorted({min(made), max(made)}))), " or ".join(map(str, sorted(set(budgets)))),
+                                     f", {len(found)} of {len(rows)} runs" if len(found) < len(rows) else ""))
+    return "; ".join(said)
 
 
 def left_out(row):

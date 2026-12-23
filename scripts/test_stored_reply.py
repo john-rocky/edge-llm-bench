@@ -6,6 +6,7 @@ import csv
 import datetime
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -312,6 +313,15 @@ class Rule(unittest.TestCase):
         self.assertEqual(stopped(58, conditions={"outputTokenBudget": 512}), (58, 512))
         self.assertIsNone(stopped(58, "a-task-without-a-budget"))
 
+    def test_a_reply_past_its_budget(self):
+        def over(made, task="short-chat", **parameters):
+            return stored_reply.flags("/none/r.json", record(
+                task=task, metrics={"generatedTokenCount": made, "promptTokenCount": 20}, decodedText=GOOD, parameters=parameters))
+        self.assertEqual([over(n, maxTokens=128) for n in (492, 129, 128)], [["reply-over-492-of-128"], [], []])
+        # only the budget the record names: many phone runs of older LiteRT-LM name none
+        self.assertEqual(over(492), [])
+        self.assertEqual(over(4576, "endurance-chat-2m", maxTokens=256), [])      # there it is the budget of each turn
+
 
 class Stored(unittest.TestCase):
     def setUp(self):
@@ -534,6 +544,22 @@ class Stored(unittest.TestCase):
         for made, want in (((58, 256, 60), "the reply ended after 58 to 60 tokens (limit 256, 2 of 3 runs)"), ((255, 256), "")):
             self.assertEqual(arm("litert-lm", made, 30.0)[1]["warm_stopped"], want)
 
+    def test_a_speed_over_a_reply_past_its_budget_says_so_and_is_in_no_order(self):
+        def arm(name, made, decode):
+            return name, arm_row([dict(self.row(i, n, decode=decode + i / 10, runtime=name, decodedText=GOOD, parameters={"maxTokens": 256}),
+                                       context_tokens="2048", os_version="27.0", model_sha256="a" * 64, model_disk_mb="900", cold_run=str(i > 2))
+                                  for i, n in enumerate((*made, 256, 256))])
+        plat, task, words = "mac", "long-context-1024-gen256", "the reply was longer than the task allows (652 of 256 tokens)"
+        long, other = arm("litert-lm", (652,) * 3, 30.0), arm("llama.cpp", (652,) * 3, 20.0)
+        self.assertEqual((board.headline_reply(plat, task, long[1]), round(long[1]["warm"], 2)), (words, 30.1))      # the speed stands
+        self.assertIsNone(board.order(plat, task, long, other))
+        self.assertIn("a reply was longer than its task allows", " ".join(board.not_ranked(plat, task, long, other)))
+        self.assertNotIn("longer than", " ".join(board.not_ranked(plat, task, long, other, "prefill_tps")))
+        self.assertEqual(arm("litert-lm", (492, 256, 652), 30.0)[1]["warm_stopped"],
+                         "the reply was longer than the task allows (492 to 652 of 256 tokens, 2 of 3 runs)")
+        self.assertEqual(arm("litert-lm", (58, 256, 652), 30.0)[1]["warm_stopped"], "the reply ended after 58 tokens (limit 256, 1 of 3 runs)"
+                         "; the reply was longer than the task allows (652 of 256 tokens, 1 of 3 runs)")
+
     def test_the_tables_show_both(self):
         def rows(name, **over):
             return [dict(self.row(i, model={"id": f"org/{name}", "quantization": "int4"}, **over), campaign=f"results/raw/c-{name}")
@@ -646,6 +672,7 @@ class StoredRecords(unittest.TestCase):
               "reply-not-an-answer": 1,
               "reply-not-kept-whole": 920,
               "reply-off-task": 14,
+              "reply-over": 2,
               "reply-repeats-itself": 11,
               "reply-stopped": 51,
               "reply-without-its-prompt": 11}
@@ -661,7 +688,7 @@ class StoredRecords(unittest.TestCase):
             with open(path, encoding="utf-8") as fh:
                 records = [json.loads(line) for line in fh if line.strip()] if path.endswith(".jsonl") else [json.load(fh)]
             for rec in records:
-                found.update("reply-stopped" if flag.startswith("reply-stopped") else flag for flag in stored_reply.flags(path, rec))
+                found.update(re.sub(r"-\d+-of-\d+$", "", flag) for flag in stored_reply.flags(path, rec))
         self.assertEqual(dict(found), self.COUNTS)
 
 
