@@ -1692,6 +1692,10 @@ def comparison_rows(directory, manifest, hashes):
         row = build_summary.device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
+        if not row["text_check"] and ((record.get("conditions") or {}).get("textCheck") or {}).get("status") == "FAIL":
+            # The runner's check failed the reply and the rule on stored replies finds nothing against it (stored_reply.verdict): it
+            # was checked, so its number stands. The two do not agree, so it is in no order.
+            row["text_check"] = f"MARKED:{run_flags.OTHER_WORDS}"
         # A run the runner's thermal gate calls HOT is not paired (cell_gate.py; empty states pass there too).
         if row["thermal_initial"] not in set(cell_gate.OK_THERMAL.split(",")) | {"", None}:
             continue

@@ -64,7 +64,8 @@ ENDING = ["engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout
           "prompt-tokens-differ-between-passes", "login-while-running"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
-TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer"]
+TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
+        "reply-in-other-words"]
 TELLING = ["cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
            "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 

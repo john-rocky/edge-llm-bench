@@ -96,6 +96,9 @@ TABLE = [
      "the reply never mentions what was asked: the number stands with that reason beside it, in no order (told_words)"),
     (r"reply-not-an-answer", TELLS, NONE,
      "a person read the reply: it does not answer. The number stands with that reason beside it, in no order (told_words)"),
+    (r"reply-in-other-words", TELLS, NONE,
+     "the check on Linux finds fewer than two words of the question in the reply, which can be a good one: the number stands with that "
+     "reason beside it, in no order (told_words)"),
     (r"reply-in-(chinese|portuguese)", TELLS, NONE,
      "the reply is in that language, to an English question: these words stand beside the number (noted_words), its order stays"),
     (r"reply-not-kept-whole", TELLS, NONE,
@@ -110,7 +113,8 @@ STOPPED = re.compile(r"reply-stopped-(\d+)-of-(\d+)")
 # What a reply can say of its run (scripts/stored_reply.py), and the names the runners and the session check have for the same
 NO_PROMPT, BROKEN, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-not-checked"      # no number, only the reason
 # the number with the reason beside it, in no order
-REPEATS, OFF_TASK, NO_ANSWER = TOLD = "reply-repeats-itself", "reply-off-task", "reply-not-an-answer"
+REPEATS, OFF_TASK, NO_ANSWER, OTHER_WORDS = TOLD = ("reply-repeats-itself", "reply-off-task", "reply-not-an-answer",
+                                                    "reply-in-other-words")
 ASKED = "; the question was in English"
 LANGUAGE = {"reply-in-chinese": "Chinese", "reply-in-portuguese": "Portuguese"}      # a word beside the number, no more
 SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-screen": OFF_TASK,
@@ -118,7 +122,7 @@ SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-s
 SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is empty or meaningless",
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
-        NO_ANSWER: "the reply does not answer the question"}
+        NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
 LOGIN = "login-while-running"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 

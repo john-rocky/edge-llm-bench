@@ -52,6 +52,38 @@ def order_lines(case, *report):
             if re.match(r"(litert-lm\S*|LiteRT-LM) / ", line)}
 
 
+# What LFM2.5-230M at 8 bits (LFM2.5-230M-Q8_0.gguf, llama.cpp b13368) answers to the long text on a CPU: 224 tokens, then it stops. A
+# good answer, in other words than the question's; only the blanks at the ends of its lines are left out. ./bench compare --list names
+# this model first.
+OTHER_WORDS = """1. AI-powered chatbots for customer support
+2. Personalized content recommendations
+3. Real-time translation tools
+4. Voice assistant integration
+5. Automated document editing
+6. Smart home automation systems
+7. Predictive analytics for business insights
+8. Virtual assistant for daily tasks
+9. AI-driven content generation
+10. Smart billing and payment systems
+11. Language translation services
+12. Smart home control systems
+13. Medical diagnosis and treatment recommendations
+14. Smart home security systems
+15. Personalized workout plans
+16. Smart home lighting systems
+17. Smart home maintenance alerts
+18. AI-powered language translation for international communication
+19. Smart home security cameras
+20. AI-driven energy consumption monitoring
+21. Smart home security cameras with motion detection
+22. AI-powered home maintenance scheduling
+23. Smart home security cameras with camera alerts
+24. AI-powered home energy management
+25. Smart home security system with AI monitoring
+
+These items are designed to enhance user experience by providing intelligent, context-aware assistance across various devices and services."""
+
+
 class CompareTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -2810,14 +2842,16 @@ class CompareTest(unittest.TestCase):
     RIGHT = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
 
     def linux_run(self, *args, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
-                  thinking={"enable_thinking": False}, answers={}, server_log="", dies={}):
+                  thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, written=256,
+                  answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
+                         "service."):
         """compare.py on Linux from the plan to the report, with stand-ins for the engines. Of each start, in the order they run:
         quiet: was the machine quiet before it? others: what other programs took of the engine's cores in its last run, in %.
         Of each start of an engine's own benchmark: litert, llama: how fast it is, against 600 and 60 or 300 and 30 tokens per
         second. made: the context length each start of llama.cpp makes. log: LiteRT-LM's lines before its runs. replies: to
         the long text, of the four runs. answers: {runtime: its answers to the short questions}. server_log: what llama.cpp
-        writes when it starts. dies: {place of a start: how many of its runs the engine finishes before it ends} -> rc, output,
-        error, (how each start began: (runtime, first look), the pauses)."""
+        writes when it starts. dies: {place of a start: how many of its runs the engine finishes before it ends}. answer: the
+        reply that fits. written: its tokens -> rc, output, error, (how each start began: (runtime, first look), the pauses)."""
         pins = linux_engines.releases()
         quiet, others, litert, llama, made = map(iter, (quiet, others, litert, llama, made))
         began, clock = [], [0.0]
@@ -2843,8 +2877,6 @@ class CompareTest(unittest.TestCase):
                 seconds, this.last = clock[0] - this.last, clock[0]
                 return dict(runSeconds=seconds, othersCpuPercent=this.share if this.count == 4 else 0.0)
 
-        answer = ("A phone can run an on-device AI model to interpret a spoken command "
-                  "without sending any recordings to a cloud service.")
         calls, speed, asked = [], [1], []
 
         def responses(sock, route, payload=None):
@@ -2873,10 +2905,10 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(payload["messages"][0]["content"], linux.PROMPT)
                 self.assertEqual(payload.get("chat_template_kwargs"), thinking)
             p, d = (speed[0] * one[i] for one in ((1, 300, 999, 300), (1, 30, 99, 30)))
-            tokens = 1024 if native else 1355
-            clock[0] += tokens / p + 256 / d
+            tokens, wrote = (1024, 256) if native else (1355, written)
+            clock[0] += tokens / p + wrote / d
             return {"choices": [{"message": {"content": replies[i] and answer}}],
-                    "timings": {"prompt_n": tokens, "predicted_n": 256, "prompt_per_second": p, "predicted_per_second": d,
+                    "timings": {"prompt_n": tokens, "predicted_n": wrote, "prompt_per_second": p, "predicted_per_second": d,
                                 "cache_n": 0}}
 
         def launch(cmd, **kwargs):
@@ -3106,6 +3138,22 @@ class CompareTest(unittest.TestCase):
         self.began = [name for name, _ in began]
         shutil.rmtree(self.private_campaign())
         return output, [line for line in output.splitlines() if line.startswith(("On the CPU, ", "One start of ", "LiteRT-LM / "))]
+
+    def test_an_answer_in_other_words_than_the_question_s_on_linux(self):
+        """It was checked, so the engine has its numbers and the comparison ends well. Nobody is called faster: words in random order,
+        and the filler text again, can look the same to the check."""
+        self.on_linux()
+        for answer, written in ((OTHER_WORDS, 224), (" ".join(linux.PROMPT.split()[:39]) + " phone", 256)):
+            with self.subTest(answer=answer[:30]):
+                self.assertEqual((linux.text_check(answer)["flags"], linux.text_check(answer)["questionWords"] < 2), (["text-off-task-screen"], True))
+                output, order = self.linux_order(answer=answer, written=written)
+                self.assertNotIn("no speed", output)
+                early = "; the reply ended after 224 tokens (limit 256)" if written < 256 else ""
+                self.assertIn(f"| llama.cpp | 300.00 | — | 30.00 (the reply uses almost no word of the question{early}) | — | 1 | 0 fail / 4 "
+                              "checked |", output)
+                self.assertIn("| llama.cpp | 300.00 | 0.00 | 30.00 (the reply uses almost no word of the question) | 0.00 | 3 | unchecked |", output)
+                self.assertEqual(order, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp: the reply uses almost no word of the "
+                                         "question."])
 
     def test_who_is_faster_on_linux(self):
         """Three starts of each, in turns: apart in every start and by more than 5 %, or nobody is called faster."""
@@ -3913,6 +3961,25 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertIn("Flagged: GATE_FAIL llama.cpp test/toy long-context-1024-gen256 retry='SPREAD 13.2'", output)
         self.assertIn("Flagged: GATE_FAIL a line only the session names", output)
         self.assertIn("Sitting verdict: DEVICE, 5 of 6 cells with records", output)
+
+    def test_phone_reports_of_an_answer_in_other_words_than_the_question_s(self):
+        """It has nothing against it, and it ends early: every file keeps its numbers on both tasks."""
+        folder = self.iphone_records(dict.fromkeys(("litert-lm", "llama.cpp", "mlx-swift"), OTHER_WORDS))
+        for path in (folder / "device-jsonl").glob("*_long-context-*.json"):
+            record = json.loads(path.read_text())
+            record["metrics"]["generatedTokenCount"] = 224
+            path.write_text(json.dumps(record))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 0, error)
+        for speeds, engine in (("600.00 | 62.00", "litert-lm"), ("400.00 | 42.00", r"llama\.cpp"), ("500.00 | 52.00", "mlx-swift")):
+            self.assertRegex(output, rf"\| {engine} \| \S+ \| warm \| {speeds} \(the reply ended after 224 tokens \(limit 256\)\) \| 3 \| \S+ \| 0 fail / 4")
+            self.assertRegex(output, rf"\| {engine} \| \S+ \| warm \| {speeds} \| 3 \| \S+ \| unchecked")
+        folder = self.phone_records()
+        for log in (folder / "app-path-android").glob("llama.cpp-long-context-*.log"):
+            self.llama_log(log, OTHER_WORDS)
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 0, error)
+        self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| 100\.00 \| 11\.00 \| 3 \| 18\.18 \| 0 fail / 3 checked")
 
     def test_iphone_report_refuses_wrong_token_counts_and_names_lost_launches(self):
         folder = self.iphone_records({})
