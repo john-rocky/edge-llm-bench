@@ -1685,7 +1685,8 @@ def part_hours(rows: list[str], key: str) -> float:
         opts = dict(w.split("=", 1) for w in words)
         if key in opts.get("exclude-on", "").split(":")[0].split(","):
             continue
-        label, runs, anchor = hold_eta.launch_row(platform, runtime, model, task, opts)
+        row = hold_eta.launch_row(platform, runtime, model, task, opts)
+        label, runs, anchor = row.label, row.runs, row.anchor
         if anchor and f"{label}|{runs}" in known:
             seconds += known[f"{label}|{runs}"][0]
             continue
