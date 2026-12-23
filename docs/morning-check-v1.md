@@ -9,17 +9,20 @@ whether a person has to act. It only reads, and it ends within a minute.
 
 1. **Should have run**: the firings due and whether each came, and the runs the week's plan held for the night.
 2. **Ran**: every sitting with its runs and its ledger verdict; how each phone's evening step ended (it sends the
-   missing model files ahead); the lines of the other programs (below).
+   missing model files ahead); the week on rented phones; the lines of the other programs (below).
 3. **Pages published**: the posts of the night, how many the session check held, how many were pushed and published,
    how old the page is, when the page's own job last ran and what holds it (`logs/dashboard-job/page-job.json`).
 4. **What stopped**: each device's lost night with its cause; a firing that measured nothing and why; an evening step that
-   never came (it calls nobody, the night sends the files itself); every captured session that is not on main, since when,
+   never came; a run a sitting left out though it ended ok; every captured session that is not on main, since when,
    why, and what comes next.
-5. **Who moves next**: a person, with the exact step; or the next firing, by itself.
+5. **Who moves next**: a person, with the one command to type next; or the next firing, by itself.
+
+A line for a person ends with `Type:` and one whole command, its folder included, to be copied as it is. Where the part that
+stopped names no such command, the line says `no command: look at <file>`. `Then:` says what follows on it.
 
 Then one line per device for the week (done, to come, behind, stopped) and the counts: posts held in seven days, days since
-each device's last admitted session, whole rehearsals passed. A sheet covers everything since the last whole one, at least a
-day and at most a week.
+each device's last admitted session and whole rehearsals passed.
+A sheet covers everything since the last whole one, at least a day and at most a week.
 
 ### The first line: nights without a hand
 
@@ -30,9 +33,10 @@ A night counts for a phone when a sitting was planned for it, and every such sit
 ok, and each of its sessions reached main by the sitting's own post, or was held by a named rule and its list was planned
 again by itself. It does not count when a person's hand came in between: a sitting of the phone started by hand, a post or a
 push by hand, a line in `ops/session-check/allow-list.tsv` that names the session, a line in
-`logs/dashboard-job/manual-fixes.tsv` of that time. A planned night on which the phone was held, was gone, got no turn, or
-was chosen too late for any run is lost and stays in the total. What the records do not show is said as "not known" and never
-counted as good. A file copied by hand leaves no record but `manual-fixes.tsv`, so without that line the count is too high.
+`logs/dashboard-job/manual-fixes.tsv` of that time. A planned night on which the phone was held, was gone, got no turn, was
+chosen too late for any run, or left out a run is lost and stays in the total. What the records do not show is said as "not
+known" and never counted as good. A file copied by hand leaves no record but `manual-fixes.tsv`, so without that line the
+count is too high.
 
 "All phones" counts a night when every phone that had one planned was good.
 
@@ -50,10 +54,12 @@ same `release_by`. It does that twice, from what is done now and from Monday wit
 
 Only for what does not heal by itself: a firing that never came, a phone whose firing time is taken by other work three
 nights running, the same failure three times in a week, a run skipped because the phone lacks a side build, a full phone or
-disk, a list the phone had no room for on two evenings running, a checkout on a commit the job does not start with, a hold
+disk, a list the phone had no room for on two evenings running, a run left out for the phone's free-space floor or for model
+copies that are not on it on two nights, an evening step that never came while the night may send nothing itself
+(`no_send_window`), a checkout on a commit the job does not start with, a hold
 that outlived its time, a session that was held, not pushed or never posted, a page that was not renewed, a
 page job that is silent or stuck for more than four hours, a release nobody picked up within a day, a request that waits
-for a word, a week that ends short.
+for a word, a week that ends short, a week on rented phones that did not start, did not end or brings no result.
 
 A session that was measured, admitted and is not on main is always named, whatever the reason; when nobody has written a
 reason down, that is the finding. (A sitting run by hand from a list that is not the week's stands in the sheet only, unless
@@ -69,7 +75,12 @@ A night is judged by its own records alone. Whether anybody read a call, or was 
 count.
 
 The same finding is called once, again when it says something new, and again after seven days if it still stands (a new
-release: once). It leaves by itself when its cause is gone.
+release: once). It leaves by itself when its cause is gone. The runs a phone loses in a week are told at the first one, and
+again when they have grown to two, four and six.
+
+The week on rented phones (`./bench cloud-week`) is read from what it leaves on this computer: the launchd agent of its
+timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars). A week that another
+computer starts leaves its state in the bucket alone, and nothing is said about it.
 
 ## Set up
 
@@ -84,9 +95,10 @@ In `ops/local-paths.json` (untracked):
 - `page_clone`: the page job's own clone of the page, when there is one: the page's age is read there.
 - `morning_marks`: files another program leaves when it stands still and says no more about, as a list of
   `{"name", "files": a pattern, "hours", "step"}`. Each file older than its hours (24) is a finding: since when, its first
-  line, and the step (`remove {file} when repaired`; `{file}` is the path).
+  line, and the command `step` (`{file}` is the path); without one, the file to look at.
 - `morning_logs`: other programs whose lines belong in the sheet, as a list of
-  `{"name", "log" or "ledger", "last", "silent_hours", "person": {word: days}}`. A line of a log is
+  `{"name", "log" or "ledger", "last", "silent_hours", "person": {word: days}, "step", "start"}`. `step` is the command for a
+  line that needs a person, `start` the one for a program that is silent. A line of a log is
   `<date> <time> <what> <step> <text>`. Whether a program runs is judged by the time of its last complete run (`last`: a
   file that starts with that time), never by an error that is not there.
 
@@ -109,9 +121,10 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 
 It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared firing ends with
 `night_report.py --if-missed`, which makes the report when the last whole one is more than 26 hours old, so a check whose
-agent is not loaded, or that broke, is made up for the next night. Without a whole report for that long it calls a person
-about itself, once. The check in turn sees a shared firing that never came: each watches the other. What neither sees is a
-computer that is off.
+agent is not loaded, or that broke, is made up for the next night. A check that broke calls a person about itself the same
+morning, once. All its questions to the machine together get 25 seconds of its 55, and what did not answer is one line of
+the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
+firing that never came: each watches the other. What neither sees is a computer that is off.
 
 ## As of another day
 
