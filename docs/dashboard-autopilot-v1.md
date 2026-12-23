@@ -536,7 +536,8 @@ Mac the command does not work yet, and the NPU side build has no route.
 The wiring is in place and printed by a dry run; it has not run on a phone yet (2026-12-23).
 
 **In the morning.** The ledger note of the night's post: `red: page and bench agree (<n> red
-points)` or `red: mismatch …`, then one phrase per eligible drop in the sitting (`retake <id> queued`,
+points)`, with `, <k> more with another model file, not called red` where a drop stands between two
+model files, or `red: mismatch …`, then one phrase per eligible drop in the sitting (`retake <id> queued`,
 `not its cell's newest sitting`, `retake <id> (pending) covers it`), per retake verdict (`retake
 <id>: red-stays (decode -7.10 % vs <campaign>)`) and per request (`bisect request <id>: v0.16.0 ->
 v0.18.0, speed:decode<=-5%, route ddp:m1q-36 (tooling not on this branch …)`); `page cells: …` as

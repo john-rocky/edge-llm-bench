@@ -173,6 +173,8 @@ from regression_watch import compare
 a = sys.argv[1:]
 names = a[a.index("--respond") + 1:a.index("--state-dir")]
 case = os.environ.get("FAKE_RED")
+if case == "other-file":
+    report["red"][0]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
 state_dir = Path(a[a.index("--state-dir") + 1])
 if case and "--dry-run" not in a:
     state = state_dir / "retakes.json"
@@ -2152,12 +2154,12 @@ def main():
            and open(marker).read() == published_before and reason in row["note"]
            and row["note"].count(hold) == 1 and "and --compare into logs" in row["note"],
            f"{case}: one page hold in the ledger, no page commit, push or publish")
-    rc, out = post(sitting(raw, 19), "all")
+    rc, out = post(sitting(raw, 19), "all", env={"FAKE_RED": "other-file"})
     row = ledger()[-1]
     ok(rc == 0 and remote_main(bench_remote) == head() and row["page_commit"] == remote_main(page_remote) != page_before
        and open(marker).read().startswith(published_before)
        and len(open(marker).read().splitlines()) == len(published_before.splitlines()) + 1
-       and "page and bench agree" in row["note"],
+       and "page and bench agree (0 red points, 1 more with another model file, not called red)" in row["note"],
        "a matching rule lets the next page commit, push and publish")
     import dashboard_post as dp
     job_message_case(os.path.join(tmp, "job-message"))

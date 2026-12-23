@@ -692,13 +692,14 @@ def compare(doc, page_doc, device=None):
     bench_ps = [p for s in bench_ss for p in s["points"]]
     counts = {"series": (len(bench_ss), len(ss)), "points": (len(bench_ps), len(ps)),
               "shown": (sum(p["shown"] for p in bench_ps), sum(1 for p in ps if p.get("shown")))}
+    other = {k for k, x in mine.items() if x.get("file_changed")}       # compared like the rest, and called red by neither
     only_b = [mine[k] for k in sorted(set(mine) - set(theirs))]
     only_p = [theirs[k] for k in sorted(set(theirs) - set(mine))]
     equal = not older_rule and not only_b and not only_p and not pct and all(a == b for a, b in counts.values())
     return {"equal": equal, "older_rule": older_rule, "only_bench": only_b, "only_page": only_p,
             "pct_differs": [{"key": list(k), "bench": a, "page": b} for k, a, b in pct],
             "counts": {k: {"bench": a, "page": b} for k, (a, b) in counts.items()},
-            "red": {"bench": len(mine), "page": len(theirs)}}
+            "red": {"bench": len(set(mine) - other), "page": len(set(theirs) - other), **({"other_file": len(other)} if other else {})}}
 
 
 # ---------------------------------------------------------------- outputs
@@ -725,6 +726,7 @@ def compare_line(cmp):
     if cmp["older_rule"]:
         return "DIFFERENT (page uses the older regression rule)"
     return (f"{'equal' if cmp['equal'] else 'DIFFERENT'} (red bench {cmp['red']['bench']}, page {cmp['red']['page']}; "
+            + (f"{other} more with another model file, not called red; " if (other := cmp["red"].get("other_file")) else "")
             + ", ".join(f"{k} {v['bench']} / {v['page']}" for k, v in cmp["counts"].items()) + ")")
 
 
@@ -738,7 +740,7 @@ def markdown(doc, cmp=None, respond=None, device=None):
         spread = "unknown" if x["spread"] is None else f"{x['spread']:.2f} ({x['spread_from']}, n={x['spread_n']})"
         lines.append(f"| {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
-                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {OTHER_FILE if x['file_changed'] else x['verdict']} | "
+                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {other_file(x['file_changed']) if x['file_changed'] else x['verdict']} | "
                      f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]
@@ -1081,12 +1083,21 @@ def file_change(prev_files, files):
             "same_name": len(names[0]) == 1 and names[0] == names[1], "names": [names[0], names[1]]}
 
 
+def both_shas(fc):
+    """The first twelve characters of both files' sha256."""
+    return " -> ".join("+".join(x[:12] for x in side.split("+")) for side in (fc["from"], fc["to"]))
+
+
+def other_file(fc):
+    """OTHER_FILE, and which."""
+    return f"{OTHER_FILE}: {both_shas(fc)}"
+
+
 def file_change_text(fc):
     """file changed (<sha 12> -> <sha 12>, ...): the words a note and a withdrawn request carry."""
-    short = ["+".join(x[:12] for x in side.split("+")) for side in (fc["from"], fc["to"])]
     how = (f"the same file name {fc['names'][0][0]} with other bytes: replaced under its name, as on the Hub"
            if fc["same_name"] else f"{'+'.join(fc['names'][0]) or '?'} -> {'+'.join(fc['names'][1]) or '?'}")
-    return f"file changed ({short[0]} -> {short[1]}, {how})"
+    return f"file changed ({both_shas(fc)}, {how})"
 
 
 def judge(entry, s, retake_name, cfg, root=None):
@@ -1285,7 +1296,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             for x in mine:
                 if x["file_changed"]:       # a retake runs the new file again and can decide nothing
                     out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
-                                        f"in {x['campaign']}: {OTHER_FILE}, no retake")
+                                        f"in {x['campaign']}: {other_file(x['file_changed'])}, no retake")
             mine = [x for x in mine if not x["file_changed"]]
             for x in mine:
                 if not x["current"]:
@@ -1391,7 +1402,7 @@ def main(argv=None):
         print(f"  {label}  {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
               f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} | "
               f"engine {x['prev_engine']} -> {x['engine']}{' (build changed)' if x['build_changed'] else ''}"
-              f"{'' if x['current'] else ' | not the cell newest'}{f' | {OTHER_FILE} (not compared)' if x['file_changed'] else ''}")
+              f"{'' if x['current'] else ' | not the cell newest'}{' | ' + other_file(x['file_changed']) + ' (not compared)' if x['file_changed'] else ''}")
     for b in doc.get("prompt_breaks", []):
         print(f"  prompt  {b['device']} | {b['model']} | {b['task']} | {b['backend']} | {b['campaign']} | "
               f"prompt {prompt_word(b['prev_prompt'])} -> {prompt_word(b['prompt'])} (not compared)")

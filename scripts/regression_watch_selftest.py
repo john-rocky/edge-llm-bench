@@ -723,13 +723,19 @@ def main():
         printed = [ln for ln in out.getvalue().splitlines() if f"| {W3} | " in ln]
         resp3 = rw.respond(found, sitting, root, os.path.join(tmp, f"state-two-files-{new_sha}"), cfg, now=now)
         words = "the model file is another one"
+        which = f"{words}: {'a' * 12} -> {'b' * 12}"
         n = len(lines)      # decode, prompt speed and memory
-        ok(n == len(printed) == 3 and all((words in ln) == other for ln in lines + printed)
+        cmp = rw.compare(found, dict(found, series=json.loads(json.dumps(found["series"]))))       # a page that knows no files
+        reds = sum(x["campaign"] == W3 for x in found["red"])
+        ok(cmp["equal"] and cmp["red"] == ({"bench": 0, "page": 0, "other_file": reds} if other else {"bench": reds, "page": reds})
+           and (f"(red bench 0, page 0; {reds} more with another model file, not called red; series" in rw.compare_line(cmp)) == other,
+           f"the comparison with the page {'counts them apart' if other else 'counts them as red'} ({rw.compare_line(cmp)})")
+        ok(n == len(printed) == 3 and all((words in ln) == (which in ln) == other for ln in lines + printed)
            and all(ln.startswith("  file " if other else "  red ") for ln in printed) and all(("| regression |" in ln) != other for ln in lines)
            and (found["meta"]["red"], found["meta"]["other_file"]) == ((0, n) if other else (n, 0))
            and (f"{n} with another model file (not compared)" in rw.summary_line(found)) == other,
            f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")
-        ok(bool(resp3["queued"]) != other and any(f" % in {W3}: {words}, no retake" in n for n in resp3["notes"]) == other,
+        ok(bool(resp3["queued"]) != other and any(f" % in {W3}: {which}, no retake" in n for n in resp3["notes"]) == other,
            f"{'no retake for it, and the note says why' if other else 'its retake as before'}")
     rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
