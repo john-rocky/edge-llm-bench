@@ -25,8 +25,8 @@ SUSPECTS = 4        # at most this many commits are tried one by one before the 
 OWN_SHARE = 0.25    # our own building is ruled out when its effect, margin included, is below this share of the drop
 REPEATS = 3         # sessions of one question before it is left open
 LIBRARIES = {"cpu": ("XNNPACK",), "gpu": ("litert",)}  # the ones the build script can put another commit of in place
-WORDS = {"after": "the speed changes between the middle and the slow build", "both": "it changes on both sides",
-         "before": "the speed changes between the fast and the middle build", "unclear": "this session cannot tell",
+WORDS = {"after": "the speed changes between the middle and the newer build", "both": "it changes on both sides",
+         "before": "the speed changes between the older and the middle build", "unclear": "this session cannot tell",
          "void": "the two ends do not show the drop here"}
 
 
@@ -117,7 +117,7 @@ class Walk:
                 old = json.load(fh)
             if old.get("key") != self.key():
                 raise Halt("usage", f"{self.path()} holds another walk ({json.dumps(old.get('key'))}): give a new --campaign")
-            self.state = old
+            self.state = dict(old, case=self.case)      # whether the change is decided can differ from the first start
         # what follows from the steps is worked out again from them, never carried over
         self.state.update(ruledOut=[], open=[], notes=[], parts=[], oneWay=False, result={"status": "running"})
 
@@ -182,7 +182,10 @@ class Walk:
         if not seen:
             if sum(1 for b in self.state["builds"].values() if b["result"] == "built") >= self.max_builds:
                 raise Halt("builds", f"{self.max_builds} builds made (--max-builds) and no answer yet")
-            got = self.route.stand_in(s) or self.builder.make(s)
+            got = self.route.stand_in(s)
+            if not got:
+                self.may("a build")
+                got = self.builder.make(s)
             self.state["builds"][label] = {"spec": s, "at": now(), **got}
             self.save()
             self.say(f"  build {label}: {got['result']}{' (' + got['why'] + ')' if got.get('why') else ''}")
@@ -192,6 +195,13 @@ class Walk:
         self.facts[label] = {"label": label, "own": True, "spec": s, "commit": commit, "folder": kept.get("folder"),
                              "clang": kept.get("clang"), "ndk": kept.get("ndk"), "gpu": s["gpu"], "note": kept.get("note")}
         return self.facts[label]
+
+    def may(self, what):
+        """A build or a billed session. Whether a version changed a number is decided by scripts/changed.py alone; before it has,
+        only a person's word (--go) spends anything. Records, free sessions and public source files need neither."""
+        if not self.case.get("decided") and not self.case.get("go"):
+            raise Halt("word", f"not decided yet, and the next step is {what}. It starts when scripts/changed.py has called the change "
+                               "or on a person's word: --go")
 
     # ------------------------------------------------------------ one question, one session
 
@@ -203,6 +213,8 @@ class Walk:
         if step is None:
             if sum(1 for s in self.state["steps"] if s.get("launches")) >= self.max_sessions:
                 raise Halt("sessions", f"{self.max_sessions} session{'s' * (self.max_sessions > 1)} run (--max-sessions); the next question is: {question}")
+            if self.route.billed:
+                self.may("a billed session")
             n = len(self.state["steps"]) + 1
             self.say(f"{n}. {question}\n  in turns: {', '.join(labels)}")
             out = os.path.join(self.dir, "sessions", f"{n:02d}") if self.dir else None
@@ -252,6 +264,8 @@ class Walk:
             clean += [] if seen.unlike else [seen.fit]
             word, d, m = judge.returned(judge.Together(clean or [seen.fit]), a["label"], b["label"], floor or self.drop)
             words = f"{b['label']} against {a['label']}: {judge.pct(d):+.1f} % (margin {100 * m:.1f})"
+            if d > m and not self.case.get("decided"):
+                words += f", {-judge.pct(d):.1f} % lower in {'these sessions' if len(clean) > 1 else 'this session'}, not decided yet"
             words += f", {len(clean)} sessions taken together" if len(clean) > 1 else ""
             words += self.others(seen, a["label"], b["label"])
             self.answer(seen, words, word=word, diffs=[[a["label"], b["label"], d, m]])
@@ -284,7 +298,7 @@ class Walk:
             clean.append(seen.fit)
             read.append(seen)
             word, f = judge.place(judge.Together(clean), la, lm, lh, first or self.drop)
-            words = (f"fast to middle {judge.pct(f['lowMid']):+.1f} % (margin {100 * f['lowMidMargin']:.1f}), middle to slow "
+            words = (f"older to middle {judge.pct(f['lowMid']):+.1f} % (margin {100 * f['lowMidMargin']:.1f}), middle to newer "
                      f"{judge.pct(f['midHigh']):+.1f} % ({100 * f['midHighMargin']:.1f}): {WORDS[word]}")
             words += f", {len(clean)} sessions taken together" if len(clean) > 1 else ""
             self.answer(seen, words, word=word,
@@ -523,7 +537,7 @@ class Walk:
             beside = (pl if name == "XNNPACK" else {}).get("KleidiAI", {}).get("commit")
             cross = self.with_library(high["commit"], name, old, beside)
             if cross:
-                word, f = self.place(f"Is it {name} or the rest of the tree? The slow tree with the fast one's {name}", a, cross, b, self.here)
+                word, f = self.place(f"Is it {name} or the rest of the tree? The newer tree with the older one's {name}", a, cross, b, self.here)
                 if word in ("after", "both"):
                     if word == "both" and f["midHigh"] < f["lowMid"]:  # the larger part is the tree's: on with the whole builds
                         self.leave_open(f"{judge.pct(f['midHigh']):+.1f} % of the drop is {name}'s: a walk of its own")
@@ -538,13 +552,13 @@ class Walk:
                 if not cross:
                     self.leave_open(f"{name} against the rest of the tree: neither tree builds with the other's {name}")
                     continue
-                word, f = self.place(f"Is it {name} or the rest of the tree? The fast tree with the slow one's {name}", a, cross, b, self.here)
+                word, f = self.place(f"Is it {name} or the rest of the tree? The older tree with the newer one's {name}", a, cross, b, self.here)
                 if word == "both" and f["lowMid"] < f["midHigh"]:
                     self.leave_open(f"{judge.pct(f['lowMid']):+.1f} % of the drop is {name}'s: a walk of its own")
                     return "tree", a, b
                 if word in ("before", "both"):
                     self.here = f["lowMid"] if word == "both" else self.here
-                    self.leave_open(f"the {name} commits are searched in the fast tree: the slow one does not build with the old {name}")
+                    self.leave_open(f"the {name} commits are searched in the older tree: the newer one does not build with the old {name}")
                     return name, a, cross
             if word == "before" or word == "after":
                 self.rule_out(name, "putting the other version's in place does not move the speed")
@@ -680,8 +694,8 @@ class Walk:
             raise Ended("candidate", f"the search ended at {text}. It was not shown in {bad['label']} itself: {why}. It is a candidate, not named as "
                         "the cause", commits=[point], **more)
         if out["word"] == "before":
-            raise Ended("candidate", f"the search ended at {text}, but {bad['label']} with it taken out is as slow as before: it is not the cause, or "
-                        "something later is slow as well. It is not named", commits=[point], **more)
+            raise Ended("candidate", f"the search ended at {text}, but {bad['label']} with it taken out has the same speed as before: it is not the cause, or "
+                        "something later is a cause as well. It is not named", commits=[point], **more)
         f = out["facts"]
         if not out["cause"]:
             self.part(name, point, f["midHigh"], f["whole"])
@@ -735,7 +749,7 @@ class Walk:
                 if out and out["share"]:
                     self.part(name, point, out["facts"]["midHigh"], out["facts"]["whole"])
                     continue
-                self.say(f"  {name} {point['sha'][:9]}: " + ("does not come out of the slow version cleanly" if not out else "not the cause"
+                self.say(f"  {name} {point['sha'][:9]}: " + ("does not come out of the newer version cleanly" if not out else "not the cause"
                                                                if out["word"] == "before" else "not clear"))
         name, point, a, b = self.commits(low, high)
         self.found(good, bad, name, point, (a, b))

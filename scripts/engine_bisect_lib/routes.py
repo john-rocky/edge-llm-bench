@@ -52,7 +52,7 @@ class Replay:
     """Sessions already on disk: folders of turn sessions (NN-<kind>-<build>.txt) or campaign folders of the bench.
     names = {name in the records: build label, or {"label", "note"}}, for records that name a build in another way; the
     note says what the build is when it is a stand-in, and is repeated in the result."""
-    replay = True
+    replay, billed = True, False
 
     def __init__(self, folders, case, names=None, base=None):
         self.name, self.base, self.case = "replay", base or os.path.commonpath([os.path.abspath(f) for f in folders]), case
@@ -171,7 +171,7 @@ def unit_args(row, order, fresh, capwait, leg):
 
 
 class Phone:
-    replay, base = False, None
+    replay, base, billed = False, None, False
 
     def rounds(self, builds_, asked, out):
         """How many rounds a session of so many builds gets when the walk asks for this many."""
@@ -213,6 +213,7 @@ def ended_in_error(ddp):
 
 class Ddp(Phone):
     """One job on one unit of the cloud phone pool, through android/ddp/run_ddp.py's own upload, session and pull."""
+    billed = True
 
     def __init__(self, device, case, row, bin_dir, project=None, bucket=None, endpoint=None, session_timeout=10800):
         import run_ddp

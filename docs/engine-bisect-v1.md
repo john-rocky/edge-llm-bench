@@ -19,6 +19,16 @@ New here? [engine-bisect-guide.md](engine-bisect-guide.md) is the one page to st
 A changed **answer** (`--verdict text:contains=…`) is searched in another way, one commit per session: the second half
 of this page.
 
+## Decided, or not yet
+
+Whether a new version is slower is said by one rule, `scripts/changed.py`, and nowhere else. An alert of `regression_watch.py`
+or a row named by hand is not decided, and this tool then gives only its own number:
+"12.0 % lower in this session, not decided yet". `BISECT.md` and `DRAFT.md` say so too.
+
+Not decided, it goes on as far as nothing is built and nothing is billed: records on disk (`--replay`), an attached phone, the
+libraries that moved, the releases on the way. Before the first build and before any billed session it stops with exit 1. A
+person who wants it to go on says `--go`; that starts builds and sessions, it does not decide anything.
+
 ## A slower speed: the questions, cheapest first
 
 1. **Does the drop come back?** The two published builds are launched in turns (old, new, new, old, …) on one unit.
@@ -108,7 +118,7 @@ long a launch takes comes from the records of the row at these versions, later f
 | exit | a slower speed |
 |---|---|
 | 0 | a commit was found, and shown by taking it out |
-| 1 | narrowed to several commits, one candidate that was not shown to be the cause, only parts of the drop, not decided, or a replay whose records end |
+| 1 | not decided yet, and the next step is a build or a billed session (`--go`); narrowed to several commits, one candidate that was not shown to be the cause, only parts of the drop, not decided, or a replay whose records end |
 | 2 | usage |
 | 3 | the two ends of the search stopped showing the drop |
 | 4, 5 | a needed end does not build or `--max-builds`; `--max-sessions` |

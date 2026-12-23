@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """./bench bisect for a slower speed, end to end without a phone, a build or a network.
 
-  python3 scripts/engine_bisect_walk_selftest.py [judge answers early limits unit routes host command noise]   # exit 0 = all passed
+  python3 scripts/engine_bisect_walk_selftest.py [judge answers early undecided limits unit routes host command noise]   # exit 0 = all passed
 
 Two small repositories are made here, an engine with release branches and a library it pins, and a made-up phone whose
 speed follows from the commits that are in a build: so the right answer of every walk is known. Checked: the walk names
@@ -127,9 +127,10 @@ class Phone(routes.Phone):
     speed and drift, a launch its noise; late = the share of launches that come out a quarter slower; builds with a
     library commit of wild come out anywhere. files=True writes them as the phone script does and reads them back."""
 
-    def __init__(self, world, slow, noise=0.03, seed=1, recipe=None, cache=None, files=False, late=0.0, wild=(), keeps=False,
+    def __init__(self, world, slow, noise=0.03, seed=1, recipe=None, cache=None, files=False, late=0.0, wild=(), keeps=False, billed=False,
                  whole=False, lasting=0.0, by=(0.6, 1.7), lucky=False):
         self.world, self.slow, self.noise, self.files, self.late, self.wild = world, slow, noise, files, late, set(wild)
+        self.billed = billed
         self.keeps = keeps  # a build with a commit taken out stays as slow as it was
         self.lucky = lucky  # the first session with a commit taken out reads that build as fast, whatever it is
         self.by = by  # how low and how high the launches of wild come out
@@ -214,12 +215,12 @@ class Maker:
 def case(**more):
     return {"name": "t", "alert": None, "good": "v1.0.0", "bad": "v1.3.0", "row": ROW, "rowSource": "t.cells:1",
             "model": "test/Model-1B", "task": "long-context-1024-gen256", "metric": "prefill", "pass": 1, "backend": "cpu",
-            "drop": None, "operator": None, **more}
+            "drop": None, "operator": None, "decided": True, "go": False, **more}
 
 
-def go(world, root, phone, folder=None, maker=None, clang=None, limit=40, **more):
+def go(world, root, phone, folder=None, maker=None, clang=None, limit=40, say=lambda *_: None, **more):
     made = maker or Maker(world)
-    w = walk.Walk(case(**more), world.registry(root, clang), world.sources, phone, made, folder, limit, 40, 2, lambda *_: None)
+    w = walk.Walk(case(**more), world.registry(root, clang), world.sources, phone, made, folder, limit, 40, 2, say)
     return w.run(), w, made
 
 
@@ -302,6 +303,34 @@ def test_early_ends(world, root):
           res["status"] in ("undecided", "stopped", "narrowed", "not-reproduced"), res["words"])
 
 
+def test_undecided(world, root):
+    """Before scripts/changed.py has called a change: the tool's own number and what costs nothing, no build, no billed session."""
+    slow, said = {world.x[30]: 0.25}, []
+    res, w, made = go(world, root, Phone(world, slow, billed=True), decided=False, drop=0.2)
+    check("not decided: no billed session is started, the reason and the switch are said", res["status"] == "stopped" and res.get("stop") == "word"
+          and w.route.count == 0 and not made.made and "not decided yet" in res["words"] and "--go" in res["words"], res["words"])
+    folder = os.path.join(root, "undecided")
+    res, w, made = go(world, root, Phone(world, slow), folder, decided=False, say=said.append)
+    report.write(w.state, folder)
+    text = "\n".join(said) + report.bisect_md(w.state)
+    check("not decided, a phone that costs nothing: it goes on to the releases, and stops before the first build", res.get("stop") == "word"
+          and w.route.count >= 3 and not made.made and "a build" in res["words"], f"{res} {w.route.count} {made.made}")
+    check("not decided: X % lower in this session, not decided yet; nowhere slow, slower or regression", re.search(
+          r"v1\.3\.0 against v1\.0\.0: -\d+\.\d % \(margin \d+\.\d\), \d+\.\d % lower in this session, not decided yet", text)
+          and report.UNDECIDED in text and not re.search(r"\bslow|regression", text, re.I), text[:1500])
+    for more, title in (({"decided": False, "go": True}, "in these sessions, not decided yet"), ({"decided": True}, " lowers the CPU prompt speed of ")):
+        res, w, made = go(world, root, Phone(world, slow, billed=True), **more)
+        draft = report.draft_md(w.state) if res["status"] == "commit" else ""
+        check(f"{'a person\'s word' if more.get('go') else 'decided'}: builds and billed sessions start, and the draft says only what is decided",
+              res["status"] == "commit" and made.made and title in draft.split("\n\n")[0] and (report.UNDECIDED in draft) == ("go" in more), res["words"] + draft[:400])
+    folder, phone = os.path.join(root, "called-later"), Phone(world, slow, files=True)
+    drafts = []
+    for more in ({"decided": False, "go": True}, {"decided": True}, {"decided": False, "go": True}):
+        res, w, _ = go(world, root, phone, folder, **more)
+        drafts.append((report.UNDECIDED in report.bisect_md(w.state), report.UNDECIDED in report.draft_md(w.state)))
+    check("a search taken up again says of the change what is known now, not at its first start", drafts == [(True, True), (False, False), (True, True)], str(drafts))
+
+
 def test_limits(world, root):
     maker = Maker(world, {world.x[29], world.x[30]})
     res, w, _ = go(world, root, Phone(world, {world.x[30]: 0.3}), maker=maker)
@@ -372,6 +401,8 @@ def test_limits(world, root):
           and res["point"]["sha"] == world.x[30], res["words"])
     parts = sorted(glob.glob(os.path.join(folder, "sessions", "*")))
     res = walk.Walk(case(), world.registry(root), world.sources, routes.Replay(parts[:-1], case()), None, None, 40, say=lambda *_: None).run()
+    free = walk.Walk(case(decided=False), world.registry(root), world.sources, routes.Replay(parts[:-1], case()), None, None, 40, say=lambda *_: None).run()
+    check("replay: what is on disk is read although nothing is decided yet", (free["status"], free["words"]) == (res["status"], res["words"]), free["words"])
     check("replay: the session that was the proof is not its own second one", res["status"] == "waiting" and "no second session" in res["words"], res["words"])
     late = os.path.join(root, "late", "01")
     os.makedirs(late)
@@ -966,7 +997,7 @@ def test_command(world, root):
             code = eb.main([*argv, "--requests", requests], parts=parts)
         return code, out.getvalue()
     slow = {world.x[30]: 0.25}
-    code, out = run("2026-01-01-x", "--campaign", "a", "--max-sessions", "30", phone=Phone(world, slow, files=True))
+    code, out = run("2026-01-01-x", "--campaign", "a", "--max-sessions", "30", "--go", phone=Phone(world, slow, files=True))
     with open(os.path.join(raw, "a", "bisect.json"), encoding="utf-8") as fh:
         st = json.load(fh)
     check("an alert's id is enough: versions, row, metric and drop come from it; exit 0", code == 0
@@ -990,6 +1021,9 @@ def test_command(world, root):
         code, out = run(f"{cells}:2", "--good", "v1.3.0", "--bad", "v1.3.1", "--metric", "prefill", "--campaign", "g", *more, phone=Phone(world, slow))
         check(f"two versions built from one commit{' (--dry-run)' if more else ''}: refused before any session", code == 2 and "are one source" in out, f"{code} {out[-300:]}")
     del world.tag["v1.3.1"]
+    code, out = run("2026-01-01-x", "--campaign", "h", phone=Phone(world, slow, files=True))
+    check("an alert that scripts/changed.py has not called: exit 1 before the first build", code == 1 and "not decided yet" in out
+          and "BISECT_DONE status=stopped" in out, f"{code} {out[-300:]}")
     before = sorted(glob.glob(os.path.join(root, "**"), recursive=True))
 
     def refuse(*_a, **_k):
@@ -1044,6 +1078,7 @@ def main():
     try:
         world = World(root)
         tests = {"judge": lambda: (test_judge(), test_records(world, root)), "answers": lambda: test_answers(world, root), "early": lambda: test_early_ends(world, root),
+                 "undecided": lambda: test_undecided(world, root),
                  "limits": lambda: test_limits(world, root), "unit": lambda: test_unit(root), "routes": lambda: test_routes(root),
                  "host": lambda: (test_build_folder(root), test_host(root)), "command": lambda: test_command(world, root), "noise": lambda: test_noise(world, root)}
         for name in sys.argv[1:] or tests:  # routes needs the folders unit makes

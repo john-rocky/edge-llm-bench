@@ -6,6 +6,7 @@ import os
 
 from . import builds, judge, launches, sources, walk
 
+UNDECIDED = "Not decided yet: scripts/changed.py has not called this change. The numbers here are those of these sessions."
 PLACE = {"litert_lm": "LiteRT-LM", "litert": "LiteRT"}
 WORDS = {"prefill": "prompt speed", "decode": "reply speed"}
 HEAD = {"commit": "The change was found", "merge": "The change was found, a merge of several commits",
@@ -45,7 +46,7 @@ def step_text(step):
         out += [where + (f", noise of a launch {100 * (math.exp(math.sqrt(step['noise'][0])) - 1):.1f} %" if step.get("noise") else "") + "."]
         out += [f"- {w}" for _, w in step.get("unlike", ())] + [f"- {w}" for w in step.get("remarks", ())]
     if step.get("pins"):
-        out += ["| library | fast | slow | read from |", "|---|---|---|---|"]
+        out += ["| library | older | newer | read from |", "|---|---|---|---|"]
         out += [f"| {n} | {(a or 'unknown')[:12]} | {(b or 'unknown')[:12]} | {fb if fa == fb else fa + '; ' + fb} |"
                 for n, (a, b, fa, fb) in step["pins"].items()] + [""]
     return out + ["", f"**{step.get('answer', 'no answer yet')}**", ""]
@@ -56,6 +57,8 @@ def bisect_md(state):
     out = [f"# {HEAD.get(res['status'], res['status'])}: {WORDS[case['metric']]}, {case['good']} -> {case['bad']}", "", res["words"] + ".", "",
            f"Row: `{case['row']}` ({case['rowSource']}). Pass {case['pass']} of each launch counts. "
            f"The alert said {pc(case['drop']) if case.get('drop') else 'no number'}. Differences are read inside one session only.", ""]
+    if not case.get("decided"):
+        out += [UNDECIDED, ""]
     if res["status"] == "waiting":
         out += [f"Next session, on one device in turns: {', '.join(f'`{x}`' for x in res['needs'])}.", ""]
     for head, rows in (("Ruled out", [f"{a}: {b}" for a, b in state["ruledOut"]]), ("Smaller parts of the drop", state.get("parts", [])), ("Open", state["open"]),
@@ -95,11 +98,11 @@ def build_lines(state):
     flags = "--config=android_arm64 --enable_platform_specific_config"
     target = "//runtime/engine:litert_lm_advanced_main"
     if line == "litert_lm":
-        return out + [f"bazelisk build {flags} {target}   # slow", f"git revert --no-edit {'-m 1 ' if res.get('inside') else ''}{sha}",
+        return out + [f"bazelisk build {flags} {target}   # with the change", f"git revert --no-edit {'-m 1 ' if res.get('inside') else ''}{sha}",
                       f"bazelisk build {flags} {target}   # without the change"]
     pin = table_[line][1]
     return out + [f"git clone https://github.com/{sources.REPOS[line]} ../{line} && git -C ../{line} checkout {pin}",
-                  f"bazelisk build {flags} --override_repository={line}=$PWD/../{line} {target}   # slow",
+                  f"bazelisk build {flags} --override_repository={line}=$PWD/../{line} {target}   # with the change",
                   f"git -C ../{line} revert --no-edit {'-m 1 ' if res.get('inside') else ''}{sha}",
                   f"bazelisk build {flags} --override_repository={line}=$PWD/../{line} {target}   # without the change"]
 
@@ -109,9 +112,12 @@ def draft_md(state):
     point, line, (step, sessions) = res["point"], res["line"], shown_by(state)
     drop, opts = res["drop"], dict(p.partition("=")[::2] for p in case["row"].split()[4:])
     short, what = point["sha"][:9], WORDS[case["metric"]]
-    head = f"{name_of(line)} {short} lowers the {case['backend'].upper()} {what} of {case['model'].split('/')[-1]}"
-    out = ["<!-- A draft for a person to read, check and rewrite. scripts/engine_bisect.py never sends it. -->", f"# {head}", "",
-           f"{case['model']} (`{opts.get('file', '')}`) on {step['device'] if step else 'the device'}, {case['backend'].upper()} backend: LiteRT-LM {case['bad']} "
+    of = f"{case['backend'].upper()} {what} of {case['model'].split('/')[-1]}"
+    head = (f"{name_of(line)} {short} lowers the {of}" if case.get("decided") else
+            f"{name_of(line)} {short}: the {of} is {abs(judge.pct(drop)):.0f} % lower in these sessions, not decided yet")
+    out = ["<!-- A draft for a person to read, check and rewrite. scripts/engine_bisect.py never sends it. -->", f"# {head}", ""]
+    out += [] if case.get("decided") else [UNDECIDED, ""]
+    out += [f"{case['model']} (`{opts.get('file', '')}`) on {step['device'] if step else 'the device'}, {case['backend'].upper()} backend: LiteRT-LM {case['bad']} "
            f"has {abs(judge.pct(drop)):.0f} % less {what} than {case['good']}, both {'built one way and ' if state.get('oneWay') else ''}launched in turns on one device.", "",
            f"The change is [{short}]({link(line, point['sha'])}) of {name_of(line)}, {point['date']}, \"{point['subject']}\"."]
     f = res["takeOut"]["facts"]
@@ -223,6 +229,8 @@ def dry_run(case, registry, src, route, args, folder):
               f"{len(job['push'])} files")
         for a in job["args"]:
             print(f"    {a}")
+    if not case.get("decided") and not case.get("go"):
+        print("not decided yet: a build or a billed session starts when scripts/changed.py has called the change, or with --go")
     print("then:")
     outlook(case, registry, src, route, args)
     return 0

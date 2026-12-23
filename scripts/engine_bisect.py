@@ -3,7 +3,7 @@
 
   ./bench bisect <alert id | cells file:line> [--good v0.18.0 --bad v0.19.0] --route ddp:<id> | adb:<key>
       [--metric prefill|decode] [--operator fully-connected] [--build-host <ssh name> --build-work DIR --build-ndk DIR]
-      [--dry-run] [--replay <folder of records>]...
+      [--dry-run] [--go] [--replay <folder of records>]...
 
 A slower speed is walked by scripts/engine_bisect_lib/walk.py: the builds launched in turns on one unit, the cheap
 questions first (does the drop come back, is it our own build, which library moved), then releases, then commits, each
@@ -52,7 +52,8 @@ Exit codes: 0 the boundary commit found; 1 inconclusive (the boundary lies among
 listed); 2 usage; 3 an endpoint does not give its verdict; 4 three builds in a row failed;
 5 --max-sessions reached before a conclusion; 6 the route refused or failed (its output in the
 probe's run.log); 7 a session ran past --session-timeout (cancelled); 8 (speed) the walk ended before any search:
-the drop did not come back, or came from the run's state or from our own build.
+the drop did not come back, or came from the run's state or from our own build; 1 (speed) also a walk that stops before
+a build or a billed session because the change is not decided yet (--go).
 
 Outputs in results/raw/<campaign>/ (BENCH_RAW_ROOT moves results/raw): bisect.json (range; every
 probe: sha, date, subject, label, LITERT_REF, the GPU accelerator's sha256, session, verdict, the
@@ -102,7 +103,7 @@ POLL_S = 10
 UPLOAD_LIMIT_S = 1800  # run_ddp's uploads before the POST
 
 EXIT = {"found": 0, "inconclusive": 1, "usage": 2, "endpoint": 3, "builds": 4, "sessions": 5,
-        "route": 6, "timeout": 7, "no-change": 8}
+        "route": 6, "timeout": 7, "no-change": 8, "word": 1}
 
 
 class Stop(Exception):
@@ -1837,6 +1838,8 @@ def parse_args(argv):
     sp.add_argument("--max-builds", type=int, default=16, help="builds at most (default 16)")
     sp.add_argument("--turns", type=int, default=2, help="rounds of a session, two launches of each build a round (default 2)")
     sp.add_argument("--release-by", help="adb: 'HH:MM' or none, in place of the phone's release_by")
+    sp.add_argument("--go", action="store_true", help="a person's word: builds and billed sessions may start although "
+                    "scripts/changed.py has not called the change yet")
     sp.add_argument("--replay", action="append", default=[], metavar="DIR", help="answer from records on disk only (repeatable)")
     sp.add_argument("--names", metavar="FILE", help="replay: JSON {name in the records: build label or {label, note}}")
     args = ap.parse_args(argv)
@@ -1916,7 +1919,8 @@ def walk_main(args, parts=None):
     folder = os.path.join(os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw"), campaign)
     case = {"name": campaign, "alert": (alert or {}).get("id"), "good": good, "bad": bad, "row": row, "rowSource": where,
             "model": row.split()[2], "task": row.split()[3], "metric": metric, "pass": args.nth, "backend": backend,
-            "drop": -math.log1p(pct / 100.0) if pct and -100 < pct < 0 else None, "operator": args.operator}
+            "drop": -math.log1p(pct / 100.0) if pct and -100 < pct < 0 else None, "operator": args.operator,
+            "decided": bool((alert or {}).get("decided")), "go": args.go}
     clones = dict({"litert_lm": args.src}, **dict(c.split("=", 1) for c in args.clone))
     src = parts.get("sources") or sources.Sources(clones, os.path.join(HOME, ".cache", "edge-llm-bench", "bisect-sources"))
     linux = None
