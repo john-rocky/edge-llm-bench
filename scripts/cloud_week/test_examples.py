@@ -237,10 +237,11 @@ class WorkflowTextTest(unittest.TestCase):
                 self.assertRegex(text, rf"\n +{name}: \$\{{\{{ secrets\.{name} \}}\}}")
 
     def test_an_example_gives_the_workflow_what_it_takes(self):
-        """GitHub refuses a file that names an input the called workflow does not have, or leaves out a secret it requires."""
+        """GitHub refuses a file that names an input or a secret the called workflow does not have, or leaves out a secret it requires."""
         inputs, secrets = WORKFLOW.read_text().split("\npermissions:")[0].split("    secrets:\n")
         inputs = set(re.findall(r"^      ([\w-]+):$", inputs, re.M))
         required = set(re.findall(r"^      (\w+): \{required: true", secrets, re.M))
+        secrets = set(re.findall(r"^      (\w+): \{required: ", secrets, re.M))
         self.assertTrue(inputs and required)
         callers = []
         for path in sorted(EXAMPLES.glob("*.yml")):
@@ -252,6 +253,7 @@ class WorkflowTextTest(unittest.TestCase):
                      for part in ("with", "secrets")}
             self.assertLessEqual(given["with"], inputs, path.name)
             self.assertLessEqual(required, given["secrets"], path.name)
+            self.assertLessEqual(given["secrets"], secrets, path.name)
         self.assertIn("weekly-phones.yml", callers)
 
     def test_the_example_for_a_mac_starts_the_command_of_the_schedule(self):
