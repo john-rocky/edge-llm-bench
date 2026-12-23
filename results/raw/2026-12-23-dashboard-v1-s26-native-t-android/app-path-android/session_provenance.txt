@@ -1,0 +1,5 @@
+session start 2026-12-23 07:17:21 cells=/Users/USER/code/standup/drafts/2026-12-19-bench-weekly/weekly-mac/native-t-android.cells cooldown=120s
+gate retry litert-lm-cpu litert-community/Qwen3.5-0.8B native-benchmark-1024x256 regime=warm verdict=SPREAD 38.6 (block re-run, not interleaved)
+gate retry llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF native-benchmark-1024x256 verdict=SPREAD 5.8 (block re-run, not interleaved)
+gate retry litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm verdict=SPREAD 5.2 (block re-run, not interleaved)
+gate retry llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 verdict=SPREAD 9.7 (block re-run, not interleaved)

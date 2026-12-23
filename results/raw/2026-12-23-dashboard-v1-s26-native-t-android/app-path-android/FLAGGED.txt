@@ -1,0 +1,1 @@
+GATE_FAIL litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 regime=warm first='SPREAD 5.2' retry='SPREAD 6.4' (retry kept; ⚠ downstream)
