@@ -3,6 +3,7 @@
   "devices": {
     "Mac16,9": {
       "display": "Mac Studio (M4 Max, 16-core CPU / 40-core GPU, 128 GB)",
+      "cpu_cores": 16,
       "gbps": 546,
       "basis": "vendor",
       "source": "Apple, 'Mac Studio (2025) - Tech Specs' (support.apple.com/en-us/122211): M4 Max with 16-core CPU / 40-core GPU — '546GB/s memory bandwidth' (the 14-core CPU / 32-core GPU bin is '410GB/s'). Also Apple Newsroom 2024-10-30, 'Apple introduces M4 Pro and M4 Max': 'M4 Max supports up to 128GB of fast unified memory and up to 546GB/s of memory bandwidth'. This host is the 40-core GPU bin (system_profiler SPDisplaysDataType: Total Number of Cores: 40; hw.memsize 128 GB, read 2026-09-08).",

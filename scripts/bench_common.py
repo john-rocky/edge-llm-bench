@@ -241,6 +241,14 @@ def _load_json(path):
         return {}
 
 
+def another_chip(record):
+    """Is a record from a device of one of our models with another chip? Apple sells one Mac model with two ("Mac16,9": 16 processor
+    cores and 40 GPU cores, or 14 and 32), and of the chip a record holds the number of processor cores alone."""
+    device = record.get("device") or {}
+    ours = _load_json(BANDWIDTH_JSON).get("devices", {}).get(device.get("modelIdentifier"), {}).get("cpu_cores")
+    return bool(ours and device.get("processorCount") and ours != device["processorCount"])
+
+
 def bandwidth_ceiling(device_identifier: str):
     """-> (gbps, basis, source) for a record's device.modelIdentifier, or
     (None, basis, source) when the registry says nothing citable exists."""

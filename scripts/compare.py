@@ -40,7 +40,7 @@ import uuid
 from urllib.parse import quote
 
 import answer_check
-from bench_common import atomic_write
+from bench_common import another_chip, atomic_write
 import bench_setup
 import build_summary
 import cell_gate
@@ -1826,8 +1826,8 @@ def require_measured_cells(manifest, rows):
 
 def doubts(records):
     """{(runtime, model id, task): [words]}: the numbers of a Mac or iPhone sitting that cannot be true by its own records
-    (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build. No field of
-    a record says that a GPU's row ran on the CPU, or that a prompt came from a cache. Such a number stays in the table and is in
+    (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build, where the chip is
+    ours too. No field of a record says that a GPU's row ran on the CPU, or that a prompt came from a cache. Such a number stays in the table and is in
     no order; scripts/session_check.py holds a sitting of the dashboard for the same findings."""
     import record_truth
     import session_check
@@ -1847,7 +1847,7 @@ def doubts(records):
         for cell in found:
             found[cell] += [words] if " ".join(map(str, cell)) in words else []
     summary = ROOT / "results" / "summary" / "device-runs.csv"
-    if summary.is_file():
+    if summary.is_file() and not any(another_chip(record) for _, record in records):
         with open(summary, newline="", encoding="utf-8") as fh:
             for row in csv.DictReader(fh):
                 older[build_of(row)][row["campaign"]].append(row)

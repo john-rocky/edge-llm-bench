@@ -2261,6 +2261,27 @@ class CompareTest(unittest.TestCase):
         self.assertIn("  no order: llama.cpp ", output)
         self.assertIn("reply speed 30.0, but 90.0 on the same build in 2026-12-01-earlier-mac", output)
 
+    def test_a_mac_with_another_chip_is_not_held_against_our_number(self):
+        """One model identifier, two chips: an honest number of the smaller one lies further off than sitting_facts.MOVED."""
+        def rows(day, speed, cores):
+            out = []
+            for i in range(4):
+                record = self.mac_record("mlx-swift", {"id": "org/mlx", "quantization": "4bit"}, "long-context-1024-gen256", i, speed)
+                record.update(timestamp=f"2026-12-{day}T00:00:{i * 9:02d}Z", engineVersion="ca661dc6", outputSample="The model answers without a network. " * 6)
+                record["device"]["processorCount"] = cores
+                out.append((build_summary.device_row(f"results/raw/2026-12-{day}-x-mac/x.jsonl", record, {}, campaign=f"results/raw/2026-12-{day}-x-mac"), record))
+            return out
+        summary = compare.ROOT / "results/summary"
+        summary.mkdir(parents=True, exist_ok=True)
+        earlier = [build_summary.as_csv_row(row) for row, _ in rows(20, 360, 16)]
+        with open(summary / "device-runs.csv", "w", newline="") as fh:
+            table = csv.DictWriter(fh, list(earlier[0]))
+            table.writeheader()
+            table.writerows(earlier)
+        self.assertEqual(compare.doubts(rows(23, 250, 14)), {})
+        for cores in (16, None):        # our chip, and a record that does not say
+            self.assertIn("on the same build in 2026-12-20-x-mac", str(compare.doubts(rows(23, 250, cores))))
+
     def test_mlx_is_compared_with_its_last_number_whatever_its_context(self):
         """A prompt answered from MLX's cache: no field says it, and the dashboard runs MLX at another context than a comparison."""
         def rows(day, prompt, context):
