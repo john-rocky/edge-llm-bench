@@ -76,7 +76,8 @@ None called a wrong commit shown; the walks that did not reach the commit said s
 ## What it needs
 
 - **A phone.** `ddp:<id>`: one Device Run job per session, all builds in it (billed). `adb:<key of
-  ops/dashboard-v1/schedule.json>`: an attached phone, under the same hold and `release_by` as every other driver. Both run
+  ops/dashboard-v1/schedule.json>`: an attached phone, only one that is entered in that file (the phones this repository
+  measures at night), under the same hold and `release_by` as every other driver. Both run
   `android/ddp/turns_unit.sh`. That script works on the phone by itself. When the walk ends in the middle of a session
   (Ctrl-C, a TERM, the session's time is over), it stops the script first and gives the phone back then; while the phone
   does not answer it stays held, which is printed. Only `kill -9` leaves the script at work with no hold: the next
@@ -115,29 +116,52 @@ walk's own sessions.
 
 # A changed answer: one commit per session
 
-`scripts/engine_bisect.py` finds the LiteRT-LM commit at which one cells row changes its verdict on one device:
-given a good and a bad build, it builds and runs the commits between them in git bisect's order until one
-commit is left. It replaces the by-hand bisect of 2026-09-17
-(`results/raw/2026-09-17-rope-composite-accel-swap-s26-android/NOTES.md`), which took seven judged probes, a
-step-script fix and a restart to name `96b4819c`.
+`./bench bisect` with `--verdict 'text:contains=<words>'` (`scripts/engine_bisect.py`) finds the LiteRT-LM commit at
+which a model's answer on a phone changed: a build on one side of it answers with those words, a build on the other
+side does not. It builds commits between a good and a bad one, runs each on a phone, halves the range and goes on until
+one commit is left. It writes an issue draft for you and sends nothing.
+
+The phone is a rented one of Google's Device Run (`--route ddp:<id>`; the ids are in `android/ddp/devices.json`). It
+cannot use a phone on your cable yet. You need:
+
+- a Google Cloud project with the Device Run API and a bucket, with `gcloud` signed in ([ddp-phone.md](ddp-phone.md));
+- `huggingface_hub`, and the model file in your Hugging Face cache;
+- a full clone of LiteRT-LM (not a partial one);
+- to build it: an Android NDK (r28b or newer, `ANDROID_NDK_HOME`), `bazelisk` and `git-lfs`.
+
+In this clone:
 
 ```bash
-# the plan: the range, the first probes with their build and run commands, the route's plan of the first one
-scripts/engine_bisect.py --good 945edf3 --bad 8cd9c91e \
-    --cells matrices/dashboard-0180-s26-s3.cells --row 13 \
-    --row-option revision=73fbc3fe8271c162a603ee66f6e7ed25b6211195 \
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/google-ai-edge/LiteRT-LM ~/LiteRT-LM
+hf download litert-community/Qwen3-1.7B Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --revision 73fbc3fe8271c162a603ee66f6e7ed25b6211195
+echo 'android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm revision=73fbc3fe8271c162a603ee66f6e7ed25b6211195' > mine.cells
+
+# the plan: the range, the most sessions it can take, the first builds. Nothing is built, run or billed
+./bench bisect --src ~/LiteRT-LM --good 945edf3 --bad 8cd9c91e --cells mine.cells --row 1 \
     --verdict 'text:contains=on-device ai' --route ddp:m1q-36 --dry-run
-# the bisect: builds on your computer, one Device Run session per probe (billed)
-scripts/engine_bisect.py --good 945edf3 --bad 8cd9c91e \
-    --cells matrices/dashboard-0180-s26-s3.cells --row 13 \
-    --row-option revision=73fbc3fe8271c162a603ee66f6e7ed25b6211195 \
-    --note notes.md \
+
+# the search, billed to your project
+./bench bisect --src ~/LiteRT-LM --good 945edf3 --bad 8cd9c91e --cells mine.cells --row 1 \
     --verdict 'text:contains=on-device ai' --route ddp:m1q-36 \
-    --runs 1 --max-sessions 12 --campaign 2026-10-18-bisect-rope-s26-ddp-m1q-36-rev73fbc3fe-android
+    --project <your project> --bucket gs://<your bucket>
 ```
 
-`--row-option KEY=VALUE` sets one option of the row for every probe (here the model file's Hub commit; `runs=` is
-`--runs`), `--note FILE` puts a paragraph into `bisect.json` and `BISECT.md`.
+For your own case, change `--good` and `--bad` (a commit, tag or branch of the clone), the words after `contains=`
+and the line in `mine.cells` (engine, model, task, `backend`, `file`, `revision`; `--row` is its line number). In this
+example the good commit is the newer one, so the search is for the commit that brought the words back.
+
+**What it costs and how long it takes.** One session on the phone for each commit it tries. The example has 152 commits
+and takes at most 10 sessions (`--max-sessions`). The dry run plans about 5 minutes of a Galaxy S26 for a session: at
+0.083 dollars a minute about 0.45 dollars, about 4 dollars for 10. From April 2027 Google names 0.20 dollars a minute,
+so about 11 dollars for 10. A first build takes 10 to 20 minutes and a few GB; later ones use its cache. Builds and
+sessions run one after the other, and each session also waits for a free phone.
+
+**Its limits.** It looks only for words in the answer. It tries LiteRT-LM commits on the first-parent line, and the GPU
+accelerator that a commit brings moves with it. A session may land on another phone of the same model. More under
+[Limits](#limits).
+
+`--row-option KEY=VALUE` sets one option of the row for every session, and `--note FILE` puts a paragraph of yours into
+`bisect.json` and `BISECT.md`.
 
 ## What it decides
 
