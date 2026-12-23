@@ -363,10 +363,10 @@ def _same_version(line, metric, last, over=()):
 def _fallen_again(line, points, metric, last, over):
     """_fallen, session after session: those of a fall that was told and taken back are no level for the ones after it. With the day
     of the last recovery under "recovered"."""
-    fall, told, gone, day = None, [], set(), None
+    fall, told, gone, day, known = None, [], set(), None, {}
     for n, p in enumerate(points, 1):
         kept = [q for q in points[:n] if q["sitting"] not in gone]
-        before, fall = fall, _fallen(line, kept, metric, last) if len(kept) > 1 else None
+        before, fall = fall, _fallen(line, kept, metric, last, known) if len(kept) > 1 else None
         found = [_over(told, p, _step(before["prev"], p, metric)["pct"])] if told and not fall else []
         told = kept[-fall["times"]:] if fall and (told or fall["waits"] or fall["verdict"] in CALLED) else []
         for back in (*found, *(o for o in over if o["began"] <= p["began"] and not o["low"] <= gone)):
@@ -374,13 +374,19 @@ def _fallen_again(line, points, metric, last, over):
     return dict(fall, recovered=day) if fall and day else fall
 
 
-def _fallen(line, points, metric, last):
-    """The step of the last of these sessions where they have fallen, else None."""
+def _fallen(line, points, metric, last, known):
+    """The step of the last of these sessions where they have fallen, else None. known: which session lies below which, kept from call to
+    call, for a version that is measured every day has hundreds of them."""
     limit = min(changed.place_limit(*_where(line, metric)), THIRD)
 
     def below(p, base):
-        old, now = _side(base, metric), _side(p, metric)
-        return min(old["n"], now["n"]) > 1 and now["high"] < old["low"] and changed.swing(old, now) >= limit
+        key = id(p), id(base)
+        if key not in known:
+            old, now = _side(base, metric), _side(p, metric)
+            known[key] = min(old["n"], now["n"]) > 1 and now["high"] < old["low"] and changed.swing(old, now) >= limit
+        return known[key]
+    if not any(below(points[-1], base) for base in points[:-1]):
+        return None
 
     def fell(count, half):
         found = ([below(p, base) for base in points[:-count]] for p in points[-count:])      # one after the other: the first that is not lower ends it
