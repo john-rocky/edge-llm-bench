@@ -318,7 +318,10 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
         etag = opts.get("engine-build") or pins.get("android_pins", {}).get("llama.cpp")
         entry = pins.get("llama.cpp", {}).get(etag)
         if not entry:
-            raise SystemExit(f"android/engine-pins.json has no llama.cpp {etag} entry")
+            what = f"android/engine-pins.json has no llama.cpp {etag} entry"
+            # a release has two Android files, and only those that the weekly phones run are entered: a phone that runs the other one goes
+            # without the rows of that release
+            raise NotHere(what) if opts.get("beside") else SystemExit(what)
         local_dir = os.path.join(bin_dir, f"llama-{etag}")
         if not os.path.isdir(local_dir):
             local_dir = os.path.join(bin_dir, etag)

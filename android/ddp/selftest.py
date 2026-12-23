@@ -3396,6 +3396,15 @@ def check_gaps(tmp):
         rc, printed = run_driver([cells, "--device", "akita-35", "--project", "p", "--bucket", "gs://b",
                                   "--bin-dir", os.path.join(tmp, "gaps", "no-builds")], {"BENCH_RAW_ROOT": os.path.join(tmp, "gaps", "raw")})
     ok(rc == 2 and not os.path.exists(os.path.join(tmp, "gaps", "raw")), f"no row can run from this host: exit 2, not 0 ({rc})")
+    # a newer release whose file for this phone is not entered costs its own row; a build that a row names without beside= stops the plan
+    row = "android llama.cpp org/M short-chat file=m.gguf engine-build=b99999"
+    for name, line in (("beside", row + " beside=b99999"), ("own", row)):
+        cells = os.path.join(tmp, "gaps", f"no-entry-{name}.cells")
+        write(cells, line + "\n")
+        rc, printed = run_driver([cells, "--device", "caiman-35", "--project", "p", "--bucket", "gs://b", "--dry-run",
+                                  "--bin-dir", os.path.join(tmp, "gaps", "no-builds")], {})
+        ok((rc == 0 and '"reason": "engine-build-not-on-this-host"' in printed) if name == "beside" else "has no llama.cpp b99999 entry" in str(rc),
+           f"a llama.cpp build without an entry, {name}: {rc!r}")
     work, ndk = os.path.join(tmp, "gaps", "work"), os.path.join(tmp, "gaps", "ndk")
     os.makedirs(ndk)
     r = subprocess.run(["bash", os.path.join(run_ddp.ROOT, "android", "scripts", "build_litert_lm_step.sh"), "--work", work,
