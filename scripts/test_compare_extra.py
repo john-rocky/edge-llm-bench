@@ -828,7 +828,23 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
             self.assertEqual(rc, 0, error)
             self.assertIn("(same bits)", output)
             self.assertEqual({entry["read_from"] for entry in render_leaderboard.READ_HERE.values()},
-                             {f"{manifest['base']}/{file['ref']}" for file in manifest["files"]})
+                             {f"{manifest['base']}/{file['ref'].removeprefix(f'{Path.home()}/')}" for file in manifest["files"]})
+
+    def test_the_names_of_an_own_file_tell_a_mixture_of_experts(self):
+        """A step of one reads few of its weights, so with weights of two widths nobody knows what a step reads. The name of the model,
+        of the file or of a folder says that it is one. The home folder of the reader says nothing."""
+        width = {"weights": 100, "bpw": 8.5, "widths": {"8": 0.9, "4": 0.1}}
+        bits = {"format": "gguf", "bpw": 8.5, "tied_head": True, "groups": {"body": width, "embedding": width}}
+        cache = "/home/moe/.cache/huggingface/hub/models--myteam--Big-30B-A3B-8bit/snapshots/0123456789abcdef"
+        for base, ref, step in (("myteam/MyModel", "/home/moe/models/mine.gguf", 8.5), ("myteam/MyModel", "/home/moe/Big-30B-A3B/mine.gguf", None),
+                                ("myteam/MyModel", cache, None), ("myteam/MyModel", "/home/moe/big_30b_a3b_mixed.gguf", None),
+                                ("myteam/MyModel", "/home/moe/Big-30B-A3B-Q8_0.gguf", None), ("myteam/MyMoE", "/home/moe/mine.gguf", None),
+                                ("myteam/MyModel", "/home/moe-models/mine.gguf", None)):
+            with self.subTest(base=base, ref=ref), patch.dict(render_leaderboard.READ_HERE, clear=True), \
+                    patch.object(Path, "home", return_value=Path("/home/moe")):
+                files = [{"runtime": "llama.cpp", "model_id": "local/x", "sha256": "a" * 64, "local": ref, "ref": ref, "bits": bits}]
+                self.assertEqual(list(compare.comparison_rows(self.work, {"set": "w8", "base": base, "files": files}, {})), [])
+                self.assertEqual(render_leaderboard._step_bits(render_leaderboard.READ_HERE["a" * 64]), step)
 
     def test_report_with_core_ai_alone_says_that_it_ran_on_the_gpu(self):
         rc, directory, error = self.capture(runtimes=("core-ai",))

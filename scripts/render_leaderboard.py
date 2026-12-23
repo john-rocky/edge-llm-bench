@@ -413,7 +413,7 @@ def bits_apart(a, b):
 
 
 # A step of a mixture of experts reads a few of its experts and all the rest: a small share of wider weights is then a large share of a step
-_EXPERTS = re.compile(r"-a\d+(\.\d+)?b\b|moe|inkling-2-mini", re.I)
+_EXPERTS = re.compile(r"[-_]a\d+(\.\d+)?b(?![a-z0-9])|moe|inkling-2-mini", re.I)
 EXPERTS_WIDTH = 0.999
 
 
