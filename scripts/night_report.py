@@ -40,6 +40,7 @@ import collections
 import csv
 import datetime
 import glob
+import hashlib
 import importlib
 import itertools
 import json
@@ -1591,10 +1592,19 @@ def ended_short(week, monday, known):
 
 # ---------------------------------------------------------------- the findings
 
-def build(schedule, now, probes, before=None):
+def lists_mark(schedule):
+    """A mark that changes with the schedule and with what stands in the lists of the week."""
+    h = hashlib.sha256(json.dumps(schedule, sort_keys=True).encode())
+    for f in sorted(filter(None, weekly_files(schedule))):
+        h.update("\n".join([f, *job.read_lines(os.path.join(ROOT, f))]).encode())
+    return h.hexdigest()[:16]
+
+
+def build(schedule, now, probes, before=None, earlier=None):
     """The facts of the sheet, from the last whole report (`before`; at least a day, at most a week) to now -> {"first": the
     numbers that are watched, "head": the night in one line, "should", "ran", "pages", "stopped", "next": [lines],
-    "verdicts": [(key, verdict, words)], "findings": [Finding], "counts": [(name, words)]}."""
+    "verdicts": [(key, verdict, words)], "findings": [Finding], "counts": [(name, words)], "left_out": {"week", "mark", "lists"}: what
+    never had room in this week}. `earlier`: the "left_out" of the week before."""
     schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
@@ -1909,10 +1919,16 @@ def build(schedule, now, probes, before=None):
         stopped += [f"last week ended without: {text}; this week's nights measure them again"] if text else []
     # a run that was made all the same (in the daytime, by hand) is no shortage any more
     never = {k: [plan[k]["tags"][f] for f in plan[k]["never"] if f in plan[k]["missing"]] for k in plan}
+    # that some lists have no room is known from the schedule, and nobody has to act on it in the morning. More of them than
+    # the week before, with the same lists and hours, is news: the runs take longer
+    left_out = {"week": f"{monday:%F}", "mark": lists_mark(schedule), "lists": sorted(f"{k} {plan[k]['tags'][f]}" for k in plan for f in plan[k]["never"])}
     if any(never.values()):
         text = "; ".join(f"{k} {', '.join(v)}" for k, v in never.items() if v)
-        findings.append(Finding("plan", True, f"the week has no room for: {text} (also when no night is lost)",
-                                look("ops/dashboard-v1/schedule.json"), "no room", "shorten the lists or give the phones more hours there"))
+        same = isinstance(earlier, dict) and earlier.get("mark") == left_out["mark"]
+        more = [x for k, v in never.items() for x in (f"{k} {t}" for t in v) if x not in (earlier.get("lists") or [])] if same else []
+        findings.append(Finding("plan", bool(more), f"the week has no room for: {text} (also when no night is lost)"
+                                + (f"; the week before had room for {', '.join(more)}, with the same lists and the same hours" if more else ""),
+                                look("ops/dashboard-v1/schedule.json"), "; ".join(more), "the runs take longer than they did: shorten the lists or give the phones more hours there"))
 
     # the verdicts
     person = {f.id.split(":")[1] for f in findings if f.person and f.id.startswith(("build:", "person:", "config:", "ddp:", "held:"))}
@@ -2035,7 +2051,7 @@ def build(schedule, now, probes, before=None):
     if late:
         head += f"; measured and not on main: {len(late)} session{'' if len(late) == 1 else 's'}"
     first = f"Nights without a hand, this week: {counts[0][1]}; last week: {counts[1][1]}. Empty cells of the page: {empty}."
-    return {"first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
+    return {"left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
             "findings": findings, "counts": counts}
 
 
@@ -2309,7 +2325,9 @@ def main(argv=None):
         job.device_ids.merge(schedule["devices"])
         job.register_devices(schedule)
         probes = Probes(read_json(args.probes, {}) if args.probes else None)
-        facts = build(schedule, now, probes, before)
+        out = last.get("left_out") if isinstance(last.get("left_out"), dict) else {}
+        earlier = last.get("left_out_before") if out.get("week") == f"{job.week_start(now):%F}" else out        # of the week before, whichever day it is
+        facts = build(schedule, now, probes, before, earlier)
         if before and now - before > datetime.timedelta(hours=MISSED_H):
             facts["stopped"].insert(0, f"this check itself made no report between {before:%m-%d %H:%M} and now; this one covers the time since")
         state = read_json(os.path.join(MORNING, "state.json"), {})
@@ -2326,7 +2344,7 @@ def main(argv=None):
                 state = read_json(os.path.join(MORNING, "state.json"), {})
                 print(words, file=sys.stderr)
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
-        write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"),
+        write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
                                                                    "seconds": round(time.monotonic() - t0, 1), "called": len(calls), "sent": sent}))
         return 0
     except Exception as e:  # noqa: BLE001 — whatever it was, the failure leaves its line

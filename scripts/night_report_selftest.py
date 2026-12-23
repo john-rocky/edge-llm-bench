@@ -203,14 +203,27 @@ def week_cases(nr):
 
     w = Week(nr, files=9)
     w.night(0, "r1")
-    c = w.calls(at(0))
-    ok(starts(c, "plan") and "p1 r8, r9" in c["plan"].what, "a week that never had room: said as the plan's shortage, not as a night that failed")
+    f = w.facts(at(0))
+    plan = next(x for x in f["findings"] if x.id == "plan")
+    ok(not [x for x in f["findings"] if x.person] and "the week has no room for: p1 r8, r9 (also when no night is lost)" in plan.what,
+       "a week that never had room: a line of the sheet, nobody is called, and it is not told as a night that failed")
+    # the week before had room for r9: with the same lists and hours that is news, after a change of them it is not
+    probes, before = nr.Probes(w.save()), dict(f["left_out"], week="2026-02-23", lists=["p1 r8"])
+    ask = lambda **other: next(x for x in nr.build(w.schedule, at(0), probes, None, dict(before, **other))["findings"] if x.id == "plan")      # noqa: E731
+    ok(f["left_out"]["lists"] == ["p1 r8", "p1 r9"] and f["left_out"]["week"] == f"{MON:%F}", "what is left out is kept with its week")
+    grown = ask()
+    ok(grown.person and "the week before had room for p1 r9, with the same lists and the same hours" in grown.what, "one more list left out than the week before, and nobody changed anything: a person")
+    ok(not ask(lists=["p1 r8", "p1 r9"]).person and not ask(lists=["p1 r7", "p1 r8", "p1 r9"]).person, "the same ones, or fewer: a line")
+    ok(not ask(mark="another").person, "the lists or the schedule were changed since: a line")
+    w.write("matrices/dashboard-text-v1-android-r1.cells", "# one more line\n", "a")
+    ok(not ask().person, "a list got another line: a line of the sheet too")
+    c = {"plan": grown}
     ok(w.verdict(at(0))[0] == "to come", "the plan's shortage does not make a device behind")
     ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(1))[0] == [], "the plan's shortage is told once")
     ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(8))[0] == [], "and not again every week: it stands in the sheet")
     for i in range(2, 10):
         w.session("p1", f"r{i}", at(1, "09:00") + i * H, at(1, "09:30") + i * H)
-    ok("plan" not in w.calls(at(2)), "every run made all the same, in the daytime: no shortage any more")
+    ok("plan" not in {x.id for x in w.facts(at(2))["findings"]}, "every run made all the same, in the daytime: no shortage any more")
 
     w = Week(nr, files=2)
     end = at(0, "02:30")
@@ -662,6 +675,24 @@ def release_cases(nr):
     w.write("requests/x-v9/WORD.json", "{}")
     ok(not w.calls(at(0)), "the word is there")
     shutil.rmtree(os.path.dirname(req))
+
+
+def left_out_cases(nr):
+    """The program itself keeps what a week had no room for, and compares a week with the one before."""
+    w = Week(nr, files=9)
+    w.write("ops/local-paths.json", json.dumps({"morning_call": "cat > /dev/null"}))
+    last = lambda: json.load(open(w.saved("last.json")))       # noqa: E731
+    w.night(0, "r1")
+    w.main_run(at(0))
+    ok(last()["left_out"]["lists"] == ["p1 r8", "p1 r9"] and not last()["left_out_before"], "the first week: nothing to compare with")
+    w.night(1, "r2")
+    w.main_run(at(1))
+    ok(last()["left_out"]["week"] == f"{MON:%F}" and not last()["left_out_before"], "the next morning of the same week")
+    w.main_run(at(7, "08:30"))
+    first = last()["left_out_before"]
+    ok(last()["left_out"]["week"] == f"{MON + datetime.timedelta(days=7):%F}" and first and first["week"] == f"{MON:%F}", "the next week: compared with this one")
+    w.main_run(at(8))
+    ok(last()["left_out_before"] == first, "and so on each of its mornings")
 
 
 def new_lists_cases(nr):
@@ -1659,7 +1690,7 @@ def other_runs_cases(nr):
     w.launchd.update({LABEL + ".p1": True, LABEL + ".p3": True})
     w.given = {"installed": {f"{LABEL}.{k}": at(2, "15:00").timestamp() for k in ("p1", "p3")}}
     c = w.calls(at(2, "18:00"))
-    ok(not [i for i in c if i.startswith("behind")] and "p3 r6" in c["plan"].what, "no night was lost: what does not fit any more never had room, and is not told as a loss")
+    ok(not [i for i in c if i.startswith("behind")] and "p3 r6" in next(x.what for x in w.facts(at(2, "18:00"))["findings"] if x.id == "plan"), "no night was lost: what does not fit any more never had room, and is not told as a loss")
 
 
 def guard_cases(nr):
@@ -1821,7 +1852,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, new_lists_cases, missing_setup_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

@@ -106,10 +106,12 @@ A night is judged by its own records alone. Whether anybody read a call, or was 
 count.
 
 The same finding is called once, again when it says something new, and again after seven days if it still stands (a new
-release, and a plan with more runs than its week has hours: once). It leaves by itself when its cause is gone. The runs a
-phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is
-lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
-neither is an old run it leaves no room for: both stand in the sheet.
+release, and a week with less room than the one before: once). It leaves by itself when its cause is gone. The runs a phone
+loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is lost
+in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
+neither is an old run it leaves no room for: both stand in the sheet. What the week never had room for, also when no night is
+lost, is a line as well: it is known from the schedule. A person is called when that grows against the week before while the
+schedule and the lists are the same.
 
 A question to a phone that got no answer in time says nothing about the phone: the sheet says so in one line and nobody is
 called, unless the night's own firing did not find it either. A phone under its free-space floor is a person's when the room
