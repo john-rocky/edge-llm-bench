@@ -121,17 +121,29 @@ def _from_record(record, source):
             "timestamp": record.get("timestamp", ""), "campaign": "", "source": source}
 
 
+def _record_file(path):
+    """The record in a file that the reader named, of a .jsonl the last one."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read().strip()
+    try:
+        record = json.loads(text.splitlines()[-1] if path.endswith(".jsonl") and text else text)
+    except ValueError:
+        record = None
+    parts = [record.get(k) for k in ("runtime", "task")] if isinstance(record, dict) else [None]
+    if not all(parts) or not (record.get("device") or {}).get("modelIdentifier") or not (record.get("model") or {}).get("id"):
+        raise CannotProfile(f"{path} is not the record of a run: it lacks a runtime, a task, a model or a device")
+    return record
+
+
 def record_of(name, rows=None):
     """(record, stored speeds) of a name. The speeds are those of every run of that campaign, so that the page can show
     the number the reader came from."""
     path = os.path.expanduser(name)
     if os.path.isfile(path) and path.endswith(".jsonl"):
-        with open(path, encoding="utf-8") as fh:
-            record = json.loads([line for line in fh if line.strip()][-1])
+        record = _record_file(path)
         return record, stored([_from_record(record, path)])
     if os.path.isfile(path) and path.endswith(".json"):
-        with open(path, encoding="utf-8") as fh:
-            record = json.load(fh)
+        record = _record_file(path)
         rel = os.path.relpath(os.path.abspath(path), ROOT)
         runs = [r for r in (rows if rows is not None else load()) if r["source"] == rel]
         runs = find(rel, rows if rows is not None else load()) if runs else []
@@ -197,7 +209,7 @@ def in_same_folder(name, record, runtime):
             rec = record_of(other, [])[0]
             same = (rec["runtime"] == runtime and rec["task"] == record["task"] and not rec.get("conditions", {}).get("profiling")
                     and rec["device"]["modelIdentifier"] == record["device"]["modelIdentifier"])
-        except (ValueError, OSError, KeyError, IndexError, TypeError, AttributeError):   # compare.json, a table, a cut-off file
+        except (CannotProfile, OSError, KeyError, TypeError, AttributeError):   # compare.json, a table, a cut-off file
             continue
         if same and not os.path.samefile(other, path):
             found.append((logical_model(rec["model"]["id"]), rec.get("timestamp", ""), other))

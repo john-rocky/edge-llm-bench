@@ -490,6 +490,24 @@ class Rows(unittest.TestCase):
         with self.assertRaisesRegex(rows_mod.NoRow, r'2 configurations.*\n  ./bench profile "'):
             rows_mod.find("Pixel 8a litert-lm-cpu long-context-1024-gen256", self.table)
 
+    def test_a_file_that_is_no_record(self):
+        import why
+        folder = tempfile.mkdtemp(prefix="why-file-")
+        self.addCleanup(shutil.rmtree, folder)
+        no_device = record()
+        del no_device["device"]
+        for name, text in (("profile.json", '{"complete": true, "sides": []}'), ("a.json", json.dumps(no_device)), ("b.json", "[1]"), ("c.json", "{"),
+                           ("d.json", ""), ("e.jsonl", ""), ("f.jsonl", '{"device": null}\n')):
+            path, said = os.path.join(folder, name), io.StringIO()
+            OnThePhone.write(path, text)
+            with self.subTest(name), contextlib.redirect_stderr(said):
+                self.assertEqual(why.main([path]), 2)
+                self.assertIn(f"{path} is not the record of a run", said.getvalue())
+        OnThePhone.write(path, json.dumps(dict(record(), engineVersion="")))        # the table has such rows
+        self.assertEqual(rows_mod.record_of(path, [])[0]["engineVersion"], "")
+        OnThePhone.write(path, json.dumps(no_device) + "\n" + json.dumps(record()) + "\n\n")
+        self.assertEqual(rows_mod.record_of(path, [])[0], json.loads(json.dumps(record())))
+
     def test_no_such_row(self):
         with self.assertRaisesRegex(rows_mod.NoRow, "no row at all has: qwen9"):
             rows_mod.find("Pixel 8a Qwen9", self.table)
