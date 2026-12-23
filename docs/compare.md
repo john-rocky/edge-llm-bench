@@ -15,8 +15,9 @@ You need a Mac with Apple silicon and macOS 27 or newer, and the benchmark progr
 ```
 
 `--dry-run` prints the files, the runs and the command, and measures nothing. `--fetch` downloads the model files that
-are missing. The last command says how many minutes it can take, checks the plan, runs every file, and prints the
-report. Close heavy programs before you start it. If a step fails, the command stops with that step's exit code.
+are missing to `~/.cache/huggingface`. The last command says how many minutes it can take, checks the plan, runs every
+file, and prints the report. Close heavy programs before you start it. If a step fails, the command stops with that
+step's exit code.
 
 `--set` names the bits: `w4`, `w8` (the default), `w4e8` or `w4h8` ([model-list.md](model-list.md) has the table).
 `--file llama.cpp=/path/to/model.gguf` measures a file of your own in place of the listed one.

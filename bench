@@ -42,6 +42,7 @@ import argparse
 import datetime
 import os
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -253,6 +254,9 @@ def main():
 
     sub.add_parser("setup", help="get the released programs for this Mac or an attached Android phone")
     if forwarded[:1] == ["setup"]:
+        # Ctrl-C reaches bench_setup.py as well, which cleans up and says so in one line; here it is only waited for.
+        # (A handler, not SIG_IGN: the child would inherit that and never stop.)
+        signal.signal(signal.SIGINT, lambda *_: None)
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "bench_setup.py"), *forwarded[1:]])
 
     sub.add_parser("release-watch", help="compare upstream releases vs environment.lock.json pins")

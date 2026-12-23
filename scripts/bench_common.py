@@ -194,7 +194,7 @@ def left_out_records(root):
 
 
 # What a command that needs every record says in such a clone.
-GET_ALL_RECORDS = "run `git sparse-checkout disable` first (it downloads every record, about 1 GB)"
+GET_ALL_RECORDS = "run `git sparse-checkout disable` first (it downloads every record; they take about 1 GB of disk space)"
 
 
 def _load_json(path):

@@ -130,7 +130,8 @@ def check_mac(required):
     other = mac_program.other_pins(found, ROOT)
     check(OK if found and not other else WARN, "engine versions",
           mac_program.engines_line(found, ROOT) if found else
-          f"{program.pins} cannot be read — the records will name no engine version")
+          (f"{program.pins} cannot be read" if program.pins else f"no engine-pins.json belongs to {program.path}")
+          + " — the records will name no engine version")
     if other and program.source == "release":
         newest = mac_program.folder_name(mac_program.released_archive(ROOT)[2])
         if program.path.parent.name != newest:

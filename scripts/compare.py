@@ -1302,7 +1302,7 @@ def print_linux_notes(requested, records):
 def print_mac_engines(records):
     """The engine versions the records name, and what this checkout pins otherwise."""
     engines = {row["runtime"]: row["engine_version"] for row, _ in records if row["engine_version"]}
-    if engines:
+    if records:
         print(f"Engines: {mac_program.engines_line(engines, ROOT)}")
 
 

@@ -3,7 +3,8 @@
 # The SwiftPM binary defines YARDSTICK_SPM, which compiles OUT llama-cpp /
 # coreml-llm / executorch / anemll (flavor "spm-lite" in `yardstick version`);
 # the xcodebuild target also carries project.yml's pinned mlx-swift-lm revision.
-# Prints the binary path on success.
+# Prints the binary path on success. The engine versions it was built with go beside it (engine-pins.json), so a later
+# bootstrap.sh does not change what the records of this build say.
 #
 # Env: DD_MAC (derivedData, default <repo>/.build/dd-mac — repo-local so two
 # checkouts never share a binary; the old ~/bench-dd-mac default let a fresh
@@ -52,4 +53,5 @@ fi
 grep -E "BUILD (SUCCEEDED|FAILED)" "$LOG" | sort -u
 rm -f "$LOG"
 [ -x "$YS" ] || { echo "build produced no binary at $YS" >&2; exit 1; }
+cp "$REPO/ios/BenchmarkApp/Vendored/engine-pins.json" "$(dirname "$YS")/engine-pins.json"
 echo "$YS"

@@ -91,8 +91,8 @@ YS="" YS_PINS=""
 YS="${YS:-${YS_BIN:-$DD_MAC/Build/Products/Release/yardstick}}"   # none: check_binary names this path
 # Engine-pin witness: without this the CLI stamps nothing and rows read
 # "pre-stamp" (found 2026-08-27 — the convention lived in the lockfile but
-# no runner wired it). stamp_engine_pins.sh regenerates an own build's file at build.
-export BENCH_ENGINE_PINS_FILE="${BENCH_ENGINE_PINS_FILE:-${YS_PINS:-$REPO/ios/BenchmarkApp/Vendored/engine-pins.json}}"
+# no runner wired it). Empty when no file belongs to the program: never this checkout's versions for another build.
+export BENCH_ENGINE_PINS_FILE="${BENCH_ENGINE_PINS_FILE:-$YS_PINS}"
 DEFAULT_RUNS="${RUNS:-4}"
 BASE_COOLDOWN="${BASE_COOLDOWN:-30}"
 CAMPAIGN="${CAMPAIGN:-$(date +%F)-mac-matrix}"
@@ -621,6 +621,8 @@ check_binary(){
     exit 1
   fi
   echo "yardstick: $YS ${ver:+($ver)}"
+  [ -n "$BENCH_ENGINE_PINS_FILE" ] ||
+    echo "No engine-pins.json belongs to this program, so the records will name no engine version (docs/setup.md)."
 }
 
 run_cell(){

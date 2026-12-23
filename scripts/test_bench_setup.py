@@ -264,6 +264,79 @@ class MacTest(SetupCase):
             fcntl.flock(held, fcntl.LOCK_EX)
             self.assert_stops(self.setup_mac(), "Another ./bench setup is running")
 
+    def test_a_setup_that_ended_a_moment_ago(self):
+        """The folder appears between the first look and the lock: it is taken, not written over."""
+        real, elsewhere = bench_setup.staging, self.work / "first"
+        self.setup_mac()
+        self.folder.rename(elsewhere)
+        asked = len(self.asked)
+
+        @contextlib.contextmanager
+        def staging(parent):
+            elsewhere.rename(self.folder)
+            with real(parent) as stage:
+                yield stage
+        with patch.object(bench_setup, "staging", staging):
+            code, out, err = self.setup_mac()
+        self.assertEqual((code, err, len(self.asked)), (0, "", asked))
+        self.assertIn("Already here, nothing downloaded.", out)
+        self.assertEqual(sorted(p.name for p in self.folder.parent.glob("*")), [".setup.lock", "one"])
+
+    def test_archive_members_that_are_refused(self):
+        """A path outside the folder, a link, a device: nothing is written, whatever the archive's checksum says."""
+        def member(name, kind=tarfile.REGTYPE, link=""):
+            out = io.BytesIO()
+            with tarfile.open(fileobj=out, mode="w:gz") as tar:
+                info = tarfile.TarInfo(name)
+                info.type, info.linkname, info.size = kind, link, 4 if kind == tarfile.REGTYPE else 0
+                tar.addfile(info, io.BytesIO(b"evil"))
+            return out.getvalue()
+        outside = self.work / "evil"
+        bodies = {"a path that leaves the folder": member("bad/../../../../../evil"),
+                  "an absolute path": member(str(outside)),
+                  "a symbolic link": member("bad/yardstick", tarfile.SYMTYPE, "/bin/sh"),
+                  "a hard link": member("bad/yardstick", tarfile.LNKTYPE, "/bin/sh"),
+                  "a named pipe": member("bad/yardstick", tarfile.FIFOTYPE)}
+        for number, (what, body) in enumerate(bodies.items()):
+            with self.subTest(what):
+                name = f"bad{number}"
+                self.index["releases"].clear()
+                self.publish("macos-arm64", "v2.1.0", "standard", f"macos-{name}", f"{name}.tar.gz", body, {})
+                self.write("releases/index.json", self.index)
+                self.folder = self.root / ".build/downloaded" / name
+                self.assert_stops(self.setup_mac(), "unexpected member")
+                self.nothing_there()
+                self.assertFalse(outside.exists())
+
+    def test_ctrl_c_ends_in_one_line(self):
+        """`bench` and bench_setup.py both get the terminal's Ctrl-C; one of them speaks."""
+        started = self.work / "started"
+        shutil.copy2(REPO / "bench", self.root / "bench")
+        (self.root / "scripts").mkdir(exist_ok=True)
+        # the real program from its start to its end, with a download that never ends
+        (self.root / "scripts/bench_setup.py").write_text(f"""import pathlib, sys, time
+sys.path.insert(0, {str(REPO / "scripts")!r})
+import bench_setup
+def setup_mac():
+    with bench_setup.staging(pathlib.Path({str(self.work / "downloaded")!r})):
+        pathlib.Path({str(started)!r}).touch()
+        time.sleep(60)
+bench_setup.setup_mac = setup_mac
+sys.exit(bench_setup.main())
+""")
+        # default_int_handler: under a test runner in the background the signal would be ignored from the start
+        run = subprocess.Popen([sys.executable, str(self.root / "bench"), "setup", "mac"], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, start_new_session=True,
+                               preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+        deadline = time.monotonic() + 30
+        while not started.exists() and run.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        os.killpg(run.pid, signal.SIGINT)
+        out = run.communicate(timeout=30)[0]
+        self.assertEqual((run.returncode, out),
+                         (130, "\nsetup: stopped. Run ./bench setup mac again to start over.\n"))
+        self.assertEqual([p.name for p in (self.work / "downloaded").iterdir()], [".setup.lock"])
+
     def test_damaged_folder_is_not_written_over(self):
         self.setup_mac()
         (self.folder / "Frameworks/llama").write_bytes(b"half")
@@ -315,8 +388,82 @@ class MacTest(SetupCase):
         path.chmod(0o755)
         return path
 
+    def vendored(self, checkout, version):
+        """The versions a checkout's bootstrap.sh stamped last -> their file."""
+        pins = checkout / "ios/BenchmarkApp/Vendored/engine-pins.json"
+        pins.parent.mkdir(parents=True, exist_ok=True)
+        pins.write_text(json.dumps({"litert-lm": {"version": version}}))
+        (checkout / "environment.lock.json").touch()
+        return pins
+
+    def test_another_checkouts_build_keeps_its_versions(self):
+        self.vendored(self.root, "v-ours")
+        self.own_build()
+        other = self.work / "other"
+        theirs = self.own_build(other / ".build/dd-mac")
+        pins = self.vendored(other, "v-theirs")
+        for env in ({"YS_BIN": str(theirs)}, {"DD_MAC": str(other / ".build/dd-mac")}):
+            with self.subTest(env=list(env)):
+                found = mac_program.find(self.root, env)
+                self.assertEqual((found.path, found.pins), (theirs, pins))
+                self.assertEqual(mac_program.versions(found.pins), {"litert-lm": "v-theirs"})
+        # a link to the other checkout's build is that build
+        (self.root / ".build/dd-linked").symlink_to(other / ".build/dd-mac")
+        self.assertEqual(mac_program.find(self.root, {"DD_MAC": str(self.root / ".build/dd-linked")}).pins, pins)
+
+    def test_a_build_without_versions_names_none(self):
+        self.vendored(self.root, "v-ours")
+        alone = self.own_build(self.work / "dd")
+        for env in ({"YS_BIN": str(alone)}, {"DD_MAC": str(self.work / "dd")}):
+            found = mac_program.find(self.root, env)
+            self.assertEqual((found.path, found.pins, mac_program.versions(found.pins)), (alone, None, {}))
+        self.assertEqual(mac_program.runner_env(mac_program.find(self.root, {"YS_BIN": str(alone)})), [f"YS_BIN={alone}"])
+        self.assertEqual(self.doctor(YS_BIN=str(alone))["engine versions"],
+                         ("WARN", f"no engine-pins.json belongs to {alone} — the records will name no engine version"))
+
+    def test_new_engines_without_a_new_build(self):
+        """build_yardstick_mac.sh with a stand-in Xcode: the program keeps the versions it was built with."""
+        script = self.root / "scripts/build_yardstick_mac.sh"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO / "scripts/build_yardstick_mac.sh", script)
+        app = self.root / "ios/BenchmarkApp"
+        for name in ("llama.xcframework", "LiteRT-LM"):
+            (app / "Vendored" / name).mkdir(parents=True)
+        (app / "project.yml").write_text("targets:\n  yardstick:\n    type: tool\n")
+        tools = self.work / "xcode"
+        tools.mkdir()
+        (tools / "xcodegen").write_text("#!/bin/sh\n")
+        (tools / "xcodebuild").write_text(
+            '#!/bin/bash\n[ -z "$FAKE_FAIL" ] || { echo "BUILD FAILED"; exit 65; }\n'
+            'while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && dd="$2"; shift; done\n'
+            'mkdir -p "$dd/Build/Products/Release"; cp "$FAKE_PROGRAM" "$dd/Build/Products/Release/yardstick"\n'
+            'chmod 755 "$dd/Build/Products/Release/yardstick"; echo "** BUILD SUCCEEDED **"\n')
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        program = self.work / "program"
+        program.write_text(YARDSTICK)
+
+        def build(**env):
+            return subprocess.run(["bash", str(script)], text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  env={**os.environ, "PATH": f"{tools}:{os.environ['PATH']}",
+                                       "FAKE_PROGRAM": str(program), **env})
+
+        def versions():
+            return mac_program.versions(mac_program.find(self.root, {}).pins)
+        self.vendored(self.root, "v-old")
+        built = build()
+        self.assertEqual(built.returncode, 0, built.stderr)
+        self.assertEqual(built.stdout.splitlines()[-1], str(self.root / ".build/dd-mac/Build/Products/Release/yardstick"))
+        self.assertEqual(versions(), {"litert-lm": "v-old"})
+        self.vendored(self.root, "v-new")
+        self.assertEqual(versions(), {"litert-lm": "v-old"})
+        self.assertEqual(build(FAKE_FAIL="1").returncode, 1)
+        self.assertEqual(versions(), {"litert-lm": "v-old"})  # the program there is still the old one
+        self.assertEqual(build().returncode, 0)
+        self.assertEqual(versions(), {"litert-lm": "v-new"})
+
     def test_order_and_versions(self):
-        own_pins = self.root / "ios/BenchmarkApp/Vendored/engine-pins.json"
+        own_pins = self.vendored(self.root, "v2.1.0")
         self.assertIsNone(mac_program.find(self.root, {}))
         self.assertEqual(mac_program.runner_env(None), [])
         self.setup_mac()
@@ -362,8 +509,10 @@ class MacTest(SetupCase):
             with contextlib.redirect_stdout(out):
                 compare.print_mac_engines([({"runtime": "llama.cpp", "engine_version": "b100"}, {}),
                                            ({"runtime": "mlx-swift", "engine_version": ""}, {})])
+                compare.print_mac_engines([({"runtime": "mlx-swift", "engine_version": ""}, {})])
                 compare.print_mac_engines([])
-        self.assertEqual(out.getvalue(), "Engines: llama.cpp b100. This checkout pins llama.cpp b200.\n")
+        self.assertEqual(out.getvalue(), "Engines: llama.cpp b100. This checkout pins llama.cpp b200.\n"
+                                         "Engines: not named.\n")
 
     def test_a_model_download_that_stops(self):
         file = {"ref": "org/model/m.gguf", "bytes": 5_000_000}
@@ -387,7 +536,8 @@ class MacTest(SetupCase):
         definitions, command = (REPO / "scripts/bench_matrix_mac.sh").read_text().split('\ncase "${1:-}" in\n')
         self.assertIn("cmd_run", command)
         probe = self.root / "scripts/probe.sh"
-        probe.write_text(definitions + '\nprintf "%s\\n" "$YS" "$BENCH_ENGINE_PINS_FILE" "$(command -v gtimeout)"\n')
+        probe.write_text(definitions + '\nprintf "%s\\n" "$YS" "$BENCH_ENGINE_PINS_FILE" "$(command -v gtimeout)"\n'
+                         '[ -z "${CHECK:-}" ] || check_binary\n')
         self.setup_mac()
 
         def runner(**env):
@@ -399,7 +549,20 @@ class MacTest(SetupCase):
         self.assertTrue(got[2].endswith("gtimeout"), got)
         self.assertEqual(runner(BENCH_ENGINE_PINS_FILE="/given")[:2], [str(released), "/given"])
         own = self.own_build()
-        self.assertEqual(runner()[:2], [str(own), str(self.root / "ios/BenchmarkApp/Vendored/engine-pins.json")])
+        own_pins = self.vendored(self.root, "v2.1.0")
+        self.assertEqual(runner()[:2], [str(own), str(own_pins)])
+        # another checkout's build brings its own versions, and one that lies in no checkout brings none
+        other, says_so = self.work / "other", "No engine-pins.json belongs to this program"
+        theirs, their_pins = self.own_build(other / ".build/dd-mac"), self.vendored(other, "v-theirs")
+        alone = self.own_build(self.work / "dd")
+        for env in ({"YS_BIN": str(theirs)}, {"DD_MAC": str(other / ".build/dd-mac")}):
+            got = runner(CHECK="1", **env)
+            self.assertEqual(got[:2], [str(theirs), str(their_pins)])
+            self.assertNotIn(says_so, "\n".join(got))
+        for env in ({"YS_BIN": str(alone)}, {"DD_MAC": str(self.work / "dd")}):
+            got = runner(CHECK="1", **env)
+            self.assertEqual(got[:2], [str(alone), ""])
+            self.assertIn(says_so, got[-1])
         self.assertEqual(runner(YS_BIN=str(released))[:2], [str(released), str(pins)])
         self.assertEqual(runner(YS_BIN="/not/there")[0], "/not/there")  # check_binary then names it
 

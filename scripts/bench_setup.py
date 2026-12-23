@@ -196,6 +196,20 @@ def engines_text(release):
                      for engine, name in ENGINE_NAMES.items() if engine in engines)
 
 
+def download_program(release, archive, folder, stage, again):
+    """The released program -> its folder, which appears whole or not at all."""
+    need_disk(stage, archive["bytes"], again)
+    packed = fetch(pin_bump.release_url(release["tag"], archive["name"]), archive["name"], archive["bytes"],
+                   archive["sha256"], stage, again)
+    fresh = stage / "program"
+    unpack(packed, fresh)
+    broken = damaged(fresh)
+    if broken:
+        raise Stop(f"The published archive {archive['name']} does not match its own list of files ({broken}). "
+                   f"Please open an issue: {ISSUES}")
+    fresh.rename(folder)
+
+
 def setup_mac(root=ROOT):
     again = mac_program.SETUP
     check_mac(again)
@@ -205,23 +219,17 @@ def setup_mac(root=ROOT):
         print(f"No Mac program for LiteRT-LM {pinned} is published yet: taking {version}, the newest one there is.")
     releases = mac_program.release_root(root)
     folder = releases / mac_program.folder_name(archive)
-    if folder.exists():
+    here = folder.exists()
+    if not here:
+        with staging(releases) as stage:
+            here = folder.exists()  # another setup may have ended since
+            if not here:
+                download_program(release, archive, folder, stage, again)
+    if here:
         broken = damaged(folder)
         if broken:
             raise Stop(f"{shown(folder, root)} is damaged ({broken}): delete that folder, then run {again} again.")
         print("Already here, nothing downloaded.")
-    else:
-        with staging(releases) as stage:
-            need_disk(stage, archive["bytes"], again)
-            packed = fetch(pin_bump.release_url(release["tag"], archive["name"]), archive["name"], archive["bytes"],
-                           archive["sha256"], stage, again)
-            fresh = stage / "program"
-            unpack(packed, fresh)
-            broken = damaged(fresh)
-            if broken:
-                raise Stop(f"The published archive {archive['name']} does not match its own list of files ({broken}). "
-                           f"Please open an issue: {ISSUES}")
-            fresh.rename(folder)
     os.utime(folder)  # mac_program.unpacked: the folder set up last
     pins = folder / "engine-pins.json"
     print(f"The program starts: {program_version(folder / 'yardstick', pins)}")

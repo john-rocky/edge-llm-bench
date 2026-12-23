@@ -7,18 +7,19 @@ compare.py, doctor.py and bench_matrix_mac.sh all ask here. The order:
   2. this checkout's own build: $DD_MAC, else .build/dd-mac (scripts/build_yardstick_mac.sh)
   3. the released program that `./bench setup mac` unpacked: .build/downloaded/<archive name>/
 
-A record's engine versions come from the program that ran. A released program carries them in the engine-pins.json
-beside it, also when $YS_BIN names it; an own build has them in ios/BenchmarkApp/Vendored/engine-pins.json.
-BENCH_ENGINE_PINS_FILE, when set, names the file for either.
+A record's engine versions come from the program that ran: the engine-pins.json beside it. A release has it there, and
+build_yardstick_mac.sh puts it there. For a build without one it is ios/BenchmarkApp/Vendored/engine-pins.json of the
+checkout the program lies in, which need not be this one. With neither, the records name no version.
+BENCH_ENGINE_PINS_FILE, when set, names the file for any program.
 
-  python3 scripts/mac_program.py     # two lines for the shell runner: the program, its engine-pins.json
+  python3 scripts/mac_program.py     # two lines for the shell runner: the program, its engine-pins.json (or empty)
 """
 import json
 import os
 from pathlib import Path
 import re
 import sys
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 SETUP = "./bench setup mac"
@@ -29,7 +30,7 @@ NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "mlx-s
 
 class Program(NamedTuple):
     path: Path
-    pins: Path
+    pins: Optional[Path]  # None: no file says which engines it was built with
     source: str  # "YS_BIN", "own build" or "release"
 
 
@@ -84,6 +85,16 @@ def unpacked(root=ROOT):
     return wanted if wanted in folders else max(folders, key=lambda f: f.stat().st_mtime)
 
 
+def pins_of(program):
+    """The engine-pins.json of a program: the file beside it, else that of the checkout it lies in, else None."""
+    beside = program.parent / "engine-pins.json"
+    if beside.is_file():
+        return beside
+    checkout = next((folder for folder in program.parents if (folder / "environment.lock.json").is_file()), None)
+    vendored = checkout and checkout / "ios" / "BenchmarkApp" / "Vendored" / "engine-pins.json"
+    return vendored if vendored and vendored.is_file() else None
+
+
 def find(root=ROOT, env=None):
     """The Program a Mac run uses, or None when there is none. A $YS_BIN that names no file is an error."""
     env = os.environ if env is None else env
@@ -102,10 +113,8 @@ def find(root=ROOT, env=None):
                 return None
             path, source = folder / "yardstick", "release"
     path = path.resolve()
-    beside = path.parent / "engine-pins.json"
-    pins = (Path(env["BENCH_ENGINE_PINS_FILE"]) if env.get("BENCH_ENGINE_PINS_FILE") else
-            beside if beside.is_file() else root / "ios" / "BenchmarkApp" / "Vendored" / "engine-pins.json")
-    return Program(path, pins, source)
+    named = env.get("BENCH_ENGINE_PINS_FILE")
+    return Program(path, Path(named) if named else pins_of(path), source)
 
 
 def runner_env(program):
@@ -113,7 +122,7 @@ def runner_env(program):
     checkout's build itself."""
     if program is None or program.source == "own build":
         return []
-    return [f"YS_BIN={program.path}", f"BENCH_ENGINE_PINS_FILE={program.pins}"]
+    return [f"YS_BIN={program.path}", *([f"BENCH_ENGINE_PINS_FILE={program.pins}"] if program.pins else [])]
 
 
 def versions(pins_file):
@@ -163,7 +172,7 @@ def main():
         print(f"mac_program: no benchmark program here yet: run {SETUP}", file=sys.stderr)
         return 1
     print(program.path)
-    print(program.pins)
+    print(program.pins or "")
     return 0
 
 

@@ -39,9 +39,13 @@ The first comparison is then two lines ([compare.md](compare.md)):
 2. this checkout's own build, in `.build/dd-mac/`
 3. the program from `./bench setup mac`
 
-Every record names the engine versions of the program that ran. They can differ from the versions this checkout pins,
-for example after a `git pull`. `doctor` and the report then say so in one line. Run `./bench setup mac` again to get the
-newer program if there is one.
+Every record names the engine versions of the program that ran, read from the `engine-pins.json` beside it. They can
+differ from the versions this checkout pins, for example after a `git pull`. `doctor` and the report then say so in one
+line. Run `./bench setup mac` again to get the newer program if there is one.
+
+`scripts/build_yardstick_mac.sh` writes that file with every build. A build without it takes the versions of the checkout
+it lies in (`ios/BenchmarkApp/Vendored/engine-pins.json`). The records of a build outside any checkout name no version,
+and one line says so.
 
 ### Build the program yourself
 

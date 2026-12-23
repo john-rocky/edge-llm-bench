@@ -26,6 +26,7 @@ only when its rows carry the same engine version, harness stamp and engine artif
   (l) every candidate run failed the text check -> TEXT-FAIL, exit 1
   (m) one failed candidate outlier beside three passing runs -> OK from the three, the left-out
       count printed
+  (n) the summary is rebuilt without this command's own arguments, which build_summary.py does not know
 
   python3 scripts/regression_diff_selftest.py     # exit 0 = pass
 """
@@ -227,6 +228,17 @@ def main():
     ok(rc == 0 and rec and rec["verdict"] == "OK" and rec["cand_n"] == 3
        and "text check FAIL left out: baseline 0/3, candidate 1/4" in line,
        "OK from the three passing candidate runs, with the exclusion printed")
+
+    print("--- (n) the rebuild before the comparison")
+    import build_summary
+    real, argv, given = build_summary.main, sys.argv, []
+    build_summary.main = lambda args=None: given.append(sys.argv[1:] if args is None else args)
+    sys.argv = ["regression_diff.py", "device", "--baseline", "campaign:a", "--candidate", "campaign:b"]
+    try:
+        rd.rebuild_summary()
+    finally:
+        build_summary.main, sys.argv = real, argv
+    ok(given == [[]], f"build_summary runs once, with no arguments ({given})")
 
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")

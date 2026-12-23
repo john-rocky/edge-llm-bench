@@ -15,13 +15,13 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 ./bench compare Qwen/Qwen3-0.6B --set w4
 ```
 
-`setup` downloads the benchmark program and checks it. `--fetch` downloads 1.4 GB of model files. The last line says how many minutes it can take, then measures and prints the report. Close heavy programs before you start it. All six lines together took `<measured>` minutes on a Mac Studio (M4 Max).
+`setup` downloads the benchmark program and checks it. `--fetch` downloads 1.4 GB of model files to `~/.cache/huggingface`. The last line says how many minutes it can take, then measures and prints the report. Close heavy programs before you start it. All six lines together took `<measured>` minutes on a Mac Studio (M4 Max).
 
 A line that cannot go on ends with one line that says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
 [docs/compare.md](docs/compare.md) explains the report and compares other models, your own files, and models on a phone.
 
-This clone leaves out the raw records, about 1 GB. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
+This clone leaves out the raw records, which take about 1 GB of disk space. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
 
 ## Check an engine release
 
