@@ -282,6 +282,12 @@ jobs:
       - name: the sign of life of the computer that measures (a temp git repo; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_heartbeat.py
+      - name: the cloud week in the morning check (a folder and a local server for the bucket, a stand-in gcloud; no account, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_week_news.py
+      - name: the programs and the end dates in the morning check (made-up lists and a made-up launchctl)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_standing.py
       - name: regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/regression_watch_selftest.py

@@ -185,6 +185,7 @@ CLOUD_SILENT_H = 3      # a run on rented phones says something at every job
 CLOUD_END = "cloud-week: "      # its last line begins with this, whatever happened
 CLOUD_GOOD = re.compile(r"(run \w+ (is|goes on|was cut off|stopped)|run \w+:|another start|nothing (due|to do|runs))")
 week_news = optional("week_news")     # the same week as its bucket has it
+beside_job = optional("standing")      # the programs beside the job, and what ends on a day
 LOSS_STEPS = (1, 2, 4, 6)      # a phone's lost runs of a week are told at the first, and again when they have grown to these
 RETURN_DAYS = 2         # a finding that was gone for less than this and comes back unchanged is the same one
 SAME_CAUSE = 3          # the first try and its two retries: after that a person looks (the job retries by itself until then)
@@ -2054,6 +2055,8 @@ def build(schedule, now, probes, before=None, earlier=None):
 
     more, f = each("what works beside the phones' job", other_programs, devices, rows, now, cut, other=([], []))
     ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
+    more, told = beside_job.look(now, probes.given, MORNING) if beside_job else ([], [])
+    ran, findings = ran + more, findings + [Finding(*x) for x in told]
     line, f = each("the week on rented phones", cloud_week, now, probes, other=("", []))
     ran, findings = ran + ([line] if line else []), findings + f
     more, told = news()      # the same week as its bucket has it, whichever computer ran it

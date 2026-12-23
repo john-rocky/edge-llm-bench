@@ -210,6 +210,14 @@ In `ops/local-paths.json` (untracked):
   line that needs a person, `start` the one for a program that is silent. A line of a log is
   `<date> <time> <what> <step> <text>`. Whether a program runs is judged by the time of its last complete run (`last`: a
   file that starts with that time), never by an error that is not there.
+- `morning_programs`: the other launchd agents of this computer that feed the bench, as a list of
+  `{"label", "name", "log", "hours", "longest"}` (`scripts/standing.py`). All of them well is one line. A person is called for one
+  that launchd does not know, for one whose last run ended with an error on two mornings in a row, for one whose `log` was not
+  written for longer than its `hours`, and for one whose run takes longer than `longest` hours: launchd starts none beside it.
+  `log` is a file that every run writes to; a program without one is judged by launchd alone.
+- `morning_dates`: the things that end on a day (a signing, a certificate, a price), as a list of `{"name", "date":
+  "YYYY-MM-DD", "do", "step"}`. One line names the next one. A person is called 21 days before the day, 7 days before, and on it,
+  with `do` in words and `step`, when there is one, as the command.
 
 The launchd agent is `ops/dashboard-v1/com.edge-llm-bench.morning-check.plist.template` (its header has the commands).
 
