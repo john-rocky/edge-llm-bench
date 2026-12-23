@@ -8132,6 +8132,39 @@ def told_cases(tmp, dj):
        f"retakes: a phone that is busy for a moment is asked again after the poll, and the week's runs follow the retake; one that "
        f"stays busy ends the firing with its busy window ({out})")
 
+    # --- one firing takes a retake once, also when the phone was busy after it
+    nb.retake(monday, a1)
+    nb.runs = {"anchors": lambda: nb.phone.files.pop(FakePhone.MODELS + "m_a1_a1.litertlm", None) and 0 or 0}
+    chosen = "nb", nb.dev, [{"key": "nb", "state": "candidate", "detail": "x"}]
+    code, made, reasons = nb.fire(night, no_retake=False, resolve_device=lambda *a, **k: nb.stage(nb.a) or chosen)
+    ok(made[:4] == ["anchors", "anchors", "b", "x"] and nb.retakes() == ["pending"],
+       f"retakes: one whose anchor phase ran and whose own run could not start is not asked again by the firing; the week's runs "
+       f"follow ({code}; {made}; {nb.retakes()})")
+    nb.runs = {}
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    catalog, groups, asked = os.path.join(nb.base, "catalog.json"), dj.retake_groups, []
+    Path(catalog).write_text("{}")
+
+    def two(key, dev, write=True):
+        return {None if e["id"] == "r0" else catalog: [e] for g in groups(key, dev, write).values() for e in g}
+
+    def busy_second(*a):
+        asked.append(a)
+        if len(asked) == 2:
+            raise dj.Busy("the CPU clock is held down")
+        return nb.join(*a)
+    nb.retake(monday, a1, a1.replace("a1", "a2"))
+    refused = []
+
+    def admit(schedule, dev, rel, platform, sitting=()):
+        """The first retake's anchor phase is refused, each time."""
+        refused.extend([rel] if "-retake-r0" in rel else [])
+        return "-retake-r0" not in rel, "thermal", {"anchors": []}
+    code, made, reasons = nb.fire(night, no_retake=False, retake_groups=two, line_join=busy_second, admit=admit)
+    ok(len(refused) == 1 and nb.retakes() == ["pending", "done"] and made[-3:] == ["a", "b", "x"],
+       f"retakes: with two of them and the phone busy at the second, the refused first one has one try in the night ({code}; "
+       f"{made}; {nb.retakes()})")
+
     # --- a retake that was measured and refused, tried again the same day: each try has campaigns of its own
     camps, admitted = [], iter([True, False, True, True])      # the first try is refused on the anchor rows of its own run
 

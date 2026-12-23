@@ -5113,10 +5113,12 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
     byte), the sitting is attempt() with that file and the suffix retake-<slug> (its own campaign, a
     single-file sitting), and it closes as a sitting does: its ledger line, then the post step, which
     judges it (the red segment). Exit 0 marks the retakes done with the payload campaign; another
-    exit counts an attempt (abandoned after regression_watch.RETAKE_MAX_ATTEMPTS). A dry run writes
+    exit counts an attempt (abandoned after regression_watch.RETAKE_MAX_ATTEMPTS). One that ran in this firing, if only
+    its anchor phase, is not taken again by it, when a busy phone sends the firing here a second time. A dry run writes
     the generated cells file its plan names and changes no retake state. weekly_follows: the weekly
     set runs after it (its hold's release estimate says so: that set takes a new hold)."""
-    groups = retake_groups(key, dev, write=not args.dry_run)
+    tried = getattr(args, "skip_tonight", None) or ()
+    groups = {c: g for c, g in retake_groups(key, dev, write=not args.dry_run).items() if any(e["id"] not in tried for e in g)}
     codes = []
     for i, (catalog, group) in enumerate(groups.items()):
         last = i == len(groups) - 1
@@ -5180,6 +5182,8 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
     except ConfigError as e:
         code, reason = EXIT_CONFIG, str(e)
         log(f"CONFIG: {e}")
+    if sitting and getattr(args, "skip_tonight", None) is not None:
+        args.skip_tonight.update(ids)
     if not args.dry_run:
         fcode, freason = retake_result(code, reason, [read_session_json(d) for d in sitting])
         try:
