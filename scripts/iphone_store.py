@@ -8,11 +8,17 @@ held: the free space with pymobiledevice3 (devicectl has no such reading), the f
 Where the app keeps things (ios/BenchmarkApp/Sources/Runtimes):
 - models it downloads itself: Library/Caches/huggingface/hub/models--<org>--<repo> (HFDownloader, MLXBridges);
 - models staged by hand: Documents/models/<runtime>/<org>__<repo>/;
+- the list of the models its build does not name: Documents/models/extra-catalog.json (ModelCatalog.swift loadExtraCatalog);
 - Core AI bundles, which only a copy from a host brings: Documents/CoreAIModels/<folder> (CoreAIRuntime.bundleSpec);
 - the weight and program caches LiteRT-LM writes beside a model: tmp/<model file>_*.
 Nothing under Documents/ is ever deleted here: it has no copy on the Hub.
+
+  scripts/iphone_store.py catalog --device <id> --app <bundle id> < rows    # bench_matrix_iphone.sh, before its first row
 """
 
+from __future__ import annotations
+
+import argparse
 import dataclasses
 import functools
 import hashlib
@@ -32,6 +38,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import prefetch_models  # noqa: E402
 
 HUB, STAGED, BUNDLES, TMP = "Library/Caches/huggingface/hub/", "Documents/models/", "Documents/CoreAIModels/", "tmp/"
+CATALOG = STAGED + "extra-catalog.json"
+UNTOLD = "the app did not get the list that names its model"
 # What a LiteRT-LM GPU run writes beside its model, by the model's size (iPhone 18 Pro, 2026-12-05: 1.8 GB beside Gemma 4
 # E2B's 2.6 GB, 4.7 GB beside E4B's 3.7 GB).
 CACHE_RATIO = 1.3
@@ -158,6 +166,17 @@ def items_of(cells_file, extra_catalog=None):
                         cached=file if row.runtime == "litert-lm" else "")
         out[row.runtime, row.model] = item
     return list(out.values())
+
+
+def catalog_file(named=None):
+    """The extra catalog a run goes by: `named`, else BENCH_EXTRA_CATALOG, else the repo's own (relative to the repo)."""
+    return ROOT / Path(named or os.environ.get("BENCH_EXTRA_CATALOG") or "models/extra-catalog.json").expanduser()
+
+
+def catalog_names(path):
+    """{"<runtime> <model id>"} of the models an extra catalog names."""
+    return {f"{runtime} {m['id']}" for runtime, models in json.loads(Path(path).read_text(encoding="utf-8")).items()
+            if not runtime.startswith("_") for m in models}
 
 
 def lacks(store, items):
@@ -421,6 +440,17 @@ def send_bundle(dev, item, source, timeout):
     return "" if rc == 0 else " ".join(out.split())[-160:] or f"exit {rc}"
 
 
+def send_catalog(dev, path):
+    """Put an extra catalog where the app looks for it -> '' or what went wrong. Without it a model that only this file
+    names ends as not_in_catalog, its download too. Twice: the first call of a session can fail and the next one pass."""
+    for _ in range(2):
+        rc, out = call(["xcrun", "devicectl", "device", "copy", "to", *container(dev), "--source", str(path),
+                        "--destination", CATALOG])
+        if rc == 0:
+            return ""
+    return " ".join(out.split())[-160:] or f"exit {rc}"
+
+
 def app_run(dev, item, timeout, *options):
     """One short chat of a model in the app -> its console."""
     return call([sys.executable, str(ROOT / "scripts" / "iphone_screen.py"), "launch", "--",
@@ -469,9 +499,42 @@ def error_words(text):
     said = re.sub(r"^\s*(?:run=\d+\s*)?(?:error=)?", "", lines[-1]).strip()
     if "No space left on device" in said:
         return FULL
+    if "not_in_catalog" in said:
+        return "the app does not know this model: neither its build nor the list it was sent names it"
     if "runtime=core-ai" in text and re.search(r"No such file or directory|NSPOSIXErrorDomain Code=2\b", said):
         return f"{HALF} (No such file or directory): the app's cache has to be cleared"
     bundle = re.search(r"Core AI bundle '([^']+)' not found", said)
     if bundle:
         return f"the model bundle {bundle[1]} is not on the phone"
     return " ".join(said.split())[:200]
+
+
+# ---------------------------------------------------------------- the runner's step
+
+def main(argv=None):
+    """`catalog`: send the extra catalog to the app when a row (stdin: "<runtime> <model id> <task> ...") needs it. Prints
+    the models to leave out, as BENCH_ROWS_OUT has them, when it did not get there; the phone's own words go to stderr: what
+    the runner writes into its campaign folder is committed."""
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("what", choices=["catalog"])
+    ap.add_argument("--device", required=True)
+    ap.add_argument("--app", required=True)
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv)
+    path = catalog_file()
+    if not path.is_file() and not os.environ.get("BENCH_EXTRA_CATALOG"):
+        return 0
+    names = catalog_names(path)
+    rows = [name for name in dict.fromkeys(" ".join(line.split()[:2]) for line in sys.stdin) if name in names]
+    if not rows:
+        return 0
+    said = "" if args.dry_run else send_catalog({"udid": args.device, "app": args.app}, path)
+    state = f"did not reach the app: {said}" if said else "would go to the app" if args.dry_run else "is with the app"
+    print(f"model list: {path.name} {state} ({len(rows)} models of this run are only in it)", file=sys.stderr)
+    if said:
+        print("\n".join(f"{name} {UNTOLD}" for name in rows))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

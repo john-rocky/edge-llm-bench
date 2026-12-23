@@ -1327,6 +1327,42 @@ def iphone_model_files(dev, rel_path, cells_file, env):
         + (f"; no sha256 for {', '.join(unknown)}" if unknown else ""))
 
 
+def iphone_catalog(dev, cells_file, names):
+    """The extra catalog a run of `cells_file` goes by when one of `names` (iphone_store.Item names) is only in it, else
+    None: the app knows such a model only once the file is in its Documents (iphone_store.send_catalog)."""
+    path = iphone_store.catalog_file(device_env(dev, plan_entry(dev, cells_file)).get("BENCH_EXTRA_CATALOG"))
+    try:
+        return path if iphone_store.catalog_names(path) & set(names) else None
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        log(f"WARN model list: {path} cannot be read ({type(e).__name__}: {e})")
+        return None
+
+
+def iphone_tell(key, dev, plan, env):
+    """Before the anchor phase of an iPhone sitting (§17), with the phone held: the app gets the list of the models that its
+    build does not name, when a run of `plan` has one. FloorShort when it does not take it: the run is passed over and stays
+    to make. The runner sends the list of its own run once more (bench_matrix_iphone.sh)."""
+    for f in plan:
+        path = iphone_catalog(dev, f, [i.name for i in iphone_items(dev, f)])
+        if path is None:
+            continue
+        with light_step("iPhone model list", env=env, logger=log):
+            failed = iphone_store.send_catalog(dev, path)
+        if failed:
+            raise FloorShort(f"{iphone_store.UNTOLD} ({failed}): not started, the next firing tries again; by hand: ./bench "
+                             f"dashboard-job auto --only {key} --evening-send" + (
+                                 f" --part {tag}" if (tag := (plan_entry(dev, f) or {}).get("tag")) else ""))
+        log(f"model list: {path.name} is with the app")
+        return
+
+
+def iphone_untold(rel_path):
+    """{row name: why} of the rows the runner itself left out of a run, as its SKIPPED.txt has them: the app did not get
+    the list that names their models."""
+    return {" ".join(line.split()[2:4]): iphone_store.UNTOLD for line in read_lines(os.path.join(ROOT, rel_path, "SKIPPED.txt"))
+            if line.startswith("CELL_SKIP ios ") and line.endswith(f"reason={iphone_store.UNTOLD}")}
+
+
 def iphone_start(key, dev, plan, anchors, env, retake=False):
     """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
     their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file), or it is
@@ -5006,8 +5042,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if fit is not None and first is not None and first.cells != info.get("first_part"):
             log(f"the first run is {first.tag} now that the phone is this sitting's")
             window_test(fit, first, dev, args, deadline)
-    rows_out = (iphone_start(key, dev, [p.cells for p in payload_plan(schedule, dev, args, info)], schedule["anchors"], env,
-                             retake=bool(getattr(args, "retake", None))) if platform == "iphone" and not dry else {})
+    rows_out = {}
+    if platform == "iphone" and not dry:
+        runs = [p.cells for p in payload_plan(schedule, dev, args, info)]
+        rows_out = iphone_start(key, dev, runs, schedule["anchors"], env, retake=bool(getattr(args, "retake", None)))
+        iphone_tell(key, dev, runs, env)
     for name, why in rows_out.items():
         log(f"{name}: does not start: {why}")
     created = []
@@ -5288,6 +5327,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     rung_rows = measured & payload
             else:
                 expected, have = cells_with_records(rel_path, cells_file, platform, dev["identifier"], key)
+            if platform == "iphone":
+                rows_out.update(iphone_untold(rel_path))
             failed, failed_said = (iphone_silent(key, dev, env, failed_cells(rel_path, cells_file, dev, rows_out))
                                    if platform == "iphone" else ([], []))
             no_number += failed_said
@@ -7084,10 +7125,11 @@ def evening_send(schedule, args):
     if dev.get("platform") not in FIRING_PLATFORMS:
         log("the job sends this device no model file: nothing to do")
         return EXIT_OK
-    if end is None and not dry:
+    by_hand = getattr(args, "part", None) is not None     # an iPhone's part by hand: at any hour
+    if end is None and not dry and not by_hand:
         log(f"outside the evening window {schedule.get('evening_send')}: nothing sent")
         return EXIT_OK
-    end = end or now + datetime.timedelta(hours=1)
+    end = end or now + datetime.timedelta(hours=6 if by_hand else 1)
     end = min(end, no_send_start(now) or end)
     first = next_firing(slot_times(schedule, key) or slot_times(schedule), now.astimezone())
     start = first.replace(tzinfo=None) if first is not None else now
@@ -7259,7 +7301,7 @@ IPhoneStep = collections.namedtuple("IPhoneStep", "kind what item gb")     # DRO
 DROP, SEND, FETCH = "drop", "send", "fetch"
 
 
-def iphone_next(store, left, done, items, anchors, known, bundles, tried):
+def iphone_next(store, left, done, items, anchors, known, bundles, tried, keep=()):
     """What the iPhone's evening check does next -> (IPhoneStep or None, [the part tomorrow's firing can make], {key: what a
     person has to know}). It changes nothing.
 
@@ -7269,14 +7311,14 @@ def iphone_next(store, left, done, items, anchors, known, bundles, tried):
     room, bundles, downloads; then the bundles of the later parts, while there is room beside them. `items`: {cells file:
     [iphone_store.Item]}; `anchors`: those of the anchor phase and the pending retakes, needed tomorrow whatever the part;
     `known`: every model the bench runs on the phone; `bundles`: this host's folder of Core AI bundles, or None; `tried`:
-    {item name: what went wrong} of the steps made."""
+    {item name: what went wrong} of the steps made; `keep`: items that do not go either."""
     trouble, short, group, step, mine = {}, [], [], None, []
     for p in left:
         mine = [*anchors, *items[p["cells"]]]
         files, caches = iphone_store.to_come(store, mine)
         need = files + caches + iphone_store.MARGIN
         runs = [items[q["cells"]] for q in [*done, *(q for q in reversed(left) if q is not p)]]
-        drops = iphone_store.removable(store, mine, known, runs) if store.free is not None else []
+        drops = iphone_store.removable(store, [*mine, *keep], known, runs) if store.free is not None else []
         chosen = iphone_store.room_for(store, need, drops) if store.free is not None else []
         if chosen is not None:
             group = [p]
@@ -7365,11 +7407,15 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
             note(EXIT_DEVICE, f"{why}: nothing checked; the next firing will not find it either")
         return EXIT_DEVICE
     left, done = week_parts(schedule, key, dev, start.astimezone())
+    by_hand, others = getattr(args, "part", None), []
+    if by_hand is not None:     # that part alone; what the others still to make have on the phone stays
+        left, others = [p for p in left if p["tag"] == by_hand], [p for p in left if p["tag"] != by_hand]
     if not left:
-        log("every part of the week is done: nothing to bring")
+        log(f"{'every part' if by_hand is None else by_hand} of the week is done: nothing to bring")
         return EXIT_OK
     env = phone_gate_env(dev, args)
-    items = {p["cells"]: iphone_items(dev, p["cells"]) for p in left + done}
+    items = {p["cells"]: iphone_items(dev, p["cells"]) for p in left + others + done}
+    keep, told = [i for p in others for i in items[p["cells"]]], set()
     anchors, known = iphone_items(dev, schedule["anchors"]), iphone_known()
     # the retakes go first tomorrow (retake_sitting): their models stay, and come if they are gone
     again = {tuple(e["row"].split()[1:3]) for group in retake_groups(key, dev, write=not dry).values() for e in group}
@@ -7407,7 +7453,7 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
                 stop = "the phone did not tell its files"
                 break
             read = True
-            step, group, trouble = iphone_next(store, left, done, items, anchors, known, bundles, tried)
+            step, group, trouble = iphone_next(store, left, done, items, anchors, known, bundles, tried, keep)
             if step is None:
                 neural = [i for p in left for i in items[p["cells"]] if i.neural and store.has(i)]
                 day = full_since(key) if neural and not box and not dry else ""
@@ -7451,6 +7497,15 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
                     failed = iphone_store.send_bundle(dev, step.item, step.what, min(room, 1800))
                 tried[step.item.name] = failed or "the phone does not hold every file of it"
             else:
+                path = iphone_catalog(dev, group[0]["cells"], [step.item.name])
+                if path is not None and path not in told:
+                    failed = iphone_store.send_catalog(dev, path)
+                    if failed:
+                        stop = (f"{iphone_store.UNTOLD} ({failed}): {step.item.name} and what else only the list names do not "
+                                "come; the next firing tries again")
+                        break
+                    told.add(path)
+                    log(f"model list: {path.name} is with the app")
                 failed = iphone_store.fetch_model(dev, step.item, min(room, 900 + step.gb * 1e9 / 3e6))
                 tried[step.item.name] = failed
             log(f"{step.item.name}: " + (f"FAILED: {failed}" if failed else "there"))
@@ -7461,10 +7516,11 @@ def iphone_evening_steps(schedule, key, dev, args, start, end, made, note):
             break
         finally:
             hold_release(hold)
-    plan = [f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []
+    plan = ([f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []) if by_hand is None else [
+        f"part {by_hand} alone, by hand"]
     if plan:
         log(plan[0])
-        if not dry:     # what the morning does when a run's models do not fit then (iphone_start)
+        if not dry and by_hand is None:     # what the morning does when a run's models do not fit then (iphone_start)
             iphone_notes(key, morning={"day": f"{start:%F}", "cells": group[0]["cells"]} if group else {})
     trouble = {**({"screen": box} if box else {}), **trouble}
     if store is not None and store.free is None:
@@ -7692,7 +7748,7 @@ def main():
     ap.add_argument("--part", metavar="TAG",
                     help="on a device whose weekly set is in parts (schedule.json \"parts\"): run this "
                          "part (default: the first part with no admitted session this week). Not with "
-                         "auto or --cells")
+                         "auto or --cells, but with an iPhone's --evening-send: bring this part's models now, at any hour")
     ap.add_argument("--dry-run", action="store_true",
                     help="preflight and print the plan; take no hold, capture nothing")
     ap.add_argument("--once", action="store_true",
@@ -7786,8 +7842,10 @@ def main():
     args.line_preview = bool(auto and args.only is not None and args.dry_run and schedule.get("own_firing_line", True))
     LINE_PREVIEW = args.line_preview
     if args.evening_send:
-        if not auto or args.only is None or args.cells or args.part is not None or args.retake_only:
-            ap.error("--evening-send: with auto --only <phone key> alone")
+        tags = ([p["tag"] for p in device_parts(odev)] if auto and args.only is not None and odev["platform"] == "iphone" else [])
+        if not auto or args.only is None or args.cells or args.retake_only or args.part not in (None, *tags):
+            ap.error("--evening-send: with auto --only <phone key> alone; for an iPhone also with --part TAG"
+                     + (f" ({', '.join(tags)})" if tags else ""))
         code = evening_send(schedule, args)
         if behind() and not args.dry_run:       # it writes no line of its own
             log(behind())

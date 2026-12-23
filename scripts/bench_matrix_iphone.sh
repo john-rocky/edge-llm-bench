@@ -413,6 +413,15 @@ cmd_run(){
   local line ci=-1 per_run=0
   ALL_CELLS=()
   while IFS= read -r line; do ALL_CELLS+=("$line"); done < <(cells_for ios "$cells_file" 2>/dev/null)
+  # The app knows a model outside its build only from the extra catalog in its own Documents (docs/dashboard-recurring-
+  # job-v1.md §17). When the catalog does not get there, the rows that need it stay out and the others run.
+  local dry_opt=() untold=""
+  [ "${DRY_RUN:-0}" != 1 ] || dry_opt=(--dry-run)
+  untold="$(printf '%s\n' ${ALL_CELLS[@]+"${ALL_CELLS[@]}"} | light "iPhone model list" python3 "$REPO/scripts/iphone_store.py" \
+    catalog --device "$DEV" --app "$APP" ${dry_opt[@]+"${dry_opt[@]}"})" \
+    || { echo "WARN the model list was not sent: a row that only it names will end as not_in_catalog" >&2; untold=""; }
+  [ -z "$untold" ] || BENCH_ROWS_OUT="${BENCH_ROWS_OUT:+$BENCH_ROWS_OUT
+}$untold"
   if [ -n "$GATE_DEADLINE" ]; then
     echo "gate deadline $(hms "$GATE_DEADLINE") (BENCH_GATE_DEADLINE): a payload cell's re-run starts only when it and the cells after it end by then" \
       | tee -a "$OUT/session_provenance.txt"

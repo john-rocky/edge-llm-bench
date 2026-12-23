@@ -14,6 +14,9 @@ from import_iphone_native import console_name, reconcile
 
 SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
+RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
+          "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py", "iphone_store.py", "prefetch_models.py",
+          "measured_files.py")
 
 # Stand-in for 'devicectl device': the app writes files while launched, while
 # host files only appear on copy. The last call's second file appears one pull late.
@@ -38,6 +41,12 @@ elif "launch" in args:
     if "cpu" in args:
         rt += "-cpu"
     n = int(arg("--runs"))
+    # like the app: beside the models of its build it knows those of the list in its Documents
+    known = phone.parent / "Documents/models/extra-catalog.json"
+    if model.startswith("beyond/") and model not in [m["id"] for m in (
+            json.loads(known.read_text()).get(arg("--runtime"), []) if known.exists() else [])]:
+        print(f"YARDSTICK_FATAL model={model} not_in_catalog runtime={rt}")
+        sys.exit(0)
     turn = len(list(phone.parent.glob("launch-*")))
     (phone.parent / f"launch-{turn}").touch()
     if str(turn) in os.environ.get("FAKE_SILENT", "").split():
@@ -70,6 +79,13 @@ elif "launch" in args:
         time.sleep(0.003)
     if rt == "llama.cpp":
         sys.exit(134)
+elif args[1:4] == ["device", "copy", "to"]:
+    with open(phone.parent / "sent", "a") as seen:
+        seen.write(arg("--domain-identifier") + " " + arg("--destination") + "\n")
+    if os.environ.get("FAKE_REFUSES"):
+        sys.exit("ERROR: The copy to Somebody's iPhone failed.")
+    (phone.parent / arg("--destination")).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(arg("--source"), phone.parent / arg("--destination"))
 elif "copy" in args:
     assert arg("--source") == "Documents/results"
     for f in phone.glob("*.json"):
@@ -196,8 +212,7 @@ class AttachedNative(unittest.TestCase):
             root = Path(temp)
             scripts = root / "scripts"
             (scripts / "lib").mkdir(parents=True)
-            for f in ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                      "import_native_benchmark.py", "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py"):
+            for f in RUNNER:
                 shutil.copy2(SCRIPTS / f, scripts / f)
             phone = root / "phone"
             phone.mkdir()
@@ -249,8 +264,7 @@ class AttachedNative(unittest.TestCase):
                 root = Path(temp)
                 scripts = root / "scripts"
                 (scripts / "lib").mkdir(parents=True)
-                for f in ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                          "import_native_benchmark.py", "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py"):
+                for f in RUNNER:
                     shutil.copy2(SCRIPTS / f, scripts / f)
                 (root / "phone").mkdir()
                 for exe, body in (("xcrun", f"#!{sys.executable}\n" + FAKE_DEVICE),
@@ -272,6 +286,56 @@ class AttachedNative(unittest.TestCase):
                 self.assertEqual(f"DEVICE_LOST after {lost}: the app was launched and began nothing in 3 s" in said, bool(lost), said)
                 self.assertEqual(bool(said), bool(lost), said)
                 self.assertTrue((root / "results/raw/fixture/summary.md").is_file(), "the session ends as any other")
+
+    def test_the_app_gets_the_list_of_the_models_its_build_does_not_name(self):
+        """The rows of such models run once the app has the list; when the phone does not take it they stay out and the others
+        run; a run without them sends nothing. What the phone said stays out of the campaign folder, which is committed."""
+        named = {"_doc": "x", "llama.cpp": [dict(id="beyond/q.gguf")], "mlx-swift": [dict(id="beyond/q")]}
+        rows = ("ios mlx-swift org/m short-chat runs=1 anchor=1\nios llama.cpp beyond/q.gguf short-chat runs=1\n"
+                f"ios mlx-swift beyond/q {TASK} runs=1\nios mlx-swift org/m {TASK} runs=1\n")
+        all_of = {("mlx-swift", "org/m", "short-chat"), ("llama.cpp", "beyond/q.gguf", "short-chat"),
+                  ("mlx-swift", "beyond/q", TASK), ("mlx-swift", "org/m", TASK)}
+        own = {r for r in all_of if r[1] == "org/m"}
+        dest = "app.of.the.test Documents/models/extra-catalog.json\n"
+        for name, cells, refuses, by_name, sent, want in (("sent", rows, "", False, dest, all_of), ("named", rows, "", True, dest, all_of),
+                                                          ("refused", rows, "1", False, dest * 2, own),
+                                                          ("not needed", rows.replace("beyond/", "org/"), "1", False, "", None)):
+            with self.subTest(name), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / "scripts/lib").mkdir(parents=True)
+                for f in RUNNER:
+                    shutil.copy2(SCRIPTS / f, root / "scripts" / f)
+                (root / "phone").mkdir()
+                (root / "models").mkdir()
+                (root / "models/extra-catalog.json").write_text(json.dumps({} if by_name else named))
+                (root / "models/own.json").write_text(json.dumps(named))
+                for exe, body in (("xcrun", f"#!{sys.executable}\n" + FAKE_DEVICE),
+                                  ("gtimeout", "#!/bin/sh\nshift 2\nexec \"$@\"\n")):
+                    (root / exe).write_text(body)
+                    (root / exe).chmod(0o755)
+                (root / "test.cells").write_text(cells)
+                env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], BENCH_UDID="fixture", CAMPAIGN="fixture",
+                           APP="app.of.the.test", TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(root / "listed"), BASE_COOLDOWN="0",
+                           THERMAL_COOLDOWN="0", FAKE_RESULTS=str(root / "phone"), BENCH_PHONE_WAIT_TOOL="",
+                           BENCH_PHONE_RELEASE_BY="", FAKE_REFUSES=refuses)
+                env.pop("BENCH_EXTRA_CATALOG", None)
+                if by_name:
+                    env["BENCH_EXTRA_CATALOG"] = "models/own.json"      # relative to the repo, as schedule.json has it
+                r = subprocess.run(["bash", str(root / "scripts/bench_matrix_iphone.sh"), "run", str(root / "test.cells")], env=env,
+                                   cwd="/", capture_output=True, text=True, timeout=120)
+                said, out = r.stdout + r.stderr, root / "results/raw/fixture"
+                self.assertEqual(r.returncode, 0, said)
+                self.assertEqual((root / "sent").read_text() if (root / "sent").exists() else "", sent, said)
+                made = [json.loads(p.read_text()) for p in (out / "device-jsonl").glob("*.json")]
+                got = {(m["runtime"], m["model"]["id"], m["task"]) for m in made}
+                self.assertEqual(got, want or {(rt, m.replace("beyond/", "org/"), t) for rt, m, t in all_of}, said)
+                skipped = (out / "SKIPPED.txt").read_text()
+                self.assertEqual(sorted(skipped.splitlines()), [] if not refuses or not sent else [
+                    f"CELL_SKIP ios {rt} {m} {t} reason=the app did not get the list that names its model"
+                    for rt, m, t in sorted(all_of - own)])
+                self.assertEqual("Somebody" in said, name == "refused", said)
+                for p in out.rglob("*"):
+                    self.assertFalse(p.is_file() and "Somebody" in p.read_text(errors="replace"), p.name)
 
 
 if __name__ == "__main__":

@@ -1987,7 +1987,8 @@ the week that is still to make.
    was seen on the phone in its size the bundle counts as missing. The next evening
    sends it again, and its row stays out until then.
 3. *Models from the Hub*, of this part. The app downloads them, with one short run of
-   16 tokens each.
+   16 tokens each. Before the first model that the app's build does not name, the app gets
+   the list (below).
 
 Before the first step the check takes one picture of the screen (below). Each step is a
 turn of its own in the phone's line, and the phone is read again after it. A part that has no room even so is passed over for the next one. What only a
@@ -2008,6 +2009,28 @@ way, a stop of the job and an error leave their line too, with what was done bef
   retake is made whole or not at all.
 - With less than 0.5 GB free nothing starts.
 - A phone that does not tell its files is measured as before.
+
+**Models the app's build does not name.** Most rows of the same-bits table (part `k`) name
+models that stand only in `models/extra-catalog.json`. The app reads that file from its own
+`Documents/models/` and adds the models to those of its build; without it such a row ends at once as
+`not_in_catalog`. So the file is copied into the app (`iphone_store.send_catalog`, tried
+twice) whenever a row needs it, and only then:
+
+- in the evening, before the first download of such a model. When the copy fails, the check
+  stops there, and the ledger says so.
+- at the sitting, before the anchor phase (`iphone_tell`). When the copy fails, the part
+  is not started, it stays to make, and the morning goes to the next part.
+- in the runner, before the first row, for a run by hand too. When the copy fails there,
+  the rows that need the file stay out (`rows_out`) and the others run.
+
+The file stays in the app: it only adds models, and each run that needs it sends its own again.
+
+`./bench dashboard-job auto --only iphone18pro --evening-send --part k` does the evening
+check for one part by hand, at any hour, with `--dry-run` first to see what is missing. It
+brings that part's models and deletes nothing that a part still to make this week needs.
+A copy that a person puts under `Documents/models/<runtime>/` works too, but its record
+takes the revision from the app's own downloads and `MODEL_FILES.json` has no sha256 for
+it, so let the app download.
 
 **The reason in the ledger is the app's own.** When an anchor or a cell has no record,
 the job reads the last error line of its console file and says it in plain words, for

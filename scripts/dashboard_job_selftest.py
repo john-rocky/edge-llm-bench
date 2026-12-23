@@ -7965,8 +7965,19 @@ class FakeIPhone:
         self.ran, self.rate = [], 0.0       # the short chats of Core AI bundles, and what the next one gives
         self.wireless = False   # reached over Wi-Fi alone: its free space cannot be read
         self.breaks = {}        # {bundle: the bytes of its largest file that arrive before its next copy breaks off}
+        with open(os.path.join(ROOT, "models", "extra-catalog.json"), encoding="utf-8") as fh:
+            self.beyond = self.names(json.load(fh))     # the models the app's build does not name
+        self.listed, self.lists, self.refuses = set(), 0, 0     # those of the list it has; lists sent; copies of one it refuses
         self.screen = "20:31\nPhotos\nSettings\n"     # the text on it; None: no picture of it comes
         self.items = {}         # (runtime, model): Item
+
+    @staticmethod
+    def names(catalog):
+        return {f"{runtime} {m['id']}" for runtime, models in catalog.items() if runtime[0] != "_" for m in models}
+
+    @property
+    def unknown(self):
+        return self.beyond - self.listed
 
     @property
     def free(self):
@@ -8019,6 +8030,14 @@ class FakeIPhone:
                 del self.files[p]
             self.removed.append(path)
             return (0, "") if gone else (1, "not found")
+        if what == "to" and arg("--destination") == "Documents/models/extra-catalog.json":
+            self.lists += 1
+            if self.refuses:
+                self.refuses -= 1
+                return 1, "ERROR: The copy to Somebody's iPhone failed. (com.apple.dt.CoreDeviceError error 7000.)"
+            with open(arg("--source"), encoding="utf-8") as fh:
+                self.listed = self.names(json.load(fh))
+            return 0, ""
         if what == "to":
             source = arg("--source")
             left = self.breaks.pop(os.path.basename(source), None)
@@ -8034,6 +8053,8 @@ class FakeIPhone:
             return 0, ""
         if self.locked:
             return 1, "ERROR: Unable to launch because the device was not, or could not be, unlocked."
+        if f"{arg('--runtime')} {arg('--model-id')}" in self.unknown:
+            return 0, f"YARDSTICK_FATAL model={arg('--model-id')} not_in_catalog runtime={arg('--runtime')}\n"
         item = self.items[arg("--runtime"), arg("--model-id")]
         if item.bundle:
             self.ran.append(item.name)
@@ -8142,7 +8163,7 @@ class IPhoneWeek(WeekBench):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
         lacks = [i.name for i in self.items[cells] if not self.has(i)]
         self.pass_time(self.lengths["stages"][f"matrix|{cells}"][0])
-        self.ran(cells, env.get("BENCH_ROWS_OUT", ""))
+        self.ran(cells, "\n".join([env.get("BENCH_ROWS_OUT", ""), *(f"{name} not_in_catalog" for name in self.iphone.unknown)]))
         self.missed = getattr(self, "missed", {})
         self.missed.setdefault(self.tags.get(cells), []).append(env.get("BENCH_ROWS_OUT", "").splitlines())
         self.low = min(self.low, self.iphone.free / 1e9)
@@ -8505,6 +8526,106 @@ def iphone_missing_case(tmp, dj):
     with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "sitting_rows", lambda dirs: made):
         got = dj.rows_missing(rel, "list.cells", "iphone", "I")
     ok(got == [rows[1]], f"an iPhone's row that did not start for a known reason is not due again, one that gave no number is ({got})")
+
+
+def iphone_list_cases(tmp, dj):
+    """Models that only models/extra-catalog.json names (§17): the app gets that list before their download in the evening and
+    before the anchor phase in the morning; when it does not take it, the part waits and another one gets the morning."""
+    print("--- the iPhone's models that the app's build does not name")
+    D, st = datetime.datetime, dj.iphone_store
+
+    def week(name, first="k", free=60):
+        """A week in which `first` comes before the other parts (it alone was missed the week before)."""
+        w = IPhoneWeek(tmp, dj, "ipl-" + name, free=free)
+        w.done.update({f"results/raw/2098-12-{29 + n % 3}-dashboard-v1-iphone18pro-{t}-ios": (f, D(2098, 12, 29 + n % 3, 7, n))
+                       for n, (f, t) in enumerate(w.tags.items()) if t != first})
+        return w, next(f for f, t in w.tags.items() if t == "k")
+    evening, morning = D(2099, 1, 4, 20, 30), D(2099, 1, 5, 5, 30)
+
+    w, k = week("sent")
+    new = [i for i in w.items[k] if i.name in w.iphone.beyond]
+    code, said = w.an_evening(evening)
+    ok(len(new) >= 10 and code == dj.EXIT_OK and all(w.has(i) for i in w.items[k]) and w.iphone.lists == 1
+       and said[0].endswith("tomorrow: k"),
+       f"evening before part k: the list goes once, then the {len(new)} models only it names come ({code}; {w.iphone.lists} lists; {said})")
+    code, said = w.a_night(morning)
+    ok(list(w.took) == ["k"] and w.took["k"][0][2] == [] and w.iphone.lists == 2 and not w.missed["k"][0],
+       f"its morning: the list goes again, every model is there, no row stays out ({code}; {w.iphone.lists}; {said})")
+
+    w, k = week("again")
+    w.iphone.refuses = 1
+    code, said = w.an_evening(evening)
+    ok(code == dj.EXIT_OK and w.iphone.lists == 2 and all(w.has(i) for i in w.items[k]), f"a copy that fails once is tried again ({code}; {said})")
+
+    w, k = week("refused")
+    w.iphone.refuses = 99
+    code, said = w.an_evening(evening)
+    ok(code == dj.EXIT_BUSY and len(said) == 1 and f"stopped: {st.UNTOLD}" in said[0] and "error 7000" in said[0]
+       and not any(w.has(i) for i in new) and w.iphone.lists == 2,
+       f"evening: the app does not take the list: said once, no download is begun that would end as unknown ({code}; {said})")
+    code, said = w.a_night(morning)
+    ok("k" not in w.took and len(w.took) == 1 and said[0].startswith(f"k: {st.UNTOLD} (") and "--evening-send --part k" in said[0]
+       and len(said) == 2 and not [t for t in w.missed if t == "k"],
+       f"morning: the part waits, the ledger has the command, the next part gets the morning ({code}; {sorted(w.took)}; {said})")
+    w.iphone.refuses = 0
+    w.a_night(morning + datetime.timedelta(days=1))
+    ok("k" in w.took and not w.missed["k"][0], f"the morning after: the part is made whole ({sorted(w.took)})")
+
+    w, k = week("none", first="t")
+    w.an_evening(evening)
+    w.a_night(morning)
+    ok(list(w.took) == ["t"] and w.iphone.lists == 0, f"a part that needs no such model sends no list ({w.took.keys()}; {w.iphone.lists})")
+
+    # the runner could not send it (the phone took it minutes before): the rows that need it stay out, the others stand
+    w, k = week("runner")
+    cells = {(c["arm"], c["model_id"], c["task"], None): f"{c['runtime']} {c['model_id']}" for c in dj.load_cells(os.path.join(ROOT, k))
+             if c["platform"] == "ios"}
+    lost = {c for c, name in cells.items() if name in w.iphone.beyond}
+
+    def run(cells_file, platform, camp, env, *a, **kw):
+        rc = w.run(cells_file, platform, camp, env, *a, **kw)
+        if cells_file == k:
+            with open(os.path.join(w.base, dj.campaign_rel(camp, platform), "SKIPPED.txt"), "w") as fh:
+                fh.writelines(f"CELL_SKIP ios {cells[c]} {c[2]} reason={st.UNTOLD}\n" for c in lost)
+        return rc
+    code, said = w.a_night(morning, run_matrix=run,
+                           recorded_cells=lambda rel, f, *a: (set(cells), set(cells) - lost) if f == k else (set(), set()))
+    s = next((s for c, s in w.sessions.items() if "-k-ios" in c), {})
+    ok(len(lost) > 20 and s.get("admitted") is True and len(s.get("rows_out") or []) == len(lost) and not s.get("cells_failed")
+       and {r["why"] for r in s["rows_out"]} == {st.UNTOLD} and said[0].startswith("ok; not started: ") and said[0].count(st.UNTOLD) == 1,
+       f"rows the runner left out for want of the list: named once in the ledger and in SESSION.json, the others stand ({said[:1]})")
+
+    # by hand, one part, in the middle of a day on which another part is next
+    def by_hand(w, at, part="k", dry=False):
+        w.ledger.clear()
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = w.pass_time
+        with w.week_on(at, time=clock):
+            return dj.evening_send(w.schedule, argparse.Namespace(only=w.key, dry_run=dry, cells=None, part=part)), [
+                r["reason"] for r in w.ledger]
+    w, k = week("hand", first="t")
+    noon, before = D(2099, 1, 4, 12), dict(w.iphone.files)
+    dry = by_hand(w, noon, dry=True)
+    ok(dry == (dj.EXIT_OK, []) and w.iphone.files == before, f"--part k --dry-run changes nothing ({dry})")
+    code, said = by_hand(w, noon)
+    with w.week_on(noon):
+        note = dj.iphone_notes(w.key).get("morning")
+    ok(code == dj.EXIT_OK and all(w.has(i) for i in w.items[k]) and not w.iphone.removed and note is None
+       and said[0].endswith("part k alone, by hand"),
+       f"--part k at noon: its models come, tomorrow's part is not given away by a note ({code}; {note}; {said})")
+    ok(by_hand(w, noon) == (dj.EXIT_OK, []), "a second time there is nothing to do")
+    got = {}
+    for free in (9, 26):     # too little beside the other parts' models; enough
+        w, k = week(f"hand-{free}", first="t", free=free)
+        others = [i for f, t in w.tags.items() if t in ("t", "b1", "b2", "a") for i in w.items[f] if i.repo]
+        code, said = by_hand(w, noon)
+        got[free] = (code, all(w.has(i) for i in others), said)
+    ok(got[9][:2] == (dj.EXIT_DEVICE, True) and "k needs " in got[9][2][0] and "a person has to make room" in got[9][2][0]
+       and got[26][1], f"--part k: no model of a part still to make goes for it, the ledger says how much room it needs ({got})")
+    for argv, words in ((["--only", "iphone18pro", "--part", "nope"], "with --part TAG (t, b1, b2, a, "), (["--only", "s26", "--part", "a"], "alone")):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_job.py"), "auto", *argv, "--evening-send", "--dry-run"],
+                           cwd=ROOT, capture_output=True, text=True)
+        ok(r.returncode == 2 and words in r.stderr, f"--evening-send {' '.join(argv)}: refused ({r.returncode}; {r.stderr.strip()[-160:]})")
 
 
 def iphone_reason_cases(tmp, dj):
@@ -9786,7 +9907,7 @@ GROUPS = {
     "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
-               iphone_model_file_cases),
+               iphone_model_file_cases, iphone_list_cases),
 }
 
 if __name__ == "__main__":

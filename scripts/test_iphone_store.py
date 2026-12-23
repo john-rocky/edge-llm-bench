@@ -3,6 +3,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -134,6 +135,61 @@ class Fetch(unittest.TestCase):
                           ("Launched\nERROR: the tunnel closed\n\n" + end, "ERROR: the tunnel closed"), (end, "exit 7"), ("", "exit 7")):
             with mock.patch.object(st, "call", return_value=(7, out)):
                 self.assertEqual(st.fetch_model(DEV, A, 60), want)
+
+
+class ModelList(unittest.TestCase):
+    """models/extra-catalog.json, from which the app learns the models its build does not name."""
+    PATH = st.ROOT / "models/extra-catalog.json"
+
+    def test_the_app_can_read_every_entry(self):
+        """One entry without a field the app's decoder needs, or of another type, and it ignores the whole file."""
+        swift = (st.ROOT / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift").read_text(encoding="utf-8")
+        body = swift[swift.index("public struct ModelInfo"):swift.index("    public init(")]
+        fields = dict(re.findall(r"public let (\w+): ([\w\[\]?]+)", body))
+        self.assertEqual((len(fields), fields["id"], fields["hfFilePatterns"]), (9, "String", "[String]"), fields)
+        kind = {"String": str, "[String]": list, "Double": (int, float), "Bool": bool}
+        entries = [(rt, m) for rt, models in json.loads(self.PATH.read_text(encoding="utf-8")).items() if rt[0] != "_" for m in models]
+        self.assertGreater(len(entries), 100)
+        for rt, m in entries:
+            for name, swift_type in fields.items():
+                with self.subTest(f"{rt} {m.get('id')} {name}"):
+                    if m.get(name) is None:
+                        self.assertTrue(swift_type.endswith("?"), "the app needs it")
+                    else:
+                        self.assertIsInstance(m[name], kind[swift_type.rstrip("?")])
+
+    def test_every_weekly_row_is_in_the_build_or_in_the_list(self):
+        swift = (st.ROOT / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift").read_text(encoding="utf-8")
+        schedule = json.loads((st.ROOT / "ops/dashboard-v1/schedule.json").read_text(encoding="utf-8"))
+        names, only = st.catalog_names(self.PATH), set()
+        for part in schedule["devices"]["iphone18pro"]["parts"]:
+            for i in st.items_of(part["cells"]):
+                if not i.bundle and f'id: "{i.model}"' not in swift:
+                    self.assertIn(i.name, names)
+                    only.add(part["tag"])
+        self.assertEqual(only, {"k"})       # the parts that wait when the app does not take the list
+
+    def test_which_file(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("BENCH_EXTRA_CATALOG", None)
+            self.assertEqual(st.catalog_file(), self.PATH)
+            self.assertEqual(st.catalog_file("models/x.json"), st.ROOT / "models/x.json")
+            os.environ["BENCH_EXTRA_CATALOG"] = "/a/b.json"
+            self.assertEqual((st.catalog_file(), st.catalog_file("~/c.json")), (Path("/a/b.json"), Path.home() / "c.json"))
+
+    def test_the_copy_is_tried_twice(self):
+        for answers, calls, want in (([(0, "")], 1, ""), ([(1, "ERROR 3"), (0, "")], 2, ""), ([(1, "a\n b"), (1, "c\n d")], 2, "c d"),
+                                     ([(7, ""), (7, "")], 2, "exit 7")):
+            with mock.patch.object(st, "call", side_effect=answers) as call:
+                self.assertEqual(st.send_catalog(DEV, self.PATH), want)
+            self.assertEqual(call.call_count, calls)
+            cmd = call.call_args[0][0]
+            self.assertEqual(cmd[-4:], ["--source", str(self.PATH), "--destination", "Documents/models/extra-catalog.json"])
+            self.assertEqual(cmd[cmd.index("--domain-identifier") + 1], "x.bench")
+
+    def test_an_id_the_app_does_not_know(self):
+        said = {st.error_words(f"YARDSTICK_FATAL model={m} not_in_catalog runtime=mlx-swift\n") for m in ("o/a", "o/b")}
+        self.assertEqual(said, {"the app does not know this model: neither its build nor the list it was sent names it"})
 
 
 class NothingLivesOn(unittest.TestCase):
