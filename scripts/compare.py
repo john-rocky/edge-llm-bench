@@ -2100,6 +2100,17 @@ def lost_runs(platform, planned, arms, rows, regimes, table):
     return compare_starts.few(short, table, told=False) + lines
 
 
+TOO_HOT = ("serious", "critical")      # an iPhone's heat states in which iOS holds the processors down
+
+
+def hot_runs(name, rows):
+    """Why an iPhone's speed must not be used: a run that counts began when the phone was already hot. Such runs can agree with each
+    other and still have half the speed. "fair" keeps the number: it only has no order."""
+    states = sorted({row["thermal_initial"] for row in rows if row["cold_run"] != "True"} & set(TOO_HOT))
+    return [f"{name}: the phone was already hot when a run began ({' and '.join(states)}), so its speeds are not a "
+            "result. Let the phone cool down, then measure again."] if states else []
+
+
 def report_phone(directory, manifest):
     """One phone sitting's table: each arm's numbers from render_leaderboard.arm_row in the regime its platform
     headlines (Android cold launches, iPhone warm runs), LiteRT-LM paired only with an arm in the same regime.
@@ -2179,6 +2190,9 @@ def report_phone(directory, manifest):
             for lines, more in zip((wrong, remarks), compare_screen.reply_lines(runtime, task, arm, regime)):
                 lines += more
             wrong += compare_screen.clock_lines(runtime, task, arm)
+            if manifest["platform"] == "ios":
+                wrong += hot_runs(compare_screen.subject(runtime, task), [row for cell in requested if (cell[0], cell[2]) == (runtime, task)
+                                                                          for row in cells[cell]])
         for runtime, regime, prefill, decode, one, why_one in results:
             for other, other_regime, p, d, another, why_other in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")

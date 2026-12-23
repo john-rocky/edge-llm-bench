@@ -366,7 +366,7 @@ In the report:
 - When the counted runs of a file read at speeds more than 5 % apart, the ratio line has no prefill ratio and says so.
 - The command prints the table, says `Not all checks passed` and exits with 2 when a speed is missing or must not be used:
   a run did not finish, a reply is broken or off the question or could not be checked, the speed an engine reports does not
-  fit the time its runs took, or the computer was busy.
+  fit the time its runs took, the computer was busy, or an iPhone was already hot when a run that counts began.
 - When the runs or starts of an engine lie more than 5 % apart, the command exits with 0, but that speed is marked
   `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
   when the computer is quiet.

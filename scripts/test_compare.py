@@ -4777,6 +4777,22 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertEqual((rc, error), (2, ""), output)
         self.assertRegex(output.splitlines()[-1], r"^Not all checks passed\. Only 3 of the 4 runs of llama\.cpp on its own benchmark finished\.")
 
+    def test_an_iphone_that_was_already_hot(self):
+        """All runs of llama.cpp's benchmark at 45 % of their speed, so they agree with each other. The warm-up may begin hot."""
+        for state, runs, code in (("serious", (0, 1, 2, 3), 2), ("critical", (3,), 2), ("serious", (0,), 0), ("fair", (0, 1, 2, 3), 0)):
+            folder = self.iphone_records({})
+            for run in runs:
+                path = folder / f"device-jsonl/llama.cpp_native-benchmark-1024x256_{run}.json"
+                record = json.loads(path.read_text())
+                record["metrics"].update(initialThermalState=state, decodeTokensPerSecond=18 + run / 10, promptTokensPerSecond=180)
+                path.write_text(json.dumps(record))
+            rc, output, error = self.cli("--report", str(folder))
+            self.assertEqual((rc, error), (code, ""), output)
+            said = (f"Not all checks passed. llama.cpp on its own benchmark: the phone was already hot when a run began ({state}), so its speeds "
+                    "are not a result. Let the phone cool down, then measure again.")
+            self.assertEqual(output.splitlines()[-1].startswith(said), code == 2, output)
+            self.assertIn("litert-lm / llama.cpp: prefill", output)     # the numbers stay in the table
+
     def test_iphone_report_refuses_wrong_token_counts_and_names_lost_launches(self):
         folder = self.iphone_records({})
         lost = "FAIL litert-lm test/toy-litert/compiled-int8 long-context-1024-gen256 round=1"
