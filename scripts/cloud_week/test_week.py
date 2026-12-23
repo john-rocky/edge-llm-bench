@@ -460,6 +460,8 @@ class WeekTest(unittest.TestCase):
         text = self.week(code=1)
         self.assertEqual(sum("-cpu-" in s for s in self.fake.paid), 2, "tried once more, then given up")
         self.assertIn("no phone came", text)
+        self.assertRegex(text.splitlines()[-1], r"run 0001: a part is missing: m1q-36-cpu\S*: no phone came")
+        self.assertNotIn(" more, see above", text.splitlines()[-1], "one job is one thing that is missing")
         doc = self.session("m1q-36")
         self.assertEqual((doc["state"], doc["money"]["billed"]), ("partial", 0.33), "waiting for a phone costs nothing")
         self.assertEqual(len(doc["rows_without_number"]), 2)
@@ -493,7 +495,7 @@ class WeekTest(unittest.TestCase):
     def test_a_row_that_crashes(self):
         self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", LLAMA.format("", "crash") + " turns=cpu"])
         self.settings(devices=["m1q-36"])
-        self.assertIn("run 0001: a part is missing; ", self.week(code=1).splitlines()[-1])
+        self.assertIn("run 0001: a part is missing: m1q-36: 1 row ran and gave no number; ", self.week(code=1).splitlines()[-1])
         doc = self.session("m1q-36")
         self.assertEqual((doc["state"], doc["rows_with_records"]), ("partial", 1))
         self.assertEqual([r["reason"] for r in doc["rows_without_number"]], ["every run failed, exit code 3"])
@@ -514,12 +516,14 @@ class WeekTest(unittest.TestCase):
 
     def test_no_two_jobs_have_one_name(self):
         """Results and money hang on it. Two files of one model without turns=, two labels alike in the letters that a name can
-        hold, and two that differ in a dot: six jobs, six numbers. A row that stands there twice is one."""
+        hold, and two that differ in a dot: six jobs, six numbers. A row that stands there twice stops before anything is paid."""
         long = "the-same-words-in-the-first-forty-letters-"
         labels = ["", "", f" turns={long}1", f" turns={long}2", " turns=q3.5", " turns=q3-5"]
         rows = [LITERT.format(CPU, f"file{n}") + label for n, label in enumerate(labels)]
-        self.write_list([*rows, rows[0]])
         self.settings(devices=["m1q-36"])
+        self.write_list([*rows, rows[0]])
+        self.assertIn("nothing was billed: my.cells:7: duplicate cell (first at line 1)", self.week(code=2))
+        self.write_list(rows)
         self.week()
         doc = self.session("m1q-36")
         self.assertEqual((len(self.fake.paid), doc["rows_with_records"], doc["rows_without_number"]), (6, 6, []))
@@ -679,7 +683,7 @@ class WeekTest(unittest.TestCase):
         self.write_list([LITERT.format(CPU, "tiny") + " turns=a", LLAMA.format("", "gone") + " turns=a", LITERT.format(CPU, "other") + " turns=b"])
         self.fake.hub_says["gone"] = 404
         text = self.week(code=1)
-        self.assertIn("run 0001: a part is missing; 16.0 minutes", text.splitlines()[-1])
+        self.assertIn("run 0001: a part is missing: m1q-36: org/Tiny-GGUF/gone.gguf: the Hub answers HTTP 404 (and 1 more, see above); 16.0 minutes", text.splitlines()[-1])
         for phone in ("m1q-36", "tokay-35"):
             doc = self.session(phone)
             self.assertEqual((doc["rows_with_records"], [r["reason"] for r in doc["rows_without_number"]]),
@@ -724,7 +728,7 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(self.fake.paid, [])
         self.fake.ahead += 2 * DAY
         text = self.week(code=1)
-        self.assertIn("run 0001: no number; 0.0 minutes", text, "it is not waited for for ever")
+        self.assertRegex(text, r"run 0001: no number: m1q-36: .*the Hub sends no more data.*; 0\.0 minutes", "it is not waited for for ever")
         self.assertIn("run 0002 stopped: ", text.splitlines()[-1], "a run without a number is tried again")
         self.assertRegex(self.lines("told.txt")[0], "has no number from m1q-36 .*the Hub sends no more data")
         self.fake.hub_says.clear()
@@ -793,8 +797,67 @@ class WeekTest(unittest.TestCase):
             for name, why in (("b", "it is no longer one of the first 2 models of the list"), ("a", "it is no longer in the list"))])
 
     def test_a_damaged_file_in_the_bucket(self):
-        self.fake.objects["edge-llm-bench/week/raw/2026-12-01-cloud-week-m1q-36-android.tar.gz"] = b"not a tar"
-        self.assertIn("not readable", self.week())
+        """The speeds of an earlier week cannot be read, so nobody would hear of a fall since then. Every run says so, until the file is gone."""
+        self.settings(devices=["m1q-36"])
+        name = "edge-llm-bench/week/raw/2026-12-01-cloud-week-m1q-36-android.tar.gz"
+        self.fake.objects[name] = b"not a tar"
+        words = f"The results in {name} cannot be read, so nothing is compared with them"
+        for run in ("0001", "0002"):
+            text = self.week(code=1)
+            self.assertIn("not readable (ReadError), left out", text)
+            self.assertIn(f"run {run}: a part is missing: {words}; 8.0 minutes", text.splitlines()[-1])
+            self.assertEqual(self.lines("told.txt")[-1], f"{words}. Put a good copy of this file into the bucket, or delete it there.")
+            self.assertEqual(self.session("m1q-36")["less"], self.lines("told.txt")[-1:])
+            self.fake.ahead += 7 * DAY
+        self.assertEqual(len(self.lines("told.txt")), 2)
+        del self.fake.objects[name]
+        self.assertIn("run 0003: complete; ", self.week())
+        self.assertNotIn("less", self.session("m1q-36"))
+
+    def test_less_than_was_asked_is_said_every_time(self):
+        """None of these runs is "complete", and somebody is told: a release of which one of two archives is there; a list that names the pinned build
+        while a newer one is out, which only a person can change, so its job is red; an account that may not write over the newest page."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it", ""
+        named = ("LiteRT-LM v0.22.0 is not measured beside 1 row of the list, because engine-build= names another build there",
+                 ' Take engine-build= out, or set "new_releases": false.')
+        page = ("This account may not write over a file in the bucket, so page/index.html, page/digest.txt, page/changes.json there are still of an earlier run",
+                " The right for it is storage.objects.delete.")
+        row = LITERT.format(CPU, "tiny")
+        for name, rows, (words, cure), code in (("half", [row], half, 0), ("named", [row.replace(CPU, f"{CPU} engine-build=v0.21.0"), LITERT.format(GPU, "tiny")], named, 1),
+                                                ("page", [row], page, 0)):
+            self.index(litert=["v0.21.0"] if name == "page" else ["v0.21.0", "v0.22.0"])
+            if name == "half":
+                path = self.fake.folder / "index.json"
+                index = json.loads(path.read_text())
+                del index["latest"]["android-arm64"]["v0.22.0"]["pregpu"]
+                path.write_text(json.dumps(index))
+            self.fake.overwrites = name != "page"
+            self.settings(devices=["m1q-36"], name=name, results=f"results-{name}")
+            self.write_list(rows)
+            for run in ("0001", "0002"):
+                with self.subTest(name=name, run=run):
+                    before = len(self.lines("told.txt"))
+                    said = (name, run) != ("page", "0001")      # the first page is written over nothing
+                    text = self.week(code=code)
+                    self.assertRegex(text.splitlines()[-1], rf"run {run}: complete; " if not said else
+                                     rf"run {run}: {'a part is missing' if code else 'less than was asked'}: {re.escape(words)}; ")
+                    self.assertEqual(self.lines("told.txt")[before:before + 1], [words + "." + cure] if said else [])
+                    self.assertEqual(len(list(self.folder.glob(f"results-{name}/log/{run}-news-*.txt"))), code, "it turns the job of cloud-week.yml red")
+                    self.assertEqual("1 rows have no row of the new release beside them" in text, name == "named", text)
+                    self.fake.ahead += 7 * DAY
+
+    def test_a_misspelled_row_stops_before_anything_is_paid(self):
+        """It would be no row of any device, and the run would end as complete. No run is begun, so the repaired list is measured on the same day."""
+        good, other = LITERT.format(CPU, "tiny"), LITERT.format(CPU, "other")
+        self.write_list([good, other.replace("android", "adnroid"), other.replace("context-tokens", "context-tokns")])
+        for arguments in (["--dry-run"], [], []):
+            self.assertRegex(self.week(*arguments, code=2).splitlines()[-1],
+                             "nothing was billed: my.cells:2: unknown platform 'adnroid'; my.cells:3: unknown option key 'context-tokns'$")
+        self.assertEqual((self.fake.paid, self.state("claim.json"), len(self.lines("told.txt"))), ([], {}, 1), "told once a day")
+        self.write_list([good, other])
+        self.assertIn("run 0001: complete; ", self.week())
 
     def test_the_hook_fails(self):
         self.put("hook.sh", '#!/bin/sh\necho "" >> hooked.txt; echo "speed 31.75"; exit 7\n')
@@ -892,7 +955,7 @@ class WeekTest(unittest.TestCase):
         """The platform shows three jobs and not the fourth: its most is counted, and the numbers of the others go out."""
         text = self.nothing_usable("m1q-36-gpu", 404)
         self.assertIn("m1q-36-gpu: nobody says what it did and cost (HTTP 404 made up), counted as 13.0 minutes, 1.08 dollars", text)
-        self.assertRegex(text.splitlines()[-1], r"run 0001: a part is missing; 25\.0 minutes, 2\.08 of 30 dollars")
+        self.assertRegex(text.splitlines()[-1], r"run 0001: a part is missing: m1q-36-gpu: nobody says .*; 25\.0 minutes, 2\.08 of 30 dollars")
         self.assertEqual((len(self.fake.paid), len(self.lines("hooked.txt"))), (4, 2))
         self.assertRegex(self.lines("told.txt")[0], r"is not complete on m1q-36: m1q-36-gpu: nobody says what it did and cost")
         self.assertIn("nothing due", self.week())
@@ -917,7 +980,7 @@ class WeekTest(unittest.TestCase):
         self.nothing_usable("-0001-", 404)
         self.fake.ahead += 8 * DAY
         text = self.week()
-        self.assertIn("run 0001: no number; 52.0 minutes, 4.32 of 30 dollars", text)
+        self.assertRegex(text, r"run 0001: no number: m1q-36: .* \(and 1 more, see above\); 52\.0 minutes, 4\.32 of 30 dollars")
         self.assertIn("run 0002: complete; 16.0 minutes, 1.33 of 30 dollars", text.splitlines()[-1], "the next week begins all the same")
         told = self.lines("told.txt")
         self.assertRegex(told[0], "did not end in its week")
@@ -1126,15 +1189,7 @@ class WeekTest(unittest.TestCase):
         """Beside the page, as files with their data: the newest one, and that of each run."""
         self.settings(devices=["m1q-36"])
         self.write_list(self.counted_rows())
-        storage, texts = self.fake.storage, []
-
-        def may_replace(method, path, query, *more):
-            if path.endswith("testPermissions"):
-                return 200, {"permissions": ["storage.objects.delete"]}
-            if method == "POST" and "ifGenerationMatch" not in query:
-                self.fake.objects.pop(query["name"], None)
-            return storage(method, path, query, *more)
-        self.fake.storage = may_replace
+        texts = []
         for run, way, code in (("0001", {}, 0), ("0002", {"cpu": "fail", "gpu": "fail"}, 4)):
             self.fake.behave.update(way)
             with mock.patch.dict("os.environ", CI="true"):       # on a computer that is gone afterwards
@@ -1235,7 +1290,7 @@ class WeekTest(unittest.TestCase):
     def test_a_new_version_on_the_cpu_starts_once_more(self):
         """So does the pinned row beside it. Without the new version the list is as it was written."""
         rows = [row.replace("runs=1", f"runs={runs}") for row, runs in ((LITERT.format(CPU, "tiny"), 4), (LLAMA.format("", "tiny"), 3), (LITERT.format(GPU, "tiny"), 4))]
-        out, _ = release.with_twins(rows, {}, ["own-a", "own-b"], {}, self.fail)
+        out, *_ = release.with_twins(rows, {}, ["own-a", "own-b"], {}, self.fail)
         self.assertEqual([(opts.get("beside", ""), opts["runs"]) for opts in map(release.options, out)],
                          [("", "5"), ("own-a", "5"), ("own-b", "5"), ("", "3"), ("", "4"), ("own-a", "4"), ("own-b", "4")])
         self.assertEqual(release.alone(out), rows)
@@ -1289,7 +1344,7 @@ class WeekTest(unittest.TestCase):
         """pair= in turns: in a second job, behind the models; it is the model's own and takes no new version. Without one of the files the other
         row is left out too, and never the phone."""
         two = [LITERT.format(GPU, name).replace("runs=1", "runs=2") + " turns=tiny-own pair=tiny-files" for name in ("tiny", "newer")]
-        self.write_list([*two, LITERT.format(CPU, "tiny") + " turns=tiny", LITERT.format(CPU, "tiny") + " turns=other"])
+        self.write_list([*two, LITERT.format(CPU, "tiny") + " turns=tiny", LITERT.format(CPU, "other") + " turns=other"])
         self.settings(devices=["m1q-36"])
         self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
@@ -1315,7 +1370,7 @@ class WeekTest(unittest.TestCase):
         """Two new releases and a build of one's own, for a model with twelve rows: the last of the list go, and never the phone."""
         pins = {"android_pins": {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, "litert-lm": {}, "llama.cpp": {}}
         rows = [LITERT.format(CPU, f"file{n}") + f" turns={label}" for label in "ab" for n in range(12)]
-        out, dropped = release.with_twins(rows, {}, ["own-1", "own-2"], pins, self.fail)
+        out, dropped, _ = release.with_twins(rows, {}, ["own-1", "own-2"], pins, self.fail)
         self.assertEqual([sum(release.label_of(row) == label for row in out) for label in "ab"], [26, 26])
         self.assertEqual([release.options(row)["file"] for row in dropped if release.label_of(row) == "a"],
                          [f"file{n}.litertlm" for n in range(11, 6, -1) for _ in range(2)])
@@ -1448,7 +1503,7 @@ class WeekTest(unittest.TestCase):
                 self.assertEqual(set(self.folder.glob("*/log/*-news-*.txt")) != news, red, (name, week))
                 self.fake.ahead += 7 * DAY
 
-    TOO_NEW = ("The newest list of models is for a newer version of this program; this run measured the list of its own version. "
+    TOO_NEW = ("The newest list of models is for a newer version of this program, so this run measures the list of its own version. "
                "Write the sha of a newer commit into your workflow, or update your clone.")
 
     def test_a_list_for_a_newer_program_is_told_every_week(self):
@@ -1464,7 +1519,7 @@ class WeekTest(unittest.TestCase):
         newest = self.fake.folder / "matrices/my.cells"
         with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
             for last, rows, text in (("", 2, []), *[(" an-option-of-next-year=1", 1, [self.TOO_NEW])] * 3, ("", 2, []), (None, 1, [self.TOO_NEW]),
-                                     (503, 1, ["The newest list of models could not be fetched; this run measured the list of its own version."])):
+                                     (503, 1, ["The newest list of models could not be fetched, so this run measures the list of its own version."])):
                 if last is None:
                     newest.unlink()
                 elif last == 503:
@@ -1472,11 +1527,11 @@ class WeekTest(unittest.TestCase):
                 else:
                     newest.write_text("\n".join(good) + last + "\n")
                 before = self.lines("told.txt")
-                line = self.week().splitlines()[-1]
+                line = self.week(code=1 if text else 0).splitlines()[-1]
                 doc = self.session("m1q-36")
-                self.assertEqual((doc["rows_with_records"], self.lines("told.txt")[len(before):], doc["list"].get("older")),
-                                 (rows, text, {"list of models": text[0]} if text else None))
-                self.assertRegex(line, r"run \d+: not with the newest list of models; " if text else r"run \d+: complete; ")
+                self.assertEqual((doc["rows_with_records"], self.lines("told.txt")[len(before):], doc["list"].get("older"), doc.get("less", [])),
+                                 (rows, text, {"list of models": text[0]} if text else None, text))
+                self.assertRegex(line, r"run \d+: a part is missing: The newest list of models .* its own version; " if text else r"run \d+: complete; ")
                 self.fake.ahead += 7 * DAY
 
     def test_a_run_that_cannot_look_for_new_releases_says_so_every_week(self):
@@ -1487,7 +1542,7 @@ class WeekTest(unittest.TestCase):
         self.fake.index = f"{self.fake.url}/releases/index.json"
         self.settings(devices=["m1q-36"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
-        words = "The newest index of releases {}; this run measured no release that came out after this program.{}"
+        words = "The newest index of releases {}, so this run measures no release that came out after this program.{}"
         lost, later = ("could not be fetched", ""), release.LATER
         for (why, cure), status, page in ((lost, 503, None), (lost, None, "<html>a page of the line in between"), (later, 404, None),
                                           (later, None, '{"releases": "in another form"}'), ((None, None), None, None)):
@@ -1496,8 +1551,10 @@ class WeekTest(unittest.TestCase):
             if page:
                 (self.fake.folder / "index.json").write_text(page)
             before = self.lines("told.txt")
-            line, told = self.week().splitlines()[-1], self.lines("told.txt")[len(before):]
-            self.assertRegex(line, r"run \d+: not with the newest index of releases; " if why else r"run \d+: complete; ")
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual((code, f"less than was asked, so this plan ends with exit code 1\n  {words.format(why, cure)}\n" in text), (bool(why), bool(why)), text)
+            line, told = self.week(code=1 if why else 0).splitlines()[-1], self.lines("told.txt")[len(before):]
+            self.assertRegex(line, r"run \d+: a part is missing: The newest index of releases .* after this program; " if why else r"run \d+: complete; ")
             self.assertEqual([text for text in told if "index of releases" in text], [words.format(why, cure)] if why else [])
             self.assertEqual(self.session("m1q-36")["engines"]["litert-lm"], ["v0.21.0"] if why else ["v0.21.0", "v0.22.0"])
             self.fake.ahead += 7 * DAY

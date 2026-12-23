@@ -208,7 +208,7 @@ class WeekTest(unittest.TestCase):
         return {"models": models}, known
 
     def go(self, run="0001", **settings):
-        ctx = SimpleNamespace(older={}, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
+        ctx = SimpleNamespace(older={}, less=[], settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
                               date="2026-12-23", device="this-mac", results=self.top / "results", log=self.log.append,
                               dry_run=False)
         self.ctx = ctx

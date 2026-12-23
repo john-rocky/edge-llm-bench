@@ -41,7 +41,7 @@ import model_files  # noqa: E402
 import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
 import run_mac_matrix  # noqa: E402
-from session import bench_commit  # noqa: E402
+from session import bench_commit, less_of  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = Path.home() / ".cache/edge-llm-bench/week"
@@ -698,7 +698,7 @@ def plan(ctx, *, mac=None):
                           "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
                           "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
                           "note": disk_short(item, absent)})
-    return {"parts": parts, "skips": skips,
+    return {"parts": parts, "skips": skips, "less": ctx.less,
             "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in items if i.later]}}
 
 
@@ -811,7 +811,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder):
                "device_name": f"{device['model']} ({device['chip']}, {device['memory_gb']} GB)", "platform": "mac",
                "campaign": folder.name, "started": stamp(mac), "ended": None, "state": "partial", "admitted": False,
                "engines": {name: [version] for name, version in engines.items()},
-               "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older},
+               "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older}, **less_of(ctx.less),
                "jobs": [{"name": item.name, "base": item.base, "state": "waiting", "reason": "",
                          "rows": item.rows, "minutes_estimated": round(item.minutes(), 1), "minutes": 0, "captures": [], "launches": []}
                         for item in items],

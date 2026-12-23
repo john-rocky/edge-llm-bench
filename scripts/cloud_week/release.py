@@ -35,6 +35,7 @@ INDEX = os.environ.get("BENCH_RELEASES_INDEX") or pin_bump.PUBLIC_INDEX
 Build = collections.namedtuple("Build", "engine label local")      # the fields side_build_fetch reads
 ENTRY = "pins-entry.json"
 OWN = "-own"         # ends the turns= label of a model's second job: each runtime's own file, whatever its bits
+NAMES = {"litert-lm": "LiteRT-LM"}      # as a sentence names a runtime
 
 
 RETRY_S = (5, 30)
@@ -62,7 +63,7 @@ def read_index():
         why = exc
     words, cure = LATER if index is not None or getattr(why, "code", None) == 404 else ("could not be fetched", "")
     print(f"releases/index.json: the newest one {words} ({type(why).__name__}: {why}), the one of this checkout counts")
-    return {**own_index(), "older": f"The newest index of releases {words}; this run measured no release that came out after this program.{cure}"}
+    return {**own_index(), "older": f"The newest index of releases {words}, so this run measures no release that came out after this program.{cure}"}
 
 
 def own_index():
@@ -159,7 +160,7 @@ def newest_list(path, folder, log):
 
     def own(words, why, cure=""):
         log(f"{os.path.basename(path)}: the newest one {words} ({why}), the one of this checkout counts")
-        return path, f"The newest list of models {words}; this run measured the list of its own version.{cure}"
+        return path, f"The newest list of models {words}, so this run measures the list of its own version.{cure}"
     texts = {}
     for name in (os.path.basename(path), os.path.basename(path).removesuffix(".cells") + ".files.json"):
         for wait in (*RETRY_S[:1], None):
@@ -202,11 +203,21 @@ def newer(index, pins):
         return {}
 
 
+def android_builds(index):
+    """{LiteRT-LM release: its published builds for Android}. A run needs both, the standard one and the one for the GPU."""
+    return pin_watch.indexed_bundles(index, "android-arm64", ("standard", "pregpu"), by_key(index["releases"], "tag"))
+
+
+def half_there(index, above):
+    """The newest LiteRT-LM release above this one that has one of its two Android builds only, or ""."""
+    order = lambda tag: version_key("litert-lm", tag)  # noqa: E731
+    return max((tag for tag, builds in android_builds(index).items() if len(builds) == 1 and order(tag) > order(above)), key=order, default="")
+
+
 def above_pinned(index, pins):
     """LiteRT-LM needs both Android archives; llama.cpp's newest checked release is a word of the index ("upstream")."""
     pinned, out = pins["android_pins"], {}
-    bundles = pin_watch.indexed_bundles(index, "android-arm64", ("standard", "pregpu"), by_key(index["releases"], "tag"))
-    found = {"litert-lm": [tag for tag, builds in bundles.items() if len(builds) == 2],
+    found = {"litert-lm": [tag for tag, builds in android_builds(index).items() if len(builds) == 2],
              "llama.cpp": [tag for tag in [(index.get("upstream") or {}).get("llama.cpp")] if tag]}
     for runtime, tags in found.items():
         above = [t for t in tags if version_key(runtime, t) > version_key(runtime, pinned[runtime])]
@@ -322,10 +333,11 @@ def alone(lines):
 
 def with_twins(lines, versions, labels, pins, log, measured=()):
     """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
-    their job has no place). On the CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts
-    side by side count only when both began at the same clock, and three such pairs have to remain. measured = {(same_row, release)} of the
-    rows that have numbers from both, from two nights: the newer release runs alone there, and is not paid twice any more."""
-    groups, left, dropped = [], {}, []
+    their job has no place, [(row, why)] of those that the newer release cannot stand beside, unless the same row has it elsewhere). On the
+    CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts side by side count only when both began at
+    the same clock, and three such pairs have to remain. measured = {(same_row, release)} of the rows that have numbers from both, from two
+    nights: the newer release runs alone there, and is not paid twice any more."""
+    groups, left, has, dropped = [], [], set(), []
     for line in lines:
         _, runtime, model, task, opts = parse_line(line)
         group = [line]
@@ -342,10 +354,11 @@ def with_twins(lines, versions, labels, pins, log, measured=()):
             elif more:
                 group.append(twin_of(line, more))
             else:
-                left[why] = left.get(why, 0) + 1
+                left.append((line, why))
+            has.update([same_row(line)[0]] if more else [])
         if runtime == "litert-lm" and not {"anchor", "manual", "exclude", "beside"} & set(opts):
             group += [twin_of(line, {"engine-build": label, "beside": label}) for label in labels]
-    for why, count in left.items():
+    for why, count in collections.Counter(why for _, why in left).items():
         log(f"{count} rows have no row of the new release beside them: {why}")
     jobs = {}
     for group in groups:
@@ -354,18 +367,40 @@ def with_twins(lines, versions, labels, pins, log, measured=()):
         for group in reversed(job):
             while len(group) > 1 and sum(map(len, job)) > len(turns.LETTERS):
                 dropped.append(group.pop())
-    return [runs_more(row, 1) if len(group) > 1 else row for group in groups for row in group], dropped
+    return ([runs_more(row, 1) if len(group) > 1 else row for group in groups for row in group], dropped,
+            [(row, why) for row, why in left if same_row(row)[0] not in has])
+
+
+def not_beside(left, versions, own_list):
+    """What to tell of the rows that a newer release does not stand beside (with_twins). A row that is a fixed point, or names its pair itself, is
+    meant so. In a list of one's own a person can help it."""
+    why = {}
+    for row, reason in left:
+        if not {"manual", "exclude", "anchor", "beside"} & set(options(row)):
+            why.setdefault((row.split()[1], "engine-build= names another build there" if "engine-build" in options(row) else reason), []).append(row)
+    return [[not own_list, f"{NAMES.get(runtime, runtime)} {versions[runtime]} is not measured beside {len(rows)} "
+             f"row{'s' * (len(rows) > 1)} of the list, because {reason}."
+             + (' Take engine-build= out, or set "new_releases": false.' if reason.startswith("engine-build=") else "")]
+            for (runtime, reason), rows in why.items()]
 
 
 def prepare(lines, ctx, bin_dir):
     """The rows this run measures, with every build they need on this computer -> (rows, extra pins, versions beside,
     what could not be had, the rows that are left out with the reason)."""
-    pins, extra, labels, lost = run_cell.load_pins(), {}, [], []
+    pins, extra, labels, lost, named = run_cell.load_pins(), {}, [], [], lines
     if ctx.own_list:
         lines = as_pinned(lines, pins, ctx.log)
+    named = {(line.split()[1], options(line)["engine-build"]) for line, now in zip(named, lines) if line != now}
     lines = on_this_phone(lines, ctx.device, pins)
     index = ctx.index
     versions = newer(index, pins) if ctx.settings["new_releases"] else {}
+    if ctx.settings["new_releases"]:
+        if half := half_there(index, versions.get("litert-lm") or pins["android_pins"]["litert-lm"]):
+            ctx.less.append([False, f"LiteRT-LM {half} is published with one of its two Android builds only, so this run does not measure it."])
+        for runtime, build in sorted(named) if not index.get("older") else ():
+            if runtime not in versions and version_key(runtime, build.partition("-")[0]) > version_key(runtime, pins["android_pins"][runtime]):
+                ctx.less.append([False, f"The list names {NAMES.get(runtime, runtime)} {build}, which is not in the index of releases, so this run measures "
+                                        f"{pins['android_pins'][runtime]}."])
 
     def add(runtime, label, entry):
         if entry and label not in pins.setdefault(runtime, {}):
@@ -378,7 +413,6 @@ def prepare(lines, ctx, bin_dir):
                     entry = build_entry(label, folder_of(bin_dir, runtime, label), requested=tag, observed=tag,
                                         engine_version=tag if tag != label else None)
                 add(runtime, label, entry)
-            ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until both have numbers from two runs, then alone")
         except (OSError, ValueError, RuntimeError, SystemExit) as exc:
             lost.append(f"{runtime} {tag} is new, but its build could not be fetched ({str(exc)[:160]})")
             ctx.log(f"{lost[-1]}: this run goes without it")
@@ -393,9 +427,12 @@ def prepare(lines, ctx, bin_dir):
             continue
         add("litert-lm", label, entry)
         labels.append(label)
-    rows, dropped = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured)
+    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured)
+    ctx.less += not_beside(left, versions, ctx.own_list)
     beside = {(row.split()[1], options(row)["beside"]) for row in rows if "beside" in options(row)}
     versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}
+    for runtime, tag in versions.items():
+        ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until both have numbers from two runs, then alone")
     for runtime, label in sorted({b for b in (build_of(row, pins) for row in rows) if b}):
         try:
             add(runtime, label, fetch(bin_dir, runtime, label, index, ctx.log))

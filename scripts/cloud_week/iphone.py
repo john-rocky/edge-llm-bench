@@ -221,6 +221,8 @@ def plan(ctx):
         return kept
     path = ctx.settings["lists"][ctx.device]
     base, newer = versions(ctx.index, ctx.settings["new_releases"])
+    if base != (pin := run_cell.load_pins()["android_pins"]["litert-lm"]):
+        ctx.less.append([False, f"No iPhone app of LiteRT-LM {pin} is published, so the iPhone runs {base}."])
     apps, bundles, lost = {}, {}, []
     for tag in () if ctx.dry_run else tuple(filter(None, (base, newer))):
         app = published_app.find(tag, ctx.index)
@@ -247,6 +249,8 @@ def plan(ctx):
     for row in (row for group in over.values() for row in group):
         row["skip"] = cloud.OVER_BEFORE.format(ctx.cloud.limit)
     every = [row for group in [*jobs, *over.values(), *ahead] for row in group]
+    if unknown := list(dict.fromkeys(release.label_of(row["row"]) for row in every if row.get("skip") == release.AHEAD)):
+        ctx.less.append([False, f"{', '.join(unknown)} cannot be measured on {ctx.device}: {release.AHEAD}."])
     refused = [f"{' '.join(row['row'].split()[1:4])}: {row['skip']}" for row in every if row.get("refused")]
     if ctx.dry_run:
         missing = {} if ctx.own_list else files.unreadable(once(that_run(every)))
@@ -268,7 +272,7 @@ def plan(ctx):
             parts[-1]["pinned_only"] = job(name, [{**row} for row in pinned])
     if not parts:
         raise SystemExit("; ".join(dict.fromkeys(row["skip"] for row in every)))
-    planned = {"parts": parts, "device_name": device_name(ctx.device), "rows": [row["row"] for row in every], "lost": lost,
+    planned = {"parts": parts, "device_name": device_name(ctx.device), "rows": [row["row"] for row in every], "lost": lost, "less": ctx.less,
                "skips": [{"row": row["row"], "reason": row["skip"]} for row in every if "skip" in row],
                "beside": {"litert-lm": newer} if any("beside" in row for row in every) else {}, "newer_first": newer_first, "apps": apps,
                "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),

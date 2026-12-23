@@ -470,21 +470,29 @@ class IphoneTest(unittest.TestCase):
         self.assertEqual((len(self.fake.paid), doc["rows_with_records"], len({job["name"] for job in doc["jobs"]})), (6, 6, 6))
 
     def test_our_newest_list_names_a_model_of_a_later_version(self):
-        """The model takes no other model's place and is told once. The run is complete."""
+        """The model takes no other model's place. Every run says that it went without it, and nobody has to do anything at once: exit code 0."""
         new = [form.format("litert-lm", "org/Unknown").replace("turns=qwen", "turns=next") for form in (TEXT, FORCED)]
         self.write([*new, *(TEXT.format(rt, model) for rt, model in QWEN.items())])
         (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
         self.settings(models=1, tell="sh tell.sh")
         with mock.patch.dict(os.environ, FAKE_OWN_LIST="1"):
             for _ in range(2):
-                self.week()
+                self.assertRegex(self.week().splitlines()[-1], rf"run \d+: less than was asked: next cannot be measured on {PHONE}: {iphone.release.AHEAD}; ")
                 doc, _ = self.results()
                 self.assertEqual((doc["state"], doc["rows_with_records"], doc["rows_without_number"]),
                                  ("complete", 3, [{"row": row, "reason": iphone.release.AHEAD} for row in new]))
                 self.fake.ahead += 7 * 86400
             self.assertIn(f"left out: 2 rows of org/Unknown: {iphone.release.AHEAD}", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
         told = [line for line in (self.folder / "told.txt").read_text().splitlines() if iphone.release.AHEAD in line]
-        self.assertEqual(len(told), 1, told)
+        self.assertEqual(told, [f"next cannot be measured on {PHONE}: {iphone.release.AHEAD}."] * 2)
+        self.assertEqual(list(self.folder.glob("cloud-week-results/log/*-news-*.txt")), [], "no red job")
+
+    def test_no_app_of_the_pinned_release_is_published(self):
+        """The iPhone then runs the newest app below it, or the oldest there is, and the run says so."""
+        for version in ("v0.20.0", "v0.22.0"):
+            self.publish({version: self.bundle(version)})
+            self.settings(name=version.replace(".", ""), results=f"results-{version}")
+            self.assertIn(f": less than was asked: No iPhone app of LiteRT-LM v0.21.0 is published, so the iPhone runs {version}; ", self.week().splitlines()[-1])
 
     def test_a_model_the_money_does_not_pay_for(self):
         """It is named, and the run does not end as complete."""

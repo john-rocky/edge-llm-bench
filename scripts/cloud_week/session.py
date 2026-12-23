@@ -45,6 +45,12 @@ def write(folder, doc):
     os.replace(path + ".part", path)
 
 
+def less_of(less):
+    """The part of SESSION.json that says what the run did without, in whole sentences; nothing when it had all. less = [[must a person do
+    something, sentence]], as a device's plan has it."""
+    return {"less": list(dict.fromkeys(words for _, words in less))} if less else {}
+
+
 def finish(ctx, folder, planned, results, numbers, records, started):
     """Write the file and give the driver's answer. numbers = {row: "" or why it has no number}, records = the records
     of the folder, planned["lost"] = sentences for the files and builds that could not be had. What the limit cut off, a model,
@@ -71,7 +77,7 @@ def finish(ctx, folder, planned, results, numbers, records, started):
            "device_identifier": identifier and f"{identifier} (DDP {ctx.device})", "platform": os.path.basename(folder).rsplit("-", 1)[-1],
            "campaign": os.path.basename(folder), "started": iso(started), "ended": iso(ctx.store.now()), "state": state,
            "engines": {name: sorted(found) for name, found in sorted(engines.items())}, "list": planned["list"],
-           "beside": planned.get("beside") or {}, "jobs": results, "rows_planned": len(planned["rows"]),
+           **less_of(planned.get("less")), "beside": planned.get("beside") or {}, "jobs": results, "rows_planned": len(planned["rows"]),
            "rows_with_records": len(ran), "records": len(records), "rows_without_number": missing, "changed": None,
            "money": {"price_per_minute": money.price, "estimated": round(sum(p["minutes"] for p in planned["parts"]) * money.price, 2),
                      "most": round(sum(money.most(p) for p in planned["parts"]), 2),
@@ -89,4 +95,5 @@ def finish(ctx, folder, planned, results, numbers, records, started):
         line += f"; not measured, over the limit by the estimate: {', '.join(over)}"
     line = "; ".join([line, *lost])
     why = "" if ran else next((r["reason"] for r in [*failed, *cut] if r["reason"]), "") or next(iter(missing), {}).get("reason", "")
-    return {"state": state, "folders": [folder], "line": line, "cut": len(cut) + len(fell), "over": len(over), "why": why, "lost": lost}
+    return {"state": state, "folders": [folder], "line": line, "cut": len(cut) + len(fell), "over": len(over), "why": why, "lost": lost,
+            "silent": len(silent - {row for r in failed for row in r["rows"]})}      # the rows of a failed job are told with it

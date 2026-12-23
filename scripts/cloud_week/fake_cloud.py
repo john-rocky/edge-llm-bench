@@ -125,6 +125,7 @@ class Fake:
         # breaks), "times", "wait" = seconds the cloud's clock goes on, "words"}; the call itself has no effect
         self.instead = []
         self.service, self.rights = True, ["devicerun.sessions.create", "devicerun.sessions.get", "devicerun.sessions.delete"]
+        self.overwrites = True      # may the account write over a file in the bucket, as roles/storage.objectUser lets it?
         self.hub_says = {}          # part of a model file's name -> the HTTP status the Hub answers with
         self.private = {}           # a repository of the Hub that is not public -> the token that opens it
         self.index = str(self.folder / "index.json")        # the published index; f"{url}/releases/index.json" = over the network
@@ -208,12 +209,14 @@ class Fake:
         if bucket not in ("made-up-bucket", "made-up-builds"):
             return 404, {"error": {"message": "The specified bucket does not exist."}}
         if rest == "iam/testPermissions":
-            return 200, {}
+            return 200, {"permissions": ["storage.objects.delete"]} if self.overwrites else {}
         if path.startswith("/upload"):
             name = query["name"]
             with self.lock:
-                if name in self.objects:
-                    return (412, {}) if query.get("ifGenerationMatch") == "0" else (403, {"error": {"message": "no right to overwrite"}})
+                if name in self.objects and query.get("ifGenerationMatch") == "0":
+                    return 412, {}
+                if name in self.objects and not (self.overwrites and re.search(r"/page/(index\.html|digest\.txt|changes\.json)$", name)):
+                    return 403, {"error": {"message": "no right to overwrite"}}         # three files are the newest ones, all others stay
                 if query["uploadType"] == "media":
                     self.objects[name] = body
                     return 200, {"name": name}

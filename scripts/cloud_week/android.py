@@ -118,11 +118,14 @@ def plan(ctx):
             part["pinned_only"] = short[part["name"]]
     unpaid = [row for lines in over.values() for row in lines]
     dropped = [skip for skip in dropped if release.label_of(skip["row"]) in set(map(release.label_of, rows))]
+    if dropped:
+        ctx.less.append([False, f"{len(dropped)} row{'s' * (len(dropped) > 1)} with a new release or a build of your own cannot be measured on {ctx.device}: "
+                                f"{dropped[0]['reason']}."])
     planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "extra_pins": extra, "beside": versions,
                "skips": [*dropped, *({"row": cell["row"], "reason": REASONS.get(why, why.replace("-", " "))} for cell, why, _ in p["skips"]),
                          *({"row": row, "reason": gone[cloud.plain(row)]} for row in rows if cloud.plain(row) in gone),
                          *({"row": row, "reason": cloud.OVER_BEFORE.format(ctx.cloud.limit)} for row in unpaid)],
-               "lost": [*lost, *(why for why in dict.fromkeys(gone.values()) if why != HALF)],
+               "lost": [*lost, *(why for why in dict.fromkeys(gone.values()) if why != HALF)], "less": ctx.less,
                "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),
                         **({"over_limit": list(over)} if over else {})},
                "rows": rows + [skip["row"] for skip in dropped] + unpaid}

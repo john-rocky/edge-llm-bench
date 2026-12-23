@@ -113,7 +113,7 @@ Tried once so far: Qwen3 0.6B on one cloud Galaxy S26, on 23 December 2026. All 
 
 The workflow runs the code of this repository at the commit whose sha you wrote. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
 
-Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. Set the first one when you [put a model into the list](model-list.md) of your own clone: without it the public list counts, and a line of the run says so. If your version cannot read the newest list or index, or they cannot be fetched, a run goes by those of its own version, and `tell` says so every time.
+Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. Set the first one when you [put a model into the list](model-list.md) of your own clone: without it the public list counts, and a line of the run says so. If your version cannot read the newest list or index, or they cannot be fetched, a run goes by those of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
 
 We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX are inside our app, so their versions change only when we release a new app.
 
@@ -127,13 +127,13 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `devices` | `["m1q-36", "iphone16pro-18-3", "tokay-35"]` | Device Run's ids; these are a Galaxy S26, an iPhone 16 Pro and a Pixel 9 |
 | `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
-| `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing |
+| `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |
 | `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own |
 | `models` | `5` | how many models of our list, from its top |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
 | `executorch` | `false` | `true` also runs ExecuTorch for two models: [ExecuTorch beside them](#executorch-beside-them) |
 | `engines` | | your own builds of LiteRT-LM: `[{"label": …, "archive": "gs://…", "sha256": …}]` |
-| `tell` | | a command that gets the path of a text when a number changed, when a number may have changed and the next run decides, when that run confirms it or does not show it any more, when a build of your own gave no number, or when a run did not end well; examples for [a chat](examples/tell-chat.sh) and [a file](examples/tell.sh) |
+| `tell` | | a command that gets the path of a text when a number changed, when a number may have changed and the next run decides, when that run confirms it or does not show it any more, when a build of your own gave no number, or when a run did without something it was asked for or did not end well; examples for [a chat](examples/tell-chat.sh) and [a file](examples/tell.sh) |
 | `hook` | | a command that gets the results folder of each phone, once |
 | `results` | `"cloud-week-results"` | the folder for the results; on GitHub inside your repository, because the job looks only there for a changed number |
 | `page_url` | | the address of the page, if you publish it yourself; the text and the last line name it |
@@ -149,6 +149,8 @@ A list for the iPhone needs the names, sizes and sha256 of its model files besid
 A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. Use a token that may only read that repository. The log names the models and their files, so let the repository with the workflow be a private one then.
 
 `./bench cloud-week --dry-run` asks for the first byte of every file of your own lists. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use.
+
+Every row of a list is read before anything is paid. A word that the command does not know, for example a misspelled one, or a row that stands there twice stops it with exit code 2 and the number of the line.
 
 An Android list works without `my.files.json` beside it: each run asks Hugging Face for the files as they are on that day. With it, as [ours](../matrices/ddp-weekly-v1.files.json), every run takes the same files.
 
@@ -180,8 +182,8 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 
 | Exit code | |
 |---|---|
-| 0 | complete, or nothing was due |
-| 1 | a part is missing, for example the page or the number of a row; or the run is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
+| 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example without a release of which only one of two builds is published; you need not do anything |
+| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest list of models; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
 | 2 | a setting, the sign-in, the bucket or a right is wrong; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |

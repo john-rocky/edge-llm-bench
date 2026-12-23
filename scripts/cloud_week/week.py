@@ -104,11 +104,13 @@ class Context:
         self.second_jobs = claim["kind"] == "week" and android[:1] == [device]     # those of the bench's own list run on one phone
         self.phones, older = max(1, sum(map(settings.in_cloud, claim["devices"]))), {}      # {what: why this run does not have the newest one}
         if week.s["new_models"]:
-            path, older[MODELS] = release.newest_list(path, os.path.join(week.s["results"], "log", f"{week.run}-lists"), week.log)
+            path, older[MODELS] = week.newest(path)
         if week.s["new_releases"] and claim["kind"] != "first" and settings.in_cloud(device):      # a Mac has the program of its checkout
             older[RELEASES] = week.index.get("older")
         older = {what: why for what, why in older.items() if why}
         self.older = {"older": older} if older else {}      # goes with the list into the plan, which a later start of this run keeps
+        # what the run does without: [must a person do something about it?, the sentence]; the plan keeps it
+        self.less = [*week.less, *([True, why] for why in older.values())]
         # here: the cells file of this device in this run; --first is one model on the pinned builds, whatever is new
         self.settings = {**week.s, "lists": {device: path}, "new_releases": week.s["new_releases"] and claim["kind"] != "first"}
         self.keep = week.lease.keep if week.lease else (lambda: None)
@@ -142,6 +144,7 @@ class Week:
         self.untold = False                 # a text for the setting tell did not go out
         self.unhooked = []                  # the folders for which the command of the setting hook failed, each with the reason
         self.older = {}                     # {device: {MODELS or RELEASES: why it went without the newest one}}
+        self.less, self.lists = [], {}      # what the run did without, as in a Context, and is no device's; {list of this repository: its newest one}
         # a release run has a purse of its own; every other run shares the purse of its week
         others = [r for r, c in runs.items() if r != run and "release" not in (c["kind"], claim["kind"])
                   and abs(claim["epoch"] - c["epoch"]) < 7 * DAY - SLACK]
@@ -154,6 +157,12 @@ class Week:
     # ------------------------------------------------------------ the devices
     def driver(self, device):
         return importlib.import_module(DRIVERS[settings.kind_of(device)])
+
+    def newest(self, path):
+        """release.newest_list(), once for the phones that share a list."""
+        if path not in self.lists:
+            self.lists[path] = release.newest_list(path, os.path.join(self.s["results"], "log", f"{self.run}-lists"), self.log)
+        return self.lists[path]
 
     def ask(self, device, call):
         """call() of the device's driver, else the answer "failed": an error of one device does not stop the others."""
@@ -177,8 +186,11 @@ class Week:
         if jobs:
             with self.aside():
                 self.cloud.run_all(jobs)
-        return {device: self.answer(device, plans[device] if "state" in plans[device] else
-                                    self.ask(device, lambda d=device: self.driver(d).run(ctx[d], plans[d]))) for device in devices}
+        answers = {device: self.answer(device, plans[device] if "state" in plans[device] else
+                                       self.ask(device, lambda d=device: self.driver(d).run(ctx[d], plans[d]))) for device in devices}
+        for device, answer in answers.items():
+            answer["less"] = [*plans[device].get("less", ctx[device].less), *answer.get("less", [])]
+        return answers
 
     def answer(self, device, answer):
         self.log(answer["line"] if answer["line"].startswith(device) else f"{device}: {answer['line']}")
@@ -228,6 +240,8 @@ class Week:
                         os.rename(os.path.join(scratch, os.path.basename(folder)), folder)
                 except (tarfile.TarError, EOFError, FileNotFoundError, zlib.error) as exc:
                     self.log(f"{name}: not readable ({type(exc).__name__}), left out")
+                    self.less.append([True, f"The results in {self.store.at(name)} cannot be read, so nothing is compared with them. "
+                                            "Put a good copy of this file into the bucket, or delete it there."])
 
     def pages(self, folders):
         """The summary table, the page and the short text over everything in the results folder. Each folder of this
@@ -287,13 +301,17 @@ class Week:
             with tarfile.open(fileobj=packed, mode="w:gz") as tar:
                 tar.add(folder, os.path.basename(folder), filter=left_out)
             self.store.create(f"raw/{os.path.basename(folder)}.tar.gz", packed.getvalue(), "application/gzip")
+        old = []
         for path in self.made:
             with open(os.path.join(self.s["results"], path), "rb") as fh:
                 data = fh.read()
             folder, end = os.path.dirname(path), os.path.splitext(path)[1]
             self.store.create(f"{folder}/{self.run}{end}", data, KINDS[end])
-            if folder == "page":
-                self.store.replace(path, data, KINDS[end])
+            if folder == "page" and not self.store.replace(path, data, KINDS[end]):
+                old.append(path)
+        if old:
+            self.less.append([False, f"This account may not write over a file in the bucket, so {', '.join(old)} there "
+                                     f"{'is' if len(old) == 1 else 'are'} still of an earlier run. The right for it is storage.objects.delete."])
         if self.unmade:         # the reason may quote a speed, so the screen does not show it; and a hosted runner is gone after the job
             with open(os.path.join(self.s["results"], "log", f"{self.run}.txt"), "rb") as fh:
                 self.store.create(f"log/{self.run}.txt", fh.read(), KINDS[".txt"])
@@ -322,15 +340,16 @@ class Week:
 
     def news(self, closed, answers, changed):
         """The file with the text for the command of the setting tell, or None. What there is to tell: a number changed, is lower and
-        waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or it went
-        without the newest list of models or index of releases. A lower number that did not come back is told too, in a file of another
-        name: a file *-news-* ends the job of cloud-week.yml red."""
+        waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or it did without
+        something it was asked for, every time. A lower number that did not come back is told too, and what nobody has to do anything about, in a
+        file of another name: a file *-news-* ends the job of cloud-week.yml red."""
         began, lines = day(self.claim["epoch"]), []
         if self.claim.get("due") and self.claim["epoch"] - self.claim["due"] > LATE_S:
             lines.append(f"The run that was due on {day(self.claim['due'])} began on {began}.")
         if self.late:
             lines.append(f"The run of {began} did not end in its week.")
-        lines += dict.fromkeys(why for d in closed for why in self.older.get(d, {}).values())
+        less = self.without({d: answers[d] for d in closed})
+        lines += [words for words, needs in less.items() if needs]
         before = max((c["epoch"] for c in self.runs.values() if c["epoch"] < self.claim["epoch"]), default=None)
         if self.cloud and before and not self.own_price and any(
                 before < at <= self.claim["epoch"] for at in (settings.NEXT_FROM - MONTH, settings.NEXT_FROM)):
@@ -352,7 +371,8 @@ class Week:
             lines.append(f"The run of {began} has its records, but {what} could not be made.")
         if self.unhooked:
             lines.append(f"The command of the setting hook failed for {', '.join(self.unhooked)}. It gets a folder once: this one is for you to repeat.")
-        kind = "over" if changed == "over" and not lines else "news"
+        kind = "news" if lines or changed == "news" else "over"
+        lines += [words for words, needs in less.items() if not needs]
         if changed:
             with open(os.path.join(self.s["results"], "page", "digest.txt")) as fh:
                 lines.append(fh.read().strip())
@@ -363,10 +383,17 @@ class Week:
             fh.write("\n".join(lines) + "\n")
         return path
 
+    def without(self, answers):
+        """{what this run did without, a sentence each: must a person do something about it?}, those first."""
+        out = {}
+        for needs, words in [*self.less, *(one for answer in answers.values() for one in answer.get("less") or ())]:
+            out[words] = needs or out.get(words, False)
+        return dict(sorted(out.items(), key=lambda one: not one[1]))
+
     def no_more(self, device, answer):
         """The rows without a number that are news, in words with the reason: (those that had one in the device's run before this one, those
-        that are there for the first time and were started, or could have been: the pinned build beside them has a number, or a newer version
-        of this program knows their model, and those that the limit leaves out: in their second week, and then every fourth)."""
+        that are there for the first time and were started, or could have been: the pinned build beside them has a number, and those that the
+        limit leaves out: in their second week, and then every fourth)."""
         docs = {}
         for path in glob.glob(os.path.join(self.s["results"], "raw", f"*-cloud-{self.series}-{device}-*", "SESSION.json")):
             with open(path) as fh:
@@ -387,14 +414,15 @@ class Week:
         lately = with_number({folder: doc for folder, doc in earlier.items() if cloud.when(began) - cloud.when(doc["started"]) < MONTH + SLACK})
         started = {row for doc in now.values() for job in doc.get("jobs", ()) for row in job.get("rows", ())}
         gone, new, left = [], [], []
+        told = [*answer.get("lost", ()), *(words for _, words in answer.get("less") or ())]
         for row, why in {r["row"]: r["reason"] for doc in now.values() for r in doc["rows_without_number"]}.items():
             what, build = key = same_row(row)
-            if has.get(key) or any(why in lost for lost in answer.get("lost", ())):     # measured in another of its nights, or told
+            if has.get(key) or any(why in words for words in told):     # measured in another of its nights, or told
                 continue
             if had.get(key):
                 gone.append((row, why))
             elif key not in had and "exclude" not in release.options(row) and (
-                    row in started or had.get((what, "")) or has.get((what, "")) or why == release.AHEAD):
+                    row in started or had.get((what, "")) or has.get((what, ""))):
                 new.append((row, why))
             elif why.startswith("over the limit") and (fourth and not lately.get(key) or
                                                        key in had and key not in before and why.endswith("by the estimate")):
@@ -458,8 +486,8 @@ class Week:
         if any(a["open"] for a in answers.values()):
             return 0, f"run {self.run} goes on at the next call{paid}{page}"
         cut, over = (any(a.get(key) for a in answers.values()) for key in ("cut", "over"))     # jobs, models before the plan
-        numbers = states != {"failed"}
-        code = (3 if cut else 4) if not numbers else 1 if states != {"complete"} or self.unmade else 3 if cut or over else 0
+        numbers, less = states != {"failed"}, self.without(answers)
+        code = (3 if cut else 4) if not numbers else 1 if states != {"complete"} or self.unmade or any(less.values()) else 3 if cut or over else 0
         stopped = self.stopped()
         newer, there = self.claim.get("newer") or {}, [read_doc(self.store, f"state/{self.run}/device-{d}.json") for d in self.claim["devices"]]
         write_doc(self.store, f"state/{self.run}/end.json", {"code": code, "numbers": numbers, "stopped": stopped,
@@ -467,10 +495,39 @@ class Week:
                                                                        if not any(name in doc.get("beside", newer) for doc in there)},
                                                              "ended": round(self.store.now()),
                                                              "states": {d: a["state"] for d, a in answers.items()}})
-        older = " and ".join(dict.fromkeys(what for whys in self.older.values() for what in whys))
-        ended = ["stopped" if stopped else WORDS[code]] if code or stopped or not older else []
-        ended += [f"not with the newest {older}"] if older else []
+        for words in less:
+            self.log(words)
+        missing = [] if stopped or code not in (1, 4) else [*missing_of(answers), *(words for words, needs in less.items() if needs)]
+        less = [words for words in less if words not in missing]
+        ended = [("stopped" if stopped else WORDS[code]) + (f": {in_short(missing)}" if missing else "")] if code or stopped or not less else []
+        ended += [f"less than was asked: {in_short(less)}"] if less else []
         return code, f"run {self.run}: {'; '.join(ended)}{paid}{page}{session.bench_age(self.store.now())}"
+
+
+def missing_of(answers):
+    """What the devices have no number for or could not have, a few words each."""
+    out = []
+    for device, answer in answers.items():
+        if answer["state"] == "failed":
+            out.append(f"{device}: {answer.get('why') or 'no number'}")
+        else:
+            rows = answer.get("silent")
+            out += [words if words.startswith(device) else f"{device}: {words}" for words in
+                    [*(answer.get("lost") or []), *([f"{rows} row{'s' * (rows > 1)} ran and gave no number"] if rows else [])]]
+    return out
+
+
+def in_short(words):
+    """The first of these, of a sentence without what to do about it, and how many more there are: they stand above in the log."""
+    first = words[0].split(". ")[0].rstrip(".") if words[0].endswith(".") else words[0]
+    return first + (f" (and {len(words) - 1} more, see above)" if len(words) > 1 else "")
+
+
+def check_lists(s, first=False):
+    """Every list is read before anything is paid. A row whose first word is misspelled would be no row of any device, and nobody told."""
+    for path in dict.fromkeys(settings.list_of(s, device, first) for device in s["devices"]):
+        if errors := {error.partition(": ")[0]: error for error in release.validate_file(path)[0][::-1]}:       # of each line the first: it brings others
+            raise SystemExit("; ".join([*errors.values()][::-1]).replace(os.path.dirname(path) + os.sep, ""))
 
 
 def call(s, key, path, file):
@@ -659,6 +716,7 @@ def choose(store, s, runs, index, first=None):
             return run, claim
 
     def begin(kind, given, run=None, due=None):
+        check_lists(given, kind == "first")
         if any(map(settings.in_cloud, given["devices"])):
             cloud.may_start(s["project"])
         run = run or f"{int(max((r for r in runs if r.isdigit()), default='0')) + 1:04d}"
@@ -737,11 +795,12 @@ def other_way(s, scratch, paid):
 
 def show(s, log, first):
     """The plan of every device with its minutes and dollars, and where the limit cuts it."""
+    check_lists({**s, "devices": [first] if first else s["devices"]}, bool(first))
     with tempfile.TemporaryDirectory() as scratch:
         week = outside_a_run(s, log, Folder(scratch), [first] if first else s["devices"], "first" if first else "week", True)
         sys.path.append(os.path.join(settings.ROOT, "scripts", "history_page"))
         model_name = importlib.import_module("names").model_name        # the names of the page
-        paid, over, lists, lost = {}, [], {}, []
+        paid, over, lists, lost, plans = {}, [], {}, [], {}
         for device in week.claim["devices"]:
             try:
                 driver = week.driver(device)
@@ -749,7 +808,7 @@ def show(s, log, first):
                 print(f"\n{device}: this version has no driver for it")
                 continue
             ctx = Context(week, device)
-            planned = driver.plan(ctx)
+            planned = plans[device] = driver.plan(ctx)
             lists[ctx.settings["lists"][device]] = settings.kind_of(device)
             lost += planned.get("lost") or []
             free = not settings.in_cloud(device)
@@ -794,7 +853,10 @@ def show(s, log, first):
                 print(("" if n else f"\nfollowed, but not in the list for {kind} yet:\n") + f"  {why}: {', '.join(models)}")
         if lost:
             print(f"\ncannot be had now, so this plan ends with exit code 1: {'; '.join(dict.fromkeys(lost))}")
-    return 1 if lost else 0
+        less = week.without(plans)
+        if less:
+            print("\nless than was asked" + ", so this plan ends with exit code 1" * any(less.values()) + "".join(f"\n  {words}" for words in less))
+    return 1 if lost or any(less.values()) else 0
 
 
 def fetch(s, log, last):
