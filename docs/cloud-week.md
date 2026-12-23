@@ -208,8 +208,8 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 
 | Exit code | |
 |---|---|
-| 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example without a release of which only one of two builds is published; you need not do anything |
-| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest list of models; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
+| 0 | complete, or nothing was due. If the last line says "less than was asked", the run did without something, for example the iPhone ran an older LiteRT-LM because no app with the new one is published; you need not do anything |
+| 1 | a part is missing, for example the page or the number of a row; or the run did without something that you can put right, for example it could not read the newest list of models; or a new LiteRT-LM release was not measured, because only one of its two Android builds is published; or it is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
 | 2 | a setting, the sign-in, the bucket or a right is wrong, or the results folder lies on a disk that is not connected; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |

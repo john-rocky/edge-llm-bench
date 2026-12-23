@@ -896,17 +896,18 @@ class WeekTest(unittest.TestCase):
         self.assertNotIn("less", self.session("m1q-36"))
 
     def test_less_than_was_asked_is_said_every_time(self):
-        """None of these runs is "complete", and somebody is told: a release of which one of two archives is there; a list that names the pinned build
-        while a newer one is out, which only a person can change, so its job is red; an account that may not write over the newest page."""
+        """None of these runs is "complete", and somebody is told. Two of them end with exit code 1 and a red job, every week until it is put right: a
+        release of which one of two archives is there, and a list that names the pinned build while a newer one is out. An account that may not
+        write over the newest page ends with 0."""
         self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
-        half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it", ""
+        half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it", " A run measures it once both are there."
         named = ("LiteRT-LM v0.22.0 is not measured beside 1 row of the list, because engine-build= names another build there",
                  ' Take engine-build= out, or set "new_releases": false.')
         page = ("This account may not write over a file in the bucket, so page/index.html, page/digest.txt, page/changes.json there are still of an earlier run",
                 " The right for it is storage.objects.delete.")
         row = LITERT.format(CPU, "tiny")
-        for name, rows, (words, cure), code in (("half", [row], half, 0), ("named", [row.replace(CPU, f"{CPU} engine-build=v0.21.0"), LITERT.format(GPU, "tiny")], named, 1),
+        for name, rows, (words, cure), code in (("half", [row], half, 1), ("named", [row.replace(CPU, f"{CPU} engine-build=v0.21.0"), LITERT.format(GPU, "tiny")], named, 1),
                                                 ("page", [row], page, 0)):
             self.index(litert=["v0.21.0"] if name == "page" else ["v0.21.0", "v0.22.0"])
             if name == "half":
@@ -2051,10 +2052,9 @@ class WeekTest(unittest.TestCase):
         half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it"
         text = self.dry()[1]
         self.assertIn("\nover the limit, not measured, neither the release nor your build main-0a1b2c3: m1q-36-gpu\n", text)
-        self.assertIn(f"\nless than was asked\n  {half}.\n", text)
-        line = self.week(code=3).splitlines()[-1]
-        self.assertIn("run 0001: the limit cut the list; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu; "
-                      f"less than was asked: {half}; ", line)
+        self.assertIn(f"\nless than was asked, so this plan ends with exit code 1\n  {half}. A run measures it once both are there.\n", text)
+        line = self.week(code=1).splitlines()[-1]
+        self.assertIn(f"run 0001: a part is missing: {half}; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu; ", line)
         self.assertEqual((line.count("m1q-36-gpu"), line.count("v0.22.0")), (1, 1), line)
 
     def test_a_limit_without_room_for_an_own_build_stops_before_anything_is_paid(self):

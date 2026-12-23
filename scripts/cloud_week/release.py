@@ -490,7 +490,8 @@ def prepare(lines, ctx, bin_dir):
     versions = dict(look) if look else newer(index, pins) if ctx.settings["new_releases"] else {}
     if ctx.settings["new_releases"] and not look:      # a look names its release, and nothing else is asked of it
         if half := half_there(index, versions.get("litert-lm") or pins["android_pins"]["litert-lm"]):
-            ctx.less.append([False, f"LiteRT-LM {half} is published with one of its two Android builds only, so this run does not measure it."])
+            ctx.less.append([True, f"LiteRT-LM {half} is published with one of its two Android builds only, so this run does not measure it. "
+                                   "A run measures it once both are there."])
         for runtime, build in sorted(named) if not index.get("older") else ():
             if runtime not in versions and version_key(runtime, build.partition("-")[0]) > version_key(runtime, pins["android_pins"][runtime]):
                 ctx.less.append([False, f"The list names {NAMES.get(runtime, runtime)} {build}, which is not in the index of releases, so this run measures "
