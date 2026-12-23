@@ -3649,7 +3649,7 @@ class HistoryPage(unittest.TestCase):
             if not command:
                 continue
             said = subprocess.run([sys.executable, *shlex.split(html.unescape(command[1])), "--dry-run"], cwd=records.ROOT, capture_output=True, text=True)
-            row = re.search(r"^The row: \S+ (\S+) (\S+) (\S+) (\S+) ctx2048$", said.stdout, re.M)
+            row = re.search(r"^The row: .+ (\S+) (\S+) (\S+) (\S+) ctx2048$", said.stdout, re.M)
             self.assertTrue(row, said.stdout + said.stderr)
             self.assertIn(f"File: <code>{row[3]}</code> from <code>{row[2]}</code>", block)
             self.assertEqual("LiteRT-LM" if row[1].startswith("litert") else "llama.cpp", block.split()[0])
