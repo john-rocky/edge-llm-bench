@@ -1,5 +1,8 @@
 # Dashboard autopilot v1 — what follows a sitting: check, commit, page
 
+This page is for the people who run this repository's nightly measurements. To measure your own device, start at the
+[README](../README.md).
+
 Status: written 2026-10-18 (stage 3a, the regression
 response, the same day: §8; stage 4, the Developer Device Platform weekly slot, the same day: §9;
 the protocol rules in the checker and the message guard, 2026-10-19: §11; the text screen for

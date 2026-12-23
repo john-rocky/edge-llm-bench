@@ -1,5 +1,8 @@
 # Dashboard cells v1 — the text-only model set (prepared 2026-09-05)
 
+This page is for the people who run this repository's nightly measurements. To measure your own device, start at the
+[README](../README.md).
+
 The first cell set of the comparison dashboard (2026-09-07):
 five text-only models, across the
 three engines that publish an artifact for every one of them, on Android,

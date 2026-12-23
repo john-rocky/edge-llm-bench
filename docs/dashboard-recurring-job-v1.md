@@ -1,5 +1,8 @@
 # Dashboard v1 as a recurring job — cadence, device choice, rerun rules
 
+This page is for the people who run this repository's nightly measurements. To measure your own device, start at the
+[README](../README.md).
+
 Status: design + implemented job unit (2026-09-07); first end-to-end run on
 the Galaxy S26 2026-09-08 (campaigns `2026-09-08-dashboard-v1-s26-*`); the
 Core AI arm joined the cells file the same day (§8). The

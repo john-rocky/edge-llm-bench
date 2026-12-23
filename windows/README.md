@@ -213,10 +213,10 @@ of each, the one with a whole pass before it (`methodology/fairness-rules.md` sa
 record before 2026-12-23), and `conditions.launches` holds both launches. All three runs of a row count. A llama.cpp label needs its
 `llama_bench_files` in `windows/engine-pins.json`.
 
-### Two passes of a text task
+### Several passes of a text task
 
-Since 2026-12-23 every text row makes two passes of the same task or more in one engine process (`--passes`, below: from four on
-its number is one of the later passes). LiteRT-LM's tool does that itself (`--num_iterations=2`). llama.cpp's
+Since 2026-12-23 every text row makes two or more passes of the same task in one engine process (`--passes`). From four passes on,
+the number of a launch is the middle one of its passes 2 to 4. With fewer it is the first pass. LiteRT-LM's tool makes the passes itself (`--num_iterations=2`). llama.cpp's
 `llama-cli` cannot: its next turn reads the text from the prompt cache. So a llama.cpp text row runs `llama-server.exe` of the
 same release with `llama-cli`'s own flags, and the job sends it the request `llama-cli` would send, twice, with Windows'
 `curl.exe`. The flags that are new (`parsers.LLAMA_SERVER_FLAGS`): one slot, as `llama-cli` has; no reuse of a prompt; and
@@ -233,10 +233,9 @@ time from that text on (the job looks every 50 ms whether the server is ready, s
 are in it); LiteRT-LM's, from v0.21.0, is the engine's first token, in
 steps of 10 ms.
 
-`--passes N` makes N passes in every text launch, of either runtime, and keeps them all in the records. Of four or five the
-launch's number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each. The fifth is
-in no number: it shows whether the launch was still getting faster. A row of two or three passes reads the first one, as the
-records before did (`methodology/fairness-rules.md` cold-warm-split).
+`--passes N` makes N passes in every text launch, of either runtime, and keeps them all in the records. The middle one of
+passes 2 to 4 is taken for the prompt speed, the reply speed and the first token each. A fifth pass is in no number: it shows
+whether the launch was still getting faster (`methodology/fairness-rules.md` cold-warm-split).
 
 A label needs its `llama_server_files` in `windows/engine-pins.json`. Records before 2026-12-23 hold `llama-cli`'s one pass.
 

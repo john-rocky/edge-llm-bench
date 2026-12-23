@@ -1,5 +1,8 @@
 # Session checker v1 — the commit review of a job sitting, as code
 
+This page is for the people who run this repository's nightly measurements. To measure your own device, start at the
+[README](../README.md).
+
 Status: written 2026-10-18; wired into the job the same day by the post step (`scripts/dashboard_post.py`, `docs/dashboard-autopilot-v1.md`).
 Code: `scripts/session_check.py`; selftest `scripts/session_check_selftest.py` (CI, data
 pipeline); allow-list `ops/session-check/allow-list.tsv`. The rules `pin-drift` and `protocol-off`
