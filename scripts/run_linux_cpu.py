@@ -685,18 +685,28 @@ def llama_runs(argv, env, task, thinking, log, wait, cpus):
             yield metrics, reply, dict(launch, contextTokens=made, **run), memory.of_run(metrics), i == 0
 
 
-def llama_answers(argv, env, log):
-    """[(text, did the limit cut it)]: llama.cpp's answers to the short questions."""
+def text_tokens(sock, thinking):
+    """How many tokens the long text is for the model of this server, with its chat template, or None when the server does not say."""
+    try:
+        return request(sock, "/v1/chat/completions/input_tokens", llama_request(TEXT, thinking)[1])["input_tokens"]
+    except (ValueError, KeyError) as exc:
+        print(f"the tokens of the long text were not counted: {exc}", flush=True)
+        return None
+
+
+def llama_answers(argv, env, log, thinking):
+    """([(text, did the limit cut it)]: llama.cpp's answers to the short questions, the tokens of the long text)."""
     with llama_server(argv, env, log, dict) as (sock, *_):
         choices = [request(sock, "/v1/chat/completions", {
             "messages": [{"role": "user", "content": question}], "temperature": 0, "max_tokens": answer_check.LIMIT,
             "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}})["choices"][0]
             for question, _ in answer_check.QUESTIONS]
-    return [(choice["message"].get("content") or "", choice.get("finish_reason") == "length") for choice in choices]
+        length = text_tokens(sock, thinking)
+    return [(choice["message"].get("content") or "", choice.get("finish_reason") == "length") for choice in choices], length
 
 
 def litert_answers(argv, env, log):
-    """The same of LiteRT-LM, from a process of its own (litertlm_answers.py)."""
+    """The answers of LiteRT-LM, from a process of its own (litertlm_answers.py)."""
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         engine = Popen(argv, env=env, cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         try:
@@ -714,17 +724,29 @@ def litert_answers(argv, env, log):
     return json.loads(line[len(ANSWERS_MARK):])
 
 
-def ask(directory, file, program, path, conditions):
+def too_long(directory, cells):
+    """{cell: why it is not measured}: the long text, where the model's own tokenizer makes more tokens of it than the reply leaves of
+    the context. It is counted after the short questions (ask), and stands beside the answers."""
+    counted = {path.name.removesuffix(".answers.json"): json.loads(path.read_text(encoding="utf-8")).get("textTokens")
+               for path in directory.glob("*.answers.json")}
+    most = CONTEXT - BUDGET
+    return {cell: f"this model's tokenizer makes {counted[cell[0]]:,} tokens of it, and only {most:,} leave room for the reply"
+            for cell in cells if cell[2] == TEXT and (counted.get(cell[0]) or 0) > most}
+
+
+def ask(directory, file, program, path, conditions, thinking):
     """Four short questions to one engine, before anything is measured -> why its file cannot be used, or None. The report
     reads the answers again."""
     runtime = file["runtime"]
     name = compare_screen.NAMES[runtime]
     print(f"=== QUESTIONS {name} ===", flush=True)
     argv, env = engine_command(runtime, program, path, conditions, ASKS)
-    texts = (llama_answers if runtime == engines.LLAMA else litert_answers)(argv, env, directory / f"{runtime}-questions.log")
+    log = directory / f"{runtime}-questions.log"
+    texts, length = llama_answers(argv, env, log, thinking) if runtime == engines.LLAMA else (litert_answers(argv, env, log), None)
     answers = compare_starts.judged_answers(texts)
     with (directory / f"{runtime}.answers.json").open("x") as stream:
-        json.dump({"runtime": runtime, "file": file["ref"], "answers": answers}, stream, indent=2)
+        json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, **({"textTokens": length} if length else {})},
+                  stream, indent=2)
     wrong = "".join(f' Wrong: {compare_starts.said(answer)} to "{answer["question"]}"' for answer in answers if not answer["right"])
     print(f"answers: {sum(answer['right'] for answer in answers)} of {len(answers)} are right.{wrong}", flush=True)
     why = compare_starts.wrong_answer({answer["question"]: answer for answer in answers}, {})
@@ -1027,12 +1049,16 @@ def measure(args, directory, plan, manifest, files, rows):
     hashes = {}
     with tempfile.TemporaryDirectory() as temp:
         binaries = {rt: engines.install(rt, releases[rt], Path(temp)) for rt in runtimes}
-        asked = [ask(directory, file, binaries[rt][0], matrix.artifact_path(plan / "models", file), conditions)
+        asked = [ask(directory, file, binaries[rt][0], matrix.artifact_path(plan / "models", file), conditions, manifest.get("thinking"))
                  for (rt, _), file in sorted(files.items())]
         if any(asked):
             raise ValueError(f"no usable answers: {' '.join(filter(None, asked))}")
+        left_out = too_long(directory, cells)
+        for cell, why in left_out.items():
+            print(f"=== LEFT OUT {' / '.join(cell)}: {why} ===", flush=True)
+        starts = [(place, number) for place, number in plan_starts(tasks, manifest["starts"]) if cells[place] not in left_out]
         patience = iter([] if manifest["starts"] < STARTS else [FOR_AN_ORDER[0]])
-        for i, (place, number, again) in enumerate(turns(plan_starts(tasks, manifest["starts"]), tasks, busy), 1):
+        for i, (place, number, again) in enumerate(turns(starts, tasks, busy), 1):
             _, rt, mid, task, opts = rows[place]
             print(f"=== CELL {rt} / {mid} / {task} runs={RUNS} start={number}{' again' if again else ''} ===", flush=True)
             if i > 1:
@@ -1071,8 +1097,8 @@ def measure(args, directory, plan, manifest, files, rows):
 Start = namedtuple("Start", "cell number again place runs row why apart", defaults=("",))
 # What a comparison's records say. counts: {cell: its starts that count}. planned: {cell: how many starts it was to have}.
 # marked: --now measured on a busy machine, so every start is shown and none is a result. answers: each engine's answers to the
-# short questions (compare_starts.answers_kept).
-Results = namedtuple("Results", "manifest records requested refused starts counts planned marked answers")
+# short questions (compare_starts.answers_kept). left_out: {cell: why it was not measured} (too_long); the manifest here is without them.
+Results = namedtuple("Results", "manifest records requested refused starts counts planned marked answers left_out")
 
 
 def read_starts(records):
@@ -1095,7 +1121,10 @@ def read_results(directory, manifest):
     records = [(dict(row, context_tokens=NOT_KNOWN) if record["conditions"].get("contextRead") is False else row, record)
                for row, record in compare.comparison_rows(directory, manifest, matrix.captured_hashes(directory))]
     requested, starts = compare.requested_cells(manifest), read_starts(records)
-    refused = compare.refused_cells(requested, records)  # a file whose answers all failed has no number on any task
+    # Without the long text a file's answers are checked by the short questions alone, like LiteRT-LM's here.
+    left_out = too_long(directory, requested)
+    manifest = dict(manifest, requested_cells=[cell for cell in requested if cell not in left_out])
+    refused = compare.refused_cells(compare.requested_cells(manifest), records)  # a file whose answers all failed has no number on any task
     marked = bool(manifest.get("now")) and any(start.why for start in starts.values())
     planned = {cell: 1 if cell[2] == TEXT else manifest.get("starts", 1) for cell in requested}
     counts = {cell: [] for cell in requested}
@@ -1107,7 +1136,7 @@ def read_results(directory, manifest):
                        and cell not in refused and not start.apart and (marked or not start.why)] for again in (False, True)]
             for start in max(passes, key=len):
                 counts[start.cell].append(start)
-    return Results(manifest, records, requested, refused, starts, counts, planned, marked, compare_starts.answers_kept(directory))
+    return Results(manifest, records, requested, refused, starts, counts, planned, marked, compare_starts.answers_kept(directory), left_out)
 
 
 def lacking_cells(found):
@@ -1312,7 +1341,7 @@ def planned_rows(found):
 
 def checked(found):
     """What the records say against the numbers (compare_screen.checked), of a number of several starts."""
-    problems = compare.speed_problems(found.manifest, found.records)
+    problems = {**compare.speed_problems(found.manifest, found.records), **found.left_out}
     told = compare.reply_words(found.records)
     arms = {cell: compare.with_replies(compare.warm_arm([start.row for start in starts]), cell, told)
             for cell, starts in found.counts.items() if starts}
@@ -1342,7 +1371,7 @@ def notes(directory, found):
             for line in slower_and_slower(starts):
                 print(line)
     print(compare_starts.foot(found.manifest.get("starts", 1)))
-    if found.manifest.get("starts", 1) >= STARTS and any(cell[2] == TEXT for cell in found.requested):
+    if found.manifest.get("starts", 1) >= STARTS and any(cell[2] == TEXT and cell not in found.left_out for cell in found.requested):
         print(f"{TEXT} ran in one start: only one engine reads a text on Linux, so there is nobody to take turns with.")
     how = {}
     for row, record in found.records:
@@ -1355,6 +1384,8 @@ def notes(directory, found):
         print(line)
     for runtime in sorted({cell[0] for cell in found.requested} - {cell[0] for cell in found.requested if cell[2] == TEXT}):
         print(f"{runtime}: on Linux it runs the benchmark task only, so nothing else of its answers is checked.")
+    for runtime in sorted(cell[0] for cell in found.left_out):
+        print(f"{runtime}: it did not get the long text, so nothing else of its answers is checked.")
     replies = {row["runtime"]: record for row, record in found.records
                if row["task"] == TEXT and record["conditions"]["run"] == compare_starts.COUNTED[0]}
     for line in compare_starts.answer_starts({runtime: record.get("outputSample") or "" for runtime, record in replies.items()}):

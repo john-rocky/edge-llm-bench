@@ -63,6 +63,7 @@ WRONG_TEXT = re.compile(r"answers failed the text check: (\d+ of \d+)")
 STAYED_BUSY = re.compile(r"the machine (stayed busy for .+)")
 QUESTIONS = re.compile(r"=== QUESTIONS (.+) ===$")
 ANSWERS = re.compile(r"answers: (.+)")
+LEFT_OUT = re.compile(r"=== LEFT OUT (\S+) / (\S+) / (\S+): (.+) ===$")
 NO_ANSWERS = re.compile(r"no usable answers: (.+)")
 NOT_A_RESULT = "not a result: the machine was busy"
 PROGRAMS_OWN = re.compile(r"\s*$|=== |load average |\{'systemName'")  # lines of the log that say nothing to a reader when a step fails
@@ -409,6 +410,10 @@ class Screen:
             self.say(f"First   {found[1]} answers four short questions")
         elif self.now is None and (found := ANSWERS.match(line)):
             self.say(f"        {found[1]}")
+        elif found := LEFT_OUT.match(line):
+            row = next(row for row in self.rows if row.cell == found.groups()[:3])
+            self.rows = [other for other in self.rows if other.cell != row.cell]
+            self.say(f"Left out  {row.what()}\n        {found[4][0].upper()}{found[4][1:]}. The other {len(self.rows)} measurements run.")
         elif found := STARTED.match(line):
             self.finish()
             cell, start = found.groups()[:3], int(found[4] or 0) or None

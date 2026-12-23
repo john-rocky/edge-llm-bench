@@ -166,6 +166,11 @@ First each engine answers four short questions, such as the capital of France. W
 answer does not end, the command stops before it measures anything: the speed of such a file says nothing. Both engines take
 the likeliest word at each step, so a file gives the same answers each time on the same computer.
 
+The long text and its reply have to fit into 2,048 tokens. Some models cut a text into more tokens than others:
+SmolLM2-360M makes 1,883 of this one, and only 1,792 leave room for the reply. The command counts them before it measures
+anything. It then leaves out the long text, says so with both numbers, and measures the rest. The report still names the
+faster engine, and because one number is missing the command exits with 2.
+
 For its own benchmark, `native-benchmark-1024x256`, each engine starts three times, and the two take turns: the one that
 goes first changes with every round. A start runs the benchmark four times. Its number is the median of runs 2 to 4; the
 first run never counts. The speed in the table is the median of the starts. The records keep every run.

@@ -2416,6 +2416,12 @@ class CompareTest(unittest.TestCase):
         rc, _, error = self.cli("test/toy", "--file", str(self.path), "--dry-run")
         self.assertEqual(rc, 2)
         self.assertIn("write it as RUNTIME=PATH, for example --file mlx-swift=/path/to/the/file", error)
+        # An old and a new file of one engine: what is possible instead is said.
+        for device in ("linux-cpu", "m4max"):
+            rc, _, error = self.cli("test/toy", "--device", device, *["--file", f"llama.cpp={self.path}"] * 2, "--dry-run")
+            self.assertEqual((rc, error), (2, "compare: --file names two files for llama.cpp, and a comparison takes one file for each engine. To "
+                                              "compare the two, run the command once for each, one right after the other. Between two runs, "
+                                              "trust only a difference of more than 10 %\n"))
 
     def test_an_unreadable_pte(self):
         pte = self.work / "model.pte"
@@ -3214,7 +3220,7 @@ class CompareTest(unittest.TestCase):
     RIGHT = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
 
     def linux_run(self, *args, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
-                  thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256,
+                  thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256, tokens=1355,
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
                          "service."):
         """compare.py on Linux from the plan to the report, with stand-ins for the engines. Of each start, in the order they run:
@@ -3223,8 +3229,9 @@ class CompareTest(unittest.TestCase):
         second. made: the context length each start of llama.cpp makes. log: LiteRT-LM's lines before its runs. replies: to
         the long text, of the four runs. answers: {runtime: its answers to the short questions}. server_log: what llama.cpp
         writes when it starts. dies: {place of a start: how many of its runs the engine finishes before it ends}. context: the
-        length both engines have to be asked for. answer: the reply that fits. written: its tokens -> rc, output, error, (how
-        each start began: (runtime, first look), the pauses)."""
+        length both engines have to be asked for. answer: the reply that fits. written: its tokens. tokens: what the model's own
+        tokenizer makes of the long text (None: the server cannot count) -> rc, output, error, (how each start began: (runtime,
+        first look), the pauses)."""
         pins = linux_engines.releases()
         quiet, others, litert, llama, made = map(iter, (quiet, others, litert, llama, made))
         began, clock, self.patience = [], [0.0], []
@@ -3254,7 +3261,15 @@ class CompareTest(unittest.TestCase):
 
         calls, speed, asked = [], [1], []
 
+        reads_text = not tokens or tokens <= 1792
+
         def responses(sock, route, payload=None):
+            if route == "/v1/chat/completions/input_tokens":  # after the questions, with the words of the measurement itself
+                self.assertEqual((began, len(asked)), ([], 4))
+                self.assertEqual((payload["messages"][0]["content"], payload.get("chat_template_kwargs")), (linux.PROMPT, thinking))
+                if not tokens:
+                    raise ValueError(f"{route} HTTP 404: File Not Found")
+                return {"input_tokens": tokens, "object": "response.input_tokens"}
             if not began and payload:  # before the first start: the short questions
                 self.assertEqual((route, payload["messages"][0]["content"]), ("/v1/chat/completions", linux.answer_check.QUESTIONS[len(asked)][0]))
                 self.assertEqual((payload["temperature"], payload["chat_template_kwargs"]), (0, {"enable_thinking": False}))
@@ -3263,7 +3278,7 @@ class CompareTest(unittest.TestCase):
             if route == "/health":
                 return {"status": "ok"}
             if route == "/props":
-                return {"default_generation_settings": {"n_ctx": next(made, context if len(began) > 1 else 2048)}}
+                return {"default_generation_settings": {"n_ctx": next(made, context if len(began) > reads_text else 2048)}}
             if (runs := dies.get(len(began))) is not None and len(calls) % 4 == runs:
                 calls[:] = calls[:len(calls) - runs]
                 raise linux.http.client.RemoteDisconnected("Remote end closed connection without response")
@@ -3280,10 +3295,10 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(payload["messages"][0]["content"], linux.PROMPT)
                 self.assertEqual(payload.get("chat_template_kwargs"), thinking)
             p, d = (speed[0] * one[i] for one in ((1, 300, 999, 300), (1, 30, 99, 30)))
-            tokens, wrote = (1024, 256) if native else (1355, written)
-            clock[0] += tokens / p + wrote / d
+            read, wrote = (1024, 256) if native else (tokens or 1355, written)
+            clock[0] += read / p + wrote / d
             return {"choices": [{"message": {"content": {"fits": answer}.get(replies[i], replies[i])}}],
-                    "timings": {"prompt_n": tokens, "predicted_n": wrote, "prompt_per_second": p, "predicted_per_second": d,
+                    "timings": {"prompt_n": read, "predicted_n": wrote, "prompt_per_second": p, "predicted_per_second": d,
                                 "cache_n": 0}}
 
         def launch(cmd, **kwargs):
@@ -3292,7 +3307,7 @@ class CompareTest(unittest.TestCase):
             engine.wait.return_value = 0
             self.assertEqual(cmd[:3], ["taskset", "-c", "1,3,5"])
             runtime = "litert-lm" if {str(linux.INSTRUMENT), str(linux.ASKS)} & set(cmd) else "llama.cpp"
-            text = runtime == "llama.cpp" and len(began) == 1  # the long text, which only this engine reads
+            text = runtime == "llama.cpp" and len(began) == 1 and reads_text  # the long text, which only this engine reads
             self.assertEqual(cmd[cmd.index("--context" if runtime == "litert-lm" else "-c", 3) + 1], str(2048 if text else context))
             if began:
                 began[-1][0] = runtime
@@ -3703,6 +3718,34 @@ class CompareTest(unittest.TestCase):
         kept.unlink()
         _, output, _ = self.cli("--report", str(directory))
         self.assertIn("\nOn the CPU, no order between LiteRT-LM and llama.cpp: LiteRT-LM was not asked the four short questions.\n", output)
+
+    def test_a_long_text_that_leaves_no_room_for_the_reply(self):
+        """Only that row is left out, before anything is measured: the comparison ends with its order, and nobody is told to try again."""
+        self.on_linux()
+        why = "his model's tokenizer makes 1,883 tokens of it, and only 1,792 leave room for the reply."
+        rc, output, error, (began, _) = self.linux_run("test/toy", tokens=1883)
+        self.assertEqual((rc, error), (2, ""))
+        self.assertEqual([runtime for runtime, _ in began], ["litert-lm", "llama.cpp", "llama.cpp", "litert-lm", "litert-lm", "llama.cpp"])
+        self.assertEqual((began[0][1], self.patience), (True, [300, *[30] * 5]))
+        self.assertIn(f"\nLeft out  llama.cpp reads a long text and writes an answer\n        T{why} The other 6 measurements run.\n"
+                      "1 of 6  LiteRT-LM runs its own benchmark", output)
+        self.assertNotIn("of 7  ", output)
+        self.assertIn(f"\nNot all checks passed.\n  llama.cpp has no speed on the long text below: t{why}\n", output)
+        self.assertIn("\nOn the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.\n", output)
+        self.assertEqual(output.splitlines()[-1], f"Not all checks passed. llama.cpp has no speed on the long text: t{why}")
+        self.assertNotRegex(output, r"[Rr]un the command again|open an issue|ran in one start|long-context-1024-gen256 \||no number")
+        self.assertIn("\nllama.cpp: it did not get the long text, so nothing else of its answers is checked.\n", output)
+        self.assert_plain(output)
+        directory = self.private_record_dir()
+        self.assertEqual(json.loads((directory / "llama.cpp.answers.json").read_text())["textTokens"], 1883)
+        again, later, _ = self.cli("--report", str(directory))
+        self.assertEqual((again, later.splitlines()[-1]), (2, output.splitlines()[-1]))
+        # The last length that fits is measured, and so is a text that this server cannot count.
+        for tokens in (1792, None):
+            shutil.rmtree(self.private_campaign())
+            rc, output, _, (began, _) = self.linux_run("test/toy", tokens=tokens)
+            self.assertEqual((rc, len(began)), (0, 7))
+            self.assertNotIn("Left out", output)
 
     def test_a_llama_server_on_a_gpu_is_no_cpu_measurement(self):
         self.on_linux()

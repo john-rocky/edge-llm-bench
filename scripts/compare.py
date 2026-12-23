@@ -359,7 +359,9 @@ def overrides(values, target_set, runtimes=model_files.RUNTIMES):
         if runtime not in runtimes:
             raise ValueError(f'unknown runtime "{runtime}": {use}')
         if runtime in found:
-            raise ValueError(f"duplicate --file for {runtime}")
+            raise ValueError(f"--file names two files for {compare_screen.NAMES[runtime]}, and a comparison takes one file for each engine. "
+                             "To compare the two, run the command once for each, one right after the other. Between two runs, trust only "
+                             f"a difference of more than {render_leaderboard.APART_SITTINGS} %")
         path = Path(name).expanduser().absolute()
         if not path.exists():
             raise ValueError(f"local file not found: {path}")
