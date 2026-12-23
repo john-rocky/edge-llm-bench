@@ -677,6 +677,17 @@ def single_line_scalar(text, path):
     return value
 
 
+def mac_jobs(path):
+    """The jobs of the workflow that CI runs on a Mac."""
+    jobs, job = set(), None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name = re.fullmatch(r"  ([\"']?)([A-Za-z0-9_.-]+)\1:\s*(#.*)?", line)
+        job = name[2] if name else job
+        if re.match(r"    runs-on:\s*[\"']?macos", line):
+            jobs.add(job)
+    return jobs
+
+
 def workflow_steps(path):
     """(job, script) of every run step, in file order. Only the block-style YAML this repository's
     workflow uses is read; any other spelling of a run key, or a key that changes how a step runs,
@@ -931,6 +942,7 @@ class Tree:
     def __init__(self, name, workflow, temp, root=None, fresh=None):
         self.name, self.temp, self.root, self.fresh = name, Path(temp).resolve(), root, fresh
         self.steps = list(workflow_steps(workflow))
+        self.on_a_mac = mac_jobs(workflow) if sys.platform != "darwin" else set()       # jobs whose red steps say nothing here
         self.lists, self.places, self.done = in_order(self.steps), {}, {}
         self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
         self.took = {}      # the seconds of a step's longest run: by the clock, of processor time
@@ -1059,10 +1071,16 @@ class Tree:
     def report(self, log=None, main=None):
         """What the steps said that began, in the workflow's order. With MAIN what counts against the part stands under
         "new_failures", what was not red every time under "unsteady", and a step that is red on main too and whose cases cannot be
-        compared under "untold" (judge)."""
-        lines, failed, unfinished, unsteady, new, untold = [], [], [], [], [], []
+        compared under "untold" (judge). A step of a job that CI runs on a Mac and that is red on another computer, without the part
+        as with it, stands under "not_here": it neither passed nor failed."""
+        lines, failed, unfinished, unsteady, new, untold, not_here = [], [], [], [], [], [], []
         for number in sorted(self.done):
             step, status, output = title(self.steps[number][1]), *self.done[number]
+            if self.steps[number][0] in self.on_a_mac and status != "PASS" and not unended(status) and not any(
+                    self.judged.get(number, ([], None))[:2]):
+                not_here.append(step)
+                lines += [f"{NOT_HERE}: {step}", *red_lines(output)]
+                continue
             lines.append(f"{status} {step}")
             if status == "PASS":
                 lines.extend(self.lines[number])
@@ -1082,15 +1100,16 @@ class Tree:
         total, waiting = len(self.done), len(self.steps) - len(self.done)
         if waiting:
             lines.append(f"not begun: {waiting} longer checks, as shorter ones are red")
-        lines.append(f"checks: {total - len(failed)} passed, {len(failed)} failed, {total} total")
+        passed = total - len(failed) - len(not_here)
+        lines.append(f"checks: {passed} passed, {len(failed)} failed, {f'{len(not_here)} cannot run here, ' if not_here else ''}{total} total")
         text = "\n".join(lines) + "\n"
         print(text, end="", flush=True)
         if log:
             log.write_text(text, encoding="utf-8")
-        return dict(passed=total - len(failed), failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
+        return dict(passed=passed, failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
                     took=took,
                     **({"new_failures": new} if main else {}), **({"not_begun": waiting} if waiting else {}),
-                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold)) if rows})
+                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold), ("not_here", not_here)) if rows})
 
 
 def title(step):
@@ -1316,6 +1335,7 @@ def not_every_time(row):
 
 
 UNTOLD = "red on main as well, its cases cannot be told apart"
+NOT_HERE = "cannot run here, CI runs its job on a Mac"
 
 
 def summary(folder, request, destination):
@@ -1370,9 +1390,10 @@ def summary(folder, request, destination):
                   f"Pin bump report: {move['report'] or 'none'}."])
     for part, result in request["checks"].items():
         if isinstance(result, dict):
-            lines.append(f"Checks for {part}: {result['passed']} passed, {result['failed']} failed, {result['total']} total.")
+            lines.append(f"Checks for {part}: {result['passed']} passed, {result['failed']} failed, "
+                         + (f"{len(result['not_here'])} cannot run here, " if "not_here" in result else "") + f"{result['total']} total.")
             lines.extend("- " + line for line in (folder / result["log"]).read_text().splitlines()
-                         if line.startswith(("FAIL(", "not begun: ")))
+                         if line.startswith(("FAIL(", "not begun: ", NOT_HERE)))
             if "new_failures" in result:
                 lines.append(f"  Failing here but passing on the base: {len(result['new_failures'])}"
                              + "".join(f"\n  - {step}" for step in result["new_failures"]))

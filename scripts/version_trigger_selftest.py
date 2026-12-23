@@ -1296,6 +1296,30 @@ if '--beside' in sys.argv:
                         "        working-directory: matrices\n")
         assert "does not apply" in trigger("checks", root, "--workflow", directory, expected=2)
         case("checks refuse a step key they do not apply instead of running the step elsewhere")
+        macs = temp / "checks-macs"
+        git(temp, "clone", "-q", str(root), str(macs))
+        put(macs, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    runs-on: ubuntu-latest\n    steps:\n      - run: exit 3\n"
+            "  two:\n    runs-on: macos-15\n    steps:\n      - run: exit 4\n      - run: exit 0\n      - run: test ! -e added\n"
+            "      - run: echo '  FAIL a'; test ! -e added || echo '  FAIL b'; exit 5\n")
+        commit(macs, "Two jobs, one of them on a Mac")
+        without = git(macs, "rev-parse", "HEAD").strip()
+        put(macs, "added", "x\n")
+        commit(macs, "A file that two steps do not like")
+        only, more = "test ! -e added", "echo '  FAIL a'; test ! -e added || echo '  FAIL b'; exit 5"
+        for system, passed, failed, away in (("linux", (2, 1), (["exit 3"], ["exit 3", only, more]), (["exit 4", more], ["exit 4"])),
+                                             ("darwin", (2, 1), (["exit 3", "exit 4", more], ["exit 3", "exit 4", only, more]), (None, None))):
+            place = temp / f"checks-macs-{system}"
+            (place / "said").mkdir(parents=True)
+            with mock.patch.object(version_trigger.sys, "platform", system), contextlib.redirect_stdout(io.StringIO()):
+                got = version_trigger.check_trees(macs, {"base": without, "beside": "HEAD"}, place, place / "said")
+            for tree, green, red, not_here in zip(("base", "beside"), passed, failed, away):
+                assert (got[tree]["passed"], got[tree]["failed_steps"], got[tree].get("not_here"), got[tree]["total"]) == (green, red, not_here, 5), (
+                    system, tree, got[tree])
+            assert got["beside"]["new_failures"] == [only, f"{more}: b"], (system, got)
+            said = (place / "said/checks-beside.txt").read_text()
+            for told in ("cannot run here, CI runs its job on a Mac: exit 4\n", "checks: 1 passed, 3 failed, 1 cannot run here, 5 total\n"):
+                assert (told in said) == (system == "linux"), said
+        case("a red step of a Mac's job says nothing on another computer, and counts there too when it is red with the part alone")
         next_line = put(temp, "next-line.yml", "jobs:\n  t:\n    steps:\n      - run:\n          exit 7\n")
         assert "not read" in trigger("checks", root, "--workflow", next_line, expected=2)
         case("checks refuse a run value written on the lines after its key")
