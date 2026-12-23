@@ -103,7 +103,7 @@ android llama.cpp tencent/Hy-MT3-1.8B-GGUF long-context-1024-gen256 file=Hy-MT3-
 # --- LFM3-Omni-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift. No file is made for it: mlx-lm 0.32.2 does not know the model type lfm3_omni, so no MLX folder
 
 # --- Qwen3.5 2B w8 ---
-#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision 35ec14774165 content c2438cb9c050
+#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision e0d1b27e9b76 content c2438cb9c050
 #   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed content 1b04acba8248
 android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-2B_int8.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-2B_int8.litertlm context-tokens=2048
@@ -167,8 +167,6 @@ android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=cpu 
 android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=G9v3-3B_int4.litertlm context-tokens=2048
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
-# --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
-
 # --- granite-4.0-micro w8 ---
 #   litert-community/granite-4.0-micro/granite-4.0-micro_int8.litertlm revision 1a1befc78c22 content ba910ba51552
 #   ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0.gguf revision 55cded3dcb8a content a023da9d89a7
@@ -177,18 +175,20 @@ android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 ba
 android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 cooldown=300 file=granite-4.0-micro-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Granite 4.2 3B w8 ---
-#   litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm revision a5258d144303 content 032169e7ae7a
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm revision 12460ee05f64 content 032169e7ae7a
 #   ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf revision c40945d71cd9 content fbe986738041
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.2-3b_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp ibm-granite/granite-4.2-3b-GGUF long-context-1024-gen256 cooldown=300 file=granite-4.2-3b-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Granite 4.2 3B w4e8 ---
-#   litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm revision a5258d144303 content 91fd94b7b837
-#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision 9eddac9d55e9 content df8f4559d7a5
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm revision 12460ee05f64 content 91fd94b7b837
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision cca7f1c6c40a content df8f4559d7a5
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf context-tokens=2048
+
+# --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- NVIDIA Nemotron 3 Nano 4B w8 ---
 #   litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm revision 4359b2b7aba6 content 5e1060248e92
@@ -209,15 +209,15 @@ android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Qwen3.5 4B w8 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm revision fa0e0f255647 content f04cff86142c
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm revision 5335f3f9af0f content f04cff86142c
 #   ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf revision 8d43d974efc4 content 1b19cef95f45
 android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp ggml-org/Qwen3.5-4B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Qwen3.5 4B w4h8 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision fa0e0f255647 content 878e5d1926ec
-#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content 4b9aaa7d3179
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision 5335f3f9af0f content 878e5d1926ec
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision cca7f1c6c40a content 4b9aaa7d3179
 android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json

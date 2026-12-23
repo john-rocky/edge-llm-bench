@@ -20,21 +20,22 @@ mac litert-lm litert-community/Qwen3-0.6B/dynamic_int8 native-benchmark-1024x256
 mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- Xiaomi-OCR-0: followed LiteRT-LM files, GPU, every engine version ---
-mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 native-benchmark-1024x256 runs=4 context-tokens=2048
-
 # --- Qwen3.5 0.8B w8 ---
-#   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 3c9bcc8abb15 content 63f10ec01fcc
+#   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 29e0c6c28418 content 63f10ec01fcc
 #   ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf revision 1c0b5292de5c content 49738991d8d1
 #   mlx-community/Qwen3.5-0.8B-8bit revision 87e768fbfa03 content 69ecf711c8b5
 #   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm is chosen by hand: the file the rows have run so far; the _gpu_composite_v0200 file has not been timed beside it
+#   mlx-community/Qwen3.5-0.8B-8bit is chosen by hand: the repo the rows have run so far; mlx-community/Qwen3.5-0.8B-MLX-8bit holds the same content
 mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 runs=4 context-tokens=2048
 mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+
+# --- Xiaomi-OCR-0: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- MiniCPM-OCR-1.0: followed LiteRT-LM files, GPU, every engine version ---
 mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048

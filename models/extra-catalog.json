@@ -35,7 +35,7 @@
    ],
    "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
    "onDiskSizeMB": 791,
-   "parameterCountB": 0.873,
+   "parameterCountB": 0.87,
    "chatTemplateThinking": false
   },
   {
@@ -277,6 +277,18 @@
    ],
    "primaryFile": "granite-4.2-3b_int8.litertlm",
    "onDiskSizeMB": 3762,
+   "parameterCountB": 3.66
+  },
+  {
+   "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200",
+   "displayName": "Granite 4.2 3B (w4e8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+   "hfRepoId": "litert-community/granite-4.2-3b",
+   "hfFilePatterns": [
+    "granite-4.2-3b_int4_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
+   "onDiskSizeMB": 2203,
    "parameterCountB": 3.66
   },
   {
@@ -735,7 +747,7 @@
    ],
    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
    "onDiskSizeMB": 834,
-   "parameterCountB": 0.873,
+   "parameterCountB": 0.87,
    "chatTemplateThinking": false
   },
   {
@@ -1323,7 +1335,7 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 1001,
-   "parameterCountB": 0.873
+   "parameterCountB": 0.87
   },
   {
    "id": "mlx-community/MiniCPM5-1B-8bit",

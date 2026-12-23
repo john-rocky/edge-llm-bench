@@ -2354,6 +2354,38 @@
    }
   }
  },
+ "1d7a59af01abe14fbb378d4bbbffd9f2721d50a7648bcc75dffc70b0183ab92a": {
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.034,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 497221632,
+    "bpw": 8.035,
+    "width": "8",
+    "widths": {
+     "8": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "INT8 per channel": 0.9996,
+     "FLOAT32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 254279680,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "1daff49ce91983f18e7f55eaa55e61e370ca960435d390dad2d962fb75bc8f30": {
   "read_from": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200.litertlm",
   "format": "litertlm",
@@ -8354,6 +8386,47 @@
    }
   }
  },
+ "62e42907b1b496a3e35a07e8d5a0c27cacda7816d280ae6a0f3baa68072f9dc5": {
+  "read_from": "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.747,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "637f04f465ed1d3210cedeabce124b8e12fb660c76e2755f53793430700e31d2": {
   "read_from": "litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu.litertlm",
   "format": "litertlm",
@@ -10132,6 +10205,38 @@
     },
     "forms": {
      "Q4_K": 1.0
+    }
+   }
+  }
+ },
+ "7cf17764e801dfc221476a585cf2fb2c3687b3ffabec201c76b1862439fdbc3b": {
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.034,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 497221632,
+    "bpw": 8.035,
+    "width": "8",
+    "widths": {
+     "8": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "INT8 per channel": 0.9996,
+     "FLOAT32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 254279680,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
@@ -14963,6 +15068,38 @@
    }
   }
  },
+ "b3cb155924a5b60e82063bcfc1e3cdd14914ea58da6667b28ab633121f102e1b": {
+  "read_from": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.016,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1371734016,
+    "bpw": 8.017,
+    "width": "8",
+    "widths": {
+     "8": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT8 per channel": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "b5108fd13147d1c866bb595295bc9d56f5fe744d7209f18421031d0cc47009c6": {
   "read_from": "ggml-org/gemma-4-26B-A4B-it-GGUF/gemma-4-26B-A4B-it-Q8_0.gguf",
   "format": "gguf",
@@ -16727,6 +16864,38 @@
     },
     "forms": {
      "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
+ "c9321fc2cd2d459c77155e5a375b7c5f6624a4ea0a2af249d41e2aae9284ab1a": {
+  "read_from": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm",
+  "format": "litertlm",
+  "bpw": 8.034,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 497221632,
+    "bpw": 8.035,
+    "width": "8",
+    "widths": {
+     "8": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "INT8 per channel": 0.9996,
+     "FLOAT32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 254279680,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
@@ -19346,6 +19515,38 @@
    }
   }
  },
+ "edf14464839660206b1604dbaa6ca500fc7c88c63e5a070f9ea248aa1458ffc0": {
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 5.032,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569287168,
+    "bpw": 4.502,
+    "width": "4",
+    "widths": {
+     "4": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT4 block 32": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "ee06b282774d93fdc8751eb1078d14b209a490628c02d97c3d988f596cbac632": {
   "read_from": "mlx-community/LFM2-700M-8bit",
   "format": "mlx",
@@ -19413,6 +19614,49 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "eeac8a676fb8905205de14c8693e3038f8ab3d9f536822bda1c57d0402e8706f": {
+  "read_from": "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 4.876,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3027238912,
+    "bpw": 4.51,
+    "width": "4",
+    "widths": {
+     "4": 0.9997,
+     "32": 0.0003
+    },
+    "forms": {
+     "INT4 block 32": 0.9997,
+     "FLOAT32": 0.0003
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 402653184,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
     }
    }
   }

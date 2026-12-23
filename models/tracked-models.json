@@ -1576,132 +1576,11 @@
    "base_revision": "c1899de289a04d12100db370d81485cdf75e47ca"
   },
   {
-   "id": "xiaomi-ocr-0",
-   "name": "Xiaomi-OCR-0",
-   "base": "xiaomi-research/Xiaomi-OCR-0",
-   "released": "2026-09-29",
-   "params_b": 0.87,
-   "mac_row_minutes": 1,
-   "why": [
-    "pipeline"
-   ],
-   "added": "2026-12-19",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": null,
-    "sha256": null,
-    "texts": {},
-    "read": "2026-12-20",
-    "declared": "2026-12-19",
-    "note": "no licence file; the README at revision 3ab30844 says \"- **License:** Apache-2.0.\" (read 2026-12-20)",
-    "history": []
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/Xiaomi-OCR-0",
-     "file": "Xiaomi-OCR-0_int8.litertlm",
-     "revision": "fb538a3b66fd451b18a5f88a5c367fcfdacd1070",
-     "sha256": "abefa73d81b2dcb880db6909ccf04413867f14b8b4e3abd368b9340442564e5d",
-     "shards": 1,
-     "bytes": 1314799616,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/Xiaomi-OCR-0",
-     "file": "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
-     "revision": "fb538a3b66fd451b18a5f88a5c367fcfdacd1070",
-     "sha256": "5ed8ab74ec36d2c78267c1e676eb32d888d826df469df78955e42cec46fb5b94",
-     "shards": 1,
-     "bytes": 1272053760,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "fail",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm__cpu.json"
-      }
-     }
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file"
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w8": {
-     "litert-lm": [
-      "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8.litertlm",
-      "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm"
-     ],
-     "llama.cpp": {
-      "missing": "no public file"
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file"
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file"
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    }
-   },
-   "skip": {},
-   "weekly_round": false,
-   "unread": [],
-   "follow": [
-    {
-     "ref": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
-     "on": [
-      "mac",
-      "android"
-     ]
-    }
-   ],
-   "base_revision": "3ab3084483fcfa81f31d0ec033432e805b1286ac"
-  },
-  {
    "id": "qwen3.5-0.8b",
    "name": "Qwen3.5 0.8B",
    "base": "Qwen/Qwen3.5-0.8B",
    "released": "2026-02-28",
-   "params_b": 0.873,
+   "params_b": 0.87,
    "mac_row_minutes": 1,
    "why": [
     "aa-phone",
@@ -1726,7 +1605,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-0.8B",
      "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
-     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
      "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
      "shards": 1,
      "bytes": 790659072,
@@ -1744,7 +1623,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-0.8B",
      "file": "Qwen3.5-0.8B_int8.litertlm",
-     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
      "sha256": "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4",
      "shards": 1,
      "bytes": 964657152,
@@ -1761,26 +1640,48 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-0.8B",
-     "file": "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm",
-     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
-     "sha256": "177b57e1da0847ab7ec2d203842a74649b5745cb1903dd398b982ac6b117309d",
+     "file": "Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm",
+     "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
+     "sha256": "1d7a59af01abe14fbb378d4bbbffd9f2721d50a7648bcc75dffc70b0183ab92a",
      "shards": 1,
-     "bytes": 888373248,
+     "bytes": 888635392,
      "set": "w8",
      "answers": {
       "cpu": {
        "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm__cpu.json"
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm__cpu.json"
       }
      }
     },
     {
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-0.8B",
+     "file": "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm",
+     "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
+     "sha256": "c9321fc2cd2d459c77155e5a375b7c5f6624a4ea0a2af249d41e2aae9284ab1a",
+     "shards": 1,
+     "bytes": 888373248,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-0.8B",
+     "file": "Qwen3.5-0.8B_int8_gpu_composite_v0200.litertlm",
+     "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
+     "sha256": "7cf17764e801dfc221476a585cf2fb2c3687b3ffabec201c76b1862439fdbc3b",
+     "shards": 1,
+     "bytes": 888635392,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-0.8B",
      "file": "Qwen3.5-0.8B_mixed48_h1024.litertlm",
-     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0",
      "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
      "shards": 1,
      "bytes": 486539264,
@@ -1908,24 +1809,6 @@
     },
     {
      "runtime": "mlx-swift",
-     "repo": "mlx-community/Qwen3.5-0.8B-8bit",
-     "file": "",
-     "revision": "87e768fbfa03994095f3d14527c80c5ae70c5758",
-     "sha256": "69ecf711c8b597570147bd3f4a9d9ba1f89ed096d33e4c90517cb806f00b0968",
-     "shards": 1,
-     "bytes": 1001176958,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "mlx-swift",
      "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
      "file": "",
      "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
@@ -1957,6 +1840,24 @@
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-0.8B-4bit__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-0.8B-8bit",
+     "file": "",
+     "revision": "87e768fbfa03994095f3d14527c80c5ae70c5758",
+     "sha256": "69ecf711c8b597570147bd3f4a9d9ba1f89ed096d33e4c90517cb806f00b0968",
+     "shards": 1,
+     "bytes": 1001176958,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
       }
      }
     },
@@ -2003,7 +1904,9 @@
      "litert-lm": [
       "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
       "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm",
-      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm"
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_fast_prefill_gpu_composite_v0200.litertlm",
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm",
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0200.litertlm"
      ],
      "llama.cpp": [
       "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
@@ -2012,8 +1915,8 @@
       "lmstudio-community/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf"
      ],
      "mlx-swift": [
-      "mlx-community/Qwen3.5-0.8B-8bit",
-      "mlx-community/Qwen3.5-0.8B-MLX-8bit"
+      "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+      "mlx-community/Qwen3.5-0.8B-8bit"
      ]
     },
     "w4e8": {
@@ -2050,7 +1953,13 @@
     }
    },
    "skip": {},
-   "unread": [],
+   "unread": [
+    {
+     "runtime": "executorch",
+     "ref": "prismindanalytics/Qwen3.5-0.8B-ExecuTorch/qwen3_5_0_8b_8da4w.pte",
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
+    }
+   ],
    "weekly_round": true,
    "base_revision": "2fc06364715b967f1860aea9cf38778875588b17",
    "choose": [
@@ -2059,8 +1968,141 @@
      "set": "w8",
      "ref": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
      "why": "the file the rows have run so far; the _gpu_composite_v0200 file has not been timed beside it"
+    },
+    {
+     "on": "mac",
+     "set": "w8",
+     "ref": "mlx-community/Qwen3.5-0.8B-8bit",
+     "why": "the repo the rows have run so far; mlx-community/Qwen3.5-0.8B-MLX-8bit holds the same content"
+    },
+    {
+     "on": "ios",
+     "set": "w8",
+     "ref": "mlx-community/Qwen3.5-0.8B-8bit",
+     "why": "the repo the rows have run so far; mlx-community/Qwen3.5-0.8B-MLX-8bit holds the same content"
     }
    ]
+  },
+  {
+   "id": "xiaomi-ocr-0",
+   "name": "Xiaomi-OCR-0",
+   "base": "xiaomi-research/Xiaomi-OCR-0",
+   "released": "2026-09-29",
+   "params_b": 0.87,
+   "mac_row_minutes": 1,
+   "why": [
+    "pipeline"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2026-12-20",
+    "declared": "2026-12-19",
+    "note": "no licence file; the README at revision 3ab30844 says \"- **License:** Apache-2.0.\" (read 2026-12-20)",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Xiaomi-OCR-0",
+     "file": "Xiaomi-OCR-0_int8.litertlm",
+     "revision": "fb538a3b66fd451b18a5f88a5c367fcfdacd1070",
+     "sha256": "abefa73d81b2dcb880db6909ccf04413867f14b8b4e3abd368b9340442564e5d",
+     "shards": 1,
+     "bytes": 1314799616,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Xiaomi-OCR-0",
+     "file": "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
+     "revision": "fb538a3b66fd451b18a5f88a5c367fcfdacd1070",
+     "sha256": "5ed8ab74ec36d2c78267c1e676eb32d888d826df469df78955e42cec46fb5b94",
+     "shards": 1,
+     "bytes": 1272053760,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm__cpu.json"
+      }
+     }
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file"
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8.litertlm",
+      "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file"
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file"
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file"
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": [],
+   "follow": [
+    {
+     "ref": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
+     "on": [
+      "mac",
+      "android"
+     ]
+    }
+   ],
+   "base_revision": "3ab3084483fcfa81f31d0ec033432e805b1286ac"
   },
   {
    "id": "minicpm5-1b",
@@ -5007,7 +5049,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-2B",
      "file": "Qwen3.5-2B_int8.litertlm",
-     "revision": "35ec147741659e16b156be7b46c35b2a624cb80a",
+     "revision": "e0d1b27e9b76de8b71228741844646a409328c8c",
      "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
      "shards": 1,
      "bytes": 2119843840,
@@ -5024,8 +5066,19 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-2B",
+     "file": "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+     "revision": "e0d1b27e9b76de8b71228741844646a409328c8c",
+     "sha256": "b3cb155924a5b60e82063bcfc1e3cdd14914ea58da6667b28ab633121f102e1b",
+     "shards": 1,
+     "bytes": 2043740160,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-2B",
      "file": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
-     "revision": "35ec147741659e16b156be7b46c35b2a624cb80a",
+     "revision": "e0d1b27e9b76de8b71228741844646a409328c8c",
      "sha256": "3310d2c2694c7a452e07100802d0e47bd19586be597ad2c3ff8af2cfcce17de7",
      "shards": 1,
      "bytes": 2042986496,
@@ -5208,6 +5261,7 @@
     "w8": {
      "litert-lm": [
       "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm",
+      "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
       "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
      ],
      "llama.cpp": [
@@ -5254,7 +5308,15 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc"
+   "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc",
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w8",
+     "ref": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
+     "why": "the file the rows have run so far; the _int8_fp16_gpu_composite_v0200 file has not been timed beside it on a Mac"
+    }
+   ]
   },
   {
    "id": "minitranslator-2b",
@@ -6936,280 +6998,6 @@
    "base_revision": "d9553445ff92dbce667381954c9699fbcbc924f9"
   },
   {
-   "id": "ministral-3-3b-instruct-2512",
-   "name": "Ministral 3 3B",
-   "base": "mistralai/Ministral-3-3B-Instruct-2512",
-   "released": "2025-10-31",
-   "params_b": 3,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-18",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": null,
-    "sha256": null,
-    "read": "2026-12-20",
-    "declared": "2026-12-18",
-    "note": "no licence file; the README at revision d07744a1 says \"This model is licensed under the Apache 2.0 License.\" and links the Apache 2.0 text (read 2026-12-20)",
-    "texts": {}
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/Ministral-3-3B-Instruct-2512",
-     "file": "Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
-     "revision": "32e7883df33998e60fa31f6ea8bc6ca7da0c4891",
-     "sha256": "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1",
-     "shards": 1,
-     "bytes": 2342895616,
-     "set": "w4e8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT",
-     "file": "model.litertlm",
-     "revision": "76c0f28384a4adb25dc2ec716bf72b824ebc2341",
-     "sha256": "7021869d1c9dfb554c7ef9ac772886c906293865d926f7db939346ba6a363428",
-     "shards": 1,
-     "bytes": 2340982768,
-     "set": "w4e8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_Ministral-3-3B-Instruct-2512-LiteRT_model.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "mistralai/Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-     "revision": "eb599d408350ea2bb60452cb86be7c7b2fc28227",
-     "sha256": "8c2b72eb5861304fcfd5e82f1eddd6efa4115737f4239fd216a028a8852413ef",
-     "shards": 1,
-     "bytes": 3652204704,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/llama.cpp__mistralai_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "ggml-org/Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-     "revision": "742ab8db17d5c8ee5dc8f5afb5acfc2da1c33b26",
-     "sha256": "70c6e5b77435062a46bfa3f0b9fa21744a10161ed23eabe9fdc47b3fb6711ad3",
-     "shards": 1,
-     "bytes": 3651679744,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "Ministral-3-3B-Instruct-2512-Q4_0.gguf",
-     "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
-     "sha256": "bd1eef40a7fdb1ba9728ec977bd4aab40fb76993d6ec37377fd6522703dc88a5",
-     "shards": 1,
-     "bytes": 2046375200,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-     "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
-     "sha256": "920163471715241a9d99367d507e2ad94d1ebc34d0d169d25e5d97a49ec72556",
-     "shards": 1,
-     "bytes": 3651679520,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf",
-     "revision": "0a9035302dea19872c96076896304552890a73c2",
-     "sha256": "c2993f4b86ddcae94031b2e384169889ceecd51b148ceda30c0f826fcce721c8",
-     "shards": 1,
-     "bytes": 2046375904,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-     "revision": "0a9035302dea19872c96076896304552890a73c2",
-     "sha256": "28d3ed224a1dc2995f3ca2a2414dbbbeddf17a5796efe7d3bfa588ddc81d9957",
-     "shards": 1,
-     "bytes": 3651680224,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_mistralai_Ministral-3-3B-Instruct-2512-GGUF_mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF",
-     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-     "revision": "94b49547f1931930f002226bc0a68b5f10a4ee25",
-     "sha256": "29a9ca7269b37dd83ce6244d11f2f90a17a432a29ce096b51c4049fe0ca9adf4",
-     "shards": 1,
-     "bytes": 3651679936,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/Ministral-3-3B-Instruct-2512-4bit",
-     "file": "",
-     "revision": "a962dcb09eee4169c890e544c9eb938f1113fdee",
-     "sha256": "a0bbb48c84da32a2a2347bf4a1c56fb087a3f9665b731b21f705e2e480fffe3b",
-     "shards": 1,
-     "bytes": 2745210934,
-     "set": "w4",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-4bit__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/Ministral-3-3B-Instruct-2512-8bit",
-     "file": "",
-     "revision": "79ebb6ee5067d20a89765e54f43449cadccb66ff",
-     "sha256": "57010001397dd80de69c7a9d9e26026803ab3a5fb4e91c46bdfd390dc5dc01f9",
-     "shards": 1,
-     "bytes": 4468021687,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-8bit__cpu.json"
-      }
-     }
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)",
-       "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
-     "mlx-swift": [
-      "mlx-community/Ministral-3-3B-Instruct-2512-4bit"
-     ]
-    },
-    "w8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": [
-      "mistralai/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-      "ggml-org/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-      "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-      "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf",
-      "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/Ministral-3-3B-Instruct-2512-8bit"
-     ]
-    },
-    "w4e8": {
-     "litert-lm": [
-      "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
-      "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT/model.litertlm"
-     ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)",
-       "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)",
-       "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "weekly_round": false,
-   "base_revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4"
-  },
-  {
    "id": "granite-4.0-micro",
    "name": "granite-4.0-micro",
    "base": "ibm-granite/granite-4.0-micro",
@@ -7485,7 +7273,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/granite-4.2-3b",
      "file": "granite-4.2-3b_int4.litertlm",
-     "revision": "a5258d14430307cde57b53b27b22f9567d99e731",
+     "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f",
      "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
      "shards": 1,
      "bytes": 2190819328,
@@ -7502,8 +7290,26 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/granite-4.2-3b",
+     "file": "granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
+     "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f",
+     "sha256": "62e42907b1b496a3e35a07e8d5a0c27cacda7816d280ae6a0f3baa68072f9dc5",
+     "shards": 1,
+     "bytes": 2203041792,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.2-3b",
      "file": "granite-4.2-3b_int8.litertlm",
-     "revision": "a5258d14430307cde57b53b27b22f9567d99e731",
+     "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f",
      "sha256": "032169e7ae7a154b181c08736dc2f2b78505b43966c7d58cd515d34c24bde465",
      "shards": 1,
      "bytes": 3761733632,
@@ -7597,7 +7403,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
-     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
      "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
      "shards": 1,
      "bytes": 2191337664,
@@ -7679,7 +7485,8 @@
     },
     "w4e8": {
      "litert-lm": [
-      "litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm"
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm",
+      "litert-community/granite-4.2-3b/granite-4.2-3b_int4_gpu_composite_v0200.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf"
@@ -7708,6 +7515,292 @@
    "unread": [],
    "weekly_round": false,
    "base_revision": "4e9c275e232f10211ec88644d106a1f6a1b60e06"
+  },
+  {
+   "id": "ministral-3-3b-instruct-2512",
+   "name": "Ministral 3 3B",
+   "base": "mistralai/Ministral-3-3B-Instruct-2512",
+   "released": "2025-10-31",
+   "params_b": 3.85,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-18",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": "2026-12-20",
+    "declared": "2026-12-18",
+    "note": "no licence file; the README at revision d07744a1 says \"This model is licensed under the Apache 2.0 License.\" and links the Apache 2.0 text (read 2026-12-20)",
+    "texts": {}
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ministral-3-3B-Instruct-2512",
+     "file": "Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
+     "revision": "7e40e95fa9fc01155279b23a74ec04146f37796a",
+     "sha256": "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1",
+     "shards": 1,
+     "bytes": 2342895616,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Ministral-3-3B-Instruct-2512",
+     "file": "Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm",
+     "revision": "7e40e95fa9fc01155279b23a74ec04146f37796a",
+     "sha256": "eeac8a676fb8905205de14c8693e3038f8ab3d9f536822bda1c57d0402e8706f",
+     "shards": 1,
+     "bytes": 2343600128,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT",
+     "file": "model.litertlm",
+     "revision": "76c0f28384a4adb25dc2ec716bf72b824ebc2341",
+     "sha256": "7021869d1c9dfb554c7ef9ac772886c906293865d926f7db939346ba6a363428",
+     "shards": 1,
+     "bytes": 2340982768,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_Ministral-3-3B-Instruct-2512-LiteRT_model.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mistralai/Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+     "revision": "eb599d408350ea2bb60452cb86be7c7b2fc28227",
+     "sha256": "8c2b72eb5861304fcfd5e82f1eddd6efa4115737f4239fd216a028a8852413ef",
+     "shards": 1,
+     "bytes": 3652204704,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__mistralai_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+     "revision": "742ab8db17d5c8ee5dc8f5afb5acfc2da1c33b26",
+     "sha256": "70c6e5b77435062a46bfa3f0b9fa21744a10161ed23eabe9fdc47b3fb6711ad3",
+     "shards": 1,
+     "bytes": 3651679744,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "Ministral-3-3B-Instruct-2512-Q4_0.gguf",
+     "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
+     "sha256": "bd1eef40a7fdb1ba9728ec977bd4aab40fb76993d6ec37377fd6522703dc88a5",
+     "shards": 1,
+     "bytes": 2046375200,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+     "revision": "7564922f37fa5bbb62b87f09a55c12f1f91d7a6a",
+     "sha256": "920163471715241a9d99367d507e2ad94d1ebc34d0d169d25e5d97a49ec72556",
+     "shards": 1,
+     "bytes": 3651679520,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf",
+     "revision": "0a9035302dea19872c96076896304552890a73c2",
+     "sha256": "c2993f4b86ddcae94031b2e384169889ceecd51b148ceda30c0f826fcce721c8",
+     "shards": 1,
+     "bytes": 2046375904,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+     "revision": "0a9035302dea19872c96076896304552890a73c2",
+     "sha256": "28d3ed224a1dc2995f3ca2a2414dbbbeddf17a5796efe7d3bfa588ddc81d9957",
+     "shards": 1,
+     "bytes": 3651680224,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_mistralai_Ministral-3-3B-Instruct-2512-GGUF_mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF",
+     "file": "Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+     "revision": "94b49547f1931930f002226bc0a68b5f10a4ee25",
+     "sha256": "29a9ca7269b37dd83ce6244d11f2f90a17a432a29ce096b51c4049fe0ca9adf4",
+     "shards": 1,
+     "bytes": 3651679936,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Ministral-3-3B-Instruct-2512-4bit",
+     "file": "",
+     "revision": "a962dcb09eee4169c890e544c9eb938f1113fdee",
+     "sha256": "a0bbb48c84da32a2a2347bf4a1c56fb087a3f9665b731b21f705e2e480fffe3b",
+     "shards": 1,
+     "bytes": 2745210934,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-4bit__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Ministral-3-3B-Instruct-2512-8bit",
+     "file": "",
+     "revision": "79ebb6ee5067d20a89765e54f43449cadccb66ff",
+     "sha256": "57010001397dd80de69c7a9d9e26026803ab3a5fb4e91c46bdfd390dc5dc01f9",
+     "shards": 1,
+     "bytes": 4468021687,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-3B-Instruct-2512-8bit__cpu.json"
+      }
+     }
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/Ministral-3-3B-Instruct-2512-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": [
+      "mistralai/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+      "ggml-org/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+      "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+      "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf",
+      "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/Ministral-3-3B-Instruct-2512-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm",
+      "litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200.litertlm",
+      "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT/model.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/Ministral-3-3B-Instruct-2512-GGUF/Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF/mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "weekly_round": false,
+   "base_revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4"
   },
   {
    "id": "nvidia-nemotron-3-nano-4b-bf16",
@@ -8837,7 +8930,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-4B",
      "file": "Qwen3.5-4B_int8.litertlm",
-     "revision": "fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
      "sha256": "f04cff86142c0ce56b767f655ab41c20f41ce6c3373a053eb717939ec5e27242",
      "shards": 1,
      "bytes": 4418863104,
@@ -8855,7 +8948,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-4B",
      "file": "Qwen3.5-4B_int8_gpu_composite_v0190.litertlm",
-     "revision": "fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
      "sha256": "5a3bfad2493c71434d5b30f24dbd12c0646c3f5800bdeca57aa5d5c006e2e9b2",
      "shards": 1,
      "bytes": 4367499264,
@@ -8873,7 +8966,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-4B",
      "file": "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm",
-     "revision": "fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
      "sha256": "01af83106fee8d2494c4821bd3df524348c5b7c5e056be3d0811157b9b7cd435",
      "shards": 1,
      "bytes": 4354719744,
@@ -8891,7 +8984,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-4B",
      "file": "Qwen3.5-4B_mixed_int4.litertlm",
-     "revision": "fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
      "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
      "shards": 1,
      "bytes": 2754166784,
@@ -8908,8 +9001,19 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-4B",
+     "file": "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
+     "sha256": "edf14464839660206b1604dbaa6ca500fc7c88c63e5a070f9ea248aa1458ffc0",
+     "shards": 1,
+     "bytes": 2698231808,
+     "set": "w4h8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-4B",
      "file": "Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm",
-     "revision": "fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
      "sha256": "266a2d72564599aff2684ea04d44e1945584bd4eadf9288f5468a34be6f93317",
      "shards": 1,
      "bytes": 2712846336,
@@ -8927,7 +9031,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Qwen3.5-4B",
      "file": "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
-     "revision": "fa0e0f2556472a0261bce8d41e0b7d25f2d71b2f",
+     "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd",
      "sha256": "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef",
      "shards": 1,
      "bytes": 2698231808,
@@ -9039,7 +9143,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
-     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
      "sha256": "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5",
      "shards": 1,
      "bytes": 2765739264,
@@ -9050,24 +9154,6 @@
        "on": "Linux x86_64",
        "date": "2026-12-20",
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B_Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/Qwen3.5-4B-MLX-8bit",
-     "file": "",
-     "revision": "5319bbbe4f1cbe6c0b3c80f4f7de4f0338c3906d",
-     "sha256": "cebd6478a614e5193f61d354386eadfad921ddb668368c08f38e50dadf18c15b",
-     "shards": 1,
-     "bytes": 5136696107,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-22",
-       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-8bit__cpu.json"
       }
      }
     },
@@ -9086,6 +9172,24 @@
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-4bit__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-4B-MLX-8bit",
+     "file": "",
+     "revision": "5319bbbe4f1cbe6c0b3c80f4f7de4f0338c3906d",
+     "sha256": "cebd6478a614e5193f61d354386eadfad921ddb668368c08f38e50dadf18c15b",
+     "shards": 1,
+     "bytes": 5136696107,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Qwen3.5-4B-8bit__cpu.json"
       }
      }
     },
@@ -9196,6 +9300,7 @@
     "w4h8": {
      "litert-lm": [
       "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm",
+      "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm",
       "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm",
       "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm"
      ],
@@ -9210,7 +9315,15 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+   "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w4h8",
+     "ref": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
+     "why": "the file the rows have run so far; the _mixed_int4_fp16_gpu_composite_v0200 file has not been timed beside it on a Mac"
+    }
+   ]
   },
   {
    "id": "gemma-4-e2b-it",
