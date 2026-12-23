@@ -232,7 +232,7 @@ class WeekTest(unittest.TestCase):
         text = process.communicate(timeout=250)[0]
         over.set()
         self.assertEqual(process.returncode, 1, text)
-        self.assertIn("was cut off here", text.splitlines()[-1])
+        self.assertIn("was cut off here; its jobs in the cloud go on, and the next call takes it up", text.splitlines()[-1])
         self.assertIn("run 0001: complete", self.week())
         self.assertEqual(len(self.fake.paid), 4, "the jobs of the first start are not paid again")
         self.assertEqual(len(self.lines("hooked.txt")), 2)

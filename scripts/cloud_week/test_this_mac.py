@@ -1009,7 +1009,7 @@ class CommandTest(WeekTest):
         with patch.object(this_mac, "run", run), patch.object(sys, "unraisablehook", lambda *_: None):
             code, line = self.command()
         self.assertEqual(code, 1)
-        self.assertIn("run 0001 was cut off here", line)
+        self.assertIn("run 0001 was cut off here; the next call takes it up", line)
 
     def test_a_week_of_two_nights(self):
         hook = self.top / "hook.sh"

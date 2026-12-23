@@ -1163,7 +1163,8 @@ def main(argv=None):
         except cloud.Lost:
             return last(0, f"another start has taken run {run} over")
         except (Cut, KeyboardInterrupt):
-            code, line = 1, f"run {run} was cut off here; its jobs go on in the cloud and the next call takes it up"
+            away = "its jobs in the cloud go on, and " if set(claim["devices"]) - {settings.THIS_MAC} else ""
+            code, line = 1, f"run {run} was cut off here; {away}the next call takes it up"
         except (cloud.NoAnswer, StoreError, OSError, SystemExit) as exc:
             words = str(exc) or type(exc).__name__
             code, line = 1, f"run {run} stopped: {words}; the next call takes it up"
