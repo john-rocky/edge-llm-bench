@@ -84,6 +84,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `cloud_sets` | the set of this model that only the cloud phones' week runs: the project's own phones have no time left for its rows in their week |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
 | `rows_in_sets` | the sets that table covers (optional; all of them when absent). The other sets get generated rows |
+| `by_processor` | what `./bench track` found out when the model came in and a runtime had more than one file for a set (`set`, `runtime`), for the CPU or the GPU (`on`): the file whose rows run there (`ref`) and the reason (`why`). On a GPU it is LiteRT-LM's file with `gpu` in its name beside the plain one, also when it has other bits; `bits` says so then, the lists repeat it above the rows, and the other runtimes set their file of those bits against it where they have one. On a CPU it is the faster one by the times of the answer check, with the `speeds` of all of them in tokens a second and the `machine`; a difference counts from 20 % on, and only when a second round, the other way round, shows it too. These speeds only tell two files apart, and no page shows them |
 | `choose` | files a person named for one platform (`on`) and one `set`, each with its reason (`why`), printed in the table; at most one per runtime. The rows of LiteRT-LM on a CPU keep the usual order, and so does every row whose named file has not passed the answer check. `export` does not read this field |
 
 ## When a row is written
@@ -273,7 +274,9 @@ command lists them. Or write the name on a line of `models/wanted.txt` and run
    pinned engines by itself, and fetches the files one at a time (it prints their size first) and deletes them afterwards.
    Under a wrong answer stand the question, what was expected and what came, and after the last file whether the other
    runtimes' files got it wrong too, and whether the lists may run the file.
-   On another computer the model is listed, and the last lines say what to run where;
+   On another computer the model is listed, and the last lines say what to run where. Where a repository has a file for GPUs beside
+   the plain one, the GPU rows run that one. Where a runtime has several files at the same bits, each is asked, and the faster one
+   runs on the CPU (`by_processor` in the list);
 3. writes every file that is made from the list: the tables, the phones' parts with their hours in `schedule.json`, the cloud
    lists, the app's catalog;
 4. says for each phone and each weekly run how many rows the model has, in which night they come, or why it has none.

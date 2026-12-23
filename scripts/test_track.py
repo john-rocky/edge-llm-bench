@@ -23,6 +23,7 @@ import track  # noqa: E402
 
 PASS = {"cpu": {"result": "pass", "usable": True, "right": 4}}
 FAIL = {"cpu": {"result": "fail", "usable": False, "right": 1}}
+KNOWN = json.loads(model_files.BITS_FILE.read_text())
 
 
 def card(repo: str, *bases: str) -> dict:
@@ -192,6 +193,218 @@ class Answers(Case):
                 mock.patch.object(track.subprocess, "run", return_value=done), \
                 self.assertRaisesRegex(track.Stop, "did not run: OSError: no engine"):
             track.ask(f, 1)
+
+
+class Processors(Case):
+    """A repository with X_int8 and X_int8_gpu: which one runs where, and what is said when none does."""
+    CARD = "| `New_int8.litertlm` | int8 weights |\n| `New_int8_gpu.litertlm` | the same int8 weights, made for GPUs |\n"
+
+    def setUp(self):
+        super().setUp()
+        one = {r: next(f for f in self.m["files"] if (f["runtime"], f["set"]) == (r, "w8")) for r in model_files.RUNTIMES}
+        self.plain = {**one["litert-lm"], "file": "New_int8.litertlm", "answers": PASS}
+        self.made = {**self.plain, "file": "New_int8_gpu.litertlm", "sha256": "1" * 64}
+        self.llama, self.mlx = {**one["llama.cpp"], "answers": PASS}, {**one["mlx-swift"], "answers": PASS}
+        self.m["files"] = [self.plain, self.made, self.llama, self.mlx]
+        for key in ("follow", "choose", "beside", "rows_in", "cloud_sets"):
+            self.m.pop(key, None)
+        self.m.update(skip={}, week=1, params_b=0.3)        # small enough for a CPU row on an iPhone
+        for change in (mock.patch.object(model_list, "broken_contents", lambda m: set()),
+                       mock.patch.object(track.model_bits, "open_hub", lambda url: io.BytesIO(self.CARD.encode()))):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def week(self, where: str) -> dict:
+        return model_list.week(where, {**self.d, "models": [self.m]})
+
+    def table(self, where: str) -> list[str]:
+        return model_list.platform_rows({**self.d, "models": [self.m]}, where)[0]
+
+    def files(self, where: str) -> dict[str, set[str]]:
+        """{processor: the LiteRT-LM files of the model's rows} of the table and the week of one kind of device."""
+        rows = model_list.row_lines("\n".join(self.table(where))) + [x for j in self.week(where)["jobs"] for x in j["rows"]]
+        out: dict[str, set[str]] = {}
+        for x in rows:
+            track.validate_cells.parse_line(x)
+            if " litert-lm " in x and " exclude=" not in x:
+                out.setdefault("cpu" if "backend=cpu" in x else "gpu", set()).add("gpu" if "New_int8_gpu" in x else "plain")
+        return out
+
+    EVERYWHERE = {"android": {"cpu": {"plain"}, "gpu": {"gpu"}}, "ios": {"cpu": {"plain"}, "gpu": {"gpu"}}, "mac": {"gpu": {"gpu"}}}
+
+    def test_each_processor_runs_its_own_file(self):
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, {p: dict.fromkeys(x, {"plain"}) for p, x in self.EVERYWHERE.items()},
+                         "without a word of the trial nothing changes")
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, self.EVERYWHERE)
+        self.assertNotIn("bits", self.m["by_processor"][0])
+        self.m["by_processor"].append({"set": "w8", "runtime": "litert-lm", "on": "cpu", "ref": model_list.ref_of(self.made), "why": "the faster one"})
+        self.assertEqual(self.files("android"), {"cpu": {"gpu"}, "gpu": {"gpu"}})
+        self.assertEqual(model_list.by_processor_errors(self.m), [])
+
+    def test_a_file_for_gpus_with_padding_runs_with_the_bits_of_its_card(self):
+        self.made["set"] = None
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual(self.m["by_processor"][0]["bits"], "8 bits (bits read from the card; counted in the file: not read)")
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, self.EVERYWHERE)
+        self.assertEqual(model_list.by_processor_errors(self.m), [])
+        words = f"LiteRT-LM on the GPU runs {model_list.ref_of(self.made)}: made for GPUs by its name, beside New_int8.litertlm; 8 bits (bits read from the card; "
+        for where in self.EVERYWHERE:
+            self.assertIn(words, "\n".join(self.table(where)))
+            self.assertIn(words, self.week(where)["jobs"][0]["note"])
+        for text, bits in (("no such line", ("8", "bits read from the file's name")), ("| `New_int8_gpu.litertlm` | wi4 beside `New_int8.litertlm` |", ("4", "bits read from the card"))):
+            self.CARD = text
+            self.assertEqual(track.told_bits(self.made), bits)
+
+    def test_a_file_for_gpus_with_other_bits_meets_the_rivals_files_of_those_bits(self):
+        known = json.loads(model_files.BITS_FILE.read_text())
+        mine = model_files.describe(known[self.plain["sha256"]])
+        self.made.update(set="w4", sha256=next(k for k, v in known.items() if v["format"] == "litertlm" and not {"mixed", mine} & {model_files.describe(v)}
+                                               and "mixed" not in model_files.describe(v)))
+        four = {**self.llama, "file": "New-Q4_0.gguf", "set": "w4", "sha256": "2" * 64}
+        self.m["files"].append(four)
+        self.m["week"] = {"order": 1, "set": dict.fromkeys(model_list.WEEK, "w8")}
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual(self.m["by_processor"][0]["bits"], f"other bits: {model_files.describe(known[self.made['sha256']])} against {mine}")
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, self.EVERYWHERE)
+        llama = [x for x in self.week("android")["jobs"][0]["rows"] if " llama.cpp " in x]
+        self.assertEqual([("backend=gpu" in x, "file=New-Q4_0.gguf" in x) for x in llama], [(False, False), (True, True)], "the CPU keeps the set's own bits")
+        self.assertTrue(any("New-Q4_0" in x for x in self.week("ios")["jobs"][0]["rows"]))
+        self.assertIn(model_list.ref_of(four), {model_list.ref_of(f) for f in self.week("ios")["jobs"][0]["files"]})
+        self.m["files"].append({**self.mlx, "repo": self.mlx["repo"] + "-4", "set": "w4", "sha256": "3" * 64})
+        self.assertIn(" w8: no rows, LiteRT-LM on the GPU: New_int8_gpu.litertlm, the file for GPUs, runs among the rows of w4", "\n".join(self.table("mac")))
+        rows = model_list.row_lines("\n".join(self.table("mac")))
+        self.assertEqual(len(rows), len(set(rows)), "no row stands there twice")
+
+    def test_a_file_for_gpus_that_fails_does_not_bring_the_plain_one_back(self):
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.made["answers"] = FAIL
+        self.assertEqual(self.files("android"), {"cpu": {"plain"}})
+        self.assertEqual(self.files("ios"), {"cpu": {"plain"}})
+        why = "New_int8_gpu.litertlm, the file for GPUs, did not pass the answer check"
+        self.assertEqual(model_list.no_gpu_row(self.m, "w8"), why)
+        self.assertTrue(any(x.startswith("android litert-lm ") and " backend=gpu exclude=New-int8-gpu-litertlm-the-file-for-GPUs-did-not-pass-" in x
+                            for x in self.week("android")["jobs"][0]["rows"]))
+        self.assertEqual([x["reason"] for x in self.week("mac")["not_yet"]], [f"LiteRT-LM on the GPU: {why}"], "a Mac runs the GPU alone")
+        self.assertIn(f" w8: no rows, LiteRT-LM on the GPU: {why}", "\n".join(self.table("mac")))
+
+    def test_a_file_for_the_web_is_not_for_a_phones_gpu(self):
+        self.CARD = "  * Web on LiteRT-LM uses a [specially optimized model](https://huggingface.co/o/r/blob/main/New_int8_gpu.litertlm) for Web\n"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(track.gpu_files(self.m, KNOWN), [])
+        self.assertEqual(out.getvalue(), "  New_int8_gpu.litertlm: a file for the web by its card, so the GPU rows keep the plain one\n")
+        self.CARD = "| `New_int8_gpu.litertlm` | for the GPU of a phone or a Mac (WebGPU) | see https://example.org/web/New |\n"
+        self.assertEqual(len(track.gpu_files(self.m, KNOWN)), 1)
+
+    def test_a_card_that_does_not_come_ends_the_command(self):
+        """A repository without a card says nothing about its files. A card that the network kept back must not pass for one that says nothing."""
+        def answer(error):
+            return mock.patch.object(track.model_bits, "open_hub", side_effect=error)
+        with answer(urllib.error.HTTPError("u", 404, "Not Found", None, None)):
+            self.assertEqual(track.on_card(self.made), [])
+        for error in (urllib.error.HTTPError("u", 503, "Busy", None, None), urllib.error.URLError("no network"), TimeoutError()):
+            with answer(error), self.assertRaises(OSError):
+                track.gpu_files(self.m, KNOWN)
+
+    def test_a_mac_keeps_the_form_made_for_its_engine(self):
+        """GPU_FORM: X_int8_v0200 was seen to load on a Mac, and the card names it for the GPU there. A phone runs X_int8_gpu."""
+        self.m["files"].append({**self.plain, "file": "New_int8_v0200.litertlm", "sha256": "5" * 64})
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        runs = lambda where: model_list.week_files(self.d, self.m, where)[1].get(("litert-lm", "gpu"), {}).get("file")  # noqa: E731
+        self.assertEqual([runs(x) for x in ("mac", "android", "ios")], ["New_int8_v0200.litertlm", "New_int8_gpu.litertlm", "New_int8_gpu.litertlm"])
+        self.assertIn("New_int8_v0200", "\n".join(model_list.row_lines("\n".join(self.table("mac")))))
+        self.made["answers"] = FAIL
+        self.assertEqual([runs(x) for x in ("mac", "android", "ios")], ["New_int8_v0200.litertlm", None, None])
+        self.assertIn("New_int8_v0200", "\n".join(model_list.row_lines("\n".join(self.table("mac")))))
+
+    def test_the_name_says_which_file_is_for_gpus(self):
+        for name, plain, fits in (("a_int8_gpu", "a_int8", True), ("a-gpu", "a", True), ("a_GPU", "a_cpu", True), ("a_int4_gpu", "a_int8", True),
+                                  ("a_int8_gpu_ekv2048", "a_int8_ekv2048", True), ("a_int8_gpu_opt", "a_int8", True),
+                                  ("a_int8_gpu_composite_v0200", "a_int8", False), ("a", "a_int8", False)):
+            self.made["file"], self.plain["file"] = f"{name}.litertlm", f"{plain}.litertlm"
+            self.assertEqual(model_list.file_for_gpus(self.m, self.plain) is self.made, fits, name)
+            if fits:
+                self.assertIsNone(model_list.file_for_gpus(self.m, self.made), "it is itself the one")
+
+    def test_a_file_for_gpus_without_a_twin_stands_for_the_plain_one(self):
+        """X_int8 and X_int4_gpu: a GPU runs the second. When its answers cannot be used the plain one stays, for nobody said that GPUs do not
+        take it. Where X_int4 is there too, X_int4_gpu is that one's."""
+        self.made.update(file="New_int4_gpu.litertlm", set=None)
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual([(x["ref"], x["bits"]) for x in self.m["by_processor"]],
+                         [(model_list.ref_of(self.made), "4 bits against " + model_files.describe(json.loads(model_files.BITS_FILE.read_text())[self.plain["sha256"]])
+                           + " (bits read from the file's name; counted in the file: not read)")])
+        runs = lambda: {f["file"] for (r, b), f in model_list.week_files(self.d, self.m, "android")[1].items() if (r, b) == ("litert-lm", "gpu")}  # noqa: E731
+        self.assertEqual(runs(), {"New_int4_gpu.litertlm"})
+        self.made["answers"] = FAIL
+        self.assertEqual((runs(), model_list.no_gpu_row(self.m, "w8")), ({"New_int8.litertlm"}, ""))
+        self.m["files"].append({**self.plain, "file": "New_int4.litertlm", "set": "w4", "sha256": "4" * 64})
+        self.assertIsNone(model_list.file_for_gpus(self.m, self.plain))
+
+    def timed(self, plain: float, made: float, wrong: str = "", again: tuple[float, float] | None = None) -> tuple[list[dict], list[str]]:
+        """faster_files() where the plain file was asked and the other one was not yet; `again`: what a second round shows, else the same."""
+        with tempfile.TemporaryDirectory() as t:
+            got, plain_name, made_name = {}, "New_int8.litertlm", "New_int8_gpu.litertlm"
+            for turn, name, rate in ((1, plain_name, plain), (1, made_name, made), (2, plain_name, (again or (plain, made))[0]), (2, made_name, (again or (plain, made))[1])):
+                texts = ["Paris.", "50" if name == wrong else "42", "Tuesday", "H2O"]
+                r = {"runtime": "litert-lm", "answers": [{"question": q, "text": x, "tokens": 6, "seconds": 6 / rate, "hit_the_limit": False}
+                                                         for (q, _), x in zip(answer_check.QUESTIONS, texts)]}
+                path = Path(t) / f"{turn}-{name}"
+                path.write_text(json.dumps(r))
+                got[turn, name] = {"cpu": {"result": answer_check.verdict(r), "right": answer_check.right(r), "usable": answer_check.usable(r), "record": str(path)}}
+            self.plain["answers"], self.made["answers"] = got[1, plain_name], {}
+            asked = []
+
+            def ask(f, threads):
+                asked.append(f["file"])
+                f["answers"] = got[1 if len(asked) == 1 else 2, f["file"]]
+                return "pass"
+            with mock.patch.multiple(track, ask=ask, refresh=lambda d: None), contextlib.redirect_stdout(io.StringIO()):
+                out = track.faster_files(self.m, 1, KNOWN)
+            second = made >= 1.2 * plain and wrong != plain_name        # where the plain one is wrong the other one is the first choice already
+            self.assertEqual(asked, [made_name, *([made_name, plain_name] if second else [])], "llama.cpp has one file, so nothing of it is asked")
+        return out
+
+    def test_of_two_files_at_the_same_bits_the_faster_one_runs_on_the_cpu(self):
+        plain, made = (model_list.ref_of(f) for f in (self.plain, self.made))
+        for rates, takes in (((10, 90), made), ((90, 10), plain), ((10, 11), plain)):
+            (one,), waits = self.timed(*rates)
+            self.assertEqual((one["ref"], one["on"], one["speeds"], waits), (takes, "cpu", {plain: rates[0], made: rates[1]}, []))
+        (one,), _ = self.timed(10, 90, again=(95, 90))
+        self.assertEqual((one["ref"], one["why"]), (plain, "no other file is faster by a difference that counts"), "something else slowed the first one down")
+        self.assertEqual(one["speeds"], {plain: 95, made: 90})
+        self.made["set"] = None         # padding keeps it out of the set, and its card says the same bits
+        (one,), _ = self.timed(10, 90)
+        self.assertEqual((one["ref"], one["bits"][:7]), (made, "8 bits "))
+        self.m["by_processor"] = [one]
+        self.made["answers"] = self.plain["answers"] = PASS
+        self.assertEqual(self.files("android")["cpu"], {"gpu"})
+        out, (words,) = self.timed(10, 90, "New_int8_gpu.litertlm")
+        self.assertEqual(out, [])
+        self.assertIn("a person to say which file runs on a CPU", words)
+        for rate in (10, 90):
+            (one,), waits = self.timed(10, rate, "New_int8.litertlm")
+            self.assertEqual((one["ref"], waits), (made, []), "the one with every answer right goes first, and nobody has to say so")
+        self.assertIsNone(answer_check.speed({"answers": [{"text": "Paris."}] * 4}), "a record from before the times")
+
+    def test_a_new_model_gets_both_and_a_listed_one_keeps_its_rows(self):
+        args = track.argparse.Namespace(licence_read=None, dry_run=False, no_answers=False, again=False, threads=1)
+        timed = {"set": "w8", "runtime": "litert-lm", "on": "cpu", "ref": model_list.ref_of(self.made), "why": "the faster one", "speeds": {}, "machine": "x"}
+        # a start that was cut off: its answers are on the disk, and the list does not have them
+        read = lambda d: [f.update(answers=PASS) for f in self.m["files"]]  # noqa: E731
+        for asked_before, refresh, new, on in ((False, lambda d: None, False, ["gpu", "cpu"]), (True, lambda d: None, False, None),
+                                               (False, read, False, ["gpu", "cpu"]), (True, read, True, ["gpu", "cpu"])):
+            self.m.pop("by_processor", None)
+            for f in self.m["files"]:
+                f["answers"] = PASS if asked_before else {}
+            d = {**self.d, "models": [m for m in self.d["models"] if not new or m is not self.m]}
+            with mock.patch.object(model_list, "add", lambda *_, **__: self.m), mock.patch.object(model_list, "litert_cards", lambda _: {}), \
+                    mock.patch.object(track, "find", return_value=self.m["base"]), mock.patch.multiple(track, refresh=refresh, ask_all=lambda d, m, threads: [f.update(answers=PASS) for f in m["files"]],
+                                     faster_files=lambda m, threads, known: ([dict(timed)], [])), hub([]), \
+                    mock.patch.object(track.platform, "system", lambda: "Linux"), mock.patch.object(track.platform, "machine", lambda: "x86_64"), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                track.follow(d, "LFM3-1.7B", None, {}, args)
+            self.assertEqual([x["on"] for x in self.m["by_processor"]] if "by_processor" in self.m else None, on)
 
 
 class Measured(Case):

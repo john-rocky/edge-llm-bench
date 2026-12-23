@@ -63,6 +63,8 @@ WORK = Path.home() / ".cache" / "edge-llm-bench" / "answers"
 SPARE_BYTES = 10_000_000_000   # what a download leaves free on the disk
 MLX = ("mlx-lm==0.32.2", "mlx[cpu]")   # what the stored records of MLX files on Linux were made with
 TRIES = 2                      # files of one runtime that are asked for one set before a person looks
+FASTER = 1.2                   # so many times as fast is a difference; less is within what four short replies vary from run to run
+BITS_WORD = re.compile(r"(?<![a-z0-9])(?:int|wi|w|q)([248])(?!\d)", re.I)    # int8, wi4, q8 in a file's name or on its card
 MEASURED = 5                   # how many models of the list a cloud week measures unless its settings say otherwise
 WEEKS = {"android": "cloud Android phones", "ios": "cloud iPhones", "mac": "a Mac's own week"}
 CLOUD = ("android", "ios")
@@ -266,7 +268,8 @@ def why_no_row(d: dict, m: dict, f: dict, runs_now: Callable[[dict], bool]) -> s
     would = [model_list.platform_rows({**d, "models": [{**m, "weekly_round": True}]}, p, True) for p in model_list.PLATFORMS]
     takes = [g for _, used in would for g in used if (g["set"], g["runtime"]) == (f["set"], f["runtime"])]
     bits, away = f"at these bits ({f['set']})", f"{model_list.shown(m)} is not in the weekly lists: ./bench track {m['base']} puts it there"
-    for g in (*takes, model_list.pick(m, f["set"], f["runtime"])):
+    refs = {x["ref"] for x in m.get("by_processor", []) if (x["set"], x["runtime"]) == (f["set"], f["runtime"])}
+    for g in (*takes, *(g for g in m["files"] if model_list.ref_of(g) in refs), model_list.pick(m, f["set"], f["runtime"])):
         if g and key_of(g) != key_of(f) and runs_now(g):
             return f"{bits} the lists run {model_list.ref_of(g)}"
     if any(key_of(g) == key_of(f) for g in takes) and not m["weekly_round"]:
@@ -490,6 +493,104 @@ def ask_all(d: dict, m: dict, threads: int) -> None:
             print(f"  {line}", flush=True)
 
 
+def on_card(f: dict) -> list[str]:
+    """The lines of the repository's card that name this file, without the names of files and links in them."""
+    try:
+        with model_bits.open_hub(f"{model_bits.HUB}/{f['repo']}/resolve/{f['revision']}/README.md") as r:
+            lines = r.read().decode("utf-8", "replace").splitlines()
+    except urllib.error.HTTPError as e:
+        if e.code != 404:       # no card says nothing; a card that did not come must not pass for one that says nothing
+            raise
+        return []
+    return [re.sub(r"\S*\.litertlm\S*|https?://\S+", " ", x) for x in lines if f["file"] in x]
+
+
+def told_bits(f: dict) -> tuple[str, str]:
+    """(the bits of a file's weights by its card, else by its name, where that was read); ("", "") when neither says it."""
+    for line in on_card(f):
+        if word := BITS_WORD.search(line):
+            return word[1], "bits read from the card"
+    word = BITS_WORD.search(f["file"])
+    return (word[1], "bits read from the file's name") if word else ("", "")
+
+
+def bits_note(made: dict, plain: dict, known: dict) -> tuple[str, bool]:
+    """(what a list says of the bits of a file that is not in the set of the plain one beside it, whether the two have the same by the card).
+    The reader counts every number stored in a file, so one that keeps padding beside its weights is "mixed" to it: then the card tells."""
+    ours, theirs = (model_files.describe(known[f["sha256"]]) if f["sha256"] in known else "not read" for f in (made, plain))
+    if "mixed" not in ours and ours != "not read":
+        return f"other bits: {ours} against {theirs}", False
+    bits, source = told_bits(made)
+    same = bool(bits) and bits == model_list.BODY_BITS.get(plain["set"])
+    return (f"{bits} bits{'' if same else f' against {theirs}'} ({source}; counted in the file: {ours})" if bits else f"other bits: {ours} against {theirs}"), same
+
+
+def gpu_files(m: dict, known: dict) -> list[dict]:
+    """by_processor for LiteRT-LM on a GPU, read from the names in the repository: the file made for GPUs, with a word about its bits where they are not
+    those of the set. One that the card gives to the web (Gemma 4 E2B's) is not meant: then the plain file stays."""
+    out = []
+    for s in model_files.SETS:
+        both = [(made, f) for f in model_list.members(m, s, "litert-lm") if (made := model_list.file_for_gpus(m, f))]
+        if web := {made["file"] for made, _ in both if any(re.search(r"\bweb\b", x, re.I) for x in on_card(made))}:
+            print(f"  {', '.join(sorted(web))}: a file for the web by its card, so the GPU rows keep the plain one", flush=True)
+            both = [x for x in both if x[0]["file"] not in web]
+        if both:
+            made, plain = min(both, key=lambda x: (not model_list.twins(*x), x[0]["set"] != s, abs(x[0]["bytes"] - x[1]["bytes"])))
+            out.append({"set": s, "runtime": "litert-lm", "on": "gpu", "ref": model_list.ref_of(made), "why": f"made for GPUs by its name, beside {plain['file']}",
+                        **({"bits": bits_note(made, plain, known)[0]} if made["set"] != s else {})})
+    return out
+
+
+def speed_of(f: dict) -> float | None:
+    """The speed that the file's record of this machine's CPU shows."""
+    answer = f["answers"].get("cpu")
+    return answer_check.speed(json.loads((ROOT / answer["record"]).read_text(encoding="utf-8"))) if answer else None
+
+
+def faster_files(m: dict, threads: int, known: dict) -> tuple[list[dict], list[str]]:
+    """(by_processor for the CPU rows, what a person has to settle). Where a runtime has several files at the bits of a set that has rows, each is
+    asked the same questions on this machine, and the faster one runs. A difference counts when both are asked again, the other way round, and show
+    it a second time: other programs may slow down one of the two. Files whose answers contradict each other are left to a person."""
+    out, waits, machine = [], [], f"{platform.system()} {platform.machine()}"
+    for s in model_files.SETS:
+        for runtime in ("litert-lm", linux_engines.LLAMA):
+            first = model_list.pick(m, s, runtime, "cpu", "android")
+            files, notes = [f for f in model_list.members(m, s, runtime) if not model_list.MADE_FOR_AN_ENGINE.search(f["file"])], {}
+            for f in list(files) if runtime == "litert-lm" else ():    # the file for GPUs, too, where only padding keeps it out of the set
+                if (made := model_list.file_for_gpus(m, f)) and made["set"] is None and (note := bits_note(made, f, known))[1]:
+                    files.append(made)
+                    notes[model_list.ref_of(made)] = note[0]
+            if first is None or len(files) < 2 or speed_of(first) is None:      # no row, one file, or asked before the records kept times
+                continue
+            for f in [f for f in files if not f["answers"]]:
+                print(f"  asking {model_list.ref_of(f)} too ({f['bytes'] / 1e9:.1f} GB): of files at the same bits the faster one runs on a CPU", flush=True)
+                print(f"    {ask(f, threads)}", flush=True)
+            refresh({"models": [m]})
+            files = [f for f in files if model_list.passed(f) and speed_of(f)]
+            if len(files) < 2:
+                continue
+            first = min(files, key=lambda f: (not model_list.all_right(f), f is not first))      # the others' answers are known now
+            speeds, best = {model_list.ref_of(f): speed_of(f) for f in files}, max(files, key=speed_of)
+            if better := speed_of(best) >= FASTER * speed_of(first):
+                print(f"  asking {model_list.ref_of(best)} and {model_list.ref_of(first)} once more: the first one was faster, and a second round has to show it too", flush=True)
+                for f in (best, first):
+                    print(f"    {ask(f, threads)}", flush=True)
+                refresh({"models": [m]})
+                again = [speed_of(f) or 0 for f in (best, first)]
+                better = again[0] >= FASTER * again[1]
+                speeds.update({model_list.ref_of(f): max(speeds[model_list.ref_of(f)], v) for f, v in zip((best, first), again)})
+            told = ", ".join(f"{ref} {v:g}" for ref, v in speeds.items())
+            if better and model_list.all_right(first) and not model_list.all_right(best):
+                waits.append(f"a person to say which file runs on a CPU: {model_list.ref_of(best)} is the faster one ({told} tokens a second here), and only "
+                             f"{model_list.ref_of(first)} has every answer right. Until then the lists run that one")
+                continue
+            takes = model_list.ref_of(best if better else first)
+            out.append({"set": s, "runtime": runtime, "on": "cpu", "ref": takes,
+                        "why": "the faster one in the answer check" if better else "no other file is faster by a difference that counts",
+                        **({"bits": notes[takes]} if takes in notes else {}), "speeds": speeds, "machine": machine})
+    return out, waits
+
+
 # ---------------------------------------------------------------- the files on the computer that measures
 def weekly_lines(d: dict, m: dict, where: str) -> list[str]:
     return model_list.row_lines("\n".join(model_list.platform_rows({**d, "models": [m]}, where, True)[0]))
@@ -604,6 +705,8 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     """Take one model in -> the lines that say what still waits for a person."""
     base = find(name, d)
     m = next((x for x in d["models"] if x["base"].lower() == base.lower()), None)
+    # nobody has asked a file of it yet, as far as the list knows; a start that was cut off leaves answers on the disk and none in the list
+    unasked = m is None or not any(f["answers"] for f in m["files"])
     back = m is not None and bool(m.get("retired"))
     if back:
         if not a.again:
@@ -625,19 +728,33 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
         model_list.put_in_place(d, m, place)
     refresh(d)
     waits = []
+    if unasked:      # what a list runs now is not changed by asking for the model again
+        m["by_processor"] = gpu_files(m, known)
+        for x in m["by_processor"]:
+            print(f"  LiteRT-LM on a GPU: {x['ref']}: {x['why']}" + (f"; {x['bits']}" if "bits" in x else ""), flush=True)
     if not model_list.licence_ok(m):
         waits.append(f"a person to read the licence, https://huggingface.co/{m['base']}, and to say what it allows: "
                      f"./bench track {m['base']} --licence-read \"...\"")
+    asks = not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64")
     if left := files_to_ask(d, m):
         size = f"{len(left)} files, {sum(f['bytes'] for f in left) / 1e9:.1f} GB"
-        if a.dry_run or a.no_answers or (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-            waits.append(f"the answer check of {size}: ./bench track {m['base']} on a Linux x86-64 computer")
-        else:
+        if asks:
             print(f"  the answer check: {size}, one at a time", flush=True)
             ask_all(d, m, a.threads)
-            if left := files_to_ask(d, m):
-                waits.append(f"files that failed the answer check, see results/answer-check: "
-                             + ", ".join(sorted({f['runtime'] for f in left})))
+        else:
+            waits.append(f"the answer check of {size}: ./bench track {m['base']} on a Linux x86-64 computer")
+    if asks and unasked:      # also when a start was cut off after the last answer, so that none is left to ask
+        timed, more = faster_files(m, a.threads, known)
+        m["by_processor"] += timed
+        waits += more
+        for x in timed:
+            print(f"  {model_list.RUNTIME_NAMES[x['runtime']]} on a CPU: {x['ref']}: {x['why']}; tokens a second here: "
+                  + ", ".join(f"{ref} {v:g}" for ref, v in x["speeds"].items()), flush=True)
+    if asks and (left := files_to_ask(d, m)):
+        waits.append(f"files that failed the answer check, see results/answer-check: "
+                     + ", ".join(sorted({f['runtime'] for f in left})))
+    if not m.get("by_processor", True):
+        del m["by_processor"]
     if not any(f["runtime"] == "litert-lm" for f in m["files"]):
         shut = [u["ref"] for u in m.get("unread") or [] if u["runtime"] == "litert-lm"]
         waits.append(NO_FILE + (f"; the Hub has {len(shut)} that this command could not read, for example {shut[0]}" if shut else
