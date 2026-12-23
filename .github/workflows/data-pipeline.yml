@@ -402,6 +402,9 @@ jobs:
       - name: "the Windows matrix: plan, command lines and records (no PC)"
         if: ${{ !cancelled() }}
         run: python scripts/run_windows_matrix_selftest.py
+      - name: bench versions, two versions of an engine in turns from the fetch to the verdict (stand-in phone and builds; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_versions.py
       - name: "bench profile: timers, stacks and the page (stand-in phone, lab and engines)"
         if: ${{ !cancelled() }}
         run: python scripts/why_slow/test_why_slow.py

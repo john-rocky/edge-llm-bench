@@ -310,9 +310,8 @@ def fetch(bin_dir, runtime, label, index, log):
     return entry
 
 
-def named_build(store, bin_dir, engine, log):
-    """A build of the settings: an archive with litert_lm_main, litert_lm_advanced_main and their .so files, in a
-    bucket this account can read -> (label with the archive's hash, pins entry)."""
+def own_folder(store, bin_dir, engine, log):
+    """The programs and .so files of an archive with a build of one's own, unpacked -> (label with the archive's hash, folder)."""
     label = f"own-{engine['label']}-{engine['sha256'][:8]}"
     local = folder_of(bin_dir, "litert-lm", label)
     if not os.path.isdir(local):
@@ -333,6 +332,13 @@ def named_build(store, bin_dir, engine, log):
                         with tar.extractfile(member) as source, open(os.path.join(out, name), "xb") as fh:
                             shutil.copyfileobj(source, fh)
             os.rename(out, local)
+    return label, local
+
+
+def named_build(store, bin_dir, engine, log):
+    """A build of the settings: an archive with litert_lm_main, litert_lm_advanced_main and their .so files, in a
+    bucket this account can read -> (label with the archive's hash, pins entry)."""
+    label, local = own_folder(store, bin_dir, engine, log)
     return label, build_entry(label, local, requested=label, observed=label, note="named in the settings of cloud-week",
                               engine_version=label)
 

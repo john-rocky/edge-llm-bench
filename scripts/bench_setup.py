@@ -367,12 +367,13 @@ def phone_model(serial):
     return adb(serial, "shell", "getprop ro.product.model", timeout=30)[1]
 
 
-def choose_phone(serial):
-    """The one phone to set up: --serial, else $BENCH_ANDROID_SERIAL, else the only one attached."""
+def choose_phone(serial, command="./bench setup android", option="--serial"):
+    """The one phone to set up: --serial, else $BENCH_ANDROID_SERIAL, else the only one attached. command, option: what the
+    person typed, for the line that says what to do."""
     if not shutil.which("adb"):
         raise Stop("adb is not installed: get Android's platform-tools "
                    "(https://developer.android.com/tools/releases/platform-tools), put adb on your PATH, then run "
-                   "./bench setup android again.")
+                   f"{command} again.")
     listed = output(["adb", "devices"])
     if listed is None:
         raise Stop("`adb devices` failed: run it once by itself and follow what it says.")
@@ -382,16 +383,16 @@ def choose_phone(serial):
         raise Stop(f"No phone {serial} is attached (attached: {', '.join(phones) or 'none'}).")
     if not phones:
         raise Stop("No phone is attached: connect one by USB, switch on USB debugging in its Developer options, "
-                   "then run ./bench setup android again.")
+                   f"then run {command} again.")
     if not serial and len(phones) > 1:
         names = ", ".join(f"{name} ({phone_model(name) if state == 'device' else state})"
                           for name, state in phones.items())
-        raise Stop(f"{len(phones)} phones are attached: {names}. Name one: ./bench setup android --serial "
+        raise Stop(f"{len(phones)} phones are attached: {names}. Name one: {command} {option} "
                    f"{next(iter(phones))}")
     serial = serial or next(iter(phones))
     if phones[serial] != "device":
         raise Stop(f"The phone {serial} is {phones[serial]}: unlock it, accept the USB debugging question on its "
-                   "screen, then run ./bench setup android again.")
+                   f"screen, then run {command} again.")
     return serial
 
 

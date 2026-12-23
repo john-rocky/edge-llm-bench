@@ -50,6 +50,9 @@ cloud-daily.json
 cloud-daily-results/
 cloud-week-news.txt
 
+# ./bench versions: the records of your own phone
+versions-results/
+
 # Editor
 .vscode/
 .idea/

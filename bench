@@ -21,6 +21,8 @@
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
                   # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
                   # a Linux one) or on a phone (docs/compare.md)
+  ./bench versions OLD NEW --model <model> [--device PHONE] [--dry-run]   # two versions of one engine, or a release and a
+                  # build of your own, in turns on one Android phone, with a verdict at the end
   ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
   ./bench track <model> [--place N] [--dry-run]   # follow a model every week: its files, its answers, every list
   ./bench track <model> --stop "why"              # it leaves every weekly run; ./bench track --list shows who is in
@@ -75,7 +77,7 @@ if sys.version_info < (3, 9):
     sys.exit("bench needs Python 3.9 or newer and this is {}.{} ({}). On a Mac: /usr/bin/python3 ./bench ...".format(
         sys.version_info[0], sys.version_info[1], sys.executable))
 
-if sys.platform == "win32" and sys.argv[1:2] in (["setup"], ["compare"], ["doctor"]):
+if sys.platform == "win32" and sys.argv[1:2] in (["setup"], ["compare"], ["doctor"], ["versions"]):
     sys.exit("bench: this does not run on a Windows computer yet. How a Windows PC is measured over SSH: windows/README.md")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -92,6 +94,7 @@ HELP = """Compare local LLM engines on your own computer or phone. Nothing is bu
   ./bench compare Qwen/Qwen3-0.6B --set w4            measure, then print the comparison
   ./bench doctor                                      what is missing, with the command that fixes it
   ./bench setup android                               the programs for an Android phone on a USB cable
+  ./bench versions v0.20.2 v0.21.0 --model qwen3-0.6b is a new version slower on your phone?
   ./bench cloud-week --first                          the comparison on rented cloud phones (docs/cloud-week.md)
 
 docs/compare.md explains the comparison. The other commands below keep this repository's stored runs up to date:
@@ -470,6 +473,10 @@ def main():
     sub.add_parser("track", help="follow a model every week, from its name to its rows in every list")
     if forwarded[:1] == ["track"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "track.py"), *forwarded[1:]])
+
+    sub.add_parser("versions", help="two versions of one engine in turns on an Android phone: slower, faster or no change")
+    if forwarded[:1] == ["versions"]:       # this process becomes versions.py, as with compare: after a Ctrl-C it still sees to the phone
+        os.execv(PY, [PY, os.path.join(ROOT, "scripts", "versions.py"), *forwarded[1:]])
 
     sub.add_parser("setup", help="get the released programs for this computer or an attached Android phone")
     if forwarded[:1] == ["setup"]:
