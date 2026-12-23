@@ -65,14 +65,10 @@ the line for other CPU tasks, with a warning).
   `git diff --cached --name-only` lists only your paths, then
   `d=$(mktemp -d) && git checkout-index -a --prefix="$d/" && python3 "$d/scripts/build_summary.py" && cp "$d"/results/summary/* results/summary/ && rm -rf "$d"`
   and commit the summary with those dirs.
-- **Cross-runtime standings stay LOCAL (2026-08-27).** The
-  public repo is shared as a harness only: LEADERBOARD.md and the comparison
-  charts (crossarm_table / demo_models_table / pixel8a_model_demo) are
-  gitignored — render locally, never commit or re-add them. Single-runtime
-  regression charts (v0160_regression_verdicts.png) are the committed
-  exception. Cross-runtime speed comparison is published for Gemma-4 only,
-  and in the archive repo, not here.
-  Exception (2026-10-06, decided 2026-09-29): a private dashboard repo renders the comparison page from this repo's summary and registries; nothing cross-runtime is added here.
+- **Cross-runtime standings are not committed.** LEADERBOARD.md and the comparison
+  charts (crossarm_table / demo_models_table / pixel8a_model_demo) are gitignored:
+  render them locally. Single-runtime regression charts
+  (v0160_regression_verdicts.png) are committed.
 - **Quarantined captures stay on disk.** `*.jsonl.attempt1` /
   `*.json.attempt1` / `device-jsonl-flagged/` are audit trail, not garbage.
 - **Builds**: `bootstrap.sh` then `build_yardstick_mac.sh`; derived data is
@@ -105,8 +101,9 @@ the line for other CPU tasks, with a warning).
   commit to the post step: since 2026-10-18 a sitting that exits 0 is read by
   `scripts/session_check.py` and, when every dir passes, committed locally by
   `scripts/dashboard_post.py` (ledger `logs/dashboard-job/autopilot-ledger.tsv`; push and
-  publish follow `ops/autopilot/switch.json`: push_bench, push_page and publish on (publish since
-  2026-12-20, 78265aee2; the page is published only when every check of the page repo passed); with
+  publish are off until this checkout's own `ops/autopilot/switch.local.json` turns them on,
+  `./bench autopilot --switches` prints what is on; the page is published only when all of its
+  checks passed; with
   push_bench on the post first fast-forwards this checkout's `main` to `origin/main` when `main`
   is only behind, never over a local change or under another sitting); a HOLD or FAIL dir
   carries `REVIEW.md` and waits for a person (`docs/dashboard-autopilot-v1.md`, the fast-forward
