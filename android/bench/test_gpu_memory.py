@@ -393,11 +393,12 @@ VmRSS: 1 kB
             self.assertEqual(row["conditions"]["gpuMemory"]["reads"], counts(1, 1))
             self.assertIn("gpumem", row["provenance"]["gpuMemoryBasis"])
 
-    def test_a_runner_without_the_reads_says_so(self):
-        for backend, want in (("gpu", {"gpuMemory": {"absent": "why"}}), ("cpu", {}), (None, {})):
-            rec = {"conditions": {}}
-            gpu_memory.not_read(rec, backend, "why")
-            self.assertEqual(rec["conditions"], want)
+    def test_the_answer_of_the_plan_holds(self):
+        """Records of a lab run are written later: what the run was started with decides, not the switch of that time."""
+        for switch, read in (("0", True), ("1", False)):
+            os.environ["BENCH_GPU_MEMORY"] = switch
+            gpu_memory.start("gpu", read=read)
+            self.assertIn("no read" if read else "switched off", record("")[1]["absent"])
 
     def test_cpu_and_npu_launches_stay_as_they_are(self):
         for backend in (None, "cpu", "npu", "xnnpack", "qnn"):

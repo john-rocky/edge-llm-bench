@@ -660,7 +660,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            "ddpSessionDir": meta["ddpSessionDir"], "wrapper": WRAPPER_REL,
                            "wrapperSha256": job["wrapper"]["sha256"]},
         }
-        gpu_memory.not_read(rec, job["backend"], "ddp_cell.sh's sampler does not read it")
+        gpu_memory.start(job["backend"], read=bool(job.get("gpuMemory")))
+        gpu_memory.into_record(rec, console)
         if et:
             rec["model"].update(et_fields["model"], **({"sha256": model_sha} if model_sha else {}))
             rec["conditions"].update(et_fields["conditions"], warm=False)

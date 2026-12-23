@@ -1,5 +1,6 @@
 """The GPU memory of a GPU launch's engine process, read beside run_cell.py's VmRSS / VmHWM
-sampler (methodology/android.md "GPU memory and VmRSS").
+sampler (methodology/android.md "GPU memory and VmRSS"). On a lab phone android/ddp/ddp_cell.sh runs
+the same text (TICK, its GPU_TICK).
 
 No single counter covers every phone, so the reads follow the GPU driver:
 
@@ -93,10 +94,16 @@ READS = (f"; read when the process's VmSize had moved by {STEP_KB} kB since the 
 _state = {"on": False, "absent": None}
 
 
-def start(backend):
-    """Before a cell's launches: whether they are read (a GPU backend, BENCH_GPU_MEMORY=1)."""
+def wanted(backend):
+    """Whether a launch on this backend is read: a GPU backend, and BENCH_GPU_MEMORY=1."""
+    return backend in BACKENDS and os.environ.get("BENCH_GPU_MEMORY", DEFAULT) == "1"
+
+
+def start(backend, read=None):
+    """Before a cell's launches: whether they are read. read = the answer of the time they were planned, for records
+    made later (android/ddp/record.py); None: now."""
     _state.update(on=backend in BACKENDS, absent=None)
-    if _state["on"] and os.environ.get("BENCH_GPU_MEMORY", DEFAULT) != "1":
+    if _state["on"] and not (wanted(backend) if read is None else read):
         _state["absent"] = "switched off (BENCH_GPU_MEMORY=1 reads it)"
 
 
@@ -264,12 +271,6 @@ def in_resident(name, read):
     if "dmabuf" not in read:
         return None, "the process's dma-bufs could not be read"
     return read["proc"] - read["dmabuf"], None
-
-
-def not_read(rec, backend, why):
-    """A GPU launch's record from a runner without these reads: says so."""
-    if backend in BACKENDS:
-        rec["conditions"]["gpuMemory"] = {"absent": why}
 
 
 def into_record(rec, console):

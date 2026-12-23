@@ -52,6 +52,7 @@ import http.client
 import json
 import os
 import re
+import string
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, HERE)
+import gpu_memory  # noqa: E402
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import measured_files  # noqa: E402  (run_cell put scripts/ on the path)
@@ -729,6 +731,7 @@ def plan(cells_file, device_id, campaign, args):
         j["displayName"] = display_name(f"j{n:02d}-" + j["displayName"].split("-", 1)[1])
         for c in j.get("cells", []):
             c.update(index=n, displayName=j["displayName"])
+    read_gpu_memory(jobs)
     sessions = []
     for s, first in enumerate(range(0, len(jobs), args.jobs_per_session), 1):
         chunk = jobs[first:first + args.jobs_per_session]
@@ -742,6 +745,18 @@ def plan(cells_file, device_id, campaign, args):
     return {"device": dict(dev, deviceId=device_id), "engineTag": tag, "campaign": campaign,
             "project": getattr(args, "project", None), "bucket": args.bucket,
             "skips": skips, "jobs": jobs, "sessions": sessions, "wrapper": wrapper}
+
+
+def read_gpu_memory(jobs):
+    """BENCH_GPU_MEMORY=1: the wrapper reads the GPU memory of a job's rows on a GPU backend (android/bench/gpu_memory.py).
+    Such a row says so in the plan, which record.py goes by."""
+    for j in jobs:
+        rows = [(letter, c) for letter, c in zip(string.ascii_lowercase, j.get("cells", [j]))
+                if gpu_memory.wanted(c["backend"])]
+        for _, c in rows:
+            c["gpuMemory"] = True
+        if rows:
+            j["args"] = [f"--gpu_memory={','.join(letter for letter, _ in rows)}"] + j["args"]
 
 
 def merge_pairs(cell_jobs):

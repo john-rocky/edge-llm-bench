@@ -148,10 +148,13 @@ records have none and get none.
   node of several drivers, so PowerVR is read from the phone's `ro.hardware.egl`.
   On a driver not in the table the record has no `memoryGpuNotInResidentMB`, and
   `notInResidentAbsent` says so.
-- The counters do not include the same things, so a table that shows
-  `memoryPeakGpuMB` shows the counter's name beside it. No table does yet.
+- The counters do not include the same things, so the summary has the counter's
+  name before the two numbers (`gpu_mem_counter`, `gpu_mem_peak_mb`,
+  `gpu_mem_not_resident_mb`), and a table that shows one shows the name beside
+  it. No table does yet.
 - A launch with two iterations gives both records the launch's figures.
-- The cloud lab route (`android/ddp`) does not read it yet; its GPU records say so.
+- On a lab phone the same switch works: with `BENCH_GPU_MEMORY=1` at the start of
+  a run, `android/ddp/ddp_cell.sh` reads the GPU rows the same way.
 
 ## Conditions pinned per run
 

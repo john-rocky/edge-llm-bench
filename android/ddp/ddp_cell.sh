@@ -24,6 +24,7 @@
 #   --runs=N --cooldown=S --mask=<hex|none> --env=<VAR=value> --binname=<engine tool> --dir=<device dir>
 #   --output_dir=<dir> --timeout=<s per run> --thermal_wait=<s> --cpucap_wait=<s> --budget=<s, 0 = none>
 #   --cell=<capture stem> [--print_shell=1: print the sampler shell and stop]
+#   [--gpu_memory=<rows>: the rows whose GPU memory is read beside VmRSS, a for the first, b for the second: a,b]
 #   for a pair: --pair_env=<VAR=value> --pair_binname=<tool> [--pair_err_file=<path>]
 #                [--model_links=1: two LiteRT-LM builds of one file; each side build gets links to the models in
 #                its own folder, so each build writes and reads its own caches]
@@ -51,6 +52,8 @@ CPUCAP_WAIT=300
 BUDGET=0
 CELL=""
 PRINT_SHELL=0
+GPU_ROWS=""
+ROW=a
 CMD=""
 CMD2=""
 PAIR_CMD=""
@@ -110,6 +113,7 @@ for ARG in "$@"; do
     --budget=*) BUDGET="${ARG#*=}" ;;
     --cell=*) CELL="${ARG#*=}" ;;
     --print_shell=*) PRINT_SHELL="${ARG#*=}" ;;
+    --gpu_memory=*) GPU_ROWS=",${ARG#*=}," ;;
     *) UNKNOWN="$UNKNOWN $ARG" ;;
   esac
 done
@@ -136,11 +140,15 @@ start_dir() {
     *) echo "$DIR" ;;
   esac
 }
+# android/bench/gpu_memory.py TICK, byte for byte (android/ddp/test_ddp_gpu_memory.py; --write there copies it here)
+GPU_TICK='[ -n "$gk" ] || { gv=0; gs=0; gi=0; ge=; gk=gpuservice; [ -e /sys/class/kgsl/kgsl-3d0 ] && gk=kgsl; gq() { gn=; { while read -r gx gy gz; do [ "$gx" = VmSize: ] && { gn=$gy; break; }; done </proc/$epid/status; } 2>/dev/null; }; }; gr=; gq; if [ -n "$gn" ]; then gd=$((gn-gv)); if [ ${gd#-} -ge 4096 ]; then gv=$gn; gs=1; gr=change; elif [ $gs = 1 ]; then gs=0; gr=settled; fi; fi; case $gr in change) gl=30;; *) gl=40;; esac; if [ -n "$gr" ] && [ $gi -ge $gl ]; then [ $gr = change ] && [ $gd -lt 0 ] || echo "GPUMEM $gi $gr skipped"; gr=; fi; if [ -n "$gr" ]; then gi=$((gi+1)); g="GPUMEM $gi $gr"; echo "$g start $gk ${EPOCHREALTIME:--}"; if [ $gk = kgsl ]; then ga=; { read -r ga </sys/class/kgsl/kgsl/page_alloc; } 2>/dev/null; echo "$g phone ${ga:--}"; if { read -r gx </proc/$epid/smaps; } 2>/dev/null; then grep -F -A 6 kgsl-3d0 /proc/$epid/smaps 2>/dev/null | awk -v g="$g" '\''$1=="Size:"{s+=$2} $1=="Rss:"{r+=$2} END{printf "%s mapped %.0f %.0f\n",g,s,r}'\''; else echo "$g said /proc/<pid>/smaps cannot be read"; fi; else dumpsys -t 2 gpu --gpumem 2>&1 </dev/null | while read -r gw gx gy gz; do case "$gw $gx" in "Global total:") echo "$g phone $gy";; "Proc $epid") echo "$g proc $gz";; "Proc "*|"Memory snapshot"|" ") ;; *) echo "$g said $gw $gx $gy $gz";; esac; done; fi; if [ $gr = settled ]; then cat /proc/$epid/fdinfo/* 2>/dev/null | awk -v g="$g" '\''$1=="pos:"{i="fd" NR} $1=="ino:"{i=$2} $1=="size:"{s=$2} $1=="exp_name:"{if(!(i in n)){n[i]=1;t+=s}} END{if(NR)printf "%s dmabuf %.0f\n",g,t}'\''; [ $gk = kgsl ] || { gx=$(grep -m 1 -o -E '\''/dev/(mali|dri/renderD)'\'' /proc/$epid/maps 2>/dev/null); case $gx in */renderD) [ -n "$ge" ] || ge=$(getprop ro.hardware.egl 2>/dev/null);; esac; echo "$g node $gx $ge"; }; fi; gq; [ -n "$gn" ] || echo "$g gone"; echo "$g end ${EPOCHREALTIME:--}"; fi; '
+# the launch of row $ROW: command, env, binary, stderr file
 build_shell() {
+  case "$GPU_ROWS" in *",$ROW,"*) MEM_TICK=$GPU_TICK ;; *) MEM_TICK= ;; esac
   if [ -z "$4" ]; then
-    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
+    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}${MEM_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
   else
-    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$4 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $4 2>/dev/null; rm -f $4"
+    printf '%s' "cd $(start_dir "$2") && $2 $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$4 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $3); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}${MEM_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $4 2>/dev/null; rm -f $4"
   fi
 }
 SHELL_STR=$(build_shell "$CMD" "$ENV" "$BINNAME" "$ERR_FILE")
@@ -150,6 +158,7 @@ SHELL_STR2=""
 PAIR_SHELL=""
 PAIR_SHELL2=""
 if [ -n "$PAIR_CMD" ]; then
+  ROW=b
   [ -n "$PAIR_ENV" ] || PAIR_ENV="$ENV"
   [ -n "$PAIR_BINNAME" ] || PAIR_BINNAME="$BINNAME"
   PAIR_SHELL=$(build_shell "$PAIR_CMD" "$PAIR_ENV" "$PAIR_BINNAME" "$PAIR_ERR_FILE")

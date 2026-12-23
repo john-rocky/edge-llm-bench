@@ -222,6 +222,9 @@ jobs:
       - name: DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)
         if: ${{ !cancelled() }}
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py
+      - name: the GPU memory of a lab phone's run, from the plan to the summary (stand-in phone tools)
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_ddp_gpu_memory.py
       - name: an access token that runs out during a long session (made-up tokens and answers)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_token_refresh.py

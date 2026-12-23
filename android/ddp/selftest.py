@@ -83,6 +83,8 @@ PIN_LIB = next(iter(run_cell.load_pins()["litert-lm"][TAG]["so_files"]))
 ENGINE_FILES = 2 + len(run_cell.load_pins()["litert-lm"][TAG]["so_files"])
 import scrub  # noqa: E402
 
+os.environ["BENCH_GPU_MEMORY"] = "0"      # its shell texts have no GPU memory reads; test_ddp_gpu_memory.py has them
+
 DASHBOARD = os.path.join(ROOT, "matrices", "dashboard-text-v1.cells")
 FIXTURES = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm")
 LEGACY_SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-short-chat.console.txt")
