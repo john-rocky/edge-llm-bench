@@ -124,6 +124,8 @@ The first line puts each row of theirs into one group: beside ours, waiting only
 file or build, not measured here yet. Other groups are named when they occur.
 When no row can be compared, one more sentence counts the speeds that lie near theirs. It is no proof of agreement.
 
+The report ends with the answer to "Do the two sides agree?": how many compared rows do, by the rule of `agree` and `close` for each of their numbers. The other rows are listed first.
+
 | Word | Meaning |
 |---|---|
 | `agree` | Ours lies within 5 % of theirs. `--tolerance 10` changes that, `--tolerance first_token=10` for one number |

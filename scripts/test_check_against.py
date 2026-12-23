@@ -1463,13 +1463,78 @@ class Closeness(Case):
         self.assertIsNone(self.said((1, 2), (3, 4), threads=4))         # these rows are compared
         code, text, _ = self.pair(line() + line(model="LFM3 1.7B"), line(threads=8) + line(model="LFM3 1.7B"))
         self.assertEqual(code, 0, text)
-        self.assertNotIn("no proof of agreement", text)
+        self.assertNotIn("Not compared, and no proof of agreement", text)
 
     def test_the_tolerance_does_not_move_it(self):
         sheets = self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line(threads=8, decode=21.4, prefill=101))
-        lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if "no proof of agreement" in x] for more in ((), ("--tolerance", "20"))]
+        lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if x.startswith("Not compared, and no proof")] for more in ((), ("--tolerance", "20"))]
         self.assertEqual(lines[0], lines[1])
         self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
+
+
+class AtTheEnd(Case):
+    """The line at the end: how many rows agree. It counts by the rule of "agree" and "close" and judges nothing new."""
+    MODELS = ("Qwen3 0.6B", "Qwen3 1.7B", "Qwen3 4B", "LFM3 1.7B")
+    RULE = "each number is within 5 % of theirs, or theirs lies inside the spread of our own repeated runs."
+    NONE = "each has a number that is not within 5 % of theirs, and the spread of our own repeated runs does not explain it."
+    CANNOT = "This comparison cannot tell: no row has all conditions in common. What differs or is not known: "
+
+    def end(self, theirs, ours, *more):
+        _, text, _ = self.pair(theirs, ours, *more)
+        found = [x for x in text.splitlines() if x.startswith(("Do the two sides agree? ", "This comparison cannot tell"))]
+        self.assertLessEqual(len(found), 1, text)
+        if found:  # the last line but the one that says the exit code in words
+            self.assertEqual([x for x in text.splitlines() if x][-2], found[0], text)
+        return found[0].replace("Do the two sides agree? ", "") if found else None, text
+
+    def rows(self, *speeds, **more):
+        return "".join(line(model=m, decode=s, **more) for m, s in zip(self.MODELS, speeds))
+
+    def test_the_line(self):
+        ours = self.rows(20, 20, 20, 20)
+        for theirs, want in ((self.rows(20, 20.5, 19.5, 20), f"4 of 4 compared rows do: {self.RULE}"),
+                             (self.rows(20, 30, 19.5, 20), f"3 of 4 compared rows do: {self.RULE} The other row is listed first above."),
+                             (self.rows(20, 30, 40, 30), f"1 of 4 compared rows does: {self.RULE} The other 3 rows are listed first above."),
+                             (self.rows(30, 30), f"None of 2 compared rows does: {self.NONE}"),
+                             (self.rows(20), f"1 of 1 compared row does: {self.RULE}"),
+                             (self.rows(20, 20, 30, threads=8), f"{self.CANNOT}threads (3). In 2 of 3 rows {self.RULE} That is no proof of agreement."),
+                             (self.rows(30, threads=8, version=""), f"{self.CANNOT}threads (1), version (1)."),
+                             (self.rows(20, 30) + line(model="Qwen3 4B", decode=20, threads=8) + line(model="LFM3 1.7B", decode=40, threads=8),
+                              f"1 of 2 compared rows does: {self.RULE} The other row is listed first above. Of 2 rows with a condition that differs or is not known, 1 lies as near. "
+                              "That is no proof of agreement."),
+                             (self.rows(20) + line(model="Qwen3 4B", decode=40, threads=8),
+                              f"1 of 1 compared row does: {self.RULE} Of 1 row with a condition that differs or is not known, none lies as near.")):
+            said, text = self.end(theirs, ours)
+            self.assertEqual(said, want, text)
+        self.assertIsNone(self.end(self.rows(20), line(device="Pixel 9"))[0])          # no number on both sides
+        self.assertIn("each number is within 60 % of theirs", self.end(self.rows(30), ours, "--tolerance", "60")[0])
+        self.assertIn("each number is within its limit of theirs (decode 60 %, prompt speed 5 %, first token 5 %, memory 5 %), or", self.end(self.rows(30), ours, "--tolerance", "decode=60")[0])
+
+    def test_our_own_spread_counts(self):
+        """Theirs is 7.5 % away, and one of our own runs was there too. One number outside is enough for a row to be outside."""
+        for days, want in (((20, 21.5, 20), "1 of 1 compared row does"), ((20, 20, 20), "None of 1 compared row does")):
+            said, text = self.end(line(decode=21.5), "".join(line(decode=x, date=f"2026-12-0{i}") for i, x in enumerate(days, 1)))
+            self.assertTrue(said.startswith(want), text)
+        self.assertTrue(self.end(line(prefill=100), line(prefill=150))[0].startswith("None of 1 compared row does"))
+        # runs of ours that lie too far apart explain nothing, also when theirs lies between them
+        said, text = self.end(line(decode=27), "".join(line(decode=x, date=f"2026-12-0{i}") for i, x in enumerate((10, 30, 20), 1)))
+        self.assertEqual(said, f"None of 1 compared row does: {self.NONE}", text)
+        self.assertIn("our own repeated runs lie 100 % apart: measure ours again", text)
+
+    def test_the_rows_outside_stand_first(self):
+        """In the report and on its page, also among the rows that were not compared. The csv keeps the order of their file."""
+        first = lambda text, words: sorted(self.MODELS, key=lambda m: text.index(m, text.index(words)))[0]
+        for change, words in (({}, "DIFFER"), ({"threads": 8}, "NOT COMPARED")):
+            theirs, ours = self.rows(20, 20, 40, 20, **change), self.rows(20, 20, 20, 20)
+            _, text, rows = self.pair(theirs, ours)
+            self.assertEqual(first(text, words), "Qwen3 4B")
+            self.assertEqual([r["model"] for r in rows if r["number"] == "decode"], list(self.MODELS))
+            page = os.path.join(self.dir, "p.html")
+            self.pair(theirs, ours, "--html", page)
+            self.assertEqual(first(open(page, encoding="utf-8").read(), "<tbody>"), "Qwen3 4B")
+            self.assertIn("This comparison cannot tell" if change else "Do the two sides agree? ", open(page, encoding="utf-8").read())
+        said, text = self.end(self.rows(20, 20, 40, 20), self.rows(20, 20, 20, 20), "--table")   # it judges nothing, and keeps the order of their file
+        self.assertEqual((said, first(text, "THE SAME CONDITIONS")), (None, "Qwen3 0.6B"))
 
 
 # started by a git hook, the tests would write into its repository; and their commits have names of their own

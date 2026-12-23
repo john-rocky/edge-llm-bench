@@ -1622,7 +1622,8 @@ def compare(t, o, rows, tolerance, max_spread):
         low, high, runs, others = repeats(o, field, rows)
         width = (high - low) / b * 100
         diff = (b / a - 1) * 100
-        verdict = agreement(a, b, low, high, tolerance[name], max_spread) if pair.comparable else "not compared"
+        near = agreement(a, b, low, high, tolerance[name], max_spread)
+        verdict = near if pair.comparable else "not compared"
         same_tool = t.side.counting and o.side.counting
         notes = [n for n in (hint(name, a, b, same_tool) if verdict in ("differ", "not compared") else None,) if n]
         rest = o.rest[0].get(field, ()) if o.rest and not t.launches and not same_tool and runs > 2 else ()
@@ -1638,7 +1639,7 @@ def compare(t, o, rows, tolerance, max_spread):
             notes.append(f"their {len(theirs)} runs lie {(max(theirs) - min(theirs)) / a * 100:.0f} % apart")
         first = next((f for f in pair.differs if f not in AFTERWARDS.get(name, ())), None)
         pair.numbers.append(SimpleNamespace(name=name, theirs=a, ours=b, diff=diff, verdict=verdict, low=low, high=high,
-                                            runs=runs, others=others, notes=notes, first=first, known=None, moved=None))
+                                            runs=runs, others=others, notes=notes, first=first, known=None, moved=None, outside=near == "differ"))
     return pair
 
 
@@ -1954,18 +1955,53 @@ def closeness(pairs):
             f"In {'this row' if len(rows) == 1 else 'each of these rows'} at least one condition differs or is not known."]
 
 
+def outside(pair):
+    """Whether one number of a row lies further apart than a machine's own runs do: not within the tolerance, nor inside the spread of ours."""
+    return any(n.outside for n in pair.numbers)
+
+
+def _within(tolerance):
+    limits = sorted(set(tolerance.values()))
+    return f"{limits[0]:g} %" if len(limits) == 1 else ", ".join(f"{NUMBERS[k][0]} {v:g} %" for k, v in tolerance.items())
+
+
+def at_the_end(result):
+    """The line at the end, for the question a reader has then: a list of one line, or of none without a number on both sides. It counts rows by
+    the rule of "agree" and "close". A row that was not compared is counted apart. The table form judges nothing and has no such line."""
+    rows = [p for p in result.pairs if p.numbers]
+    compared, others = [p for p in rows if p.comparable], [p for p in rows if not p.comparable]
+    k, near = (sum(not outside(p) for p in some) for some in (compared, others))
+    limits = _within(result.tolerance)
+    within = f"within its limit of theirs ({limits})" if "," in limits else f"within {limits} of theirs"
+    if compared:
+        far = len(compared) - k
+        said = [f"Do the two sides agree? {k or 'None'} of {_n(len(compared), 'compared row')} {'do' if k > 1 else 'does'}: "
+                + (f"each number is {within}, or theirs lies inside the spread of our own repeated runs." if k else
+                   f"each has a number that is not {within}, and the spread of our own repeated runs does not explain it.")]
+        if k and far:
+            said.append("The other row is listed first above." if far == 1 else f"The other {far} rows are listed first above.")
+        if others:
+            said.append(f"Of {_n(len(others), 'row')} with a condition that differs or is not known, {near or 'none'} {'lie' if near > 1 else 'lies'} as near."
+                        + (" That is no proof of agreement." if near else ""))
+    elif others:
+        why = Counter(WORDS[f] for p in others for f in p.differs + p.out)
+        said = ["This comparison cannot tell: no row has all conditions in common.", f"What differs or is not known: {', '.join(f'{w} ({n})' for w, n in why.most_common())}."]
+        if near:
+            said.append(f"In {near} of {_n(len(others), 'row')} each number is {within}, or theirs lies inside the spread of our own repeated runs. That is no proof of agreement.")
+    else:
+        return []
+    return [" ".join(said)]
+
+
 def summary(result):
     """The lines on top: what was compared and how it ended."""
     compared = [p for p in result.pairs if p.comparable and p.numbers]
     numbers = [n for p in compared for n in p.numbers]
     count = Counter("known" if n.known else n.verdict for n in numbers)
-    limits = sorted(set(result.tolerance.values()))
-    within = f"{limits[0]:g} %" if len(limits) == 1 else ", ".join(f"{NUMBERS[k][0]} {v:g} %"
-                                                                   for k, v in result.tolerance.items())
     rows = len(result.pairs) + len(result.alone)
     lines = [f"Compared {len(compared)} of their {_n(rows, 'row')}, {_n(len(numbers), 'number')}: "
              f"{count['differ']} {'differs' if count['differ'] == 1 else 'differ'}, "
-             f"{count['known']} {'differs and is' if count['known'] == 1 else 'differ and are'} known, {count['close']} close, {count['agree']} agree (within {within})."
+             f"{count['known']} {'differs and is' if count['known'] == 1 else 'differ and are'} known, {count['close']} close, {count['agree']} agree (within {_within(result.tolerance)})."
              if compared else f"Nothing to compare: {'their one row does not have' if rows == 1 else f'none of their {rows} rows has'} all conditions in "
               "common with a row of ours."]
     if not compared:
@@ -2124,7 +2160,7 @@ def text_report(result):
     heads = {"differ": "DIFFER", "known": "DIFFER, KNOWN", "close": "CLOSE (inside the spread of our own repeated runs)",
              "agree": "AGREE", "none": "NO NUMBER IN COMMON", "not compared": "NOT COMPARED: A CONDITION DIFFERS OR IS NOT KNOWN"}
     last = None
-    for pair in sorted(result.pairs, key=lambda p: (ORDER[worst(p)], not p.differs)):
+    for pair in sorted(result.pairs, key=lambda p: (ORDER[worst(p)], not outside(p), not p.differs)):
         group = worst(pair)
         if group != last:
             out += ["", heads[group]]
@@ -2170,7 +2206,7 @@ def text_report(result):
     out += not_read(result)
     if result.known_lines:
         out += ["", "THE LIST OF KNOWN DIFFERENCES"] + [f"  {x}" for x in result.known_lines]
-    return "\n".join(out) + "\n"
+    return "\n".join(out + [x for line in at_the_end(result) for x in ("", line)]) + "\n"
 
 
 CSV_FIELDS = ("result",) + TITLE + (
@@ -2231,7 +2267,8 @@ def html_report(result):
     """One section with one table, for a page to include as it is: no script, no outside file, ASCII only."""
     def esc(x):
         return html.escape(str(x))
-    rows = sorted(csv_rows(result), key=lambda r: ORDER.get(r["result"], len(ORDER)))
+    pairs = sorted(result.pairs, key=lambda p: not outside(p))
+    rows = sorted(csv_rows(SimpleNamespace(**{**vars(result), "pairs": pairs})), key=lambda r: ORDER.get(r["result"], len(ORDER)))
     out = ['<section class="check-against">', _STYLE]
     out += [f"<p>{esc(x)}</p>" for x in [first_line(result)] + summary(result) + taken_as(result) + result.known_lines]
     out.append('<div class="scroll"><table><thead><tr>' + "".join(
@@ -2257,7 +2294,7 @@ def html_report(result):
                    f'<td class="n">{value_text(r["theirs"])}</td><td class="n">{value_text(r["ours"])}</td>'
                    f'<td class="n">{esc(percent(r["diff_pct"], limit))}</td><td>{esc(r["first_difference"])}</td>'
                    '<td class="w">' + "".join(f"<small>{esc(x)}</small>" for x in also if x) + record(r["our_record"]) + "</td></tr>")
-    out.append("</tbody></table></div></section>")
+    out.append("</tbody></table></div>" + "".join(f"<p>{esc(x)}</p>" for x in at_the_end(result)) + "</section>")
     return "\n".join(out).encode("ascii", "xmlcharrefreplace").decode("ascii") + "\n"
 
 
