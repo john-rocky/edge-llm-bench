@@ -193,13 +193,13 @@ class World:
         folder = (self.bin / "host/page/road/runs") if "page_host" in read(self.top / "ops/local-paths.json") else self.temp / "here/runs"
         return len(list(folder.iterdir())) if folder.is_dir() else 0
 
-    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=()):
-        """A night's records on main: HAVE records of the new release, FAILED launches of it."""
+    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=(), said=None):
+        """A night's records on main: HAVE records of the new release, which SAID another name of it, FAILED launches of it."""
         campaign = f"results/raw/{day}-{name}-{len(self.on_main('results/summary/device-runs.csv'))}-android"
         files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} 02:00:00")}
         if failed:
             files[f"{campaign}/app-path-android/FAILURES.txt"] = f"litert-lm example/cpu short-chat beside={NEW} rc=134\n" * failed
-        table = [dict(platform="android", engine_version=NEW, campaign=campaign,
+        table = [dict(platform="android", engine_version=said or NEW, campaign=campaign,
                       source=f"{campaign}/app-path-android/litert-lm-cpu_example_cpu_short-chat__beside{NEW}_{n}.json") for n in range(have)]
         table += [dict(row, campaign=campaign, source=f"{campaign}/app-path-android/{row['source']}") for row in rows]
         old = list(csv.DictReader(io.StringIO(self.on_main("results/summary/device-runs.csv"))))
@@ -253,6 +253,11 @@ def bytes_only():
             new = end.join(["# header", note, CPU, twin, GPU, vts.GPU_TWIN]) + last
             assert rr.rows_out(new, "litert-lm", NEW) == (old, [twin + end, vts.GPU_TWIN + last]), (end, last)
             assert rr.only_beside({CELLS: old, rr.PINS: pins}, {CELLS: new, rr.PINS: more}, "litert-lm", NEW) is None
+    # llama.cpp's build for Snapdragon phones says its own name, and no other build of the release says that name
+    snap = lambda **names: json.dumps({"llama.cpp": {label: {"engine_version": of} for label, of in names.items()}})       # noqa: E731
+    assert rr.only_beside({rr.PINS: snap(b1="b1")}, {rr.PINS: snap(b1="b1", b2="b2", **{"b2-snapdragon": "b2-snapdragon"})}, "llama.cpp", "b2") is None
+    for wrong in ({"b2-snapdragon": "b3-snapdragon"}, {"b2": "b2-snapdragon"}, {"b2-gpu": "b2-gpu"}):
+        assert "names b" in rr.only_beside({rr.PINS: snap(b1="b1")}, {rr.PINS: snap(b1="b1", **wrong)}, "llama.cpp", "b2"), wrong
     old = f"# header\n{CPU}\n{GPU}\n"
     good = f"# header\n{note}\n{CPU}\n{twin}\n{GPU}\n"
     moved = json.loads(more)
@@ -988,6 +993,8 @@ def drop_builds(w):
     row = "platform,engine_version,source,campaign,runtime\n{},v0.21.0,s,c,{}\n"
     assert again({"results/summary/device-runs.csv": row.format("android", "litert-lm-cpu")}) == [NEW, NEW + "-pregpu"]
     assert again({"results/summary/device-runs.csv": row.format("mac", "litert-lm")}) == [NEW, NEW + "-pregpu"]
+    assert again({"results/summary/device-runs.csv": row.replace(NEW, NEW + "-snapdragon").format("android", "litert-lm-gpu")}) == [NEW, NEW + "-pregpu"]
+    assert again({"results/summary/device-runs.csv": row.replace(NEW, NEW + "1").format("android", "litert-lm-gpu")}) == []
     assert again({"results/summary/device-runs.csv": row.format("android", "llama.cpp")}) == []
     assert again({"matrices/anchors.cells": f"{LINE} engine-build={NEW}-pregpu\n"}) == [NEW + "-pregpu"]
     state["steps"]["landed"]["builds"] = {}         # they were on main before the landing
@@ -1120,6 +1127,17 @@ def one_record(w):
     w.session(TODAY + datetime.timedelta(days=2), failed=2)
     w.tick()
     assert w.beside() == 3
+
+
+@case()
+def one_record_gpu(w):
+    """and the record counts too when it is of the release's Snapdragon build"""
+    w.switch(beside_auto=True)
+    w.tick()
+    w.session(TODAY, failed=1, have=1, said=NEW + "-snapdragon")
+    w.session(TODAY + datetime.timedelta(days=1), failed=2)
+    w.tick()
+    assert w.beside() == 3 and [night[2] for night in w.state["nights"]["phone"]] == [1, 0], w.state["nights"]
 
 
 @case()
@@ -1508,6 +1526,13 @@ def numbers(w):
     w.session(TODAY, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
     said = w.tick()
     assert "2 numbers slower by too little to tell on a device without history: one more night" in said and w.state["person"] is None, said
+    # a build that says <version>-snapdragon in its records is the release; one of another release is not
+    w.session(TODAY, rows=[{**row, "engine_version": {OLD: OLD, NEW: said}[row["engine_version"]]} for file, said in (
+        ("snap", NEW + "-snapdragon"), ("third", "v0.22.0-snapdragon")) for row in rows("litert-lm-gpu", f"example/{file}", f"{file}.litertlm", [100, 101, 102],
+                                                                                     [100, 101, 102])])
+    w.tick()
+    assert "| snap.litertlm | GPU | short-chat | decode | 101.00 (100.00 to 102.00, 3) | 101.00 (100.00 to 102.00, 3) |" in sheet()
+    assert "third.litertlm" not in sheet()
     # where one night judges nothing a loss waits for the second one, and is not called "no difference"
     w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
                            for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])

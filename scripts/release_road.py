@@ -485,6 +485,12 @@ def rows_out(text, runtime, version, platforms=None):
     return "".join(kept), gone
 
 
+def of_release(name, version):
+    """Whether a record or a build that names NAME is of release VERSION: llama.cpp's Snapdragon build of it says <version>-snapdragon."""
+    from validate_cells import is_release       # here: a copy of this file can run alone, without its neighbours
+    return is_release(name, version)
+
+
 def only_beside(old, new, runtime, version, over=None):
     """Why the change from OLD to NEW ({path: text or None}) is more than lines that run VERSION beside the pin and VERSION's own
     builds; None when it is nothing else. The pins, the pinned lines and every other line are the same bytes then. OVER, of a
@@ -507,7 +513,7 @@ def only_beside(old, new, runtime, version, over=None):
             for label, entry in list((y.get(runtime) or {}).items()):
                 if (label == version or label.startswith(version + "-")) and label not in (x.get(runtime) or {}):
                     of = entry.get("engine_version") or entry.get("tag") or label
-                    if of != version:
+                    if of != version and not (of == label and of_release(of, version)):
                         return f"the entry {label} in {path} names {of}"
                     del y[runtime][label]
             # the text, not the object: the order of keys and the way numbers are written stay too
@@ -1204,7 +1210,8 @@ class Road:
                 added.setdefault(name, []).extend(labels)
         for name, labels in added.items():
             rows = self.rows(tip, None)
-            if any(rel.version in (r["engine_version"], r.get("engine_stamped")) and r["runtime"].startswith(rel.runtime) for r in rows):
+            if any(r["runtime"].startswith(rel.runtime) and (of_release(r["engine_version"], rel.version) or of_release(r.get("engine_stamped"), rel.version))
+                   for r in rows):
                 continue
             lists = self.git("ls-tree", "--name-only", tip, "matrices/").split()
             texts = [files.get(n) or self.show(tip, n) for n in lists if n.endswith(".cells")]
@@ -1501,7 +1508,7 @@ class Road:
         names = [n.rsplit("/", 1)[1] for n in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]]
         records = {}
         for row in self.rows(tip):
-            if row["engine_version"] == rel.version and f"__beside{rel.version}" in os.path.basename(row["source"]):
+            if of_release(row["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(row["source"]):
                 records[row["campaign"]] = records.get(row["campaign"], 0) + 1
         for name in names:
             if name[:10] < since or not name.endswith("-android"):
@@ -1560,7 +1567,7 @@ class Road:
         pinned line and of the line beside it, as the page pools them (render_leaderboard.arm_row)."""
         from render_dashboard import ctx_key
         groups, sessions = {}, {}
-        beside = [r for r in self.rows(tip) if r["engine_version"] == rel.version
+        beside = [r for r in self.rows(tip) if of_release(r["engine_version"], rel.version)
                   and f"__beside{rel.version}" in os.path.basename(r["source"])]
         for campaign in {r["campaign"] for r in beside}:
             sessions[campaign] = json.loads(self.show(tip, f"{campaign}/SESSION.json") or "{}")
@@ -1569,7 +1576,7 @@ class Road:
             if not session or not session.get("admitted", True):
                 continue
             new = "__beside" in os.path.basename(r["source"])
-            if new and r["engine_version"] != rel.version:
+            if new and not of_release(r["engine_version"], rel.version):
                 continue            # a third release in the same session
             key = (session.get("device_key"), r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"] or ""), r["task"],
                    ctx_key(r["context_tokens"]))
