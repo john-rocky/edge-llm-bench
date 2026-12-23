@@ -49,15 +49,15 @@
 
 # =========================== Android ===========================
 # litert backend is arm identity (litert-lm-cpu / litert-lm-gpu never pool);
-# llama.cpp is the official CPU-only binary (b8999). Per-backend artifacts as
+# llama.cpp is the pinned release's official CPU-only binary. Per-backend artifacts as
 # the repos intend: Qwen3-1.7B gpu = the dynamic INT4 block-32 file (the card:
 # GPU-graph build, "a GPU specialist"), cpu = the dynamic INT8 file (the card:
 # use INT8 on CPU). Gemma rows keep the standard files the existing rows use;
 # the `-gpu.litertlm` variants published 2026-08-07 are undocumented on the
-# cards. Cells that have never run in this
-# repo (E4B anything, 1.7B anything, gemma cpu, llama for 1.7B/4B/gemma) are
-# first-session cells: memory on the 8 GB Pixel 8a is the thing to watch for
-# the E4B and 4B rows (failed-runs-stay).
+# cards. A row says how a cell is
+# measured, not whether it has been: its runs are in
+# results/summary/device-runs.csv. A cell that fails keeps its records and its
+# line in FAILURES.txt (failed-runs-stay).
 # Since 2026-10-07 the Qwen3-4B and Gemma 4 E4B rows carry exclude-on=pixel8a: they do not fit the
 # Pixel 8a's 8 GB (zram full, the engines swap-thrash), so a rate there is the memory, not the engine.
 # The Pixel 8a skips them and the dashboards show the reason; every other device runs them as before
@@ -115,7 +115,7 @@ android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu
 android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android llama.cpp unsloth/Qwen3-4B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 
-# --- Gemma 4 E4B (never measured in this repo on any arm) ---
+# --- Gemma 4 E4B ---
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
@@ -135,29 +135,29 @@ android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=
 
 # =========================== iPhone ============================
 # litert = Metal GPU (the runtime default); mlx = Metal; llama.cpp = the
-# pinned b8999 xcframework (Metal). MLX Gemma-4 rows use the QAT OptiQ builds —
+# pinned release's xcframework (Metal). MLX Gemma-4 rows use the QAT OptiQ builds —
 # the catalog's cross-runtime build; since 2026-10-19 each has the PTQ 4-bit row
 # after it (header). With the pinned mlx-swift-lm only the 2026-07-06
 # re-upload revision of the mlx-community Gemma-4 repos loads; that is HF main
-# today. The llama.cpp arm is wired but has no rows in this repo yet; the
-# 6.5 GB OptiQ E4B and 5.0 GB Q4_K_M E4B are the memory-risk cells on the
+# today. The 6.5 GB OptiQ E4B and the
+# 5.0 GB Q4_K_M E4B are the memory-risk cells on the
 # phone. Qwen3-4B litert measured 2026-08-19 with a wide thermal spread —
 # hence cooldown=300 on every 4B-class cell.
 
 # Core AI (v2): the GPU (dynamic export, `coreai-pipelined`) bundles, AOT-compiled
 # h18p and side-loaded into the app's Documents/CoreAIModels/<folder>/ — a human
-# staging step (docs/dashboard-cells-v1.md "Core AI arm (v2)"). None of the three
-# folders is on the phone yet: the 0.6B row is the 27-era re-export
-# (qwen3_0_6b_4bit_gpu — the macOS-26-era bundle staged on 2026-08-26 decodes
-# garbage on the 0.2.0 engine, ModelCatalog note), 1.7B is the published ios-gpu
-# h18p bundle, 4B needs an h18p compile. Until a folder is staged the cell fails
-# at load and stays in the table as the datum.
+# staging step (docs/dashboard-cells-v1.md "Core AI arm (v2)"). 0.6B is the
+# 27-era re-export (qwen3_0_6b_4bit_gpu: the macOS-26-era bundle staged on
+# 2026-08-26 decodes garbage on the 0.2.0 engine, ModelCatalog note). 1.7B and
+# 4B need an h18p compile of the exports the Mac rows run: the published ios-gpu
+# bundle of 1.7B does not load. On a phone without its folder a cell fails at
+# load and stays in the table as the datum.
 
-# iOS Qwen3 0.6B LiteRT-LM rows (2026-10-19 12:2x): the dynamic INT4 bundle (dynamic_wi4b32_afp32) fails at engine creation on
-# the iPhone's Metal GPU under v0.18.0 (Failed to modify graph with delegate), so the
-# GPU rows run the repo's dynamic INT8 bundle (dynamic_int8, Qwen3-0.6B.litertlm) and a backend=cpu pair keeps the INT4 bundle
-# measurable (arm litert-lm-cpu; the recipe is in the row). docs/dashboard-cells-v1.md 'Qwen3 0.6B LiteRT-LM file'. Revert = the
-# ios rows back to dynamic_wi4b32_afp32 and the cpu pair out.
+# iOS Qwen3 0.6B LiteRT-LM rows: the GPU rows and the backend=cpu pair run the dynamic INT4 bundle (dynamic_wi4b32_afp32). From
+# 2026-10-19 to 2026-12-01 the GPU rows ran the dynamic INT8 bundle (dynamic_int8,
+# Qwen3-0.6B.litertlm): the INT4 file of that time failed at engine creation on the iPhone's Metal GPU under v0.18.0. The file
+# that is on Hugging Face since 2026-10-31 loads there with v0.19.0. The recipe is in the row (arm litert-lm-cpu for the pair).
+# docs/dashboard-cells-v1.md 'Qwen3 0.6B LiteRT-LM file'.
 # --- Qwen3-0.6B ---
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat
