@@ -20,7 +20,7 @@
                   "topProcesses":  [
                                        "System 0.41",
                                        "svchost 0.36",
-                                       "msedge 0.06"
+                                       "another app 0.06"
                                    ]
               },
     "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 52, 51942 MHz, 14001 MHz, 18.74 W, 0 %, 0 MiB",

@@ -24,7 +24,7 @@ length? — on the Mac, yes).
   2 runs per launch (run 1 cold, run 2 warm), order reversed on even rounds, 10 s between launches; 8 rounds 05:15–09:01.
   Numbers below are the warm run's median [min–max] over the 8 rounds; the cold run's ladder (`ladder-cold.md`) reads the
   same within 1 point on every LiteRT cell.
-- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A5416b). Not idle: other processes and a Chrome renderer;
+- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A5416b). Not idle: other processes and another app;
   load 2.4–5.3 at round starts (`host_load.log`), every record thermal-nominal start to end. Admission: the MLX Qwen3-0.6B
   short-chat anchor ran once per round — warm median 527 tok/s over 16 runs [512–557], 0.985 of the 2026-09-14 reference
   (535) — admitted under the dashboard's 5 % rule. Because each allocation pair sits next to its partner in every round,

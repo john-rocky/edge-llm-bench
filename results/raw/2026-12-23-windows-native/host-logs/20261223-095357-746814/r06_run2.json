@@ -21,7 +21,7 @@
                   "topProcesses":  [
                                        "svchost 0.31",
                                        "System 0.09",
-                                       "LEDKeeper2 0.05",
+                                       "another app 0.05",
                                        "MsMpEng 0.05"
                                    ]
               },

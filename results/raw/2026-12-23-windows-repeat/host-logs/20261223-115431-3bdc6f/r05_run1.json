@@ -13,9 +13,9 @@
                    "topProcesses":  [
                                         "System 0.28",
                                         "MsMpEng 0.22",
-                                        "updater 0.09",
-                                        "updater 0.06",
-                                        "updater 0.06"
+                                        "another app 0.09",
+                                        "another app 0.06",
+                                        "another app 0.06"
                                     ],
                    "gpu":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 55, 1560 MHz, 14001 MHz, 19.24 W, 0 %, 0 MiB"
                },

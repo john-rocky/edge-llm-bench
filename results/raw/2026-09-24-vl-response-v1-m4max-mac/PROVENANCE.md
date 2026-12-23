@@ -14,13 +14,13 @@ Mac Studio M4 Max 128 GB (`Mac16,9`), macOS 27.0 (26A428), 16 cores. Session anc
 (`mlx-swift` Qwen3-0.6B-4bit short-chat, runs=3): warm 559.6 / 559.0 tok/s, cold 560.2,
 thermal nominal — 2 % above the last five Mac sessions' band (527–550 warm; 539.9 on
 2026-09-19), i.e. the machine was not throttled. The Mac was **shared** this afternoon:
-Xcode builds (`swift-frontend` / `clang` / `xcodebuild` at 100 % on
-3–4 cores) ran in bursts, Chrome ran (renderer bursts of 20–90 %), and the system's
+Software builds (`another app` at 100 % on
+3–4 cores) ran in bursts, another app ran (bursts of 20–90 %), and the system's
 `Storage` extension ran 20–90 % bursts throughout. Every launch samples foreign processes
 ≥ 20 % CPU before and after into `provenance.hostBefore/After.others`; NOTES.md lists them
 per cell and says which cells were re-taken because of them. `pmset -g therm` reported no
 CPU speed limit at any launch. A background download (24 threads,
-`Python:63%` at the first SmolVLM2 CPU launch) was paused for the rest of the pass.
+`another app:63%` at the first SmolVLM2 CPU launch) was paused for the rest of the pass.
 
 ## Instrument
 

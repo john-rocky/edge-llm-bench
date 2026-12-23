@@ -18,7 +18,7 @@
                   "cpuBusyPercent":  5,
                   "topProcesses":  [
                                        "svchost 0.33",
-                                       "msedge 0.09",
+                                       "another app 0.09",
                                        "System 0.05",
                                        "MsMpEng 0.05",
                                        "powershell 0.05"

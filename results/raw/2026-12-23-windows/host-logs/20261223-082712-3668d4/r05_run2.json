@@ -12,7 +12,7 @@
                    "cpuBusyPercent":  1,
                    "topProcesses":  [
                                         "MsMpEng 0.06",
-                                        "adb 0.06",
+                                        "another app 0.06",
                                         "vmmemWSL 0.05",
                                         "svchost 0.05",
                                         "powershell 0.05"

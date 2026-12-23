@@ -10,7 +10,7 @@ S=<work>
 export LEG_OUT=$S/legs; mkdir -p $LEG_OUT; export LEG_RUNLOG=$LEG_OUT/runlog.txt
 REL=$S/run-release; PRE=$S/run-prebuilt0813; M=$S/models
 echo "=== start $(date '+%F %T')  load=$(uptime | sed 's/.*load averages: //')"
-ps aux | grep -E "yardstick|litert_lm|llm-bench|gsm8k|litert-lm|mlx" | grep -v -E "grep|claude|run_all|leg.sh" | awk '{print "   other proc:", $2, $3, $11}' 
+ps aux | grep -E "yardstick|litert_lm|llm-bench|gsm8k|litert-lm|mlx" | grep -v -E "grep|<another app>|run_all|leg.sh" | awk '{print "   other proc:", $2, $3, $11}' 
 # --- (1a) text runs, release dylib
 $LEG $REL $M/p1024_06b_11flags/model.litertlm rel_06b_11 run
 $LEG $REL $M/p1024_06b_9flags/model.litertlm  rel_06b_9  run

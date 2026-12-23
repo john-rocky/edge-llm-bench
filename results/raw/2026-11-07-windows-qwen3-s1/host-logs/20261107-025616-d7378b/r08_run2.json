@@ -16,7 +16,7 @@
     "after":  {
                   "cpuBusyPercent":  10,
                   "topProcesses":  [
-                                       "LEDKeeper2 0.05"
+                                       "another app 0.05"
                                    ]
               },
     "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 51, 41745 MHz, 14001 MHz, 18.34 W, 0 %, 0 MiB",

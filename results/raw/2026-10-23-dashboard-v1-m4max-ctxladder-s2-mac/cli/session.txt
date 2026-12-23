@@ -1,17 +1,17 @@
 2026-10-23 07:18:18 session 2 start (1570 s left); suffix ctxladder-s2; lock: ctxladder-r1-mac2 timing pid 91876 since 2026-10-23T07:18:18+0900
 2026-10-23 07:18:18 load { 4.64 5.19 6.95 }
-  top:  17.8 76775 /Users/USER/.local/bin/claude
+  top:  17.8 76775 another app
   top:  15.7   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  15.3 19998 /Applications/cmux.app/Contents/MacOS/cmux
-  top:  10.3 44644 /Users/USER/.local/bin/claude
+  top:  15.3 19998 another app
+  top:  10.3 44644 another app
   top:   9.3   741 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
-  top:   8.2 91876 /opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python
-  top:   4.5 89651 /Users/USER/.local/bin/claude
+  top:   8.2 91876 this session's own script
+  top:   4.5 89651 another app
   top:   3.9 61799 /usr/libexec/sysmond
 2026-10-23 07:18:18 settle 60 s
 2026-10-23 07:19:18 load after settle: { 3.58 4.81 6.69 }
   top:  19.3   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  17.5 19998 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  17.5 19998 another app
   top:   6.4   741 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
   top:   6.4 20259 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd
   top:   4.9 84720 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared

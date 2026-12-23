@@ -10,7 +10,7 @@
                    "cpuBusyPercent":  30,
                    "topProcesses":  [
                                         "audiodg 0.81",
-                                        "iGoSwServer 0.69",
+                                        "another app 0.69",
                                         "System 0.42",
                                         "WUDFHost 0.05",
                                         "svchost 0.05"

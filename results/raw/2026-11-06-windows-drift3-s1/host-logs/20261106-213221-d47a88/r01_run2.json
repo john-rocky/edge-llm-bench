@@ -11,7 +11,7 @@
                    "topProcesses":  [
                                         "System 1.02",
                                         "MsMpEng 0.16",
-                                        "msedge 0.14",
+                                        "another app 0.14",
                                         "powershell 0.08",
                                         "WmiPrvSE 0.05"
                                     ],
@@ -24,7 +24,7 @@
                                        "svchost 0.09",
                                        "WmiPrvSE 0.08",
                                        "svchost 0.06",
-                                       "msedge 0.05"
+                                       "another app 0.05"
                                    ]
               },
     "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 54, 4312 MHz, 14001 MHz, 18.87 W, 0 %, 0 MiB",

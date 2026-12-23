@@ -29,9 +29,9 @@ compile inside the first chunk (`logs/…whisper…_cpu_run1.stderr.log`: a seco
 `Creating LiteRT environment` after `Starting speech recognition`).
 
 Host: no CPU speed limit at any launch (`pmset -g therm`); foreign processes ≥20 % CPU at
-launch time are in each record (`provenance.hostBefore.others`): a Chrome renderer
+launch time are in each record (`provenance.hostBefore.others`): `another app`
 (78–86 %) on 7 of the 24 launches, Spotlight / `mediaanalysisd` indexing the freshly
-written WAVs on 4, another Python process (42–99 %) on 2. The affected launches sit
+written WAVs on 4, `another app` (42–99 %) on 2. The affected launches sit
 inside their cells' ±1 % — the runs are 4-thread and the host has 16 cores.
 
 ## Findings

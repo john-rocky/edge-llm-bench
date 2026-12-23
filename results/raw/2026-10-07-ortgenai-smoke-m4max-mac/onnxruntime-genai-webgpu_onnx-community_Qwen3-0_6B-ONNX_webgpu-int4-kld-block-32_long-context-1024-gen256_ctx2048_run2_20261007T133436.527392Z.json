@@ -129,8 +129,8 @@
     ],
     "loadSource": "os.getloadavg",
     "others": [
-     "Google Chrome Helper (Renderer):79%",
-     "Google Chrome:26%"
+     "another app:79%",
+     "another app:26%"
     ],
     "quietWindow": "ortgenai-r1 timing pid 92131 since 2026-10-07T22:33:42+0900",
     "sampledAt": "2026-10-07T13:34:36.607060+00:00"
@@ -159,8 +159,8 @@
     ],
     "loadSource": "os.getloadavg",
     "others": [
-     "Google Chrome Helper (Renderer):82%",
-     "Google Chrome:24%"
+     "another app:82%",
+     "another app:24%"
     ],
     "quietWindow": "ortgenai-r1 timing pid 92131 since 2026-10-07T22:33:42+0900",
     "sampledAt": "2026-10-07T13:34:39.111180+00:00"

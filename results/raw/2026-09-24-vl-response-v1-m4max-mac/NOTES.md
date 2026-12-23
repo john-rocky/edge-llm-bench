@@ -47,15 +47,15 @@ response seconds minus 6–9 ms in all 15 passing launches of these cells. The t
 stand as written (`docs/vl-response-v1.md`; the S26 leg's NOTES.md finding 4).
 
 Spread: the CPU cells repeat within ±1 % except two single launches — LFM 450M launch 1
-(+12 %: `Finder` / `Storage` / `cmux` at 20–25 % each at launch) and Gemma 4 CPU launch 1 (+46 %:
-a Chrome renderer at 79 % plus five processes at 20–33 %). Gemma 4 GPU launch 1 is +58 % in both
+(+12 %: `Finder` / `Storage` / `another app` at 20–25 % each at launch) and Gemma 4 CPU launch 1 (+46 %:
+another app at 79 % plus five processes at 20–33 %). Gemma 4 GPU launch 1 is +58 % in both
 attempts (0.654 / 0.913 vs 0.40): its TTFT is 0.16–0.18 vs 0.07 and prefill 1,600–1,900 vs 4,400
 tok/s — the first process after the model is (re)loaded pays a GPU program/warm-up cost the
 later launches do not; the median stands, the first-launch number is what a cold app would see.
 The Gemma 4 pair was re-taken because the Mac was under load in the first attempt
-(`swift-frontend` / `clang` at 100 % on three cores; kept as `.jsonl.attempt1`); the re-take's runs
+(`another app` at 100 % on three cores; kept as `.jsonl.attempt1`); the re-take's runs
 2–3 agree with the first attempt's clean launches within 3 % on both arms. The host was never
-quiet in the strict sense this afternoon (`Storage` extension and Chrome renderer bursts on most
+quiet in the strict sense this afternoon (`Storage` extension and another app's bursts on most
 launches; PROVENANCE.md "Host") — every launch's foreign-process list is in its record.
 
 ## Findings

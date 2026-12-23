@@ -1,19 +1,19 @@
 2026-11-21 18:14:58 window start (LIMIT 1670 s); lock: <window> timing pid 40262 since 2026-11-21T18:14:58+0900; load { 5.64 5.74 5.74 }
   top:  39.0  1067 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  20.2 15267 /Applications/Xcode-27.0.0-RC.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python
-  top:  19.5  1401 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  20.2 15267 another app
+  top:  19.5  1401 the terminal app
   top:  12.8  1310 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN
   top:  10.1  1271 /usr/libexec/sysmond
   top:   6.7  1391 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
-  top:   3.6 33010 /Applications/Xcode-27.0.0-RC.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/Resources/Python.app/Contents/MacOS/Python
+  top:   3.6 33010 another app
   top:   3.2  1060 /usr/sbin/bluetoothd
 2026-11-21 18:14:58 settle 20 s
 2026-11-21 18:15:18 load after settle: { 5.04 5.61 5.69 }
   top:  43.7  1067 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  23.4 49151 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/157.0.8103.51/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
-  top:  19.9  1401 /Applications/cmux.app/Contents/MacOS/cmux
-  top:  14.8  1416 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-  top:  11.6  6821 /Users/USER/.local/bin/claude
+  top:  23.4 49151 another app
+  top:  19.9  1401 the terminal app
+  top:  14.8  1416 another app
+  top:  11.6  6821 another app
   yardstick /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick: 45253952 bytes, modified Nov 16 11:05:14 2026 sha256 5979d96c6f599a3bcddaecc80f748d508c803000627e92b0f7cdd59707d8c797
     /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick:
     	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2200.27.0)

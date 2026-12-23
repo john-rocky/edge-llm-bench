@@ -1,20 +1,20 @@
 2026-10-23 15:31:05 session 6 start (1570 s left); suffix ctxladder-s6; lock: ctxladder-r1-mac9 timing pid 40996 since 2026-10-23T15:31:05+0900
 2026-10-23 15:31:05 load { 4.34 4.12 4.11 }
-  top:  92.2 40868 /Applications/Xcode-27.0.0-RC.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend
+  top:  92.2 40868 another app
   top:  21.1   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  12.6 19998 /Applications/cmux.app/Contents/MacOS/cmux
-  top:  12.6 28996 /Users/USER/.local/bin/claude
-  top:  11.1 98703 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/155.0.8059.85/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  top:  12.6 19998 another app
+  top:  12.6 28996 another app
+  top:  11.1 98703 another app
   top:   9.2   831 /System/Library/CoreServices/NotificationCenter.app/Contents/MacOS/NotificationCenter
-  top:   9.2 65298 /Users/USER/.local/bin/claude
-  top:   7.6 40996 /opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python
+  top:   9.2 65298 another app
+  top:   7.6 40996 this session's own script
 2026-10-23 15:31:05 settle 60 s
 2026-10-23 15:32:05 load after settle: { 3.63 3.96 4.05 }
-  top:  12.4 98703 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/155.0.8059.85/Helpers/Google Chrome Helper (Aperitif).app/Contents/MacOS/Google Chrome Helper (Aperitif)
+  top:  12.4 98703 another app
   top:  12.1   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:   6.8 19998 /Applications/cmux.app/Contents/MacOS/cmux
-  top:   4.6 73134 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/155.0.8059.85/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
-  top:   3.0 76775 /Users/USER/.local/bin/claude
+  top:   6.8 19998 another app
+  top:   4.6 73134 another app
+  top:   3.0 76775 another app
   yardstick /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick: 45161840 bytes, modified Oct 20 15:40:41 2026 sha256 e070fc39cbdb6cd353f37b0a0620ee42f575058c89ec35c1aac1838397872730
     /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick:
     	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2200.27.0)

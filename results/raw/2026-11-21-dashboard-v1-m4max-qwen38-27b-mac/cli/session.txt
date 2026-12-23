@@ -1,19 +1,19 @@
 2026-11-21 17:05:35 window start (LIMIT 1670 s); lock: <window> timing pid 99961 since 2026-11-21T17:05:35+0900; load { 5.57 3.70 3.86 }
   top:  29.4  1067 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:   8.3  1401 /Applications/cmux.app/Contents/MacOS/cmux
-  top:   5.8 86018 /Users/USER/.local/bin/claude
-  top:   5.0 19791 /Users/USER/.local/bin/claude
+  top:   8.3  1401 the terminal app
+  top:   5.8 86018 another app
+  top:   5.0 19791 another app
   top:   5.0  1391 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
-  top:   4.4 12395 /Users/USER/.local/bin/claude
-  top:   4.0 61644 /Users/USER/.local/bin/claude
-  top:   3.6 40363 /Users/USER/.local/bin/claude
+  top:   4.4 12395 another app
+  top:   4.0 61644 another app
+  top:   3.6 40363 another app
 2026-11-21 17:05:35 settle 20 s
 2026-11-21 17:05:55 load after settle: { 5.50 3.79 3.89 }
-  top:  91.2  1401 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  91.2  1401 the terminal app
   top:  35.7  1067 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  12.6  6398 /Users/USER/.local/bin/claude
+  top:  12.6  6398 another app
   top:   7.4  1391 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
-  top:   7.1 68948 /Users/USER/.local/bin/claude
+  top:   7.1 68948 another app
   yardstick /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick: 45253952 bytes, modified Nov 16 11:05:14 2026 sha256 5979d96c6f599a3bcddaecc80f748d508c803000627e92b0f7cdd59707d8c797
     /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick:
     	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2200.27.0)

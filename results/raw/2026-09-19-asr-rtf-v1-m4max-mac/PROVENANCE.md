@@ -13,8 +13,8 @@ Mac Studio M4 Max 128 GB (`Mac16,9`), macOS 27.0 (26A428), 16 cores. Session anc
 thermal nominal — inside the band of the last five Mac sessions (527–550 warm;
 `2026-09-18-dashboard-longctx-v1-m4max-mac` 527.2, `2026-09-14-…-anchor` 535.2,
 `2026-09-10-…-retake4b` 549.7). Foreign processes above 20 % CPU are sampled before and
-after every launch into the record (`provenance.hostBefore/After.others`): a Chrome
-renderer (23–86 %) during several launches, `syspolicyd` / `spotlightknowledged` /
+after every launch into the record (`provenance.hostBefore/After.others`): another
+app (23–86 %) during several launches, `syspolicyd` / `spotlightknowledged` /
 `mediaanalysisd` (macOS indexing the freshly written WAVs) on a few — listed per run in
 NOTES.md. `pmset -g therm` reported no CPU speed limit throughout. The Mac
 was not idle: other programs ran during this session.

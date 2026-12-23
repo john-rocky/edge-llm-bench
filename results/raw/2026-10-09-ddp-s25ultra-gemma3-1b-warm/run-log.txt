@@ -60,7 +60,7 @@ PY  (dry check of tools/litert_warm2.py: the run script the CLI would upload, wi
 exit=0
 ### END 20:43:48 JST
 
-### CMD: ps -axo pid,command | grep -i 'litert benchmark\|litert_warm2' | grep -v -e grep -e 'claude --' | wc -l  (no other DDP driver on this machine (the claude process carrying the launch text excluded))
+### CMD: ps -axo pid,command | grep -i 'litert benchmark\|litert_warm2' | grep -v -e grep -e '<another app> --' | wc -l  (no other DDP driver on this machine (another app's process carrying the launch text excluded))
 ### START 2026-10-09 20:43:48 JST
        0
 exit=0
@@ -445,7 +445,7 @@ exit=0
 exit=0
 ### END 20:54:22 JST
 
-### CMD: ps -axo pid,command | grep -i 'litert benchmark\|litert_warm2' | grep -v -e grep -e 'claude --' | wc -l  (no DDP driver left on this machine)
+### CMD: ps -axo pid,command | grep -i 'litert benchmark\|litert_warm2' | grep -v -e grep -e '<another app> --' | wc -l  (no DDP driver left on this machine)
 ### START 2026-10-09 20:54:22 JST
        0
 exit=0

@@ -1,18 +1,18 @@
 2026-10-23 08:51:22 session 5 start (1570 s left); suffix ctxladder-s5; lock: ctxladder-r1-mac6 timing pid 32582 since 2026-10-23T08:51:22+0900
 2026-10-23 08:51:22 load { 5.00 4.63 5.08 }
-  top:  20.7 19998 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  20.7 19998 another app
   top:  19.8 83158 /System/Library/ExtensionKit/Extensions/Storage.appex/Contents/MacOS/Storage
   top:  18.7   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
   top:   8.1   741 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
-  top:   6.1 89646 /Users/USER/.local/bin/claude
-  top:   4.8 35296 /Users/USER/.local/bin/claude
+  top:   6.1 89646 another app
+  top:   4.8 35296 another app
   top:   4.6 15170 /System/Applications/Utilities/Activity Monitor.app/Contents/MacOS/Activity Monitor
-  top:   4.4 76775 /Users/USER/.local/bin/claude
+  top:   4.4 76775 another app
 2026-10-23 08:51:22 settle 60 s
 2026-10-23 08:52:22 load after settle: { 3.88 4.33 4.93 }
   top:  73.9 83158 /System/Library/ExtensionKit/Extensions/Storage.appex/Contents/MacOS/Storage
   top:  21.7   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  17.4 19998 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  17.4 19998 another app
   top:  11.8   741 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
   top:   7.0   395 /usr/libexec/diskarbitrationd
   yardstick /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick: 45161840 bytes, modified Oct 20 15:40:41 2026 sha256 e070fc39cbdb6cd353f37b0a0620ee42f575058c89ec35c1aac1838397872730

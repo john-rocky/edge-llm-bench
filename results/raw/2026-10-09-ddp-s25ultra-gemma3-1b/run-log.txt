@@ -51,7 +51,7 @@ exit=0
 exit=0
 ### END 10:43:13 JST
 
-### CMD: ps -axo pid,command | grep -i 'litert benchmark' | grep -v -e grep -e 'claude --' | wc -l  (no other DDP driver on this machine (the claude process carrying the launch text excluded))
+### CMD: ps -axo pid,command | grep -i 'litert benchmark' | grep -v -e grep -e '<another app> --' | wc -l  (no other DDP driver on this machine (another app's process carrying the launch text excluded))
 ### START 2026-10-09 10:43:13 JST
        0
 exit=0

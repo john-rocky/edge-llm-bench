@@ -16,7 +16,7 @@ DRY=${DRY:-0}
 NLEG=0; NFAIL=0
 leg() { if [ "$DRY" = 1 ]; then echo "DRY leg: dylib=$(basename $1) bundle=$(basename $(dirname $2)) label=$3 mode=$4"; else NLEG=$((NLEG+1)); $LEG "$@" || NFAIL=$((NFAIL+1)); fi }
 echo "=== start $(date '+%F %T')  load=$(uptime | sed 's/.*load averages: //')"
-OTHER=$(ps aux | grep -E "yardstick|litert_lm|llm-bench|llama|gsm8k|litert-lm|mlx|python|bazel" | grep -v -E "grep|claude|run_all|leg.sh|orchestrate" | awk '$3>20{print "   other proc (>20% cpu):", $2, $3, $11}')
+OTHER=$(ps aux | grep -E "yardstick|litert_lm|llm-bench|llama|gsm8k|litert-lm|mlx|python|bazel" | grep -v -E "grep|<another app>|run_all|leg.sh|orchestrate" | awk '$3>20{print "   other proc (>20% cpu):", $2, $3, $11}')
 if [ -n "$OTHER" ]; then echo "$OTHER"; if [ "${FORCE:-0}" != 1 ] && [ "$DRY" != 1 ]; then echo "ABORT: another measurement is using this host (paired A/B rule) — re-run when it is idle, or FORCE=1"; exit 5; fi; fi
 # --- (0) compatibility leg: the published 11-flag 0.6B bundle on the NEW dylib through the v0.17.0-tag CLI; abort if it fails
 leg $NEW $M/p1024_06b_11flags/model.litertlm new_06b_11 run

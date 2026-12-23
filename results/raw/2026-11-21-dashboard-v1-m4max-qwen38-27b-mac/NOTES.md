@@ -26,10 +26,10 @@ day.
   | try | start (UTC) | overlapped by (sampler) | verdict | prefill tok/s | decode tok/s | TTFT s |
   |---|---|---|---|---|---|---|
   | launch 1, try 1 | 08:07:03 | NotificationCenter 36 % | superseded (`.json.attempt1`) | 176.61 | 25.57 | 5.84 |
-  | launch 1, try 2 | 08:12:32 | cmux 61 % | overlap-twice (`.json.overlapped`) | 205.93 | 25.91 | 5.01 |
-  | launch 2, try 1 | 08:18:04 | cmux 40 %, 32 % | superseded (`.json.attempt1`) | 206.15 | 25.84 | 5.01 |
-  | launch 2, try 2 | 08:23:36 | cmux 40 %, 57 % | overlap-twice (`.json.overlapped`) | 206.36 | 25.90 | 5.00 |
-  | launch 3, try 1 | 08:29:04 | cmux 59 % | overlapped, no time for its retake: no record | 206.05 | 25.87 | 5.01 |
+  | launch 1, try 2 | 08:12:32 | the terminal app 61 % | overlap-twice (`.json.overlapped`) | 205.93 | 25.91 | 5.01 |
+  | launch 2, try 1 | 08:18:04 | the terminal app 40 %, 32 % | superseded (`.json.attempt1`) | 206.15 | 25.84 | 5.01 |
+  | launch 2, try 2 | 08:23:36 | the terminal app 40 %, 57 % | overlap-twice (`.json.overlapped`) | 206.36 | 25.90 | 5.00 |
+  | launch 3, try 1 | 08:29:04 | the terminal app 59 % | overlapped, no time for its retake: no record | 206.05 | 25.87 | 5.01 |
 
   Every try read the GPU caches built before the window (their sizes and times beside the model unchanged), registered
   `name=GPU WebGPU` with "Statically linked GPU accelerator registered." and allocated the KV for 2,048 tokens

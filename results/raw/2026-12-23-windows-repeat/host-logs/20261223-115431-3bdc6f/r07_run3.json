@@ -13,7 +13,7 @@
                    "topProcesses":  [
                                         "sshd 0.06",
                                         "MsMpEng 0.06",
-                                        "adb 0.06"
+                                        "another app 0.06"
                                     ],
                    "gpu":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 46, 1635 MHz, 14001 MHz, 17.72 W, 0 %, 0 MiB"
                },

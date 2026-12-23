@@ -19,7 +19,7 @@
                   "cpuBusyPercent":  4.8,
                   "topProcesses":  [
                                        "System 0.05",
-                                       "adb 0.05"
+                                       "another app 0.05"
                                    ]
               },
     "gpuAfter":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 52, 8197 MHz, 14001 MHz, 18.68 W, 0 %, 0 MiB",

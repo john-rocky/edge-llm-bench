@@ -43,5 +43,5 @@ settings dump. The Mac CLI's native line carries no memory field (`apple/Yardsti
 these records have no memory reading. Speculative decoding is off (the engine's default).
 
 Host load (5 s samples during the window): a `du` scan ran during the
-anchor phase and ended before the payload; during the GPU cell (15:18:10–20) a Chrome renderer read 82.9 % CPU,
-during the CPU cell Chrome renderers 75–78 % twice; no builder passed 100 %, no cell was retaken.
+anchor phase and ended before the payload; during the GPU cell (15:18:10–20) another app read 82.9 % CPU,
+during the CPU cell another app 75–78 % twice; no builder passed 100 %, no cell was retaken.

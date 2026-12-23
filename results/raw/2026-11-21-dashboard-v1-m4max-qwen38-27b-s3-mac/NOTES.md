@@ -9,7 +9,7 @@ This sitting holds the row: 3 launches, each one process (coldRun true, firstEve
 caches built before the first sitting's window, their sizes and times beside the model the same before and after each
 launch).
 
-| launch | start (UTC) | verdict | prefill tok/s | decode tok/s | TTFT s | resident set B | peak memory footprint B | cmux in the samples (%) |
+| launch | start (UTC) | verdict | prefill tok/s | decode tok/s | TTFT s | resident set B | peak memory footprint B | the terminal app in the samples (%) |
 |---|---|---|---|---|---|---|---|---|
 | 1 (its retake) | 09:22:09 | retaken-clean | 206.24 | 25.82 | 5.00 | 2,879,635,456 | 3,745,287,408 | 26, 20, 19, 29 |
 | 2 | 09:27:41 | clean | 205.96 | 25.81 | 5.01 | 2,896,445,440 | 3,757,165,808 | 22, 33, 20, 27 |
@@ -34,9 +34,9 @@ launch).
 
   Launch 3 of this sitting ran at the lower level with no process overlapping it in the sampler, so the level is not
   tied to a launch's place in a sitting.
-- The sampler reads cmux as it reads WindowServer (`sys=`, never an overlap), as in sitting 2.
+- The sampler reads the terminal app as it reads WindowServer (`sys=`, never an overlap), as in sitting 2.
 - The window opened at 18:14:58 local after 13 readings of the sampler outside it (60 s, every 5 s) showed no process
-  above 30 % but cmux and WindowServer, and no Docker VM process ran. The quiet gate before each
+  above 30 % but the terminal app and WindowServer, and the virtual machine of the app that overlapped sitting 2 did not run. The quiet gate before each
   launch waited out its 20-21 s without 10 s free of another process above 30 %; the sampler decided each verdict.
   `pmset -g therm` before and after every try: no thermal warning recorded.
 - The sitting: anchor phase `2026-11-21-dashboard-v1-m4max-qwen38-27b-s3-anchor-mac` (ADMITTED, ratio 0.993 against

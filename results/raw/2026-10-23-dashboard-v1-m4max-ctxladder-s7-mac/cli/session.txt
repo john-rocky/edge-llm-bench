@@ -1,20 +1,20 @@
 2026-10-23 16:29:29 session 7 start (1570 s left); suffix ctxladder-s7; lock: ctxladder-r6-s7 timing pid 39420 since 2026-10-23T16:29:29+0900
 2026-10-23 16:29:29 load { 3.35 3.47 4.16 }
   top:  31.1   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  12.0 37176 /Users/USER/.local/bin/claude
+  top:  12.0 37176 another app
   top:  11.7     1 /sbin/launchd
-  top:   9.8 19998 /Applications/cmux.app/Contents/MacOS/cmux
-  top:   6.9 39420 /opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python
+  top:   9.8 19998 another app
+  top:   6.9 39420 this session's own script
   top:   6.6 11064 /System/Applications/Preview.app/Contents/MacOS/Preview
   top:   5.8 80567 /System/Applications/Notes.app/Contents/MacOS/Notes
-  top:   5.2 65298 /Users/USER/.local/bin/claude
+  top:   5.2 65298 another app
 2026-10-23 16:29:29 settle 60 s
 2026-10-23 16:30:29 load after settle: { 2.74 3.27 4.03 }
   top:  25.2   434 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  15.1 19998 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  15.1 19998 another app
   top:  10.8 80567 /System/Applications/Notes.app/Contents/MacOS/Notes
-  top:   9.6 98689 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-  top:   9.1  1735 /Users/USER/.local/bin/claude
+  top:   9.6 98689 another app
+  top:   9.1  1735 another app
   yardstick /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick: 45161840 bytes, modified Oct 20 15:40:41 2026 sha256 e070fc39cbdb6cd353f37b0a0620ee42f575058c89ec35c1aac1838397872730
     /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick:
     	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2200.27.0)

@@ -1666,7 +1666,7 @@ Wake Lock Log
   10-27 21:17:53.786 - 10150 (com.google.android.gsf,...) - ACQ *job*r/@SyncManager@com.google.android.gms.chromesync/com.google:android (partial)
   10-27 21:19:10.964 - 1041 - ACQ AudioMix (partial)
   10-27 21:20:01.720 - 10150 (com.google.android.gsf,...) - ACQ Icing (partial)
-  10-27 21:20:40.316 - 10111 (com.anthropic.claude) - ACQ fiid-sync (partial)
+  10-27 21:20:40.316 - 10111 (another app) - ACQ fiid-sync (partial)
   10-27 21:20:48.886 - 10197 (com.google.android.apps.docs) - ACQ *sync*/com.google.android.apps.docs/com.google (partial)
   10-27 21:51:10.210 - 10134 (com.android.vending) - ACQ *alarm* (partial)
   10-27 22:03:10.743 - 10154 (com.google.android.partnersetup) - ACQ *alarm* (partial)

@@ -24,7 +24,7 @@ by the pipeline's design); the talker decode is 12 %, the codec 5 %, the prompt 
 The card's own M4 Max figure for this configuration is "RTF ≈ 2.5" — the same number.
 
 Spread: launches 2 and 3 agree within 0.2 %; launch 1 is +4 % (talker 2.91 vs 2.6–2.7 s, MTP 19.2
-vs 18.4–18.6 s) with nothing but `cmux` at 31 % beside it — a first-process effect, disclosed.
+vs 18.4–18.6 s) with nothing but `another app` at 31 % beside it — a first-process effect, disclosed.
 The `Storage` system extension ran at 92 % at launch 2 without moving it. Output audio: peak
 |sample| 0.498, RMS −25.1 dBFS, identical bytes on all three launches (sampling with a fixed seed
 is deterministic on this path).

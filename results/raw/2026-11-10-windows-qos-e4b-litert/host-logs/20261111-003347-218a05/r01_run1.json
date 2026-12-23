@@ -11,10 +11,10 @@
                    "idleTimePercent":  59,
                    "cpuBusyPercent":  12.9,
                    "topProcesses":  [
-                                        "msedge 0.88",
+                                        "another app 0.88",
                                         "System 0.44",
                                         "MsMpEng 0.38",
-                                        "msedge 0.16",
+                                        "another app 0.16",
                                         "SearchIndexer 0.14"
                                     ],
                    "gpu":  "NVIDIA GeForce RTX 5080 Laptop GPU, 591.74, P0, 46, 1132 MHz, 14001 MHz, 17.46 W, 0 %, 0 MiB"

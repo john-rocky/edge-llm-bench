@@ -18,7 +18,7 @@ case $MODE in
 esac
 LOG=$OUT/${L}_${MODE}.log
 GPU=$(for i in 1 2 3; do ioreg -r -d 1 -c IOAccelerator 2>/dev/null | grep -o '"Device Utilization %"=[0-9]*' | head -1 | cut -d= -f2; sleep 2; done | tr '\n' '/')
-OTHER=$(ps aux | grep -E "yardstick|litert_lm|llm-bench|llama|gsm8k|litert-lm|mlx|bazel" | grep -v -E "grep|claude|run_all|leg.sh|orchestrate" | awk '$3>20{printf "%s(%s%%) ", $11, $3}')
+OTHER=$(ps aux | grep -E "yardstick|litert_lm|llm-bench|llama|gsm8k|litert-lm|mlx|bazel" | grep -v -E "grep|<another app>|run_all|leg.sh|orchestrate" | awk '$3>20{printf "%s(%s%%) ", $11, $3}')
 echo "### CMD: cd $RUN && DYLD_LIBRARY_PATH=$RUN ./litert_lm_advanced_main $SHOWN < /dev/null  # $L $MODE $(date '+%F %T') gpu_util_before=$GPU load=$(uptime | sed 's/.*load averages: //') other_procs=[${OTHER:-none}]" >> "$RUNLOG"
 T0=$SECONDS
 ( cd "$RUN" && DYLD_LIBRARY_PATH=$RUN gtimeout 1800 ./litert_lm_advanced_main "${FLAGS[@]}" < /dev/null > "$LOG" 2>&1; echo "EXIT_CODE=$?" >> "$LOG" )   # 124 = the 30-min timeout fired

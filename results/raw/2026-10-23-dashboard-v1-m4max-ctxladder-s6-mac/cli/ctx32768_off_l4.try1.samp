@@ -1,6 +1,6 @@
-15:49:39 other=cmux[19998](60%) claude[28996](112%) duetexpertd[61621](80%) mediaanalysisd[20259](105%)  sys=none
+15:49:39 other=another app[19998](60%) another app[28996](112%) duetexpertd[61621](80%) mediaanalysisd[20259](105%)  sys=none
 15:49:44 other=mediaanalysisd[20259](104%)  sys=none
-15:49:49 other=mediaanalysisd[20259](98%) git[16820](54%) git[16828](43%) git[16834](56%)  sys=none
+15:49:49 other=mediaanalysisd[20259](98%) another app[16820](54%) another app[16828](43%) another app[16834](56%)  sys=none
 15:49:54 other=mediaanalysisd[20259](98%)  sys=none
 15:49:59 other=mediaanalysisd[20259](101%)  sys=none
 15:50:04 other=mediaanalysisd[20259](105%)  sys=WindowServer(34%) 

@@ -19,7 +19,7 @@
                   "cpuBusyPercent":  8.3,
                   "topProcesses":  [
                                        "svchost 0.23",
-                                       "msedge 0.16",
+                                       "another app 0.16",
                                        "vmmemWSL 0.05"
                                    ]
               },

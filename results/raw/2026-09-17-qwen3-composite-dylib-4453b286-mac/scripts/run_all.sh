@@ -8,7 +8,7 @@ LEG=$S/scripts/leg.sh
 export LEG_OUT=$S/legs; mkdir -p $LEG_OUT; export LEG_RUNLOG=$LEG_OUT/runlog.txt
 NEW=$S/run-4453b286; REL=$S/run-release; M=$S/models
 echo "=== start $(date '+%F %T')  load=$(uptime | sed 's/.*load averages: //')"
-ps aux | grep -E "yardstick|litert_lm|llm-bench|gsm8k|litert-lm|mlx|python|bazel" | grep -v -E "grep|claude|run_all|leg.sh" | awk '$3>20{print "   other proc (>20% cpu):", $2, $3, $11}'
+ps aux | grep -E "yardstick|litert_lm|llm-bench|gsm8k|litert-lm|mlx|python|bazel" | grep -v -E "grep|<another app>|run_all|leg.sh" | awk '$3>20{print "   other proc (>20% cpu):", $2, $3, $11}'
 # --- (1) text runs, new dylib (new_06b_11 already done at 04:56)
 $LEG $NEW $M/p1024_06b_9flags/model.litertlm  new_06b_9  run
 $LEG $NEW $M/p1024_4b_11flags/model.litertlm  new_4b_11  run

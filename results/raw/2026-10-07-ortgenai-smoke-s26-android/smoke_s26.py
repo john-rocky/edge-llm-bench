@@ -110,7 +110,7 @@ def probe():
     except OSError:
         log(f"probe lock: HELD ({LOCK})")
     log("probe hold: " + (open(HOLD).read().strip() if os.path.exists(HOLD) else "none"))
-    # anchored on the interpreter: an unanchored pattern also matches every Claude session whose
+    # anchored on the interpreter: an unanchored pattern also matches every process of another app whose
     # prompt text mentions android/bench/run_cell.py (three on 2026-10-07 22:31)
     drivers = subprocess.run(["pgrep", "-fl", "^[^ ]*[p]ython[0-9.]* [^ ]*android/bench/run_"],
                              capture_output=True, text=True).stdout.strip()

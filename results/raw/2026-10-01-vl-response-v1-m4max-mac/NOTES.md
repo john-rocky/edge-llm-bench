@@ -35,7 +35,7 @@ launches (and in the 2 probe launches), as on 2026-09-24 (6–9 ms).
 Spread: both CPU cells repeat within ±3 % (InternVL3-1B launch 3 +2.5 %). The Qwen2-VL GPU cell's launch 1 is +61 % (1.719 vs
 1.061 / 1.070); finding 3. Foreign load: InternVL3-1B GPU launches had `mds_stores` 88 %,
 `duetexpertd` 22–63 % and `spindump` 90 % around them (the cell fails at compile either way);
-Qwen2-VL GPU launches 2–3 ran next to a Chrome renderer at 80–86 % and Chrome at 22–24 %; every
+Qwen2-VL GPU launches 2–3 ran next to another app at 80–86 % and one at 22–24 %; every
 other launch saw no foreign process ≥ 20 %. Thermal nominal and no CPU speed limit at every launch.
 
 ## Findings
@@ -65,7 +65,7 @@ other launch saw no foreign process ≥ 20 %. Thermal nominal and no CPU speed l
    and 115.5 / 118.1 tok/s in launches 2–3; prefill is the same (1,942 vs 1,951 tok/s). Two more
    launches a minute later with the cache in place (`probes/qwen2vl-gpu-warmcache/`, not a cell)
    both came out like launches 2–3: 1.074 / 1.077 s, decode 118.0 / 115.2 tok/s — the first of
-   them next to a Chrome renderer at 90 % and `bird` at 38 %. So the slow launch is the
+   them next to another app at 90 % and `bird` at 38 %. So the slow launch is the
    first-ever launch, not the first launch of a cell; whether the weight / program cache build or
    the first read of the 1.8 GB file is what costs it is not separated here (both were cold
    together). The median stands; launch 1 is what an app's first VL request after install would

@@ -1,18 +1,18 @@
 2026-11-21 17:46:06 window start (LIMIT 1670 s); lock: <window> timing pid 82620 since 2026-11-21T17:46:06+0900; load { 4.61 4.16 4.46 }
-  top:  77.2 74062 /Users/USER/.docker/cli-plugins/docker-desktop
-  top:  63.9  1401 /Applications/cmux.app/Contents/MacOS/cmux
+  top:  77.2 74062 another app
+  top:  63.9  1401 the terminal app
   top:  38.3  1067 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:   9.7 88663 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/157.0.8103.51/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
-  top:   8.2  1416 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  top:   9.7 88663 another app
+  top:   8.2  1416 another app
   top:   5.4  1391 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
-  top:   5.0 97146 agy
-  top:   3.9 78124 /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/157.0.8103.51/Helpers/Google Chrome Helper (Aperitif Renderer).app/Contents/MacOS/Google Chrome Helper (Aperitif Renderer)
+  top:   5.0 97146 another app
+  top:   3.9 78124 another app
 2026-11-21 17:46:06 settle 20 s
 2026-11-21 17:46:26 load after settle: { 4.92 4.25 4.48 }
-  top:  73.3 74062 /Users/USER/.docker/cli-plugins/docker-desktop
+  top:  73.3 74062 another app
   top:  39.0  1067 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
-  top:  21.4  1401 /Applications/cmux.app/Contents/MacOS/cmux
-  top:   7.3 97538 /Users/USER/.local/bin/claude
+  top:  21.4  1401 the terminal app
+  top:   7.3 97538 another app
   top:   6.5  1391 /System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension
   yardstick /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick: 45253952 bytes, modified Nov 16 11:05:14 2026 sha256 5979d96c6f599a3bcddaecc80f748d508c803000627e92b0f7cdd59707d8c797
     /Users/USER/code/edge-llm-bench/.build/dd-mac/Build/Products/Release/yardstick:
