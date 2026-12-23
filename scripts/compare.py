@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
 """Compare a model's same-bits files in one session on one device.
 
+This text is for people who change the program; DESCRIPTION is what --help prints.
+
 docs/compare.md is the user's page. The Mac (--device m4max) runs the selected files in the foreground, or through its
 timing queue when the machine has one (--now starts at once all the same). A phone (--device s26, pixel8a,
 pixel11pro, iphone18pro) runs the model list's own rows for that device, byte for byte, as one ordinary
 dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
 Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
 leaves them out; --report prints one folder's numbers. A Linux x86-64 host (--device linux-cpu) runs the
-llama.cpp and LiteRT-LM files on its CPU through scripts/run_linux_cpu.py.
+llama.cpp and LiteRT-LM files on its CPU through scripts/run_linux_cpu.py. Without --device it is the computer this runs on.
 
 Scope: honest operator mistakes and the record shapes written by the Mac runners.
 Out of scope: deliberately setting TMPDIR under results/, redirecting links or
-swapping files during a sitting (review findings 1 and 3).
+swapping files during a sitting.
 """
 import argparse
 from collections import defaultdict
 import contextlib
 import datetime
 from http.client import HTTPException
+import itertools
 import json
 import math
 import os
 from pathlib import Path
+import platform as this_system
 import re
 import shlex
 import shutil
@@ -39,7 +43,9 @@ from bench_common import atomic_write
 import bench_setup
 import build_summary
 import cell_gate
+import compare_extra
 import compare_screen
+import compare_starts
 import dashboard_plan
 import mac_program
 import measured_files
@@ -49,9 +55,20 @@ import model_list
 import render_dashboard
 import render_leaderboard
 import run_flags
+import stored_reply
 import run_mac_matrix
 import validate_cells
 
+DESCRIPTION = """Measure one model in LiteRT-LM, llama.cpp and MLX with files that store the weights at the same number of
+bits, and print the comparison. Without --device it measures this computer."""
+EXAMPLES = """examples:
+  ./bench compare --list                                 the models to choose from
+  ./bench compare Qwen/Qwen3-0.6B --set w4 --dry-run     what it would do, in minutes and MB
+  ./bench compare Qwen/Qwen3-0.6B --set w4 --fetch       download what is missing
+  ./bench compare Qwen/Qwen3-0.6B --set w4               measure, then print the comparison
+  ./bench compare myteam/MyModel --set w4 --file litert-lm=my.litertlm --file llama.cpp=my.gguf
+
+docs/compare.md explains the report."""
 ROOT = model_list.ROOT
 TASKS = model_list.TASKS["mac"]
 DEFAULT_RUN_SECONDS = {
@@ -62,8 +79,10 @@ DEFAULT_RUN_SECONDS = {
 TEXT_TASKS = ("short-chat", render_leaderboard.LONG_CONTEXT_TASK_PREFIX)
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
 UNFINISHED = "the measurement did not finish"
-DEVICE = "m4max"    # --device without a word: the Mac of the model list, which stands for this Mac
-MEMORY_SHARE = 0.6  # of the Mac's memory, the largest file the direct form starts
+DEVICE = "m4max"    # the Mac of the model list, which stands for this Mac
+DEVICE_WORDS = {"mac": DEVICE, "linux": "linux-cpu"}  # what a person may call them
+MEMORY_SHARE = 0.6  # of this computer's memory, the largest file the direct form starts
+COMPILED_SHARE = 1.05  # of a Core AI file's size, the copy macOS compiles (1.00 to 1.03 in eight, macOS 27.0)
 CACHE_SHARE = 1.3   # of a file's size, the most one launch of LiteRT-LM caches (prefetch_models.py runtime_cache)
 CACHES = ".litert-cache"
 SPARE_BYTES = 5_000_000_000  # what the direct form leaves free beside those caches
@@ -117,7 +136,8 @@ def hold_seconds(cells):
     for _, record in build_summary.iter_device_records([str(ROOT / "results/raw")]):
         if build_summary.platform_of(record) != "mac":
             continue
-        duration = run_seconds(record.get("metrics") or {})
+        wall = (record.get("conditions") or {}).get("launchWallSeconds")  # an ExecuTorch run: its whole process
+        duration = run_seconds({**(record.get("metrics") or {}), **({"wallSeconds": wall} if wall else {})})
         if duration is None:
             continue
         durations[record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")].append(duration)
@@ -135,37 +155,131 @@ def hold_seconds(cells):
         runs = int(opts.get("runs", os.environ.get("RUNS", 4)))
         cooldown = int(opts.get("cooldown", os.environ.get("BASE_COOLDOWN",
                                                            model_list.MAC_COOLDOWN_SECONDS))) if i else 0
+        arm = run_mac_matrix.arm_of(runtime, opts.get("backend"))
         # A LiteRT-LM cell names repo/name/file; its records name the repo/name
-        observed = history.get((runtime, mid, task), history.get((runtime, "/".join(mid.split("/")[:2]), task),
-                                                                task_history.get((runtime, task))))
-        seconds = observed if observed is not None else DEFAULT_RUN_SECONDS[runtime]
-        total += runs * (seconds + RUN_OVERHEAD_SECONDS) + cooldown
-        print(f"Hold estimate {runtime} {mid} {task}: {runs} x ({seconds:g}s + {RUN_OVERHEAD_SECONDS}s) "
-              f"({'history' if observed is not None else 'default'}) + {cooldown}s cooldown")
+        observed = history.get((arm, mid, task), history.get((arm, "/".join(mid.split("/")[:2]), task),
+                                                            task_history.get((arm, task))))
+        seconds = observed if observed is not None else DEFAULT_RUN_SECONDS.get(runtime, compare_extra.RUN_SECONDS)
+        first_load, pause = compare_extra.added_seconds(runtime)
+        overhead = RUN_OVERHEAD_SECONDS + pause
+        total += runs * (seconds + overhead) + cooldown + first_load
+        print(f"Hold estimate {runtime} {mid} {task}: {runs} x ({seconds:g}s + {overhead}s) "
+              f"({'history' if observed is not None else 'default'}) + {cooldown}s cooldown"
+              + (f" + up to {first_load}s for the first load, which compiles the model and is not counted"
+                 if first_load else ""))
     hold = math.ceil(total * HOLD_MARGIN + HOLD_SETUP_SECONDS)
     print(f"Hold-max: {hold}s ({total:g}s cells + {HOLD_MARGIN - 1:.0%} margin "
           f"+ {HOLD_SETUP_SECONDS}s setup/cleanup)")
     return hold
 
 
-def resolve_model(base):
+def this_computer():
+    """What --device is without a word: the computer this runs on, or None when compare cannot measure it."""
+    if sys.platform == "darwin":
+        return DEVICE
+    if sys.platform.startswith("linux") and this_system.machine() == "x86_64":
+        return "linux-cpu"
+    return None
+
+
+def file_words(runtimes):
+    """The --file words for a model of one's own."""
+    return " ".join(f"--file {runtime}=PATH" for runtime in runtimes if runtime != "mlx-swift")
+
+
+def unknown_model(data, name, why):
+    """The refusal of a name: the listed models that look like it, and where the names are."""
+    near = ", ".join(f"{model['id']} ({model['base']})" for model in model_list.nearest(data, name))
+    return ValueError(f"{name}: {why}." + (f" The nearest names here: {near}." if near else "")
+                      + "\nAll names: ./bench compare --list\nFor files of your own, any name will do. Name one file for each "
+                        f"runtime: ./bench compare {name} --set w4 {file_words(model_files.RUNTIMES)}")
+
+
+def own_model(name):
+    """A model that only this reader has. Every file of it comes with --file, and no server is asked about it."""
+    without = {runtime: {"missing": "no --file was given for it"} for runtime in model_files.RUNTIMES}
+    short = name.split("/")[-1]
+    return {"id": short, "name": short, "base": name, "thinking": None, "files": [], "skip": {},
+            "sets": {name: without for name in model_files.SETS}}
+
+
+def resolve_model(base, own=()):
+    """The model of a name: a listed one (short name or ORG/NAME), one whose files are all the reader's `own` (the values
+    of --file, for two runtimes or more), or what the Hugging Face Hub says of ORG/NAME."""
     data = model_list.load()
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
-    model = next((m for m in data["models"] if m["base"].casefold() == base.casefold()), None)
+    model = model_list.find(data, base)
+    if model is None and not re.fullmatch(r"[\w.-]+(/[\w.-]+)?", base):
+        raise unknown_model(data, base, "a model's name has the form ORG/NAME")
+    if model is None and len({value.partition("=")[0] for value in own}) > 1:
+        return data, own_model(base), known
     if model is None:
-        if not re.fullmatch(r"[\w.-]+/[\w.-]+", base):
-            raise ValueError("expected ORG/NAME")
+        if "/" not in base:
+            raise unknown_model(data, base, "no model here has this short name")
         # Supplying known makes add a purely in-memory discovery, including its bit cache.
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         try:
-            model = model_list.add(data, base, ["pipeline"], None, today, known=known)
+            model = model_list.add(data, base, ["pipeline"], None, today, known=known, runtimes=model_files.RUNTIMES)
         except urllib.error.HTTPError as exc:
             # The Hub answers 401 for a repo that does not exist, as for one it does not show to this caller.
             if exc.code in (401, 403, 404) and base in (exc.url or ""):
-                raise ValueError(f"{base}: the Hugging Face Hub has no such model, or it is gated "
-                                 f"(HTTP {exc.code})") from None
+                raise unknown_model(data, base, "it is not in this repository's list, and the Hugging Face Hub has no such model, "
+                                                f"or it is gated (HTTP {exc.code})") from None
             raise
+        except (urllib.error.URLError, HTTPException, ConnectionError, TimeoutError) as exc:
+            raise unknown_model(data, base, "it is not in this repository's list, and the Hugging Face Hub, which would know it, did "
+                                            f"not answer ({getattr(exc, 'reason', None) or exc or type(exc).__name__})") from None
     return data, model, known
+
+
+def comparable(model, runtimes, platform):
+    """{set: files} of what can be compared: at the bits of the set, two of the runtimes or more have a tested file."""
+    found = {name: [file for runtime in runtimes if (file := model_list.pick(model, name, runtime, "gpu", platform))]
+             for name in model_files.SETS}
+    return {name: files for name, files in found.items() if len(files) > 1}
+
+
+def too_few(model, target_set, runtimes, platform):
+    """The refusal of a comparison with fewer than two sides, with the sets that have them."""
+    sets = " or ".join(f"--set {name}" for name in comparable(model, runtimes, platform))
+    closed = [f"\n{compare_screen.NAMES[runtime]}: {what}" for runtime in runtimes if (what := behind_a_sign_in(model, runtime))]
+    return ValueError(f"{target_set}: at least two runtime files are needed for a comparison, and {model['base']} has fewer "
+                      f"with these bits. " + (f"It can be compared with {sets}." if sets else
+                                              "What can be compared: ./bench compare --list") + "".join(closed))
+
+
+def print_models(device):
+    """What a reader can compare on this computer: each model of the list with tested files of two runtimes at the same bits,
+    and what their download takes. The smallest first."""
+    data = model_list.load()
+    if device == "linux-cpu":
+        import linux_engines
+        where, platform = "this Linux computer", device
+        runtimes = [runtime for runtime in model_files.RUNTIMES if runtime in linux_engines.releases()]
+    elif (data["devices"].get(device) or {}).get("platform") == "mac":
+        where, platform, runtimes = "this Mac", "mac", model_files.RUNTIMES
+    else:
+        raise ValueError("--list shows what a Mac or a Linux computer can compare. For a phone, ./bench compare MODEL --device "
+                         f"{device} --dry-run says whether it can.")
+    limit, rows, large = MEMORY_SHARE * memory_bytes(), [], 0
+    for model in data["models"]:
+        sets = comparable(model, runtimes, platform)
+        fits = {name: sum(file["bytes"] for file in files) for name, files in sets.items()
+                if max(file["bytes"] for file in files) <= limit}
+        large += bool(sets) and not fits
+        if fits:
+            rows.append((min(fits.values()), model["id"], model["base"],
+                         ", ".join(f"{name} ({bench_setup.megabytes(size)})" for name, size in fits.items())))
+    wide = [max((len(row[column]) for row in rows), default=0) for column in (1, 2)]
+    print(f"{len(rows)} models can be compared on {where}. Type the short name or the full one.\n")
+    print(f"{'Short name':<{wide[0]}}  {'Full name':<{wide[1]}}  --set (download)")
+    for _, short, full, sets in sorted(rows):
+        print(f"{short:<{wide[0]}}  {full:<{wide[1]}}  {sets}")
+    if large:
+        print(f"\n{large} more need more memory than this computer has.")
+    if rows:
+        print(f"\nTo download the first one: ./bench compare {min(rows)[1]} --set {min(rows)[3].split()[0]} --fetch")
+    print(f"For files of your own: ./bench compare myteam/MyModel --set w4 {file_words(runtimes)}")
 
 
 def bit_label(bits):
@@ -175,34 +289,45 @@ def bit_label(bits):
     return f"{widths}; {bits['bpw']} bits/weight"
 
 
-def overrides(values, target_set):
+def overrides(values, target_set, runtimes=model_files.RUNTIMES):
+    """The reader's own files. `runtimes`: those that this device measures."""
     found = {}
+    *others, last = runtimes
+    use = f"use {', '.join(others)} or {last}" if others else f"use {last}"
+    example = [runtime for runtime in runtimes if runtime in model_files.RUNTIMES][-1]
     for value in values:
         runtime, sep, name = value.partition("=")
         if not sep or not name:
-            raise ValueError("--file expects RUNTIME=PATH")
+            raise ValueError(f"--file {value}: write it as RUNTIME=PATH, for example --file {example}=/path/to/the/file")
+        if runtime in model_files.RUNTIMES + model_files.EXTRA_RUNTIMES and runtime not in runtimes:
+            raise ValueError(f"{compare_screen.NAMES[runtime]} is not measured here: {use}")
+        if runtime not in runtimes:
+            raise ValueError(f'unknown runtime "{runtime}": {use}')
         if runtime in found:
             raise ValueError(f"duplicate --file for {runtime}")
         path = Path(name).expanduser().absolute()
         if not path.exists():
             raise ValueError(f"local file not found: {path}")
-        if runtime not in model_files.RUNTIMES:
-            raise ValueError(f"{runtime}: model_bits has no same-bits reader for this runtime "
-                             "(ExecuTorch .pte is currently unsupported)")
         try:
             if path.suffix == ".gguf" and not path.is_dir():
                 names = model_bits.shard_names(path.name, (p.name for p in path.parent.iterdir()))
                 if path.name not in names:
                     raise ValueError("requested file is not a member of its named GGUF split")
-            bits = model_bits.read_model(str(path))
+            config = (compare_extra.fetched_config(runtime, path, hub_cache())
+                      if runtime in model_files.EXTRA_RUNTIMES else None)
+            bits = model_bits.read_model(str(path), **({"config": config} if config else {}))
         except model_files.UNREADABLE as exc:
             raise ValueError(f"{path}: cannot read bits: {exc}") from exc
         actual = model_files.set_of(bits)
         if actual != target_set:
-            raise ValueError(f"{runtime} {path}: requested set {target_set}, read set "
-                             f"{actual or 'none'} ({bit_label(bits)})")
+            raise ValueError(f"{compare_screen.NAMES[runtime]}: {path} holds {bit_label(bits)}. " + (
+                f"Those are the bits of --set {actual}, and this comparison is --set {target_set}. Use --set {actual} for this file."
+                if actual else f"No comparison takes such a file: it has to be one of --set {', '.join(model_files.SETS)}."))
         if bits["format"] != model_files.FORMATS[runtime]:
             raise ValueError(f"{runtime}: expected {model_files.FORMATS[runtime]}, read {bits['format']}")
+        if runtime in model_files.EXTRA_RUNTIMES:
+            found[runtime] = compare_extra.local_file(runtime, path, bits)
+            continue
         if path.is_dir():
             if not mlx_complete(path):
                 raise ValueError(f"{path}: incomplete local MLX directory (weights, config or tokenizer missing)")
@@ -243,8 +368,9 @@ def select_files(model, known, target_set, local, platform="mac"):
                 raise ValueError(f"{model_list.ref_of(file)}: stored read bits do not match {target_set}/{runtime}")
             selected.append({**file, "ref": model_list.ref_of(file), "bits": bits})
         else:
-            reason = slot if isinstance(slot, dict) else {}
-            print(f"{runtime}: missing from {target_set}: {reason.get('missing', 'no public file')}")
+            reason, gated = slot if isinstance(slot, dict) else {}, gated_file(model, runtime)
+            why = f"{gated} can be read only after a sign-in" if gated else reason.get("missing", "no public file")
+            print(f"{runtime}: missing from {target_set}: {why}")
             near = list(reason.get("other_files", []))
             near.extend(f"{model_list.ref_of(f)} ({f['set']}, {bit_label(known[f['sha256']])})"
                         for f in model["files"] if f["runtime"] == runtime and f["set"] is not None)
@@ -290,7 +416,7 @@ def make_cells(model, selected, campaign):
         runtime = file["runtime"]
         if "local" in file:
             file["repo"] = f"local/{campaign}-{runtime}"
-            mid = file["repo"]
+            mid = compare_extra.model_id(file, model) if runtime in model_files.EXTRA_RUNTIMES else file["repo"]
         elif all((runtime, task) in tracked for task in TASKS):
             mid = tracked[runtime, TASKS[0]].split()[2]
         else:
@@ -318,14 +444,17 @@ def make_cells(model, selected, campaign):
     rows = []
     for task in TASKS:
         for file in selected:
+            extra = file["runtime"] in model_files.EXTRA_RUNTIMES
+            if extra and task != compare_extra.TEXT:
+                continue
             if (file["runtime"], task) in tracked:
                 rows.append(tracked[file["runtime"], task])
                 continue
-            options = ["runs=4"]
+            options = ["runs=4", *(file["options"] if extra else [])]
             if file["bytes"] > model_list.HEAVY_BYTES:
                 options.append("cooldown=60")
             options.append("context-tokens=2048")
-            if "local" in file:
+            if "local" in file and not extra:
                 options.append("local=1")
             rows.append(" ".join(["mac", file["runtime"], file["model_id"], task, *options]))
     cells = "\n".join([model_list.MAC_ANCHOR, *rows]) + "\n"
@@ -348,7 +477,7 @@ def yardstick():
     return program
 
 
-def run_command(campaign, plan, raw, summary):
+def run_command(campaign, plan, raw, summary, files=()):
     """The Mac runner over the plan's cells, with the staged inputs only."""
     home = plan / "models/.home"
     hf_home = home / ".cache/huggingface"
@@ -358,24 +487,26 @@ def run_command(campaign, plan, raw, summary):
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
             f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
-            "HF_HUB_OFFLINE=1", "ROUNDS=1",
+            "HF_HUB_OFFLINE=1", "ROUNDS=1", *compare_extra.runner_env(plan / "models", files),
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
 
 
 def memory_bytes():
-    """This Mac's memory."""
+    """This computer's memory."""
+    if sys.platform != "darwin":
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
     return int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True))
 
 
 def require_memory(files):
-    """Refuse a file that takes more than MEMORY_SHARE of this Mac's memory. The model list's own limit for the Mac is
+    """Refuse a file that takes more than MEMORY_SHARE of this computer's memory. The model list's own limit for the Mac is
     set for one machine and stays for the queue's runs."""
     memory = memory_bytes()
     for file in files:
         if file["bytes"] > MEMORY_SHARE * memory:
             raise ValueError(f"{file['ref']} is {file['bytes'] / 1e9:.1f} GB, more than {MEMORY_SHARE:.0%} of this "
-                             f"Mac's memory ({memory / 1e9:.1f} GB)")
+                             f"{'Mac' if sys.platform == 'darwin' else 'computer'}'s memory ({memory / 1e9:.1f} GB)")
 
 
 def caches_with_the_models():
@@ -394,21 +525,36 @@ def cache_need(files):
     return folder, int(CACHE_SHARE * max((file["bytes"] for file in files if file["runtime"] == "litert-lm"), default=0))
 
 
+def compiled_need(files):
+    """Bytes of the compiled copy that macOS keeps of the Core AI model."""
+    return int(COMPILED_SHARE * sum(file["bytes"] for file in files if file["runtime"] == "core-ai"))
+
+
 def disk_line(files):
     folder, need = cache_need(files)
     where = "the run's own folder" if caches_with_the_models() else folder
+    compiled = compiled_need(files)
     return ("Disk: the model files are linked, not copied." +
-            (f" LiteRT-LM writes up to about {need / 1e9:.1f} GB of caches to {where} while it runs." if need else ""))
+            (f" LiteRT-LM writes up to about {need / 1e9:.1f} GB of caches to {where} while it runs." if need else "") +
+            (f" macOS compiles the Core AI model into a copy of about {compiled / 1e9:.1f} GB in "
+             f"~/{run_mac_matrix.COMPILED}. The run removes the copy it made." if compiled else ""))
 
 
 def require_disk(files):
     """Refuse a run whose caches would fill the disk. A run in the queue starts later, on another free space."""
     folder, need = cache_need(files)
-    free = shutil.disk_usage(folder).free
-    if need and free < need + SPARE_BYTES:
-        raise ValueError(f"The disk has {free / 1e9:.1f} GB free. LiteRT-LM writes up to about {need / 1e9:.1f} GB of "
-                         f"caches while it runs, and {SPARE_BYTES / 1e9:.0f} GB should stay free: free some space, then "
-                         "run the command again.")
+    compiled = compiled_need(files)
+    disks = defaultdict(list)
+    for place, size, words in (
+            (folder, need, f"LiteRT-LM writes up to about {need / 1e9:.1f} GB of caches while it runs"),
+            (Path.home(), compiled, f"macOS compiles the Core AI model into a copy of about {compiled / 1e9:.1f} GB")):
+        if size:
+            disks[os.stat(place).st_dev].append((place, size, words))
+    for needs in disks.values():
+        free = shutil.disk_usage(needs[0][0]).free
+        if free < sum(size for _, size, _ in needs) + SPARE_BYTES:
+            raise ValueError(f"The disk has {free / 1e9:.1f} GB free. {', '.join(words for *_, words in needs)}, and "
+                             f"{SPARE_BYTES / 1e9:.0f} GB should stay free: free some space, then run the command again.")
 
 
 @contextlib.contextmanager
@@ -422,6 +568,13 @@ def ended_by_signals():
     finally:
         for number, handler in before.items():
             signal.signal(number, handler)
+
+
+def size_limit(device, queue):
+    """The largest file a run takes: the model list's limit in the queue, else require_memory's share of this Mac."""
+    if queue:
+        return device["max_file_bytes"]
+    return MEMORY_SHARE * memory_bytes() if sys.platform == "darwin" else math.inf
 
 
 @contextlib.contextmanager
@@ -482,18 +635,31 @@ def show_report(directory, screen):
         report(directory, False)
         return 0
     manifest = json.loads((directory / "compare.json").read_text())
+    if manifest.get("platform") == "linux-cpu":
+        import run_linux_cpu
+        return run_linux_cpu.show_report(directory, manifest, screen)
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
     problems = speed_problems(manifest, records)
     problems.update({key: f"{reason}, in the repeat too" for key, (kind, reason) in screen.flagged.items()
                      if kind == "HOT" and problems.get(key) == UNFINISHED})  # hot runs are recorded, not compared
-    arms = {row.key: warm_arm(found) for row in screen.rows
+    told = reply_words(records)
+    arms = {row.key: with_replies(warm_arm(found), row.key, told) for row in screen.rows
             if (found := [build_summary.as_csv_row(r) for r, _ in records
                           if (r["runtime"], r["model_id"], r["task"]) == row.key])}
     runs = {row.key: speed[0] for row in screen.rows if (speed := read_speed(directory, row))}
     import dashboard_job
-    failed = {tuple(line.split()[1:4]) for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])}
+    ended = {tuple(line.split()[1:4]) for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])}
+    failed = {row.key for row in screen.rows if row.cell in ended}
+    platform = {build_summary.as_csv_row(r)["platform"] for r, _ in records}   # a Mac's compare.json names none
+    arms = {key: arm for task in {key[2] for key in arms} for key, (_, arm) in render_leaderboard.settled(
+        *platform, task, {key: (key[0], arm) for key, arm in arms.items() if key[2] == task}).items()}
+    # of the runtimes on one part of the machine; the screen names one that ran on another (compare_screen.comparable)
+    alike = not any(render_leaderboard.not_ranked(*platform, a[2], (a[0], arms[a]), (b[0], arms[b]), metric)
+                    for a, b in itertools.combinations(arms, 2)
+                    if a[2] == b[2] and len({render_leaderboard.place(*platform, key[0]) for key in (a, b)}) == 1
+                    for metric in ("prefill_tps", "decode_tps"))
     screen.say()
-    for line in compare_screen.verdict(screen.rows, arms, problems, screen.flagged, screen.repeats, runs, failed):
+    for line in compare_screen.verdict(screen.rows, arms, problems, screen.flagged, screen.repeats, runs, failed, alike):
         screen.say(line)
     try:
         with contextlib.redirect_stdout(screen.out):
@@ -509,15 +675,21 @@ def show_report(directory, screen):
 
 def read_speed(directory, row):
     """(runs, prefill, decode) of one measurement of the plan, from the records written so far, as the report's
-    aggregate reads them; None without a record."""
-    rows = []
+    aggregate reads them; None without a record. On Linux a measurement is one start of an engine (compare_starts.py)."""
+    rows = {}
     for source, record, _ in run_mac_matrix.campaign_records(directory):
-        if (record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) == row.key:
+        how = record.get("conditions") or {}
+        if ((record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")) == row.key
+                and (row.start is None or (how.get("start"), how.get("repeated")) == (row.start, row.again))):
             found = build_summary.device_row(source, record, {}, raw_dirs=[str(directory.parent)])
             if found is not None:
-                rows.append(build_summary.as_csv_row(found))
+                rows[how.get("run") if row.start else len(rows)] = build_summary.as_csv_row(found)
     if not rows:
         return None
+    if row.start:
+        found = compare_starts.start_row(rows)
+        return len(rows), *(found and float(found[name]) for name in ("prefill_tps", "decode_tps"))
+    rows = list(rows.values())
     arm = warm_arm(rows)
     return len(rows), arm["prefill"], arm["warm"]
 
@@ -534,6 +706,31 @@ def warm_arm(rows):
         warm = render_leaderboard.arm_row([r for r in rows if r["cold_run"] == "False"])
         prefill = {key: warm[key] for key in prefill}
     return {**arm, **prefill}
+
+
+def reply_words(rows):
+    """{(runtime, model): words} of the files whose replies to the long text repeat themselves or are off the question
+    (run_flags.told_words)."""
+    texts = defaultdict(list)
+    for row, _ in rows:
+        if (row["task"] or "").startswith(TEXT_TASKS) and not (row["text_check"] or "").startswith("FAIL"):
+            texts[row["runtime"], row["model_id"]].append(row)
+    return {file: words for file, runs in texts.items() if (words := run_flags.told_words(runs))}
+
+
+def with_replies(arm, cell, words):
+    """A benchmark number has no reply of its own: the words of its file's replies stand beside it, so it is in no order either."""
+    if cell[2].startswith(TEXT_TASKS) or cell[:2] not in words:
+        return arm
+    return dict(arm, warm_told=words[cell[:2]], cold_told=words[cell[:2]])
+
+
+def told_apart(pair, told, every):
+    """(cell, words) of the first of `pair` whose file is in told (reply_words): why the two are in no order. None where neither is,
+    and where one reason stands beside every number of the table (`every`, its cells): the model does it, and the order stands."""
+    if len(said := {run_flags.reason_words(told.get(cell[:2], "")) for cell in every}) == 1 and said < set(run_flags.SAID.values()):
+        return None
+    return next(((cell, told[cell[:2]]) for cell in pair if cell[:2] in told), None)
 
 
 def prefill_ratio(left, right):
@@ -558,7 +755,7 @@ def speed_problems(manifest, records):
     for cell in unmeasured_cells(manifest, records):
         answers = checks[cell[:2]]
         if answers and all(answer.startswith("FAIL") for answer in answers):
-            why = (f"all {len(answers)} answers to the long text failed the check for empty, repeating or off-topic text, "
+            why = (f"all {len(answers)} answers to the long text are empty or meaningless, or the text never reached the model, "
                    "and a fast wrong answer is not a result")
         elif not ran[cell]:
             why = UNFINISHED
@@ -566,7 +763,7 @@ def speed_problems(manifest, records):
             why = ("the engine ran another number of tokens than the benchmark asks for"
                    if refused[cell].startswith("no number: ran") else "its answers to the long text were not checked")
         else:
-            why = "none of its runs can be counted"
+            why = compare_screen.NOT_COUNTED
         problems[cell] = why
     return problems
 
@@ -682,21 +879,41 @@ def mlx_types():
     return set(fallback["model_types"])
 
 
+def gated_file(model, runtime):
+    """A file of this runtime that the Hugging Face Hub shows only after a sign-in, or None."""
+    return next((entry["ref"] for entry in model.get("unread", [])
+                 if entry["runtime"] == runtime and re.search(r"HTTP Error 40[13]\b", entry.get("error", ""))), None)
+
+
+def behind_a_sign_in(model, runtime):
+    """What to do about a gated_file, or None."""
+    ref = gated_file(model, runtime)
+    if not ref:
+        return None
+    org, name, *file = ref.split("/")
+    repo, file = f"{org}/{name}", "/".join(file)
+    return (f"{ref} can be read only after a sign-in, so its bits are not known. Accept its licence on "
+            f"https://huggingface.co/{repo}, get it with `hf auth login` and `hf download {f'{repo} {file}'.strip()}`, "
+            f"then add --file {runtime}=PATH")
+
+
 def left_out(model, target_set, files):
     """[(runtime, why)] of the runtimes that have no file in this comparison."""
     slots = model["sets"].get(target_set, {})
-    return [(runtime, (slots[runtime].get("missing") if isinstance(slots.get(runtime), dict) else None)
+    return [(runtime, behind_a_sign_in(model, runtime)
+             or (slots[runtime].get("missing") if isinstance(slots.get(runtime), dict) else None)
              or "there is no public file with these bits")
             for runtime in model_files.RUNTIMES if runtime not in {file["runtime"] for file in files}]
 
 
-def engine_versions():
-    """The versions the Mac program names, {} without one."""
+def engine_versions(files=()):
+    """The versions the Mac program names, {} without one, and those of ExecuTorch and Core AI for their files."""
     try:
         program = mac_program.find(ROOT)
     except ValueError:  # $YS_BIN names no file: the run itself says so
         program = None
-    return mac_program.versions(program.pins) if program else {}
+    return {**(mac_program.versions(program.pins) if program else {}),
+            **compare_extra.versions(files, program.pins if program else None)}
 
 
 def unsupported_mlx(files, args):
@@ -718,6 +935,18 @@ def unsupported_mlx(files, args):
             reason = f"unsupported model type: {model_type!r} (pinned mlx-swift-lm)"
             dropped.append({"runtime": file["runtime"], "ref": file["ref"], "reason": reason})
             print(f"Dropped mlx-swift {file['ref']}: {reason}")
+    return dropped
+
+
+def other_contexts(files):
+    """The listed Core AI files that are here and were exported for another context length than the command gives every
+    runtime, as unsupported_mlx names its own. (compare_extra.select has refused such a --file.)"""
+    dropped = []
+    for file in files:
+        if file["runtime"] == "core-ai" and "local" not in file and (source := published_source(file)):
+            if why := compare_extra.other_context(source / file["file"]):
+                dropped.append({"runtime": file["runtime"], "ref": file["ref"], "reason": why})
+                print(f"Dropped {file['runtime']} {file['ref']}: {why}")
     return dropped
 
 
@@ -765,6 +994,8 @@ def mlx_complete(directory):
 
 def verified_source(file, directory):
     try:
+        if file["runtime"] in model_files.EXTRA_RUNTIMES:
+            return compare_extra.verified(file, directory)
         complete = (all(present(directory / name) for name in model_list.shards(file))
                     if file["file"] else mlx_complete(directory))
         return complete and answer_check.content_key(directory / file["file"]) == file["sha256"]
@@ -804,6 +1035,14 @@ def published_source(file):
                  if verified_source(file, directory)), None)
 
 
+def source_of(file):
+    """The directory the model file lies in, or None while it is not here."""
+    if "local" in file:
+        path = Path(file["local"])
+        return path if path.is_dir() else path.parent
+    return Path(file["source_directory"]) if "source_directory" in file else published_source(file)
+
+
 def stage_published(file, root):
     """Stage verified local inputs only; no Hub requests in the queue path."""
     source = Path(file["source_directory"]) if "source_directory" in file else published_source(file)
@@ -820,8 +1059,44 @@ def stage_published(file, root):
         shutil.copytree(source, dest, copy_function=link_file)
 
 
+def download(ref, repo, revision, dest, choose):
+    """The files of a Hub revision that `choose` names, where they are not whole in dest."""
+    found, available = model_bits.hub_files(repo, revision)
+    if found != revision:
+        raise ValueError(f"{ref}: selected revision changed")
+    names = choose(available)
+    # Inspect the metadata so partial downloads are replaced, not trusted.
+    missing = []
+    for name in names:
+        path = dest / name
+        size = available[name]["size"]
+        digest = available[name].get("sha256")
+        if (not present(path) or (size is not None and path.stat().st_size != size)
+                or (digest and answer_check.sha256(path) != digest)):
+            missing.append(name)
+    # If every size matches but the content key differs, refresh the files.
+    for name in missing or names:
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        url = f"{model_bits.HUB}/{repo}/resolve/{revision}/{quote(name)}"
+        with model_bits.open_hub(url) as source, atomic_write(path, "wb") as target:
+            shutil.copyfileobj(source, target)
+            size = available[name]["size"]
+            if size is not None and target.tell() != size:
+                raise ValueError(f"{ref}: incomplete download of {name}")
+
+
+def fetch_tokenizer(file):
+    """The tokenizer and chat template an ExecuTorch file was exported with, from its checkpoint's repo."""
+    repo, revision, folder = compare_extra.tokenizer_source(file, source_of(file), hub_cache())
+    download(file["ref"], repo, revision, folder,
+             lambda available: [name for name in compare_extra.PROMPT_FILES if name in available])
+
+
 def fetch_published(file):
     """Populate a revision-addressed snapshot without changing ordinary model selection."""
+    if "local" in file:  # only an ExecuTorch file of one's own needs more than itself
+        return fetch_tokenizer(file)
     dest = snapshot(file)
     if not verified_source(file, dest):
         # Reuse a complete ordinary MLX directory if the repo cache was lost.
@@ -835,32 +1110,14 @@ def fetch_published(file):
                 with (local / name).open("rb") as source, atomic_write(dest / name, "wb") as target:
                     shutil.copyfileobj(source, target)
         else:
-            revision, available = model_bits.hub_files(file["repo"], file["revision"])
-            if revision != file["revision"]:
-                raise ValueError(f"{file['ref']}: selected revision changed")
-            names = (model_list.shards(file) if file["file"] else
+            download(file["ref"], file["repo"], file["revision"], dest, lambda available:
+                     compare_extra.published_names(file, available) if file["runtime"] in model_files.EXTRA_RUNTIMES else
+                     model_list.shards(file) if file["file"] else
                      model_bits.mlx_shards(available) + [n for n in model_bits.MLX_SIDE_FILES if n in available])
-            # Inspect the metadata so partial downloads are replaced, not trusted.
-            missing = []
-            for name in names:
-                path = dest / name
-                size = available[name]["size"]
-                digest = available[name].get("sha256")
-                if (not present(path) or (size is not None and path.stat().st_size != size)
-                        or (digest and answer_check.sha256(path) != digest)):
-                    missing.append(name)
-            # If every size matches but the content key differs, refresh the files.
-            for name in missing or names:
-                path = dest / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                url = f"{model_bits.HUB}/{file['repo']}/resolve/{revision}/{quote(name)}"
-                with model_bits.open_hub(url) as source, atomic_write(path, "wb") as target:
-                    shutil.copyfileobj(source, target)
-                    size = available[name]["size"]
-                    if size is not None and target.tell() != size:
-                        raise ValueError(f"{file['ref']}: incomplete download of {name}")
     if not verified_source(file, dest):
         raise ValueError(f"{file['ref']}: fetched model is incomplete or does not match selected content")
+    if file["runtime"] == "executorch":
+        fetch_tokenizer(file)
 
 
 def anchor_file(selected):
@@ -875,9 +1132,15 @@ def anchor_file(selected):
     return {**anchor, "model_id": repo, "ref": model_list.ref_of(anchor)}
 
 
+def complete(file):
+    source = source_of(file)
+    return source is not None and (file["runtime"] != "executorch"
+                                   or compare_extra.tokenizer_ready(file, source, hub_cache()))
+
+
 def missing_models(files, anchor):
     required = files + ([anchor] if anchor else [])
-    return [file for file in required if "local" not in file and published_source(file) is None]
+    return [file for file in required if not complete(file)]
 
 
 def fetch_command(args):
@@ -893,13 +1156,31 @@ def fetch_command(args):
 def bench_command(args, *mode):
     """This comparison as a person types it."""
     return shlex.join(["./bench", "compare", args.model, "--set", args.set,
-                       *(["--device", args.device] if args.device != DEVICE else []),
-                       *(["--private"] if args.private else []),
-                       *(word for file in args.file for word in ("--file", file)), *mode])
+                       *(["--device", args.device] if args.device != this_computer() else []),
+                       *(["--private"] if args.private else []), *(["--now"] if args.now else []),
+                       *(["--quick"] if args.quick else []), *(word for file in args.file for word in ("--file", file)), *mode])
 
 
-def not_here(missing, args):
-    return (f"{compare_screen.file_count(missing)} {'is' if len(missing) == 1 else 'are'} not here yet. "
+def only_tokenizer(file):
+    """Whether an ExecuTorch file is here and just the tokenizer it was exported with is not."""
+    return file.get("runtime") == "executorch" and source_of(file) is not None
+
+
+def lacking(missing, programs=()):
+    """"2 model files (772 MB) and 2 programs (56 MB)": what a comparison still has to download."""
+    models = [file for file in missing if not only_tokenizer(file)]
+    parts = [compare_screen.file_count(models)] if models else []
+    if len(models) < len(missing):
+        parts.append("the tokenizer for ExecuTorch")
+    if programs:
+        size = bench_setup.megabytes(sum(program["bytes"] for program in programs))
+        parts.append(f"{len(programs)} program{'' if len(programs) == 1 else 's'} ({size})")
+    return " and ".join(parts)
+
+
+def not_here(missing, args, programs=()):
+    words = lacking(missing, programs)
+    return (f"{words[0].upper()}{words[1:]} {'is' if len(missing) + len(programs) == 1 else 'are'} not here yet. "
             f"Download first: {bench_command(args, '--fetch')}")
 
 
@@ -910,12 +1191,19 @@ def fetch_missing(files, args, screen, anchor=None):
     missing = missing_models(files, anchor)
     chosen = [file["ref"] for file in files]
     if missing:
-        screen.say(f"Downloading {compare_screen.file_count(missing)}.")
+        screen.say(f"Downloading {lacking(missing)}.")
     for number, file in enumerate(missing, 1):
         size = f" ({bench_setup.megabytes(file['bytes'])})" if file.get("bytes") else ""
-        print(f"Fetching {file['ref']}{size}", flush=True)
-        screen.say(f"{number} of {len(missing)}  {compare_screen.name_of(file)}"
-                   + ("" if file["ref"] in chosen else ": the small model that every comparison runs first, as a reference"))
+        if only_tokenizer(file):
+            print(f"Fetching the tokenizer for {file['ref']}", flush=True)
+            repo = compare_extra.tokenizer_source(file, source_of(file), hub_cache())[0]
+            screen.say(f"{number} of {len(missing)}  The tokenizer of {repo}: ExecuTorch reads the text with it")
+        else:
+            print(f"Fetching {file['ref']}{size}", flush=True)
+            screen.say(f"{number} of {len(missing)}  {compare_screen.name_of(file)}"
+                       + (", and the tokenizer of its model" if file.get("runtime") == "executorch" else "")
+                       + ("" if file["ref"] in chosen else
+                          ": the small model that every comparison runs first, as a reference"))
         try:
             fetch_published(file)
         except (OSError, HTTPException) as exc:
@@ -949,12 +1237,15 @@ def stage_models(root, files):
 def populate_models(root, files):
     """Populate only campaign-owned models, including the CLI's default home layouts."""
     for file in files:
-        if "local" in file:
+        if file["runtime"] in model_files.EXTRA_RUNTIMES:
+            compare_extra.stage(file, source_of(file), run_mac_matrix.artifact_directory(root, file), link_file,
+                                bit_label(file["bits"]))
+        elif "local" in file:
             stage_local(file, root)
         else:
             stage_published(file, root)
         staged = run_mac_matrix.artifact_path(root, file)
-        digest = answer_check.content_key(staged)
+        digest = answer_check.content_key(staged, file["runtime"])
         if digest != file["sha256"]:
             raise ValueError(f"{file['ref']}: staged artifact does not match selected content")
 
@@ -1019,6 +1310,8 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
             if source is None:
                 raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
             file["source_directory"] = str(source.resolve())
+        if file["runtime"] == "executorch":  # a queued run stages again under another Hub cache
+            file["tokenizer_directory"] = str(compare_extra.tokenizer_source(file, source_of(file), hub_cache())[2])
     stage_models(plan / "models", files)
     try:
         campaign_dir = raw / campaign
@@ -1133,6 +1426,8 @@ def screen_rows(data, rows, device, catalog=None):
         elif ids is not None and mid not in ids[None] and mid not in ids[runtime]:
             notes.append(f"held on {device}: the app's catalogs (compiled, {catalog or model_list.CATALOG.name}) "
                          f"have no {runtime} id {mid}: {row}")
+        elif why := compare_extra.phone_lacks(row, file, platform):
+            notes.append(f"held on {device}: {why}: {row}")
         else:
             kept.append((row, file))
     return kept, notes
@@ -1223,25 +1518,31 @@ def prepare_phone(args, data, model):
 
 def prepare(args):
     """Plan the comparison, then fetch, queue or run it -> the exit code (None: 0)."""
+    if args.quick and args.device != "linux-cpu":
+        raise ValueError(f"--quick is for a Linux computer, and this comparison runs on {args.device}")
     if args.device == "linux-cpu":
         import run_linux_cpu  # imports this module; the Linux arm plans and runs its own cells
         return run_linux_cpu.prepare(args)
-    data, model, known = resolve_model(args.model)
-    device = data["devices"].get(args.device)
-    if device and device["platform"] in PHONE_PLATFORMS:
+    devices = model_list.load()["devices"]
+    device = devices.get(args.device)
+    if not device or device["platform"] not in ("mac", *PHONE_PLATFORMS):
+        raise ValueError(f'unknown --device "{args.device}": leave it out for this computer, or use one of linux-cpu, '
+                         f"{', '.join(devices)}")
+    data, model, known = resolve_model(args.model, args.file)
+    if device["platform"] in PHONE_PLATFORMS:
         return prepare_phone(args, data, model)
-    if not device or device["platform"] != "mac":
-        raise ValueError(f"{args.device}: not linux-cpu, nor a Mac or phone of the model list "
-                         f"({', '.join(data['devices'])})")
     queue = None if args.now else queue_tool()
     # With a queue the console is read by the tools around it: it stays the planner's own.
     screen = compare_screen.Screen(verbose=bool(queue) or args.verbose)
     with screen.planning():
-        files = select_files(model, known, args.set, overrides(args.file, args.set), device["platform"])
+        local = overrides(args.file, args.set, model_files.RUNTIMES + model_files.EXTRA_RUNTIMES)
+        files = select_files(model, known, args.set, local, device["platform"])
+        extra, not_extra = compare_extra.select(model, known, args.set, local, files, size_limit(device, queue))
+        files += extra
         for file in files:
             print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
         if len(files) < 2:
-            raise ValueError(f"{args.set}: at least two runtime files are needed for a comparison")
+            raise too_few(model, args.set, model_files.RUNTIMES, device["platform"])
         if not queue and sys.platform == "darwin":
             require_memory(files)
         slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
@@ -1250,27 +1551,29 @@ def prepare(args):
         # A run in the foreground holds the timing lock from the first check that reads whole model files to the report.
         direct = not queue and not args.dry_run and not args.fetch and sys.platform == "darwin"
         with timing_window(args.device, label) if direct else contextlib.nullcontext():
-            return prepare_mac(args, data, device, model, files, queue, label, campaign, screen)
+            return prepare_mac(args, data, device, model, files, not_extra, queue, label, campaign, screen)
 
 
-def prepare_mac(args, data, device, model, files, queue, label, campaign, screen):
+def prepare_mac(args, data, device, model, files, not_extra, queue, label, campaign, screen):
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
-    absent = left_out(model, args.set, files)
+    absent = left_out(model, args.set, files) + not_extra
     if args.fetch:
-        screen.plan(model, args.set, files, absent, engine_versions())
+        screen.plan(model, args.set, files, absent, engine_versions(files))
         fetch_missing(files, args, screen, anchor_file(files))
-    dropped = unsupported_mlx(files, args)
+    dropped = unsupported_mlx(files, args) + other_contexts(files)
+    reasons = [(file["runtime"], "this version of it cannot run this type of model" if file["runtime"] == "mlx-swift" else
+                file["reason"]) for file in dropped]
     if dropped:
-        files = [file for file in files if file["runtime"] != "mlx-swift"]
+        files = [file for file in files if file["runtime"] not in dict(reasons)]
         if len(files) < 2:
             raise ValueError(f"{args.set}: at least two supported runtime files are needed for a comparison")
         cells, catalog = make_cells(model, files, campaign)
-        absent = [*absent, *((file["runtime"], "this version of it cannot run this type of model") for file in dropped)]
+        absent = [*absent, *reasons]
     if not args.fetch:
-        screen.plan(model, args.set, files, absent, engine_versions(), cells)
-    elif dropped:
-        screen.say("MLX is left out of the measurement: this version of it cannot run this type of model.")
+        screen.plan(model, args.set, files, absent, engine_versions(files), cells)
+    for runtime, why in reasons if args.fetch else ():
+        screen.say(f"{compare_screen.NAMES[runtime]} is left out of the measurement: {why}.")
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}\nSummary: {summary}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
@@ -1289,7 +1592,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign, screen
             names = "\n".join(f"  {file['runtime']} {file['model_id']} ({file['ref']})" for file in missing)
             raise ValueError(f"missing or incomplete model inputs:\n{names}\nRun {fetch_command(args)} first.")
     hold = hold_seconds(cells)
-    body = run_command(campaign, plan, raw, summary)
+    body = run_command(campaign, plan, raw, summary, files)
     command = queue_command(queue, body, label, hold,
                             released=not any(file.get("local") for file in files)) if queue else body
     print(f"{'Queue' if queue else 'Run'}: {shlex.join(command)}")
@@ -1297,7 +1600,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign, screen
         print(disk_line(files))
         if mac_program.find(ROOT) is None:
             print(f"There is no benchmark program here yet: run {mac_program.SETUP} before the measurement.")
-        screen.dry_run(hold, disk_line(files), bench_command(args), mac_program.find(ROOT) is not None)
+        screen.dry_run(hold, disk_line(files), bench_command(args), program=mac_program.find(ROOT) is not None)
         return
     if args.device in model.get("skip", {}) or (queue and any(f["bytes"] > device["max_file_bytes"] for f in files)):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
@@ -1307,15 +1610,19 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign, screen
     if not queue:
         require_disk(files)
     with contextlib.nullcontext() if queue else ended_by_signals():
+        screen.say(f"Checking {compare_screen.file_count(files)}.")
         write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped)
-        queue_id = None
+        queue_id, compiled = None, []
         try:
             if not queue:
+                compiled = run_mac_matrix.new_compiled_copies(plan / "models", files, yardstick().path)
                 return run_direct((("dry run", [*body, "--dry-run"]), ("run", body)), hold, raw / campaign, screen)
             queue_id = submit_queue(command)
         finally:
             if queue_id is None:  # the run has ended, or there will be none; a queued one removes them itself
                 run_mac_matrix.remove_staged(plan / "models")
+                for copy in run_mac_matrix.remove_compiled(compiled):
+                    screen.say(f"The copy that macOS compiled of the Core AI model is still there: {copy}")
     print(f"Queue ID: {queue_id}")
 
 
@@ -1359,15 +1666,24 @@ def recipe_key(record, manifest):
         thinking = record["model"].get("chatTemplateThinking", manifest.get("thinking"))
     template = conditions.get("chatTemplate") or "jinja"
     parameters = tuple(sorted((record.get("parameters") or {}).items()))
-    return parameters, thinking, template, conditions.get("sampler")
+    # An engine that keeps the sampler its model file names says so (LiteRT-LM on the Mac and the iPhone since
+    # 2026-12-23); how a token is picked is each engine's own setting, not part of the work two arms share.
+    sampler = conditions.get("sampler")
+    if isinstance(sampler, str) and sampler.startswith("model file"):
+        sampler = None
+    return parameters, thinking, template, sampler
 
 
 def comparison_rows(directory, manifest, hashes):
     """Records that can be attributed to a selected comparison arm."""
-    files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
+    files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
     if target_set not in model_files.SETS:
         raise ValueError(f"{directory}: comparison manifest has no valid set")
+    # a file named with --file stands in no list; its bits were read when the comparison began. read_from: as in models/file-bits.json,
+    # the names that tell a mixture of experts
+    render_leaderboard.READ_HERE.update({f["sha256"]: {**f["bits"], "read_from": f"{manifest.get('base')}/{f['ref']}"}
+                                         for f in manifest["files"] if "local" in f})
     screens = {}
     raw_dirs = [str(directory.parent)]
     for source, record, _ in run_mac_matrix.campaign_records(directory):
@@ -1436,7 +1752,7 @@ def refused_cells(requested, rows):
     for cell in requested:
         runtime, mid, task = cell
         checks = [row["text_check"] or "" for row in runs[cell]]
-        if not task.startswith(TEXT_TASKS) or any(check.startswith("PASS") for check in checks):
+        if not task.startswith(TEXT_TASKS) or any(check.startswith(READ) for check in checks):
             continue
         checked = [check for check in checks if check]
         why = (f"{len(checked)} fail / {len(checked)} checked" if checked else
@@ -1445,6 +1761,10 @@ def refused_cells(requested, rows):
             if other[:2] == (runtime, mid):
                 refused.setdefault(other, f"no number: {task} has {why}")
     return refused
+
+
+# what the summary's text_check says of a reply that was read and leaves its run in the number (stored_reply.verdict)
+READ = ("PASS", "MARKED")
 
 
 def only_text_failed(arm):
@@ -1482,7 +1802,7 @@ def unmeasured_cells(manifest, rows, cold=frozenset()):
         text_check = row["text_check"] or ""
         cell = (row["runtime"], row["model_id"], row["task"])
         if (row["cold_run"] is not (cell in cold) or row["first_ever"] or text_check.startswith("FAIL")
-                or (row["task"].startswith(("short-chat", "long-context-")) and not text_check.startswith("PASS"))
+                or (row["task"].startswith(("short-chat", "long-context-")) and not text_check.startswith(READ))
                 or run_flags.left_out(row) or render_leaderboard.is_backend_off(row)
                 or (row["cpu_capped"] == "true" and not render_leaderboard.shallow_cap(build_summary.as_csv_row(row)))):
             continue
@@ -1495,7 +1815,13 @@ def unmeasured_cells(manifest, rows, cold=frozenset()):
 def require_measured_cells(manifest, rows):
     missing = unmeasured_cells(manifest, rows)
     if missing:
-        raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
+        raise ValueError("no speed for " + ", ".join(" ".join(cell) for cell in missing))
+
+
+def print_orders(platform, task, one, another):
+    """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply."""
+    for word, metric in (("prompt", "prefill_tps"), ("reply", "decode_tps")):
+        print(f"  {word}: {render_leaderboard.order_words(platform, task, one, another, metric)}")
 
 
 def report_phone(directory, manifest):
@@ -1516,21 +1842,27 @@ def report_phone(directory, manifest):
     notes = dashboard_job.campaign_notes(str(directory)).get("flagged", []) + (state.get("flagged") or [])
     for line in dict.fromkeys(notes):
         print(f"Flagged: {line}")
-    screens, logs, rows, cells = {}, {}, [], defaultdict(list)
+    screens, logs, rows, cells, others = {}, {}, [], defaultdict(list), set()
     for source, record, _ in run_mac_matrix.campaign_records(directory):
         row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)])
-        if row is not None:
+        if row is not None and not compare_extra.names_listed_file(record, manifest["files"]):
+            others.add(f"Not counted: {row['runtime']} {row['model_id']}: its records do not name the listed file")
+        elif row is not None:
             if (row["platform"] == "android" and not row["text_check"]
                     and (row["task"] or "").startswith(session_check.TEXT_TASKS)):
-                _, reply = session_check.reply_text(source, record, logs)
+                _, reply, whole = session_check.reply_text(source, record, logs)
                 if reply is not None:
-                    off = session_check.reply_rules(reply)
-                    row["text_check"] = "FAIL:" + ",".join(off) if off else "PASS:screen"
+                    off = session_check.reply_rules(reply, whole)
+                    row["text_check"] = stored_reply.verdict("FAIL:" + ",".join(off) if off else "PASS:screen",
+                                                             row["run_flags"].split(","))
             rows.append((row, record))
             cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+    build_summary.mark_first_ever_launches([row for row, _ in rows])
+    build_summary.mark_first_ever_launches([row for cell in cells.values() for row in cell])
     requested = requested_cells(manifest)
     refused = refused_cells(requested, rows)
-    arms = {cell: render_leaderboard.arm_row(cells[cell]) for cell in requested if cells[cell]}
+    told = reply_words(rows)
+    arms = {cell: with_replies(render_leaderboard.arm_row(cells[cell]), cell, told) for cell in requested if cells[cell]}
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
     for task in dict.fromkeys(task for *_, task in requested):
@@ -1549,22 +1881,30 @@ def report_phone(directory, manifest):
             if cell in refused:
                 own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
                 print(f"| {runtime} | {mid} | {regime} | — | — | 0 | — | "
-                      f"{text_label(arm) if own else refused[cell]} | — |")
+                      f"{text_label(arm, flags=True) if own else refused[cell]} | — |")
                 continue
             prefill = arm["prefill"]
             decode, count, spread = ((arm["warm"], arm["warm_n"], arm["spread"]) if regime == "warm" else
                                      (arm["cold_median"], arm["cold_n"], arm["cold_spread"]))
-            print(f"| {runtime} | {mid} | {regime} | {number(prefill)} | {number(decode)} | {count} | "
+            words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, regime))
+            print(f"| {runtime} | {mid} | {regime} | {number(prefill)} | {number(decode)}{words} | {count} | "
                   f"{number(spread if count else None)} | {text_label(arm)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell not in missing:
-                results.append((runtime, regime, prefill, decode))
+                results.append((runtime, regime, prefill, decode, (runtime, arm)))
         print_left_out({f"{cell[0]} {cell[1]}": arms[cell] for cell in requested if cell[2] == task and cell in arms})
-        for runtime, regime, prefill, decode in results:
-            for other, other_regime, p, d in results:
+        judged = render_leaderboard.settled(manifest["platform"], task, {one[0]: one for *_, one in results})
+        results = [(*r[:4], judged[r[0]]) for r in results]
+        for runtime, regime, prefill, decode, one in results:
+            for other, other_regime, p, d, another in results:
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
                         and regime == other_regime and None not in (prefill, decode, p, d)):
-                    print(f"{runtime} / {other}: prefill {number(prefill / p)}x, decode {number(decode / d)}x")
+                    print(f"{runtime} / {other}: prefill {number(prefill / p)}x, decode {number(decode / d)}x"
+                          + render_leaderboard.pair_mark(manifest["platform"], task, one, another))
+                    print_orders(manifest["platform"], task, one, another)
+    for line in sorted(others):
+        print(line)
+    compare_extra.print_notes(manifest["platform"], rows)
     print_failures(directory)
     if not state.get("admitted"):
         raise ValueError(f"the sitting was not admitted ({state.get('reason') or 'no SESSION.json'}): "
@@ -1572,17 +1912,6 @@ def report_phone(directory, manifest):
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
     return True
-
-
-def print_linux_notes(requested, records):
-    """What a Linux table cannot show: whose replies nobody read, and the sampler each engine ran the benchmark with."""
-    for runtime in sorted({cell[0] for cell in requested} -
-                          {cell[0] for cell in requested if cell[2].startswith(TEXT_TASKS)}):
-        print(f"{runtime}: its replies are not checked on Linux, it runs the benchmark task only.")
-    samplers = {row["runtime"]: record["conditions"]["nativeSampler"] for row, record in records
-                if record["conditions"].get("nativeSampler")}
-    if samplers:
-        print("Sampler of the benchmark task: " + ", ".join(f"{rt} {name}" for rt, name in sorted(samplers.items())) + ".")
 
 
 def print_mac_engines(records):
@@ -1595,22 +1924,26 @@ def print_mac_engines(records):
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
     if not directory.is_dir() or not manifest_path.is_file():
-        raise ValueError(f"{directory}: expected a single campaign directory containing compare.json (raw/<campaign>)")
+        raise ValueError("no comparison is in this folder. --report takes the folder with compare.log and "
+                         "compare.json in it, which a comparison names on its first and last lines")
     manifest = json.loads(manifest_path.read_text())
     if not isinstance(manifest, dict):
         raise ValueError(f"{manifest_path}: invalid comparison manifest")
     if manifest.get("platform") in PHONE_PLATFORMS:
         return report_phone(directory, manifest)
-    files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
+    if manifest.get("platform") == "linux-cpu":
+        import run_linux_cpu  # imports this module
+        return run_linux_cpu.report(directory, manifest)
+    files = {run_mac_matrix.identity_of(f): f for f in manifest["files"]}
     target_set = manifest.get("set")
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    refused = refused_cells(requested_cells(manifest), records)
+    refused, told = refused_cells(requested_cells(manifest), records), reply_words(records)
     groups = defaultdict(lambda: defaultdict(list))
     for row, record in records:
         identity = row["runtime"], row["model_id"]
         group = (row["campaign"], row["platform"], row["device"], row["task"],
                  row["context_tokens"], row["prompt_version"], manifest["base"], target_set,
-                 recipe_key(record, manifest))
+                 recipe_key(compare_extra.same_words(record), manifest))
         groups[group][(*identity, row["model_file"])].append(build_summary.as_csv_row(row))
     for (campaign, platform, device, task, context, prompt, base, set_name, _), arms in sorted(
             groups.items(), key=lambda x: str(x[0])):
@@ -1619,10 +1952,10 @@ def report_campaign(directory):
         print("| Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---|---|---|")
         results, read = [], {}
-        for identity, rows in sorted(arms.items(), key=lambda x: str(x[0])):
+        for identity, rows in sorted(arms.items(), key=lambda x: (x[0][0] not in model_files.RUNTIMES, str(x[0]))):
             # Every aggregate, including the text-check counts, comes from arm_row.
-            arm = warm_arm(rows)
             runtime, mid, recorded_file = identity
+            arm = with_replies(warm_arm(rows), (runtime, mid, task), told)
             read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
             bits = bit_label(file["bits"])
@@ -1633,10 +1966,13 @@ def report_campaign(directory):
                 own = task.startswith(TEXT_TASKS) and only_text_failed(arm)
                 print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
                 continue
-            print(f"| {runtime} | {number(arm['prefill'])} | {number(arm['warm'])} | {arm['warm_n']} | "
+            words = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
+            print(f"| {runtime} | {number(arm['prefill'])} | {number(arm['warm'])}{words} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((runtime, ref, arm))
         print_left_out(read)
+        judged = render_leaderboard.settled(platform, task, {runtime: (runtime, arm) for runtime, _, arm in results})
+        results = [(runtime, ref, judged[runtime][1]) for runtime, ref, _ in results]
         for runtime, ref, arm in results:
             if runtime != "litert-lm":
                 continue
@@ -1646,14 +1982,21 @@ def report_campaign(directory):
                 decode, d = arm["warm"], theirs["warm"]
                 print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
                       f"{prefill_ratio((runtime, arm), (other, theirs))}, "
-                      f"decode {number(decode / d if decode is not None and d else None)}x")
+                      f"decode {number(decode / d if decode is not None and d else None)}x"
+                      + render_leaderboard.pair_mark(platform, task, (runtime, arm), (other, theirs)))
+                print_orders(platform, task, (runtime, arm), (other, theirs))
     print_failures(directory)
-    if manifest.get("platform") == "linux-cpu":
-        print_linux_notes(requested_cells(manifest), records)
-    else:
-        print_mac_engines(records)
+    print_mac_engines(records)
+    compare_extra.print_notes("mac", records)
     require_measured_cells(manifest, records)
     return bool(groups)
+
+
+def record_folder(path):
+    """The folder of a comparison's records: the one named, or the one that lies in it, two levels down."""
+    directory = path.expanduser().resolve()
+    inside = [] if (directory / "compare.json").is_file() else list(directory.glob("raw/*/compare.json"))
+    return inside[0].parent if len(inside) == 1 else directory
 
 
 def report(path, private):
@@ -1666,7 +2009,7 @@ def report(path, private):
                 if (directory / "compare.json").is_file():
                     paths.append(directory)
     else:
-        paths = [path.expanduser().resolve()]
+        paths = [record_folder(path)]
     measured = False
     failures = []
     for directory in paths:
@@ -1677,36 +2020,54 @@ def report(path, private):
     if failures:
         raise ValueError("\n".join(failures))
     if not measured:
-        raise ValueError("no comparison records found")
+        raise ValueError("no measured run is in this folder")
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("model", nargs="?", help="ORG/NAME")
-    parser.add_argument("--set", choices=list(model_files.SETS), default="w8")
-    parser.add_argument("--device", default=DEVICE,
-                        help="a Mac or phone of the model list, or linux-cpu for this Linux host (default: %(default)s)")
-    parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH")
-    parser.add_argument("--private", action="store_true", help="keep the sitting in the private comparison cache")
+    parser = argparse.ArgumentParser(prog="./bench compare", description=DESCRIPTION, epilog=EXAMPLES,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("model", nargs="?", help="a short name of --list, or ORG/NAME of a model on the Hugging Face Hub. With a "
+                                                 "--file for each runtime, any name of your own")
+    parser.add_argument("--list", action="store_true", help="print the models that this computer can compare")
+    parser.add_argument("--set", choices=list(model_files.SETS), default="w8",
+                        help="the bits of the weights: w4 = 4, w8 = 8; w4e8 = 4 with an 8-bit token embedding; w4h8 = the same "
+                             "with an 8-bit output head too (default: %(default)s)")
+    parser.add_argument("--device", help="another device than this computer: a phone, by the names in docs/compare.md")
+    parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH",
+                        help="a file of your own for one runtime: litert-lm, llama.cpp or mlx-swift; on a Mac executorch or core-ai too")
+    parser.add_argument("--private", action="store_true", help="on a Mac: keep the records out of this checkout")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true")
-    mode.add_argument("--fetch", action="store_true",
-                      help="download missing model inputs to local storage and measure nothing")
+    mode.add_argument("--dry-run", action="store_true", help="say what would run, how long it takes and what is missing; measure "
+                                                             "nothing. With --verbose, the plan as the programs read it")
+    mode.add_argument("--fetch", action="store_true", help="download what is missing, and measure nothing")
     parser.add_argument("--now", action="store_true",
-                        help="on a Mac with a timing queue: run in the foreground at once instead of queueing")
+                        help="do not wait. On Linux: measure on a busy machine too, and mark the numbers as no result. On a Mac "
+                             "that queues its measurements: start at once")
+    parser.add_argument("--quick", action="store_true",
+                        help="on Linux: one start of each engine for a task instead of three. The report has the numbers and does "
+                             "not say who is faster")
     parser.add_argument("--verbose", action="store_true",
-                        help="on a Mac or Linux: print everything the programs print, not only the reader's lines")
-    parser.add_argument("--report", nargs="?", const="", metavar="CAMPAIGN_DIR")
+                        help="on a Mac or Linux: print everything the programs print, not only the lines for a reader")
+    parser.add_argument("--report", nargs="?", const="", metavar="FOLDER",
+                        help="print the report of an earlier comparison again: the folder that holds its compare.log")
     args = parser.parse_args(argv)
+    args.device = DEVICE_WORDS.get(args.device, args.device) or this_computer()
     try:
+        if args.report is None and args.device is None:
+            raise ValueError(f"this computer ({this_system.system()} {this_system.machine()}) is not one that compare can "
+                             "measure: it takes a Mac with Apple silicon, a Linux computer with an x86-64 processor, or a phone. "
+                             "For Windows see windows/README.md")
+        if args.list and args.report is None:
+            print_models(args.device)
+            return 0
         if args.report is not None:
-            if (args.model or args.file or args.dry_run or args.fetch or args.now
+            if (args.model or args.file or args.dry_run or args.fetch or args.now or args.quick
                     or bool(args.report) == bool(args.private)):
-                parser.error("--report needs one campaign directory containing compare.json or --private")
+                parser.error("--report takes one folder, the one that holds compare.log, or --private")
             report(Path(args.report) if args.report else None, args.private)
         else:
             if not args.model:
-                parser.error("ORG/NAME is required")
+                parser.error("name a model, for example Qwen/Qwen3-0.6B. All names: ./bench compare --list")
             return prepare(args) or 0
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         print(f"compare: {exc}", file=sys.stderr)

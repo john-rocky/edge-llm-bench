@@ -1,11 +1,39 @@
 # Compare one model across runtimes
 
 `./bench compare` measures one model's LiteRT-LM, llama.cpp and MLX files that store the weights at the same number of
-bits, in one session on one Mac, Linux computer or phone.
+bits, in one session on one Mac, Linux computer or phone. Without `--device` it measures the computer it runs on.
+On a Mac, an ExecuTorch file and a Core AI file of the model join them when the model list
+([model-list.md](model-list.md)) has one at these bits. It has one only after the file's answers passed the list's check.
+
+```bash
+./bench compare --list
+```
+
+This prints the models that this computer can compare, with their download sizes. `compare` takes the short name in the
+first column as well as the full name. It also takes the full name of any other model on the Hugging Face Hub, and looks
+for its files there.
+
+## Files of your own
+
+Give one file for each runtime and any name you like. Nothing is asked of the Hugging Face Hub then, and the report has
+your name in its head:
+
+```bash
+./bench compare myteam/MyModel --set w4 --file litert-lm=/path/to/model.litertlm --file llama.cpp=/path/to/model.gguf
+```
+
+On a Mac, a third one can be `--file mlx-swift=/path/to/folder`. The bits are read from the files, and `--set` has to
+name them. With one `--file` only, the other files are the listed ones of the model you name.
+
+`--file executorch=/path/to/model.pte` and `--file core-ai=/path/to/folder` work on a Mac too. For these two, the
+`config.json` of the model they were made from comes from the Hugging Face Hub, and for ExecuTorch its tokenizer too.
+
+To set numbers that you have already beside the ones measured here, use `./bench check-against`
+([check-against.md](check-against.md)).
 
 ## On a Mac
 
-You need a Mac with Apple silicon and macOS 27 or newer, and the benchmark program: `./bench setup mac` downloads it
+You need a Mac with Apple silicon and macOS 27 or newer, and the benchmark program: `./bench setup` downloads it
 ([setup.md](setup.md#mac)). A model file may take up to 60 % of the Mac's memory; a larger one is refused with both sizes.
 
 ```bash
@@ -14,7 +42,7 @@ You need a Mac with Apple silicon and macOS 27 or newer, and the benchmark progr
 ./bench compare Qwen/Qwen3-0.6B --set w4
 ```
 
-`--dry-run` prints the files, the time a run takes and its plan, and measures nothing. `--fetch` downloads the model
+`--dry-run` prints the files and the time a run takes, and measures nothing. `--fetch` downloads the model
 files that are missing to `~/.cache/huggingface`. The last command measures and prints the report. Close heavy programs
 before you start it. While it runs, it prints this:
 
@@ -49,11 +77,29 @@ prints the last lines of the log and stops with that step's exit code. After Ctr
 comparison cannot be continued.
 
 `--set` names the bits: `w4`, `w8` (the default), `w4e8` or `w4h8` ([model-list.md](model-list.md) has the table).
-`--file llama.cpp=/path/to/model.gguf` measures a file of your own in place of the listed one.
+
+ExecuTorch and Core AI need more than their file:
+
+- ExecuTorch runs its own program, `llama_main`. `./bench setup mac` does not install it:
+  [executorch-arm-v1.md](executorch-arm-v1.md) names the release, under "Mac build". The `.recipe.json` of the export lies
+  beside the `.pte`. The prompt is written with the Python package `transformers`; `ET_PYTHON` can name a Python that has it.
+- Core AI runs in the benchmark program, which knows a fixed set of models. A model it does not know is left out.
+- macOS compiles a Core AI model at its first load, which can take minutes. The command loads the model once before its
+  measurement. The longest time it announces has room for that, and no speed includes it.
+- macOS keeps the compiled copy, which is about as large as the model, in
+  `~/Library/Caches/coreai-cache/<macOS build>/yardstick/`. The run removes the copy it made. A copy that was there before
+  stays, and then the first load is short.
+- Both files must be exported for a context of 2,048 tokens, the length every runtime gets here. The length is chosen at the
+  export (`max_context_length`), and the engine takes it whatever the command asks for. A `--file` for another length is
+  refused, and a Core AI file of the model list is left out.
+
+On a Mac, ExecuTorch runs on the CPU unless its file was exported for the GPU (the MLX delegate). The other runtimes run on
+the GPU. The command says so on the screen and in the report: a CPU speed beside GPU speeds does not show which engine is
+faster.
 
 A run links the model files, also across volumes, and never copies them. The links are removed when it ends. On a Mac,
-LiteRT-LM also writes caches while it runs, about as large as its file. `--dry-run` and `--fetch` say how much space to
-expect.
+LiteRT-LM also writes caches while it runs, about as large as its file, and macOS the compiled copy of a Core AI model.
+`--dry-run` and `--fetch` say how much space to expect.
 
 The records are in `results/raw/<date>-compare-<model>-<set>-<id>-mac/`. To print the report again:
 
@@ -64,38 +110,82 @@ The records are in `results/raw/<date>-compare-<model>-<set>-<id>-mac/`. To prin
 ## On Linux (x86-64, CPU)
 
 This compares LiteRT-LM and llama.cpp on the CPU of a Linux computer. You need x86-64, Python 3.11 or newer and `git`:
-Ubuntu 24.04 and Debian 12 have them. On a small system, llama.cpp also needs `sudo apt install libgomp1`. There is
-nothing to set up: the first run downloads both engines (56 MB) and checks them.
+Ubuntu 24.04 and Debian 12 have them. On a small system, llama.cpp also needs `sudo apt install libgomp1`.
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
 cd edge-llm-bench
 git sparse-checkout set --no-cone '/*' '!/results/raw/'
-./bench compare Qwen/Qwen3-0.6B --set w4 --device linux-cpu --fetch
-./bench compare Qwen/Qwen3-0.6B --set w4 --device linux-cpu
+./bench setup
+./bench compare Qwen/Qwen3-0.6B --set w4 --fetch
+./bench compare Qwen/Qwen3-0.6B --set w4
 ```
 
-The last command measures and prints the report. It has the same lines on the screen, the same `compare.log` and the
-same `--dry-run`, `--file` and `--verbose` as on a Mac. Two things are different while it runs:
+`setup` downloads both engines (56 MB) to `~/.cache/edge-llm-bench` and checks that they start. `--fetch` does that too
+when they are missing. The last command downloads nothing. It measures and prints the report, with the same lines on the
+screen, the same `compare.log` and the same `--dry-run` and `--verbose` as on a Mac. `--dry-run` also says how much is
+still to download, and whether the computer is busy now. The minutes it names are a guess from the size of the files.
+Two things are different while it runs:
 
-- Each measurement waits until the computer is quiet: a load of 2 or less, for up to an hour. The measurement before it
-  still counts as load for a few minutes, so there is a wait before each one.
-- The engines use one thread per processor core, on one processor.
+- Each measurement waits until the computer is quiet, for up to an hour. Every minute it says how busy the computer is
+  now, which programs cause it, and when it gives up. Quiet means that other programs use 10 % of the engine's cores at
+  most. Before the first measurement the load of the last minute counts too: a quarter of the cores at most.
+- The engines use one thread per processor core, on one processor. The first lines and the report say how many. In a
+  container that may use only a share of the processor's time (`docker run --cpus`), the command stops: the speeds would
+  be those of the limit. Give the container whole cores: `docker run --cpuset-cpus=0-7`.
 
-The report differs too:
+First each engine answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
+answer does not end, the command stops before it measures anything: the speed of such a file says nothing.
 
-- The ratios are on the engines' own benchmark, `native-benchmark-1024x256`. llama.cpp also has a table for the long
-  text. LiteRT-LM does not: its Python package does not report how fast it reads a text.
-- So LiteRT-LM's answers are not checked on Linux. A line under the table says so.
+For its own benchmark, `native-benchmark-1024x256`, each engine starts three times, and the two take turns: the one that
+goes first changes with every round. A start runs the benchmark four times. Its number is the median of runs 2 to 4; the
+first run never counts. The speed in the table is the median of the starts. The records keep every run.
+
+The report names a faster engine only when all of this holds:
+
+- three starts of each engine count, and they took turns;
+- the slowest start of the faster engine is above the fastest start of the other one;
+- the medians are more than 5 % apart; two times to the first token are also more than 10 ms apart;
+- both engines made the same context length. The title of the table says which: some files for LiteRT-LM are made for a
+  shorter one than the 2,048 tokens asked for, and with some its log does not say which one it made;
+- no reply is shorter than 32 tokens;
+- no engine was still getting faster, or slower, in all three of its starts (its last run more than 5 % away from the first
+  one that counts).
+
+Other programs are also watched while an engine runs. When they take more than 10 % of its cores in one of the runs that
+count, that start does not count, and its round runs once more at the end, with both engines. When a row still lacks a
+start, no engine is called faster and the command exits with 2.
+
+Two words change this:
+
+- `--quick` starts each engine once. The report then has the numbers and does not say who is faster.
+- `--now` does not wait. When the computer is busy, the engines run all the same, but every line of the report says `not a
+  result: the machine was busy`, no engine is called faster, and the command exits with 2.
+
+A start in which the engine ended early is treated in the same way. So is one whose speeds do not fit the time its runs
+took: the computer stood still, or the engine reads its clock wrongly. The comparison ends when LiteRT-LM's CPU library,
+XNNPACK or YNNPACK, left more than half of the model's operations to slow code. The report says how many operations the
+library took.
+
+The report differs from the one on a Mac:
+
+- llama.cpp also has a table for the long text, from one start. LiteRT-LM does not: its Python package does not report how
+  fast it reads a text.
+- So of LiteRT-LM's answers only those to the four short questions are checked. The report says how many were right, and
+  how llama.cpp's answer to the long text starts. The check also looks for jumbled words, such as `the of`; it finds about
+  half of the answers that are nothing else.
 - MLX is left out.
 
-The records are in `~/.cache/edge-llm-bench/compare/`, beside `compare.log`. To print the report again, give that folder
-to `./bench compare --report`.
+Each comparison has a folder of its own in `~/.cache/edge-llm-bench/compare/`, with the records and `compare.log` in it.
+To print the report again:
+
+```bash
+./bench compare --report ~/.cache/edge-llm-bench/compare/<date>-compare-<model>-<set>-<id>-linux-cpu
+```
 
 ## On a phone
 
-The phone is attached to a Mac. These phones have rows. A phone with another model number is refused before anything runs
-on it:
+The phone is attached to a Mac. It works with these phones. One with another model number is refused before anything runs on it:
 
 | `--device` | Model number |
 |---|---|
@@ -126,7 +216,9 @@ export BENCH_PHONE_SIZE_LINE=~/phone-sizes.tsv
 ```
 
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
-the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp only.
+the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp. ExecuTorch joins them when the
+listed file and its prompt are in `models/executorch` ([executorch-arm-v1.md](executorch-arm-v1.md)); another file under the
+same name is left out. Core AI is left out on the iPhone: nothing checks yet which Core AI model lies on the phone.
 
 ## The report
 
@@ -157,12 +249,25 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 
 The lines under a table are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A line that
 starts with `Failed:` is a run that ended without a record, so its file was measured with fewer runs. A Mac report ends
-with the engine versions that ran. When this checkout expects other versions, that line names them too.
+with the engine versions that ran. When this checkout expects other versions, that line names them too. A row of
+ExecuTorch or Core AI has a line of its own there: the version, whether it ran on the GPU or the CPU, and what else is
+different from the other rows.
+
+Under each ratio stand two lines, one for the prompt and one for the reply. Each says which runtime is faster, or why these
+numbers do not decide it, for example `reply: mlx-swift is faster (same bits)` or `prompt: no order: one side has fewer than
+3 counted passes`. A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
+
+With the Mac and iPhone programs released up to 19 December 2026, the benchmark task names no faster runtime against
+LiteRT-LM: there LiteRT-LM's own benchmark loads the model again for every run, the others do not.
 
 Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 to 1,650 tokens long, depending on the
 model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark
-at exactly those counts. An Android phone runs only the first task. On a Mac, each file runs four times per task, and
-the first, cold run is not counted.
+at exactly those counts. An Android phone runs the first task, and the second too for a model whose entry in the model
+list has `native_rows`; ExecuTorch and Core AI run only the first. On a Mac, each file runs four times per task, and the
+first, cold run is not counted.
+
+Why is a row slow? On an Android phone, `./bench profile <the run's record file>` runs it again under a profiler and writes
+one HTML page that says where the time went ([profiling-subcommand-design.md](profiling-subcommand-design.md)).
 
 Compare numbers inside one report only. The same device can differ by 16 to 25 % between two sessions.
 
@@ -173,10 +278,13 @@ Before it measures:
 - Fewer than two runtimes have a file at these bits. There is nothing to compare.
 - A `--file` stores other bits than `--set` names. The bits are read from the file, not from its name.
 - A model file is missing. The message has the `--fetch` command to run.
-- The Hugging Face Hub has no model of that name, or the model is gated.
-- A file is larger than 60 % of the Mac's memory, or an Android phone has no line in the size table.
+- The name is not in the list, and the Hugging Face Hub has no such model or it is gated. The message has the names that
+  look most like it.
+- A file is larger than 60 % of the computer's memory, or an Android phone has no line in the size table.
 - The Mac's disk would have less than 5 GB left beside LiteRT-LM's caches.
 - The phone is busy, or an engine is not on it. The message or the log file names what is missing.
+- `--file` names an ExecuTorch or Core AI file that this Mac cannot run. A listed one is left out instead, with one line
+  that gives the reason, and the other files are measured.
 
 In the report:
 

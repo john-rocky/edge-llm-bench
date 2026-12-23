@@ -133,8 +133,11 @@ class ScreenTest(unittest.TestCase):
                  "The answer repeats itself in 3 of the 4 runs. That speed is not a result."),
                 ("SKIPPED litert-lm org/m/litert long-context-1024-gen256 reason=no-mac-arm",
                  "This Mac cannot run it, so it is left out. The log has the reason."),
-                ("waiting for a quiet machine: its load is 11.8 and has to be 2 or less. It waits up to 60 minutes.",
-                 "Waiting for a quiet machine: its load is 11.8 and has to be 2 or less. It waits up to 60 minutes.\n")):
+                ("waiting for a quiet machine: its load is 11.8. Waited 3 of 60 minutes; it gives up at 17:02.",
+                 "Waiting for a quiet machine: its load is 11.8. Waited 3 of 60 minutes; it gives up at 17:02.\n"),
+                (compare_screen.QUIET, "The machine is quiet now. Measuring.\n"),
+                ("busy machine, measured at once: its load is 9.0.",
+                 "The machine is busy: its load is 9.0. Measured all the same (--now).\n")):
             with self.subTest(line=line):
                 screen = self.screen()
                 screen.read(START.format("litert-lm", "org/m/litert", "long-context-1024-gen256"))
@@ -151,12 +154,37 @@ class ScreenTest(unittest.TestCase):
             lines = compare_screen.verdict(rows, {}, {}, {}, 0, {row.key: row.runs for row in rows}, set())
             self.assertIn(f"All checks passed: every run finished, {words}, ", lines[0])
 
+    def test_a_runtime_with_one_of_the_two_speeds(self):
+        """The table shows the speed it has, so the sentence names the other one."""
+        rows = self.screen(cells=CELLS.splitlines()[1]).rows
+        name = compare_screen.NAMES[rows[0].runtime]
+        for writes, reads, why, words in (
+                (88.0, None, compare_screen.NOT_COUNTED, "no prompt speed below: none of its runs gave one."),
+                (None, 4100.0, compare_screen.NOT_COUNTED, "no writing speed below: none of its runs gave one."),
+                (None, None, compare_screen.NOT_COUNTED, "no speed below: none of its runs can be counted."),
+                (88.0, 4100.0, compare_screen.NOT_COUNTED, "no speed below: none of its runs can be counted."),
+                (88.0, None, "another reason", "no speed below: another reason.")):
+            with self.subTest(words=words):
+                arm = {"warm": writes, "prefill": reads, "spread": 0, "prefill_spread": 0, "text_fail_n": 0}
+                lines = compare_screen.verdict(rows, {rows[0].key: arm}, {rows[0].key: why}, {}, 0,
+                                               {row.key: row.runs for row in rows}, set())
+                self.assertIn(f"{name} has {words}", "\n".join(lines))
+
     def test_short_and_missing_results(self):
         for speed, words in (((2, None, 300.0), "Writes 300 tokens per second. Only 2 of 4 runs finished."),
                              ((4, None, None), "No speed: none of its 4 runs gave one. The log has what the program said."),
                              (None, "No speed: the measurement did not finish. The log has what the program said.")):
             screen = self.screen(speed=speed)
             screen.read(START.format("litert-lm", "org/m/litert", "long-context-1024-gen256"))
+            screen.read("=== cooldown 30s ===")
+            self.assertIn(f"\n        {words}", self.out.getvalue())
+
+    def test_answers_that_failed_the_text_check(self):
+        for speed, words in (((4, None, None), "No speed: 4 of 4 answers failed the text check. The report shows how the answer starts."),
+                             ((4, None, 300.0), "Writes 300 tokens per second.")):
+            screen = self.screen(speed=speed)
+            screen.read(START.format("litert-lm", "org/m/litert", "long-context-1024-gen256"))
+            screen.read("answers failed the text check: 4 of 4")
             screen.read("=== cooldown 30s ===")
             self.assertIn(f"\n        {words}", self.out.getvalue())
 
@@ -183,8 +211,16 @@ class ScreenTest(unittest.TestCase):
         self.assertRegex(text, r"  line 39\nThe whole log: .*compare\.log\nRun the command again\. .*issues$")
         screen.write(b"refusing to start: heavy pipeline running (unified-memory contention): 77 export.py\n")
         self.assertRegex(screen.failure("run", 1), "Another heavy program is running on this machine. Wait until it has ended")
-        screen.write(b"run_linux_cpu: the host stayed busy for 3600s (load or busy cores above 2)\n")
-        self.assertRegex(screen.failure("run", 2), "Another heavy program is running on this machine")
+        # the marks between the programs' own lines say nothing to a reader
+        screen.write(b"=== CELL a / b / c runs=4 ===\nload average 1.00 1.00 1.00, busy cores 0.20\n\nthe last words\n")
+        self.assertRegex(screen.failure("run", 1), r"77 export\.py\n  the last words\nThe whole log")
+        screen.write(b"run_linux_cpu: the machine stayed busy for 60 minutes: its load is 42.0.\n")
+        self.assertRegex(screen.failure("run", 2), r"^No comparison: this machine stayed busy for 60 minutes: its load is 42\.0\.\nWait "
+                                                   r"until the other programs have ended, .*With --now it measures at once")
+        # The plan stands before the step in the log. It is not what stopped the step.
+        screen.write(b"Records: /a/folder\nStarting the run.\nOSError: [Errno 28] No space left on device\n")
+        self.assertRegex(screen.failure("run", 1), r"The last lines of the log:\n  OSError: .*\nThe whole log: .*\nThe disk is full\. Free some "
+                                                   r"space, then run the command again\.$")
 
     def test_stopped_from_outside(self):
         """Through ./bench, as a person starts it. A terminal sends Ctrl-C to every process of the command."""
@@ -229,6 +265,40 @@ class ScreenTest(unittest.TestCase):
                 self.assertIn(f"Everything the programs print is in {log}\n", out)
                 self.assertTrue((directory / "compare.log").read_text().endswith("engine at work\n"))
                 self.assertEqual(re.findall(r"[\x00-\x09\x0b-\x1f\x7f]", out), [])  # a pipe gets plain lines
+
+    def test_a_process_that_no_signal_ends_is_named(self):
+        """One that hangs in the kernel ignores even a kill. Here the signals are swallowed; its output stays open too."""
+        screen, real, children = self.screen(), subprocess.Popen, []
+
+        def popen(command, *args, **options):
+            child = real(command, *args, **options)
+            if command[0] == "sleep":
+                children.append(child)
+                signal.raise_signal(signal.SIGTERM)
+            return child
+
+        said = io.StringIO()
+        with patch.object(compare_screen.subprocess, "Popen", side_effect=popen), contextlib.redirect_stderr(said), \
+                patch.multiple(compare_screen, STOP_SECONDS=1, GIVE_UP_SECONDS=2), patch.object(compare_screen.os, "kill") as kill, \
+                self.assertRaises(compare_screen.Stopped):
+            began = time.monotonic()
+            screen.step("run", ["sleep", "60"], self.work)
+        self.assertLess(time.monotonic() - began, 30)
+        self.assertRegex(said.getvalue(), rf"^compare: Still running \d+ seconds after the stop, .*: sleep \(process {children[0].pid}\)\.")
+        self.assertEqual([call.args[1] for call in (kill.call_args_list[0], kill.call_args_list[-1])], [signal.SIGTERM, signal.SIGKILL])
+        self.assertTrue(alive(children[0].pid))
+        children[0].kill()
+        children[0].wait()
+
+    def test_a_process_that_has_ended_is_not_waited_for(self):
+        """Its parent has not asked yet how it ended, so its number is still there, and no signal can end it again."""
+        child = subprocess.Popen(["true"], start_new_session=True)
+        deadline = time.monotonic() + 20
+        while compare_screen.session_members(child.pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(compare_screen.session_members(child.pid), {})
+        self.assertIsNone(child.returncode)
+        child.wait()
 
     def test_stopped_while_a_step_starts(self):
         """Ctrl-C between the start of the child and the moment this program knows its number."""

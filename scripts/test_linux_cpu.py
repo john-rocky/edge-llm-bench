@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tarfile
@@ -45,7 +46,7 @@ class LinuxTest(unittest.TestCase):
                 archive = Path(temp) / asset["tag"] / asset["artifact"]
                 self.assertFalse(archive.exists())
                 archive.write_bytes(b"corrupt")
-                with self.assertRaisesRegex(ValueError, "cached release SHA-256 mismatch"):
+                with self.assertRaisesRegex(ValueError, rf"^{re.escape(str(archive))} is damaged\. To load it again: \./bench setup$"):
                     engines.download(asset, Path(temp))
 
     def test_package_is_unpacked_and_its_version_read(self):
@@ -89,29 +90,154 @@ class LinuxTest(unittest.TestCase):
                 engines.install(engines.LLAMA, {"tag": "b1"}, Path(temp) / "unpacked")
 
     def test_engine_env_ignores_shell_overrides(self):
-        shell = {"PYTHONPATH": "/other", "PYTHONHOME": "/other", "LD_PRELOAD": "x.so", "GGML_N": "1", "HOME": "/h"}
+        shell = {"PYTHONPATH": "/other", "PYTHONHOME": "/other", "LD_PRELOAD": "x.so", "GGML_N": "1", "OMP_THREAD_LIMIT": "1",
+                 "GOMP_SPINCOUNT": "0", "HOME": "/h"}
         with patch.dict(engines.os.environ, shell, clear=True):
             self.assertEqual(engines.engine_env(engines.LITERT, Path("/p")), {
                 "HOME": "/h", "PYTHONPATH": "/p", "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(engines.engine_env(engines.LLAMA, Path("/b/llama-server")),
                              {"HOME": "/h", "LD_LIBRARY_PATH": "/b"})
 
+    def gate(self, looks, max_wait=3600, now=False, cores=8, first=True):
+        """cpu.gate() on [(one-minute load, busy cores)], one per look -> its record, the printed lines, the seconds it took.
+        The clock moves only while it looks."""
+        looks, clock = iter(looks), [0]
+        current = []
+
+        def busy(seconds):
+            current[:] = next(looks)
+            clock[0] += seconds
+            return current[1], [("cc1plus", current[1] - 0.6), ("bash", 0.6), ("top", 0.04)]
+
+        printed = io.StringIO()
+        with patch.object(cpu.os, "getloadavg", side_effect=lambda: (current[0], 0, 0)), \
+                patch.object(cpu, "busy_cores", side_effect=busy), patch.object(cpu.os, "cpu_count", return_value=24), \
+                patch.object(cpu.time, "monotonic", side_effect=lambda: clock[0]), contextlib.redirect_stdout(printed):
+            launch = cpu.gate(max_wait, now, cores, first)
+        return launch, printed.getvalue().splitlines(), clock[0]
+
     def test_gate_waits_until_quiet(self):
-        with patch.object(cpu.os, "getloadavg", side_effect=[(2.1, 0, 0), (1, 0, 0), (2, 4, 5)]), \
-                patch.object(cpu, "busy_cores", side_effect=[1, 4, 0.3]), \
-                patch.object(cpu.time, "sleep") as pause, contextlib.redirect_stdout(io.StringIO()) as printed:
-            self.assertEqual(cpu.gate(3600)["loadAverage"], (2, 4, 5))
-        self.assertEqual(pause.call_count, 2)
-        said = [line for line in printed.getvalue().splitlines() if compare_screen.WAITING.match(line)]
-        self.assertEqual(said, ["waiting for a quiet machine: its load is 2.1 and has to be 2 or less. It waits up to 60 minutes."])
+        launch, printed, waited = self.gate([(2.1, 0.3), (1, 0.9), (2, 0.8)])
+        self.assertEqual((launch["loadAverage"], launch["quietHost"], waited), ((2, 0, 0), True, 21))
+        self.assertEqual(printed[-1], compare_screen.QUIET)
+        # nothing was waited for: nothing is said
+        launch, printed, waited = self.gate([(0.4, 0.3)])
+        self.assertEqual((launch["quietHost"], waited, len(printed)), (True, 1, 1))
+        self.assertRegex(printed[0], "^load average ")
+        # What is quiet goes by the cores: a load of 2 is half of a small laptop.
+        for cores, load, busy in ((4, 2, 0.1), (4, 0.5, 0.5)):
+            self.assertFalse(self.gate([(load, busy)], now=True, cores=cores)[0]["quietHost"])
+        self.assertTrue(self.gate([(1, 0.4)], cores=4)[0]["quietHost"])
+        # Behind another start its load says nothing: ten seconds of the other programs do.
+        launch, _, waited = self.gate([(7.5, 0.2)], first=False)
+        self.assertEqual((launch["quietHost"], waited), (True, 10))
+        self.assertFalse(self.gate([(7.5, 0.9)], first=False, now=True)[0]["quietHost"])
+
+    def test_the_waiting_line_moves(self):
+        """Once a minute: the load of that minute, the programs behind it, how long it has waited, when it gives up."""
+        _, printed, waited = self.gate([(20 + look, 23) for look in range(14)] + [(3.5, 0.4)] * 6 + [(1, 0.3)])
+        said = [line for line in printed if compare_screen.WAITING.match(line)]
+        self.assertEqual(waited, 201)
+        self.assertEqual(len(said), 4)
+        self.assertRegex(said[0], r"machine: its load is 20\.0, 23\.0 of its 24 processor threads are busy \(cc1plus 22\.4, bash "
+                                  r"0\.6\)\. Quiet is a load of 2 and 0\.8 busy threads at most\. It waits until \d\d:\d\d at most\.$")
+        for line, load, minute in zip(said[1:3], (26, 32), (1, 2)):
+            self.assertRegex(line, rf"its load is {load}\.0, .* Waited {minute} of 60 minutes; it gives up at \d\d:\d\d\.$")
+        self.assertRegex(said[3], r"machine: its load is 3\.5, it is still falling, and no program uses much of the processor now\. "
+                                  r"Quiet is .* Waited 3 of 60 minutes; ")
+        _, printed, _ = self.gate([(9, 3), (9, 0.1)], first=False)
+        self.assertRegex(printed[1], r"machine: 3\.0 of its 24 .* busy \(cc1plus 2\.4, bash 0\.6\)\. Quiet is 0\.8 busy threads at most\. It ")
 
     def test_gate_gives_up_on_a_busy_host(self):
-        with patch.object(cpu.os, "getloadavg", return_value=(9, 9, 9)), \
-                patch.object(cpu, "busy_cores", return_value=9), \
-                patch.object(cpu.time, "sleep"), \
-                patch.object(cpu.time, "monotonic", side_effect=[0, 5, 11]):
-            with self.assertRaisesRegex(ValueError, "stayed busy"):
-                cpu.gate(10)
+        with self.assertRaisesRegex(ValueError, r"^the machine stayed busy for 1 minute: its load is 9\.0, .*\(cc1plus 8\.4, "):
+            self.gate([(9, 9)] * 10, max_wait=60)
+
+    def test_now_measures_a_busy_host_and_its_record_says_so(self):
+        launch, printed, waited = self.gate([(9, 9)], now=True)
+        self.assertEqual((launch["quietHost"], launch["loadAverage"], waited), (False, (9, 0, 0), 1))
+        self.assertRegex(printed[-1], r"^busy machine, measured at once: its load is 9\.0, ")
+        self.assertTrue(self.gate([(1, 0.5)], now=True)[0]["quietHost"])
+
+    def test_other_programs_on_the_engines_cores(self):
+        """Two cores with two threads each, of a processor with more. What the engine used itself is not another program's."""
+        with tempfile.TemporaryDirectory() as temp:
+            top, clock = Path(temp), [0]
+            for number, beside in ((0, "0-1"), (2, "2,3")):
+                (top / f"cpu{number}/topology").mkdir(parents=True)
+                (top / f"cpu{number}/topology/thread_siblings_list").write_text(beside + "\n")
+            (top / "77").mkdir()
+
+            def write(first, third, elsewhere, own):
+                (top / "stat").write_text(f"cpu  9 9 9 9 9 9 9 9 0 0\ncpu0 {first} 0 0 900 0 0 0 0 0 0\ncpu1 0 0 0 900 0 0 0 0 0 0\n"
+                                          f"cpu2 0 0 0 900 0 0 0 0 0 0\ncpu3 0 0 {third} 900 0 0 0 0 0 0\ncpu4 {elsewhere} 0 0 0 0 0 0 0 0 0\n")
+                (top / "77/stat").write_text(f"77 (llama (x) server) S 1 1 1 0 -1 0 0 0 0 0 {own} 0 0 0 20 0 1 0 1 1 1\n")
+
+            with patch.object(cpu, "PROC", top), patch.object(cpu, "CPUS", top), patch.object(cpu.os, "sysconf", return_value=100), \
+                    patch.object(cpu.time, "monotonic", side_effect=lambda: clock[0]):
+                write(0, 0, 0, 0)
+                others = cpu.Others("0,2", 77)
+                for seconds, state, share in ((10, (1000, 0, 5000, 1000), 0), (20, (2000, 400, 9000, 2000), 20), (30, (2100, 400, 9000, 2200), 0)):
+                    clock[0] = seconds
+                    write(*state)
+                    self.assertEqual(others.run(), {"runSeconds": 10, "othersCpuPercent": share})
+        run = {"quietHost": True, "loadAverage": [1, 1, 1], "othersCpuPercent": 0}
+        self.assertEqual(cpu.why_busy([dict(run, othersCpuPercent=90), run, dict(run, othersCpuPercent=10)]), "")
+        self.assertEqual(cpu.why_busy([dict(run, quietHost=False, busyCoresBeforeLaunch=3), run, dict(run, othersCpuPercent=10.4), run]),
+                         "before it started (load 1.0, 3.0 busy threads) and while it ran (other programs took 10 % of the engine's cores)")
+
+    def test_an_engine_that_is_not_steady_within_its_starts(self):
+        """No run comes after the last one, so it shows whether the numbers still climb."""
+        def start(*speeds):
+            runs = {run: {"prefill_tps": "500", "decode_tps": str(speed), "ttft_ms": "9", "text_check": "", "run_flags": ""}
+                    for run, speed in enumerate(speeds, 1)}
+            with patch.object(cpu.compare_starts.render_leaderboard, "run_ended_flags", return_value=[]):
+                return cpu.Start(("llama.cpp", "m", cpu.NATIVE), 1, False, 1, runs, cpu.compare_starts.start_row(runs), "")
+
+        for speeds, word in (((12, 18, 24, 30), "faster"), ((30, 28, 24, 20), "slower"), ((12, 30, 12, 12), "slower"),
+                             ((12, 30, 29, 30.5), None)):
+            words = word and f"llama.cpp still gets {word} from run to run at writing the answer, in each of its starts"
+            self.assertEqual(cpu.unsteady([start(*speeds)] * 3), words)
+            self.assertIsNone(cpu.unsteady([start(*speeds), start(30, 30, 30, 30), start(*speeds)]))
+
+    def test_the_programs_behind_the_load(self):
+        """From /proc: the time that each program got while it looked, added up by name."""
+        with tempfile.TemporaryDirectory() as temp:
+            def write(ticks, busy):
+                (Path(temp) / "stat").write_text(f"cpu  {busy} 0 0 500 0 0 0 0 0 0\n")
+                for pid, (name, used) in ticks.items():
+                    (Path(temp) / str(pid)).mkdir(exist_ok=True)
+                    (Path(temp) / str(pid) / "stat").write_text(
+                        f"{pid} ({name}) R 1 1 1 0 -1 0 0 0 0 0 {used} 10 0 0 20 0 1 0 1 1 1\n")
+
+            write({1: ("init", 5), 2: ("a (b) c", 100), 3: ("a (b) c", 7000)}, 1000)
+            clock = [0]
+
+            def sleep(seconds):
+                clock[0] += seconds
+                write({1: ("init", 5), 2: ("a (b) c", 200), 3: ("a (b) c", 7050), 4: ("new", 900)}, 1160)
+
+            with patch.object(cpu, "PROC", Path(temp)), patch.object(cpu.time, "sleep", side_effect=sleep), \
+                    patch.object(cpu.time, "monotonic", side_effect=lambda: clock[0]), \
+                    patch.object(cpu.os, "sysconf", return_value=100):
+                busy, programs = cpu.busy_cores(1)
+        self.assertEqual((busy, programs[0]), (1.6, ("a (b) c", 1.5)))
+
+    def test_a_rough_time(self):
+        files = [{"runtime": engines.LITERT, "bytes": 343_490_560}, {"runtime": engines.LLAMA, "bytes": 428_970_080}]
+        tasks = [cpu.TEXT, cpu.NATIVE, cpu.NATIVE]
+        starts = cpu.plan_starts(tasks, 3)
+        self.assertEqual(starts, [(0, 1), (1, 1), (2, 1), (2, 2), (1, 2), (1, 3), (2, 3)])
+        self.assertEqual(cpu.plan_starts(tasks, 1), [(0, 1), (1, 1), (2, 1)])
+        # Rounds that a busy machine spoiled come again at the end, with both engines and in their own order.
+        busy = []
+        ran = [busy.append((place, number)) or (place, number, again) if (place, number) in ((0, 1), (1, 2)) else (place, number, again)
+               for place, number, again in cpu.turns(starts, tasks, busy)]
+        self.assertEqual(ran[7:], [(0, 1, True), (2, 2, True), (1, 2, True)])
+        runtimes = [(engines.LLAMA, engines.LITERT, engines.LLAMA)[place] for place, _ in starts]
+        times = [cpu.usual_seconds(files, runtimes, threads) for threads in (16, 8, 2)]
+        self.assertEqual(times, sorted(times))
+        self.assertTrue(240 < times[1] < 600, times)
+        self.assertGreater(cpu.usual_seconds([dict(file, bytes=20 * file["bytes"]) for file in files], runtimes, 8), 1200)
 
     def test_machine_uses_one_socket_and_excludes_siblings(self):
         topology = {1: (1, 0), 2: (0, 1), 4: (0, 2), 8: (0, 1)}
@@ -125,11 +251,44 @@ class LinuxTest(unittest.TestCase):
         with patch.object(cpu.platform, "system", return_value="Linux"), \
                 patch.object(cpu.platform, "machine", return_value="x86_64"), \
                 patch.object(cpu.os, "sched_getaffinity", create=True, return_value=set(topology)), \
-                patch.object(Path, "read_text", read):
+                patch.object(Path, "read_text", read), patch.object(cpu, "core_limit", side_effect=(None, 2.0, 1.5)):
             device, conditions = cpu.machine()
+            self.assertEqual(cpu.machine(), (device, conditions))  # the time of two cores is enough for two threads
+            with self.assertRaisesRegex(ValueError, r"^this container or service may use the time of 1\.5 cores, and the engines would "
+                                                    r"start 2 threads, .* docker run --cpuset-cpus=0-0$"):
+                cpu.machine()
         self.assertEqual(device["physicalCores"], 3)
         self.assertEqual(conditions["cpusAllowedList"], "2,4")
         self.assertEqual(conditions["cpuThreads"], 2)
+
+    def test_the_limit_of_a_container(self):
+        """Control groups, version 2 and 1: the smallest limit from the program's own group up to the top."""
+        with tempfile.TemporaryDirectory() as temp, patch.object(cpu, "PROC", Path(temp) / "proc"), \
+                patch.object(cpu, "CGROUPS", Path(temp) / "cgroup"):
+            def write(name, text):
+                (Path(temp) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(temp) / name).write_text(text)
+
+            write("proc/self/cgroup", "0::/user.slice/one.scope\n")
+            self.assertIsNone(cpu.core_limit())
+            write("cgroup/user.slice/one.scope/cpu.max", "max 100000\n")
+            self.assertIsNone(cpu.core_limit())
+            write("cgroup/user.slice/cpu.max", "250000 100000\n")
+            self.assertEqual(cpu.core_limit(), 2.5)
+            write("cgroup/user.slice/one.scope/cpu.max", "400000 100000\n")
+            self.assertEqual(cpu.core_limit(), 2.5)
+            # A container sees its own group as the top one.
+            write("proc/self/cgroup", "0::/\n")
+            write("cgroup/cpu.max", "200000 100000\n")
+            self.assertEqual(cpu.core_limit(), 2)
+            # Version 1: the path is the host's, and only the container's own folder is there.
+            write("proc/self/cgroup", "5:memory:/docker/abc\n4:cpu,cpuacct:/docker/abc\n")
+            self.assertIsNone(cpu.core_limit())
+            write("cgroup/cpu/cpu.cfs_period_us", "100000\n")
+            write("cgroup/cpu/cpu.cfs_quota_us", "-1\n")
+            self.assertIsNone(cpu.core_limit())
+            write("cgroup/cpu/cpu.cfs_quota_us", "150000\n")
+            self.assertEqual(cpu.core_limit(), 1.5)
 
     def test_cells_are_only_this_arms(self):
         good = "linux-cpu llama.cpp org/m long-context-1024-gen256 runs=4 context-tokens=2048 local=1\n"
@@ -150,6 +309,17 @@ class LinuxTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "compare.cells:1"):
                         cpu.read_cells(path)
 
+    def test_no_answer_in_time(self):
+        """llama.cpp under a heavy load: the reason in words, and the server is ended."""
+        with tempfile.TemporaryDirectory() as temp, patch.object(cpu, "Others"), patch.object(cpu, "Popen") as launch, \
+                patch.object(cpu, "request", side_effect=[True, {"default_generation_settings": {"n_ctx": 2048}}, cpu.socket.timeout("timed out")]):
+            launch.return_value.poll.return_value = None
+            runs = cpu.llama_runs(["llama-server"], {}, cpu.NATIVE, None, Path(temp) / "log", dict, "0")
+            with self.assertRaisesRegex(ValueError, "^llama.cpp gave no answer in 10 minutes: this machine is too slow for the file, or other "
+                                                    "programs keep it busy$"):
+                next(runs)
+            launch.return_value.terminate.assert_called_once()
+
     def test_incomplete_cached_or_off_target(self):
         for response in ({"timings": {"cache_n": 200}}, {"truncated": True, "timings": {}}):
             with self.assertRaises(ValueError):
@@ -161,7 +331,27 @@ class LinuxTest(unittest.TestCase):
 
     def test_package_console(self):
         console = CONSOLE.read_text()
-        self.assertEqual(cpu.launch_checks(console)["ynnpackRequested"], "default")
+        found = cpu.launch_checks(console)
+        self.assertEqual(found["ynnpackRequested"], "default")
+        self.assertEqual(found["cpuLibraries"]["decode"], {"XNNPACK": [1242, 1306]})
+        self.assertEqual((found["contextTokens"], found["contextRead"]), (2048, False))  # this log has no such line
+        line = "INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number={}, signature_prefix=null\n"
+        self.assertTrue(cpu.launch_checks(line.format(2048) + console)["contextRead"])
+        self.assertEqual(cpu.launch_checks(line.format(4096) + console)["contextTokens"], 4096)
+        # YNNPACK first, and XNNPACK of what it left: 9 of 400 operations is not what the engine can do.
+        both = ("VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 "
+                "(decode).\nVERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions "
+                "for subgraph 2 (decode).\nVERBOSE: Replacing 3 out of 9 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 "
+                "partitions for subgraph 283 (odml.cache_update.impl_56).\nVERBOSE: Replacing 1 out of 4 node(s) with delegate "
+                "(TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (decode_embedder).\n")  # helpers, from real logs
+        self.assertEqual(cpu.launch_checks(both)["cpuLibraries"], {"decode": {"YNNPACK": [1921, 2091], "XNNPACK": [113, 312]}})
+        again = "VERBOSE: Replacing {} node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).\n"
+        self.assertEqual(cpu.launch_checks(again.format("1349 out of 1385") + again.format("1 out of 62") * 18)["cpuLibraries"],
+                         {"prefill_128": {"YNNPACK": [1367, 1385]}})  # Qwen3.5-0.8B's log
+        self.assertEqual(cpu.launch_checks(again.format("940 out of 1044") + again.format("1104 out of 1256"))["cpuLibraries"],
+                         {"prefill_128": {"YNNPACK": [1104, 1256]}})  # MiniCPM5-1B's
+        with self.assertRaisesRegex(ValueError, "CPU library took 1242 of the 9306 operations of decode"):
+            cpu.launch_checks(console.replace("1242 out of 1306", "1242 out of 9306"))
         rows = list(cpu.litert_results(console))
         self.assertEqual(len(rows), 4)
         for metrics in rows:
@@ -228,6 +418,62 @@ class Benchmark:
             "backend": {"thread_count": 3}, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048,
             "cache_dir": ":nocache"}])
         self.assertEqual(lines[2:], [cpu.RUN_MARK + '{"last_decode_token_count": 256}'] * 4 + ["closed"])
+
+    def test_the_short_questions_to_the_package(self):
+        """litertlm_answers.py against a stand-in package: how it asks, and which answers count as cut."""
+        stand_in = """
+import json
+class SamplerConfig:
+    def __init__(self, **options): self.options = options
+class interfaces:
+    class CPU:
+        def __init__(self, thread_count): self.threads = thread_count
+class Chat:
+    def __init__(self, **options):
+        print("asked", json.dumps(dict(options, sampler_config=options["sampler_config"].options)), end="")
+    def __enter__(self): return self
+    def __exit__(self, *_): pass
+    def send_message(self, question):
+        self.token_count = 2000 if "Monday" in question else 30
+        self.contents = question[:12]
+        return self
+class Engine:
+    def __init__(self, model, backend, **options): print("made", json.dumps([model, backend.threads, options]))
+    def __enter__(self): return self
+    def __exit__(self, *_): pass
+    def create_conversation(self, **options): return Chat(**options)
+"""
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "litert_lm.py").write_text(stand_in)
+            env = engines.engine_env(engines.LITERT, Path(temp))
+            texts = cpu.litert_answers([sys.executable, str(cpu.ASKS), "--model", "m", "--threads", "3"], env, Path(temp) / "log")
+            printed = (Path(temp) / "log").read_text()
+            self.assertEqual(texts, [["What is the ", False], ["What is 12 p", False], ["What day com", True], ["What is the ", False]])
+            self.assertIn('made ["m", 3, {"max_num_tokens": 2048, "cache_dir": ":nocache"}]\n', printed)
+            self.assertIn('asked {"sampler_config": {"top_k": 1, "temperature": 0.0}, "max_output_tokens": 1024, "extra_context": '
+                          '{"enable_thinking": false}}', printed)
+            with self.assertRaisesRegex(ValueError, r"^LiteRT-LM gave no answers \(exit code 3\), see "):
+                cpu.litert_answers([sys.executable, "-c", "print('no such section'); raise SystemExit(3)"], env, Path(temp) / "log2")
+
+    def test_words_in_random_order_fail_the_text_check(self):
+        salad = ("The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline zebra "
+                 "when stone under it privacy makes river nine tall.")
+        latin = " ".join(cpu.PROMPT.split()[:39]) + " phone"
+        tokens = ('ial corn_BYTE ", dough calculation final ambit final beauty server mandest meter sphere card messageairedIp mac phone '
+                  "offline pieces DT thumbverter bottom avoid nu cultural corn deputy appoint consum retail")
+        for text, flag in ((salad, "text-empty-or-degenerate"), (latin, "text-off-task-screen"), (tokens, "text-off-task-screen")):
+            with self.subTest(text=text[:30]):
+                self.assertEqual(cpu.parsers.text_integrity(text)["status"], "PASS")
+                verdict = cpu.text_check(text)
+                self.assertEqual((verdict["status"], verdict["flags"]), ("FAIL", [flag]))
+        # Good English is none of it, with one slip in a whole reply too.
+        good = ("1. Model A and model B both run on the phone. The IT team of a hospital keeps each recording on the device, so option A is "
+                "safe, and vitamin A in a food photo is found offline.\n2. A to-do list can be read aloud without a network. The word "
+                '"the" is no problem. ')
+        self.assertEqual(cpu.article_slips(good), 0)
+        slip = good + "It works on the the train. " + " ".join(["The camera names what it sees, and no picture leaves the phone."] * 3)
+        verdict = cpu.text_check(slip)
+        self.assertEqual((verdict["status"], verdict["articleSlips"]), ("PASS", 1), verdict)
 
     def test_one_line_loop_fails_the_text_check(self):
         line = "On-device AI keeps the recording on the phone instead of a cloud server."
