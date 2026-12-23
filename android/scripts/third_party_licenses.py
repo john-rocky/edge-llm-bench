@@ -502,6 +502,7 @@ def bazel_runner(args):
 
 
 def write(args):
+    require(bool(args.aar) == bool(args.aar_version), "--aar and --aar-version go together")
     run = bazel_runner(args)
     info = dict(line.split(": ", 1) for line in run("info", "output_base", "execution_root").splitlines() if ": " in line)
     execroot, output_base = Path(info["execution_root"]), Path(info["output_base"])
@@ -534,7 +535,8 @@ def write(args):
     components = collect(used, external, Path(args.workspace), facts, overrides, main_component)
     components += toolchain_components(Path(args.ndk), used, external)
     components += read_extra(LICENSE_ROOT)
-    components.append(aar_component(args.aar, args.aar_version))
+    if args.aar:
+        components.append(aar_component(args.aar, args.aar_version))
     text = render(args.tag, components)
     out = Path(args.out) if args.out else license_path(args.tag)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -591,8 +593,9 @@ def main(argv=None):
     make.add_argument("--bazelisk", default="bazelisk")
     make.add_argument("--output-user-root")
     make.add_argument("--output-base")
-    make.add_argument("--aar", required=True, help="litert-gpu AAR whose accelerator the -pregpu archive ships")
-    make.add_argument("--aar-version", required=True, help="its version")
+    make.add_argument("--aar", help="litert-gpu AAR whose accelerator the -pregpu archive ships; "
+                      "leave out for a tag whose archives take none from Google Maven")
+    make.add_argument("--aar-version", default="", help="its version")
     make.add_argument("--out", help="default: release_licenses/TAG/" + NAME)
     make.add_argument("--inventory", help="also write the component list as JSON")
     make.set_defaults(run=write)

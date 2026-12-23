@@ -4,6 +4,7 @@
     "absl": "^com_google_absl$",
     "darts_clone": "^sentencepiece$",
     "protobuf": "^(sentencepiece|com_google_protobuf)$",
+    "re2": "re2",
     "dawn": "^Dawn and Tint$",
     "gloop": "^gloop$",
     "tcmalloc": "^tcmalloc$",
