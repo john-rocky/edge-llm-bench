@@ -910,6 +910,120 @@ def ff_cases(tmp, tools):
                and sh(b, "git", "show", commits[0] + ":" + summary_rel) == sh(b, "git", "show", target + ":" + summary_rel),
                "both results commits replayed in order, summary rebuilt only in the final commit")
 
+    print("--- the results of earlier posts go out with a post that commits nothing")
+    names = lambda dirs: [os.path.basename(d) for d in dirs]     # noqa: E731
+
+    def left(name):
+        """A checkout whose first sitting's post could not push: origin/main had moved and a second one ran from it."""
+        b, r, w, raw = repo(f"left-{name}")
+        target, first = windows_results(w), sitting(raw, 20)
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_DRIVER)
+        run = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=b)
+        try:
+            rc, _ = post_in(b, first, sw_on)
+        finally:
+            run.kill()
+            run.wait()
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
+        row = last_row(b)
+        ok(rc == 1 and row["push_bench"].startswith("push refused") and "a sitting or campaign driver may be running" in row["note"]
+           and remote_main(r) == target and at(b) == row["bench_commit"], f"{name}: the first post commits and cannot push ({row['push_bench'][:60]})")
+        return b, r, w, raw, first
+
+    b, r, w, raw, first = left("held")
+    held = sitting(raw, 21, failures=True)
+    sh(b, sys.executable, "scripts/build_summary.py")       # ./bench matrix at the end of the held sitting
+    disk = open(os.path.join(b, summary_rel), "rb").read()
+    rc, out = post_in(b, held, sw_on)
+    row, on_main = last_row(b), sh(b, "git", "show", "origin/main:" + summary_rel)
+    ok(rc == 1 and "=HOLD" in row["check"] and not row["bench_commit"] and all(os.path.exists(os.path.join(b, d, "REVIEW.md")) for d in held),
+       f"held: the second sitting is held as before (exit {rc}, {row['check'][-40:]})")
+    ok(remote_main(r) == at(b) and all(d in on_main for d in first) and windows_dir in on_main and not any(d in on_main for d in held),
+       "held: origin/main has the first sitting's results beside the other checkout's, and nothing of the held one")
+    ok(not row["push_bench"] and f"sent, of earlier posts: {', '.join(sorted(names(first)))}; pushed bench " in row["note"],
+       f"held: its note names what went out, and its own push column stays empty ({row['note'][-260:]})")
+    ok(open(os.path.join(b, summary_rel), "rb").read() == disk, "held: the disk summary is the held sitting's rebuild again, byte for byte")
+
+    b, r, w, raw, first = left("busy")
+    before, target = at(b), remote_main(r)
+    held = sitting(raw, 21, failures=True)
+    write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_DRIVER)
+    run = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=b)
+    try:
+        rc, out = post_in(b, held, sw_on)
+    finally:
+        run.kill()
+        run.wait()
+    write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
+    row = last_row(b)
+    again = re.search(r"by hand: python3 (scripts/dashboard_post\.py \S.*)$", row["note"])
+    ok(rc == 1 and at(b) == before and remote_main(r) == target and not row["push_bench"] and "; push refused: " in row["note"]
+       and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}" in row["note"] and "the next post tries again" in row["note"] and again,
+       f"busy: a third sitting still runs: nothing moves, and the line says what waits ({row['note'][-300:]})")
+    rc, out = post_in(b, again.group(1).split()[1:] if again else first, sw_on)
+    ok(rc == 0 and remote_main(r) == at(b) and all(d in sh(b, "git", "show", "origin/main:" + summary_rel) for d in first),
+       f"busy: the command the line names sends them (exit {rc})")
+
+    b, r, w, raw, first = left("error")
+    base, target, stop = at(b), remote_main(r), os.path.join(tmp, "stop-build")
+    write(os.path.join(stop, "sitecustomize.py"), "import os, sys\nif 'build_summary.py' in ' '.join(sys.orig_argv) and any(\n"
+          "        name.startswith('2026-10-21') for name in os.listdir('results/raw')):\n    sys.exit('one record stops the summary')\n")
+    rc, out = post_in(b, sitting(raw, 21), sw_on, env={"PYTHONPATH": stop})
+    row = last_row(b)
+    ok(rc == 1 and "error: RuntimeError" in row["note"] and not row["bench_commit"] and remote_main(r) == at(b) != base
+       and at(b, "HEAD^") == target and all(d in sh(b, "git", "show", "origin/main:" + summary_rel) for d in first),
+       f"error: a post its own sitting's record stopped still sends the first one's results ({row['note'][:200]})")
+
+    for name, posted in (("checked-again", None), ("held-by-hand", 21)):
+        b, r, w, raw, first = left(name)
+        before, target = at(b), remote_main(r)
+        if posted:      # a person holds the first sitting; the post is another held one's
+            write(os.path.join(b, first[1], "REVIEW.md"), "the phone was charging\n")
+        else:           # the first sitting itself is posted again, and the check holds it now
+            write(os.path.join(b, first[1], "FAILURES.txt"), "FAIL litert-lm litert-community/Qwen3-1.7B short-chat rc=1\n")
+        rc, out = post_in(b, sitting(raw, posted, failures=True) if posted else first, sw_on)
+        row = last_row(b)
+        ok(rc == 1 and "=HOLD" in row["check"] and (at(b), remote_main(r)) == (before, target) and not row["push_bench"]
+           and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}" in row["note"]
+           and f"{names(first)[1]}: held (REVIEW.md)" in row["note"] and "a person answers REVIEW.md, then: python3 scripts/dashboard_post.py " in row["note"],
+           f"{name}: a committed sitting that is held now is not sent ({row['note'][-330:]})")
+
+    b, r, w, raw, first = left("off")
+    before, target = at(b), remote_main(r)
+    rc, out = post_in(b, sitting(raw, 21, failures=True), sw_off)
+    row = last_row(b)
+    ok(rc == 1 and (at(b), remote_main(r)) == (before, target) and not row["push_bench"] and "earlier posts" not in row["note"],
+       "off: with push_bench off a held post sends nothing")
+
+    b, r, w, raw, first = left("foreign")
+    write(os.path.join(b, "README.md"), "a commit of another kind\n")
+    sh(b, "git", "commit", "-qm", "somebody's own commit", "--", "README.md")
+    before, target = at(b), remote_main(r)
+    rc, out = post_in(b, sitting(raw, 21, failures=True), sw_on)
+    row = last_row(b)
+    ok(rc == 1 and (at(b), remote_main(r)) == (before, target) and "outside the linear results history" in row["note"]
+       and row["note"].endswith("a person merges main and origin/main"), f"foreign: a commit no post made is not sent ({row['note'][-200:]})")
+
+    b, r, w, raw, first = left("page")
+    win_commit(w, "the regression watch", {"scripts/regression_watch.py": STUB_RED})
+    page, pr, sw, marker = page_fixture("left-page-repo")
+    rc, out = post_in(b, sitting(raw, 21, failures=True), sw)
+    row = last_row(b)
+    again = re.search(r"by hand: python3 scripts/dashboard_post\.py (\S.* --page-again)$", row["note"])
+    ok(rc == 1 and remote_main(r) == at(b) and again is not None and not os.path.exists(marker),
+       f"page: without a page host the line names the command that builds the page ({row['note'][-200:]})")
+    rc, out = post_in(b, again.group(1).split()[:-1] if again else first, sw, "--page-again")
+    ok(rc == 0 and os.path.exists(marker) and remote_main(pr) == at(page) and all(d in open(os.path.join(page, "dist", "cells.csv")).read() for d in first),
+       f"page: and that command builds and publishes it with them (exit {rc}, {last_row(b)['publish'][:60]})")
+
+    b, r, w, raw, first = left("next")
+    second = sitting(raw, 21)
+    rc, out = post_in(b, second, sw_on)
+    row = last_row(b)
+    ok(rc == 0 and remote_main(r) == at(b) and "sent, of earlier posts: " + ", ".join(sorted(names(first))) in row["note"]
+       and not any(n in row["note"].split("sent, of earlier")[1] for n in names(second)),
+       f"next: a post that commits names the earlier results it sends ({row['note'][-200:]})")
+
     print("--- partial checkout failure restores the original HEAD, index and files")
     b, r, w, raw = repo("rollback")
     old = at(b)

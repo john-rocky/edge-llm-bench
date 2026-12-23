@@ -56,6 +56,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     the checkout's index takes the new HEAD's entries for those paths only
   push_bench()      push the bench; on divergence replay the local results commits onto origin/main
                     with one final summary rebuild (at most three push attempts)
+  push_left()       in place of it when this post committed nothing (held, or stopped by an error): the results
+                    commits earlier posts left here go out the same way (§2)
   -- with a page host's keys in ops/local-paths.json: red_step(), the ledger line, the end; the page is the
      page job's (§2, "The page job") --
   page lock         exclusive lock in the page checkout's Git directory (20-minute wait)
@@ -254,6 +256,19 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   final replay commit. There are at most three push attempts. The branch, running-driver and
   checkout safety checks apply as for fast-forward. Posting the same already committed sitting
   with an unpushed results commit can retry the push.
+- **No good result waits behind a held one** (since 2026-12-23). A post whose push was refused leaves its
+  results commit here, and the next post that commits sends it along (note `sent, of earlier posts: <dirs>`).
+  When the next post commits nothing, because its own sitting is held or stopped it with an error, it sends what waits
+  all the same (`push_left`), with the same words in its note, or `waiting here, of earlier posts: <dirs>`, why, and the
+  command that sends them. A results commit whose sitting has a `REVIEW.md` by now (the check holds it when it is posted
+  again, or a person does) stays here, with those that wait beside it, until the review is answered.
+  Its own verdict and exit code stand, and its `push_bench` column stays empty: that one
+  speaks of its own sitting. The held sitting's rebuilt summary is set aside while the checkout moves and put back.
+  The page is not built by such a post: the page job does it, or without a page host the next post that commits (the
+  note has the command for now). A sitting whose post did not end at all is not in `main` and is posted by its phone's
+  next firing.
+  Not covered: a last firing that makes no post at all; the next firing's line then says that `main` holds a commit
+  `origin/main` lacks.
 - **Shared page checkout.** Posts from different bench checkouts take an exclusive
   `dashboard-post-page.lock` in the page checkout's Git directory before building. The lock
   covers the checks, regression comparison, page commit, push, any rebuild and publication.
