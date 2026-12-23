@@ -2175,6 +2175,13 @@ def main():
     ok([r["cpu_capped"] for r in rows_h4] == ["false", "true", "true"] and got_a4 == (3, 19.0, 0, 2, 3),
        f"arm_row: the 10 % run and the 30 % run started under a free ceiling and count; both stay true in the summary "
        f"(cold_n, cold_median, cpu_capped_n, cpu_capped_counted_n, cpu_read_n = {got_a4})")
+    # the same launches, had their ceiling been that low from the start on: the line of 15 % holds
+    # (render_leaderboard.CPU_CAP_MAX_DROP_PCT), so the 40 % and the 30 % run are out, counted
+    low = [arm_row([{**r, "cpu_cap_start_drop_pct": r["cpu_cap_drop_pct"]} for r in rows]) for rows in (rows_h, rows_h4)]
+    got_low = [(a["cold_n"], a["cold_median"], a["cpu_capped_n"], a["cpu_capped_counted_n"], a["cpu_read_n"]) for a in low]
+    ok(got_low == [(2, 19.75, 1, 0, 3), (2, 19.5, 1, 1, 3)],
+       f"arm_row: a run that began under a low ceiling is out past the line, counted (cold_n, cold_median, "
+       f"cpu_capped_n, cpu_capped_counted_n, cpu_read_n = {got_low})")
     # an accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, 2026-10-08):
     # H3's LiteRT-LM GPU run, its ceiling 31.4 % down (past the line), pools, counted, its fall kept
     a3 = arm_row([r for r in rows_all if r["campaign"] == "results/raw/selftest-h3"])
