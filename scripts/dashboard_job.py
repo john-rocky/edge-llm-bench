@@ -3885,6 +3885,7 @@ def write_session(rel_path, payload):
 # a firing begins on origin/main (begin_on_main, set by the command line alone). The second start finds in this variable why the
 # checkout stayed behind, or ""
 FORWARD_ENV = "BENCH_JOB_BEGUN_ON"
+SUMMARY_ENV = "BENCH_JOB_SUMMARY"       # results/summary could not be built at this firing's beginning: the words for its line
 FROM_COMMAND_LINE = False
 ENDED_ENV = "BENCH_JOB_ENDED"   # ./bench: the file that says that this firing ended by itself
 LINE_ENV = "BENCH_JOB_LINE"     # set once this firing has written a ledger line
@@ -3893,8 +3894,9 @@ POST_WAIT_S = 300       # how long a firing's beginning waits for a post that wo
 
 
 def behind():
-    """Why this firing runs with a checkout behind origin/main, or ""."""
-    return os.environ.get(FORWARD_ENV, "")
+    """What this firing's line says of its beginning, or "": why its checkout stayed behind origin/main, why its summary lacks runs."""
+    why = os.environ.get(FORWARD_ENV)
+    return "; ".join(words for words in (why and f"the checkout stayed behind origin/main: {why}", os.environ.get(SUMMARY_ENV)) if words)
 
 
 def begin_on_main():
@@ -3985,7 +3987,10 @@ def summary_again():
     rc, out = sh([sys.executable, "-B", os.path.join(ROOT, "scripts", "build_summary.py")], timeout=300)
     if rc != 0:
         post.git(ROOT, "checkout", "-q", "HEAD", "--", *post.BUILT)
-        log(f"results/summary is HEAD's: build_summary.py failed here ({post.short(out[-300:], 200)})")
+        error = " ".join((out.strip().splitlines() or ["no error was printed"])[-1].split())
+        os.environ[SUMMARY_ENV] = ("results/summary has the commit's runs alone, those that lie here and are on no main count as not measured: "
+                                   f"build_summary.py failed ({error[:160]})")
+        log(os.environ[SUMMARY_ENV])
 
 
 def first_minute(pid):
@@ -4045,7 +4050,7 @@ def starts(schedule):
 
 def ledger(row):
     if behind():
-        row = dict(row, reason=f"{row.get('reason', '')}; the checkout stayed behind origin/main: {behind()}")
+        row = dict(row, reason=f"{row.get('reason', '')}; {behind()}")
     os.environ[LINE_ENV] = "1"      # not a global: a machine's module writes through this file loaded a second time
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
@@ -6729,7 +6734,7 @@ def main():
             ap.error("--evening-send: with auto --only <phone key> alone")
         code = evening_send(schedule, args)
         if behind() and not args.dry_run:       # it writes no line of its own
-            log(f"the checkout stayed behind origin/main: {behind()}")
+            log(behind())
             at = f"{args.started_at:%F %T}"
             ledger({"started": at, "ended": time.strftime("%F %T"), "device": args.only, "campaign": "", "verdict": "EVENING",
                     "reason": f"evening send exit {code}", "exit": code, "attempt": 1,

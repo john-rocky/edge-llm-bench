@@ -386,10 +386,13 @@ def main():
         put(w.top / "results/raw/run-here/app-path-android/run2.json", json.dumps(dict(RUN, id="broken", model=[])))     # quality.csv is written by then
         tip = posted("run-main-5")
         out, rc = w.fire()
-        assert rc == 0 and w.head == tip and "CODE WITH run-main-5" in out and "build_summary.py failed here" in out, out
+        assert rc == 0 and w.head == tip and "CODE WITH run-main-5" in out, out
+        last = w.ledger()[-1]
+        assert last["verdict"] == "EVENING" and last["reason"].startswith("evening send exit 0; results/summary has the commit's runs alone"), last
+        assert "build_summary.py failed (AttributeError: " in last["reason"] and "stayed behind" not in last["reason"], last
         assert git(w.top, "diff", "--name-only", "HEAD") == ""
         git(w.top, "clean", "-qfd", "results")
-        case("and where the builder fails too: the firing goes on")
+        case("and where the builder fails too: the firing goes on, and its line says it")
 
         # its own error
         at, tip = w.head, w.push("CODE AFTER AN ERROR")

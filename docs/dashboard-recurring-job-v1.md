@@ -1391,7 +1391,8 @@ move that was cut while git wrote the files (the power) is put back by the next
 firing before anything else (`dashboard_post.mend_move`). The four files of
 `results/summary/` are built at the end of every run and change with every post on
 main: they never hold the move back. The firing takes main's and builds them
-again, so that a sitting that is on no main yet keeps its rows. When the move cannot
+again, so that a sitting that is on no main yet keeps its rows; when the builder
+fails on a record, main's stay and the firing's ledger line says so. When the move cannot
 be done the firing goes on with the tree it has, and its ledger line ends with
 "the checkout stayed behind origin/main" and why; the evening step and a night
 firing with nothing left to measure, which write no line of their own, write
