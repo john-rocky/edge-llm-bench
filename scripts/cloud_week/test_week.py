@@ -2461,6 +2461,29 @@ class StandInTest(unittest.TestCase):
         self.assertEqual((process.returncode, len(text.splitlines())), (1, 1), text)
         self.assertIn("cloud-week: no folder can be made here (Permission denied)", text)
 
+    def test_every_temporary_folder_lies_in_its_own(self):
+        """A part that a stop ends at once does not clean up after itself: what it made then goes with the folder of the stand-in."""
+        hook, made = self.here.parent / "hook", self.here.parent / "made.txt"
+        hook.mkdir()
+        (hook / "sitecustomize.py").write_text(      # Python runs this first, in every process of the run
+            "import os, tempfile\n"
+            "make = tempfile.mkdtemp\n"
+            "def mkdtemp(*args, **more):\n"
+            "    path = make(*args, **more)\n"
+            "    with open(os.environ['MADE'], 'a') as fh:\n"
+            "        fh.write(path + '\\n')\n"
+            "    return path\n"
+            "tempfile.mkdtemp = mkdtemp\n")
+        self.env.update(PYTHONPATH=str(hook), MADE=str(made))
+        process = self.start()
+        text = process.communicate(timeout=280)[0]
+        self.assertEqual(process.returncode, 0, text)
+        temp = os.path.realpath(self.temp) + os.sep
+        inside = [os.path.realpath(p)[len(temp):] for p in made.read_text().splitlines() if os.path.realpath(p).startswith(temp)]
+        own = [p for p in inside if os.sep not in p]        # of the folders right in TMPDIR, the stand-in's is the one
+        self.assertEqual([p.startswith("cloud-week-stand-in-") for p in own], [True], inside)
+        self.assertGreater(len(inside), 1, "the parts of the run make theirs below it")
+
     def test_stopped_by_hand_it_leaves_nothing(self):
         process = self.start()
         for line in process.stdout:
