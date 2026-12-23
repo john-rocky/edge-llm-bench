@@ -282,6 +282,14 @@ def main():
     session(root, REFUSED, "s26", admitted=False)
     session(root, W3.replace("-android", "-anchor-android"), "s26", phase="anchor")
 
+    # a newer release measured beside the pinned rows, in the same session: half as fast, and in no series
+    for arm, build in ((cpu, "v0.19.0"), (gpu, "v0.19.0-pregpu")):
+        beside = runs(W3, S, "android", arm, GEMMA, "short-chat", 15, 18, "v0.19.0", 4.5, 25.0, 4000)
+        for r in beside:
+            r["source"] = f"{arm}_{GEMMA.replace('/', '_')}_short-chat__besidev0.19.0_{r['timestamp']}.json"
+        rows += beside
+    write_summary(summary, rows)
+
     print("--- (a) the red points, the page's rule")
     doc = rw.compute(root, summary, cfg)
     cpu_s, gpu_s = series_of(doc, S, cpu, "short-chat"), series_of(doc, S, gpu, "short-chat")

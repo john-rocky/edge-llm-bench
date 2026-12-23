@@ -73,7 +73,7 @@ from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwid
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
                                 PROTOCOL_TASK_PREFIX, REGIME, SPREAD_FLAG, arm_row,
                                 headline_regime, is_android_long_context)
-from validate_cells import parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CELLS = os.path.join("matrices", "dashboard-text-v1.cells")
@@ -172,6 +172,19 @@ def grid_sections(dcells):
                                 == (m, ctx, a)] for a in arms}) for m, ctx in rows]
         sections.append((task, arms, grid))
     return sections
+
+
+def is_beside_capture(platform, arm, model, task, source):
+    """Does the capture name mark a beside release, even without a matching cells row?"""
+    name = os.path.basename(source or "")
+    if platform == "mac" and (arm.startswith("executorch") or arm in MAC_BESIDE_RUNTIMES):
+        base = "executorch" if arm.startswith("executorch") else arm
+        stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
+        return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
+    if platform == "android":
+        stem = f"{arm}_{model.replace('/', '_')}_{task}"
+        return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")
+    return False
 
 
 def load_cells(path):
@@ -436,7 +449,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
                        and ((r.get("engine_version") or "") == c["opts"]["beside"] if c.get("base_arm")
-                            else (r.get("engine_version") or "") not in taken)
+                            else (r.get("engine_version") or "") not in taken
+                            and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
                        and (not c["context_tokens"]
                             or ctx_key(r.get("context_tokens")) == c["context_tokens"])

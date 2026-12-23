@@ -21,8 +21,8 @@ INDEX = ROOT / "releases/index.json"
 LLAMA_FETCH = ROOT / "android/scripts/fetch_llama_android.sh"
 FETCH_TIME_S = 1800
 
-# name: what is fetched, for the log; bytes: its packed size, 0 when only the fetch tells; get(folder): put the build into a
-# new folder below `folder` and return it
+# name: what is fetched, for the log; bytes: its packed size, 0 when only the fetch tells; get(folder, pause): put the build
+# into a new folder below `folder` and return it, `pause` as in fetch
 Source = collections.namedtuple("Source", "name bytes get")
 
 
@@ -37,11 +37,11 @@ def source(build, index=None):
         require(len(choice["archives"]) == 1, f"{build.label}: expected one Android archive in the release index")
         release = by_key(index["releases"], "tag")[choice["tag"]]
         row = by_key(release["archives"], "name")[choice["archives"][0]]
-        return Source(row["name"], row["bytes"], lambda folder: pin_bump.stage_android(
-            folder, (release["tag"], row), build.label, version, gpu)[0])
+        return Source(row["name"], row["bytes"], lambda folder, pause: pin_bump.stage_android(
+            folder, (release["tag"], row), build.label, version, gpu, pause)[0])
     release = re.fullmatch(r"(b[0-9]+)(?:-(snapdragon))?", build.label)
     if build.engine == "llama.cpp" and release:
-        return Source(f"{LLAMA_FETCH.name} {build.label}", 0, lambda folder: llama(folder, build, *release.groups("")))
+        return Source(f"{LLAMA_FETCH.name} {build.label}", 0, lambda folder, pause: llama(folder, build, *release.groups("")))
     return None
 
 
@@ -55,9 +55,11 @@ def llama(folder, build, tag, flavor):
     return folder / os.path.basename(build.local)
 
 
-def fetch(build, found, problem):
+def fetch(build, found, problem, pause=lambda: None):
     """Get `build` from its Source into its folder on this host. One fetch at a time: the evening steps of the phones start
-    together, and the second one finds the folder there. `problem`(build): why a folder is not that build, or None."""
+    together, and the second one finds the folder there. `problem`(build): why a folder is not that build, or None.
+    `pause`(): asked before each step that keeps this computer busy, returns when it may start or ends the fetch with an
+    exception; llama.cpp's own script downloads and unpacks in one step."""
     local = Path(build.local)
     local.parent.mkdir(parents=True, exist_ok=True)
     with open(local.parent / ".fetch.lock", "a") as lock:
@@ -65,7 +67,8 @@ def fetch(build, found, problem):
         if local.exists():
             return
         with TemporaryDirectory(prefix=".fetch-", dir=local.parent) as folder:
-            staged = found.get(Path(folder))
+            staged = found.get(Path(folder), pause)
+            pause()
             why = problem(build._replace(local=str(staged)))
             require(why is None, f"{found.name}: {why}")
             staged.rename(local)

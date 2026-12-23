@@ -3717,6 +3717,58 @@ def main():
     sb_cache = glob.glob(link_path + "_*_mldrift_program_cache.bin")
     ok(len(sb_cache) == 1 and not glob.glob(os.path.join(dev, "models", os.path.basename(sb_model)) + "_*"),
        f"side gpu: the program cache beside the build's link, none beside the flat copy (got {sb_cache})")
+    # a newer release beside the pinned rows (beside=<tag>): each row's launch follows its pinned row's in the round; on
+    # the CPU it is the release's own build, on the GPU its GPU build <tag>-pregpu, both stamped with the release, the
+    # build itself in conditions.engineBuild; the captures have a name of their own
+    bs_pins = json.loads(json.dumps(sb_pins))
+    for label in ("v9.9.0", "v9.9.0-pregpu"):
+        sha = {n: hashlib.sha256(f"{label} {n}".encode()).hexdigest() for n in sb_files}
+        os.makedirs(os.path.join(dev, "engines", label))
+        for n in sb_files:
+            with open(os.path.join(dev, "engines", label, n), "w") as fh:
+                fh.write("sha256=" + sha[n])
+        bs_pins["litert-lm"][label] = {"litert_lm_main_sha256": sha["litert_lm_main"], "engine_version": "v9.9.0",
+                                       "litert_lm_advanced_main_sha256": sha["litert_lm_advanced_main"],
+                                       "so_files": {n: sha[n] for n in sb_libs}}
+    bs_pins_path = os.path.join(tmp, "engine-pins.beside.json")
+    json.dump(bs_pins, open(bs_pins_path, "w"))
+    cells_bs = os.path.join(tmp, "beside.cells")
+    pinned = [f"android litert-lm fake/side short-chat runs=2 backend={b} engine-build={sb_tag} local=1 file={litert_model}"
+              for b in ("gpu", "cpu")]
+    twins = [row.replace(sb_tag, build) + " beside=v9.9.0" for row, build in zip(pinned, ("v9.9.0-pregpu", "v9.9.0"))]
+    with open(cells_bs, "w") as fh:
+        fh.write("\n".join([pinned[0], twins[0], pinned[1], twins[1]]) + "\n")
+    errors, _ = validate_cells.validate_file(cells_bs)
+    ok(not errors, f"beside: the release's GPU build on a GPU row and its own build on a CPU row validate (got {errors})")
+    schedule([40.0] * 8)
+    env_bs = dict(env_s, CAMPAIGN="selftest-beside", BENCH_TEST_PINS=bs_pins_path)
+    rc = run_campaign(env_bs, cells_bs)
+    out_bs = os.path.join(raw_root, "selftest-beside", "app-path-android")
+    got = sorted((r["timestamp"], r["runtime"], r["engineVersion"], r["conditions"].get("engineBuild"), "__besidev9.9.0_" in n)
+                 for n, r in ((os.path.basename(p), r) for p, r in records(out_bs, "litert-lm-")))
+    one = [("litert-lm-gpu", sb_tag, sb_tag, False), ("litert-lm-gpu", "v9.9.0", "v9.9.0-pregpu", True),
+           ("litert-lm-cpu", sb_tag, sb_tag, False), ("litert-lm-cpu", "v9.9.0", "v9.9.0", True)]
+    ok(rc == 0 and sorted(g[1:] for g in got) == sorted(one * 2),
+       f"beside: both rows of the release ran, stamped v9.9.0 with the build each ran, in captures of their own "
+       f"(rc {rc}, got {[g[1:] for g in got]})")
+    bs_pins["litert-lm"]["v9.9.0-pregpu"]["engine_version"] = "v9.8.0"
+    json.dump(bs_pins, open(bs_pins_path, "w"))
+    base = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "litert-lm", "--model-id", "fake/side", "--file", litert_model,
+            "--task", "short-chat", "--runs", "1", "--out", os.path.join(tmp, "beside-refused"), "--beside", "v9.9.0",
+            "--serial", "FAKESELF"]
+    wrong = subprocess.run([*base, "--backend", "gpu", "--engine-build", "v9.9.0-pregpu"], env=env_bs, capture_output=True, text=True)
+    on_cpu = subprocess.run([*base, "--backend", "cpu", "--engine-build", "v9.9.0-pregpu"], env=env_bs, capture_output=True, text=True)
+    at = base.index("--beside")
+    absent = subprocess.run([*base[:at], *base[at + 2:], "--backend", "gpu", "--engine-build", "v9.7.0"], env=env_bs,
+                            capture_output=True, text=True)
+    ok(absent.returncode != 0 and "is not on the device" in absent.stderr
+       and not os.path.exists(os.path.join(dev, "engines", "v9.7.0")),
+       f"a run of a side build the phone does not have stops and leaves no folder of its name there (rc {absent.returncode}, "
+       f"{absent.stderr.strip()[-200:]!r})")
+    ok(wrong.returncode == 5 and "PIN MISMATCH before launch: beside=v9.9.0 on v9.9.0-pregpu" in wrong.stdout
+       and on_cpu.returncode == 2 and "--beside <tag> runs a side build of that release" in on_cpu.stderr,
+       f"beside: a GPU build of another release does not launch, and a CPU row takes no GPU build (rc {wrong.returncode}, "
+       f"{(wrong.stdout + wrong.stderr).strip()[-160:]!r}; rc {on_cpu.returncode}, {on_cpu.stderr.strip()[-160:]!r})")
     # the marker counts only while the program cache is there: a later sitting reads warm (marker
     # and cache), and a removed side dir (the marker left behind) reads firstEver again
     with open(cells_s, "w") as fh:

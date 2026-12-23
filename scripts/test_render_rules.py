@@ -268,6 +268,28 @@ class Dashboard(unittest.TestCase):
         self.assertEqual({(h["arm"], h["model_id"]): h["text_fail"] for h in history},
                          {("litert-lm-cpu", "org/model"): "2/5", ("llama.cpp", "org/gguf"): ""})
 
+    def test_a_release_measured_beside_the_pin_never_fills_the_pinned_cell(self):
+        task, line = "long-context-1024-gen256", "android litert-lm org/new long-context-1024-gen256 backend=gpu context-tokens=2048"
+        rows = [row(20.0, model_id="org/new", minute=m) for m in range(3)]
+        for m, r in enumerate([row(90.0, model_id="org/new", minute=10 + m) for m in range(3)]):
+            # after the pinned runs, in the same session, by its GPU build
+            r.update(engine_version="v0.18.0",
+                     source=f"{r['campaign']}/app-path-android/litert-lm-gpu_org_new_{task}__besidev0.18.0__ctx2048_t{m}.json")
+            rows.append(r)
+        beside = f"{line} engine-build=v0.18.0-pregpu beside=v0.18.0\n"
+        for extra, want in ((line + "\n" + beside, {"litert-lm-gpu": 20.0, "litert-lm-gpu v0.18.0": 90.0}),
+                            (line + "\n", {"litert-lm-gpu": 20.0})):    # the pin has moved, or the line is gone
+            out = self.render(extra, rows)[0]
+            self.assertEqual({arm: c["decode_tps"] for (arm, model), c in out.items() if model == "org/new"}, want)
+        # the leaderboard's lines too
+        page = [dict(r, task=render_leaderboard.HEADLINE_TASK, source=r["source"].replace(task, render_leaderboard.HEADLINE_TASK))
+                for r in rows]
+        for claims, seen in (({("android", "litert-lm-gpu", "org/new"): [("v0.18.0", {})]}, True), ({}, False)):
+            with patch.object(render_leaderboard, "load", lambda name: page if name == "device-runs.csv" else []), \
+                 patch.object(render_leaderboard, "beside_tags", lambda claims=claims: (claims, {})):
+                text = render_leaderboard.generate()
+            self.assertEqual(("90.0" in text, "20.0" in text), (seen, True))
+
     def test_every_run_cpu_capped_is_no_valid_run(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
         # 2026-10-07 Pixel 8a: llama.cpp on the A715 cores (taskset f0), policy4 capped from

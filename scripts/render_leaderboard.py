@@ -420,6 +420,7 @@ def generate():
     qlook = quality_lookup(load("quality.csv"))
     excl = structural_exclusions()
     beside = beside_tags()
+    from render_dashboard import is_beside_capture    # here: render_dashboard imports this module
 
     # (platform, device) -> logical model -> (runtime, model_id) -> rows
     tree = {}
@@ -429,9 +430,12 @@ def generate():
             continue
         latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
         plat = r.get("platform") or "?"
+        label = beside_label(r, plat, beside)
+        if label == r["runtime"] and is_beside_capture(plat, label, r["model_id"], r["task"], r.get("source")):
+            continue    # measured beside the pinned release by a line that is gone, or left out on this device
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
-            .setdefault((beside_label(r, plat, beside), r["model_id"]), []).append(r)
+            .setdefault((label, r["model_id"]), []).append(r)
 
     lines = [
         BEGIN,

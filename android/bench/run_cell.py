@@ -118,6 +118,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
+from validate_cells import beside_builds  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -2046,7 +2047,8 @@ def main():
                          "npu|gpu on a side build, none = the CPU arm; onnxruntime-genai: cpu")
     ap.add_argument("--beside", default=None,
                     help="a cells line's beside=<tag>: the newer release beside the pinned row; needs "
-                         "--engine-build <tag> (the same label), and its captures get a name of their own")
+                         "--engine-build <tag> (the same label; or <tag>-pregpu for litert-lm on the GPU), and its "
+                         "captures get a name of their own")
     ap.add_argument("--engine-build", default=None,
                     help=f"side build on the device, {ENGINES_DIR}/<tag> (an android/engine-pins.json "
                          "key): llama.cpp's {bin,lib}, a LiteRT-LM build flat (the NPU build, or a "
@@ -2111,9 +2113,10 @@ def main():
         ap.error("endurance-chat takes neither --ynnpack nor --no-ynnpack")
     if args.beside and args.task.startswith("endurance-"):
         ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
-    if args.beside and args.engine_build != args.beside:
-        ap.error("--beside <tag> runs the side build of that release: pass --engine-build <tag> with the same "
-                 "label (its android/engine-pins.json entry; the session's pin check reads it)")
+    if args.beside and args.engine_build not in beside_builds(args.runtime, args.backend, args.beside):
+        ap.error("--beside <tag> runs a side build of that release: pass --engine-build <tag> with the same "
+                 "label, or <tag>-pregpu for litert-lm on the GPU (its android/engine-pins.json entry; the session's "
+                 "pin check reads it)")
     if args.ynnpack is not None and not (args.runtime == "litert-lm" and args.backend == "cpu" and args.engine_build):
         flag = "--ynnpack" if args.ynnpack else "--no-ynnpack"
         ap.error(f"{flag} is a litert-lm --backend cpu row on a side build (--engine-build <tag>)")
@@ -2242,7 +2245,6 @@ def main():
     model_cmd = model_dev
     if litert_side:
         model_cmd = side_model_path(engine_dir, model_dev)
-        adb(["shell", f"mkdir -p {os.path.dirname(model_cmd)} && ln -sf {model_dev} {model_cmd}"], args.serial)
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
@@ -2279,10 +2281,10 @@ def main():
         # a pins entry may name its build for the record (ORT GenAI: the release AAR's
         # libraries + Maven's onnxruntime-android); the witness stays the tag's shas
         engine_version = pins.get(args.runtime, {}).get(engine_tag, {}).get("engine_version", engine_tag)
-    if args.beside and (engine_tag != args.beside or engine_version != args.beside):
+    if args.beside and (engine_tag != args.engine_build or engine_version != args.beside):
         # a beside= row stamps its own release or nothing, in a sitting or not: any other build's
-        # record would land in the pinned row's cell on the page
-        print(f"PIN MISMATCH before launch: beside={args.beside} but {binname} is {engine_version} "
+        # record would land in the pinned row's cell on the page. The build it ran is conditions.engineBuild
+        print(f"PIN MISMATCH before launch: beside={args.beside} on {args.engine_build} but {binname} is {engine_tag} "
               f"({engine_artifact}) — push that release's side build (android/README.md, 'Side builds')", flush=True)
         return 5
     if os.environ.get("BENCH_SITTING") == "1":
@@ -2307,6 +2309,8 @@ def main():
                   f"(expected {expected_version or 'no android_pins entry for ' + args.runtime} "
                   f"{expected_field} {pinned})", flush=True)
             return 5
+    if litert_side:     # after the witness: a folder made for a build that is not there would keep the build from being sent
+        adb(["shell", f"mkdir -p {os.path.dirname(model_cmd)} && ln -sf {model_dev} {model_cmd}"], args.serial)
     paired = context_prompt(args.runtime, args.task, args.context_tokens)
     litert_chat = args.runtime == "litert-lm" and not (paired or native or litert_npu)
     extended = paired or litert_chat or args.round_index is not None or (

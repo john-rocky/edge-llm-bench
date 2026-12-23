@@ -38,6 +38,8 @@ BOOTSTRAP = Path(litert_weekly_pin.BOOTSTRAP)
 SCHEDULE = Path("ops/dashboard-v1/schedule.json")
 # model_list.py writes this list with the build the weekly one names, and its check compares the two: they move together.
 ONCHANGE = Path("matrices/dashboard-tracked-onchange-v1-android.cells")
+# So are the parts it cuts the weekly Android list into (its CUT_GLOB), whether the schedule runs them yet or not.
+PARTS = "dashboard-tracked-v1-android-[0-9]*.cells"
 REPORT = Path("pin-bump-report.md")
 BIN = Path("android/bin")
 WEEKLY = {"macos": ("standard",), "ios": ("standard",), "android": ("standard", "pregpu")}
@@ -46,6 +48,8 @@ HISTORY_FIELDS = (
     "litert_lm_main_sha256", "gpu_so_count", "litert_lm_advanced_main_sha256",
 )
 REPORT_HEADER = "# LiteRT-LM pin move "
+# version_trigger.py writes this note above the rows it adds beside the pinned ones
+BESIDE_NOTE = "# beside twins ("
 
 
 def read_index(path):
@@ -123,7 +127,7 @@ def current_tag(litert, pins, bootstrap, target, expected):
                 f"{target} is already pinned, but the previous platform pins do not all match {expected}")
     elif expected:
         require(old == expected, f"old pin mismatch: expected {expected}, found {old}")
-    require(tuple(map(int, target[1:].split("."))) >= tuple(map(int, old[1:].split("."))),
+    require(release_key(target) >= release_key(old),
             f"target {target} is older than the current pin {old}")
     return old
 
@@ -145,13 +149,37 @@ def weekly_matrix_files(root):
     return paths
 
 
+def release_key(tag):
+    return tuple(map(int, tag[1:].split(".")))
+
+
+def without_beside(source, target):
+    """The text of a cells file without the LiteRT-LM rows that ran TARGET or an older release beside the pin
+    (beside=<tag>), and without the note above them -> (text, how many rows). With the pin on TARGET such a row
+    would run the pinned release a second time."""
+    lines, gone, tags = source.splitlines(keepends=True), set(), set()
+    beside = re.compile(rf"(?<!\S)beside=({VERSION})(?!\S)")
+    for number, line in enumerate(lines):
+        row = line.partition("#")[0]
+        tag = beside.search(row)
+        if row.split()[1:2] == ["litert-lm"] and tag and release_key(tag[1]) <= release_key(target):
+            gone.add(number)
+            tags.add(tag[1])
+    notes = {number for number, line in enumerate(lines)
+             if line.startswith(BESIDE_NOTE) and (tag := beside.search(line)) and tag[1] in tags}
+    kept = [line for number, line in enumerate(lines) if number not in gone | notes]
+    if kept and lines[-1] == lines[-1].rstrip("\r\n"):
+        kept[-1] = kept[-1].rstrip("\r\n")
+    return "".join(kept), len(gone)
+
+
 def matrix_edits(root, files, old, target):
     # Both builds of the old release a row can name: the GPU one, and the release's own (a CPU row that sets YNNPACK
     # on or off). session_check.py's pin-drift holds a session with any row left on the old release.
     pattern = re.compile(rf"(?<!\S)engine-build={re.escape(old)}(-pregpu)?(?!\S)")
     edits, counts = {}, {}
     for path in files:
-        source = checkout_path(root, path).read_bytes().decode("utf-8")
+        source, taken = without_beside(checkout_path(root, path).read_bytes().decode("utf-8"), target)
         lines, count = [], 0
         for raw in source.splitlines(keepends=True):
             row, mark, comment = raw.partition("#")
@@ -161,15 +189,15 @@ def matrix_edits(root, files, old, target):
                     row = pattern.sub(rf"engine-build={target}\1", row)
                     count += 1
             lines.append(row + mark + comment)
-        if count:
+        if count or taken:
             edits[path] = "".join(lines).encode("utf-8")
-            counts[path] = count
+            counts[path] = count, taken
     return edits, counts
 
 
-def download(url, name, size, digest, path, progress=None):
+def download(url, name, size, digest, path, progress=None, pause=lambda: None):
     """Write url to the new file `path` and check it. size None: the server's own Content-Length, if it sends one.
-    progress(bytes so far, size) is called after each piece."""
+    progress(bytes so far, size) is called after each piece, pause() before the hash: it returns when that may start."""
     done = 0
     with urlopen(url, timeout=60) as response, path.open("xb") as dest:
         if size is None:
@@ -181,6 +209,7 @@ def download(url, name, size, digest, path, progress=None):
             if progress:
                 progress(done, size)
     require(size is None or done == size, f"{name}: the download stopped after {done} of {size} bytes")
+    pause()
     require(sha256_file(path) == digest.lower(), f"{name}: SHA-256 differs from index")
 
 
@@ -188,15 +217,18 @@ def release_url(release_tag, name):
     return f"{RELEASE_DOWNLOAD}/{quote(release_tag, safe='')}/{quote(name, safe='')}"
 
 
-def download_archive(release_tag, row, path):
-    download(release_url(release_tag, row["name"]), row["name"], row["bytes"], row["sha256"], path)
+def download_archive(release_tag, row, path, pause=lambda: None):
+    download(release_url(release_tag, row["name"]), row["name"], row["bytes"], row["sha256"], path, pause=pause)
 
 
-def stage_android(stage, archive, label, target, pregpu):
+def stage_android(stage, archive, label, target, pregpu, pause=lambda: None):
+    """Download, unpack and check an Android archive in STAGE. PAUSE is called before each step that keeps this computer
+    busy (hashing, unpacking): it returns when the step may start."""
     release_tag, row = archive
     name = row["name"]
     compressed = stage / name
-    download_archive(release_tag, row, compressed)
+    download_archive(release_tag, row, compressed, pause)
+    pause()
     directory = stage / label
     directory.mkdir()
     top = name.removesuffix(".tar.gz")
@@ -216,6 +248,7 @@ def stage_android(stage, archive, label, target, pregpu):
             dest.chmod(0o755 if filename in TOOLS else 0o644)
     require("SHA256SUMS" in members, f"{name}: missing SHA256SUMS")
     declared = checksums((directory / "SHA256SUMS").read_text(encoding="utf-8"))
+    pause()
     entry = build_entry(label, directory, requested=target, observed=target,
                         note=f"Verified public benchmark release {release_tag}, archive {name}.",
                         engine_version=target if pregpu else None)
@@ -254,6 +287,40 @@ def register_android(pins, label, entry):
         records[label] = {**entry, **existing}  # Keep provenance already recorded for these bytes.
     else:
         records[label] = entry
+
+
+def record_builds(stage, archives, target, pins):
+    """The Android builds of TARGET from their public archives, checked and entered in PINS -> [(label, unpacked
+    folder, {file: SHA-256})]."""
+    builds = []
+    for variant in WEEKLY["android"]:
+        pregpu = variant == "pregpu"
+        label = f"{target}-pregpu" if pregpu else target
+        unpacked, entry, hashes = stage_android(stage, archives["android", variant][0], label, target, pregpu)
+        register_android(pins, label, entry)
+        builds.append((label, unpacked, hashes))
+    return builds
+
+
+def record_beside(root, args, archives):
+    """Enter TARGET's Android builds in android/engine-pins.json for rows that run them beside the pin, which stays."""
+    path = checkout_path(root, PINS)
+    data = path.read_bytes()
+    pins = json.loads(data)
+    old = pins["android_pins"]["litert-lm"]
+    require(args.old in (None, old), f"old pin mismatch: expected {args.old}, found {old}")
+    require(release_key(args.target) > release_key(old), f"target {args.target} is not newer than the current pin {old}")
+    print(f"{PINS}: record {args.target} and {args.target}-pregpu; the pin stays {old}")
+    if args.dry_run:
+        print("Dry run: no archives downloaded and no files written.")
+        return
+    with TemporaryDirectory(prefix=".pin-bump-", dir=root) as temporary:
+        stage = Path(temporary)
+        record_builds(stage, archives, args.target, pins)
+        new = stage / "pins"
+        new.write_bytes(json_edit(pins, data))
+        shutil.copymode(path, new)
+        new.replace(path)
 
 
 def update_lock(litert, flat, archives, target, since):
@@ -396,8 +463,8 @@ def move(root, args, archives):
     files = sorted(set(weekly_files) | {
         path.relative_to(root) for path in checkout_path(root, Path("matrices")).glob("*.cells")
     })
-    generated = [ONCHANGE] if checkout_path(root, ONCHANGE).exists() else []
-    edits, counts = matrix_edits(root, [*weekly_files, *generated], old, args.target)
+    generated = [path for path in files if path == ONCHANGE or path.match(PARTS)]
+    edits, counts = matrix_edits(root, sorted({*weekly_files, *generated}), old, args.target)
     report_path = checkout_path(root, REPORT)
     if report_path.exists():
         require(report_path.read_bytes().startswith(REPORT_HEADER.encode()),
@@ -413,8 +480,9 @@ def move(root, args, archives):
         checkout_path(root, destination)
         _, row = archives["android", variant][0]
         print(f"{destination}: install {row['name']} (sha256 {row['sha256']})")
-    for path, count in counts.items():
-        print(f"{path}: update engine-build in {count} row(s)")
+    for path, (count, taken) in counts.items():
+        print(f"{path}: update engine-build in {count} row(s)"
+              + (f", take out {taken} beside= row(s)" if taken else ""))
     print(f"{REPORT}: write rollout review checklist")
     if args.dry_run:
         print("Dry run: no archives downloaded and no files written.")
@@ -422,12 +490,7 @@ def move(root, args, archives):
 
     with TemporaryDirectory(prefix=".pin-bump-", dir=root) as temporary:
         stage, builds = Path(temporary), []
-        for variant in WEEKLY["android"]:
-            pregpu = variant == "pregpu"
-            label = f"{args.target}-pregpu" if pregpu else args.target
-            unpacked, entry, hashes = stage_android(stage, archives["android", variant][0],
-                                                   label, args.target, pregpu)
-            register_android(pins, label, entry)
+        for label, unpacked, hashes in record_builds(stage, archives, args.target, pins):
             destination = checkout_path(root, BIN / label)
             check_local_build(destination, hashes)
             if not destination.exists():
@@ -451,6 +514,9 @@ def main(argv=None):
     parser.add_argument("--from", dest="old", metavar="TAG", help="require this current pin")
     parser.add_argument("--index", type=Path, help="read a local snapshot of the release index")
     parser.add_argument("--dry-run", action="store_true", help="print edits without writing or downloading archives")
+    parser.add_argument("--beside", action="store_true",
+                        help="move nothing: only record the release's Android builds in android/engine-pins.json, for "
+                             "rows that run it beside the pinned release (beside=<tag>)")
     args = parser.parse_args(argv)
     try:
         for tag in (args.target,) if args.old is None else (args.target, args.old):
@@ -461,7 +527,7 @@ def main(argv=None):
         require(not root.is_relative_to(shared), "use a separate checkout from ~/code/edge-llm-bench")
         require((root / "scripts/validate_cells.py").is_file(), "run from the benchmark checkout root")
         with checkout_lock(root):
-            move(root, args, weekly_archives(read_index(args.index), args.target))
+            (record_beside if args.beside else move)(root, args, weekly_archives(read_index(args.index), args.target))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, HTTPException, EOFError, zlib.error,
             tarfile.TarError, subprocess.CalledProcessError, Refused, ReleaseError) as error:
         print(f"{parser.prog}: {error}", file=sys.stderr)

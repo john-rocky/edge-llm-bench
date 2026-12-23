@@ -85,7 +85,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts,  # noqa: E402
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
-                              load_cells, load_schedule, model_row)
+                              is_beside_capture, load_cells, load_schedule, model_row)
 from render_leaderboard import CPU_CAP_MAX_DROP_PCT, arm_row, latest_session  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
 
@@ -314,8 +314,11 @@ def build_series(defs, devices, rows, cfg):
                 excluded.append({"device": ident, "model": model, "backend": backend, "task": d["task"],
                                  "reason": why})
                 continue
+            # a newer release measured beside the cell (beside=<tag>) is no point of its series, after the pin
+            # has moved to it either: its session has the pinned release's runs for that
             sel = [r for r in by_key.get((plat, ident, d["arm"], d["model_id"], d["task"]), [])
-                   if not d["ctx"] or ctx_key(r["context_tokens"]) == d["ctx"]]
+                   if (not d["ctx"] or ctx_key(r["context_tokens"]) == d["ctx"])
+                   and not is_beside_capture(plat, d["arm"], d["model_id"], d["task"], r.get("source"))]
             sittings = {}
             for r in sel:
                 sittings.setdefault(os.path.basename(r["campaign"]), []).append(r)

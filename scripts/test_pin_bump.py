@@ -199,6 +199,18 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual(path.read_text(), "# a generated list\n" + row.replace(OLD, TARGET))
         self.assertIn(str(pin_bump.ONCHANGE), plan)
 
+    def test_the_parts_of_the_tracked_list_move_with_it(self):
+        self.write_index()
+        part = "matrices/dashboard-tracked-v1-android-2.cells"      # the schedule does not name it
+        row = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu\n"
+        (self.root / part).write_text("# a generated part\n" + row)
+
+        status, plan, error = self.run_bump(allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        self.assertEqual((self.root / part).read_text(), "# a generated part\n" + row.replace(OLD, TARGET))
+        self.assertIn(part, plan)
+
     def test_schedule_refuses_paths_outside_checkout(self):
         self.write_index()
         self.schedule["cells"] = "../outside.cells"
@@ -271,6 +283,57 @@ class PinBumpTest(unittest.TestCase):
         status, message, error = self.run_bump("--from", OLD)
         self.assertEqual(status, 0, error)
         self.assertIn("already pinned", message)
+
+    def test_builds_recorded_beside_the_pin_and_the_move_after_it(self):
+        self.write_index()
+        files = lambda: {path: data for path, (data, _, _) in self.snapshot().items()}
+        before = files()
+        status, plan, error = self.run_bump("--beside", "--dry-run")
+        self.assertEqual(status, 0, error)
+        self.assertIn(f"record {TARGET} and {TARGET}-pregpu; the pin stays {OLD}", plan)
+        start = Path(TemporaryDirectory().name)
+        shutil.copytree(self.root, start)
+        self.addCleanup(shutil.rmtree, start)
+        status, _, error = self.run_bump(allow_downloads=True)
+        self.assertEqual(status, 0, error)
+        moved = files()
+        shutil.rmtree(self.root)
+        shutil.copytree(start, self.root)
+
+        status, _, error = self.run_bump("--beside", "--from", OLD, allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        after = files()
+        self.assertEqual({path for path in after if after[path] != before.get(path)}, {Path(pin_bump.PINS)})
+        self.assertEqual(before.keys(), after.keys())
+        pins, both = json.loads(after[Path(pin_bump.PINS)]), json.loads(moved[Path(pin_bump.PINS)])
+        self.assertEqual(pins["android_pins"]["litert-lm"], OLD)
+        self.assertEqual(pins["litert-lm"], both["litert-lm"])
+        # the move finds the entries there, takes the rows beside the pin out, and ends where the move alone does
+        path = self.root / ROWS
+        rows = path.read_text()
+        gpu = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu file=fixture.litertlm\n"
+        path.write_text(rows.replace(gpu, f"{pin_bump.BESIDE_NOTE} (2099): beside={TARGET} rows\n" + gpu
+                                     + gpu.replace(OLD, TARGET).replace("\n", f" beside={TARGET}\n")))
+        status, _, error = self.run_bump("--from", OLD, allow_downloads=True)
+        self.assertEqual(status, 0, error)
+        again = files()
+        self.assertEqual(again[ROWS], moved[ROWS])
+        self.assertEqual({path for path in again if again[path] != moved.get(path)} - {pin_bump.REPORT}, set())
+        status, _, error = self.run_bump("--beside")
+        self.assertEqual(status, 2)
+        self.assertIn(f"{TARGET} is not newer than the current pin {TARGET}", error)
+
+    def test_rows_beside_the_pin_leave_with_it(self):
+        row = "android litert-lm org/m short-chat backend=cpu"
+        llama = "android llama.cpp org/m short-chat engine-build=b9 beside=b9"
+        note = f"{pin_bump.BESIDE_NOTE} (2099): each line ending in beside={{}} runs beside"
+        old, new, later = "v899.0.0", TARGET, "v900.0.2"
+        twin = lambda tag: f"{row} engine-build={tag} beside={tag}"
+        for end in ("\n", "\r\n"):
+            source = [note.format(old), note.format(new), row, twin(old), twin(new), note.format(later), twin(later), llama, twin(new)]
+            text, taken = pin_bump.without_beside(end.join(source), TARGET)
+            self.assertEqual((text, taken), (end.join([row, note.format(later), twin(later), llama]), 3))
 
     def test_wrong_expected_pin(self):
         self.write_index()

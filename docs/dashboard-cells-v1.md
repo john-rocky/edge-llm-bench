@@ -316,12 +316,20 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
 
-On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`
+On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
+a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`
 (`validate_cells.py` and `run_cell.py` refuse anything else): `android/bench/run_campaign.py` runs it from
-`{ENGINES_DIR}/<tag>` like any side build, its captures get a name of their own (`capture_stem` … `__beside<tag>`),
-and the session's pin check stamps the tag only when the tools and every `so_files` library match that tag's
+`{ENGINES_DIR}/<build>` like any side build, its captures get a name of their own (`capture_stem` … `__beside<tag>`),
+and the session's pin check stamps the tag only when the tools and every `so_files` library match that build's
 `android/engine-pins.json` entry (llama.cpp's launchers are byte-identical across releases; the libraries tell
-them apart).
+them apart) and the entry is of that release (`engine_version`). `conditions.engineBuild` names the build.
+
+`scripts/version_trigger.py` writes the beside lines of a new release on a person's word ([releases/README.md](../releases/README.md),
+"Version trigger"). On the phones they go into the weekly table and the lists of the task with forced token counts, not into
+the stress, same-bits, followed-model, NPU or other runtimes' lists. A line that a phone has no time for in its week has
+`exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
+anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
+takes its beside lines out; the records stay.
 
 ## Core AI arm (v3, 2026-10-08): the stock arm
 

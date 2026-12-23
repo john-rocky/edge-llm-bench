@@ -69,7 +69,7 @@ from device_probe import thermal_status, adb  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, engine_command, launch_env, side_model_path,  # noqa: E402
                       ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, DEV_DIR, CPU_MASK,
-                      ENGINES_DIR, LLAMA_BENCH_PHASES)
+                      ENGINES_DIR, LLAMA_BENCH_PHASES, beside_builds)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -114,9 +114,12 @@ def parse_cells(path):
         if "ynnpack" in opts and not (opts["ynnpack"] in ("1", "0") and cell["runtime"] == "litert-lm"
                                       and opts.get("backend") == "cpu" and opts.get("engine-build")):
             raise SystemExit(f"{path}:{lineno}: ynnpack=1|0 requires litert-lm backend=cpu engine-build=<tag>")
-        if "beside" in opts and (opts.get("engine-build") != opts["beside"] or ENDURANCE_TASK.match(cell["task"])):
-            raise SystemExit(f"{path}:{lineno}: beside=<tag> requires engine-build=<tag> (the same label) and "
-                             "no endurance task (its driver runs the flat pinned build)")
+        if "beside" in opts and (opts.get("engine-build") not in beside_builds(cell["runtime"], opts.get("backend"),
+                                                                               opts["beside"])
+                                 or ENDURANCE_TASK.match(cell["task"])):
+            raise SystemExit(f"{path}:{lineno}: beside=<tag> requires engine-build=<tag> (the same label, or "
+                             "<tag>-pregpu on a litert-lm backend=gpu row) and no endurance task (its driver runs the "
+                             "flat pinned build)")
         reason = cell["opts"].get("exclude") or ("manual" if cell["opts"].get("manual") else None)
         if reason:
             skipped.append((cell, reason))

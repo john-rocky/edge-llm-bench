@@ -1440,7 +1440,9 @@ takes only that run's own lengths.
 **The free-space floor during a part** (`free_floor_gib` per device: S26 60,
 Pixel 11 Pro 30, Pixel 8a 15). Before each part, the job checks what the part
 will still add to the phone: its footprint less what of it the phone already
-holds, and at least what it still sends plus 1 GB. Free space less that amount
+holds, and at least what it still sends plus 1 GB. A weight cache that another
+part left for a file this one runs on the GPU only is not in its footprint, so
+it does not count as held. Free space less that amount
 must stay at or above the floor; free space that cannot be read fails the
 check. A part that would go below is skipped that night, and the log line gives
 the figures. For example, the Pixel 8a's half `a` (13.1 GB) needs about 29 GB
@@ -1599,9 +1601,11 @@ and that is not on the phone goes over before the list's model files:
   SHA-256 of each back, and one rename gives the folder its name. A send that is
   stopped or cut off therefore never leaves part of a build under that name.
 - A build that is there is never written over. When it differs from its pin, or
-  its folder lacks the tool, the log says so and its list is skipped. The files
-  are read only while the phone is held: by this step before each send, and by
-  every sitting before its anchor phase.
+  its folder lacks the tool, the log says so and its list is skipped, every
+  night until a person removes the folder; the next evening then sends the
+  build. The files are read only while the phone is held: by this step before
+  each send, and by every sitting before its anchor phase. An evening that has
+  no file to send for the list only says that the build is there by name.
 - A build that cannot be sent (no pin, no public archive, a file that differs) is
   named in the log with the step by hand. Its list is left out of tonight's
   expected parts.
@@ -1638,11 +1642,29 @@ after the evening step, with a file that is not on the phone, waits for the
 night after the next evening. A retake that finds no room stays pending until it
 expires.
 
+**A newer release beside the pinned rows** (`beside=`,
+[dashboard-cells-v1.md](dashboard-cells-v1.md)). The lines that
+`scripts/version_trigger.py` adds to the phones' lists run after their pinned
+lines in the same session, and the nights count them:
+
+- Time: a launch of such a line has the length of its pinned line's launches. A
+  list's newest measured length is of the lines the list had then, so the
+  launches of lines added since are added to it, and those of lines taken out
+  since are taken off (`hold_eta.history`, `made`).
+- Space: LiteRT-LM writes a second weight cache for a file that the release
+  runs on the CPU, in the side build's own folder. It counts for the run on top
+  of its footprint. When a later run lacks room, it goes once no list left of
+  the week runs that build on that file; the pinned release's own cache and the
+  file stay for the runs that need them.
+- A phone needs only the side builds of the lines it runs: a line that
+  `exclude-on=` leaves out there does not count.
+- The anchor is judged on the pinned line's records alone (§4).
+
 `scripts/dashboard_job_selftest.py` pins the behaviour above ("the phone's
 line", "the phone's hold under a run", "a timing run on this computer", "the runs
-of a night", "the evening", "the side builds of the night's lists", "the room on
-the phone", "the evening before a retake", "whole weeks", "the night"). The line
-cases need the sibling lanes' `queue_cli.py`,
+of a night", "the evening", "the side builds of the night's lists", "a newer release
+beside the pinned rows", "the room on the phone", "the evening before a retake",
+"whole weeks", "the night"). The line cases need the sibling lanes' `queue_cli.py`,
 `device_hold.py` and `hold_cli.py`: the folder `EDGE_LLM_BENCH_LINE_TOOLS`
 names, or the one of `schedule.json`'s `hold_cli`. They run on macOS and Linux
 and are skipped where neither has the tools.

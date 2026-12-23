@@ -69,6 +69,15 @@ NATIVE_TASK = re.compile(r"^native-benchmark-\d+x\d+$")
 # duration is part of the task id, like the long-context sweep variants.
 ENDURANCE_TASK = re.compile(r"^endurance-chat-\d+m$")
 BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+)$")
+
+
+def beside_builds(runtime, backend, tag):
+    """The engine-build= labels an Android row with beside=<tag> can name: the side build of that release, and on the
+    GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run. android/bench/run_cell.py
+    checks that the build's entry in android/engine-pins.json names the release."""
+    return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
+
+
 INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait"}
 FLAG_KEYS = {"anchor", "manual", "local"}          # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
@@ -547,11 +556,13 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     or (plat in ("mac", "windows") and rt == "litert-lm")):
                 errors.append(f"{where}: backend=npu is an android llama.cpp / litert-lm or a mac / windows "
                               "litert-lm row only")
-            # a beside=<tag> row on Android runs that release's side build, engine-build=<tag> with the same
-            # label (run_cell refuses otherwise); the Mac runner takes executorch rows and skips the rest
-            if opts.get("beside") and plat == "android" and opts.get("engine-build") != opts["beside"]:
-                errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label "
-                              "(the side build of that release, android/engine-pins.json)")
+            # a beside=<tag> row on Android runs a side build of that release (run_cell refuses otherwise); the
+            # Mac runner takes executorch rows and skips the rest
+            if opts.get("beside") and plat == "android" and opts.get("engine-build") not in beside_builds(
+                    rt, opts.get("backend"), opts["beside"]):
+                errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label, or "
+                              "<tag>-pregpu on a litert-lm backend=gpu row (the side builds of that release, "
+                              "android/engine-pins.json)")
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
             if plat == "android" and rt == "llama.cpp":

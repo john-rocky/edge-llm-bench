@@ -65,6 +65,21 @@ Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
 `move.patch` files, the release `index.json`, pin-bump log and report, and check
 logs as applicable. Applying either part requires a person's word in `WORD.json`.
 Review and commit the staged beside change before applying the move at rollout.
+The two go on in this order, or the move alone: it then brings the beside
+change with it, and the files end the same.
+
+For LiteRT-LM, `beside.patch` holds the lines that run the new release beside
+the pinned one on the phones, and the release's two Android builds in
+`android/engine-pins.json`, entered by `scripts/pin_bump.py --beside`. Nothing
+has to be put on a phone by hand: the evening step of the weekly job sends the
+builds, and each following night runs a list's pinned line and the line beside
+it one after the other. `SUMMARY.md` gives, for each phone, how many such lines
+it runs, the time they add to each list, the nights its week then takes, and
+the lines left out because a night or the week does not hold them. The time
+comes from the phone's job logs in the checkout (`logs/dashboard-job/`); on a
+computer without them `--lengths` reads the output of
+`scripts/hold_eta.py history <phone> --json` for each phone. `move.patch` takes
+the lines out again.
 
 ## Update it after a release
 

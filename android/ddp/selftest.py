@@ -198,7 +198,9 @@ def check_plan(tmp, bin_dir, models):
            and all(k == key for _, k in keyed),
            f"{dev}: skips = {rt} llama.cpp rows + {on} exclude-on rows with key {key} "
            f"(got {reasons.count('runtime-not-wired-on-ddp')} + {len(keyed)}: {sorted({k for _, k in keyed})})")
-    sides = {dev: [r for _, r, _ in plans[dev]["skips"]].count("side-build-not-wired-on-ddp") for dev in want}
+    # a newer release beside the pinned rows (beside=<tag>) runs side builds too: not one of these 14
+    sides = {dev: sum(r == "side-build-not-wired-on-ddp" and "beside" not in c["opts"] for c, r, _ in plans[dev]["skips"])
+             for dev in want}
     ok(all(n == 14 for n in sides.values()),
        f"without the all-runtimes switch the 14 LiteRT-LM GPU rows on the side build skip as "
        f"side-build-not-wired-on-ddp ({sides})")
@@ -316,9 +318,11 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
     env = sched.get("env") or {}
     anchors, payload, _ = run_campaign.parse_cells(cells_file)
     rows = anchors + payload
-    w_anchors, w_payload, _ = run_campaign.parse_cells(DASHBOARD)
+    # that file has the pinned release only: the weekly rows of a newer one beside it (beside=<tag>) have no copy there
+    w_anchors, w_payload = ([c for c in cells if "beside" not in c["opts"]]
+                            for cells in run_campaign.parse_cells(DASHBOARD)[:2])
     ok([c["row"] for c in rows] == [c["row"] for c in w_payload if c["runtime"] == "litert-lm"],
-       "the weekly DDP file mirrors every Android LiteRT-LM payload row in order")
+       "the weekly DDP file mirrors every pinned Android LiteRT-LM payload row in order")
     weekly_gpu = sorted((c["model_id"], c["task"], c["opts"].get("engine-build"))
                         for c in w_anchors + w_payload
                         if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "gpu")

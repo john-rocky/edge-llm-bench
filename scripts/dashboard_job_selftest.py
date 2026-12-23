@@ -1862,6 +1862,7 @@ def main():
     parts_cases(tmp, dj)
     comparison_sitting_cases(tmp, dj)
     comparison_twice_case(tmp, dj)
+    beside_night_cases(tmp, dj)
     hold_estimate_cases(tmp, dj)
     release_by_cases(tmp, dj)
     gate_deadline_cases(tmp, dj)
@@ -1951,6 +1952,115 @@ def beside_count_cases(tmp, dj):
         dj.load_rows = real_rows
     ok(counts == [(3, 1), (3, 1), (3, 2), (3, 0)] * 2 and regimes == ["cold", "warm"] * 2,
        f"cells_with_records: Android beside cold and warm capture slots in either row order: {counts}, {regimes}")
+
+
+def beside_night_cases(tmp, dj):
+    """What a newer release beside the pinned rows (beside=<tag>) changes in the nights: the time and the space of the runs
+    that have such rows, the side builds a phone needs for them; and that the anchor is judged without them."""
+    import hold_eta
+    print("--- a newer release beside the pinned rows: its launches, its time, its space, and never the anchor's")
+    top = os.path.join(tmp, "beside-night")
+    os.makedirs(os.path.join(top, "logs"))
+    plain, both, alone = (os.path.join(top, f"{n}.cells") for n in ("plain", "both", "alone"))
+    gpu = "android litert-lm m/A short-chat backend=gpu engine-build=v1.0.0-pregpu file=a.litertlm"
+    cpu = "android litert-lm m/A short-chat backend=cpu file=a.litertlm"
+    gpu2, cpu2 = gpu.replace("v1.0.0-", "v2.0.0-") + " beside=v2.0.0", cpu + " engine-build=v2.0.0 beside=v2.0.0"
+    for path, rows in ((plain, [gpu, cpu]), (both, [gpu, gpu2, cpu, cpu2 + " exclude-on=small:no-time"]),
+                       (alone, [gpu])):
+        with open(path, "w") as fh:
+            fh.write("\n".join(rows) + "\n")
+
+    # a run with the release beside it: each launch line names it, and counts as a launch of the pinned row
+    at, lines = datetime.datetime(2099, 1, 5, 2), []
+    say = lambda text: lines.append(text.replace("@", f"{at:%Y-%m-%d %H:%M:%S}").replace("#", f"{at:%H:%M:%S}"))
+    say("[@] hold taken: x")
+    say(f"[@] $ gtimeout --kill-after=60 2700 /x/bench matrix {both} --platform android --campaign c   env: ")
+    for n in (1, 2, 3):
+        for arm, s in (("gpu", 100), ("gpu beside", 100), ("cpu", 200), ("cpu beside", 200)):
+            backend, _, tag = arm.partition(" ")
+            say(f"=== litert-lm/{backend} m/A short-chat{' beside=v2.0.0' if tag else ''} (#)")
+            say("run 1/1 OK")
+            at += datetime.timedelta(seconds=s)
+        say(f"--- round {n}/3 complete #")
+    say("[@] bench matrix exit 0")
+    say("[@] hold released")
+    with open(os.path.join(top, "logs", "2099-01-05-big.log"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+    hist = hold_eta.history(os.path.join(top, "logs"), "big")
+    a, b = "litert-lm/gpu m/A short-chat|1", "litert-lm/cpu m/A short-chat|1"
+    ok(set(hist["launches"]) == {a, b} and hist["made"] == {f"matrix|{both}": [{a: 6, b: 6}]}
+       and hist["rounds"] == {f"matrix|{both}": [1800.0]},
+       f"lengths: a launch beside= names goes by its pinned row's label, and a run's length comes with the launches it had "
+       f"({hist['launches'].keys()}; {hist['made']}; {hist['rounds']})")
+
+    def start(cells, key="big", **lengths):
+        dev = {"platform": "android"}
+        stages = hold_eta.plan_stages([("matrix", cells, "x")], dev, key, {**hist, **lengths})
+        return hold_eta.Sitting(stages, {**hist, **lengths}).start_length(stages[0])
+    grown = {"rounds": {f"matrix|{both}": [1200.0]}, "made": {f"matrix|{both}": [{a: 3, b: 3}]}}
+    shrunk = {"rounds": {f"matrix|{plain}": [2400.0]}, "made": {f"matrix|{plain}": [{a: 6, b: 6}]}}
+    ok([start(both), start(both, **grown), start(both, key="small", **grown), start(plain, **shrunk)] == [1800, 2100, 1500, 1500],
+       f"lengths: rows a list did not have in its newest run are added to that run's length, rows it lost are taken off, "
+       f"rows left out on the phone count for neither ({start(both)}, {start(both, **grown)}, "
+       f"{start(both, key='small', **grown)}, {start(plain, **shrunk)})")
+    reserve = hold_eta.GATE_RESERVE_S
+    ok([hold_eta.night_holds(needs, 10000) for needs in ([5000 - reserve] * 3, [20000, 1], [])] == [2, 0, 0]
+       and hold_eta.night_holds([1e9], None) == 1,
+       "a night holds the runs that end in it, in their order: one too long holds up those after it")
+
+    # the builds and the space of the rows a phone runs
+    big, small = ({"platform": "android", "serial": "X", "identifier": k} for k in ("big", "small"))
+    dj.register_devices({"devices": {"big": big, "small": small}})
+    rc, blob = dj.phone_runner(), os.path.join(top, "blob")
+    with open(blob, "wb") as fh:
+        fh.truncate(3 * 10 ** 9)
+    copy = lambda model, runtime, file, *a, **k: [rc.Copy(f"{rc.DEV_DIR}/models/m_A_{file}", "m_A_" + file, blob, "0")]
+    with mock.patch.object(rc, "cell_copies", copy):
+        tools = [sorted(t.split("/engines/")[1].split("/")[0] for t in dj.side_build_tools(both, d)) for d in (big, small)]
+        space = [(dj.files_footprint(both, d), dj.beside_caches_gb(both, d)) for d in (big, small)]
+    ok(tools == [["v1.0.0-pregpu", "v2.0.0", "v2.0.0-pregpu"], ["v1.0.0-pregpu", "v2.0.0-pregpu"]]
+       and space == [(6.0, 3.0), (6.0, 0.0)],
+       f"a phone needs the builds of the rows it runs, and once more the weight cache of a file the release beside it runs "
+       f"on the CPU ({tools}; {space})")
+    phone = FakePhone()
+    name, cache = "m_A_a.litertlm", "m_A_a.litertlm_1_2.xnnpack_cache"
+    phone.put(name, blob)
+    phone.files[FakePhone.MODELS + cache] = (10 ** 9, 1, "0")
+    for build in ("v2.0.0", "v0.9.0"):
+        phone.files[f"{rc.ENGINES_DIR}/{build}/models/{cache}"] = (2 * 10 ** 9, 1, "0")
+    with mock.patch.object(dj, "sh", phone.sh):
+        sizes = dj.android_sizes("X")
+        needs = [dj.android_models_of(f, big) for f in (plain, both)]
+        has = [round(dj.android_present_gb("X", f, big, sizes), 1) for f in (plain, both, alone)]
+        has.append(round(dj.android_present_gb("X", both, small, sizes), 1))
+        drops = [dj.copies_for_room(sizes, 99, [needs[1]], keep) for keep in ([], needs[0], needs[1],
+                                                                                dj.android_models_of(alone, big))]
+        dj.android_drop("X", {n: sizes[n] for n in drops[1]}, False)
+    ok(needs == [{name, name + "@"}, {name, name + "@", name + "@v2.0.0"}] and has == [3.9, 5.9, 2.9, 3.9]
+       and drops == [[name, cache, cache + "@v2.0.0"], [cache + "@v2.0.0"], [], [cache, cache + "@v2.0.0"]] and phone.removed == [cache + "@v2.0.0"],
+       f"room: the cache of the release beside a file goes with it, or alone while a run left of the week needs only the "
+       f"file; another build's is not counted, nor one another run left for a file this run has on the GPU only, or that the "
+       f"phone leaves out ({needs}; {has}; {drops}; {phone.removed})")
+
+    # the anchor's cell measured on another build in the same session, or in an earlier one, is no anchor run
+    stem = "llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat"
+    now = datetime.datetime.now(datetime.timezone.utc)
+
+    def rows(camp, tps, beside, days):
+        return [{"campaign": camp, "platform": "android", "device": "big", "runtime": "llama.cpp", "task": "short-chat",
+                 "timestamp": (now - datetime.timedelta(days=days, minutes=n)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 "model_id": "unsloth/Qwen3-0.6B-GGUF", "engine_version": "b2" if beside else "b1", "decode_tps": str(tps),
+                 "cold_run": "True", "first_ever": "", "thermal_initial": "nominal",
+                 "source": f"{stem}{'__besideb2' if beside else ''}_t{n}.json"} for n in range(3)]
+    schedule = {"anchors": "matrices/anchors.cells", "admission": {}}
+    data = rows("r/now", 30, False, 0) + rows("r/now", 90, True, 0) + rows("r/old", 29, False, 3) + rows("r/new", 80, True, 1)
+    with mock.patch.object(dj, "load_rows", lambda path=None: data), mock.patch.object(dj, "load_admission", lambda: {}), \
+            mock.patch.object(dj, "tracked_campaign_dirs", lambda: None):
+        verdict, reason, details = dj.admit(schedule, big, "r/now", "android")
+    got = details["anchors"][0]
+    ok(verdict and (got["median"], got["engine_version"], got["reference_any_version"]["campaign"]) == (30, "b1", "r/old"),
+       f"admission: records of a newer release beside the anchor's cell enter neither its median nor its reference "
+       f"({got['median']}, {got['engine_version']}, {got['reference_any_version']}; {reason})")
 
 
 def hold_estimate_cases(tmp, dj):
@@ -4498,6 +4608,11 @@ class FakePhone:
     def names(self):
         return sorted(p[len(self.MODELS):] for p in self.files)
 
+    def name(self, path):
+        """What the job calls `path`: its name under models/, or <name>@<build> for a side build's cache."""
+        m = re.search("/engines/([^/]+)/models/(.+)", path)
+        return f"{m[2]}@{m[1]}" if m else path[len(self.MODELS):]
+
     def shell(self, cmd):
         if not self.readable:
             raise subprocess.CalledProcessError(1, "adb")
@@ -4516,15 +4631,16 @@ class FakePhone:
         elif "du -sk ./*" in cmd:
             sizes = {}
             for path, f in self.files.items():
-                name = path[len(self.MODELS):].split("/")[0]
+                name = "./" + path[len(self.MODELS):].split("/")[0] if path.startswith(self.MODELS) else (
+                    path[path.index("engines/"):])
                 sizes[name] = sizes.get(name, 0) + f[0]
-            out += [f"{n // 1024}\t./{name}" for name, n in sizes.items()] + ["DONE"]
+            out += [f"{n // 1024}\t{name}" for name, n in sizes.items()] + ["DONE"]
         elif cmd.startswith("df -k"):
             out.append(f"/dev 1 1 {int(self.gb * 1e6) - sum(f[0] for f in self.files.values()) // 1024} 1% /data")
         elif cmd.startswith("rm "):
             for word in shlex.split(cmd)[2:]:
                 for path in [p for p in list(self.files) if fnmatch.fnmatch(p, word) or p.startswith(word + "/")]:
-                    self.removed.append(path[len(self.MODELS):])
+                    self.removed.append(self.name(path))
                     del self.files[path]
                 self.marks = {p: m for p, m in self.marks.items() if not (fnmatch.fnmatch(p, word) or p + ".sha256" == word)}
         elif cmd.startswith("sha256sum "):
@@ -4625,7 +4741,7 @@ class NightBench:
                       "_unlock": lambda k: None, "choose_lock": lambda: None, "choose_unlock": lambda: None,
                       "phone_gate_env": lambda *a, **k: {}, "quiet_lock_take": lambda *a: None,
                       "android_prune": lambda *a, **k: None, "release_estimate": lambda *a, **k: None,
-                      "android_side_builds_missing": lambda serial, files, mine=False: self.builds,
+                      "android_side_builds_missing": lambda serial, files, mine=False, dev=None: self.builds,
                       "android_reboot_if_stale": lambda *a: False, "load_rows": lambda path=None: [],
                       "load_admission": lambda: {}, "load_session_cells": lambda: {}, "load_session_gate": lambda: {},
                       "admit": lambda *a, **k: (True, "nominal", {"anchors": []}), "run_matrix": self.run,
@@ -5279,7 +5395,7 @@ class BuildPhone(FakePhone):
         return done.returncode, done.stdout
 
     def of_builds(self, cmd):
-        return "/models/" not in cmd and ("/engines" in cmd or "/executorch-" in cmd or "sidecache" in cmd)
+        return "/models" not in cmd and ("/engines" in cmd or "/executorch-" in cmd or "sidecache" in cmd)
 
     def adb(self, args, serial=None, timeout=30, retries=3, until=None):
         if args[0] == "push" and self.of_builds(args[2]):
@@ -5552,6 +5668,22 @@ def side_build_cases(tmp, dj):
         phone = fresh()
         code, sent, said = step(phone)
         second = (sent[:1], phone.has(GPU) == gpu, len(asked))
+        # a timing run that begins during the download: nothing is unpacked or hashed until it is over
+        shutil.rmtree(os.path.join(bins, GPU))
+        during = []
+
+        def begins(url, timeout=None):
+            with open(timing, "w") as fh:
+                fh.write("a timing run\n")
+            return open(tar, "rb")
+
+        def ends(s):
+            during.append(sorted(os.path.basename(p) for p in glob.glob(os.path.join(bins, ".fetch-*", "*"))))
+            open(timing, "w").close()
+        clock.sleep = ends
+        with mock.patch.object(pin_bump, "urlopen", begins):
+            code, sent, said = step(fresh(), time=clock, timing_run_file=lambda: timing)
+        late = (sent, during, f"the fetch of {top}.tar.gz waits, a timing run uses this computer" in said)
     ok(d_public == ([], 0, True, True, False),
        f"side build: a dry run of one that is only in a public archive names the archive and its size, and fetches nothing "
        f"({d_public})")
@@ -5560,6 +5692,9 @@ def side_build_cases(tmp, dj):
     ok(got == ([part, *A, *B, *X], True, [f"{top}.tar.gz"], [""]) and second == ([part], True, 1),
        f"side build: one that is not on this host comes from its public archive, once for every phone, after a timing run on "
        f"this computer ({got}; {second})")
+    ok(late == ([part, *A, *B, *X], [[f"{top}.tar.gz"]], True),
+       f"side build: a timing run that begins during the download: the archive waits as it is, then the build is unpacked, "
+       f"checked and sent ({late})")
 
     # --- a build with its own fetch script, one with no public archive, one without a pin; the layout is the runner's
     script = os.path.join(nb.base, "fetch.sh")
@@ -6147,28 +6282,20 @@ def room_cases(tmp, dj):
 class WeekBench(NightBench):
     """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the real schedule and cells
     files, the real file sizes and the run lengths of the phone's logs (scripts/testdata/phone-week.json). The phone is
-    free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone. `cut`: the cells
-    files that stand for the whole tracked table."""
+    free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone. `cut`:
+    the files that stand for the whole tracked table. `tree`: where the schedule and the cells files are."""
 
-    def __init__(self, tmp, dj, key, name, free, there, cut=()):
+    def __init__(self, tmp, dj, key, name, free, there, cut=(), tree=ROOT):
         super().__init__(tmp, dj, name)
         with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
             data = json.load(fh)
         self.sizes, self.key, self.red = {FakePhone.MODELS + n: v for n, v in data["sizes"].items()}, key, None
-        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
-            schedule = json.load(fh)
+        schedule = week_schedule(cut)
         dev = schedule["devices"][key]
-        # the tracked table as the case wants it, whichever way the schedule names it now
-        stem, entries = TRACKED_ANDROID[:-len(".cells")], dev["extra_cells"]
-        at = [i for i, e in enumerate(entries) if e["cells"].startswith(stem)]
-        dev["extra_cells"] = (entries[:at[0]]
-                              + ([{"cells": f, "tag": f"tracked{n}"} for n, f in enumerate(cut, 1)] if cut
-                                 else [{"cells": TRACKED_ANDROID, "tag": "tracked"}])
-                              + [e for i, e in enumerate(entries) if i > at[0] and i not in at])
         dev.update(serial="NB", hold=self.dev["hold"], hold_also_check=[])
         self.schedule, self.dev = dict(schedule, devices={key: dev}, hold_cli=self.schedule["hold_cli"]), dev
         for d in ("matrices", "models", "android", "runtimes", "devices", "scripts", "ops"):
-            os.symlink(os.path.join(ROOT, d), os.path.join(self.base, d))
+            os.symlink(os.path.join(tree if d == "matrices" else ROOT, d), os.path.join(self.base, d))
         dj.register_devices(self.schedule)
         self.lengths = data["lengths"][key]
         extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
@@ -6179,7 +6306,7 @@ class WeekBench(NightBench):
                                   profile=False, one_part=True)
         with self.week_on(datetime.datetime(2099, 1, 5, 2)):
             for f in [self.schedule["anchors"], *(f for f, tag in self.tags.items() if tag in there)]:
-                self.held(f)
+                self.held(f, released=False)
             self.phone.gb = free + self.used()
             s = dj.planned_sitting(self.schedule, key, dev, args, {"window_halves": True}, send=False)
             self.need = {self.schedule["anchors"]: s.start_length(s.stages[0])}
@@ -6197,10 +6324,11 @@ class WeekBench(NightBench):
             out.append(self.rc.Copy(c.path, c.prefix, local, os.path.basename(local)))
         return out
 
-    def held(self, cells):
+    def held(self, cells, released=True):
         """A run of `cells` has been on the phone: its files and the weight caches of its CPU rows, as big as the files or,
-        where the run's footprint was measured (min_free_gb), as big as that leaves."""
-        files, cached = set(), set()
+        where the run's footprint was measured (min_free_gb), as big as that leaves; and, unless it ran before the release
+        came out (`released`), those of the rows beside them, as big as the files."""
+        files, cached, beside = set(), set(), {}
         for c, repo in self.dj.part_rows(cells, self.dev):
             for f in self.copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo):
                 files.add(f.path)
@@ -6208,11 +6336,15 @@ class WeekBench(NightBench):
                     self.phone.put(f.path[len(FakePhone.MODELS):], f.local)
                 if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "cpu":
                     cached.add(f.path)
+                    if released and "beside" in c["opts"]:
+                        beside[f.path] = f"{self.rc.ENGINES_DIR}/{c['opts']['engine-build']}"
         entry = next((e for e in self.dev["split"] + (self.dev.get("extra_cells") or []) if e["cells"] == cells), {})
         room = float(entry.get("min_free_gb") or 1e9) * 1e9 - sum(self.sizes[p] for p in files)
         share = min(1.0, max(0.0, room / max(1, sum(self.sizes[p] for p in cached))))
         for p in cached:
             self.phone.files[p + "_1_2.xnnpack_cache"] = (int(self.sizes[p] * share), 1, "0")
+            if p in beside:     # the release beside it writes its own (run_cell.side_model_path)
+                self.phone.files[self.rc.side_model_path(beside[p], p) + "_1_2.xnnpack_cache"] = (self.sizes[p], 1, "0")
 
     def used(self):
         return sum(f[0] for f in self.phone.files.values()) / 1024 / 1e6
@@ -6235,6 +6367,9 @@ class WeekBench(NightBench):
                                 "load_session_cells": lambda: {c: f for c, (f, _) in self.done.items()},
                                 "SEND_LIMIT": self.dj.check_send_limit(self.schedule.get("pc_send_limit")), **patches})
         stack.enter_context(mock.patch.object(self.rc, "cell_copies", self.copies))
+        plan = self.dj.hold_eta.plan_stages     # the lengths of the cells files this phone runs
+        stack.enter_context(mock.patch.object(self.dj.hold_eta, "plan_stages",
+                                              lambda *a, **k: plan(*a, **{"root": self.base, **k})))
         return stack
 
     def pass_time(self, seconds):
@@ -6326,6 +6461,57 @@ def window_cases(tmp, dj):
        f"week: every part of the iPhone 18 Pro ends by {dev['release_by']} from {start:%H:%M} ({room:g} h; {hours})")
 
 
+def week_schedule(cut):
+    """The real schedule with each phone's tracked table as the case wants it, whichever way it names it now: whole, or in
+    the parts `cut`."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    for dev in schedule["devices"].values():
+        entries = dev.get("extra_cells") or []
+        at = [i for i, e in enumerate(entries) if e["cells"].startswith(TRACKED_ANDROID[:-len(".cells")])]
+        if at:
+            dev["extra_cells"] = (entries[:at[0]]
+                                  + ([{"cells": f, "tag": f"tracked{n}"} for n, f in enumerate(cut, 1)] if cut
+                                     else [{"cells": TRACKED_ANDROID, "tag": "tracked"}])
+                                  + [e for i, e in enumerate(entries) if i > at[0] and i not in at])
+    return schedule
+
+
+def pinned_tree(tmp, name):
+    """The cells files with the pinned LiteRT-LM release alone -> the tree they are in. The real ones, but for the lines
+    of a newer release while one runs beside it."""
+    import pin_bump
+    tree = Path(tmp) / name
+    shutil.copytree(os.path.join(ROOT, "matrices"), tree / "matrices")
+    for path in (tree / "matrices").glob("*.cells"):
+        text, taken = pin_bump.without_beside(path.read_bytes().decode("utf-8"), "v999.0.0")
+        if taken:
+            path.write_bytes(text.encode("utf-8"))
+    return tree
+
+
+def released_tree(tmp, name, cut):
+    """The cells files with a newer LiteRT-LM release beside the pinned one, as scripts/version_trigger.py queues it with
+    the phones' real run lengths -> (the tree they are in, {phone: what the request says of it})."""
+    import version_trigger
+    tree, tag = pinned_tree(tmp, name), "v99.0.0"
+    for path, change in (("android/engine-pins.json", None), ("environment.lock.json", None),
+                         ("ops/dashboard-v1/schedule.json", week_schedule(cut))):
+        (tree / path).parent.mkdir(parents=True, exist_ok=True)
+        with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+            data = change or json.load(fh)
+        if path.startswith("android/"):
+            builds, pin = data["litert-lm"], data["android_pins"]["litert-lm"]
+            for kind in ("", "-pregpu"):
+                entry = json.loads(re.sub(r"[0-9a-f]{64}", lambda m: hashlib.sha256((tag + m[0]).encode()).hexdigest(),
+                                          json.dumps(builds[pin + kind])))
+                builds[tag + kind] = dict(entry, engine_version=tag)
+        (tree / path).write_text(json.dumps(data), encoding="utf-8")
+    with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+        lengths = json.load(fh)["lengths"]
+    return str(tree), version_trigger.queue_twins(tree, "litert-lm", tag, pin, "2099-01-04", tree, lengths)[-1]
+
+
 def whole_weeks(tmp, dj):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows."""
@@ -6336,7 +6522,7 @@ def whole_weeks(tmp, dj):
     # a red point of part a, queued when a has run
     red = ("a", "android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu "
                 "file=gemma-4-E2B-it.litertlm context-tokens=2048")
-    for key, free, there, parts, never, retake in (
+    pinned = [
             ("pixel8a", 25.3, ("t",), (), ["tracked"], None), ("pixel8a", 41.9, ("t",), (), ["tracked"], None),
             ("s26", 86.2, ("t",), (), ["tracked"], None), ("pixel11pro", 232.6, ("t",), (), [], None),
             ("pixel8a", 25.3, ("t",), cut, [], None), ("s26", 86.2, ("t",), cut, [], None),
@@ -6344,9 +6530,17 @@ def whole_weeks(tmp, dj):
             # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30: a run without room gives its hours to the next one
             ("pixel8a", 21.5, ("t",), cut, ["a", "tracked2"], None), ("pixel8a", 21.8, ("t",), cut, ["a", "tracked2"], None),
             ("pixel8a", 21.8, ("t",), (), ["a", "tracked"], None),
-            ("pixel8a", 25.3, ("t",), cut, [], red), ("s26", 86.2, ("t",), cut, [], red)):
-        name = f"{key}-{free:g}-{'cut' if parts else 'whole'}{'-retake' if retake else ''}"
-        w = WeekBench(tmp, dj, key, "week-" + name, free, there, parts)
+            ("pixel8a", 25.3, ("t",), cut, [], red), ("s26", 86.2, ("t",), cut, [], red)]
+    alone = str(pinned_tree(tmp, "week-pinned"))
+    trees = {way: released_tree(tmp, f"week-released-{len(way)}", way) for way in ((), tuple(cut))}
+    # the S26 with the tracked table in parts needs all its nights for the space its runs take: the lines beside take the
+    # last one, and the ExecuTorch list, the last of its week, waits until they are gone
+    late = {("s26", tuple(cut)): ["executorch"]}
+    for (key, free, there, parts, never, retake), released in [(row, None) for row in pinned] + [
+            ((*row[:4], late.get((row[0], tuple(row[3])), row[4]), None), trees[tuple(row[3])]) for row in pinned if not row[5]]:
+        name = f"{key}-{free:g}-{'cut' if parts else 'whole'}{'-retake' if retake else ''}" + (
+            "-released" if released else "")
+        w = WeekBench(tmp, dj, key, "week-" + name, free, there, parts, released[0] if released else alone)
         w.red = retake
         got, floor = [], dj.free_floor_gb(w.dev)
         for n in range(2 if parts else 1):
@@ -6354,14 +6548,17 @@ def whole_weeks(tmp, dj):
             left = [t for t in w.tags.values() if t not in ran]
             said = [f"{t} {a:%a %H:%M}-{b:%H:%M}" for t, runs in w.took.items() for a, b, _ in runs[-1:] if t in ran]
             got.append((ran, left))
-            print(f"  {key}, {free:g} GB free, tracked {'in parts' if parts else 'whole'}, week {n + 1}: ran "
+            print(f"  {key}, {free:g} GB free, tracked {'in parts' if parts else 'whole'}, "
+                  + (f"{released[1][key]['lines']} lines of a newer release beside, " if released else "") + f"week {n + 1}: ran "
                   f"{', '.join(sorted(said, key=lambda s: ran.index(s.split()[0]))) or 'nothing'}; never: "
                   + ("; ".join(f"{t} ({w.why(t)})" for t in left) or "none")
                   + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
         ok(all(left == never for _, left in got) and all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
-           and not any(lacked for runs in w.took.values() for _, _, lacked in runs),
-           f"week: {name}: {len(got)} in a row, every run once but {never or 'none'}, each with its files there, the phone "
-           f"never under its floor ({got}; {w.low:.1f} GB)")
+           and not any(lacked for runs in w.took.values() for _, _, lacked in runs)
+           and all(f"{b:%H:%M}" <= w.dev["release_by"] for runs in w.took.values() for _, b, _ in runs)
+           and (not released or released[1][key]["lines"] > 0),
+           f"week: {name}: {len(got)} in a row, every run once but {never or 'none'}, each with its files there and over by "
+           f"{w.dev['release_by']}, the phone never under its floor ({got}; {w.low:.1f} GB)")
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]

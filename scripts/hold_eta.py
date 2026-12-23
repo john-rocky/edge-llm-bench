@@ -64,7 +64,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import phone_line  # noqa: E402
-from render_dashboard import load_cells  # noqa: E402
+from render_dashboard import arm_of, load_cells  # noqa: E402
 
 FIELDS = ("expected_release", "release_basis", "release_updated")
 RELEASE_FMT = "%Y-%m-%d %H:%M"
@@ -100,10 +100,12 @@ RUN_EXIT = re.compile(r"^bench (matrix|profile) exit (-?\d+)")
 SKIP_FILE = re.compile(r"^skipping (\S+): ")    # the job starts no run of this file (side build, space, send)
 SKIP_HALF = re.compile(r" for (\S+) — skipping this half")
 RELEASED = re.compile(r"^hold released")
-LAUNCH = re.compile(r"^=== (\S+) (\S+) (\S+) \((\d\d):(\d\d):(\d\d)\)\s*$")
+# a beside=<tag> row's launch (a newer release beside the pinned row) goes by its pinned row's label: one length for both
+BESIDE = r"(?: beside=\S+)?"
+LAUNCH = re.compile(r"^=== (\S+) (\S+) (\S+)" + BESIDE + r" \((\d\d):(\d\d):(\d\d)\)\s*$")
 RUN_LINE = re.compile(r"^run \d+/(\d+)\b")
 ROUND = re.compile(r"^--- round (\d+)/(\d+) complete")
-GATE_AHEAD = re.compile(r"^gate ahead: (\S+ \S+ \S+) \(")
+GATE_AHEAD = re.compile(r"^gate ahead: (\S+ \S+ \S+)" + BESIDE + r" \(")
 GATE_PLAN = re.compile(r"^gate plan: re-run (\d+) of \d+ payload cells[^:]*(?::\s*(.*))?$")
 GATE_RERUN = re.compile(r"^gate: .* re-run once")
 GATE_DEFER = re.compile(r"^gate: .* re-run deferred")
@@ -202,6 +204,17 @@ class Stage:
 
     def runs_of(self, label):
         return next((runs for lbl, runs, _ in self.rows or () if lbl == label), 3)
+
+    def owed(self):
+        """Counter of the launches the run's rows owe, by Launch.key: an anchor row one block, any other row one a round."""
+        out = collections.Counter()
+        for label, runs, anchor in self.rows or ():
+            out[(label, runs if anchor else 1)] += 1 if anchor else runs
+        return out
+
+    def made(self):
+        """Counter of the launches made, by Launch.key, the gate's re-runs left out."""
+        return collections.Counter(l.key for l in self.launches if not l.rerun)
 
 
 class Sitting:
@@ -316,7 +329,7 @@ class Sitting:
             return True
         m = GATE_PLAN.match(line)
         if m:
-            names = [x.strip() for x in (m.group(2) or "").split(" | ") if x.strip()]
+            names = [re.sub(BESIDE + "$", "", x.strip()) for x in (m.group(2) or "").split(" | ") if x.strip()]
             st.gate = names if len(names) == int(m.group(1)) else [None] * int(m.group(1))
             st.in_gate = True
             self._close_launch(self.clock, timed=False)
@@ -523,14 +536,8 @@ class Sitting:
                 return whole, 0.0, "", False
             gone = (now - st.start).total_seconds()
             return max(whole - gone, 0.0), 0.0, f"{fmt_span(gone)} in", False
-        owed = collections.Counter()
-        for label, runs, anchor in st.rows:
-            if anchor:
-                owed[(label, runs)] += 1
-            else:
-                owed[(label, 1)] += runs
-        done = collections.Counter(l.key for l in st.launches if not l.rerun)
-        left = sum(max(n - done[key], 0) * self.length(key, own) for key, n in owed.items())
+        done = st.made()
+        left = sum(max(n - done[key], 0) * self.length(key, own) for key, n in st.owed().items())
         gate = 0.0
         cur = st.launches[-1] if st.launches else None
         if cur is not None and cur.end is None:
@@ -616,7 +623,9 @@ class Sitting:
         the device's release_by: its rounds, counted (stage_split: the launches its rows owe, the lead) or,
         when longer, the newest length on record of the file's rounds (history "rounds": the file's last
         run on this device that exited 0, to the end of its last round), and CAP_WAIT_S on an Android run
-        that follows a payload run of the sitting. Not the gate's re-runs: on a device with a release_by
+        that follows a payload run of the sitting. That length is of the rows the file had then: the launches of
+        rows it did not have yet are added to it, those of rows it has no more are taken off (history "made").
+        Not the gate's re-runs: on a device with a release_by
         the runner starts one only when it ends by then (BENCH_GATE_DEADLINE), so the run's rounds are
         the part that cannot give way (2026-11-02 S26 b1: rounds 2h11m, then two re-runs to 2h33m). The
         newest, not a median: a cells file grows (the S26's whole set took 3.3 h in September, 8.2 h on
@@ -626,6 +635,11 @@ class Sitting:
         counted = self.stage_split(st, datetime.datetime.now(), own)[0] if st.start is None else 0.0
         rounds = self.hist.get("rounds")
         newest = ((rounds.get(st.key) if rounds is not None else self.hist["stages"].get(st.key)) or [None])[0]
+        had = ((self.hist.get("made") or {}).get(st.key) or [None])[0]
+        if newest and had and st.rows:
+            owed = {f"{label}|{runs}": n for (label, runs), n in st.owed().items()}
+            newest += sum((owed.get(k, 0) - had.get(k, 0)) * self.length((k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])), own)
+                          for k in owed.keys() | had.keys())
         cap = CAP_WAIT_S if st.rows is not None and st.kind == "matrix" and self.follows_payload(st) else 0.0
         return max(counted, newest or 0.0) + cap + self.send.get(st.key, 0.0)
 
@@ -702,13 +716,15 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     """Lengths from the device's newest job logs (logs/dashboard-job/<date>-<key>.log, at most n,
     dated before `before` when given) -> {"launches": {"<label>|<runs>": [s, ...]},
     "stages": {"<kind>|<cells>": [s, ...]}, "leads": {...}, "rounds": {"<kind>|<cells>": [s, ...]}},
-    newest first ("rounds": a run to the end of its last round, its gate re-runs left out). Only runs
+    newest first ("rounds": a run to the end of its last round, its gate re-runs left out; "made": the
+    launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them). Only runs
     that exited 0 count; a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
     the caller plans; one the n newest logs have no length of is looked for in older logs, up to `deep`
     logs in all, so a part that ran last more than n logs ago still starts by its measured length
     (only its own lengths are taken there: a launch length stays the newest logs')."""
     out = {"launches": collections.defaultdict(list), "stages": collections.defaultdict(list),
-           "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list)}
+           "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list),
+           "made": collections.defaultdict(list)}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
         paths = [p for p in paths if os.path.basename(p)[:10] < before]
@@ -741,6 +757,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
             tail = next((l for l in st.launches if l.tail), None)
             rounds_end = min(tail.start - datetime.timedelta(seconds=GATE_COOLDOWN_S), st.end) if tail else st.end
             out["rounds"][st.key].append(max((rounds_end - st.start).total_seconds(), 0.0))
+            out["made"][st.key].append({f"{label}|{runs}": n for (label, runs), n in st.made().items()})
             if missing is not None:
                 continue    # an older log: the run's own lengths only, the launches' stay the newest logs'
             if st.launches:
@@ -751,6 +768,14 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     return {k: dict(v) for k, v in out.items()}
 
 
+def launch_row(platform, runtime, model_id, task, opts):
+    """(launch label, runs, anchor) of a cells row; a beside=<tag> row has its pinned row's label (BESIDE)."""
+    backend = opts.get("backend")
+    if platform == "android" and "ynnpack" in opts:
+        runtime, backend = arm_of(platform, runtime, opts), None
+    return launch_label(runtime, backend, model_id, task), int(opts.get("runs", "3")), opts.get("anchor") == "1"
+
+
 def stage_rows(cells_path, platform_token, key):
     """[(launch label, runs, anchor)] of an Android cells file as the runner runs it on device `key`:
     its android rows minus exclude= / manual=1 rows and the rows exclude-on= names for the device."""
@@ -758,11 +783,7 @@ def stage_rows(cells_path, platform_token, key):
     for c in load_cells(cells_path):
         if c["platform"] != platform_token or c["exclude"] or (key and key in c["exclude_on"]):
             continue
-        runtime, backend = c["runtime"], c["opts"].get("backend")
-        if platform_token == "android" and "ynnpack" in c["opts"]:
-            runtime, backend = c["arm"], None
-        rows.append((launch_label(runtime, backend, c["model_id"], c["task"]),
-                     int(c["opts"].get("runs", "3")), c["anchor"]))
+        rows.append(launch_row(platform_token, c["runtime"], c["model_id"], c["task"], c["opts"]))
     return rows
 
 
@@ -821,6 +842,48 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
             s.expected = max(_launches(os.path.join(root, s.cells), platform_token, key) * DEFAULT_LAUNCH_S,
                              MIN_SHARE_S)
     return stages
+
+
+def night_holds(needs, room):
+    """How many of the runs a phone's firing makes in their order, one session each, end within `room` seconds of its
+    start (None: no end): `needs` = the seconds of each with its anchor phase, GATE_RESERVE_S on top of each. It stops
+    at the first that does not fit: a run too long for a night holds up those after it."""
+    t = 0.0
+    for n, need in enumerate(needs):
+        t += need + GATE_RESERVE_S
+        if room is not None and t > room:
+            return n
+    return len(needs)
+
+
+class PhoneWeek:
+    """A phone's weekly runs, one session each in the firing's order, by the lengths of its job logs: whether a night
+    holds a run and how many nights they all take, with rows added to them too (scripts/version_trigger.py)."""
+
+    def __init__(self, schedule, key, lengths, root=ROOT):
+        dev, self.lengths = schedule["devices"][key], lengths
+        self.anchor, *self.runs = plan_stages(_replay_runs(schedule, dev, True, ()), dev, key, lengths, root=root)
+        slots = schedule.get("slots") or []
+        first = min([s["at"] for s in slots if s.get("only") == key] or [s["at"] for s in slots if not s.get("only")]
+                    or [None], key=str)
+        self.room = None
+        if first and dev.get("release_by"):
+            a, b = (datetime.timedelta(hours=int(x[:2]), minutes=int(x[3:])) for x in (first, dev["release_by"]))
+            self.room = (b - a).total_seconds() % 86400
+
+    def need(self, run, rows=()):
+        """Seconds of a run (one of self.runs) with its anchor phase, `rows` (stage_rows' form) beside its own."""
+        run = Stage(run.kind, run.cells, run.tag, rows=[*run.rows, *rows])
+        s = Sitting([self.anchor, run], self.lengths)
+        return s.start_length(self.anchor) + s.start_length(run)
+
+    def nights(self, needs):
+        """The nights the runs take; one too long for a night counts as a night of its own."""
+        nights, left = 0, list(needs)
+        while left:
+            left = left[night_holds(left, self.room) or 1:]
+            nights += 1
+        return nights
 
 
 # ---------------------------------------------------------------- the hold file

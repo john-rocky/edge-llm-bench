@@ -153,7 +153,7 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from render_dashboard import CSV_PLATFORM, REGIME, load_admission, load_cells  # noqa: E402
+from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
 import build_summary  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
@@ -971,12 +971,13 @@ def executorch_parsers():
     return _EXECUTORCH_PARSERS[0]
 
 
-def side_build_tools(cells_file):
+def side_build_tools(cells_file, dev=None):
     """On-device paths of the tools a cells file's side-build rows launch (engine-build=<tag>,
     android/README.md "Side builds"), laid out as android/bench/run_cell.py looks for them:
     llama.cpp's release asset keeps its tools in <dev dir>/engines/<tag>/bin/ (llama-bench for a
     native-benchmark task, llama-cli otherwise), LiteRT-LM's advanced_main sits flat in
-    <dev dir>/engines/<tag>/. Excluded rows launch nothing; a file that is not there is left
+    <dev dir>/engines/<tag>/. Excluded rows launch nothing (on the phone `dev`, those exclude-on= names too);
+    a file that is not there is left
     to `bench matrix` to report, as before. An ExecuTorch row's runner, pushed by hand as its
     cells file says, counts the same way (since 2026-12-20, when the S26's weekly round took
     ExecuTorch): <dev dir>/<run_cell.executorch_binname> of the model family's runner, or of
@@ -984,8 +985,10 @@ def side_build_tools(cells_file):
     path = os.path.join(ROOT, cells_file)
     if not os.path.exists(path):
         return []
-    tools = set()
+    tools, key = set(), device_key_of(dev) if dev else None
     for c in load_cells(path):
+        if key is not None and key in c["exclude_on"]:
+            continue
         tag = c["opts"].get("engine-build")
         if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "executorch":
             parsers = executorch_parsers()
@@ -1011,13 +1014,13 @@ def side_build_tools(cells_file):
     return sorted(tools)
 
 
-def android_side_builds_missing(serial, cells_files, mine=False):
+def android_side_builds_missing(serial, cells_files, mine=False, dev=None):
     """cells file -> {side-build tool it launches: what is wrong} for the tools the phone does not have as
     android/engine-pins.json says: "" when the build's folder is not there, else words about what is there in its
     place. run_cell.py stops each such cell before its launch (observed_engine), so the job skips that file as a whole
     and runs the others; the evening step sends the builds that are not there. One `ls` tells what is there; on a phone
     that is the caller's (`mine`) the runner's witness reads the files too (run_cell.side_build_witness)."""
-    tools = {f: side_build_tools(f) for f in cells_files}
+    tools = {f: side_build_tools(f, dev) for f in cells_files}
     wanted = {t: phone_runner().side_build(t).path for ts in tools.values() for t in ts}
     if not wanted:
         return {}
@@ -1099,7 +1102,7 @@ def preflight_android(dev, dry, cells_files=()):
     # a side build that is not on the phone (android/README.md, "Side builds") costs only the
     # files that launch it: phase B skips them and runs the rest; with nothing left to run the
     # device is not ready
-    missing = android_side_builds_missing(serial, cells_files)
+    missing = android_side_builds_missing(serial, cells_files, dev=dev)
     for f, tools in missing.items():
         log(f"side build not on the phone for {f}: {builds_words(tools)} — that file is skipped")
     if cells_files and all(f in missing for f in cells_files):
@@ -1761,7 +1764,7 @@ class PhoneNow:
     def builds(self, cells_file):
         """{tool: what is wrong} of the side builds a run launches (android_side_builds_missing)."""
         return self._once(("builds", cells_file), lambda: android_side_builds_missing(
-            self.serial, [cells_file], self.mine).get(cells_file, {}))
+            self.serial, [cells_file], self.mine, self.dev).get(cells_file, {}))
 
     def present(self, cells_file):
         return android_present_gb(self.serial, cells_file, self.dev, self.sizes)
@@ -1809,17 +1812,31 @@ def files_footprint(cells_file, dev):
     return sum(sizes.values()) + sum(sizes[p] for p in cpu)
 
 
+def beside_caches_gb(cells_file, dev):
+    """GB the beside= rows of a run (a newer release beside the pinned one) add to what its pinned rows take on the phone:
+    their files are the pinned rows', and the weight cache LiteRT-LM writes for a file it runs on the CPU is there once
+    more for each such build (run_cell.side_model_path)."""
+    sizes = {}
+    for c, repo in part_rows(cells_file, dev):
+        if c.get("base_arm") and c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
+            sizes.update({(copy.path, c["opts"]["engine-build"]): os.path.getsize(copy.local) / 1e9
+                          for copy in row_copies(c, repo) if copy.local})
+    return sum(sizes.values())
+
+
 def part_takes(schedule, dev, part, phone):
     """(GB, GB, words): the free space `part` needs to run, and the most it adds to the phone while it runs. Both count
     what of the run the phone holds already as there (`present`: its copies, sent ahead or left by an earlier run, with
     their caches), and are never less than the copies it still sends plus PUSH_HEADROOM_GB. The first is the run's own
     floor: the measured min_free_gb, or for a run of the weekly plan whose entry names none the size of its files
-    (files_footprint). The second, which the phone's floor is held against (free_floor_gb), is that same footprint, or the
-    device's storage_gb_full for the whole set, which has none of its own."""
+    (files_footprint), with the caches of its beside= rows on top (beside_caches_gb: no measured floor has them). The
+    second, which the phone's floor is held against (free_floor_gb), is that same footprint, or the device's
+    storage_gb_full for the whole set, which has none of its own."""
     push, unknown = push_need(phone.lacks(part.cells))
     present = phone.present(part.cells)
     least = (push or 0.0) + PUSH_HEADROOM_GB
     floor = part.floor or (files_footprint(part.cells, dev) if part.kind != WHOLE else 0.0)
+    floor += beside_caches_gb(part.cells, dev) if floor else 0.0
     foot = floor or (float(dev.get("storage_gb_full", 0)) if part.cells == schedule.get("cells") else 0.0)
     words = (f"{foot:.4g} GB less {present:.1f} on the phone, " + (f"{push:.1f} GB" if push is not None else "an unknown size")
              + f" to push + {PUSH_HEADROOM_GB:g}"
@@ -1969,7 +1986,7 @@ def first_part_gate(schedule, key, dev, args, info, dry):
     phone held their files are read, so a run whose build differs from its pin is skipped, as without one."""
     if not dry:
         info["side_build_missing"] = android_side_builds_missing(
-            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)], mine=True)
+            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)], mine=True, dev=dev)
     phone = PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None)
     why = send_block(key, phone, schedule["anchors"])
     if why:
@@ -2350,7 +2367,7 @@ def line_room(schedule, key, dev, args, deadline, now=None):
     if dev.get("platform") == "android" and android_state(dev["serial"]) == "device":
         use_adb_server(dev["serial"], key)
         info["side_build_missing"] = android_side_builds_missing(
-            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)])
+            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)], dev=dev)
         phone = PhoneNow(dev)
         why = send_block(key, phone, schedule["anchors"], now)
         if why:
@@ -3056,18 +3073,18 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
         return True, "no anchor cell defined for this platform", details
     primary = anchors[0]
     for c in anchors:
-        mine = [r for r in rows if r["campaign"] == campaign_rel_path and r["device"] == ident
-                and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
-                and r["task"] == c["task"]]
+        # a newer release measured beside the anchor's cell is no anchor run, in this session or an earlier one
+        of_cell = [r for r in rows if r["device"] == ident and r["runtime"] == c["arm"]
+                   and r["model_id"] == c["model_id"] and r["task"] == c["task"]
+                   and not is_beside_capture(r["platform"], c["arm"], c["model_id"], c["task"], r.get("source"))]
+        mine = [r for r in of_cell if r["campaign"] == campaign_rel_path]
         med, n, states = session_stats(mine, regime)
         engine = engine_version_of(mine)
         # candidates: every admitted earlier session with this cell on this
         # device, newest first
         by_camp = {}
-        for r in rows:
-            if (r["platform"] == plat and r["device"] == ident and r["runtime"] == c["arm"]
-                    and r["model_id"] == c["model_id"] and r["task"] == c["task"]
-                    and os.path.basename(r["campaign"]) not in page_only
+        for r in of_cell:
+            if (r["platform"] == plat and os.path.basename(r["campaign"]) not in page_only
                     and r["campaign"] != campaign_rel_path
                     and (tracked is None or os.path.basename(r["campaign"]) in tracked
                          or r["campaign"] in sitting_dirs)
@@ -3201,16 +3218,15 @@ def copy_name(copy):
 
 def android_names(cells_file, dev=None, every=False):
     """(what the model files of a cells file begin with under models/ on the phone (run_cell.device_prefix), the weight
-    caches LiteRT-LM writes beside those it runs on the CPU: <that>@; a side build writes its own elsewhere). `every`: the
-    rows excluded on `dev` too."""
+    caches LiteRT-LM writes for those it runs on the CPU: <that>@, or <that>@<build> for a side build's own
+    (android_sizes)). `every`: the rows excluded on `dev` too."""
     files, cached = set(), set()
     for c, _ in part_rows(cells_file, dev, every=every):
         if c["opts"].get("file"):
             name = phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["file"])
             files.add(name)
-            if (c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu"
-                    and not c["opts"].get("engine-build")):
-                cached.add(name + "@")
+            if c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
+                cached.add(f"{name}@{c['opts'].get('engine-build', '')}")
     return files, cached
 
 
@@ -3223,10 +3239,11 @@ def android_models_of(cells_file, dev=None):
 
 def of_models(name, prefixes):
     """Whether an entry of models/ belongs to one of the models `prefixes` (android_models_of): the copy itself, or a
-    marker, an engine cache or an input beside it. A CPU weight cache belongs to <model>@ alone: a run that has the file on
-    the GPU only neither counts nor keeps the one another run left."""
+    marker, an engine cache or an input beside it. A CPU weight cache belongs to <model>@ alone, a side build's,
+    <name>@<build>, to <model>@<build>: a run that has the file on the GPU only neither counts nor keeps one."""
+    name, _, build = name.partition("@")
     cache = "xnnpack_cache" in name
-    prefixes = [p for p, at, _ in (p.partition("@") for p in prefixes) if bool(at) == cache]
+    prefixes = [p for p, at, b in (p.partition("@") for p in prefixes) if bool(at) == cache and b == build]
     return any(name == p or name.startswith((p + "_", p + ".")) for p in prefixes)
 
 
@@ -3253,10 +3270,12 @@ def lacks_words(lacks):
 
 
 def android_sizes(serial):
-    """{name under models/: GB} of what the phone holds there, as the job counts space (KiB / 10^6); {} with no models
-    folder, None when it cannot be read."""
-    rc, out = sh(adb_cmd(serial, "shell", f"cd {ANDROID_DEV_DIR}/models 2>/dev/null && du -sk ./* 2>/dev/null; echo DONE"),
-                 timeout=120)
+    """{name under models/: GB} of what the phone holds there, as the job counts space (KiB / 10^6), and {name@build: GB}
+    of the weight caches the LiteRT-LM side builds keep for those files in their own folders (run_cell.side_model_path);
+    {} with no models folder, None when it cannot be read."""
+    rc, out = sh(adb_cmd(serial, "shell", f"cd {ANDROID_DEV_DIR}/models 2>/dev/null && du -sk ./* 2>/dev/null; "
+                         f"cd {ANDROID_DEV_DIR} 2>/dev/null && du -sk engines/*/models/*xnnpack_cache* 2>/dev/null; "
+                         "echo DONE"), timeout=120)
     lines = out.splitlines()
     if rc != 0 or "DONE" not in [ln.strip() for ln in lines]:
         return None
@@ -3265,6 +3284,8 @@ def android_sizes(serial):
         p = ln.split(None, 1)
         if len(p) == 2 and p[0].isdigit() and p[1].strip().startswith("./"):
             sizes[p[1].strip()[2:]] = int(p[0]) / 1e6
+        elif len(p) == 2 and p[0].isdigit() and (m := re.fullmatch(r"engines/([^/]+)/models/(.+)", p[1].strip())):
+            sizes[f"{m[2]}@{m[1]}"] = int(p[0]) / 1e6
     return sizes
 
 
@@ -3277,6 +3298,9 @@ def android_drop(serial, names, dry):
         cmd = (f"rm -rf {ANDROID_DEV_DIR}/models/{shlex.quote(name)} "
                f"{ANDROID_DEV_DIR}/markers/{shlex.quote(name)}.*.cachebuilt "
                f"{ANDROID_DEV_DIR}/engines/*/models/{shlex.quote(name)}_*cache*")
+        if "@" in name:     # the weight cache of a side build (android_sizes)
+            cache, _, build = name.rpartition("@")
+            cmd = f"rm -rf {ANDROID_DEV_DIR}/engines/{shlex.quote(build)}/models/{shlex.quote(cache)}"
         log(("[dry-run] " if dry else "") + f"adb shell {cmd} ({gb:.2f} GB)")
         if not dry:
             sh(adb_cmd(serial, "shell", cmd), timeout=120)
@@ -3362,6 +3386,7 @@ def _android_prune_files(serial, keep, dry, hold=None):
     # top-level directory and all its contents, along with caches and .sha256
     # side files of kept bases.
     keep = {base.split("/", 1)[0] for base in keep}
+    builds = {base for base in keep if "@" in base}
 
     def kept(name):
         return any(name == base or name.startswith((base + "_", base + ".", base + "/")) for base in keep)
@@ -3392,9 +3417,11 @@ def _android_prune_files(serial, keep, dry, hold=None):
                        or parts[-1].endswith(".cache"))):
                 # under an engine, only runtime caches go: an engine's own files stay whatever their names
                 name = "/".join(parts[3:])
+                if "xnnpack_cache" in parts[-1] and not of_models(f"{name}@{parts[1]}", builds):
+                    name = f"{name}@{parts[1]}"     # of a build no weekly row runs on the CPU
             else:
                 continue
-            if kept(name):
+            if "@" not in name and kept(name):
                 continue
             quoted = shlex.quote(path)
             rc, size = sh(adb_cmd(serial, "shell", f"stat -c %s {quoted}"))
@@ -3558,19 +3585,6 @@ def beside_cell_of(cells, platform, arm, model, task, source):
                                               and not name.startswith(s + suffix + "_") for s in stems):
                 return c
     return None
-
-
-def is_beside_capture(platform, arm, model, task, source):
-    """Does the capture name mark a beside release, even without a matching cells row?"""
-    name = os.path.basename(source or "")
-    if platform == "mac" and (arm.startswith("executorch") or arm in MAC_BESIDE_RUNTIMES):
-        base = "executorch" if arm.startswith("executorch") else arm
-        stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
-        return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
-    if platform == "android":
-        stem = f"{arm}_{model.replace('/', '_')}_{task}"
-        return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")
-    return False
 
 
 def cells_with_records(rel_path, cells_file, platform, ident, key=None):
@@ -5344,9 +5358,9 @@ class NightBuilds:
         is there is never written over: a person decides about it."""
         wrong = phone.builds(cells_file)
         if phone.mine:
-            self.read.update({t: wrong.get(t) for t in side_build_tools(cells_file)})
+            self.read.update({t: wrong.get(t) for t in side_build_tools(cells_file, phone.dev)})
         else:
-            wrong = {**wrong, **{t: self.read[t] for t in side_build_tools(cells_file)
+            wrong = {**wrong, **{t: self.read[t] for t in side_build_tools(cells_file, phone.dev)
                                  if t not in wrong and self.read.get(t)}}
         if any(wrong.values()):
             return [], builds_words({t: why for t, why in wrong.items() if why})
@@ -5378,15 +5392,21 @@ class NightBuilds:
             if self.dry:
                 return BuildCopy(build.path, build.local, found.bytes, f"to be fetched: {found.name}, "
                                  + ("its packed size" if found.bytes else "its size is not known before"), build)
-            timing = adb_throttle.TimingRun(timing_run_file())
-            if timing.on():
-                log(f"{copy_name(build)}: the fetch of {found.name} waits, a timing run uses this computer")
-            while timing.on() and datetime.datetime.now() < self.end:
-                time.sleep(timing.POLL_S)
-            if timing.on():
-                return BuildCopy(build.path, None, 0, f"{found.name} not fetched, a timing run uses this computer", build)
+            shown = sys.stdout
+
+            def pause():
+                """Waits while a timing run uses this computer; ends the fetch when one outlasts the evening's sends."""
+                timing = adb_throttle.TimingRun(timing_run_file())
+                if timing.on():
+                    with contextlib.redirect_stdout(shown):
+                        log(f"{copy_name(build)}: the fetch of {found.name} waits, a timing run uses this computer")
+                while timing.on() and datetime.datetime.now() < self.end:
+                    time.sleep(timing.POLL_S)
+                if timing.on():
+                    raise TimeoutError(f"{found.name} not fetched, a timing run uses this computer")
+            pause()
             with contextlib.redirect_stdout(io.StringIO()):
-                side_build_fetch.fetch(build, found, lambda b: rc.side_build_problem(b, self.pins))
+                side_build_fetch.fetch(build, found, lambda b: rc.side_build_problem(b, self.pins), pause)
             said = f"fetched: {found.name}"
             log(f"{copy_name(build)}: {said} -> {home}")
         why = rc.side_build_problem(build, self.pins)
@@ -5406,7 +5426,7 @@ def stray_builds(serial, schedule, dev):
     names (weekly_files: the lists are the same every week). For the log only: nothing here deletes one."""
     rc = phone_runner()
     _, out = sh(adb_cmd(serial, "shell", f"ls -d {ANDROID_DEV_DIR}/engines/* {ANDROID_DEV_DIR}/executorch-* 2>/dev/null"))
-    known = {rc.side_build(t).path for f in weekly_files(schedule, dev) for t in side_build_tools(f)}
+    known = {rc.side_build(t).path for f in weekly_files(schedule, dev) for t in side_build_tools(f, dev)}
     pins = rc.load_pins()
     known |= {f"{ANDROID_DEV_DIR}/engines/{label}" for engine in rc.SIDE_DIRS for label in pins.get(engine, {})}
     known |= {f"{ANDROID_DEV_DIR}/executorch-{tag}{b}" for tag in pins.get("executorch", {})
@@ -5605,7 +5625,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 return Send(p, copy, send_bytes(copy) / 1e9, seconds[0],
                             end - datetime.timedelta(seconds=sum(seconds)), drops), words, plan
             words[p.tag] = "every copy on the phone"
-            if any(t not in builds.read for t in side_build_tools(p.cells)):
+            if any(t not in builds.read for t in side_build_tools(p.cells, dev)):
                 words[p.tag] += "; its side build is there by name, its files are read before the run"
         else:
             return None, words, plan

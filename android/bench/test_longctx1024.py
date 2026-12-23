@@ -198,10 +198,13 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_litert_rows_run_the_two_iteration_path_with_the_256_budget(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "litert-lm"]
-        self.assertEqual(len(cells), 14)
+        # a row beside a pinned one (beside=<tag>) launches as it does, on its own build
+        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 14)
         for c in cells:
             o = c["opts"]
-            self.assertEqual(o.get("engine-build"), GPU_BUILD if o["backend"] == "gpu" else None)
+            tag = o.get("beside")
+            self.assertEqual(o.get("engine-build"),
+                             (f"{tag}-pregpu" if tag else GPU_BUILD) if o["backend"] == "gpu" else tag)
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{o['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
             # a GPU row on a side build (engine-build=) runs that build's tool and reads the
@@ -232,9 +235,8 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_llama_rows_allocate_2048_and_write_one_record(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
-        # 7 pinned rows, each with its beside=<tag> twin (the same launch on a newer release)
+        # 7 pinned rows; each may have its beside=<tag> twin (the same launch on a newer release)
         self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 7)
-        self.assertEqual(len([c for c in cells if c["opts"].get("beside")]), 0)
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
@@ -284,8 +286,10 @@ class AndroidLaunchContract(unittest.TestCase):
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
-        # each llama.cpp CPU 1024 row also runs beside a newer release (beside=<tag>)
-        self.assertEqual(len([p for p in plan if TASK in p.get("cell", "") and "beside=" in p["cell"]]), 0)
+        # a row beside a pinned one (beside=<tag>) runs right after it, in every round
+        for before, p in zip(plan, plan[1:]):
+            if "beside=" in p.get("cell", ""):
+                self.assertEqual(before["cell"], re.sub(r" beside=\S+", "", p["cell"]))
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
             if p["binary"] == "litert_lm_advanced_main":
