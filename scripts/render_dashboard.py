@@ -1025,6 +1025,10 @@ def main(argv=None):
               file=sys.stderr)
         return 2
     cells_arg = args.cells if args.cells else os.path.join(ROOT, DEFAULT_CELLS)
+    for path in args.cells or ():
+        if not os.path.isfile(path):
+            print(f"render_dashboard: there is no file {path}; nothing was written", file=sys.stderr)
+            return 2
     if isinstance(cells_arg, list) and len(cells_arg) == 1:
         cells_arg = cells_arg[0]
     stale_days = args.stale_days

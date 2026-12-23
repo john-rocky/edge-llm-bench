@@ -219,6 +219,14 @@ def postprocess():
     return rc
 
 
+def no_cells(cells):
+    """True, with the line that says so, when the cells file is not there."""
+    if os.path.isfile(cells):
+        return False
+    print(f"error: there is no file {cells}; nothing was run", file=sys.stderr)
+    return True
+
+
 def do_ddp(args):
     """matrix --ddp: the file's Android rows as Developer Device Platform sessions
     (android/ddp/run_ddp.py); --dry-run prints the plan, calls no network and builds no summary."""
@@ -251,6 +259,8 @@ def do_ddp(args):
 
 
 def do_matrix(args):
+    if no_cells(args.cells):
+        return 2
     if getattr(args, "ddp", None):
         return do_ddp(args)
     if getattr(args, "dry_run", False):
@@ -351,6 +361,8 @@ def runtime_family(platform, arm):
 
 def do_regress(args):
     """Measure the list, then say what changed by the rule and in the words of ./bench digest: one rule for one set of records."""
+    if no_cells(args.cells):
+        return 2
     subject = runtime_family("", args.engine)
     from names import RUNTIMES
     raw = os.path.abspath(os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw"))

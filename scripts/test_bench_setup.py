@@ -610,7 +610,7 @@ sys.exit(bench_setup.main())
 
 
 class CtrlCTest(unittest.TestCase):
-    """What ./bench does when a program it waits for is stopped."""
+    """How ./bench ends when a program it waits for is stopped, or has nothing to run."""
     @classmethod
     def setUpClass(cls):
         loader = importlib.machinery.SourceFileLoader("bench_front", str(REPO / "bench"))
@@ -623,6 +623,13 @@ class CtrlCTest(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as end:
             self.bench.call([sys.executable, "-c", "import os, signal, sys, time\n" + program])
         return end.exception.code, err.getvalue()
+
+    def test_a_cells_file_that_is_not_there_is_one_line(self):
+        for words in (["matrix", "matrices/no-such.cells"],
+                      ["regress", "matrices/no-such.cells", "--engine", "litert-lm", "--baseline", "engine:v0.1"]):
+            done = subprocess.run([sys.executable, str(REPO / "bench"), *words], capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stdout, done.stderr),
+                             (2, "", "error: there is no file matrices/no-such.cells; nothing was run\n"))
 
     def test_a_program_that_dies_of_it(self):
         program = "signal.signal(signal.SIGINT, signal.SIG_DFL)\nos.kill(os.getpid(), signal.SIGINT)\ntime.sleep(5)"
