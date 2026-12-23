@@ -270,8 +270,8 @@ def local_snapshot(cache, target):
 def is_here(cache, target, name, size):
     """Whether the measured content of one file of a target is in the cache, whole."""
     pinned = target.revision if re.fullmatch(r"[0-9a-f]{40}", target.revision) else None
-    path = measured_files.find(target.repo, name, pinned, hub=str(cache)).path
-    return path is not None and complete(Path(path), size)
+    found = measured_files.find(target.repo, name, pinned, hub=str(cache))
+    return found.state == measured_files.HERE and complete(Path(found.path), size)
 
 
 def complete(path, size):

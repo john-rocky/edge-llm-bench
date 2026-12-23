@@ -640,6 +640,12 @@ class Prefetch(Cache):
         self.p = prefetch_models
         self.target = prefetch_models.Target(REPO, (NAME,), NAME)
 
+    def test_offline_unknown_hash_is_no_hit(self):
+        self.measure(OLD)
+        self.put(R1, b"x" * len(OLD), blob=self.repo() / "blobs" / "unknown")
+        with mock.patch.object(mf, "SMALL", 1):
+            self.assertEqual(self.p.offline_status(self.hub, self.target, {NAME: len(OLD)}, None)[0], "missing")
+
     def test_offline(self):
         self.put(R1, OLD, main=True)
         ask = lambda: self.p.offline_status(self.hub, self.target, {NAME: len(OLD)}, None)  # noqa: E731
