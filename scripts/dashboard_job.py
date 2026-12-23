@@ -930,9 +930,12 @@ def iphone_row(udid):
     return next((ln for ln in out.splitlines() if udid in ln), "")
 
 
-def iphone_attached(udid):
-    row = iphone_row(udid)
-    return "available" in row or "connected" in row
+def iphone_attached(udid, row=None):
+    """Whether the phone can be reached, by the State in its line of `devicectl list devices` (`row`, read here without it):
+    "available (paired)" or "connected". One that is away stays in the list as "unavailable" or "disconnected", so whole
+    words count, and only those behind its identifier: the name before it may be any."""
+    row = iphone_row(udid) if row is None else row
+    return re.search(r"\b(?:available|connected)\b", row.partition(udid)[2]) is not None
 
 
 def mac_guard():

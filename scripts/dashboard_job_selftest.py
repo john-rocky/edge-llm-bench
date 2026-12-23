@@ -8453,6 +8453,27 @@ def iphone_evening_cases(tmp, dj):
     ok((code, said) == (dj.EXIT_BUSY, ["evening check: stopped: line: no turn before 01:50"]) and not w.iphone.calls.count("files"),
        f"evening: no turn in the phone's line ({code}; {said})")
 
+    # what devicectl says of the phone: one that is away stays in its list
+    listing = "Name     Hostname     Identifier     State     Model\n{}    p.local    {}    {}    Phone (iPhone0,1)"
+    states = {"available": True, "available (paired)": True, "connected": True, "connected (no DDI)": True,
+              "unavailable": False, "disconnected": False, "": False}
+    reads = lambda state, udid="FAKE-UDID", name="Phone": lambda *a, **k: (0, listing.format(name, udid, state))  # noqa: E731
+    got = {}
+    for state in states:
+        with mock.patch.object(dj, "devicectl", reads(state, name="available connected")):
+            got[state] = dj.iphone_attached("FAKE-UDID")
+    with mock.patch.object(dj, "devicectl", reads("connected", "OTHER-UDID")):
+        got["not listed"] = dj.iphone_attached("FAKE-UDID")
+    ok(got == {**states, "not listed": False}, f"iPhone: there by the whole word of its state alone ({got})")
+    w = IPhoneWeek(tmp, dj, "ipm-away", free=60, there=("t", "b1", "b2", "a", "native"))
+    real, days = dj.iphone_attached, []
+    for day, state in enumerate(("unavailable", "disconnected", "available (paired)")):
+        code, said = w.a_night(morning + datetime.timedelta(days=day), iphone_attached=real, devicectl=reads(state, w.dev["udid"]))
+        days.append((code, len(w.took), said[:1]))
+    ok(all(code == dj.EXIT_DEVICE and ran == 0 and "not available to devicectl" in said[0] for code, ran, said in days[:2])
+       and days[2][0] == dj.EXIT_OK and days[2][1] == 1,
+       f"morning: a phone that is away starts nothing and the ledger says so; the part runs the next morning it is there ({days})")
+
     # unplugged in the evening: said that evening
     w = IPhoneWeek(tmp, dj, "ipe-away", free=60)
     code, said = w.an_evening(evening, iphone_attached=lambda u: False)

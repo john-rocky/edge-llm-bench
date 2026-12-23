@@ -298,7 +298,7 @@ class Probes:
         if dev.get("platform") == "iphone":
             text = self.run(["xcrun", "devicectl", "list", "devices"])
             row = next((ln for ln in (text or "").splitlines() if dev.get("udid") and dev["udid"] in ln), "")
-            out["state"] = "device" if "available" in row or "connected" in row else None
+            out["state"] = "device" if row and job.iphone_attached(dev["udid"], row) else None
             return out
         for socket in (None, job.PC_ADB_SOCKET):
             env = ["env", f"ADB_SERVER_SOCKET={socket}"] if socket else []
