@@ -993,6 +993,66 @@ def by_hand(w):
 
 
 @case()
+def by_hand_first(w):
+    """lines that a person put onto main before this road looked are followed for the phones that they are on"""
+    two_phones(w)
+    w.switch(beside_auto=["android:phone"], push_bench=False)
+    w.tick()
+    git(w.other, "pull", "-q", "--rebase")
+    git(w.other, "apply", str(w.folder / "request/beside.patch"))
+    shutil.rmtree(w.top / rr.STATES_REL)        # another computer made them
+    before = w.tip
+    commit(w.other, "By hand")
+    git(w.other, "push", "-q", "origin", "HEAD:main")
+    w.push({"docs/later.md": "x\n"})
+    w.switch(beside_auto=False, push_bench=True)
+    tip, said = w.tip, w.tick()
+    assert "beside the pin since" in said and "0 of 3 pairs" in said and w.state["steps"]["landed"]["by"] == rr.FOUND, said
+    request = read(w.folder / "request/REQUEST.json")
+    assert request["base"] == before and request["on"] == ["android:phone"] and w.state["nights"].keys() == {"phone"}, request["base"]
+    runs = w.runs()
+    w.tick()
+    assert (w.tip, w.beside(), w.runs()) == (tip, 3, runs)
+    w.road("drop", NAME)
+    assert w.beside() == 0
+
+
+@case()
+def drop_elsewhere(w):
+    """`drop` takes lines out that another computer put onto main, with the builds that came with them"""
+    lists, pins = w.on_main(CELLS), w.on_main(rr.PINS)
+    w.switch(beside_auto=True)
+    w.tick()
+    assert w.beside() == 3 and w.on_main(rr.PINS) != pins
+    shutil.rmtree(w.top / rr.STATES_REL)
+    w.switch(beside_auto=False)
+    w.road("drop", "litert-lm-v0.99.0", rc=1)
+    w.road("drop", NAME, "--why", "it answers nonsense")
+    assert (w.on_main(CELLS), w.on_main(rr.PINS)) == (lists, pins) and w.state["closed"] == "taken out: it answers nonsense"
+    tip = w.tip
+    said = w.tick()
+    assert w.tip == tip and w.runs() == 1 and "closed, taken out: it answers nonsense" in said, said
+
+
+@case()
+def by_hand_build(w):
+    """a build of llama.cpp whose lines a person put onto main is the one that is followed, not the newest"""
+    found, line = read(w.newest), "android llama.cpp example/gguf short-chat file=x.gguf context-tokens=2048 beside=b305 engine-build=b305"
+    put(w.temp, "newest.json", {**found, "llama.cpp": "b310"})
+    w.push({"matrices/other.cells": line.replace("b305", "b99") + "\n"})       # as old as the pin: nobody's new version
+    folders = lambda: sorted(p.name for p in (w.top / rr.STATES_REL).glob("llama.cpp-*"))      # noqa: E731
+
+    def tick():         # whatever its exit: these builds have no archive that could be had
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    w.push({"matrices/other.cells": line + "\n"})
+    tick()
+    assert folders() == ["llama.cpp-b305"], folders()
+    tick()
+    assert folders() == ["llama.cpp-b305"], folders()
+
+
+@case()
 def morning(w):
     """what the morning check shows: each push of the road, and what waits for a person"""
     since = (datetime.datetime.now() - datetime.timedelta(minutes=5)).strftime("%F %T")

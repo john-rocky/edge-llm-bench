@@ -519,7 +519,10 @@ class Release:
 
     @property
     def request(self):
-        return read(os.path.join(self.request_dir, "REQUEST.json"))
+        path = os.path.join(self.request_dir, "REQUEST.json")
+        if not self.step("prepared") and not os.path.exists(path):      # taken out on a computer that never prepared it
+            return dict(platforms={}, beside=dict(patch=None, twins=0, phones={}, device_steps=[]))
+        return read(path)
 
 
 class Road:
@@ -634,6 +637,16 @@ class Road:
         path = os.path.join(self.top, NAMED_REL)
         return read(path) if os.path.exists(path) else {}
 
+    def asked(self, tip, known):
+        """The build of llama.cpp that goes before any other: the one a person named, or one whose lines a person put onto main."""
+        if LLAMA in self.named():
+            return self.named()[LLAMA]
+        key = lambda version: self.vt.version_key(LLAMA, version)        # noqa: E731
+        rc, out = self.dp.git(self.top, "grep", "-h", "-o", "-E", r"beside=b[0-9]+", tip, "--", "matrices")
+        there = max((line.partition("=")[2] for line in out.split()), key=key, default=None) if rc == 0 else None
+        before = max([self.llama_pin(tip), *(r.version for r in known.values() if r.runtime == LLAMA)], key=key)
+        return there if there and key(there) > key(before) else None
+
     def turn(self, known, runtime):
         """The first day another version of RUNTIME may go beside the pin by itself, or None when it may today. It counts from the day
         the last one got there, whoever named it: its nights would be over before they began. One that has not got there yet keeps
@@ -655,7 +668,7 @@ class Road:
         before = max([self.llama_pin(tip), *(r.version for r in mine)], key=key)
         last = max((r for r in mine if not r.state.get("closed")), key=lambda r: key(r.version), default=None)
         pick = last and (last.version, last.state.get("facts") or {})
-        wait, wanted = self.turn(known, LLAMA), self.named().get(LLAMA)
+        wait, wanted = self.turn(known, LLAMA), self.first
         if wanted in builds.get("builds", {}):
             pick = wanted, builds["builds"][wanted]
         else:
@@ -682,10 +695,11 @@ class Road:
     def upstream(self, tip, known):
         """What `version_trigger.py --upstream` reads: the newest version of each runtime that could be read now."""
         path, why = os.path.join(self.top, STATES_REL, "upstream.json"), "the finder wrote no file"
+        self.first = self.asked(tip, known)
         if os.path.exists(path):
             os.remove(path)         # never an old answer
         try:
-            wanted = [self.named()[LLAMA]] if LLAMA in self.named() else []
+            wanted = [self.first] if self.first else []
             p = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_watch.py"), "--json", path,
                                 "--llama-builds", *wanted], cwd=self.top, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
             if p.returncode not in (0, 1):
@@ -782,12 +796,30 @@ class Road:
     def scope(self, rel):
         """What REL's request is for (version_trigger.py --on), None for everything that can run it. Where the switch stands for the phones,
         their lines are a request of their own, so that nothing of another platform holds them."""
-        if rel.state.get("on"):
-            return rel.state["on"]
+        if rel.state.get("on") or rel.state.get("theirs"):
+            return rel.state.get("on") or rel.state["theirs"]
         if "android" in self.auto and rel.runtime in PHONE_RUNTIMES and (rel.new is None or "android" in rel.new):
             phones = self.auto["android"]
             return ["android"] if phones is None else [f"android:{phone}" for phone in phones]
         return sorted(rel.new) if rel.round > 1 and rel.new else None
+
+    def before_lines(self, rel, tip):
+        """TIP; or, when a person put REL's lines onto main before there was a request for them, the commit before those lines, and the
+        request is for what they are for: a request made after them has no line to add, so no night would be followed."""
+        lines = [ln for found in self.lines_on(rel, tip).values() for ln in found] if rel.round == 1 and not rel.state.get("sending") else []
+        if not lines:
+            return tip
+        from validate_cells import parse_exclude_on, parse_line
+        phones = [key for key, d in json.loads(self.show(tip, "ops/dashboard-v1/schedule.json"))["devices"].items() if d["platform"] == "android"]
+        names, on = set(phones), set()
+        for platform, _, _, _, opts in (parse_line(ln.partition("#")[0].strip()) for ln in lines):
+            on.add(platform)
+            out = parse_exclude_on(opts["exclude-on"]) if platform == "android" and "exclude-on" in opts else {}
+            names -= {key for key in phones if platform == "android" and out.get(key) != self.vt.NOT_NAMED}
+        # NAMES: the phones that no line is for
+        named = [f"android:{key}" for key in phones if key not in names] if names and "android" in on else ["android"] * ("android" in on)
+        rel.save(theirs=sorted([*named, *(on - {"android"})]))
+        return self.git("log", "-1", "--format=%P", f"-Sbeside={rel.version}", tip, "--", "matrices").split()[0]
 
     def run(self, rel, tip, folder, approved=None):
         """One preparation at TIP -> (END, the folder it brought back or None)."""
@@ -848,7 +880,7 @@ class Road:
         end, back = self.run(rel, tip, self.inputs(rel, index, upstream))
         if not back:
             shutil.rmtree(os.path.join(rel.folder, "inputs"))
-            there = sum(map(len, self.lines_on(rel, tip).values())) if rel.round == 1 else 0
+            there = sum(map(len, self.lines_on(rel, self.dp.rev(self.top, OWN_REF)).values())) if rel.round == 1 else 0
             why = end["why"] + "; looked at again at the next tick"
             if not there and rel.runtime == "litert-lm":        # all that decides it is on main, the release index too
                 why = end["why"] + "; looked at again when main has changed"
@@ -1259,7 +1291,9 @@ class Road:
         if not (self.lines_on(rel, tip, self.platforms(rel)) if rel.round == 1 else self.own(rel, tip)[1]):
             return False
         commit = self.git("log", "-1", "--format=%H", f"-Sbeside={rel.version}", tip, "--", "matrices").strip()
-        rel.did("landed", commit=commit, by=FOUND)
+        builds = {n: added_builds(old, new, rel.runtime) for n in SWITCH_BUILDS
+                  for old, new in [(self.show(f"{commit}^", n), self.show(commit, n))] if old and new and old != new}
+        rel.did("landed", commit=commit, by=FOUND, builds=builds)
         return True
 
     # ------------------------------------------------------------ take back
@@ -1530,7 +1564,7 @@ class Road:
             del rel.state["steps"]["prepared"]          # the switch, or the platforms that have the release, are others now
             shutil.rmtree(os.path.join(rel.folder, "inputs"), ignore_errors=True)
         if not rel.step("prepared"):
-            self.prepare(rel, tip, index, upstream)
+            self.prepare(rel, self.before_lines(rel, tip), index, upstream)
         if not rel.request["beside"]["patch"]:
             return f"every platform has it now, no further line runs beside the pin; {os.path.relpath(rel.request_dir, self.top)}/SUMMARY.md has the patch that moves the pin", False
         if not rel.step("landed") and not self.find_landed(rel, tip):
@@ -1695,7 +1729,7 @@ class Road:
             if newest and self.vt.version_key(runtime, version) < self.vt.version_key(runtime, newest):
                 return                  # an older one than was here already: nothing to compare any more
             wait = self.turn(known, runtime)
-            if wait and self.named().get(runtime) != version:
+            if wait and not (runtime == LLAMA and version == self.first):
                 self.notes.append(f"{runtime} {version} waits: one new version a week, the next from {wait}")
                 return
         taken = any(r.state.get("closed") and not r.state.get("out") for r in mine)
@@ -1789,8 +1823,14 @@ def news(top, since):
     return out + waits
 
 
-def find(top, name):
+def find(top, name, road=None):
+    """The release NAME; with a ROAD also one that this checkout has no folder of and main has lines of: `drop` stands in the message
+    of the commit that brought them, and works on every computer."""
     m = re.fullmatch(r"([a-z][a-z.-]*?)-(b\d+|v?\d+\.\d+\.\d+)(?:-round(\d+))?", name)
+    if m and road and not m[3] and not os.path.exists(os.path.join(top, STATES_REL, name)):
+        rel = Release(top, m[1], m[2])
+        if road.find_landed(rel, road.fetch()):
+            return rel
     if not m or not os.path.isfile(os.path.join(top, STATES_REL, name, "STATE.json")):
         raise SystemExit(f"no release {name!r} under {STATES_REL}")
     return Release(top, m[1], m[2], int(m[3] or 1))
@@ -1877,7 +1917,7 @@ def main(argv=None):
             if args.command == "tick":
                 code, words = road.tick()
             else:
-                rel = find(top, args.release)
+                rel = find(top, args.release, road)
                 platform = AUTO_NAMES.get(args.platform)
                 road.drop(rel, args.why, "a person", platform)
                 road.close(rel, args.why, platform)
