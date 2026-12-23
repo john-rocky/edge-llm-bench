@@ -48,6 +48,7 @@ OPTIONS = {"runs", "context-tokens", "cool-wait", "turns", "backend"}      # wha
 # what a record has to say to be a number of a row, and in which form
 NEEDS = {"timestamp": str, "runtime": str, "task": str, "engineVersion": str, "model": dict, "device": dict, "metrics": dict}
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
+TWICE = "the phone ran the row before it a second time instead"
 
 
 def device_name(device):
@@ -349,9 +350,9 @@ def run(ctx, planned):
             continue
         run_ddp.write_json(os.path.join(ddp, f"session-{part['name']}.json"), document)        # cloud.py took the account's names out
         output = pathlib.Path(ddp, result["session"])
-        written, unused, doubts = take(ctx, planned, part, result["session"], document, output, out)
+        written, unused, doubts, instead = take(ctx, planned, part, result["session"], document, output, out)
         records += [r for mine in written.values() for r in mine]
-        reasons = why_not(part, written, unused, doubts, output, result["reason"])
+        reasons = why_not(part, written, unused, doubts, instead, output, result["reason"])
         numbers.update(reasons)
         # the platform reports one launch of a job; the records say which ones ran
         result["reason"] = "; ".join(sorted({*filter(None, reasons.values()), *(f"{name} does not count: {why}" for name, why in unused.items())}))
@@ -393,9 +394,21 @@ def belongs(record, row):
             and row["context"] in (0, context_of(record)))
 
 
+def starts(mine, runs):
+    """[(file, record)] of a row in the order of their time, by the start of the app that wrote them. The first run of a start is
+    its cold one; where that record is lost, a start has no more runs than it was asked for."""
+    out = []
+    for one in mine:
+        if not out or one[1]["metrics"].get("coldRun") or len(out[-1]) == runs:
+            out.append([])
+        out[-1].append(one)
+    return out
+
+
 def take(ctx, planned, part, session_id, document, output, out):
     """Writes the records of a job's output folder -> ({launch: its records, in the order of their runs}, {file: why it is the
-    record of no launch}, {launch: of each run with a speed why it does not count, or ""}). A damaged file costs its own run and no other."""
+    record of no launch}, {launch: of each run with a speed why it does not count, or ""}, {launch: what the phone ran in its
+    place}). A damaged file costs its own run and no other."""
     report = document.get("sessionReport") or {}
     job = next(iter(report.get("jobReports") or []), {})
     execution = next(iter(job.get("executionReports") or []), {})
@@ -416,6 +429,16 @@ def take(ctx, planned, part, session_id, document, output, out):
             written[row["launch"]].append((name, record))
         else:
             unused[name] = f"no row of this job is {record['runtime']} {record['engineVersion']} with a context of {context_of(record)} tokens"
+    # A launch can do the work of the launch before it once more, seen where both are copies of one app (published_app.py). The
+    # platform calls such a job passed, and nothing says so but the records.
+    instead = {}
+    for row, after in zip(part["launches"], [*part["launches"][1:], None]):
+        own, *more = starts(written[row["launch"]], row["runs"]) or [[]]
+        written[row["launch"]] = own
+        if more:
+            ctx.log(f"{part['name']}: the phone ran {row['launch']} {len(more) + 1} times, the first one counts")
+            if after and not written[after["launch"]]:
+                instead[after["launch"]] = TWICE
     for place, row in enumerate(part["launches"], 1):
         mine = written[row["launch"]]
         app, weights = planned["apps"][row["release"]], max(row["files"], key=lambda f: f["bytes"])
@@ -447,7 +470,7 @@ def take(ctx, planned, part, session_id, document, output, out):
         if said != "OK":
             with open(out.parent / "FLAGGED.txt", "a") as fh:
                 fh.write(f"GATE_FAIL {row['label']} {row['model']} {row['task']} first='{said}' (kept; launch {row['launch']})\n")
-    return written, unused, doubts
+    return written, unused, doubts, instead
 
 
 def cooled(index, launch):
@@ -468,7 +491,7 @@ def gate(runs, paths):
                           capture_output=True, text=True).stdout.strip()
 
 
-def why_not(part, written, unused, doubts, output, platform_says):
+def why_not(part, written, unused, doubts, instead, output, platform_says):
     """{row: "" when it has a number, else one sentence why it has none}"""
     index = lab.pulled_index(output)
     launches, left = part["launches"], {}
@@ -477,7 +500,7 @@ def why_not(part, written, unused, doubts, output, platform_says):
         left[row["launch"]] = next((f"{name} does not count: {why}" for name, why in unused.items() if name.startswith(begins)), "")
     ran = [n for n, row in enumerate(launches) if written[row["launch"]] or left[row["launch"]]]
     empty = [(n, row) for n, row in enumerate(launches) if all(doubts.get(row["launch"], []))]     # no run with a speed, or none that counts
-    silent = [n for n, row in empty if n not in ran]
+    silent = [n for n, row in empty if n not in ran and row["launch"] not in instead]
     stopped = memory_stops(output) if silent else 0
     out = {row["row"]: "" for row in launches}
     for n, row in empty:
@@ -489,6 +512,7 @@ def why_not(part, written, unused, doubts, output, platform_says):
             left[row["launch"]] if left[row["launch"]] else
             fatal[-1][:200] if fatal else
             f"the app ended with code {done.read_text(errors='replace').strip()}" if done else
+            instead[row["launch"]] if row["launch"] in instead else
             "the app needs more memory than an iPhone gives it" if stopped >= len(silent) else
             # a later launch ran: this app ended by itself. None did: the job may have been over, and the platform says why
             "the app ended before its first run was over" if not platform_says or ran and n < ran[-1] else platform_says)

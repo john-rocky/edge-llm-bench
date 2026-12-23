@@ -45,8 +45,9 @@ FORCED = "ios {0} {1} native-benchmark-1024x256 runs=2 cool-wait=30 context-toke
 class Phones(fake_cloud.Fake):
     """An iPhone beside the Android phones. crash = {a runtime or the number of a launch: "" or "memory"}: that app ends before
     its first run. warm = the runtimes whose runs start on a warm phone. damage = {the end of a file's name: what the platform
-    copies back in its place, made from the record}. slower = {a version, or "next" for each start after the one before it: its part of the speed}."""
-    crash, warm, damage, slower = {}, (), {}, {}
+    copies back in its place, made from the record}. slower = {a version, or "next" for each start after the one before it: its part of the speed}.
+    again = the numbers of the launches that do the work of the launch before them once more."""
+    crash, warm, damage, slower, again = {}, (), {}, {}, ()
 
     def phone(self, key, job):
         if "iosXcTest" not in job["action"]:
@@ -70,7 +71,8 @@ class Phones(fake_cloud.Fake):
                 assert len(bundles) == 1, "another bundle id is another folder on the phone"
                 program, given = z.read(f"{app}/BenchmarkAppDDP"), target["TestingEnvironmentVariables"]
                 name = re.search(rb"\0(yardstick_[a-z0-9]+\.json)\0", program).group(1).decode()
-                words = json.loads(given.get("YARDSTICK_DDP_ARGS") or documents[bundle, f"/Documents/{name}"])
+                if n not in self.again:
+                    words = json.loads(given.get("YARDSTICK_DDP_ARGS") or documents[bundle, f"/Documents/{name}"])
                 self.launch(words, re.search(rb"engine=(\S+?)\0", program).group(1).decode(), documents, f"{base}/artifacts", n,
                             given.get("YARDSTICK_DDP_LAUNCH"), log)
         self.objects[f"{base}/system.log"] = "\n".join(log).encode()
@@ -208,6 +210,25 @@ class IphoneTest(unittest.TestCase):
         flagged = next(self.folder.glob("cloud-week-results/raw/*-ios/FLAGGED.txt")).read_text().splitlines()
         self.assertEqual([line.split(" (")[0] for line in flagged], [
             f"GATE_FAIL mlx-swift {QWEN['mlx-swift']} {task} first='HOT fair,fair'" for task in ("short-chat", "native-benchmark-1024x256")])
+
+    def test_a_row_that_ran_twice_in_the_place_of_the_next_one(self):
+        """The row that did not run says why, and the other one has the runs of its own launch and no more. A second launch whose
+        first record is lost is one too."""
+        there_and_back = [TEXT.format(*one) for one in QWEN.items()] + [FORCED.format(*one) for one in reversed(QWEN.items())]
+        self.write(there_and_back)
+        self.fake.again = (3,)
+        for week, damage in enumerate(({}, {"short-chat_3-0.json": lambda record: b"{"})):
+            with self.subTest(damage=damage):
+                self.fake.damage, self.fake.ahead = damage, week * 7 * 86400
+                text = self.week(code=1)
+                self.assertIn("iphone16pro-18-3-qwen: the phone ran 03-mlx-swift-short-chat 2 times, the first one counts\n", text)
+                doc, records = self.results()
+                self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 5, 10))
+                self.assertEqual([(r["row"], r["reason"]) for r in doc["rows_without_number"]], [(there_and_back[3], iphone.TWICE)])
+                chat = records["mlx-swift", "short-chat", "0.33.0"]
+                self.assertEqual([(r["timestamp"][-6:], r["conditions"]["launchIndex"], r["conditions"]["ddp"].get("runIndex")) for r in chat],
+                                 [("02:00Z", 3, 1), ("02:01Z", 3, 2)])
+                self.assertIn(iphone.TWICE, (self.folder / "cloud-week-results/page/digest.txt").read_text())
 
     def test_one_runtime_ends_early_and_the_others_count(self):
         self.fake.crash = {"litert-lm": "memory"}
@@ -434,7 +455,7 @@ class IphoneTest(unittest.TestCase):
         record = {"metrics": {"decodeTokensPerSecond": 1.5}}
         written = {"first": [record], "second": [], "third": [record], "fourth": []}
         counts = {"first": [""], "third": ["", "it did not end as it should"]}      # one run that counts is a number
-        said = iphone.why_not({"launches": launches}, written, {}, counts, self.folder / "nothing here", "the time of the test is over")
+        said = iphone.why_not({"launches": launches}, written, {}, counts, {}, self.folder / "nothing here", "the time of the test is over")
         self.assertEqual(said, {"first": "", "second": "the app ended before its first run was over", "third": "",
                                 "fourth": "the time of the test is over"})
 
