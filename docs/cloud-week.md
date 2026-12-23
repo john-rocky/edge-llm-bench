@@ -4,7 +4,7 @@
 
 For all phones together you get the records, one page and one short text about what changed since the last run.
 
-For a first result you set up four things, for the weekly run on GitHub eleven. The weekly run starts from a repository of your own whose branch is called `main`.
+For a first result you set up four things, for the weekly run on GitHub fifteen. The weekly run starts from a repository of your own whose branch is called `main`.
 
 ## The first result
 
@@ -45,19 +45,25 @@ The short text lies beside the page, in `digest.txt`. The output itself holds no
 
 ## Every week
 
-Do eleven things once, with the commands started in your clone. You have 1, 2 and 4 from the first result, and 9 to 11 are only for a message in your chat.
+Do fifteen things once. You have 1, 2, 4, 6 and 8 from the first result, and 12 to 14 are only for a message in your chat. In the commands, `../edge-llm-bench` is your clone of this repository: from 7 on you work in a folder of your own repository beside it.
 
-1. A Cloud project with billing.
-2. Sign in to Google: `gcloud auth login`.
-3. Sign in to GitHub: `gh auth login` ([`gh`](https://cli.github.com) is GitHub's own program).
-4. Make a bucket: `gcloud storage buckets create gs://<bucket> --project=<Cloud project>`.
-5. Turn on four services: `gcloud services enable devicerun.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=<Cloud project>`.
-6. Let one workflow of your GitHub repository start phones, without a key: `PROJECT=<Cloud project> BUCKET=<bucket> REPOSITORY=<owner/name> sh scripts/cloud_week/sign_in.sh --go`. It makes a role, an account, the sign-in and four secrets. Without `--go` it only prints its commands, and `--undo` takes them back: [Sign-in without a key](cloud-week-sign-in.md).
-7. Copy [weekly-phones.yml](examples/weekly-phones.yml) to `.github/workflows/` of your repository, on the branch `main`.
-8. Put the full sha of a commit of this repository into it. Take the newest commit of main: `git rev-parse HEAD` in your clone. What is wrong or untried in it stands in its own guide, under [Known on this version](#known-on-this-version).
-9. Copy [tell-chat.sh](examples/tell-chat.sh) to the top of your repository. It posts to a chat whose incoming webhook takes `{"text": "..."}` (Slack's does).
-10. Write `{"tell": "sh tell-chat.sh"}` into a file `cloud-week.json` beside it.
-11. Store the address of the webhook as a secret: `gh secret set TELL_TO --repo=<owner/name>` asks for it.
+1. Make a Cloud project with billing.
+2. Install [`gcloud`](https://docs.cloud.google.com/sdk/docs/install).
+3. Install [`gh`](https://cli.github.com), GitHub's own program.
+4. Sign in to Google: `gcloud auth login`.
+5. Sign in to GitHub: `gh auth login`.
+6. Get this repository: `git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench && git -C edge-llm-bench sparse-checkout set --no-cone '/*' '!/results/raw/'`
+7. Go to the folder that holds `edge-llm-bench` (after the first result: `cd ..`). Make your repository there and go into it: `gh repo create <owner/name> --private --add-readme --clone && cd <name>`. One that you have does too: clone it into the same folder. The workflow has to lie on its branch `main`.
+8. Make a bucket: `gcloud storage buckets create gs://<bucket> --project=<Cloud project>`.
+9. Turn on four services: `gcloud services enable devicerun.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=<Cloud project>`.
+10. Let one workflow of your repository start phones, without a key: `PROJECT=<Cloud project> BUCKET=<bucket> REPOSITORY=<owner/name> sh ../edge-llm-bench/scripts/cloud_week/sign_in.sh --go`. It makes a role, an account, the sign-in and four secrets. Without `--go` it only prints its commands, and `--undo` takes them back: [Sign-in without a key](cloud-week-sign-in.md).
+11. Write the workflow [weekly-phones.yml](examples/weekly-phones.yml) into your repository, with the sha of the commit that it is to run: `mkdir -p .github/workflows && sed "s/FULL_SHA_OF_A_COMMIT/$(git -C ../edge-llm-bench rev-parse HEAD)/g" ../edge-llm-bench/docs/examples/weekly-phones.yml > .github/workflows/weekly-phones.yml`. What is wrong or untried in that commit stands in its own guide, under [Known on this version](#known-on-this-version).
+12. In your chat, make an incoming webhook that takes `{"text": "..."}` (Slack's does).
+13. Copy [tell-chat.sh](examples/tell-chat.sh), which posts to it, and name it in the settings: `cp ../edge-llm-bench/docs/examples/tell-chat.sh . && echo '{"tell": "sh tell-chat.sh"}' > cloud-week.json`
+14. Store the webhook's address as a secret: `gh secret set TELL_TO --repo=<owner/name>` asks for it.
+15. Commit and push: `git add -f .github/workflows/weekly-phones.yml tell-chat.sh cloud-week.json && git commit -m "Weekly run on cloud phones" && git push`. Without a chat, name the workflow alone.
+
+To start the first run at once, open your repository on github.com, go to the Actions tab, choose "LLM speed on cloud phones" and press "Run workflow". Else wait for the schedule.
 
 The workflow starts every day. Once a week it measures, on all other days it ends within minutes and costs nothing. The first week also copies 23 GB of model files into the bucket; Google bills the storage separately.
 
@@ -65,7 +71,7 @@ A run that was cut off goes on at the next start, and its jobs are not paid agai
 
 If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when a number may have changed and only the next run can decide (it is lower, or it moved by a lot, up or down), and when that run shows it again. If that run does not show it, the text says so and the job stays green. A recovery that comes only after a release's two weeks beside the older version is not told: nothing measures the two side by side any more, so the first message, "slower", stands, and a second fall may not be told either. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
 
-In a public repository GitHub switches a schedule off after 60 days without activity in the repository. The workflow runs every day: if its newest run in the Actions tab is older than two days, the schedule is off, and `gh workflow enable weekly-phones.yml --repo=<owner/name>` turns it on again.
+In a public repository GitHub switches a schedule off after 60 days without activity in the repository. The workflow runs every day: if its newest run in the Actions tab is older than two days, the schedule is off, and `gh workflow enable weekly-phones.yml --repo=<owner/name>` turns it on again. GitHub can start a scheduled run late, and when it is busy it can drop one: the start of the next day then measures what is due.
 
 **If your company does not allow a workflow of another owner,** copy [cloud-week.yml](../.github/workflows/cloud-week.yml) too and call the copy; the lines for it are in weekly-phones.yml. The copy still uses two actions, one of GitHub and one of Google.
 
@@ -76,6 +82,8 @@ In a public repository GitHub switches a schedule off after 60 days without acti
 ```
 17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> ./bench cloud-week >> cloud-week.log 2>&1
 ```
+
+Set [`tell`](#settings) there too: nobody reads that log, and without `tell` a number that got slower stands only in its last line and on the page.
 
 That computer has to stay signed in. A company can let a sign-in with `gcloud auth login` end after 1 to 24 hours. A virtual machine in Google Cloud signs in as its own service account: give that account the two roles above, and the machine the access scope `cloud-platform`.
 
@@ -162,7 +170,7 @@ A list for the iPhone needs the names, sizes and sha256 of its model files besid
 
 A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. Use a token that may only read that repository. The log names the models and their files, so let the repository with the workflow be a private one then.
 
-`./bench cloud-week --dry-run` asks for the first byte of every file of your own lists. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use.
+`./bench cloud-week --dry-run` asks for the first byte of every file of your own lists. It names the rows whose file it does not get, and its exit code is not 0 then. The same holds for a build of `engines` that it cannot use. Without a sign-in it cannot read your build at all: it then counts the build's rows like those of the LiteRT-LM release it starts from, says so, and checks nothing of the archive.
 
 Every row of a list is read before anything is paid. A word that the command does not know, for example a misspelled one, or a row that stands there twice stops it with exit code 2 and the number of the line.
 

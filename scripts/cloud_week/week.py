@@ -154,6 +154,7 @@ class Week:
         paid = any(settings.in_cloud(d) for d in claim["devices"])
         self.cloud = cloud.Cloud(self.s, store, run, claim, lease, others, log) if paid else None
         self.late = store.now() - claim["epoch"] > lifetime(s, claim)
+        self.worse = []      # the numbers of the page that got worse, as changes.json has them
         if self.late and self.cloud:
             self.cloud.shut = cloud.LEFT
 
@@ -269,6 +270,7 @@ class Week:
             cells = found["cells"]
             waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still", "moved", "other_files"), ("back",)))
             waiting |= {m["sitting"] for m in found["failed_runs"] if m["tell"]}      # some runs of a version crashed, for the first time
+            self.worse = [c for c in cells if c["direction"] in ("slower", "more")]
         for folder in folders:
             path = os.path.join(folder, "SESSION.json")
             if os.path.isfile(path):
@@ -470,6 +472,10 @@ class Week:
         closed = [d for d in new if not answers[d]["open"]]
         folders = [f for d in closed for f in answers[d]["folders"]]
         changed = any(answers[d]["folders"] for d in new) and self.pages(folders)
+        for device in closed:       # kept with the device's answer: the run may end at a later start
+            names = {os.path.basename(f) for f in answers[device]["folders"]}
+            if worse := [[c["direction"], fallen(c)] for c in self.worse if c["now"]["sitting"] in names]:
+                answers[device]["worse"] = worse
         if self.s["cloud"]:
             self.into_bucket(folders)
         for device in closed:
@@ -511,13 +517,24 @@ class Week:
             self.log(words)
         missing = [] if stopped or code not in (1, 4) else [*missing_of(answers), *(words for words, needs in less.items() if needs)]
         less = [words for words in less if words not in missing]
-        ended = [("stopped" if stopped else WORDS[code]) + (f": {in_short(missing)}" if missing else "")] if code or stopped or not less else []
+        worse = {words: direction for a in answers.values() for direction, words in a.get("worse", ())}
+        ended = [("stopped" if stopped else WORDS[code]) + (f": {in_short(missing)}" if missing else "")] if code or stopped or worse or not less else []
+        if worse:       # said beside "complete", for a start by hand or by cron has nothing else that says it
+            first, more = next(iter(worse)), len(worse) - 1
+            ended.append(f"{len(worse)} number{'s are' if more else ' is'} {'slower' if set(worse.values()) == {'slower'} else 'worse'} "
+                         f"than before: {first}" + (f" (and {more} more, see the text)" if more else ""))
         fell = {}
         for words, names in (one for a in answers.values() for one in (a.get("fell") or {}).items()):
             fell.setdefault(words, []).extend(names)
         ended += [f"over the limit, {words}: {', '.join(names)}" for words, names in fell.items()]
         ended += [f"less than was asked: {in_short(less)}"] if less else []
         return code, f"run {self.run}: {'; '.join(ended)}{paid}{page}{session.bench_age(self.store.now())}"
+
+
+def fallen(c):
+    """A number that got worse (a cell of changes.json), in words and without the number: the last line may stand in a public log."""
+    what = {"decode_tps": "decode speed", "prefill_tps": "prompt speed", "mem_peak_mb": "memory"}.get(c["metric"], "a number")
+    return f"{what} of {c['runtime']} {c['now']['version']} with {c['model']} on the {c['device_name']}, {c['processor']}"
 
 
 def missing_of(answers):

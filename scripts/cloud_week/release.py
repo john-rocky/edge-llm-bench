@@ -376,6 +376,24 @@ def named_build(store, bin_dir, engine, log):
                               engine_version=label)
 
 
+def signed_in():
+    try:
+        run_ddp.access_token()
+    except SystemExit:
+        return False
+    return True
+
+
+def unread_build(bin_dir, engine, tag, index, log):
+    """A build of the settings that a dry run without a sign-in cannot read, for its price alone: its rows, with the files of the
+    release `tag` in the place of its own -> (label with the hash of the settings, pins entry that names that folder)."""
+    label = f"own-{engine['label']}-{engine['sha256'][:8]}"
+    fetch(bin_dir, "litert-lm", tag, index, log)        # published: no sign-in needed
+    folder = folder_of(bin_dir, "litert-lm", tag)
+    entry = build_entry(label, folder, requested=label, observed=label, note="a dry run without a sign-in", engine_version=label)
+    return label, {**entry, "dir": folder}
+
+
 def runs_more(line, more):
     """A row on the phone's CPU with so many starts more; a row on the GPU stays as it is."""
     opts = options(line)
@@ -494,9 +512,15 @@ def prepare(lines, ctx, bin_dir):
             label, entry = named_build(Bucket(ctx.settings["bucket"]), bin_dir, engine, ctx.log)
         except (OSError, EOFError, ValueError, RuntimeError, SystemExit, Refused, tarfile.TarError, zlib.error) as exc:
             why = ctx.log.clean(" ".join(str(exc).split()).replace(bin_dir + os.sep, ""))
-            lost.append(f"the build {engine['label']} of the settings could not be used ({why[:160]})")
-            ctx.log(f"{lost[-1]}: this run goes without it")
-            continue
+            if not ctx.dry_run or signed_in():
+                lost.append(f"the build {engine['label']} of the settings could not be used ({why[:160]})")
+                ctx.log(f"{lost[-1]}: this run goes without it")
+                continue
+            tag = pins["android_pins"]["litert-lm"]
+            tag = f"{tag}-pregpu" if f"{tag}-pregpu" in pins["litert-lm"] else tag
+            label, entry = unread_build(bin_dir, engine, tag, index, ctx.log)
+            ctx.less.append([False, f"The build {engine['label']} of the settings was not read, because there is no sign-in here: the price "
+                                    f"counts it like LiteRT-LM {tag}, and its archive is not checked."])
         add("litert-lm", label, entry)
         labels.append(label)
     rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list)
@@ -506,6 +530,8 @@ def prepare(lines, ctx, bin_dir):
     for runtime, tag in versions.items():
         ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until both have numbers from two runs, then alone")
     for runtime, label in sorted({b for b in (build_of(row, pins) for row in rows) if b}):
+        if "dir" in pins.get(runtime, {}).get(label, {}):      # priced without its own files (unread_build)
+            continue
         try:
             add(runtime, label, fetch(bin_dir, runtime, label, index, ctx.log))
         except (OSError, ValueError, RuntimeError, SystemExit) as exc:

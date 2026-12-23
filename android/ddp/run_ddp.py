@@ -262,14 +262,15 @@ def engine_files(bin_dir, tag, pins, device_dir=None):
     if absent:
         raise SystemExit(f"android/engine-pins.json litert-lm {tag} has no {' / '.join(absent)}: not a flat build "
                          "of both tools (android/scripts/pins_add.py writes one)")
-    if device_dir and not os.path.isdir(os.path.join(bin_dir, tag)):
-        raise NotHere(f"{os.path.join(bin_dir, tag)}: missing")
+    folder = entry.get("dir") or os.path.join(bin_dir, tag)      # "dir": a price without the build's own files (cloud-week --dry-run)
+    if device_dir and not os.path.isdir(folder):
+        raise NotHere(f"{folder}: missing")
     want = {"litert_lm_main": entry.get("litert_lm_main_sha256"),
             "litert_lm_advanced_main": entry.get("litert_lm_advanced_main_sha256"),
             **entry.get("so_files", {})}
     files = []
     for name in ["litert_lm_main", "litert_lm_advanced_main"] + sorted(entry.get("so_files", {})):
-        path = os.path.join(bin_dir, tag, name)
+        path = os.path.join(folder, name)
         if not os.path.isfile(path):
             raise SystemExit(f"{path}: missing (BENCH_ANDROID_BIN_DIR / --bin-dir holds <tag>/<file>)")
         sha = sha256_file(path)

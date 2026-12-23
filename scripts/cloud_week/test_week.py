@@ -635,6 +635,18 @@ class WeekTest(unittest.TestCase):
             self.assertEqual((code, text.count("the build mine of the settings could not be used")), (1, 2), text)     # when it is asked for, and at the end
             self.assertRegex(text, r"(?m)^with(out)? ExecuTorch.*: about \d+ minutes, \d+\.\d\d dollars$")
 
+    def test_a_dry_run_without_a_sign_in_prices_a_build_of_your_own(self):
+        """Its archive cannot be read then: its rows are priced with the files of the pinned release, and the plan says so."""
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", LLAMA.format("", "tiny") + " turns=cpu"])
+        self.settings(devices=["m1q-36"], engines=[{"label": "mine", "archive": "gs://made-up-builds/builds/mine.tar.gz", "sha256": "a" * 64}])
+        (self.fake.tools / "gcloud").write_text("#!/bin/sh\necho 'no account' >&2; exit 1\n")
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"\n  m1q-36-cpu +3 ")        # LiteRT-LM, llama.cpp and the build of your own
+        self.assertIn("\n  The build mine of the settings was not read, because there is no sign-in here: the price counts it like "
+                      "LiteRT-LM v0.21.0-pregpu, and its archive is not checked.\n", text)
+        self.assertNotIn("could not be used", text)
+
     def test_the_list_of_the_bench_runs_executorch_only_when_asked(self):
         path = Path(settings.ROOT, settings.LISTS["android"])
         off, on = android.rows_of(path), android.rows_of(path, True)
@@ -1388,17 +1400,20 @@ class WeekTest(unittest.TestCase):
         self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"\n  m1q-36-gpu +1 (.*\n)*.*, limit 30; ")
 
     def test_a_fall_that_one_night_cannot_decide(self):
-        """The new release reads the prompt 18 % slower. The first week says that the next one decides, the second week decides."""
+        """The new release reads the prompt 18 % slower. The first week says that the next one decides, the second week decides, and its
+        last line says so too: who starts the command by hand or by cron has no other sign."""
         self.settings(devices=["m1q-36"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=3") + " turns=cpu"])
         self.fake.litert("v0.22.0", 330.25, 31.75, pinned=False)
         self.fake.litert("v0.22.0-pregpu", 2001.25, 81.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
-        told = []
+        told, last = [], []
         for _ in range(3):
-            self.week()
+            last.append(self.week().splitlines()[-1])
             told.append(self.lines("told.txt")[sum(map(len, told)):])
             self.fake.ahead += 7 * DAY
+        self.assertEqual([" than before: " in line for line in last], [False, True, False], last)
+        self.assertRegex(last[1], r"run 0002: complete; 1 number is slower than before: prompt speed of LiteRT-LM v0\.22\.0 with [^;]+, CPU; ")
         self.assertRegex("\n".join(told[0]), r"Not decided yet: .*18 % lower in one session")
         self.assertRegex("\n".join(told[1]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*on 2 nights")
         self.assertEqual((told[2], self.session("m1q-36")["engines"]["litert-lm"]), ([], ["v0.22.0"]))
