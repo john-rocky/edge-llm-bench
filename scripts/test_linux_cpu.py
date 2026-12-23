@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -89,6 +90,12 @@ class LinuxTest(unittest.TestCase):
             (Path(temp) / "unpacked").mkdir()
             with patch.object(engines, "download", return_value=archive):
                 return engines.install(engines.LLAMA, {"tag": "b1"}, Path(temp) / "unpacked")
+
+    def test_a_python_without_the_filter_for_archives(self):
+        unpack = tarfile.TarFile.extractall
+        with patch.object(engines, "tarfile", SimpleNamespace(open=tarfile.open)), \
+                patch.object(tarfile.TarFile, "extractall", lambda archive, path: unpack(archive, path)):
+            self.assertEqual(self.install_llama("echo 'build 1, commit abc'")[1], "b1")
 
     NEEDS = ("llama.cpp needs the library {}, which this computer does not have: install the package that holds it{}, "
              "then run ./bench setup again.")

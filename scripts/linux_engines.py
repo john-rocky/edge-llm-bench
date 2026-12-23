@@ -177,8 +177,8 @@ def install(runtime, asset, directory, again="./bench setup"):
         if not version or "v" + version[1] != tag:
             raise ValueError(f"unexpected LiteRT-LM package version: {version and version[1]}")
         return package, tag
-    with tarfile.open(path) as archive:
-        archive.extractall(directory, filter="data")
+    with tarfile.open(path) as archive:     # Python has the filter from 3.11.4 on, and Debian 12 has 3.11.2
+        archive.extractall(directory, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
     binary = directory / f"llama-{tag}" / "llama-server"
     try:
         output = subprocess.check_output([binary, "--version"], env=engine_env(runtime, binary),
