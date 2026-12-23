@@ -916,6 +916,15 @@ if '--beside' in sys.argv:
         said = prepare(output=temp / "greedy", bump=greedy, expected=2)
         assert "more would change than the added builds of litert-lm v0.21.0" in said and not any((temp / "greedy").iterdir())
         case("a preparation that changes a pin or another entry writes no request")
+        silent = put(temp, "silent_bump.py", fake.read_text().replace("Path('pin-bump-report.md').write_text", "str"))
+        prepare(output=temp / "silent", bump=silent)
+        req = read(temp / "silent/litert-lm-v0.21.0/REQUEST.json")
+        assert req["beside"]["twins"] == 3 and req["move"]["patch"] is None and "it could not be made: " in req["move"]["reason"], req["move"]
+        trigger("approve", temp / "silent/litert-lm-v0.21.0", "--by", "Somebody")
+        broken = temp / "silent-target"
+        git(temp, "clone", "-q", str(root), str(broken))
+        trigger("apply", temp / "silent/litert-lm-v0.21.0", "--checkout", broken, "--part", "beside")
+        case("a move of the pin that could not be made leaves the request with the lines beside")
         dirty = temp / "dirty"
         git(temp, "clone", "-q", str(root), str(dirty))
         dirty_head = git(dirty, "rev-parse", "HEAD")
@@ -1212,7 +1221,23 @@ if '--beside' in sys.argv:
             result = trigger("apply", asked, "--checkout", made, "--part", "beside", expected=code)
             assert said in result and ("its checks are red" in result) == bool(code), result
             assert bool(git(made, "status", "--porcelain")) == (not code)
+            assert "The pin cannot move yet" not in (asked / "SUMMARY.md").read_text()
         case("a check that turns red with the change stops apply with an exit code of its own; one that is red on main does not")
+        moved = temp / "checks-moved"
+        git(temp, "clone", "-q", str(root), str(moved))
+        put(moved, ".github/workflows/data-pipeline.yml",
+            "jobs:\n  one:\n    steps:\n      - run: '! grep -q v0.21.0 environment.lock.json'\n")
+        commit(moved, "A step that is red with the pin moved")
+        prepare(output=temp / "requests-moved", target=moved, checks=True)
+        asked = temp / "requests-moved/litert-lm-v0.21.0"
+        assert ("The pin cannot move yet, a check fails only with it: ! grep -q v0.21.0 environment.lock.json. The lines beside it do not wait for that."
+                in (asked / "SUMMARY.md").read_text())
+        approved = trigger("approve", asked, "--by", "Somebody")
+        assert "apply will refuse the move part" in approved and "the beside part" not in approved, approved
+        trigger("apply", asked, "--checkout", moved, "--part", "beside")
+        commit(moved, "The lines beside the pin")
+        assert "its checks are red" in trigger("apply", asked, "--checkout", moved, "--part", "move", expected=3)
+        case("a move of the pin with a red check is said and refused; the lines beside the pin go on")
         # a step whose runs are red as the file `red` says, a line each: tree and number of the run there, then the cases it names, each
         # with values that differ from run to run; it leaves a file in its TMPDIR
         now_and_then = """jobs:

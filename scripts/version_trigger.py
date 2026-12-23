@@ -1027,9 +1027,12 @@ def bump_command(args, folder, request):
             "--from", request["pinned"], "--index", str(folder / "index.json"), *(["--dry-run"] if args.no_download else [])]
 
 
+NO_MOVE = dict(patch=None, sha256=None, tree=None, reason=None, report=None)
+
+
 def prepare_move(args, scratch, folder, request, beside_commit):
     runtime, version = request["runtime"], request["version"]
-    move = dict(patch=None, sha256=None, tree=None, reason=None, report=None)
+    move = dict(NO_MOVE)
     if runtime != "litert-lm":
         move["reason"] = f"this repository has no pin-move writer for {runtime}; the pin moves by hand (docs/OPERATIONS.md)"
         return move, None
@@ -1180,7 +1183,9 @@ def summary(folder, request, destination):
         else:
             lines.append(f"Checks for {part}: {result or 'no patch'}.")
     target = shlex.quote(str(destination))
-    lines.extend(["", "Nothing here has run on a device or been pushed.",
+    red = red_checks(request, "move") if move["patch"] else []
+    lines.extend(["", *([f"The pin cannot move yet, a check {'; '.join(red)}. The lines beside it do not wait for that."] if red else []),
+                  "Nothing here has run on a device or been pushed.",
                   f"A person says go with: ./bench version-trigger approve {target} --by NAME.",
                   f"Then: ./bench version-trigger apply {target} --checkout DIR --part beside (now), "
                   "and --part move (at the rollout date)."])
@@ -1222,7 +1227,13 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         beside.update(patch="beside.patch", tree=revision(scratch, f"{beside_commit}^{{tree}}"),
                       sha256=save_patch(scratch, folder, "beside.patch", base, beside_commit))
     request.update(platforms=platforms, beside=beside)
-    request["move"], move_commit = prepare_move(args, scratch, folder, request, beside_commit)
+    try:
+        request["move"], move_commit = prepare_move(args, scratch, folder, request, beside_commit)
+    except ERRORS as error:
+        if not files:
+            raise
+        # the pin moves later, on a word of its own: no trouble with it holds back the lines that run beside it
+        request["move"], move_commit = NO_MOVE | dict(reason="it could not be made: " + " ".join(str(error).split())), None
     if not files and not move_commit:
         return nothing_to_run(runtime, platforms)
     if args.no_checks:
