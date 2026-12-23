@@ -283,6 +283,12 @@ def test_early_ends(world, root):
     res, _, made = go(world, root, Phone(world, {}, cache={"v1.3.0": "built"}, recipe={"v1.3.0": 1.045}, noise=0.01))
     check("the newer version is faster, the caches in two states: there is no drop, and none is explained", res["status"] == "not-reproduced"
           and res["words"].startswith("there is no drop: v1.3.0 against v1.0.0 +") and "caches" not in res["words"] and not made.made, res["words"])
+    # the first session, its caches in two states, shows no fall for sure; with the state alike the newer version is faster
+    for word, drop in (("smaller", 0.25), ("unclear", None)):
+        res, w, _ = go(world, root, Phone(world, {}, cache={"v1.0.0": "built"}, recipe={"v1.3.0": 1.26}), drop=drop)
+        check(f"caches in two states, a first session that is {word}: no drop was seen, and none is explained", w.state["steps"][0]["word"] == word
+              and res["status"] == "not-reproduced" and res["words"].startswith("there is no drop: v1.3.0 against v1.0.0 +") and "caches" not in res["words"],
+              f"{w.state['steps'][0]['answer']} | {res['words']}")
     said = []
     for k in range(1, 9):
         res, _, _ = go(world, root, Phone(world, {world.x[30]: 0.08}, seed=k), drop=0.36, limit=3)

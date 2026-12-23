@@ -336,7 +336,7 @@ class Walk:
             word, d2, m2, seen = self.pair("The same, with the engine's caches in one state for both", good, bad)
             if seen.unlike:
                 raise Ended("run-state", "no session with the caches in one state for both builds: " + kinds["cache"])
-            if word in ("gone", "smaller") and first != "gone":  # the first session showed a drop, so there is one to explain
+            if word in ("gone", "smaller") and first == "back":  # the first session showed a drop, so there is one to explain
                 raise Ended("run-state", f"{'the drop' if word == 'gone' else 'most of the drop'} is the state of the engine's caches, not a "
                                          f"slower build: {kinds['cache']}. With the state alike the builds differ by {self.at_most(word, d2, m2)}",
                             stateDrop=d, sameState=[d2, m2])
