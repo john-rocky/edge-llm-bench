@@ -24,6 +24,7 @@ import uuid
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import held_rows as held  # noqa: E402
+from record_truth import RULES  # noqa: E402
 from session_check import REPLY_RULES  # noqa: E402
 from dashboard_post_selftest import STUB_RED, commit_paths, new_repo, remote_main, sh, write  # noqa: E402
 
@@ -56,7 +57,7 @@ def cells_text(rows=ALL, beside=()):
     return "\n".join(out) + "\n"
 
 
-def put_record(d, row, i, when, engine, prefill, tag="", text="PASS", prompt=190, sha=None, code=0, dead=False, capped=False):
+def put_record(d, row, i, when, engine, prefill, tag="", text="PASS", prompt=190, sha=None, code=0, dead=False, capped=False, cut=False):
     arm, model, task = row
     stem = f"{arm}_{model.replace('/', '_')}_{task}" + (f"__beside{tag}" if tag else "")
     base = f"{stem}_{when:%Y-%m-%dT%H-%M-%S}_run{i}"
@@ -65,7 +66,7 @@ def put_record(d, row, i, when, engine, prefill, tag="", text="PASS", prompt=190
            "task": task, "timestamp": (when + datetime.timedelta(seconds=i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "device": {"modelIdentifier": "SM-S942Q", "systemName": "Android"}, "parameters": {"maxTokens": 128},
            "metrics": {"decodeTokensPerSecond": 20.0, "promptTokensPerSecond": prefill, "promptTokenCount": prompt,
-                       "generatedTokenCount": 40, "coldRun": True},
+                       "generatedTokenCount": 128 if cut else 40, "coldRun": True},
            "conditions": {"textCheck": {"status": text, "flags": [] if text == "PASS" else ["repetition"]}, "exitCode": code},
            "provenance": {"modelShaSource": "device", "rawLog": base + ".log"}}
     if dead:        # it left no speed and no reply
@@ -96,13 +97,14 @@ def session(top, name, day, phase, **over):
 
 
 def sitting(top, day, speeds=None, tag="", rows=ALL, text=(), prompt=None, missing=(), anchor_fails=None, anchor_n=1, exits=None,
-            failures=(), left=(), short=(), notes=(), dead=(), capped=(), **over):
+            failures=(), left=(), short=(), notes=(), dead=(), capped=(), cut=(), **over):
     """A sitting of `day` -> its dirs (anchor phase first). `speeds`: {row or (row, NEW): prompt speed} (100 otherwise; a
     release's row only when named), `text`: rows whose replies fail, `prompt`: {row: token count}, `missing`: rows
     without records, `anchor_fails`: a FAILURES.txt line of the anchor phase, which has `anchor_n` launches of the anchor row
     when the line is that row's, `exits`: {row: exit code}, `failures` and
     `left`: the payload's lines of FAILURES.txt and SKIPPED.txt, `short`: rows with a launch too few, `notes`: other files
-    the runner left, `dead`: rows whose launches left no speed and no reply, `capped`: rows run under a lowered CPU clock."""
+    the runner left, `dead`: rows whose launches left no speed and no reply, `capped`: rows run under a lowered CPU clock,
+    `cut`: rows whose replies are far shorter than their count of tokens."""
     speeds, prompt, exits = speeds or {}, prompt or {}, exits or {}
     name = f"{day}-dashboard-v1-s26{'-' + tag if tag else ''}-android"
     anchor = name.replace("-android", "-anchor-android")
@@ -131,7 +133,8 @@ def sitting(top, day, speeds=None, tag="", rows=ALL, text=(), prompt=None, missi
             if key in missing or (i == 3 and key in short):
                 continue
             put_record(os.path.join(raw, name), r, i, when, eng, speeds.get(key, 100.0), t,
-                       "FAIL" if key in text else "PASS", prompt.get(key, 190), code=exits.get(key, 0), dead=key in dead, capped=key in capped)
+                       "FAIL" if key in text else "PASS", prompt.get(key, 190), code=exits.get(key, 0), dead=key in dead, capped=key in capped,
+                       cut=key in cut)
     for f, lines in (("FAILURES.txt", failures), ("SKIPPED.txt", left), *((x, ["stopped"]) for x in notes)):
         if lines:
             write(os.path.join(raw, name, "app-path-android", f), "\n".join(lines) + "\n")
@@ -343,6 +346,7 @@ def plan_cases():
     # DOWN: a reply off the prompt is the model's answer, no sign that the release does not work
     lost = [r for r in REPLY_RULES if not (r in held.PERSON and r in held.WORDS and (r in held.DOWN or r == "reply-off-task"))]
     ok(REPLY_RULES and not lost, f"every rule the checker has for a reply is known here: PERSON, WORDS, DOWN (missing: {lost})")
+    ok(set(held.TRUTH) == set(RULES), f"and every rule of a record that cannot be true ({sorted(set(held.TRUTH) ^ set(RULES))})")
     anchor = ("llama.cpp", "fake/anchor", "short-chat")
     new = (*A, NEW)
     d = made("d1", {anchor: 50, A: 60, new: 58, B: 100, C: 100, D: 100, G1: 100})
@@ -894,6 +898,13 @@ def beside_cases(tmp):
     b = post("one", speeds=fine, text=[(A, NEW)], failures=[line(A)])
     ok(b.code == 0 and rows_of(b) == set(ALL) and rows_of(b, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, " in b.note
        and [e["status"] for e in b.held()] == ["person"], "one model fails alone: its row stays, the release's others go in")
+    c = post("cut", speeds=fine, cut=[(A, NEW)])
+    ok(c.code == 0 and rows_of(c) == set(ALL) and rows_of(c, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, {held.WORDS['reply-cut']}" in c.note
+       and [e["status"] for e in c.held()] == ["person"], f"a reply of the release is cut: its row stays, every pinned row goes in (exit {c.code}: {c.note[:200]})")
+    c = post("cut-and-crash", **dict(crash, cut=cpu))
+    ok(c.code == 0 and rows_of(c) == set(ALL) and not rows_of(c, NEW), f"it crashes with its replies cut: every pinned row on main, none of the release (exit {c.code})")
+    c = post("cut-pinned", speeds=fine, cut=[A])
+    ok(c.code == 1 and not rows_of(c) and "reply-cut" in c.note, "a pinned row's reply is cut: held whole")
     import night_report
     sheet = lambda b, days=0: night_report.held_list(datetime.datetime.now() + datetime.timedelta(days=days), b.top)[0]  # noqa: E731
     got = [sheet(b), sheet(b, 1), sheet(b, 20)]

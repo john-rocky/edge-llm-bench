@@ -44,6 +44,10 @@ WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a r
          "invalid-decode": "invalid decode lines", "model-sha-source": "the file on the phone was not hashed",
          "engine-stamp": "another engine build than the one named", "left-out": "left out part way through the run",
          "release-down": "its release failed on other rows of this run"}
+# the rules of a record that does not agree with its log, its file or its clock (scripts/record_truth.py)
+TRUTH = ("file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
+         "prompt-cut", "reply-cut", "two-clocks", "changed-midway")
+WORDS.update(dict.fromkeys(TRUTH, "its record does not agree with its log or its file"))
 # a run of a release beside the pinned one that gave nothing to read. TOGETHER rows of one release with one of these, or a
 # line that was left out (session_check.py left_out), are the release: all its rows stay out, the sound ones too. A row
 # without a record and without a line in FAILURES.txt never started ("partial"): that says nothing about the release
