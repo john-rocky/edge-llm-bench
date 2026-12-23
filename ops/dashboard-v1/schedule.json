@@ -170,13 +170,26 @@
         ],
         "first": [
           {
+            "cells": "matrices/nights-1225-pixel-gpu-text.cells",
+            "tag": "gpu-text",
+            "expected_hours": 1.6,
+            "timeout_hours": 4,
+            "instead_of": [
+              "a",
+              "b1"
+            ]
+          },
+          {
             "cells": "matrices/nights-1225-beside-qwen17.cells",
             "tag": "beside-qwen17",
             "expected_hours": 0.7,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
-            }
+            },
+            "instead_of": [
+              "a"
+            ]
           },
           {
             "cells": "matrices/nights-1225-beside-qwen06.cells",
@@ -185,7 +198,10 @@
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
-            }
+            },
+            "instead_of": [
+              "a"
+            ]
           },
           {
             "cells": "matrices/nights-1225-pixel-e2b.cells",
@@ -199,7 +215,18 @@
               "native-e2b"
             ]
           },
-          "a",
+          {
+            "cells": "matrices/nights-1225-pixel-e2b-text.cells",
+            "tag": "gemma2b-text",
+            "expected_hours": 1.25,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "a"
+            ]
+          },
           {
             "cells": "matrices/nights-1225-pixel-qwen4b.cells",
             "tag": "native-qwen4b",
@@ -216,15 +243,6 @@
             "cells": "matrices/nights-1225-pixel-qwen06.cells",
             "tag": "native-qwen06",
             "expected_hours": 1.05,
-            "timeout_hours": 3,
-            "env": {
-              "GATE_RETRY": "0"
-            }
-          },
-          {
-            "cells": "matrices/nights-1225-pixel-e2b-text.cells",
-            "tag": "gemma2b-text",
-            "expected_hours": 1.25,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"

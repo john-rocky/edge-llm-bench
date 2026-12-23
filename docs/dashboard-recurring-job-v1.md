@@ -2004,10 +2004,12 @@ The S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 tas
 the CPU lists take their hours: `native-cpu` (Qwen3 4B), `native-cpu-e2b` and `native-cpu-gemma` (Gemma 4). The CPU and GPU rows of
 `native-e2b`, `native-b1` and `native-b2` are in these lists, so the three rest, and their GPU rows run in no list while the four wait.
 
-On the Pixel 11 Pro the list `a` has the second night alone. `native-gemma2b` stands before it, `native-qwen4b` and `native-qwen06`
-behind it, and by day come `gemma2b-text`, `qwen4b-1k` and `qwen4b-chat`. `gemma2b-text` gives LiteRT-LM's CPU rows of Gemma 4 E2B in
-`a` a llama.cpp beside them, with a file that this phone loads. `qwen4b-1k` and `qwen4b-chat` are the text list `b1` (Qwen3 4B)
-cut by task: whole it takes most of a night. `t` has run this week and does not run again there.
+On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
+rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
+Gemma 4 E2B a llama.cpp beside them, with a file that this phone loads. `gpu-text` and `beside-qwen17` have the first night,
+`beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
+and `qwen4b-chat`, the text list `b1` (Qwen3 4B) cut by task: whole it takes most of a night. `t` has run this week and does not run
+again there.
 
 On the Pixel 8a `a` has the first night, and `executorch`, `native-t` and `native-qwen06` the second.
 
