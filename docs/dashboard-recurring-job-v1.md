@@ -475,7 +475,7 @@ parts hold the 8-bit files alone: list `t` has their 4-bit ones and runs whole o
 
 **A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
 nights hold. After the set, the entries marked `every_week` (the 1,024 / 256 lists) therefore run first, in their order,
-and then the others, the longest without a session first (`plan_left`): what one week leaves out, for want of room or for
+and then the others, the longest without a session first (§16): what one week leaves out, for want of room or for
 a lost night, is among the first in the next. The self-test `whole_weeks` runs three weeks of each phone by the job's own
 code, with and without a lost night a week, and fails when a run never comes in the three. One gap is known and allowed: with
 the 21.5 and 21.8 GB free of 2026-12-22 and 12-23 the Pixel 8a never gets its part `a`; with 25.3 GB it does.
@@ -1937,3 +1937,26 @@ week" in its ledger line, any other as "left for a later firing this week" (`lat
 The hours of these lists come from `scripts/testdata/native-row-seconds.json`: the seconds of each row on record, with the
 runner's own rounds and rests. The self-test `native_hours_case` fails when a list is written shorter than that; `native_nights`
 runs the three nights and the one after them for each state the phones can be in.
+
+## 16. The order of a week (2026-12-23)
+
+One rule (`week_order`) orders every phone's week: **the run that is longest without a session comes first, and one never
+measured comes before all others.** What a lost night or a full week leaves out is therefore among the first in the
+next week, and a week after a full one has the same order as that one.
+
+The rule works inside each group, and the groups keep their places:
+
+1. the storage halves of the set (`split`);
+2. the extra files marked `every_week`, always in the schedule's order;
+3. the other extra files.
+
+The iPhone's parts are one group. The Mac's keep the schedule's order, since its timing queue takes them. A list with a
+line of a newer release still goes before all of these (`hold_eta.release_first`).
+
+- A run without room or side build, or one too long for a night (§11), keeps its turn. The firing passes it over the same
+  night, so it costs the others nothing, and it runs on the first night that holds it.
+
+The evening step uses the same order (`week_files`). It deletes the copies of the last runs first, so it has to know which
+those are.
+
+`scripts/dashboard_job_selftest.py` walks weeks with lost nights by the job's own code (`lost_nights_cases`).

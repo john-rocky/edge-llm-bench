@@ -1950,14 +1950,14 @@ def phase_b_halves(dev, args, info):
     run this week when earlier sittings ran the others (args.week_left, sitting_left), and none when they
     ran the set; never for an explicit --cells file (single-file mode, a targeted retake: design §5)."""
     if dev["platform"] == "android" and dev.get("split") and not args.cells:
-        left = getattr(args, "week_left", None)
+        left, halves = getattr(args, "week_left", None), {h["cells"]: h for h in dev["split"]}
         if left is not None and left["set"] != "whole":
-            return [h for h in dev["split"] if h["cells"] in (left["set"] or [])] or None
+            return [halves[f] for f in left["set"] or []] or None
         free = info.get("free_gb")
         if (any(h.get("extra_catalog") for h in dev["split"])
                 or (free is not None and free < float(dev.get("storage_gb_full", 0)))
                 or info.get("window_halves")):
-            return dev["split"]
+            return [halves[f] for f in (left or {}).get("halves") or halves]
     return None
 
 
@@ -4657,8 +4657,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     elif part_why:
         log(f"the week's parts {'/'.join(p['tag'] for p in device_parts(dev))}: {part_why}")
     if left is not None:
+        begun = left["set"] != "whole" or len(left["extras"]) != len(dev.get("extra_cells") or []) or left.get("rerun")
         log(f"the week's plan: {', '.join(left_tags(dev, left))} left by this week's earlier sittings — "
-            "this sitting runs those")
+            "this sitting runs those" if begun else
+            f"the week's order, the longest without a session first: {', '.join(left_tags(dev, left))}")
     # the device's release_by: the hold is given back by then (§11); never into a keeper's hold
     deadline = None if HOLD_KEEPER is not None else release_deadline(
         dev, getattr(args, "started_at", None) or datetime.datetime.now(), getattr(args, "release_by", None))
@@ -5810,6 +5812,26 @@ def part_sessions(parts, sessions, session_cells, whole=None):
     return out
 
 
+def week_order(schedule, dev, files, last, weekly=()):
+    """`files` (cells files of a phone's week, in the schedule's order) in the order its sittings make them (§16), the one
+    rule for the storage halves, the extra files (plan_left) and the parts (sitting_part): those in `weekly` (every_week)
+    first, in their order; then the longest without a session first, one never measured before all others (`last`: file ->
+    the time of its last session): what a week leaves out, for want of room or for a lost night, is the first of them in
+    the next. One without room or side build, or too long for a night, keeps its turn: the firing passes it over
+    (part_state, iphone_start)."""
+    return sorted(files, key=lambda f: (0, 0.0) if f in weekly else (1, last[f].timestamp() if last.get(f) else 0.0))
+
+
+def parts_in_order(schedule, dev, parts, covered):
+    """These parts of a device as its sittings take them (`covered`: part_sessions): a phone's in week_order, the monthly
+    ones last; the Mac's in the schedule's order (its timing queue takes them)."""
+    if dev.get("platform") not in FIRING_PLATFORMS:
+        return list(parts)
+    order = week_order(schedule, dev, [p["cells"] for p in parts],
+                       {p["cells"]: covered[p["tag"]][0][0] for p in parts if covered[p["tag"]]})
+    return sorted(parts, key=lambda p: (bool(p.get("every")), order.index(p["cells"])))
+
+
 def parts_pending(parts, covered, monday):
     """The tags of the parts with no admitted session since `monday` (part_sessions), in the week's order; a monthly
     list's with none since the month's first Monday (dashboard_plan.turn_began)."""
@@ -5820,7 +5842,7 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                  session_cells=None, session_gate=None):
     """(the part of the device's weekly set this sitting runs, why), or (None, "") for a device without
     parts and for an explicit --cells file (single-file mode: a retake, a slot file). --part names it;
-    else the first part, in the week's order, with no admitted session since Monday; else (every part
+    else, of the parts with no admitted session since Monday, the first of parts_in_order; else (every part
     done this week: a sitting by hand) the part whose newest admitted session is the oldest, or none when a gate
     deferred rows this week that no later session took (week_rerun): the sitting is the rerun run alone."""
     parts = device_parts(dev)
@@ -5845,11 +5867,11 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                 if p["tag"] not in pending]
         # a part this firing made or gave up is not its next one, nor one too long for a night (all of them: the first,
         # which part_state skips); one that starts once more goes first
-        left = [p for p in parts if p["tag"] in pending]
+        left = parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered)
         again, long = long_parts(schedule, key, dev, args, left, now.replace(tzinfo=None))
         tried = set(getattr(args, "skip_tonight", None) or ()) | set(long)
         return (next((p for p in sorted(left, key=lambda p: p["cells"] != again) if p["cells"] not in tried), left[0]),
-                f"the first part pending this week (pending: {', '.join(pending)}"
+                f"the first part pending this week (pending: {', '.join(p['tag'] for p in left)}"
                 + (f"; {', '.join(done)}" if done else "") + ")")
     rerun = week_rerun(sessions, session_cells, week_start(now),
                        load_session_gate() if session_gate is None else session_gate, dev=dev)
@@ -5879,9 +5901,9 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
     """What of a device's weekly plan (a device without parts) has no admitted session since `monday`
     (`sessions`: device_sessions of the device, newest first; `session_cells`: campaign -> the cells file
     its SESSION.json names) -> {"set": "whole" (none of it: the sitting runs the set whole or in its
-    storage halves, phase_b_halves) | [its split files still to run, in their order] | None (done),
-    "extras": [its extra files still to run: those marked every_week, then the others, the longest without a session
-    first]}. A session counts for the file its
+    storage halves, phase_b_halves) | [its split files still to run] | None (done), "extras": [its extra files still
+    to run]}, both in week_order; "halves": all the split files in it, there only with a whole set and when it is not the
+    schedule's order. A session counts for the file its
     SESSION.json names: the set's file covers the set and its halves, a half or an extra file itself; a
     hand run with no SESSION.json covers the whole plan, as any admitted session covered the week until
     2026-10-31; a --cells file (a slot, a coverage run, a retake by hand) covers none of it. Since then a
@@ -5897,22 +5919,26 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
         hand = hand or f is None
         files.add(f)
     files -= runs_again(dev, sessions, session_cells, monday)
-    split = [h["cells"] for h in dev.get("split", [])]
+    last = {}
+    for t, camp in sessions:
+        f = session_cells.get(camp)
+        last[f] = max(t, last.get(f, t))
+    halves = [h["cells"] for h in dev.get("split", [])]
+    # the set's session and a hand run's cover each half
+    split = week_order(schedule, dev, halves, {f: max((last[x] for x in {f, schedule.get("cells"), None} if x in last),
+                                                      default=None) for f in halves})
     if hand or (schedule.get("cells") and schedule["cells"] in files):
         rest = None
     elif split and any(f in files for f in split):
         rest = [f for f in split if f not in files] or None
     else:
         rest = "whole"
-    # "every_week" entries first, in their order; the others by the day of their last session, never run first: what a
-    # week leaves out, for want of room or for a lost night, is the first of them in the next
-    last = {}
-    for t, camp in sessions:
-        f = session_cells.get(camp)
-        last[f] = max(t, last.get(f, t))
-    order = lambda e: (0, 0.0) if e.get("every_week") else (1, last[e["cells"]].timestamp() if e["cells"] in last else 0.0)  # noqa: E731
-    extras = [] if hand else [e["cells"] for e in sorted(dev.get("extra_cells", []), key=order) if e["cells"] not in files]
+    entries = dev.get("extra_cells", [])
+    extras = [] if hand else [f for f in week_order(schedule, dev, [e["cells"] for e in entries], last,
+                                                    {e["cells"] for e in entries if e.get("every_week")}) if f not in files]
     out = {"set": rest, "extras": extras}
+    if rest == "whole" and split != halves:
+        out["halves"] = split
     catalogs = {}
     rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs)
     if rerun:
@@ -5986,7 +6012,8 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                  **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
     left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate)
     if not left.get("rerun") and ((left["set"] is None and not left["extras"]) or (
-            left["set"] == "whole" and left["extras"] == [e["cells"] for e in dev.get("extra_cells", [])])):
+            left["set"] == "whole" and "halves" not in left
+            and left["extras"] == [e["cells"] for e in dev.get("extra_cells", [])])):
         return None
     return left
 
@@ -6532,14 +6559,17 @@ def night_plan(runs, dev, start, without=()):
 
 def week_files(schedule, key, dev, start):
     """(done, left) of the week `start` falls in: the cells files with their admitted session, and the others in the
-    week's order."""
+    order the phone's sittings make them (plan_left)."""
     sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(),
                                regression_watch.retake_sitting_dirs(ROOT))[key]
-    done = week_done(schedule, dev, plan_left(schedule, dev, sessions, load_session_cells(),
-                                              week_start(start.astimezone()), load_session_gate()))
-    return done, hold_eta.release_first([f for f in dict.fromkeys([h["cells"] for h in dev.get("split") or []]
-                                                                  + [e["cells"] for e in dashboard_plan.plan_entries(dev)])
-                                         if f not in done], device_key_of(dev), ROOT)
+    left = plan_left(schedule, dev, sessions, load_session_cells(), week_start(start.astimezone()), load_session_gate())
+    done = week_done(schedule, dev, left)
+    order = [*(left.get("halves") or (left["set"] if isinstance(left["set"], list) else [])), *left["extras"]]
+    rest = [h["cells"] for h in dev.get("split") or []] + [e["cells"] for e in dashboard_plan.plan_entries(dev)]
+    # the halves in front of the extra files, as phase_b_plan has them
+    halves = {h["cells"] for h in dev.get("split") or []}
+    files = sorted(dict.fromkeys(order + rest), key=lambda f: f not in halves)
+    return done, hold_eta.release_first([f for f in files if f not in done], device_key_of(dev), ROOT)
 
 
 def evening_spare(dev, week, plan):

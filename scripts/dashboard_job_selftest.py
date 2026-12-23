@@ -5838,7 +5838,8 @@ def week_cases(tmp, dj):
                     **sessions(nb.a, at=saturday - datetime.timedelta(days=2)))
     p_done = planned(evening - datetime.timedelta(days=1), sunday.replace(hour=2),
                      **sessions(nb.a, nb.b, nb.x, at=saturday - datetime.timedelta(days=1)))
-    ok(p_new == ["a", "b", "x"] and p_old == ["b", "x"] and p_done == [],
+    # of the halves b comes first, which was never measured (week_order)
+    ok(p_new == ["b", "a", "x"] and p_old == ["b", "x"] and p_done == [],
        f"evening plan: a Sunday evening sends for Monday's week, all of it; in the week what is left; a week that is done "
        f"gets nothing ({p_new}; {p_old}; {p_done})")
     nb.lengths["rounds"] = {f"matrix|{f}": [h * 3600.0] for f, h in ((nb.a, 2.5), (nb.b, 2.5), (nb.x, 1))}
@@ -7893,6 +7894,65 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                f"({w.took['a'][0][1]:%a %H:%M}, {again[0][0]:%a %H:%M})")
 
 
+def lost_nights_cases(tmp, dj):
+    """The one order of a phone's week (§16, week_order): the longest without a session first, inside each group. By
+    plan_left on made-up sessions, then in weeks by the job's own code: two nights a week are enough for every storage half
+    in two weeks, and a run that no night holds or the phone has no room for keeps none of the others
+    from coming."""
+    print("--- the order of a week: what a lost night left out comes first in the next")
+    D = lambda d, h=3: datetime.datetime(2099, 1, d, h, tzinfo=datetime.timezone.utc)  # noqa: E731
+    dev = {"platform": "android", "split": [{"cells": f} for f in ("h1", "h2", "h3")],
+           "extra_cells": [{"cells": "w1", "every_week": True}, {"cells": "w2", "every_week": True}, {"cells": "x"}, {"cells": "y"}]}
+    schedule, monday = {"cells": "whole"}, D(12, 0)
+
+    def left(*made):
+        """plan_left after these sessions: (cells file or None for a hand run, day)."""
+        files = {f"c{i}": f for i, (f, _) in enumerate(made)}
+        got = dj.plan_left(schedule, dev, sorted(((D(d), f"c{i}") for i, (_, d) in enumerate(made)), reverse=True), files, monday)
+        return got.get("halves") or got["set"], got["extras"]
+    full = [("h1", 5), ("h2", 5), ("h3", 6), ("w1", 6), ("w2", 7), ("x", 8), ("y", 9)]
+    cases = {"nothing yet": ((), "whole", "w1 w2 x y"), "after a full week": (full, "whole", "w1 w2 x y"),
+             "a half and a list were lost": ([r for r in full if r[0] not in ("h3", "y")], "h3 h1 h2", "w1 w2 y x"),
+             "the week has begun": ([r for r in full if r[0] != "h3"] + [("h3", 12), ("x", 13)], "h1 h2", "w1 w2 y"),
+             "the whole set covers its halves": ([("h2", 2), ("whole", 5), ("h2", 6), ("x", 7)], "h1 h3 h2", "w1 w2 y x"),
+             "a hand run too, for them": ([(None, 5), ("h1", 6)], "h2 h3 h1", "w1 w2 x y")}
+    got = {name: left(*made) for name, (made, _, _) in cases.items()}
+    ok(all(got[n] == (h if h == "whole" else h.split(), x.split()) for n, (_, h, x) in cases.items()),
+       f"the halves and the lists of a week, each the longest without a session first ({got})")
+
+    sunday = datetime.datetime(2099, 1, 4)
+    w = WeekBench(tmp, dj, "pixel8a", "order-two-nights", 25.3, ("t",))
+    weeks = [w.week(sunday + datetime.timedelta(days=7 * n), lost=(0, 1, 2, 4, 5, 6)) for n in range(3)]
+    halves = {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
+    ok(all(halves <= {*x, *y} for x, y in zip(weeks, weeks[1:])),
+       f"one night a week: every storage half comes in two weeks ({weeks})")
+    at = sunday + datetime.timedelta(days=21, hours=20, minutes=30)
+    with w.week_on(at):
+        args = argparse.Namespace(cells=None, one_part=True, skip_tonight=set(), part_entry=None, rerun_files={}, profile=False)
+        args.week_left = dj.sitting_left(w.schedule, w.key, w.dev, args, now=(at + datetime.timedelta(hours=6)).astimezone())
+        runs = [r.cells for r in dj.payload_plan(w.schedule, w.dev, args, {"window_halves": True})]
+        order = dj.week_files(w.schedule, w.key, w.dev, at + datetime.timedelta(hours=6))[1]
+    ok(order == runs and runs != [e["cells"] for e in w.dev["split"] + w.dev["extra_cells"]],
+       f"the evening step has the week's runs in the order the nights make them ({[w.tags[f] for f in order]})")
+
+    for name in ("long", "room"):
+        w = WeekBench(tmp, dj, "pixel8a", "order-" + name, 41.9, ("t",))
+        entry = next(e for e in w.dev["extra_cells"] if not e.get("every_week"))
+        if name == "long":
+            for kind in ("stages", "rounds"):
+                w.lengths[kind][f"matrix|{entry['cells']}"] = [9 * 3600.0]
+        else:
+            with w.week_on(sunday):
+                others = {c.path for f in [w.schedule["anchors"], *w.tags] if f != entry["cells"] for c in dj.part_copies(f, w.dev)}
+                big = next(c for c in dj.part_copies(entry["cells"], w.dev) if c.path not in others)
+            w.sizes[big.path] = 10**12
+            os.truncate(big.local, 10**12)
+        weeks = [w.week(sunday + datetime.timedelta(days=7 * n)) for n in range(2)]
+        tag, late = dj.run_tag(entry["cells"], {entry["cells"]: entry}), set(w.tags.values()) - set(weeks[1])
+        ok(late == {tag} and tag not in weeks[0], f"a list that {'no night is long enough for' if name == 'long' else 'has no room'}, "
+           f"never measured: all the others come ({tag}; {weeks[1]}; missing: {sorted(late)}: {w.why(tag)})")
+
+
 def pause_cases(tmp, dj):
     """A timing run uses this computer while the evening step sends (§13): the send waits inside the proxy with its
     connection open and goes on after it; the wait is no dead phone and is said in the log; the end of the step stops a
@@ -8964,7 +9024,7 @@ GROUPS = {
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, gate_deadline_cases),
     "long": (long_list_cases, long_night_cases),
-    "short": (short_list_cases, cut_cases),
+    "short": (short_list_cases, cut_cases, lost_nights_cases),
 }
 
 if __name__ == "__main__":
