@@ -52,6 +52,8 @@ def counted(row):
 
 CPU, GPU = "backend=cpu", "backend=gpu engine-build=v0.21.0-pregpu"
 PTE = "Qwen3-Tiny-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048"
+# the ExecuTorch build a row without engine-build= runs on: it moves with the pin, the model file above does not
+ET = json.loads(Path(settings.ROOT, "android/engine-pins.json").read_text())["android_pins"]["executorch"]
 EXECUTORCH = (f"android executorch own-export/{PTE} native-benchmark-1024x256 backend=xnnpack local=1 file={PTE}.pte "
               f"recipe=et1.5.1-xnnpack-8da4w-g32-emb4 {ROW}")
 
@@ -555,13 +557,13 @@ class WeekTest(unittest.TestCase):
                          [(2, 1, True, True)] * 2)
 
     def test_executorch_in_turns_with_the_others(self):
-        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.fake.executorch(ET, 1250, 4080)
         self.write_list([row + " turns=cpu" for row in (LITERT.format(CPU, "tiny"), " ".join(LLAMA.format("", "tiny").split()), EXECUTORCH)])
         self.settings(devices=["m1q-36"])
         self.assertIn("run 0001: complete", self.week())
         doc = self.session("m1q-36")
         self.assertEqual((doc["rows_with_records"], doc["rows_without_number"], len(self.fake.paid)), (3, [], 1))
-        self.assertEqual(doc["engines"], {"executorch": ["v1.5.1"], "litert-lm": ["v0.21.0"], "llama.cpp": ["b13368-snapdragon"]})
+        self.assertEqual(doc["engines"], {"executorch": [ET], "litert-lm": ["v0.21.0"], "llama.cpp": ["b13368-snapdragon"]})
         got = json.loads(next(self.folder.glob("cloud-week-results/raw/*/app-path-android/executorch*.json")).read_text())
         self.assertEqual((got["metrics"]["promptTokensPerSecond"], got["metrics"]["decodeTokensPerSecond"]), (819.2, 62.5))
         self.assertEqual(got["model"]["sha256"], hashlib.sha256(f"content of {PTE}.pte".encode()).hexdigest(), "read on the phone")
@@ -570,7 +572,7 @@ class WeekTest(unittest.TestCase):
         self.assertNotIn("text", " ".join(got.get("flags") or []))
 
     def test_executorch_only_when_the_settings_ask_for_it(self):
-        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.fake.executorch(ET, 1250, 4080)
         plain = [row + " turns=cpu" for row in (LITERT.format(CPU, "tiny"), " ".join(LLAMA.format("", "tiny").split()))]
         waiting = f"{settings.ASKED} {EXECUTORCH} turns=cpu"
         self.write_list([*plain, EXECUTORCH])
@@ -600,7 +602,7 @@ class WeekTest(unittest.TestCase):
 
     def test_no_price_for_an_executorch_that_cannot_be_had(self):
         """Who has not asked for it reads one line about it and no failure."""
-        self.fake.pins["android_pins"]["executorch"] = "v1.5.1"
+        self.fake.pins["android_pins"]["executorch"] = ET
         self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", EXECUTORCH])
         self.put("my.cells", f"{LITERT.format(CPU, 'tiny')} turns=cpu\n{settings.ASKED} {EXECUTORCH} turns=cpu\n")
         self.settings(devices=["m1q-36"])
@@ -610,11 +612,11 @@ class WeekTest(unittest.TestCase):
         self.settings(devices=["m1q-36"], executorch=True)
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
         self.assertEqual(code, 1, text)
-        self.assertIn("the rows of ExecuTorch v1.5.1: its build could not be fetched", text)
+        self.assertIn(f"the rows of ExecuTorch {ET}: its build could not be fetched", text)
         self.assertIn("without ExecuTorch: about ", text)
 
     def test_the_other_price_beside_a_build_that_cannot_be_used(self):
-        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.fake.executorch(ET, 1250, 4080)
         self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", EXECUTORCH])
         self.put("my.cells", f"{LITERT.format(CPU, 'tiny')} turns=cpu\n{settings.ASKED} {EXECUTORCH} turns=cpu\n")
         for on in (False, True):
@@ -635,15 +637,15 @@ class WeekTest(unittest.TestCase):
 
     def test_an_executorch_build_that_cannot_be_had(self):
         """It costs its own rows alone; so does a file that the list does not name."""
-        self.fake.pins["android_pins"]["executorch"] = "v1.5.1"
+        self.fake.pins["android_pins"]["executorch"] = ET
         rows = [row + " turns=cpu" for row in (LITERT.format(CPU, "tiny"), EXECUTORCH)]
         self.write_list(rows)
         self.settings(devices=["m1q-36"])
         self.week(code=1)
         doc = self.session("m1q-36")
         self.assertEqual((doc["state"], doc["rows_with_records"], [r["row"] for r in doc["rows_without_number"]]), ("partial", 1, rows[1:]))
-        self.assertRegex(self.lines("told.txt")[0], "the rows of ExecuTorch v1.5.1: its build could not be fetched")
-        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.assertRegex(self.lines("told.txt")[0], f"the rows of ExecuTorch {ET}: its build could not be fetched")
+        self.fake.executorch(ET, 1250, 4080)
         files = json.loads((self.folder / "my.files.json").read_text())
         self.put("my.files.json", json.dumps({repo: names for repo, names in files.items() if not repo.startswith("own-export/")}))
         self.fake.ahead += 7 * DAY
@@ -1693,7 +1695,7 @@ class WeekTest(unittest.TestCase):
 
     def test_the_other_price_names_what_the_limit_takes_from_it(self):
         """A week with ExecuTorch can cost less than one without it, for a job that no longer fits."""
-        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.fake.executorch(ET, 1250, 4080)
         rows = [LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(CPU, "own") + " turns=cpu-own"]
         long = EXECUTORCH.replace("runs=1 cooldown=0", "runs=9 cooldown=60") + " turns=cpu"
         self.write_list([*rows, long])
