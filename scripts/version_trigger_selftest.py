@@ -194,7 +194,11 @@ def fixture(temp):
     put(root, "matrices/page.cells", "# page\n")
     put(root, "matrices/anchors.cells", CPU + " anchor=1\n")
     put(root, "matrices/ddp.cells", CPU + "\n")
-    (root / "scripts").mkdir()
+    # what the validator holds a phone's rows against: the largest file the phone loads, and the size of each file
+    put(root, "models/tracked-models.json", {"devices": {"phone": {"platform": "android", "max_file_bytes": 4_000_000_000}}})
+    files = {word[5:] for list_ in (root / "matrices").glob("*.cells") for word in list_.read_text().split() if word.startswith("file=")}
+    put(root, "scripts/testdata/phone-week.json", {"sizes": {f"example_{name}": 1_000_000_000 for name in sorted(files)}})
+    (root / "scripts").mkdir(exist_ok=True)
     for name in ("validate_cells.py", "litertlm_npu_mac.py"):
         shutil.copyfile(SCRIPTS / name, root / "scripts" / name)
     put(root, ".github/workflows/data-pipeline.yml", WORKFLOW)
