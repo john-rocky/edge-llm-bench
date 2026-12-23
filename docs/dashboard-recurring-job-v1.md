@@ -1379,7 +1379,11 @@ the same rules: not under a running sitting, not over local changes, only with
 `push_bench` on, and on another branch than main only when
 `DASHBOARD_POST_FF_BRANCHES` names it. Firings that launchd starts in the same
 minute take turns and do not count as sittings to each other until they are
-through. When it cannot be done the firing goes on with the tree it has, and
+through. Before the checkout moves, the new commit is tried: its own code,
+unpacked in a folder of its own, loads the schedule, the week's lists and every
+module and program a firing uses (`--starts`, a few seconds, no phone). A commit
+that does not start is not moved to, and the line names it and its error. When
+the move cannot be done the firing goes on with the tree it has, and
 its ledger line ends with "the checkout stayed behind origin/main" and why; the
 evening step, which writes no line of its own, writes one then (EVENING).
 

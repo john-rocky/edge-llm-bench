@@ -1574,12 +1574,13 @@ def process_cwd(pid):
     return next((ln[1:] for ln in p.stdout.splitlines() if ln.startswith("n/")), None)
 
 
-def running_drivers(top):
+def running_drivers(top, entering=()):
     """[(pid, its script relative to `top` and the arguments after it)] of the sittings and campaign
     drivers running from this checkout: driver_script inside `top` (a relative one joined to the
     process's working directory; one whose directory cannot be read counts, as it reads, unless it has ended), the
     ancestors of every live post aside, this one's too (the sitting that handed its dirs over is done
-    measuring, also while its post waits for another one). None when the process
+    measuring, also while its post waits for another one), and the `entering` ones with theirs
+    (`./bench` stays as the parent of the firing it started). None when the process
     table cannot be read. `ps -Ao pid=,ppid=,args=` prints one line per process (a newline inside an
     argument comes out escaped)."""
     try:
@@ -1595,7 +1596,7 @@ def running_drivers(top):
         if m:
             procs[int(m.group(1))] = (int(m.group(2)), m.group(3))
     mine = set()
-    for pid in [os.getpid()] + [p for p, (_, args) in procs.items() if is_post(args)]:
+    for pid in [os.getpid(), *entering] + [p for p, (_, args) in procs.items() if is_post(args)]:
         while pid > 1 and pid not in mine:
             mine.add(pid)
             pid = procs.get(pid, (0, ""))[0]
@@ -1646,12 +1647,13 @@ def ff_branches():
     return {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
 
 
-def fast_forward(top, branch, on, dry, entering=()):
+def fast_forward(top, branch, on, dry, entering=(), first=None):
     """Before the commit: main up to origin/main (the module docstring's ff step) -> (the ledger
     note's phrase or None, the results/summary files set aside {path: (bytes, mode), or None for a
     missing one} or None). `on`: the switch's push_bench. A dry run fetches nothing and moves
     nothing: it reads origin/main as last fetched and says what it would do. `entering`: pids of
-    firings that have not begun yet (dashboard_job.begin_on_main): no sitting to keep main still for."""
+    firings that have not begun yet (dashboard_job.begin_on_main): no sitting to keep main still for.
+    `first`: asked with the commit right before the checkout moves there; words are why it must not."""
     if not on:
         log("fast-forward: not tried (push_bench off: the commit stays local)")
         return None, None
@@ -1693,14 +1695,19 @@ def fast_forward(top, branch, on, dry, entering=()):
     if ahead:
         return no(f"{PUSH_BRANCH} holds {len(ahead)} commit{'' if len(ahead) == 1 else 's'} origin/{PUSH_BRANCH} "
                   f"lacks (first {ahead[-1][:8]}): a person merges")
-    drivers = running_drivers(top)
-    if drivers is None:
-        return no("the process table could not be read (ps)")
-    drivers = [d for d in drivers if d[0] not in entering]
-    if drivers:
-        pid, what = drivers[0]
-        return no(f"a sitting or a campaign driver runs from this checkout (pid {pid}: {short(what, 100)}"
-                  + (f"; {len(drivers) - 1} more" if len(drivers) > 1 else "") + ")")
+    for asked in (False, True):         # `first` takes some seconds: a sitting may have begun meanwhile
+        drivers = running_drivers(top, entering)
+        if drivers is None:
+            return no("the process table could not be read (ps)")
+        if drivers:
+            pid, what = drivers[0]
+            return no(f"a sitting or a campaign driver runs from this checkout (pid {pid}: {short(what, 100)}"
+                      + (f"; {len(drivers) - 1} more" if len(drivers) > 1 else "") + ")")
+        if asked or dry or not first:
+            break
+        why = first(target)
+        if why:
+            return no(why)
     if dry:
         log(f"would fast-forward {PUSH_BRANCH} {span} before the commit (origin/{PUSH_BRANCH} as last "
             f"fetched) [dry-run]")

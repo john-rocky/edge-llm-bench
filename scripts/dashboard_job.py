@@ -129,6 +129,7 @@ firstEver markers — the markers must go with the caches, or
 the next run 1 rebuilds the cache unlabelled and pools as speed.
 """
 import argparse
+import ast
 import collections
 import contextlib
 import csv
@@ -3815,9 +3816,10 @@ def behind():
 def begin_on_main():
     """A firing (`auto`, the evening step too) begins by bringing its checkout to origin/main, then starts again with the code,
     the schedule, the lists and the builds of that commit: what was pushed at 19:00 is sent at 20:30 and measured at 02:00.
-    It is the post's own fast-forward with its rules (never under a running sitting, never over local changes). The firings
-    of one minute take turns, and count as no sitting to each other until they are through. When it cannot be done the firing
-    goes on with the tree it has, and its ledger line says why."""
+    It is the post's own fast-forward with its rules (never under a running sitting, never over local changes), and it never
+    goes onto a commit that does not start (does_not_start). The firings of one minute take turns, and count as no sitting to
+    each other until they are through. When it cannot be done the firing goes on with the tree it has, and its ledger line says
+    why."""
     if FORWARD_ENV in os.environ:
         return
     entry, why = f".job.lock.entering.{os.getpid()}", ""
@@ -3857,18 +3859,24 @@ def bring_forward():
     if left() == (0, "0\n"):
         return ""
     time.sleep(ENTERING_S)
-    entering = set()
-    for name in os.listdir(LOG_DIR):
-        pid = name.removeprefix(".job.lock.entering.")
-        if pid != name and pid.isdigit() and int(pid) != os.getpid():
-            if _try_lock(name) is not None:     # its firing holds it: alive, and not begun
-                entering.add(int(pid))
-            else:
-                _unlock(name)
-                os.remove(os.path.join(LOG_DIR, name))
+    while True:
+        entering = set()
+        for name in os.listdir(LOG_DIR):
+            pid = name.removeprefix(".job.lock.entering.")
+            if pid != name and pid.isdigit() and int(pid) != os.getpid():
+                if _try_lock(name) is not None:     # its firing holds it: alive, and not begun
+                    entering.add(int(pid))
+                else:
+                    _unlock(name)
+                    os.remove(os.path.join(LOG_DIR, name))
+        # another firing of this minute whose ./bench is there and its job not yet: waited for until it says so, or is older
+        if not any(re.search(r"\bdashboard[-_]job(\.py)? auto\b", what) and first_minute(pid)
+                   for pid, what in post.running_drivers(ROOT, entering) or []):
+            break
+        time.sleep(1)
     branch = post.branch_of(ROOT)
     on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
-    note, saved = post.fast_forward(ROOT, branch, on, False, entering)
+    note, saved = post.fast_forward(ROOT, branch, on, False, entering, first=does_not_start)
     if saved:       # the last sitting's rebuild of results/summary, as it was
         post.put_back(ROOT, saved)
     rc, out = left()
@@ -3876,6 +3884,68 @@ def bring_forward():
         return ""
     return note or ("push_bench is off" if not on else f"it is on {branch}, which is not {post.PUSH_BRANCH} and not in "
                     "DASHBOARD_POST_FF_BRANCHES" if branch not in post.ff_branches() else f"{out.strip()} commits, the log says why")
+
+
+def first_minute(pid):
+    """Whether this process was started less than a minute ago."""
+    rc, out = sh(["ps", "-o", "etime=", "-p", str(pid)])
+    return rc == 0 and out.strip().startswith("00:")
+
+
+def does_not_start(commit):
+    """Why this command would not start on COMMIT, or None: its own code, unpacked in a folder of its own without the results,
+    loads what a firing loads (--starts). A commit that breaks the job is not moved to, and the night runs as it was."""
+    import dashboard_post as post
+    name, limit = commit[:8], 180
+    with tempfile.TemporaryDirectory(prefix="bench-begin-") as folder:
+        tree, tar = os.path.join(folder, "tree"), os.path.join(folder, "tree.tar")
+        os.mkdir(tree)
+        rc, out = post.git(ROOT, "archive", "--format=tar", "-o", tar, commit, "--", ".", ":(exclude)results", timeout=limit)
+        if rc != 0:
+            return f"{name} could not be tried: {post.short(out, 120)}"
+        try:
+            subprocess.run(["tar", "-xf", tar, "-C", tree], check=True, timeout=limit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            p = subprocess.run([sys.executable, "-B", os.path.join(tree, "scripts", "dashboard_job.py"), *sys.argv[1:], "--starts"],
+                               cwd=tree, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=limit)
+        except subprocess.TimeoutExpired:
+            return f"{name} was still loading after {limit} s"
+        except (OSError, subprocess.CalledProcessError) as e:
+            return f"{name} could not be tried: {type(e).__name__}"
+    if p.returncode == 0:
+        return None
+    said = p.stdout + p.stderr      # the error last
+    log(f"{name}, tried before the checkout moves there:\n{said[-3000:].rstrip()}")
+    last = next((ln.strip() for ln in reversed(said.splitlines()) if ln.strip()), "nothing said")
+    return f"{name} does not start here (exit {p.returncode}): {last[:160]}"
+
+
+def starts(schedule):
+    """--starts: load what a firing of any device loads before it looks at one: the modules it takes later on, the phone runner,
+    every list of the week with the model files and builds it names, and the programs that run as processes of their own. The
+    first thing that does not load ends this with its error."""
+    with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+        nodes = [n for n in ast.walk(ast.parse(fh.read())) if isinstance(n, (ast.Import, ast.ImportFrom))]
+    for name in sorted({a.name for n in nodes if isinstance(n, ast.Import) for a in n.names} | {n.module for n in nodes if isinstance(n, ast.ImportFrom)}):
+        if os.path.exists(os.path.join(ROOT, "scripts", f"{name}.py")):
+            importlib.import_module(name)
+    phone_runner()
+    for path in [os.path.join(ROOT, "bench"), *sorted(glob.glob(os.path.join(ROOT, "android", "*", "*.py")))]:
+        with open(path, encoding="utf-8") as fh:
+            compile(fh.read(), path, "exec")
+    import dashboard_post
+    dashboard_post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") not in ("mac", *FIRING_PLATFORMS) or dev.get("auto") is False:
+            continue
+        for cells in sorted(weekly_files(schedule, dev)):
+            try:
+                load_cells(os.path.join(ROOT, cells))
+                if dev["platform"] == "android":
+                    android_names(cells, dev, every=True)
+                    side_build_tools(cells, dev)
+            except Exception as e:
+                raise ValueError(f"{cells}, a list of {key}: {type(e).__name__}: {e}") from e
+    return EXIT_OK
 
 
 def ledger(row):
@@ -6372,6 +6442,9 @@ def main():
                     help="auto --only KEY: the evening step (§13): send the model copies of the parts expected "
                          "tonight ahead, one file per turn in the phone's line, inside schedule.json evening_send, "
                          "within the free-space floor and the send limit (--dry-run: the plan only)")
+    ap.add_argument("--starts", action="store_true",
+                    help="load what this command loads before it looks at a phone, then end (exit 0): a firing asks "
+                         "this of a new commit of main before its checkout moves there")
     ap.add_argument("--post-page-out", metavar="DIR",
                     help="the post builds the page into DIR/<the sitting's last campaign> "
                          "(scripts/dashboard_post.py --page-out)")
@@ -6398,7 +6471,7 @@ def main():
                  "auto --dry-run, without --only")
     if args.release_by is not None and args.release_by.lower() != "none" and not RELEASE_BY_RE.match(args.release_by):
         ap.error(f"--release-by {args.release_by}: HH:MM local time, or none")
-    if FROM_COMMAND_LINE and args.device == "auto" and not args.dry_run:
+    if FROM_COMMAND_LINE and args.device == "auto" and not args.dry_run and not args.starts:
         begin_on_main()     # once: it starts this command again
     # the invocation's start: a sitting's release_by is the first after it (release_deadline)
     args.started_at = datetime.datetime.now()
@@ -6434,6 +6507,8 @@ def main():
             ap.error(f"--only {args.only}: " + ("no device key of the schedule" if odev is None else
                      f"not a phone (platform {odev.get('platform')}); the Mac's week goes through the timing "
                      "queue the shared firing asks, a lab unit runs after the shared firing"))
+    if args.starts:
+        return starts(schedule)
     # a dry run of a phone's own firing shows the line it would join (§13); the firing itself is own_firing()
     args.line_preview = bool(auto and args.only is not None and args.dry_run and schedule.get("own_firing_line", True))
     LINE_PREVIEW = args.line_preview
