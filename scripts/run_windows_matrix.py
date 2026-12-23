@@ -78,6 +78,18 @@ LLAMA_DEVICE_PREFIX = {"gpu": "Vulkan", "cuda": "CUDA"}
 LLAMA_BENCH_EXE = "llama-bench.exe"
 LLAMA_BENCH_DEVICE = {"gpu": "Vulkan0", "cuda": "CUDA0"}
 ANDROID_FLAGS = ("-t", "-ub", "--device")
+# A llama.cpp text row's program (2026-12-23, methodology/fairness-rules.md cold-warm-split): the same request goes to one
+# llama-server for every pass. llama-cli cannot make a second pass, its next turn reads the text from the prompt cache; it
+# starts this same server code in its own process and sends it this same request.
+LLAMA_SERVER_EXE = "llama-server.exe"
+# How often a text launch of either runtime does its task in one process. Every pass is a record, and conditions.countedPass
+# names the last one: of four or five the middle of passes 2 to 4 is the launch's number, with fewer the first is
+# (bench_common.launch_rows). The first is kept as the cold one. main's --passes sets another count for a whole job, the same
+# for both runtimes.
+TEXT_PASSES = 2
+# conditions.sampler of a llama.cpp text row: what we ask for, and that nothing else is ours
+LLAMA_SAMPLER = f"temperature 0 ({parsers.LLAMA_SAMPLER_FLAGS}), the rest from the model file"
+RE_FIRST_ANSWER = re.compile(r"^===TWO_PASS answer 1===\n(.*?)^===TWO_PASS ", re.M | re.S)
 UNSAFE = frozenset(' \t"%!^&|<>')
 # run_cell's --chat-template-kwargs value for a Gemma 4 GGUF, quoted for sh: on the host one word, quoted for
 # cmd.exe and CommandLineToArgvW (no blank, its quotes balanced), the one word exempt from UNSAFE.
@@ -147,6 +159,11 @@ class WinRow:
         """A run = llama-bench's prefill launch, then its decode launch (run_cell.LLAMA_BENCH_PHASES)."""
         return run_cell.llama_bench_two_launch(self.runtime, self.task)
 
+    @property
+    def server(self) -> bool:
+        """A run = one llama-server that answers the same request once for each pass."""
+        return self.runtime == "llama.cpp" and not self.native
+
     def run_logs(self, run_idx: int) -> list:
         """The run's launches as [(phase or None, name of its host log and JSON)], in the order the host runs them."""
         if self.two_launch:
@@ -168,6 +185,7 @@ class Plan:
     models: dict  # model_key(row) -> (Path, size_bytes)
     labels: dict  # tool -> pinned label
     job: dict
+    passes: int = TEXT_PASSES  # of every text launch of the job
 
 
 def model_key(row: WinRow) -> str:
@@ -217,6 +235,11 @@ def llama_bench_files(pin: dict) -> dict:
     """The same for a native-benchmark row: llama-bench.exe, a small launcher, with the DLL its code is in
     (`llama_bench_files`), and the label's dll_files."""
     return {**pin["llama_bench_files"], **(pin.get("dll_files") or {})}
+
+
+def llama_server_files(pin: dict) -> dict:
+    """The same for a text row: llama-server.exe with the DLL its code is in (`llama_server_files`), and dll_files."""
+    return {**pin["llama_server_files"], **(pin.get("dll_files") or {})}
 
 
 def default_llama_tag(pins_path: pathlib.Path = PINS_PATH) -> str | None:
@@ -360,7 +383,7 @@ def task_budget(task: str) -> int:
 
 
 def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: str = GPU_SUBSTR,
-             bench_phase: str | None = None) -> list:
+             bench_phase: str | None = None, passes: int = TEXT_PASSES) -> list:
     """run_cell.engine_command's argv for a Windows row, less Android-specific flags. The CUDA row takes the GPU
     row's line (every layer on the device, flash attention on): the --device it names is an Android device and is
     dropped here, and each release asset loads one GPU backend, so both GPU rows run the same words on their own asset.
@@ -398,10 +421,63 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
         # two iterations of the cpu / gpu rows, so that all three arms read the same regimes
         out = [w for w in out if not w.startswith(("--use_hw_cache_update_for_npu=", "--litert_dispatch_lib_dir="))]
         out += ["--litert_dispatch_lib_dir={tool_dir}", "--num_iterations=2", "--use_session=false"]
+    if row.runtime == "litert-lm" and not row.native:
+        out[out.index("--num_iterations=2")] = f"--num_iterations={passes}"
     for a in out:
         if a != THINKING_OFF_CMD and UNSAFE & set(a):
             raise ValueError(f"{row.stem}: {a!r} contains a cmd.exe metacharacter")
     return out
+
+
+PASS_STAMP = {2: "+two-pass", 3: "+three-pass", 4: "+four-pass", 5: "+five-pass"}
+
+
+def pass_stamp(row: WinRow, passes: int) -> str:
+    """The suffix of a text launch's harnessStamp, "+two-pass" as on the phones: a series is cut where the program or the
+    counted pass changed. LiteRT-LM made two passes here before (its records then have the stamp without a suffix)."""
+    return "" if passes == TEXT_PASSES and not row.server else PASS_STAMP[passes]
+
+
+def server_args(args: list, ctx_checkpoints: int | None = None) -> list:
+    """The llama-server words of a text row, from its llama-cli words (lab_args): every setting stays, the prompt file, the
+    single turn and the template switch go into the request (server_request). Added: the flags the phones' server has too
+    (parsers.LLAMA_SERVER_FLAGS: one slot as in llama-cli, no reuse of a prompt, no checkpoints of the cache inside the
+    prompt), and a port the system picks, named in the server's log. ctx_checkpoints: another number of them, to measure
+    what they cost (llama.cpp's own default is 32)."""
+    out, words = [], list(args)
+    while words:
+        word = words.pop(0)
+        if word in ("-f", "--chat-template-kwargs"):
+            words.pop(0)
+        elif word != "-st":
+            out.append(word)
+    flags = parsers.LLAMA_SERVER_FLAGS.split()
+    if ctx_checkpoints is not None:
+        flags[flags.index("--ctx-checkpoints") + 1] = str(ctx_checkpoints)
+    return [*out, *flags, "--host", "127.0.0.1", "--port", "0"]
+
+
+def server_request(row: WinRow, model_filename: str) -> dict:
+    """The body a text row's llama-server gets, every pass the same (parsers.llama_server_request)."""
+    return parsers.llama_server_request(prompt_file(row.task).read_text(encoding="utf-8"),
+                                        False if run_cell.llama_thinking_off(model_filename) else None)
+
+
+def in_turn(rows: list) -> list:
+    """[(row, turn)] for launches that take turns: the rows of one model on one place of compute (the CPU, the NVIDIA GPU)
+    beside each other, in the order of the file's first such row, under one name `turn` ("" for a row with nothing beside
+    it); run_job.ps1 Get-RunOrder then makes run 1 of each, run 2 of each, and so on. The Intel GPU and the NPU keep to
+    themselves: the job removes a model's GPU caches whenever the adapter changes, so taking turns with the NVIDIA GPU
+    would make every launch build them again."""
+    from render_dashboard import model_row
+    if any(row.native for row in rows):
+        raise ValueError("--in-turn: a native-benchmark row's launches do not take turns")
+    groups = {}
+    for row in rows:
+        place = row.adapter or {"": "cpu", "cuda": "gpu"}.get(row.backend, row.backend)
+        groups.setdefault(f"{model_row(row.model_id)} {place}", []).append(row)
+    ordered = [(row, turn if len(group) > 1 else "") for turn, group in groups.items() for row in group]
+    return [(dataclasses.replace(row, index=n), turn) for n, (row, turn) in enumerate(ordered)]
 
 
 def parse_model_specs(specs: list) -> dict:
@@ -449,8 +525,12 @@ def resolve_model(row: WinRow, model_specs: dict) -> tuple:
 
 def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
              engines: list | None = None, run_timeout_s: int = 1800,
-             llama_tag: str | None = None) -> Plan:
-    rows = load_rows(cells_files, engines)
+             llama_tag: str | None = None, ctx_checkpoints: int | None = None, take_turns: bool = False,
+             passes: int = TEXT_PASSES) -> Plan:
+    rows, turns = load_rows(cells_files, engines), {}
+    if take_turns:
+        ordered = in_turn(rows)
+        rows, turns = [row for row, _ in ordered], {row.row_id: turn for row, turn in ordered if turn}
     models, labels, launches = {}, {}, []
     for row in rows:
         key = model_key(row)
@@ -481,8 +561,15 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             "stem": row.stem,
             "tool": row.tool,
             "runs": row.runs,
-            "args": lab_args(row, models[key][0].name, budget),
+            "args": lab_args(row, models[key][0].name, budget, passes=passes),
         }
+        if row.server:
+            if not pins[labels[row.tool]].get("llama_server_files"):
+                raise ValueError(f"windows/engine-pins.json: {labels[row.tool]} lists no llama_server_files, so a "
+                                 f"{row.task} record could not name its llama-server")
+            # the executor writes the request's file (write_job), run_job.ps1 sends it `passes` times
+            launch.update(exe=LLAMA_SERVER_EXE, args=server_args(launch["args"], ctx_checkpoints), passes=passes,
+                          request=f"requests\\{row.row_id}.json")
         if (row.runtime, row.backend) == ("litert-lm", "gpu"):
             # run_job.ps1: the adapter the run asks for ("" = the engine's own choice), the per-app preference that
             # gets it there, and the model file whose GPU caches the run reads or writes (the caches carry no adapter
@@ -490,6 +577,8 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             launch.update(adapter=row.adapter, modelFile=models[key][0].name)
             if row.adapter:
                 launch["gpuPreference"] = ADAPTERS[row.adapter]["preference"]
+        if row.row_id in turns:
+            launch["turn"] = turns[row.row_id]
         launches.append(launch)
     job = {
         "campaign": campaign,
@@ -498,7 +587,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         "engines": {t: pins[lb]["artifact"] for t, lb in labels.items()},
         "launches": launches,
     }
-    return Plan(rows, models, labels, job)
+    return Plan(rows, models, labels, job, passes)
 
 
 def read_json(path: pathlib.Path) -> dict:
@@ -621,30 +710,34 @@ def _native_fields(row: WinRow, launches: list) -> tuple:
     return metrics, {"contextTokens": row.ctx, "allocationWitnessTokens": witnesses, **device, **cond}, flags, off
 
 
-def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_SUBSTR):
+def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_SUBSTR, passes: int = TEXT_PASSES):
     if row.arm == "litert-lm-npu":
         # The settings echo reads max_tokens: 0 on a bundle (its cache is fixed at export), so there is no
         # allocation to hold the launch to: the budget flag stays, the two allocation flags do not apply.
-        samples, cond = parsers.context_prompt_results(console, 0, ctx["budget"])
+        samples, cond = parsers.context_prompt_results(console, 0, ctx["budget"], passes)
         cond["protocolFlags"] = [f for f in cond["protocolFlags"]
                                  if f != "allocation-witness-mismatch" and not f.endswith("-context-budget-exceeded")]
         lines = parsers.litert_npu_lines(console)
         cond["backendRegistered"] = lines
-        samples = list(samples) + [{}] * max(0, 2 - len(samples))
+        samples = list(samples) + [{}] * max(0, passes - len(samples))
         return samples, cond, parsers.context_prompt_texts(console), not parsers.litert_npu_registered(lines)
     if row.runtime == "litert-lm":
-        samples, cond = parsers.context_prompt_results(console, row.ctx, ctx["budget"])
+        samples, cond = parsers.context_prompt_results(console, row.ctx, ctx["budget"], passes)
         device, off = _litert_device(row, console, gpu_substr)
         cond.update(device)
-        samples = list(samples) + [{}] * max(0, 2 - len(samples))
+        samples = list(samples) + [{}] * max(0, passes - len(samples))
         return samples, cond, parsers.context_prompt_texts(console), off
-    invalid = console.lower().count("invalid decode")
+    samples, cond, made, server = parsers.llama_two_pass_results(console, row.ctx or None, ctx["budget"], passes)
+    off_switch = run_cell.llama_thinking_off(ctx["model"])
     cond = {
-        "invalidDecodeCount": invalid,
-        "protocolFlags": ["invalid-decode"] if invalid else [],
-        **run_cell.llama_chat_conditions(ctx["model"]),
+        **cond,
+        "chatMode": "one user turn to llama-server /v1/chat/completions, GGUF template"
+                    + (", enable_thinking=false" if off_switch else ""),
+        "thinking": False if off_switch else "template-default",
+        "serverEnd": server["why"],
     }
-    texts = [parsers.llama_cli_reply(console, ctx["prompt"])]
+    texts = [p["reply"] for p in made]
+    console = server["log"]
     off = False
     if row.backend:
         lines = parsers.llama_backend_lines(console)
@@ -653,8 +746,8 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
                 and ln.split(": using device ")[1].startswith(LLAMA_DEVICE_PREFIX[row.backend])]
         device = used[0].split(" (")[0] if used else None
         cond.update(ggmlDevice=device, nGpuLayers=99, flashAttn="on", backendRegistered=lines)
-        off = device is None or not parsers.llama_backend_registered(lines, device, device, "llama-cli")
-    samples = [parsers.parse_llama_cli(console)]
+        off = device is None or not parsers.llama_backend_registered(lines, device, device, "llama-server")
+    samples = samples + [{}] * (passes - len(samples))
     return samples, cond, texts, off
 
 
@@ -695,10 +788,12 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
 
     A resumed job keeps the runs it finished by their row number alone (run_job.ps1), so with another cells file, model
     file or engine folder than at its first start an old run would be recorded as another model's. Each run's model
-    file (its JSON's command), engine folder (its start line in job.log, which holds the whole path), prompt file and
-    llama.cpp context size (-c) are compared with its row's; a LiteRT-LM run's own log says its allocation, which the
-    import reads against the row's (allocation-witness-mismatch). litert_dir is the LiteRT-LM folder of this start;
-    without it the folders of the runs have to be one, since host.json holds the sha256s of the last start's only."""
+    file (its JSON's command), engine folder (its start line in job.log, which holds the whole path), prompt file, passes
+    and llama.cpp context size (-c) are compared with its row's; a LiteRT-LM run's own log says its allocation, which the
+    import reads against the row's (allocation-witness-mismatch). A llama-server run's text went in its request, which
+    no log names: before a resumed job starts, the executor compares the request itself (check_kept_runs). litert_dir is
+    the LiteRT-LM folder of this start; without it the folders of the runs have to be one, since host.json holds the
+    sha256s of the last start's only."""
     job_log = logs / "job.log"
     lines = job_log.read_text(encoding="utf-8-sig", errors="replace").splitlines() if job_log.is_file() else []
     # the last start of a run is the one that finished: a finished run is never started again
@@ -710,7 +805,8 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
         for run_idx in range(1, row.runs + 1):
             for _, name in row.run_logs(run_idx):
                 unasked.discard(name)
-                command = read_json(logs / f"{name}.json").get("command")
+                run = read_json(logs / f"{name}.json")
+                command = run.get("command")
                 if not command:
                     continue
                 compared += 1
@@ -720,11 +816,12 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                 wanted = [("model file", command_file(command, ("--model_path=", "-m")),
                            plan.models[model_key(row)][0].name),
                           ("engine folder", folder, litert_dir if row.tool == "litert" else row.tool)]
-                if not row.native:
-                    wanted.append(("prompt file", command_file(command, ("--input_prompt_file=", "-f")),
-                                   prompt_file(row.task).name))
-                    if row.runtime == "llama.cpp":
-                        wanted.append(("context size", command_file(command, ("-c",)), str(row.ctx)))
+                if row.server:
+                    wanted += [("pass count", str((run.get("server") or {}).get("passes") or ""), str(plan.passes)),
+                               ("context size", command_file(command, ("-c",)), str(row.ctx))]
+                elif not row.native:
+                    wanted += [("pass count", command_file(command, ("--num_iterations=",)), str(plan.passes)),
+                               ("prompt file", command_file(command, ("--input_prompt_file=",)), prompt_file(row.task).name)]
                 for what, ran, planned in wanted:
                     if not ran:
                         unread.append(f"{name} {what}")
@@ -732,8 +829,8 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                         differences.append(f"{name}: the run's {what} is {ran}, the row's is {planned} ({row.stem})")
     if differences:
         raise RuntimeError(f"{logs.name}: runs of this invocation are not the runs of these rows, so no record is "
-                           "written:\n  " + "\n  ".join(differences) + "\nResume with the cells file, the --model-file "
-                           "and the BENCH_WINDOWS_LITERT_DIR it was started with, or start a new invocation.")
+                           "written:\n  " + "\n  ".join(differences) + "\nResume with the cells file, the --model-file, "
+                           "the --passes and the BENCH_WINDOWS_LITERT_DIR it was started with, or start a new invocation.")
     if unasked:
         print(f"warning: {logs.name}: no row of this list asks for {', '.join(sorted(unasked))}: not recorded",
               file=sys.stderr)
@@ -741,6 +838,52 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
         print(f"warning: not compared with the rows, the host's logs do not name them: {', '.join(unread)}",
               file=sys.stderr)
     return compared
+
+
+def seconds_after_first_text(console: str) -> float | None:
+    """How long pass 1 went on after its first visible text, thinking included, by the engine's own clock in the events of the
+    answer (timings.predicted_ms): the last event's less that of the first one with text in it. None = the answer is not
+    whole or shows no text. A reply that opens with a thinking tag shows nothing for a step or two."""
+    answer, first, last = RE_FIRST_ANSWER.search(console), None, None
+    for line in (answer[1] if answer else "").split("\n"):
+        if not line.startswith("data: {"):
+            continue
+        try:
+            event = json.loads(line[len("data: "):])
+        except ValueError:
+            return None  # the answer was cut inside this event
+        last = (event.get("timings") or {}).get("predicted_ms", last)
+        parts = [choice.get("delta") or {} for choice in event.get("choices") or []]
+        if first is None and any((part.get(k) or "").strip() for part in parts for k in ("reasoning_content", "content")):
+            first = last
+    return None if first is None else (last - first) / 1000
+
+
+def start_to_first_text_from_log(row: WinRow, console: str, meta: dict) -> dict:
+    """"Start to first word" of a run: from the start of the engine's program to the first word of its first pass, by the
+    host's wall clock, loading inside -> {"startToFirstTextFromLogMS", "startToFirstTextFromLogBasis"}, {} where the log does not say it.
+    llama.cpp: the end of pass 1's answer at the client, less what came after its first text (seconds_after_first_text; the
+    answer's first byte says nothing, the server sends its headers while the prompt still runs). LiteRT-LM (from v0.21.0): the
+    engine's first token, as on the phones."""
+    start, first, basis = epoch_seconds(str(meta.get("start") or "")), None, "the engine's first token"
+    if row.server:
+        passes, after = parsers.parse_llama_two_pass(console)[0], seconds_after_first_text(console)
+        basis = "first visible text: the end of the answer at the client less the engine's time from that text on"
+        if passes and passes[0]["endedAt"] is not None and after is not None:
+            first = passes[0]["endedAt"] - after
+    else:
+        first = parsers.litert_first_token_at(console)
+    if start is None or first is None or first < start:
+        return {}
+    return {"startToFirstTextFromLogMS": round((first - start) * 1000, 1), "startToFirstTextFromLogBasis": basis}
+
+
+def load_seconds(row: WinRow, console: str) -> float | None:
+    """The run's load: LiteRT-LM's Init Total; for llama-server from its start until it listens, its own warm-up run inside."""
+    if not row.server:
+        return parsers.litert_load_seconds(console)
+    launch = parsers.parse_llama_two_pass(console)[1]
+    return None if None in (launch["readyAt"], launch["startedAt"]) else round(launch["readyAt"] - launch["startedAt"], 3)
 
 
 # conditions key -> the key of a run's host JSON: the job's reads of the host around the engine process
@@ -755,8 +898,8 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
 
     LiteRT-LM, regime=warm: iteration 2 of the run's process, conditions.regime "warm", iteration 1 in
     conditions.warmupIteration, never firstEver (iteration 1 built whatever the process builds). llama.cpp: the prefill
-    rate of the run's first launch and the decode rate of its second, each the mean of llama-bench's five repetitions
-    after its own warmup run; conditions.launches holds both, metrics.coldRun is false and conditions carries no
+    rate of the run's first launch and the decode rate of its second, each the last repetition it runs: the first of the
+    prompt (-r 1), the second of the generation (-r 2; parsers.LLAMA_BENCH_COUNTED_PASS); conditions.launches holds both, metrics.coldRun is false and conditions carries no
     regime, as on the phones. Both consoles of such a run are joined in one log, which provenance.rawLog names. No text:
     the engines print none."""
     ran = clean = 0
@@ -802,7 +945,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
             metrics["memoryPeakResidentMB"] = max(peaks) / 2**20
         run_name = f"{row.row_id}_run{run_idx}"
         cond = {
-            "sampler": "n/a (llama-bench)" if row.two_launch else "engine-default",
+            "sampler": parsers.LLAMA_BENCH_SAMPLER if row.two_launch else "engine-default",
             "threads": engine_threads(launches[0]["console"]),
             **fields,
             "elapsedSeconds": elapsed,
@@ -916,11 +1059,11 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             artifact = f"{LITERT_EXE} sha256:{shas.get(LITERT_EXE)}"
         else:
             build = version = plan.labels.get(row.tool) or pinned_label(pins, row.backend)
-            want = llama_bench_files(pins[build]) if row.native else llama_files(pins[build])
+            want = llama_bench_files(pins[build]) if row.native else llama_server_files(pins[build])
             bad = sorted(n for n, sha in want.items() if shas.get(f"{row.tool}/{n}") != sha)
             if bad:
                 version = f"unknown ({', '.join(bad)} unmatched in {build})"
-            exe = LLAMA_BENCH_EXE if row.native else "llama-cli.exe"
+            exe = LLAMA_BENCH_EXE if row.native else LLAMA_SERVER_EXE
             artifact = f"{exe} sha256:{shas.get(f'{row.tool}/{exe}')}"
         if row.native:
             model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
@@ -944,12 +1087,14 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                 continue
             log_file = logs / f"{name}.log"
             console = log_file.read_text(errors="replace") if log_file.is_file() else ""
-            samples, checks, texts, off = _launch_fields(row, console, ctx)
+            samples, checks, texts, off = _launch_fields(row, console, ctx, passes=plan.passes)
             exit_code, timed_out = meta.get("exitCode"), bool(meta.get("timedOut"))
             flags = list(checks.get("protocolFlags") or [])
+            if row.server:
+                exit_code = None  # the job ended the server (serverEnd says after what): its exit code says nothing
             if timed_out:
                 flags.append("engine-timeout")
-            elif exit_code != 0:
+            elif exit_code != 0 and not row.server:
                 flags.append(f"engine-exit-{exit_code}")
             want_pref = ADAPTERS[row.adapter]["preference"] if row.adapter else None
             if want_pref and meta.get("gpuPreference") != want_pref:
@@ -973,18 +1118,22 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                 "platform": "windows", "timestamp": utc_timestamp(start) or "", "model_file": path.name})[0]
             peak = meta.get("peakWorkingSetBytes")
             text_failed = False
+            first_word, load = start_to_first_text_from_log(row, console, meta), load_seconds(row, console)
+            stamp = HARNESS_STAMP + pass_stamp(row, plan.passes)
             with open(campaign_dir / f"{row.stem}.jsonl", "a", encoding="utf-8") as fh:
                 for i, sample in enumerate(samples, 1):
                     value = texts[i - 1] if i <= len(texts) else ""
-                    metrics = {"harnessStamp": HARNESS_STAMP, **sample, "coldRun": i == 1}
+                    metrics = {"harnessStamp": stamp, **sample, "coldRun": i == 1}
                     if isinstance(peak, int) and peak > 0:
                         metrics["memoryPeakResidentMB"] = peak / 2**20
                     if first_ever and i == 1:
                         metrics["firstEver"] = True
+                    if first_word and i == 1:
+                        metrics["startToFirstTextFromLogMS"] = first_word["startToFirstTextFromLogMS"]
                     pflags = list(flags)
                     cond = {
                         **checks,
-                        "sampler": "engine-default" if paired else "greedy",
+                        "sampler": "engine-default" if paired else LLAMA_SAMPLER,
                         "threads": engine_threads(console),
                         "contextTokens": row.ctx or (
                             f"aot-fixed-{NPU_CACHE_TOKENS[path.name]}" if path.name in NPU_CACHE_TOKENS
@@ -996,9 +1145,18 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "engineCommand": meta.get("command"),
                         "launchID": str(uuid.uuid5(NAMESPACE, f"{invocation}/{name}")),
                         "iterationIndex": i,
-                        "regime": ("cold" if i == 1 else "warm") if paired else "cold-process",
+                        "regime": "cold" if i == 1 else "warm",
+                        # the pass of its launch that a number reads, the phones' fields for it (methodology/android.md);
+                        # launchFirstEver: this launch built the engine's or the driver's caches, so none of its passes counts
+                        "countedPass": plan.passes,
+                        "launchFirstEver": first_ever,
+                        "restBeforeSecondPassSeconds": 0,
                         "protocolFlags": pflags,
                     }
+                    if load is not None:
+                        cond["loadSeconds"] = load
+                    if first_word and i == 1:
+                        cond["startToFirstTextFromLogBasis"] = first_word["startToFirstTextFromLogBasis"]
                     if (row.runtime, row.backend) == ("litert-lm", "gpu"):
                         # the per-app value the run ran under (None: none), as the job script read it back
                         cond["gpuPreference"] = meta.get("gpuPreference")
@@ -1052,7 +1210,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                             "rssBasis": RSS_BASIS,
                         },
                     }) + "\n")
-            ok = bool(exit_code == 0 and not timed_out and not flags and not off
+            ok = bool((exit_code == 0 or row.server) and not timed_out and not flags and not off
                       and not text_failed and samples[0].get("decodeTokensPerSecond"))
             if ok:
                 built.add(key)
@@ -1093,6 +1251,14 @@ def main(argv=None) -> int:
     ap.add_argument("--litert-label", default="unknown", help="engineVersion label for LiteRT-LM rows")
     ap.add_argument("--llama-tag", default=os.environ.get("BENCH_WIN_LLAMA_TAG") or None,
                     help="llama.cpp release tag to select from windows/engine-pins.json (default: windows_pins)")
+    ap.add_argument("--ctx-checkpoints", type=int, default=None,
+                    help="another --ctx-checkpoints on the llama.cpp text rows than parsers.LLAMA_SERVER_FLAGS gives "
+                         "(llama.cpp's own default is 32): to measure what they cost, never for a published row")
+    ap.add_argument("--passes", type=int, default=TEXT_PASSES, choices=sorted(PASS_STAMP), metavar="N",
+                    help="how often every text launch, of either runtime, does its task in one process (default %(default)s); of "
+                         "2 or 3 the first one counts, of 4 or 5 the middle of passes 2 to 4; conditions.countedPass names the last")
+    ap.add_argument("--in-turn", action="store_true",
+                    help="the runs of one model on one place of compute take turns between the runtimes (in_turn)")
     ap.add_argument("--extra-catalog", default=os.environ.get("BENCH_EXTRA_CATALOG") or None)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
@@ -1122,7 +1288,9 @@ def main(argv=None) -> int:
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-windows"
     try:
         specs = parse_model_specs(args.model_file)
-        plan = plan_job(args.cells, campaign, pins, specs, engines, llama_tag=args.llama_tag)
+        plan = plan_job(args.cells, campaign, pins, specs, engines, llama_tag=args.llama_tag,
+                        ctx_checkpoints=args.ctx_checkpoints, take_turns=args.in_turn,
+                        passes=args.passes)
     except (ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

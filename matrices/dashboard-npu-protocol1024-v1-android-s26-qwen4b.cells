@@ -10,5 +10,5 @@
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
-android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=npu engine-build=b11469-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf

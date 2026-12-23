@@ -451,8 +451,30 @@ the other halves' pushed copies are rotated out first, as between halves). An ex
 retake never fans out into them. First use: the ONNX Runtime GenAI short-chat cells on the
 Galaxy S26 (`docs/dashboard-cells-v1.md`, "ONNX Runtime GenAI arm in the weekly set").
 
-The same-bits table (`-tracked`) has a limit of 6 h since 2026-12-23. The job expected it to take 2.5 to 4.2 h on the
-three phones (12-20 and 12-21), and its first limit of 2 h would have cut it off.
+The same-bits table (`models/tracked-models.json`) runs in parts since 2026-12-23 (tags `-tracked1` and so on, each a
+session of its own): with the 1,024 / 256 rows it takes 9 to 11 hours, longer than a night, on each of the three phones. The parts are cut by the
+size of the files (`part_gb`, `docs/model-list.md`), small enough to go to the phone ahead of a night. Each entry's
+`expected_hours` is the sum of its launches, each as long as the phone's logs show; a llama-bench row has two launches a run.
+
+The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
+2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,b1,b2}.cells`,
+tags `-native-e2b` and so on; the two 4B ones not on the Pixel 8a), then ExecuTorch, then ONNX Runtime GenAI (not on the
+Pixel 8a, whose free space it would take from other runs), then what the phone ran before, and on the S26 last the per-model NPU and Adreno lists of the same task (`-npu1k-<model>`). The iPhone
+18 Pro takes it, for the files the tracked list does not carry, as one more part (`native`, before `k`). By the estimates
+in `schedule.json` each phone needs a start of its own every night (§12, §13); one shared start does not hold these weeks.
+When a night is lost, that week leaves out the runs at the end of the phone's order. Until a log holds the length of one of these
+runs, the job takes its entry's `expected_hours` for it (`scripts/hold_eta.py`), so that it starts none that
+would end past `release_by`.
+
+Of the lists `t` and `a` the phones take only Gemma 4 E2B (`-native-e2b`) since the same day: the other models of the two
+run the task at the same bits on both runtimes in the tracked parts. The two files stay for runs by hand.
+
+**A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
+nights hold. After the set, the entries marked `every_week` (the 1,024 / 256 lists) therefore run first, in their order,
+and then the others, the longest without a session first (`plan_left`): what one week leaves out, for want of room or for
+a lost night, is among the first in the next. The self-test `whole_weeks` runs three weeks of each phone by the job's own
+code, with and without a lost night a week, and fails when a run never comes in the three. One gap is known and allowed: with
+the 21.5 and 21.8 GB free of 2026-12-22 and 12-23 the Pixel 8a never gets its part `a`; with 25.3 GB it does.
 
 An entry in `extra_cells`, `split` or `parts` may set `extra_catalog` to a single catalog JSON path
 (for example `models/updates-pairs-catalog.json`, relative to the repo or absolute). Its payload
@@ -529,6 +551,30 @@ night's preflight (1.3 min) and anchor phase (7.1 min, two gate re-runs). Part b
 and 2.5 per part and 3.1 for the device; `timeout_hours` stays 5, per sitting, 1.6 × the longer
 part. The gate re-runs a cell once at most: with a re-run on every cell, part b would take about
 4.1 h.
+
+### Lists that run once a month (2026-12-23)
+
+A device's `monthly` lists in `schedule.json` are owed once a month, after everything the week owes. Today they are the long
+inputs (`matrices/dashboard-longinput-v1-*.cells`, written by `scripts/model_list.py write` through
+`scripts/long_inputs.py`): 4K, 8K, 16K and 32K on the Mac, 4K and 8K on the Galaxy S26. One file is one sitting.
+
+- **When a list is owed.** While no session of its own file was admitted since the first Monday of the month
+  (`dashboard_plan.turn_began`). A week belongs to the month its Monday is in, so a run in the week over the turn of a month
+  counts for the old month only: one on Wednesday 30 December and one on Saturday 2 January are both December's, and
+  January owes its own from Monday the 4th.
+- **The Mac.** `device_parts` puts the monthly lists behind all weekly parts and a sitting takes the first pending one, so
+  no monthly list is chosen while a weekly part is pending; the next Monday the weekly parts come first again. A month
+  whose weeks leave no hour free has no run, and the `auto` report names the list as pending.
+- **The Galaxy S26.** No part of the job reads its `monthly` key yet: its week (`plan_left`, `dashboard_plan.plan_entries`)
+  does not know these lists, cannot wait for them and keeps no model file for them. `python3 scripts/long_inputs.py` prints
+  what is owed, with the command for one sitting by hand; `long_inputs.due` is the same answer for a job that fills a
+  night's free hours. 16K and 32K have no sitting there: their rows stand excluded, with the reason, in the 8K lists.
+- **Files and pins.** The model files are the weekly same-bits lists' own, so none is sent or kept for these lists alone. The
+  phone's GPU builds are those of the releases pinned in `android/engine-pins.json`: `pin_bump.py` moves the LiteRT-LM ones
+  with the weekly lists, and after any other change of a pin `model_list.py check` is red until `model_list.py write` has
+  written the lists again. The pinned llama.cpp GPU build has to be on the phone (`android/README.md`, "Side builds"); the
+  weekly NPU and GPU rows run the same one (`validate_cells.py --check-builds`). `version_trigger.py` leaves these lists out:
+  a new release is measured beside the old one on the weekly lists.
 
 ### The iPhone 18 Pro set in two parts (2026-11-04)
 
@@ -649,6 +695,7 @@ began after the probe still marks that session `admitted: false`.
 | session | whole-session timeout (`timeout_hours` per device) | exit 6; captured cells stand, missing cells keep last week's value in the table | records so far, `SESSION.json verdict:TIMEOUT` | look at the log |
 | session | the phone stops accepting launches mid-session (two consecutive CoreDevice launch refusals with nothing pulled — a lost USB session, a locked phone, a device no longer listed; added 2026-09-09 after the first iPhone firing cycled 13 cells through their cooldowns) | the iPhone runner ends the session at once (`DEVICE_LOST.txt`); the job records verdict DEVICE (exit 5), admission stays the anchor's, captured cells stand, missing cells keep last week's value | records so far, `DEVICE_LOST.txt`, `SESSION.json verdict:DEVICE` | replug / unlock; re-run the missing cells by hand |
 | session | a cells file's side build is not on the phone (rows with `engine-build=<tag>`; the preflight's `ls` of the tools they launch, §3 "Per-device extra files") | that file gets no session and no rotation; the rest of the sitting runs and keeps its verdict, the reason names the file; a `--cells` retake of that file alone exits 5 before the hold | ledger reason, sitting log | push the build (`android/README.md`, "Side builds"); a `--cells` retake of the file measures the week's rows, or the next weekly sitting does |
+| firing | a list `schedule.json` names is not in the checkout | the device's other lists run as on any night; its line in the ledger has the verdict `NO LIST` and the file (one line a firing). All parts or all storage halves of a device gone: it is not ready, exit 5. The anchors file gone: nothing starts, exit 2 | ledger line | bring the file back, or take its entry out of `schedule.json`: the morning check calls a person the same morning |
 | firing | device busy (hold, lock, foreign process, guard, frequency cap) | `auto`: passed over for the next pending device; when every pending device is busy, poll every `busy_poll_minutes` (15) for `busy_window_minutes` (120), then exit 3. An explicit device: exit 3 after the same polling | ledger line only (device `auto` when none ran) | none — the next firing tries again, or `./bench dashboard-job <device>` by hand |
 | firing | device not ready (absent, locked, no app, storage floor unmet, doctor FAIL) | `auto`: passed over for the firing, the other pending devices run; exit 5 only when nothing ran. An explicit device: exit 5, no retry | ledger line only | plug in / unlock / free storage; the next firing takes it, or run by hand |
 | week | a cell SHORT in 3 consecutive weekly passes with the same failure | nothing automatic | the three campaigns | convert the row to `exclude=<slug>` in the cells file (the reason is the datum) |
@@ -665,16 +712,18 @@ Decoded-text check (2026-10-06, text-check-rule in
 `methodology/fairness-rules.md`): the job sets no `BENCH_TEXT_CHECK`, and the
 Android runner now checks by default the decoded text of every
 context-prompt launch — the weekly LiteRT-LM 1024 cells, which until then
-ran unchecked. A launch whose reply is empty, off the task's subject or a
-repetition loop is a failed run, not a slow one: both records, the stored text
+ran unchecked. For a launch whose reply is empty, off the task's subject or a
+repetition loop, both records, the stored text
 (`*.decoded.txt`) and the log stay in raw, the launch is in `FAILURES.txt` and
 so in `SESSION.json`, the text FAIL never triggers the gate's re-run (a re-run
 reproduces it), and admission is untouched (the anchors are short-chat cells,
 which store no decoded text). The summary's `text_check` column carries the
-verdict and `arm_row` keeps the run out of every number, so a cell whose runs
-all fail renders `— (text check failed: …)` in place of a rate, every week,
-without an `exclude=`. Human step: read the stored text before the campaign
-is committed.
+verdict (since 2026-12-23 by `scripts/stored_reply.py`). Two of them take the
+number away, and a cell whose runs all have one renders `— (not counted:
+…)` in place of a rate, every week, without an `exclude=`: an empty or broken
+reply, and a prompt that never reached the model. A loop and a reply off the
+question keep the number, with the reason beside it, in no order. Human step:
+read the stored text before the campaign is committed.
 
 Model bytes on the phone (correction, 2026-10-15): until 2026-10-15
 `run_cell.push_verified` skipped the push when the phone's copy had the host

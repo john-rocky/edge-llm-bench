@@ -9,16 +9,18 @@ working-rule slug table); this file is only *how to run the machine*.
 
 ```
 ./bench doctor               # preflight: what is missing, with the fix command
-./bench release-watch        # upstream releases vs environment.lock.json pins
+./bench release-watch        # upstream releases vs environment.lock.json pins (needs gh, signed in)
 ./bench matrix  <cells>      # standing matrix -> summary -> RESULTS -> LEADERBOARD
 ./bench regress <cells> --engine <arm> --version <v> --baseline <selector>
-./bench profile <cells> --campaign <name>   # LiteRT-LM per-op profile pairs (Android) -> profiles/PROFILE.md
+./bench profile <row> [--beside <version>]  # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
 ```
 
 `doctor` exists so a run never dies mid-capture on a missing tool, binary, or
 device — every failure it reports comes with the command that fixes it. A
 `matrix` invocation whose platform filter matches zero cells now refuses
-loudly instead of rebuilding the summary and looking like a capture.
+loudly instead of rebuilding the summary and looking like a capture, and one
+that fails before it records anything (no phone, no program) leaves the
+summary and `LEADERBOARD.md` as they are.
 
 - Cell files: `matrices/*.cells` (grammar: `matrices/README.md`). CI validates
   them (`cells-valid`).
@@ -69,7 +71,11 @@ loudly instead of rebuilding the summary and looking like a capture.
      for the entry's own `primaryFile` and stop without it. And `yardstick` ends with `_exit` once its records are
      written, because llama.cpp's Metal teardown aborts while a model is loaded. `Package.swift` names the tag's own
      zips; the per-turn counts come from `patches/litert-lm-swift-benchmarkinfo-turns-v0.21.0.patch`.
-   - llama.cpp (worked example 2026-10-19, b8999 -> b11721). Upstream publishes two kinds
+   - Since 2026-12-23 `bootstrap.sh` also applies `patches/litert-lm-swift-engine-benchmark-public.patch` (one method
+     public) and the app passes `benchmark()` a `samplerConfig:`, which v0.20.1 takes and
+     v0.19.1 does not. An older `Vendored/LiteRT-LM` stops compiling: re-run `bootstrap.sh` in it.
+   - llama.cpp: after the pin in `android/engine-pins.json`, `python3 scripts/validate_cells.py --check-builds --write` moves the
+     rows that name its Snapdragon build. (Worked example 2026-10-19, b8999 -> b11721.) Upstream publishes two kinds
      of release: the b-builds (GitHub prereleases, several a day, with the binaries) and
      versioned releases with notes and no binaries (v0.7.0 on 2026-10-15 is the commit of
      b11669; its one asset, `nightly-tag.txt`, says so). `./bench release-watch` reads the
@@ -129,12 +135,14 @@ loudly instead of rebuilding the summary and looking like a capture.
      disbelieving it (UNRELIABLE = spread too wide, throw out and re-run).
 4. Quality gate (absolute, not anchor-relative):
    bump the instrument pin in `tools/litert-mac-verify/Package.swift`, rebuild
-   it, then run `scripts/parity_gsm8k.py --which int4 --n 100` for the pinned
+   it, then run `scripts/parity_gsm8k.py --which int4 --n 100 --litertlm <file>` for the pinned
    checkpoints and diff with `scripts/regression_diff.py quality
    --candidate-dir <fresh reports>` (>2-3 pt drop at n=100 is real;
    budget/mode mismatches refuse to score). The archive
    repo's `./reproduce mac gsm8k-e2b-yardstick --regress` wraps the same flow
    with the published Gemma-4 baselines.
+   The script ends with exit code 2 and writes no score when the instrument or
+   the model file is not there, or when the first call gives no answer.
 5. Commit the new campaign dir + regression report + regenerated summary/
    RESULTS/LEADERBOARD. CI holds it all together.
 
@@ -236,7 +244,7 @@ or `<device-id>` in their place.
 
 ```
 ./bench dashboard-job auto [--dry-run]                       # what launchd runs at 02:00 and 05:30 every night
-./bench dashboard-job <m4max|s26|pixel8a|pixel11pro|iphone17pro> [--dry-run] [--once] [--no-post]   # that device, regardless of the week
+./bench dashboard-job <m4max|s26|pixel8a|pixel11pro|iphone17pro|iphone18pro|s26-ddp> [--dry-run] [--once] [--no-post]   # that device, regardless of the week
 ./bench dashboard                       # re-render DASHBOARD.md (local) any time
 ```
 
@@ -311,9 +319,12 @@ old times until then).
 
 What the route pushes, runs and records, and how its rows differ from an
 attached phone's: `docs/ddp-integration.md`, "Route C as `bench matrix --ddp`".
-One `--ddp <id>` invocation turns the cells file's Android LiteRT-LM rows into
-Device Run sessions of at most 8 jobs on that catalog id; a session is billed
-to the Cloud project it runs in.
+One `--ddp <id>` invocation turns the cells file's Android rows of LiteRT-LM,
+llama.cpp and ExecuTorch into Device Run sessions of at most 8 jobs on that
+catalog id (`android/ddp/run_ddp.py --litert-only` keeps LiteRT-LM alone); a
+session is billed to the Cloud project it runs in. A row whose engine build is
+not on the host is skipped with the reason: llama.cpp's build comes from
+`android/scripts/fetch_llama_android.sh`.
 
 Prerequisites (the host never talks to a phone, so no adb and no gtimeout;
 a Linux host has what the route calls;
@@ -332,7 +343,7 @@ ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/
 - python3 >= 3.10 with `huggingface_hub`, in a venv as README step 1 has it
   (`python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && pip install huggingface_hub`;
   outside a venv, Ubuntu 24.04's pip stops with `externally-managed-environment`);
-  a gated Hub repo needs a token on the host. `./bench doctor --platform ddp`
+  a gated Hub repo needs a token on the host and its terms accepted on the model page. `./bench doctor --platform ddp`
   checks the python version, gcloud and its sign-in, `huggingface_hub` and the
   engine files below (not the project's API or the bucket).
 - The pinned LiteRT-LM Android files in `android/bin/<tag>/` (the tag is
@@ -384,8 +395,14 @@ ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/
    session runs, poll that session without a second POST:
    `android/ddp/run_ddp.py <cells> --device <id> --campaign <date>-ddp-<id>-android --project <p> --bucket gs://<b> --resume <operation name>`
    (the name is in `ddp/operation-create-<n>.json`). It polls, pulls and
-   records that session, then submits the plan's later sessions as usual (they
-   are billed), and appends the skip lines to `SKIPPED.txt` once more.
+   records that session and the plan's later ones from their stored
+   operations, and appends the skip lines to `SKIPPED.txt` once more. A later
+   session is submitted (and billed) only when `ddp/creates.json` shows that it
+   was never asked for; where the campaign dir cannot show that, the run stops
+   and names the session to look for on the platform.
+   The same command given again without `--resume` stops before a POST when the
+   campaign dir shows that the session was already asked for; a session whose
+   POST was refused is sent again.
    `android/ddp/run_ddp.py --records-only results/raw/<campaign>` writes the
    records again from what was pulled, with no network.
 5. **Read the outputs.** `ddp/session-<n>.json`: the session, every job and
@@ -393,7 +410,7 @@ ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/
    jobs × runs records (× 2 for a 1K cell) and no `FAILURES.txt`. In the
    records: `engineVersion` is the pins tag, not `unknown (…)` (the witness);
    `model.sha256` is the plan's; no `provenance.ddpMissing`;
-   `conditions.ddp.serial` / `buildFingerprint` name the unit of each job;
+   `conditions.ddp.serialSha256` / `buildFingerprint` name the unit of each job;
    `conditions.protocolFlags` (`cpu-capped`, `cpu-capped-at-start`) and the
    summary's `cpu_cap_drop_pct` say whether a run pools (cpu-cap-rule);
    `conditions.thermalRawStatus` → `thermalRawStatusFinal` and
@@ -470,7 +487,7 @@ outputs under `automation/sessions/`).
    builds that must not pool, like QAT-vs-PTQ, get distinct patterns).
 3. Cells: add rows to the relevant `matrices/*.cells`; interleave arms within
    the model block; give >=3B models `cooldown=300`. Run
-   `python3 scripts/validate_cells.py` (CI does too).
+   `python3 scripts/validate_cells.py matrices/*.cells` (CI does too).
 4. Quality axis (optional per model): run `scripts/parity_gsm8k.py` per arm
    with `GSM8K_MODEL_ID=<catalog id>` and `GSM8K_QUANT=<label>` so the report
    carries the join key (quality<->speed joins on model_id + runtime +
@@ -491,7 +508,7 @@ outputs under `automation/sessions/`).
 ## Runbook: add an engine arm
 
 1. Swift adapter (`LLMRuntime` + `RuntimeKind` case) — see
-   `.github/ISSUE_TEMPLATE/wire-new-runtime.md` and `ios/BenchmarkApp/README.md`.
+   `ios/BenchmarkApp/README.md`.
 2. Pin it: `environment.lock.json` arms entry + vendored acquisition in
    `bootstrap.sh` + `stamp_engine_pins.sh` picks it up for row stamping.
 3. Cells + `matrices/README.md` runtime list + `scripts/validate_cells.py`
@@ -582,7 +599,7 @@ outputs under `automation/sessions/`).
   records and the job still closed COMPLETED / admitted — read the job log's
   tail, not only the ledger, before calling a sitting clean.
 - **A launch that loses the phone is a failed launch (since 2026-10-07).** `device_probe.adb` still re-runs probes, pushes and pulls after `adb wait-for-device`, with one line in the campaign log (`adb retry after device loss: <command>`), but never the engine shell (`run_cell.run_once`, retries=1): that launch ends with a traceback and no record, the campaign lists it in `FAILURES.txt`, and the cell is a run short (the gate's SHORT, never re-run). Before, a phone that rebooted under a running engine had the shell replayed on the rebooted phone, and the replay's record read as one run (Pixel 8a, 2026-10-07 15:58).
-- **A run under a CPU frequency cap deeper than 15 % is not a measurement (since 2026-10-07, the line since 2026-10-08, cpu-cap-rule).** Before each launch `run_cell.py` waits up to `CPUCAP_WAIT` s (default 300) for every cpufreq policy's `scaling_max_freq` to be back at `cpuinfo_max_freq`, then runs anyway (`cpu-capped-at-start`); a run during which a policy of the engine's CPUs sat below its hardware maximum carries `cpu-capped` (`conditions.cpuMaxFreqMHz`, one line in `THERMAL_GATE.txt`) and the record stays. The summary's `cpu_cap_drop_pct` says how far the engine CPUs' ceiling fell: above `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15) no number pools the run, and a cell left with none reads "no valid run (cpu-capped >15 % …)"; at or below it the run pools and the number carries "◇ cpu-capped ≤15 % (k of N runs)". A charging Pixel 8a capped cpu4-7 at 1418-2130 MHz mid-run with the thermal status at 0 (2026-10-07); the Galaxy S26 (not charging) capped every CPU launch of its 2026-10-08 ONNX Runtime GenAI sitting whose load lasted beyond about 3 s, and that day's capped runs fell 3-19 % on short-chat and 19-58 % on the 1K task (`methodology/fairness-rules.md` §13).
+- **A short-input CPU run whose clock limit fell by more than 15 % is not a measurement (since 2026-10-07, the line since 2026-10-08, cpu-cap-rule).** Before each launch `run_cell.py` waits up to `CPUCAP_WAIT` s (default 300) for every cpufreq policy's `scaling_max_freq` to be back at `cpuinfo_max_freq`, then runs anyway (`cpu-capped-at-start`); a run during which a policy of the engine's CPUs sat below its hardware maximum carries `cpu-capped` (`conditions.cpuMaxFreqMHz`, one line in `THERMAL_GATE.txt`) and the record stays. The summary's `cpu_cap_drop_pct` says how far the engine CPUs' ceiling fell. Above `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15) the run does not count. A cell with no other run shows the middle of these runs with the note "the clock's ceiling fell by more than 15 % during these launches", in no order. Two kinds of runs count at any fall, marked with the largest one: runs on an Android NPU or GPU, and CPU runs with a fixed input of 1,024 tokens or more (methodology/fairness-rules.md §13). At or below 15 % the run pools and the number carries "◇ cpu-capped ≤15 % (k of N runs)". A charging Pixel 8a capped cpu4-7 at 1418-2130 MHz mid-run with the thermal status at 0 (2026-10-07); the Galaxy S26 (not charging) capped every CPU launch of its 2026-10-08 ONNX Runtime GenAI sitting whose load lasted beyond about 3 s, and that day's capped runs fell 3-19 % on short-chat and 19-58 % on the 1K task (`methodology/fairness-rules.md` §13).
 - **Phone storage, not memory, bounds the dashboard set.** The full 15-cell
   Android set needs about 28 GB on the device (pushed models plus LiteRT's
   XNNPACK caches at 0.6-0.8x the model size); `matrices/dashboard-text-v1-android-{a,b,b1,b2}.cells`

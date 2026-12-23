@@ -1,0 +1,11 @@
+# Forced 1,024-in / 256-out rows of Gemma 4 E2B: those of matrices/dashboard-native-v1-android-a.cells (its comment
+# carries the form), for the phones that take the other models of splits t and a on this task at the same bits, from
+# matrices/dashboard-tracked-v1-android-<n>.cells. E2B's same-bits files are over the phones' file limits.
+#   ./bench matrix matrices/dashboard-native-v1-android-e2b.cells --platform android --campaign <date>-dashboard-native-v1-<phone>-e2b-android
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Gemma-4-E2B ---
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf

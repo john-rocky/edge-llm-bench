@@ -1,0 +1,24 @@
+# Android split t in the protocol form: each runtime's own benchmark with the counts forced, 1,024 prefill tokens
+# with no prompt and 256 decode tokens (methodology/protocol-gemma4.md), beside the text rows of
+# matrices/dashboard-text-v1-android-t.cells: the same models, files and builds (LiteRT-LM GPU on v0.21.0-pregpu).
+# Context: LiteRT-LM allocates 2,048 (context-tokens=2048); llama-bench sizes its own (run_cell.py LLAMA_BENCH_PHASES).
+# Why: the text rows headline Android's fresh-process cold run (render_leaderboard.py REGIME) while the Apple rows
+# headline warm runs, and a text prompt is not 1,024 tokens on every tokenizer. Here every protocol row is warm:
+# LiteRT-LM by regime=warm (run_cell.py --regime warm: --num_iterations=2, the record from iteration 2), llama.cpp by
+# llama-bench's own in-process repetitions; render_leaderboard.headline_regime reads a protocol cell warm wherever its
+# session has warm runs. The short-chat anchor stays a cold row, as in the text file.
+# Free space: the same files as the text file, so its min_free_gb = 6.6 holds. Time: the run of 2026-12-20 on the
+# Pixel 11 Pro, 6 rows of 3 runs in 101 minutes of payload, two gate re-runs included (plus 11 minutes of anchor phase).
+#   ./bench matrix matrices/dashboard-native-v1-android-t.cells --platform android --campaign <date>-dashboard-native-v1-<phone>-t-android
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3.5-0.8B ---
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf
+
+# --- LFM3-1.7B ---
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q4_K_M.gguf

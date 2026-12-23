@@ -55,9 +55,15 @@ tools/publish_gcs.sh writing a marker; a local bare remote). Pins:
   response state preserved on a page hold, --dry-run passed on) and the page's number changes
   (cells.csv statuses before and after).
 
+The step runs about eighty times, each in a process of its own (scripts/warm_python.py: Python and the
+modules of the step and of its checker are loaded once), but for the posts that overlap or run under a job and
+the one that shows the script starts by itself; the cases of (ix) on, which have checkouts of their own, run
+beside the others, in two processes.
+
   python3 scripts/dashboard_post_selftest.py     # exit 0 = pass
 """
 import contextlib
+import csv
 import fcntl
 import getpass
 import hashlib
@@ -74,6 +80,7 @@ import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import warm_python  # noqa: E402
 POST = os.path.join(ROOT, "scripts", "dashboard_post.py")
 USER = getpass.getuser()
 ON_TASK = ("On-device AI means the model runs on your phone itself instead of a cloud server, so it "
@@ -190,6 +197,7 @@ python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").re
 '''
 
 _fails = []
+_warm = []      # the Python every run of the step is a fork of
 
 
 def ok(cond, msg):
@@ -362,10 +370,8 @@ def device_id_scrub_cases(tmp):
             os.environ["EDGE_LLM_BENCH_DEVICE_IDS"] = old_env
 
 
-def ff_cases(tmp):
-    """(ix): dashboard_post.fast_forward, each case in a bench checkout of its own with a bare remote and
-    a second clone of it (the Windows lane's checkout, whose pushes moved origin/main ahead of the
-    bench's main on 2026-11-07 05:40: a results commit with its summary, and a script)."""
+def checkout_tools(tmp):
+    """What the cases with checkouts of their own (ff_cases, page_lock_cases) make and read them with."""
     import dashboard_post as dp
     sw_on, sw_off = os.path.join(tmp, "switch-ff-on.json"), os.path.join(tmp, "switch-ff-off.json")
     write(sw_on, json.dumps({"push_bench": True, "push_page": False, "publish": False}))
@@ -402,10 +408,9 @@ def ff_cases(tmp):
 
     def post_in(b, dirs, switch, *extra, env=None):
         # LC_ALL=C: the notes quote git's own refusal, which a translated git words otherwise
-        p = subprocess.run([sys.executable, POST] + [os.path.join(b, d) for d in dirs] + ["--switch", switch] + list(extra),
-                           cwd=b, capture_output=True, text=True,
-                           env=dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, LC_ALL="C",
-                                    **(env or {})))
+        p = _warm[0].run([os.path.join(b, d) for d in dirs] + ["--switch", switch] + list(extra), cwd=b,
+                         env=dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, LC_ALL="C",
+                                  **(env or {})))
         return p.returncode, p.stdout + p.stderr
 
     def last_row(b):
@@ -419,6 +424,34 @@ def ff_cases(tmp):
     def porcelain(b):
         p = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=b, capture_output=True, text=True)
         return set(p.stdout.splitlines())
+
+    def page_fixture(name, publish=True):
+        root = os.path.join(tmp, name)
+        page, remote = os.path.join(root, "page"), os.path.join(root, "page.git")
+        new_repo(page, remote)
+        write(os.path.join(page, "build.py"), STUB_PAGE_BUILD)
+        for c in dp.PAGE_CHECKS:
+            write(os.path.join(page, c), STUB_CHECK)
+        write(os.path.join(page, "tools", "publish_gcs.sh"), STUB_PUBLISH)
+        for n in dp.PAGE_DATA:
+            write(os.path.join(page, "dist", n), "old\n")
+        commit_paths(page, "initial page", "build.py", "tools", "dist")
+        switch = os.path.join(root, "switch.json")
+        write(switch, json.dumps({"push_bench": True, "push_page": True,
+                                  "publish": publish, "page_repo": page}))
+        return page, remote, switch, os.path.join(root, "published.txt")
+
+    return (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+            post_in, last_row, at, porcelain, page_fixture)
+
+
+def ff_cases(tmp, tools):
+    """(ix): dashboard_post.fast_forward, each case in a bench checkout of its own with a bare remote and
+    a second clone of it (another checkout whose pushes put origin/main ahead of this one's main: a
+    results commit with its summary, and a script)."""
+    import dashboard_post as dp
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, at, porcelain, page_fixture) = tools
 
     print("--- (ix) which processes count as a sitting or a campaign driver (dashboard_post.driver_script)")
     for args, want in (
@@ -639,23 +672,6 @@ def ff_cases(tmp):
                and "fast-forward: not tried (the checkout is on weekly-job, not main)" in out
                and "push refused" in row["push_bench"],
                f"g: not named: not tried, the push refused as before ({row['push_bench'][:70]})")
-
-
-    def page_fixture(name, publish=True):
-        root = os.path.join(tmp, name)
-        page, remote = os.path.join(root, "page"), os.path.join(root, "page.git")
-        new_repo(page, remote)
-        write(os.path.join(page, "build.py"), STUB_PAGE_BUILD)
-        for c in dp.PAGE_CHECKS:
-            write(os.path.join(page, c), STUB_CHECK)
-        write(os.path.join(page, "tools", "publish_gcs.sh"), STUB_PUBLISH)
-        for n in dp.PAGE_DATA:
-            write(os.path.join(page, "dist", n), "old\n")
-        commit_paths(page, "initial page", "build.py", "tools", "dist")
-        switch = os.path.join(root, "switch.json")
-        write(switch, json.dumps({"push_bench": True, "push_page": True,
-                                  "publish": publish, "page_repo": page}))
-        return page, remote, switch, os.path.join(root, "published.txt")
 
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
@@ -893,6 +909,14 @@ def ff_cases(tmp):
        and "page recovery:" in row["note"] and out.count("page build exit 0") == 2
        and os.path.exists(marker), f"non-fast-forward during page push is recovered (exit {rc})")
 
+
+def page_lock_cases(tmp, tools):
+    """The page checkout two posts share, every page check before the publish, the page host, two jobs whose posts wait: each
+    in checkouts of its own."""
+    import dashboard_post as dp
+    (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
+     post_in, last_row, at, porcelain, page_fixture) = tools
+
     print("--- shared page checkout lock across two bench checkouts")
     b, r, w, raw = repo("shared-page-bench")
     write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
@@ -907,10 +931,10 @@ def ff_cases(tmp):
 
     def start_post(checkout, dirs):
         return subprocess.Popen([sys.executable, POST, *[os.path.join(checkout, d) for d in dirs],
-                                 "--switch", sw, "--page-lock-timeout", "15"],
+                                 "--switch", sw, "--page-lock-timeout", "120"],
                                 cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    def wait_for(condition, seconds=10):
+    def wait_for(condition, seconds=60):     # only what never comes takes that long
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if condition():
@@ -931,9 +955,9 @@ def ff_cases(tmp):
            "second post pushed its bench commit but waits for the first post to publish")
     finally:
         write(release, "go")
-        first_out = first.communicate(timeout=30)[0]
+        first_out = first.communicate(timeout=180)[0]
         if second:
-            second_out = second.communicate(timeout=30)[0]
+            second_out = second.communicate(timeout=180)[0]
     ok(first.returncode == 0 and second and second.returncode == 0 and at(page) != page_first
        and os.path.exists(marker) and len(open(marker).read().splitlines()) == 2,
        f"both posts publish in lock order (exit {first.returncode}, {second.returncode if second else '?'})")
@@ -1200,6 +1224,23 @@ def job_message_case(tmp):
        "job page message is byte-identical")
 
 
+def capped_count_case(tmp):
+    """The message counts a capped run as the renderer pools it: an Android CPU run past the line counts on a
+    long input, not on a short one, and not with an old release of the protocol task."""
+    import dashboard_post as dp
+    for task, version, want in (("native-benchmark-1024x256", "v0.21.0", (1, 0)), ("native-benchmark-1024x256", "v0.18.0", (0, 1)),
+                                ("short-chat", "v0.21.0", (0, 1))):
+        d = f"results/raw/capped-{task}-{version}"
+        cell_file(os.path.join(tmp, d), "litert-lm-cpu", "model", version, n=1, task=task,
+                  device={"modelIdentifier": "SM-S942Q", "systemName": "Android"},
+                  conditions={"protocolFlags": ["cpu-capped"],
+                              "cpuMaxFreqMHz": {"policy0": {"min": 100, "hw": 200}}})
+        facts = dp.sitting_facts(tmp, [d])
+        ok((facts["capped_in"], facts["capped_past"]) == want,
+           f"a CPU run of {task} half capped: counted / past = {want} "
+           f"({facts['capped_in']}, {facts['capped_past']})")
+
+
 def hand_message_case(tmp):
     """A directory's name need not encode its actual record dates or device."""
     import dashboard_post as dp
@@ -1236,6 +1277,10 @@ def main():
     write(os.path.join(tmp, "bin", "ps"), STUB_PS.format(ps=shutil.which("ps"), top=os.getpid()))
     os.chmod(os.path.join(tmp, "bin", "ps"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + os.environ["PATH"]
+    _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
+    tools = checkout_tools(tmp)
+    sides = [warm_python.beside(lambda tmp, cases=cases: cases(tmp, tools), tmp, _fails, cases.__name__)
+             for cases in (ff_cases, page_lock_cases)]
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
     bench_remote, page_remote = os.path.join(tmp, "bench.git"), os.path.join(tmp, "page.git")
     raw = os.path.join(bench, "results", "raw")
@@ -1276,10 +1321,11 @@ def main():
     write(os.path.join(bench, "notes-other-lane.txt"), "mine\n")
     write(os.path.join(bench, "README.md"), "bench, edited by another lane\n")
 
-    def post(dirs, switch="off", *extra, env=None):
-        cmd = [sys.executable, POST] + [os.path.join(bench, d) for d in dirs] + ["--switch", switches[switch]] + list(extra)
-        p = subprocess.run(cmd, cwd=bench, capture_output=True, text=True,
-                           env=dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(env or {})))
+    def post(dirs, switch="off", *extra, env=None, plain=False):
+        args = [os.path.join(bench, d) for d in dirs] + ["--switch", switches[switch]] + list(extra)
+        env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **(env or {}))
+        p = (subprocess.run([sys.executable, POST] + args, cwd=bench, capture_output=True, text=True, env=env) if plain
+             else _warm[0].run(args, cwd=bench, env=env))
         return p.returncode, p.stdout + p.stderr
 
     def head():
@@ -1331,7 +1377,7 @@ def main():
     rec_before = json.load(open(rec_path))
     dat_path = os.path.join(bench, s1[1], "sampler.dat")
     dat_before = open(dat_path, "rb").read()
-    rc, out = post(s1, "off")
+    rc, out = post(s1, "off", plain=True)
     ok(rc == 0, f"exit {rc}")
     ok(sh(bench, "git", "rev-parse", "HEAD~1") == h0, "one commit on top of the HEAD it started from")
     files = committed_files()
@@ -1541,6 +1587,33 @@ def main():
        and f"({os.path.basename(m1[1])}/app-path-mac/melted.json)" in note and "WARN run flag 'engine-melted'" in out,
        f"committed, and the note names it (exit {rc}): {note[:200]}")
 
+    print("--- the same flag on every run of a row that has a number: held, the ledger line says what posts it")
+    import build_summary
+    csv_rel = "results/summary/device-runs.csv"
+    plain = open(os.path.join(bench, csv_rel)).read()
+    shown = [build_summary.device_row(os.path.join(raw, "2026-09-30-dashboard-v1-x-mac", "a.jsonl"),
+                                      mac_record("litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1", i,
+                                                 timestamp=f"2026-09-30T17:0{i}:00Z"), {},
+                                      campaign="results/raw/2026-09-30-dashboard-v1-x-mac") for i in range(4)]
+    with open(os.path.join(bench, csv_rel), "w", newline="") as fh:
+        table = csv.DictWriter(fh, list(shown[0]))
+        table.writeheader()
+        table.writerows(shown)
+    sh(bench, "git", "commit", "-qm", "a summary with a number", "--", csv_rel)
+    m2 = sitting(raw, 29)
+    cell_file(os.path.join(bench, m2[1]), "litert-lm", "litert-community/Qwen3-1.7B", "v0.0.1",
+              conditions={"protocolFlags": ["engine-melted"]})
+    h = head()
+    rc, out = post(m2, "off")
+    note = ledger()[-1]["note"]
+    ok(rc == 1 and head() == h and "(rules: unknown-flag)" in note and "\n" not in note
+       and note.endswith("; this sitting waits for a person: add engine-melted to TABLE in scripts/run_flags.py (TELLS = harmless, "
+                         "the run counts; ENDS = bad, it does not), commit that line, then run: "
+                         "python3 scripts/dashboard_post.py " + " ".join(m2)),
+       f"held (exit {rc}), the note ends: …{note[-330:]}")
+    write(os.path.join(bench, csv_rel), plain)
+    sh(bench, "git", "commit", "-qm", "the summary as it was", "--", csv_rel)
+
     print("--- a page check FAIL: the bench commit stands, the page repo is left as it was")
     f1 = sitting(raw, 8)
     page_before = sh(page, "git", "rev-parse", "HEAD")
@@ -1650,6 +1723,7 @@ def main():
     import dashboard_post as dp
     job_message_case(os.path.join(tmp, "job-message"))
     hand_message_case(os.path.join(tmp, "hand-message"))
+    capped_count_case(os.path.join(tmp, "capped-count"))
     cols = "device,arm,model_id,task,context_tokens,artifact_file,decode_tps,status\n"
     before = cols + "S,a,m1,t,,f,1,measured\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,,excluded:x\nS,a,m4,t,,f,,cpu-capped:y\n"
     after = cols + "S,a,m1,t,,f,,cpu-capped:z\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,1,measured\nS,a,m4,t,,f,,cpu-capped:y\n"
@@ -1709,7 +1783,7 @@ def main():
             "model": {"id": "litert-community/Qwen3-1.7B"}, "task": "short-chat",
             "timestamp": f"2026-10-12T13:4{i}:00Z",
             "device": {"modelIdentifier": "SM-S942U1", "systemName": "Android",
-                       "ddp": {"deviceId": "m1q-36", "serial": "FAKEUNIT1"}},
+                       "ddp": {"deviceId": "m1q-36", "serialSha256": hashlib.sha256(b"FAKEUNIT1").hexdigest()}},
             "metrics": {"decodeTokensPerSecond": 20.0 + i, "promptTokenCount": 19, "generatedTokenCount": 120,
                         "coldRun": True, "firstEver": i == 0},
             "conditions": {"protocolFlags": ["cpu-capped", "cpu-capped-at-start"]},
@@ -1750,13 +1824,15 @@ def main():
     write(os.path.join(bench, ".gitignore"), kept)
 
     device_id_scrub_cases(tmp)
-    ff_cases(tmp)
+    for done in sides:
+        done()
     untracked_page_file_case(tmp)
 
     print("--- usage")
     rc, out = post([os.path.join("results", "raw", "no-such-dir")], "off")
     ok(rc == 2, f"a path that is not a directory: exit 2 (got {rc})")
     others_intact("at the end")
+    _warm[0].close()
 
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")

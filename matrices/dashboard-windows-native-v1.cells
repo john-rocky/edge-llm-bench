@@ -4,7 +4,7 @@
 # LiteRT-LM (regime=warm): advanced_main --benchmark, two iterations in one process, the second one recorded, a
 # 2,048-token context. backend=gpu runs on the NVIDIA GPU, adapter=igpu on the integrated one.
 # llama.cpp: llama-bench of the pinned release asset, two launches per run (the prefill one, then the decode one on a
-# 1,024-token context), each a warmup run and five repetitions; no context-tokens=, llama-bench sizes its own context.
+# 1,024-token context), each its own warmup, then -r 1 and -r 2, the last repetition counted; no context-tokens=, llama-bench sizes its own context.
 #
 # One model's six rows stand together, the smallest model first and Gemma 4 E2B second, so a sitting that is cut short
 # leaves whole models. Run through scripts/windows_ssh_executor.py (windows/README.md).

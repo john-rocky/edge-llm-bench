@@ -6,7 +6,7 @@
 #     pinned release's GPU side build and CPU on the flat pinned build: the two payload rows of
 #     matrices/qwen35-protocol-s26-android.cells with the current GPU build and file (the file the dashboard defines this phone's Qwen3.5-0.8B
 #     protocol cells from), so each weekly session measures those cells again (the CPU row's six records of 2026-11-04 all
-#     fell past the 15 % line of cpu-cap-rule, 43.7-53.0 %, and pool into no number);
+#     fell past the 15 % line of cpu-cap-rule, 43.7-53.0 %; on a long input such a run counts, marked, since 2026-12-23);
 #   - the CPU protocol row again on the pinned release's own binary, pushed as a side build, with YNNPACK
 #     forced on (ynnpack=1, --enable_ynnpack=true, arm litert-lm-cpu-ynnpack) and off (ynnpack=0,
 #     --enable_ynnpack=false, arm litert-lm-cpu-xnnpack), since 2026-12-20: LiteRT-LM's CPU default is
@@ -15,6 +15,10 @@
 #     this pair shows both choices in the same session; which one the default took is in each record's YNNPACK lines.
 #     The default row runs the flat pinned build, the pair that side build: the same release only while both
 #     binaries hash to the release's SHA256SUMS;
+#   - since 2026-12-23 the protocol rows above carry regime=warm (one unmeasured pass, then the measured one), as the
+#     llama-bench rows they stand beside and the weekly warm rows of the same cells: a later cold session of this file
+#     would take a warm cell's place (methodology/fairness-rules.md same-state-rule). It adds one pass a launch (S26: about
+#     3 s on the GPU, 8 s on the CPU). The stress counts below stand beside no other runtime and stay cold;
 #   - three prefill stress counts, chosen around the int8 file's prefill signatures (prefill_1024, ... prefill_1):
 #     17 = 16 + 1, 1023 = 1024 - 1, 1025 = 1024 + 1, LiteRT-LM GPU on the same side build: the rows of
 #     matrices/qwen35-s26-stress-gpu-android.cells with the current GPU build (first run by hand 2026-11-04,
@@ -33,10 +37,10 @@
 # free (schedule.json, this entry's _doc).
 #   BENCH_CPU_MASK= ./bench matrix matrices/dashboard-stress-v1-s26-android.cells --platform android
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
-android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
-android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
-android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu engine-build=v0.21.0 ynnpack=1 file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
-android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu engine-build=v0.21.0 ynnpack=0 file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu engine-build=v0.21.0 ynnpack=1 regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu engine-build=v0.21.0 ynnpack=0 regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-17x256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1023x256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1025x256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048

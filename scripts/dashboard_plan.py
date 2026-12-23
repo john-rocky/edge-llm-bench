@@ -1,4 +1,5 @@
 """Schedule entry lookup shared by the dashboard job and weekly Mac wrapper."""
+import datetime
 import os
 import re
 
@@ -18,6 +19,15 @@ def cells_key(path, root):
             return m.group(1)
     return p
 
+
+
+def turn_began(entry, monday):
+    """Since when a session counts for a plan entry: the week's Monday (`monday`). For an entry of a device's "monthly" lists
+    ("every": "month") the first Monday of that Monday's month: a week belongs to the month its Monday is in, so a run of
+    Saturday 2 January, in the week of 28 December, is December's, and January owes its own from the 4th."""
+    if entry.get("every") != "month":
+        return monday
+    return monday - datetime.timedelta(days=(monday.day - 1) // 7 * 7)
 
 
 def plan_entries(dev):

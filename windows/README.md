@@ -166,7 +166,7 @@ The llama.cpp rows need no step on the host. The executor downloads the zips `wi
 `windows/bin` on the Mac (`BENCH_WINDOWS_BIN_DIR` names another dir), checks each zip's size and sha256, and expands them
 on the host into `<root>\engines\llama-cpu`, `<root>\engines\llama-gpu` (the Vulkan asset) and `<root>\engines\llama-cuda`
 (the CUDA asset, with the CUDA runtime zip of the same release expanded into the same dir). It skips a dir whose
-`llama-cli.exe` and every DLL the registry lists for the label already have the registry's sha256s, and stops with
+`llama-cli.exe`, `llama-server.exe` and every DLL the registry lists for the label already have the registry's sha256s, and stops with
 `error: ...` when any of them still differs after the copy. A record names the label in `engineVersion` only when the
 files in the run's dir matched it (`unknown (<files> unmatched in <label>)` otherwise).
 
@@ -193,11 +193,13 @@ the same form and keep it for every set of runs on that PC. Unset, it is the `Wi
 neither the CPU nor the GPU. The executor does not rebuild `results/summary/`; the `build_summary.py` line does.
 
 A stopped job picks up again with `BENCH_WINDOWS_INVOCATION=<invocation>` and keeps the runs it has. Give it the cells
-file, the `--model-file` words and the `BENCH_WINDOWS_LITERT_DIR` it was started with: the job knows a finished run by its
-row number alone. Before it starts again, and before any record is written, the model file, the engine folder, the prompt
-file and llama.cpp's context size (`-c`) of every finished run (its JSON's `command` and its start line in `job.log`) are
-compared with its row's; a difference stops the command with both names. Other rows, another file, context size or build
-are a new invocation.
+file, the `--model-file` words, the `--passes` and the `BENCH_WINDOWS_LITERT_DIR` it was started with: the job knows a
+finished run by its row number alone. Before it starts again, and before any record is written, the model file, the engine
+folder, the prompt file, the number of passes and llama.cpp's context size (`-c`) of every finished run (its JSON and its
+start line in `job.log`) are compared with its row's; a difference stops the command with both names. A `llama-server` run
+gets its text in a request, which its log does not name: before the job starts again, the request of its last start
+(`<root>\jobs\<invocation>\requests`) is compared with the one its row sends today. Other rows, another file, context
+size, pass count or build are a new invocation.
 
 ### 1,024 prompt tokens, 256 generated tokens
 
@@ -206,9 +208,41 @@ counts forced, by the phones' rules (`android/bench/run_cell.py` builds the comm
 command is the one above with this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs two
 iterations in one process and the record holds the second one, with the first one in `conditions.warmupIteration`.
 llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode launch
-on a 1,024-token context. The record holds the mean `llama-bench` prints for its five repetitions after its own warmup
-run, and `conditions.launches` holds both launches. All three runs of a row count. A llama.cpp label needs its
+on a 1,024-token context. The prefill launch carries `-r 1` and the decode launch `-r 2`: the record holds the last repetition
+of each, the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule; the mean of five in a
+record before 2026-12-23), and `conditions.launches` holds both launches. All three runs of a row count. A llama.cpp label needs its
 `llama_bench_files` in `windows/engine-pins.json`.
+
+### Two passes of a text task
+
+Since 2026-12-23 every text row makes two passes of the same task or more in one engine process (`--passes`, below: from four on
+its number is one of the later passes). LiteRT-LM's tool does that itself (`--num_iterations=2`). llama.cpp's
+`llama-cli` cannot: its next turn reads the text from the prompt cache. So a llama.cpp text row runs `llama-server.exe` of the
+same release with `llama-cli`'s own flags, and the job sends it the request `llama-cli` would send, twice, with Windows'
+`curl.exe`. The flags that are new (`parsers.LLAMA_SERVER_FLAGS`): one slot, as `llama-cli` has; no reuse of a prompt; and
+no checkpoints of the cache, which llama.cpp writes inside the prompt's clock for a later turn on Gemma 4. The numbers are
+the server's own `timings`. The sampler is `llama-cli`'s, temperature 0 and nothing else from us (`conditions.sampler`).
+
+A record holds one pass, with the phones' fields: `conditions.iterationIndex` (1, 2, ...), `regime` (cold or warm),
+`countedPass` (the launch's last pass; which passes the number reads: below) and `launchFirstEver` (this launch built the engine's or the driver's caches, so none of its
+passes counts).
+`conditions.serverEnd` says how a llama.cpp launch ended, and `exitCode` is null there because the job ends the server. The
+record of the first pass also holds `metrics.startToFirstTextFromLogMS`: from the start of the program to the first word, by the
+wall clock, loading inside. llama.cpp's is the first visible text: the end of the answer at the client less the engine's own
+time from that text on (the job looks every 50 ms whether the server is ready, so up to 50 ms and the start of `curl.exe`
+are in it); LiteRT-LM's, from v0.21.0, is the engine's first token, in
+steps of 10 ms.
+
+`--passes N` makes N passes in every text launch, of either runtime, and keeps them all in the records. Of four or five the
+launch's number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each. The fifth is
+in no number: it shows whether the launch was still getting faster. A row of two or three passes reads the first one, as the
+records before did (`methodology/fairness-rules.md` cold-warm-split).
+
+A label needs its `llama_server_files` in `windows/engine-pins.json`. Records before 2026-12-23 hold `llama-cli`'s one pass.
+
+`--in-turn` makes the runs of one model on one place of compute take turns between the runtimes: run 1 of each, run 2 of
+each, and so on. The Intel GPU and the NPU keep to themselves, because the job removes a model's GPU caches whenever the
+adapter changes.
 
 `--dry-run` prints the job and each launch's command line as the host runs it, and asks the host for nothing.
 `python3 scripts/run_windows_matrix_selftest.py` checks the plan, the command lines and the records without a PC.
@@ -217,7 +251,8 @@ Four settings bound the time a list takes. `BENCH_WINDOWS_BETWEEN_RUNS_SECONDS` 
 `BENCH_WINDOWS_QUIET_WAIT_MINUTES` is how long a launch waits for a quiet host (default 30).
 `BENCH_WINDOWS_RUN_TIMEOUT_SECONDS` ends a launch that hangs (default 1800). With
 `BENCH_WINDOWS_STOP_AT=<YYYY-MM-DDTHH:MM, this machine's clock>` the job starts no launch at or after that time; the
-records of what ran are written, and the executor exits 1 because the list is not complete.
+records of what ran are written, and the executor exits 1 because the list is not complete. A file `job.stop` in the job's log folder on the host ends it the same way
+before its next launch (`windows_ssh_executor.stop_job`).
 
 While the job runs, the executor waits for it through one SSH session: a PowerShell loop on the host reads `job.log` and
 `job.done` in the job's log dir every 5 s (two file reads, no WMI), sends `job.log`'s new lines, which the executor

@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Device-free checks of the monthly long-input lists: what they hold (scripts/long_inputs.py), when they are due
+(scripts/dashboard_job.py, dashboard_plan.py) and how a .litertlm file's context length is read (litertlm_context.py).
+
+  python3 scripts/test_long_inputs.py
+"""
+import copy
+import datetime
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import dashboard_job as dj  # noqa: E402
+import litertlm_context as lc  # noqa: E402
+import long_inputs as li  # noqa: E402
+import model_list as ml  # noqa: E402
+
+SCHEDULE = json.loads((ROOT / "ops" / "dashboard-v1" / "schedule.json").read_text())
+MONDAY = datetime.datetime(2027, 1, 11, tzinfo=datetime.timezone.utc)
+
+
+def rows_of(text):
+    return [ln.split() for ln in text.splitlines() if ln and not ln.startswith("#")]
+
+
+def opts(row):
+    return dict(o.split("=", 1) for o in row[4:])
+
+
+def runs_of(text):
+    """The rows a sitting measures: no anchor, nothing excluded."""
+    return [r for r in rows_of(text) if not {"anchor", "exclude"} & set(opts(r))]
+
+
+class Lists(unittest.TestCase):
+    def setUp(self):
+        self.d = ml.load()
+        self.lists = {p.relative_to(ROOT).as_posix(): t for p, t in li.lists(self.d, ml).items()}
+
+    def test_the_schedule_names_every_list_once_and_outside_the_week(self):
+        monthly = [e["cells"] for d in SCHEDULE["devices"].values() for e in d.get("monthly") or []]
+        self.assertEqual(sorted(monthly), sorted(self.lists))
+        weekly = {e["cells"] for d in SCHEDULE["devices"].values() for f in ("parts", "split", "extra_cells") for e in d.get(f) or []}
+        self.assertEqual(set(monthly) & weekly, set())
+
+    def test_every_row_fits_its_context_and_every_file_is_the_weekly_one(self):
+        weekly = {p: {(r[1], r[2], opts(r).get("file")) for r in rows_of(
+            (ROOT / "matrices" / f"dashboard-tracked-v1-{p}.cells").read_text())} for p in ("mac", "android")}
+        for name, text in self.lists.items():
+            contexts = {opts(r).get("context-tokens") for r in runs_of(text)} - {None}
+            self.assertEqual(len(contexts), 1, name)        # one context for the answers and the speeds
+            for r in runs_of(text):
+                with self.subTest(list=name, row=" ".join(r[:4])):
+                    # llama-bench sizes its own context
+                    self.assertEqual("context-tokens" in opts(r), (r[0], r[1], r[3][:6]) != ("android", "llama.cpp", "native"))
+                    self.assertLessEqual(li.asked(r[3]), int(*contexts))
+                    self.assertIn((r[1], r[2], opts(r).get("file")), weekly[r[0]])
+
+    def test_a_list_holds_an_answer_row_for_every_speed_row(self):
+        for name, text in self.lists.items():
+            arm = {t: sorted((r[1], r[2], opts(r).get("backend", ""), opts(r).get("engine-build", "")) for r in runs_of(text)
+                             if r[3].startswith(t)) for t in ("native-benchmark-", "long-context-")}
+            self.assertEqual(arm["native-benchmark-"], arm["long-context-"], name)
+            self.assertGreaterEqual(len({a[0] for a in arm["long-context-"]}), 3 if "-mac-" in name else 2, name)
+
+    def test_every_build_is_the_pin_tables(self):
+        pins = json.loads(li.PINS.read_text())
+
+        def builds(texts):
+            return {(r[1], opts(r)["engine-build"]) for t in texts for r in rows_of(t) if "engine-build" in opts(r)}
+        want = {(rt, pins["android_pins"][rt] + tail) for rt, tail in (("litert-lm", "-pregpu"), ("llama.cpp", "-snapdragon"))}
+        self.assertEqual(builds(self.lists.values()), want)
+        self.assertTrue(all(label in pins[rt] for rt, label in want))
+        with tempfile.TemporaryDirectory() as td:
+            other = Path(td) / "pins.json"
+            pins["android_pins"].update({"llama.cpp": "b20000", "litert-lm": "v9.0.0"})
+            pins["llama.cpp"]["b20000-snapdragon"] = {}         # and no GPU build of v9.0.0
+            other.write_text(json.dumps(pins))
+            with patch.object(li, "PINS", other):
+                made = li.lists(self.d, ml)
+        phone = [t for p, t in made.items() if "s26" in p.name]
+        self.assertEqual(builds(phone), {("llama.cpp", "b20000-snapdragon")})
+        for t in phone:
+            self.assertEqual({opts(r).get("exclude") for r in rows_of(t) if r[1] == "litert-lm" and opts(r)["backend"] == "gpu"}
+                             - {li.NOT_TRIED, li.RESTARTED}, {"no-v9.0.0-pregpu-in-android-engine-pins.json"})
+
+    def test_the_phone_says_why_it_has_no_16k_and_32k(self):
+        left = {}
+        for name, text in self.lists.items():
+            for r in rows_of(text):
+                if "exclude" in opts(r):
+                    arm = (r[1], opts(r).get("backend", ""))
+                    left.setdefault((name.split("-s26-")[1], r[3]), {})[arm] = opts(r)["exclude"]
+                    self.assertFalse(r[1] == "litert-lm" and "engine-build" in opts(r), r)    # pin_bump.py moves no excluded row
+        every = [("litert-lm", "gpu"), ("llama.cpp", "gpu"), ("litert-lm", "cpu"), ("llama.cpp", "")]
+        want = {(f"8k-{m}.cells", n.speed): dict.fromkeys(every, li.NOT_TRIED) for m, _ in li.MODELS for n in li.LENGTHS[2:]}
+        for m, _ in li.MODELS:      # the one that is known: a GPU run of LiteRT-LM with a cache of 32,771 tokens
+            want[f"8k-{m}.cells", "native-benchmark-31744x256"]["litert-lm", "gpu"] = li.RESTARTED
+        self.assertEqual(left, want)
+
+    def test_a_file_too_short_keeps_its_row_with_the_length_it_holds(self):
+        short = {sha: (4096, *rest) for sha, (_, *rest) in li.FILES.items()}
+        with patch.object(li, "FILES", short):
+            made = {p.name: t for p, t in li.lists(self.d, ml).items()}
+        for name, needed in (("mac-4k", {}), ("mac-8k", {"native": 7424, "long-c": 8103})):
+            for r in rows_of(made[f"dashboard-longinput-v1-{name}.cells"])[1:]:
+                want = needed.get(r[3][:6]) if r[1] == "litert-lm" else None
+                self.assertEqual(opts(r).get("exclude"), want and f"bundle-kv-4096-entries-{want}-needed", " ".join(r[:4]))
+
+    def test_the_weekly_tables_are_written_whatever_these_lists_lack(self):
+        with patch.object(li, "FILES", {}):
+            made = li.lists(self.d, ml)
+        for text in made.values():
+            for r in rows_of(text)[1:]:
+                if opts(r).get("exclude") not in (li.NOT_TRIED, li.RESTARTED):
+                    self.assertEqual(opts(r).get("exclude"),
+                                     "context-length-of-this-file-not-read-yet" if r[1] == "litert-lm" else None)
+        pick = ml.pick
+        with patch.object(ml, "pick", side_effect=lambda m, s, runtime, *a: None if runtime == "llama.cpp" else pick(m, s, runtime, *a)):
+            made = li.lists(self.d, ml)
+        for text in made.values():
+            self.assertEqual(len(rows_of(text)), 1)     # the anchor
+            self.assertIn("# no rows, no file that passed the answer check: llama.cpp", text)
+        fewer = copy.deepcopy(self.d)
+        fewer["models"] = [m for m in fewer["models"] if m["id"] != li.MODELS[0][0]]
+        self.assertEqual(li.lists(fewer, ml), {})
+
+
+class Month(unittest.TestCase):
+    """A monthly list comes after every weekly part, and once a month."""
+    DEV = {"platform": "mac", "identifier": "M", "parts": [{"tag": "t", "cells": "matrices/t.cells"},
+                                                          {"tag": "q", "cells": "matrices/q.cells", "own_set": "matrices/q.cells"}],
+           "monthly": [{"tag": "l4", "cells": "matrices/l4.cells", "own_set": "matrices/l4.cells", "expected_hours": 1}]}
+
+    def pending(self, dev, sessions, monday=MONDAY):
+        parts = dj.device_parts(dev)
+        seen = [(monday + datetime.timedelta(days=d), f"camp-{f}-{d}") for f, d in sessions]
+        cells = {f"camp-{f}-{d}": f"matrices/{f}.cells" for f, d in sessions}
+        covered = dj.part_sessions(parts, sorted(seen, reverse=True), cells, "matrices/whole.cells")
+        return dj.parts_pending(parts, covered, monday)
+
+    def test_after_the_week_and_once_a_month(self):
+        self.assertEqual(self.pending(self.DEV, []), ["t", "q", "l4"])
+        self.assertEqual(self.pending(self.DEV, [("t", 1)])[0], "q")            # a weekly part is always the next one
+        self.assertEqual(self.pending(self.DEV, [("t", 1), ("q", 2)]), ["l4"])
+        self.assertEqual(self.pending(self.DEV, [("t", 1), ("q", 2), ("l4", 3)]), [])
+        self.assertEqual(self.pending(self.DEV, [("t", 1), ("q", 2), ("l4", -7)]), [])      # last week, the same month
+        self.assertEqual(self.pending(self.DEV, [("t", 1), ("q", 2), ("l4", -14)]), ["l4"])  # the month before
+
+    def test_a_run_belongs_to_the_month_of_its_weeks_monday(self):
+        """docs/dashboard-recurring-job-v1.md: 30 December and 2 January are both December's, 4 January is January's."""
+        first, second = (datetime.datetime(*d, tzinfo=datetime.timezone.utc) for d in ((2026, 12, 28), (2027, 1, 4)))
+
+        def owed(monday, ran):
+            at = (datetime.datetime(*ran, tzinfo=datetime.timezone.utc) - monday).days
+            return "l4" in self.pending(self.DEV, [("t", 1), ("q", 2), ("l4", at)], monday)
+        for ran, december, january in (((2026, 12, 2), True, True), ((2026, 12, 7), False, True), ((2026, 12, 30), False, True),
+                                       ((2027, 1, 2), False, True), ((2027, 1, 3), False, True), ((2027, 1, 4), False, False)):
+            with self.subTest(ran=ran):
+                self.assertEqual((owed(first, ran), owed(second, ran)), (december, january))
+        for monday in (second + datetime.timedelta(days=7 * i) for i in range(4)):
+            self.assertFalse(owed(monday, (2027, 1, 6)), monday)
+        self.assertTrue(owed(datetime.datetime(2027, 2, 1, tzinfo=datetime.timezone.utc), (2027, 1, 31)))
+
+    def test_a_sitting_by_hand_after_a_done_week_repeats_a_weekly_part(self):
+        done = {"t": [(MONDAY + datetime.timedelta(days=2), "a")], "q": [(MONDAY + datetime.timedelta(days=3), "b")],
+                "l4": [(MONDAY + datetime.timedelta(days=1), "c")]}
+        args = type("A", (), {"cells": None, "part": None})()
+        with patch.object(dj, "part_sessions", return_value=done), patch.object(dj, "device_sessions", return_value={"m": []}):
+            part, why = dj.sitting_part({"cells": "matrices/whole.cells"}, "m", self.DEV, args, now=MONDAY + datetime.timedelta(days=4),
+                                        rows=[], admitted={}, skip=set(), session_cells={}, session_gate={})
+        self.assertEqual(part["tag"], "t", why)
+
+    def test_a_phones_week_never_names_a_monthly_list(self):
+        dev = SCHEDULE["devices"]["s26"]
+        self.assertEqual(dj.device_parts(dev), [])
+        monthly = {e["cells"] for e in dev["monthly"]}
+        self.assertFalse(monthly & set(dj.plan_left(SCHEDULE, dev, [], {}, MONDAY)["extras"]))
+        # nor may one hold a model file on the phone that the week wants the room of
+        self.assertFalse(monthly & {e["cells"] for e in dj.dashboard_plan.plan_entries(dev)})
+
+    def test_what_is_due_on_a_phone(self):
+        dev = SCHEDULE["devices"]["s26"]
+        first = dev["monthly"][0]
+        camp = "results/raw/2027-01-05-dashboard-v1-s26-l4a-android"
+        record = {"campaign": camp, "platform": "android", "device": dev["identifier"], "timestamp": "2027-01-05T06:00:00Z"}
+
+        def due(admitted, monday=MONDAY):
+            return [e["tag"] for e in li.due(dj, "s26", dev, monday, [record], admitted, set(), {camp: first["cells"]})]
+        everything = [e["tag"] for e in dev["monthly"]]
+        self.assertEqual(due({camp: True}), everything[1:])
+        self.assertEqual(due({camp: False}), everything)
+        self.assertEqual(due({camp: True}, datetime.datetime(2027, 2, 1, tzinfo=datetime.timezone.utc)), everything)
+
+
+class FileContext(unittest.TestCase):
+    def test_a_prime_length_is_sized_at_load_and_a_plain_one_is_fixed(self):
+        def read(length, default=4096):
+            kv = [["kv_cache_k_0", [1, 8, length, 128], [], 0], ["kv_cache_v_0", [1, 8, 128, length], [], 0]]
+            return lc.summary({"default": default, "mask": {length: 1}, "open_mask": False, "prefill": {"p1": 1024, "p2": 128}, "kv": kv})
+        self.assertEqual([(r["limit"], r["form"]) for r in map(read, (32771, 4096, 4099, 2048))],
+                         [(32770, "sized at load"), (4096, "fixed"), (4098, "sized at load"), (2048, "fixed")])
+        self.assertEqual((read(32771)["prefill"], read(32771)["kv_bytes_per_token"]), ([128, 1024], 2 * 8 * 128 * 4))
+
+    def test_max_num_tokens_of_the_metadata(self):
+        # field 1 (bytes, skipped), field 5 = 4096, field 7 = 1
+        self.assertEqual(lc.metadata_tokens(b"\x0a\x02hi" + b"\x28\x80\x20" + b"\x38\x01"), 4096)
+        self.assertIsNone(lc.metadata_tokens(b"\x38\x01"))
+
+
+if __name__ == "__main__":
+    unittest.main()

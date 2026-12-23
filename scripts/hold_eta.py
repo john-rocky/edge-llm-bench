@@ -639,6 +639,8 @@ class Sitting:
             owed = {f"{label}|{runs}": n for (label, runs), n in st.owed().items()}
             newest += sum((owed.get(k, 0) - had.get(k, 0)) * self.length((k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])), own)
                           for k in owed.keys() | had.keys())
+        if newest is None and st.rows is not None:
+            newest = st.expected
         cap = CAP_WAIT_S if st.rows is not None and st.kind == "matrix" and self.follows_payload(st) else 0.0
         return max(counted, newest or 0.0) + cap + self.send.get(st.key, 0.0)
 
@@ -815,6 +817,12 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
             except (OSError, ValueError, KeyError):
                 rows = None
         st = Stage(kind, cells, tag, rows=rows)
+        if rows is not None:
+            # until a log has a length of this run, the release_by test takes its entry's expected_hours
+            # (schedule.json extra_cells): DEFAULT_LAUNCH_S a launch is short for a new list's long runs
+            hours = next((e.get("expected_hours") for e in dev.get("extra_cells") or ()
+                          if e.get("cells") == cells), None)
+            st.expected = float(hours) * 3600 if hours else None
         st.ios = platform_token == "ios" and kind == "matrix"
         stages.append(st)
     profiles = [x for k, v in lengths["stages"].items() if k.startswith("profile|") for x in v[:HISTORY_KEEP]]

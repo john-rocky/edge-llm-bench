@@ -1,0 +1,111 @@
+{
+ "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-android",
+ "phase": "payload",
+ "cells": "/Users/USER/code/edge-llm-bench-wt-native/matrices/dashboard-native-v1-android-t.cells",
+ "device_key": "pixel11pro",
+ "device_display": "Pixel 11 Pro",
+ "device_identifier": "Pixel 11 Pro",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-20 13:26:52",
+ "ended": "2026-12-20 15:19:09",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 1.015 vs reference (b12986)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 74.5,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b12986",
+    "reference": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+     "median": 73.4,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+     "median": 73.4,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+     "median": 73.4,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "ratio": 1.0149863760217983
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+     "median": 40.23,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+     "median": 40.23,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+     "median": 40.23,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-20-dashboard-v1-pixel11pro-native-t-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 7,
+ "cells_with_records": 7,
+ "flagged": [
+  "GATE_FAIL litert-lm-cpu litert-community/Qwen3.5-0.8B native-benchmark-1024x256 regime=warm first='SPREAD 26.6' retry='SPREAD 20.8' (retry kept; \u26a0 downstream)",
+  "GATE_FAIL llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 first='SPREAD 8.1' retry='SPREAD 11.2' (retry kept; \u26a0 downstream)"
+ ],
+ "thermal_gate": [
+  "cpu-capped llama.cpp_LiquidAI_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-20T05-26-12.804736_run1: prefill: policy2 min 3148/3379 MHz (cpus 2-5); prefill: policy6 min 4013/4109 MHz (cpus 6); decode: policy2 min 2899/3379 MHz (cpus 2-5); decode: policy6 min 3898/4109 MHz (cpus 6)",
+  "cpu-capped llama.cpp_LiquidAI_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-20T05-48-19.066276_run1: prefill: policy2 min 2899/3379 MHz (cpus 2-5); prefill: policy6 min 3898/4109 MHz (cpus 6); decode: policy2 min 2899/3379 MHz (cpus 2-5); decode: policy6 min 3898/4109 MHz (cpus 6)",
+  "cpu-capped llama.cpp_LiquidAI_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-20T06-06-36.136922_run1: decode: policy2 min 2649/3379 MHz (cpus 2-5); decode: policy6 min 2649/4109 MHz (cpus 6)",
+  "cpu-capped llama.cpp_LiquidAI_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-20T06-12-38.941837_run2: prefill: policy2 min 2649/3379 MHz (cpus 2-5); prefill: policy6 min 3782/4109 MHz (cpus 6); decode: policy2 min 2649/3379 MHz (cpus 2-5); decode: policy6 min 3782/4109 MHz (cpus 6)",
+  "cpu-capped llama.cpp_LiquidAI_LFM3-1.7B-GGUF_native-benchmark-1024x256_2026-12-20T06-19-06.157644_run3: prefill: policy2 min 2476/3379 MHz (cpus 2-5); prefill: policy6 min 3340/4109 MHz (cpus 6); decode: policy2 min 2649/3379 MHz (cpus 2-5); decode: policy6 min 3782/4109 MHz (cpus 6)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

@@ -4,7 +4,8 @@
 # llama-bench -p 1024 -n 0 -o json, then, after a cooldown (the row's cooldown=, else COOLDOWN, 120 s; COOLDOWN
 # when ROUNDS=N is set), the decode launch, llama-bench -p 0 -n 256 -d 1024 -o json, which fills a 1024-token context
 # before its timer and times the 256 tokens on top of it. No context flag: llama-bench sizes its own context,
-# recorded as llama-bench-managed; repetitions and warmup are llama-bench's defaults. One record per run, coldRun
+# recorded as llama-bench-managed; its own warm-up, then one prefill repetition (-r 1) and two decode ones, the
+# second counted (-r 2), since 2026-12-23; its default five before (same-pass-rule, methodology/fairness-rules.md). One record per run, coldRun
 # false, harnessStamp 2026-08-android-cli-v1+llama-bench-d1024. A record whose stamp lacks the suffix (the 2026-10-06
 # records) is one launch per run, llama-bench -p 1024 -n 256 -o json: the prefill test, then the decode test on an
 # empty context.

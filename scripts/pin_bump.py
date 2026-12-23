@@ -140,7 +140,7 @@ def weekly_matrix_files(root):
         if device["platform"] == "ddp":
             files.add(device["cells"])
         else:
-            for group in ("parts", "split", "extra_cells"):
+            for group in ("parts", "split", "extra_cells", "monthly"):
                 files.update(entry["cells"] for entry in device.get(group, []))
     paths = sorted(map(Path, files))
     for path in paths:

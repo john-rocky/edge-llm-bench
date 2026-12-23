@@ -1,0 +1,26 @@
+# Forced 1,024-in / 256-out rows of the models of Android split a: Qwen3 0.6B, Qwen3 1.7B, Gemma 4 E2B.
+# Form: matrices/dashboard-native-v1-android-t.cells (its comment carries the reasons): each runtime's own benchmark
+# with the counts forced, 1,024 prefill tokens with no prompt and 256 decode tokens (methodology/protocol-gemma4.md),
+# every row warm (LiteRT-LM by regime=warm, the record from iteration 2 of one process; llama.cpp by llama-bench's own
+# in-process repetitions, two launches per run), LiteRT-LM GPU on v0.21.0-pregpu, context 2,048 for LiteRT-LM.
+# Models, files and rows: matrices/dashboard-protocol1024-v1-android.cells. ONNX Runtime GenAI and ExecuTorch have
+# their forced-prefill rows in matrices/native-benchmark-1024x256-v1.cells. The short-chat anchor stays a cold row.
+# Free space: the files of the text half a (its min_free_gb holds: 18, on the Pixel 8a 15.4).
+#   ./bench matrix matrices/dashboard-native-v1-android-a.cells --platform android --campaign <date>-dashboard-native-v1-<phone>-a-android
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-0.6B ---
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-1.7B ---
+android litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3_1.7B.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 file=Qwen3-1.7B-Q4_K_M.gguf
+
+# --- Gemma-4-E2B ---
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf

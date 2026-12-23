@@ -13,7 +13,10 @@ EngineDir holds the tools by name: litert\litert_lm_advanced_main_windows.exe an
 in the dir -LitertDirName names), llama-cpu\llama-cli.exe, llama-gpu\llama-cli.exe (Vulkan),
 llama-cuda\llama-cli.exe (CUDA, with the CUDA runtime DLLs beside it) (scripts/windows_ssh_executor.py stages them).
 A launch's exe names another program of its llama.cpp dir: a native-benchmark row runs llama-bench.exe, and each of its
-runs is two launches, one entry each (<row>-<k>-prefill, <row>-<k>-decode).
+runs is two launches, one entry each (<row>-<k>-prefill, <row>-<k>-decode). A text row runs llama-server.exe: with passes N
+and request <file under JobDir> the job waits until the server listens, sends the request N times with Windows' curl.exe, one
+after the other, and ends the server when the answers are in. Its exit code is then the end the job gave it; the run's log
+says how it went (===TWO_PASS ...===, the answers, the server's own log) and the JSON's server says it again (why, seconds).
 A run already on disk (<id>_run<k>.json) is kept and skipped, so a stopped job can be started again.
 With -StopAt the job starts no run at or after that time: it ends there, job.done says FAILED with the first run that
 did not start, and the finished runs stay. A run already going at that time goes on to its end.
@@ -104,6 +107,7 @@ param(
 $ErrorActionPreference = "Stop"
 $LitertExe = "litert_lm_advanced_main_windows.exe"
 $EngineQosError = ""     # why the High QoS call's type did not compile (-EngineQos on or alt)
+$CurlExe = "$env:SystemRoot\System32\curl.exe"   # sends a llama-server launch its requests
 $GpuPrefKey = "Software\Microsoft\DirectX\UserGpuPreferences"
 $GpuCacheAdapter = @{}   # model file -> the adapter ("" = the engine's own choice) that wrote its GPU caches
 $CpuCategory = $null     # the Processor Information counter category, once read
@@ -244,6 +248,7 @@ function Wait-Quiet([switch]$Engines) {
         if ($Engines) { $eng = Get-GpuEnginePercent }
         $engOk = (-not $Engines) -or ($null -eq $eng) -or ($eng -lt $QuietGpuEnginePercent)
         if ($cpu -lt $QuietCpuPercent -and $gpu -lt $QuietGpuMiB -and $engOk) { return "quiet" }
+        if (Get-StopReason) { return "stopped" }
         $text = "host not quiet: cpu $cpu %, gpu memory $gpu MiB"
         if ($Engines) { $text += ", gpu engines $eng %" }
         if ((Get-Date) -ge $deadline) { Say "$text, past the $QuietWaitMinutes min wait: running"; return "timeout" }
@@ -518,6 +523,14 @@ function Get-StopTime {
         [Globalization.DateTimeStyles]"AssumeUniversal, AdjustToUniversal")
 }
 
+# Why no further run starts, "" = go on: the time of -StopAt, or a file job.stop in the log folder (whoever started the job
+# asks it to end after the run it is in).
+function Get-StopReason {
+    if ($null -ne $script:stopTime -and [DateTime]::UtcNow -ge $script:stopTime) { return "the time of -StopAt ($StopAt) has passed" }
+    if (Test-Path -LiteralPath (Join-Path $LogDir "job.stop")) { return "job.stop is in the log folder" }
+    return ""
+}
+
 function Find-Engine([int]$ParentId, [string]$ExeName) {
     for ($i = 0; $i -lt 40; $i++) {
         $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$ParentId" -ErrorAction SilentlyContinue |
@@ -528,6 +541,107 @@ function Find-Engine([int]$ParentId, [string]$ExeName) {
         Start-Sleep -Milliseconds 250
     }
     return $null
+}
+
+# The order of the runs: every run of a launch entry, then the next entry; neighbours that name the same `turn` take turns
+# (run 1 of each, then run 2 of each).
+function Get-RunOrder($Launches) {
+    $i = 0
+    while ($i -lt $Launches.Count) {
+        $j = $i
+        while ($Launches[$i].turn -and $j + 1 -lt $Launches.Count -and $Launches[$j + 1].turn -eq $Launches[$i].turn) { $j++ }
+        $most = ($Launches[$i..$j] | ForEach-Object { [int]$_.runs } | Measure-Object -Maximum).Maximum
+        for ($r = 1; $r -le $most; $r++) {
+            for ($k = $i; $k -le $j; $k++) { if ($r -le [int]$Launches[$k].runs) { [pscustomobject]@{ row = $k; run = $r } } }
+        }
+        $i = $j + 1
+    }
+}
+
+# ---- a llama-server launch (job.json passes, request): the same request sent several times to one engine process ----
+
+function Get-EpochText([datetime]$At) {
+    $ms = ([DateTimeOffset]$At.ToUniversalTime()).ToUnixTimeMilliseconds()
+    return ($ms / 1000.0).ToString("F3", [Globalization.CultureInfo]::InvariantCulture)
+}
+
+# The text of a file another process still writes; "" when it is not there yet.
+function Read-SharedText([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { return "" }
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]"ReadWrite, Delete")
+    try { return (New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $stream.Dispose() }
+}
+
+function New-ServerRun($Launch, [string]$Name) {
+    return [ordered]@{
+        passes = [int]$Launch.passes
+        request = Join-Path $JobDir ([string]$Launch.request)
+        engineLog = Join-Path $LogDir "$Name.server.log"
+        answers = @(1..([int]$Launch.passes) | ForEach-Object { Join-Path $LogDir "$Name.answer$_" })
+        clock = Join-Path $LogDir "$Name.curl"
+        launchedAt = $null; readyAt = $null; sentAt = $null; port = $null; client = $null; curlExit = $null
+        seconds = @(); why = ""
+    }
+}
+
+# One look at a server launch, from the run's loop. When the server says where it listens (after the load and its own
+# warm-up), one curl sends the request `passes` times, one after the other with nothing between them, as LiteRT-LM's
+# iterations follow each other. $true = the answers are in or the client failed (why): the engine can go.
+function Step-ServerRun($S, [int]$TimeoutSeconds) {
+    if (-not $S.client) {
+        $m = [regex]::Match((Read-SharedText $S.engineLog), 'listening on http://127\.0\.0\.1:(\d+)')
+        if (-not $m.Success) { return $false }
+        $S.port = [int]$m.Groups[1].Value
+        $S.readyAt = Get-Date
+        $one = "-sS --max-time $TimeoutSeconds -H `"Content-Type: application/json`" --data-binary `"@$($S.request)`" -w `"%{time_total}\n`""
+        $words = @($S.answers | ForEach-Object { "$one -o `"$_`" http://127.0.0.1:$($S.port)/v1/chat/completions" })
+        $S.sentAt = Get-Date
+        $S.client = Start-Process -FilePath $CurlExe -ArgumentList ("--fail-early " + ($words -join " --next ")) `
+            -RedirectStandardOutput $S.clock -RedirectStandardError "$($S.clock).err" -WindowStyle Hidden -PassThru
+        $null = $S.client.Handle   # keeps ExitCode readable after the exit
+        return $false
+    }
+    if (-not $S.client.HasExited) { return $false }
+    $S.client.WaitForExit()
+    $S.curlExit = [int]$S.client.ExitCode
+    $S.seconds = @((Read-SharedText $S.clock) -split "\s+" | Where-Object { $_ } | ForEach-Object {
+            [double]::Parse($_, [Globalization.CultureInfo]::InvariantCulture) })
+    if ($S.curlExit -ne 0) { $S.why = "curl exit $($S.curlExit): $(((Read-SharedText "$($S.clock).err") -replace '\s+', ' ').Trim())" }
+    elseif ($S.seconds.Count -ne $S.passes) { $S.why = "curl reported $($S.seconds.Count) of $($S.passes) passes" }
+    else { $S.why = "ok" }
+    return $true
+}
+
+# The run's log in the form android/bench/parsers.py parse_llama_two_pass reads: when each pass began and ended, the
+# answers as they came, the server's own log, and how the launch ended. The parts are removed after it is written.
+function Write-ServerLog($S, [string]$LogPath, $EngineExit) {
+    if (-not $S.why) { $S.why = $(if ($S.readyAt) { "the server ended before the answers were in" } else { "the server ended before it was ready" }) }
+    $out = New-Object Text.StringBuilder
+    $say = { param($line) $null = $out.Append("$line`n") }
+    & $say "===TWO_PASS launch $(Get-EpochText $S.launchedAt)==="
+    if ($S.readyAt) { & $say "===TWO_PASS ready $(Get-EpochText $S.readyAt)===" }
+    if ($S.client) {
+        $at = $S.sentAt
+        # curl reports a time for each request it began; none at all: the first one was cut
+        for ($i = 0; $i -lt [math]::Min($S.passes, [math]::Max(1, $S.seconds.Count)); $i++) {
+            & $say "===TWO_PASS pass $($i + 1) start $(Get-EpochText $at) ceilings==="
+            if ($i -ge $S.seconds.Count) { break }
+            $at = $at.AddSeconds($S.seconds[$i])
+            & $say "===TWO_PASS pass $($i + 1) end $(Get-EpochText $at)==="
+        }
+        for ($i = 0; $i -lt $S.passes; $i++) {
+            if (-not (Test-Path -LiteralPath $S.answers[$i])) { continue }
+            & $say "===TWO_PASS answer $($i + 1)==="
+            & $say (Read-SharedText $S.answers[$i])
+        }
+    }
+    & $say "===TWO_PASS server log==="
+    & $say (Read-SharedText $S.engineLog)
+    & $say "===TWO_PASS stopped $(if ($null -eq $EngineExit) { '-' } else { $EngineExit }) $($S.why)==="
+    Write-Utf8 $LogPath $out.ToString()
+    foreach ($part in @($S.engineLog, $S.clock, "$($S.clock).err") + $S.answers) {
+        if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
+    }
 }
 
 # The type behind -EngineQos, compiled once before the first run so that no run waits for the compiler. Not compiled
@@ -595,7 +709,10 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     $tool = Get-Tool $Launch
     $words = @($Launch.args | ForEach-Object { Quote-Arg (Resolve-Arg $_ (Split-Path $tool)) })
     $argLine = $words -join " "
-    $inner = "`"$tool`" $argLine < NUL > `"$logPath`" 2>&1"
+    # a llama-server launch: the engine's own output goes to a file of its own, and the run's log is written after the run
+    $server = $(if ($Launch.passes) { New-ServerRun $Launch $name } else { $null })
+    $serverDone = $false
+    $inner = "`"$tool`" $argLine < NUL > `"$(if ($server) { $server.engineLog } else { $logPath })`" 2>&1"
 
     $saved = @{}
     $envText = ""
@@ -648,6 +765,9 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     $before = [ordered]@{ quietGate = $gate; processorTimePercent = $counters.processorTimePercent
         idleTimePercent = $counters.idleTimePercent; cpuBusyPercent = Get-CpuBusyPercent; topProcesses = $top
         gpu = Get-GpuSample }
+    # the wait for a quiet host can be long: the time may have passed in it
+    $why = Get-StopReason
+    if ($why) { throw "stopped before ${name}: $why" }
     $sinceGpuRead = [Diagnostics.Stopwatch]::StartNew()
     if ($want) { $before["gpuEnginePercent"] = Get-GpuEnginePercent }
     if ($gpuRow) { Start-Sleep -Seconds $AfterGpuReadSeconds }
@@ -673,6 +793,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         $t0 = Get-Date
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $start = $t0.ToString("o")
+        if ($server) { $server.launchedAt = $t0 }
         Say "$name start: $envText$tool $argLine"
         $gpuReadToStart = [math]::Round($sinceGpuRead.Elapsed.TotalSeconds, 3)
         $shell = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList "/d /s /c `"$inner`"" `
@@ -710,13 +831,19 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
                 $gpuWindows += , ([ordered]@{ startSeconds = [math]::Round($readAt, 3); endSeconds = [math]::Round($sw.Elapsed.TotalSeconds, 3) })
                 $nextGpu += $GpuSampleSeconds
             }
+            if ($server -and -not $serverDone -and (Step-ServerRun $server $TimeoutSeconds)) {
+                # a server does not end by itself: the job ends it when the answers are in
+                $serverDone = $true
+                & "$env:SystemRoot\System32\taskkill.exe" /PID $shell.Id /T /F 2>&1 | Out-Null
+            }
             if ($sw.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
                 $timedOut = $true
                 Say "$name timed out after $TimeoutSeconds s"
                 & "$env:SystemRoot\System32\taskkill.exe" /PID $shell.Id /T /F 2>&1 | Out-Null
                 break
             }
-            Start-Sleep -Milliseconds 500
+            # a server that has loaded waits for its request: look often until it is sent, that wait is ours and not the engine's
+            Start-Sleep -Milliseconds $(if ($server -and -not $server.client) { 50 } else { 500 })
         }
         $shell.WaitForExit()
         $elapsed = $sw.Elapsed.TotalSeconds
@@ -725,6 +852,14 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
         Add-CpuLimits $limits $cpu1
         $t1 = Get-Date
     } finally {
+        # an error in the loop above must not leave a server or its client behind
+        if ($server) {
+            if ($server.client -and -not $server.client.HasExited) { $server.client.Kill() }
+            if ($shell -and -not $shell.HasExited) {
+                & "$env:SystemRoot\System32\taskkill.exe" /PID $shell.Id /T /F 2>&1 | Out-Null
+                $shell.WaitForExit()
+            }
+        }
         # the value outlives the process: off right after the run, whatever stopped it
         if ($want) {
             $prefGone = Remove-GpuPreference $tool
@@ -733,6 +868,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     }
 
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k], "Process") }
+    if ($server) { Write-ServerLog $server $logPath $exit }
     $after = [ordered]@{ cpuBusyPercent = Get-CpuBusyPercent; topProcesses = @(Get-TopProcesses) }
     $ssh = Get-SshAccepted $t0 $t1
     if ($isGpu -and $Launch.modelFile) {
@@ -763,6 +899,9 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
             gpuCachePurge         = $purged
             sshConnections        = $ssh
             hostCpu               = Get-CpuDuringRun $cpu0 $cpu1 $limits
+            server                = $(if ($server) { [ordered]@{ passes = $server.passes; port = $server.port; why = $server.why
+                        readySeconds = $(if ($server.readyAt) { [math]::Round(($server.readyAt - $t0).TotalSeconds, 3) } else { $null })
+                        passSeconds = @($server.seconds) } } else { $null })
         })
     $qosText = $qos.state
     if ($qos.Contains("engineStartToSetSeconds")) { $qosText += " $($qos.engineStartToSetSeconds) s after the engine started" }
@@ -775,7 +914,7 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
 
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 $donePath = Join-Path $LogDir "job.done"
-Remove-Item $donePath -ErrorAction SilentlyContinue
+Remove-Item $donePath, (Join-Path $LogDir "job.stop") -ErrorAction SilentlyContinue
 $failure = $null
 try {
     $job = Get-Content (Join-Path $JobDir "job.json") -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -812,17 +951,13 @@ try {
         if (-not (Test-Path $p)) { throw "model file $p is not on this host" }
         if ((Get-Item $p).Length -ne [int64]$model.bytes) { throw "model file $p is not $($model.bytes) bytes" }
     }
-    $row = 0
-    foreach ($launch in @($job.launches)) {
-        for ($r = 1; $r -le [int]$launch.runs; $r++) {
-            if ($null -ne $stopTime -and [DateTime]::UtcNow -ge $stopTime) {
-                throw "stopped before $($launch.id)_run${r}: the time of -StopAt ($StopAt) has passed"
-            }
-            Wait-Busy
-            Invoke-Run $launch $row $r ([int]$job.runTimeoutSeconds)
-            Start-Sleep -Seconds $BetweenRunsSeconds
-        }
-        $row++
+    foreach ($step in (Get-RunOrder @($job.launches))) {
+        $launch = @($job.launches)[$step.row]
+        $why = Get-StopReason
+        if ($why) { throw "stopped before $($launch.id)_run$($step.run): $why" }
+        Wait-Busy
+        Invoke-Run $launch $step.row $step.run ([int]$job.runTimeoutSeconds)
+        Start-Sleep -Seconds $BetweenRunsSeconds
     }
 } catch {
     $failure = "$_"

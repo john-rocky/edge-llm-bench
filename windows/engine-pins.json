@@ -46,6 +46,10 @@
       "size": 19667242,
       "sha256": "19f5a91cfbd906fadfb36975a65a0c165c7db1a533d5db129dfa0a533dfdeaa1",
       "llama_cli_sha256": "dd20bfed060a0c0b6f1c521d43e51f3b83c0013c2742336479f7ed5d905f1c35",
+      "llama_server_files": {
+        "llama-server-impl.dll": "aeb85dfc838e435d1c441c5d9b5c12fc55304715f79c3cae5f3d0964e9628f71",
+        "llama-server.exe": "a3f027944366d2b9d5154df43c31483c2bc8c9f9fa3c878d0b07115acc7e6624"
+      },
       "dll_files": {
         "ggml-base.dll": "830d08955017d2e9b673d5fa44ca07d3d7fd987c250017366aac29e0f0c45e4f",
         "ggml.dll": "40b0f218c4f018af980a0a695b97721b560a1a598ace2d7686028c9443234892",
@@ -62,6 +66,10 @@
       "size": 32315391,
       "sha256": "b2dab62833cc07aae4a1f28752874668b6a98d304a7f8ca6c1421a0d1e1a7075",
       "llama_cli_sha256": "dd20bfed060a0c0b6f1c521d43e51f3b83c0013c2742336479f7ed5d905f1c35",
+      "llama_server_files": {
+        "llama-server-impl.dll": "aeb85dfc838e435d1c441c5d9b5c12fc55304715f79c3cae5f3d0964e9628f71",
+        "llama-server.exe": "a3f027944366d2b9d5154df43c31483c2bc8c9f9fa3c878d0b07115acc7e6624"
+      },
       "dll_files": {
         "ggml-base.dll": "830d08955017d2e9b673d5fa44ca07d3d7fd987c250017366aac29e0f0c45e4f",
         "ggml-vulkan.dll": "15d11335d57311c721810b810a6e2842d1bd32a459093e574ecdecaf2da22b2d",
@@ -85,6 +93,10 @@
         "sha256": "738f8c251ac22b70c3ae6f83a10cf222725df0395246a2cf58f32bdb85fbe668"
       },
       "llama_cli_sha256": "dd20bfed060a0c0b6f1c521d43e51f3b83c0013c2742336479f7ed5d905f1c35",
+      "llama_server_files": {
+        "llama-server-impl.dll": "aeb85dfc838e435d1c441c5d9b5c12fc55304715f79c3cae5f3d0964e9628f71",
+        "llama-server.exe": "a3f027944366d2b9d5154df43c31483c2bc8c9f9fa3c878d0b07115acc7e6624"
+      },
       "dll_files": {
         "cublas64_13.dll": "1119dbca0a808e0c8850bb4221e330daf0b5ddb348d62d37b6ac533854723df9",
         "cublasLt64_13.dll": "0f5bc315fef706b5626248ebd74e8a48a9e82fa2f0cad38330f5f70984913107",
@@ -227,6 +239,10 @@
         "llama-bench-impl.dll": "89d63eff051ffeab7096ce463caa8159d8f0e458648de0ce674744bd03d31786",
         "llama-bench.exe": "e6c2565b4a9e207f1c61e9250c02e446ef1a77cf8981ad2b75f6e0ecde610ee1"
       },
+      "llama_server_files": {
+        "llama-server-impl.dll": "31923b72b5b436294df62dc2804ece4bbffc30228166bc0cad6b9e3f63b6703c",
+        "llama-server.exe": "489ac235aecb3e3778bc2d42dec27d9eb06079cffbd9471a3d20dc97dd68fae2"
+      },
       "dll_files": {
         "ggml-base.dll": "71ece3f497486a5cd3c08893039b0ae44a8eae3833c157b7ef55e475ba3892c1",
         "ggml.dll": "7e929a23a5c800668d81862aad853286cf23c828651bf8adfef38567c85fd3d7",
@@ -246,6 +262,10 @@
       "llama_bench_files": {
         "llama-bench-impl.dll": "89d63eff051ffeab7096ce463caa8159d8f0e458648de0ce674744bd03d31786",
         "llama-bench.exe": "e6c2565b4a9e207f1c61e9250c02e446ef1a77cf8981ad2b75f6e0ecde610ee1"
+      },
+      "llama_server_files": {
+        "llama-server-impl.dll": "31923b72b5b436294df62dc2804ece4bbffc30228166bc0cad6b9e3f63b6703c",
+        "llama-server.exe": "489ac235aecb3e3778bc2d42dec27d9eb06079cffbd9471a3d20dc97dd68fae2"
       },
       "dll_files": {
         "ggml-base.dll": "71ece3f497486a5cd3c08893039b0ae44a8eae3833c157b7ef55e475ba3892c1",
@@ -273,6 +293,10 @@
       "llama_bench_files": {
         "llama-bench-impl.dll": "89d63eff051ffeab7096ce463caa8159d8f0e458648de0ce674744bd03d31786",
         "llama-bench.exe": "e6c2565b4a9e207f1c61e9250c02e446ef1a77cf8981ad2b75f6e0ecde610ee1"
+      },
+      "llama_server_files": {
+        "llama-server-impl.dll": "31923b72b5b436294df62dc2804ece4bbffc30228166bc0cad6b9e3f63b6703c",
+        "llama-server.exe": "489ac235aecb3e3778bc2d42dec27d9eb06079cffbd9471a3d20dc97dd68fae2"
       },
       "dll_files": {
         "cublas64_13.dll": "db5a1d5a0ed0ef126e005fc7449d3584353aaeb8739a18d716fe74be1254a3da",

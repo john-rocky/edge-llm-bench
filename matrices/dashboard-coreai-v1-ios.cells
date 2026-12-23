@@ -9,12 +9,13 @@
 #
 # Two instruments per model, both arms, each one app launch per row:
 #   long-context-1024-gen256  the 1K text task through the harness (the same prompt and record for
-#                             every arm); runs=3 = run 1 cold, runs 2-3 warm (the iPhone headline is warm)
+#                             every arm); runs=4 = run 1 cold, runs 2-4 warm (the iPhone headline is the
+#                             middle of the three warm runs)
 #   native-benchmark-1024x256 each engine's own benchmark: Core AI = Apple's llm-benchmark
 #                             measurement (--coreai-native-benchmark; runs=3 = 3 timed trials after
 #                             the warmup trial, which is printed as trial 0, cold); LiteRT-LM = its
-#                             benchmark() (--litert-native-benchmark; runs=3 = 3 calls in one process,
-#                             call 1 cold)
+#                             benchmark() (--litert-native-benchmark; runs=4 = 4 calls in one process,
+#                             call 1 cold, calls 2-4 the counted ones)
 # The two instruments count differently (docs/coreai-arm-v1.md "Record fields and definitions"),
 # so their rows never pool. The LiteRT-LM rows are the same cells as
 # matrices/dashboard-longctx1024-v1.cells and dashboard-protocol1024-v1.cells (same keys), here so
@@ -45,33 +46,33 @@ ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat anchor=1 runs=3
 
 # --- Qwen3-0.6B ---
-ios core-ai core-ai/qwen3-0.6b-stock-ctx2048 long-context-1024-gen256 backend=ane context-tokens=2048 runs=3
+ios core-ai core-ai/qwen3-0.6b-stock-ctx2048 long-context-1024-gen256 backend=ane context-tokens=2048 runs=4
 ios core-ai core-ai/qwen3-0.6b-stock-ctx2048 native-benchmark-1024x256 backend=ane context-tokens=2048 runs=3
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048 runs=3
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 context-tokens=2048 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048 runs=4
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 context-tokens=2048 runs=4
 
 # --- Qwen3-1.7B ---
-ios core-ai core-ai/qwen3-1.7b-stock-ctx2048 long-context-1024-gen256 backend=ane context-tokens=2048 runs=3
+ios core-ai core-ai/qwen3-1.7b-stock-ctx2048 long-context-1024-gen256 backend=ane context-tokens=2048 runs=4
 ios core-ai core-ai/qwen3-1.7b-stock-ctx2048 native-benchmark-1024x256 backend=ane context-tokens=2048 runs=3
-ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 runs=3
-ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 context-tokens=2048 runs=3
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 runs=4
+ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 context-tokens=2048 runs=4
 
 # --- Gemma 4 E2B ---
-ios core-ai core-ai/gemma4-e2b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=3
+ios core-ai core-ai/gemma4-e2b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=4
 ios core-ai core-ai/gemma4-e2b-stock-ctx2048 native-benchmark-1024x256 backend=ane cooldown=300 context-tokens=2048 runs=3
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=3
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=3
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4
 
 # --- Qwen3-4B ---
-ios core-ai core-ai/qwen3-4b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=3
+ios core-ai core-ai/qwen3-4b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=4
 ios core-ai core-ai/qwen3-4b-stock-ctx2048 native-benchmark-1024x256 backend=ane cooldown=300 context-tokens=2048 runs=3
-ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=3
-ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=3
+ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4
+ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4
 
 # --- Gemma 4 E4B --- (on the 1K text task Core AI's E4B ends its reply early, at the model's own
 # end of turn: measured as it is, docs/coreai-arm-v1.md "Regime and disclosure"; its native row
 # decodes 256)
-ios core-ai core-ai/gemma4-e4b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=3
+ios core-ai core-ai/gemma4-e4b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=4
 ios core-ai core-ai/gemma4-e4b-stock-ctx2048 native-benchmark-1024x256 backend=ane cooldown=300 context-tokens=2048 runs=3
-ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=3
-ios litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=3
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4

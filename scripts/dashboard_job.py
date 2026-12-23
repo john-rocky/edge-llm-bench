@@ -180,7 +180,7 @@ POST = os.path.join(ROOT, "scripts", "dashboard_post.py")
 POST_TIMEOUT_S = 3600
 # --no-post: the post command is printed, never run (main() sets it)
 NO_POST = False
-# a retake's per-op profile pair (`./bench profile`, android/bench/run_profile.py): control + twin
+# a retake's profile (`./bench profile`, scripts/why_slow/): a control run, then the row with profiling
 PROFILE_TIMEOUT_S = 3600
 LOG_DIR = os.path.join(ROOT, "logs", "dashboard-job")
 SUMMARY_CSV = os.path.join(ROOT, "results", "summary", "device-runs.csv")
@@ -969,7 +969,9 @@ def side_build_tools(cells_file, dev=None):
     to `bench matrix` to report, as before. An ExecuTorch row's runner, pushed by hand as its
     cells file says, counts the same way (since 2026-12-20, when the S26's weekly round took
     ExecuTorch): <dev dir>/<run_cell.executorch_binname> of the model family's runner, or of
-    parsers.EXECUTORCH_NATIVE_RUNNER for a native-benchmark row."""
+    parsers.EXECUTORCH_NATIVE_RUNNER for a native-benchmark row. An ONNX Runtime GenAI row's tool,
+    pushed by hand too, counts the same way (since 2026-12-23, when the Pixels' weekly rounds took
+    it): <dev dir>/ortgenai/ortgenai_run, model_benchmark for a native-benchmark row."""
     path = os.path.join(ROOT, cells_file)
     if not os.path.exists(path):
         return []
@@ -990,6 +992,10 @@ def side_build_tools(cells_file, dev=None):
                 label = tag or os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
                 tools.add(f"{ANDROID_DEV_DIR}/executorch-{label}"
                           f"{'' if backend == 'xnnpack' else '-' + backend}/{runner}")
+            continue
+        if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "onnxruntime-genai":
+            tool = "model_benchmark" if c["task"].startswith("native-benchmark-") else "ortgenai_run"
+            tools.add(f"{ANDROID_DEV_DIR}/ortgenai/{tool}")
             continue
         if c["platform"] != "android" or c["exclude"] or not tag:
             continue
@@ -1293,8 +1299,9 @@ PART_TAG_RESERVED = ("anchor", "retake", "stopped", "ddp")
 
 def device_parts(dev):
     """The device's weekly set in parts, one part per sitting, in the week's order (schedule.json
-    "parts": [{"tag", "cells", "expected_hours"}]), or [] for the whole set in one sitting."""
-    return list(dev.get("parts") or [])
+    "parts": [{"tag", "cells", "expected_hours"}]), or [] for the whole set at once. The device's
+    "monthly" lists come after all of them, so none is chosen while a weekly part is pending (parts_pending)."""
+    return list(dev.get("parts") or []) + [dict(p, every="month") for p in dev.get("parts") and dev.get("monthly") or []]
 
 
 def plan_entry(dev, cells_file):
@@ -1355,6 +1362,56 @@ def check_parts(schedule):
         if dev.get("split") or dev.get("extra_cells"):
             raise ValueError(f"devices.{key}: parts with split or extra_cells (a part is the sitting's one "
                              "payload file)")
+
+
+# the fields of a device whose entries each name a list (a cells file)
+LIST_FIELDS = ("parts", "split", "extra_cells", "monthly")
+NO_LIST = "NO LIST"     # the ledger's verdict for lists a firing could not measure: they are not in the checkout
+
+
+def without_gone(schedule):
+    """(the schedule without the lists this checkout does not hold, {device: [those lists]}).
+
+    A device's other lists run as on any night; say_gone() writes the ledger line of the missing ones. A device whose
+    week itself is gone (all its parts, or all its storage halves) gets "no_list" and is not ready: without them the job
+    would take the whole set for its one sitting. ValueError when the anchors are gone: no attached
+    device starts without them, and the one program serves the cloud units too."""
+    def held(path):
+        return os.path.isfile(os.path.join(ROOT, path))
+    if schedule.get("anchors") and not held(schedule["anchors"]):
+        raise ValueError(f"{schedule['anchors']} is not in this checkout, and no sitting of an attached device starts without it")
+    devices, gone = dict(schedule.get("devices") or {}), {}
+    for key, dev in devices.items():
+        lost = {f: [e for e in dev.get(f) or [] if e.get("cells") and not held(e["cells"])] for f in LIST_FIELDS}
+        if not any(lost.values()):
+            continue
+        gone[key] = [e["cells"] for f in LIST_FIELDS for e in lost[f]]
+        devices[key] = dict(dev, **{f: [e for e in dev[f] if e not in lost[f]] for f in LIST_FIELDS if lost[f]})
+        if any(lost[f] and not devices[key][f] for f in ("parts", "split")):
+            devices[key]["no_list"] = "none of its weekly lists is in this checkout"
+    return dict(schedule, devices=devices), gone
+
+
+def gone_words(lists):
+    return "not in this checkout, so not measured: " + ", ".join(lists)
+
+
+def say_gone(schedule, gone, args):
+    """One ledger line for each device this firing is for whose schedule names lists that are not in this checkout
+    (without_gone), before its sittings: a list that is missing makes no sitting that could say so."""
+    if args.device != "auto":
+        keys = [args.device]
+    elif args.only is not None:
+        keys = [args.only]
+    else:
+        own = own_firings(schedule) if gone else {}
+        keys = [k for k, d in schedule["devices"].items() if d.get("auto") is not False and not own.get(k, {}).get("loaded")]
+    for key in [k for k in keys if k in gone]:
+        log(f"{NO_LIST} {key}: {gone_words(gone[key])}")
+        if not args.dry_run:
+            now = time.strftime("%F %T")
+            ledger({"started": now, "ended": now, "device": key, "campaign": "", "verdict": NO_LIST,
+                    "reason": gone_words(gone[key]), "exit": EXIT_CONFIG, "minutes": 0.0, "attempt": 1})
 
 
 RELEASE_BY_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -1688,8 +1745,8 @@ def phase_b_plan(schedule, dev, args, halves):
         plan = []
     else:
         plan = [(args.cells or (part["cells"] if part else schedule["cells"]), 0.0)]
-    extras = {} if args.cells else {e["cells"]: e for e in dev.get("extra_cells", [])
-                                    if left is None or e["cells"] in left["extras"]}
+    entries = {e["cells"]: e for e in dev.get("extra_cells", [])}
+    extras = {} if args.cells else entries if left is None else {f: entries[f] for f in left["extras"]}
     return plan, extras
 
 
@@ -2747,7 +2804,7 @@ def quiet_lock_take(dev, label):
             # process that opened it closes it
             log(f"quiet window: inside the one this sitting was started in ({holder[:160]})")
             return None
-        raise Busy(f"the Mac measurement window is held by another lane: {holder[:160] or path}")
+        raise Busy(f"the Mac measurement window is held by another process: {holder[:160] or path}")
     try:
         prio = priority_rank()
         if prio is not None:
@@ -2903,7 +2960,7 @@ def run_matrix(cells, platform, campaign, env, timeout_s, dry, ddp=None, watch=N
 def run_profile(cells, campaign, env, timeout_s, dry, watch=None, hold=None):
     """A retake's per-op profile (docs/dashboard-autopilot-v1.md §8): `./bench profile <cells>
     --campaign <campaign>` writes, per android litert-lm native-benchmark row of the file, a control
-    run and its --enable_profiling twin into <campaign>-android/profiles/ (android/bench/run_profile.py,
+    run and its profile into <campaign>-android/profiles/ (scripts/why_slow/,
     docs/profiling-subcommand-design.md); the control's record is an ordinary speed run of the same
     sitting, the profiled twin's never is; the file's other rows are listed in profiles/SKIPPED.txt."""
     cmd = ["gtimeout", "--kill-after=60", str(int(timeout_s)),
@@ -2985,11 +3042,13 @@ def sitting_rows(dirs):
     for rel_path in dirs:
         directory = os.path.join(ROOT, rel_path)
         if os.path.isfile(os.path.join(directory, "compare.json")):
-            screens = {}
+            screens, own = {}, []
             for source, record, _ in run_mac_matrix.campaign_records(Path(directory)):
                 row = build_summary.device_row(source, record, screens, campaign=rel_path)
                 if row is not None:
-                    rows.append(build_summary.as_csv_row(row))
+                    own.append(build_summary.as_csv_row(row))
+            build_summary.mark_first_ever_launches(own)
+            rows += own
     return rows
 
 
@@ -3824,6 +3883,8 @@ def attempt(schedule, key, dev, attempt_no, args):
 
 def sitting_of(schedule, key, dev, attempt_no, args, desk):
     """The body of attempt(): what it takes of the phone is in `desk` from the moment it has it."""
+    if dev.get("no_list") and not args.cells:
+        raise ConfigError(dev["no_list"])
     platform = dev["platform"]
     date = datetime.date.today().isoformat()
     suffix = ("-" + args.suffix.strip("-")) if args.suffix else ""   # always one leading dash
@@ -4571,22 +4632,45 @@ def ddp_window(dev, now):
     return days, now - datetime.timedelta(days=days)
 
 
+def ddp_asked(d):
+    """The files of campaign dir d that show a Device Run session was asked for, and so may be billed: the
+    stored operations, else run_ddp.py's ddp/creates.json when it names one (a POST with no answer stored)."""
+    posted = glob.glob(os.path.join(d, "ddp", "operation-create-*.json"))
+    asked = os.path.join(d, "ddp", "creates.json")
+    if not posted and os.path.isfile(asked):
+        try:
+            with open(asked) as fh:
+                posted = [asked] if json.load(fh) else []
+        except (OSError, ValueError):
+            posted = [asked]
+    return posted
+
+
 def ddp_tried(key, monday, root=None):
     """The newest sitting of lab unit `key` started since `monday` (the window's start, ddp_window) that
-    ran Device Run sessions and was not admitted (its SESSION.json) -> (dir name, verdict, reason), or
-    None: one billed attempt a window, the next waits for a person."""
+    ran Device Run sessions and was not admitted (its SESSION.json; without one, a stored operation in
+    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person."""
     best = None
-    for f in glob.glob(os.path.join(root or ROOT, "results", "raw", f"*-dashboard-v1-{key}-*", "SESSION.json")):
+    for d in glob.glob(os.path.join(root or ROOT, "results", "raw", f"*-dashboard-v1-{key}-*")):
+        # a session is billed from its POST on, whatever became of the sitting: killed, it left no SESSION.json
+        posted = ddp_asked(d)
         try:
-            with open(f) as fh:
-                s = json.load(fh)
-            t = datetime.datetime.strptime(s.get("started") or "", "%Y-%m-%d %H:%M:%S").astimezone()
+            if os.path.isfile(os.path.join(d, "SESSION.json")):
+                with open(os.path.join(d, "SESSION.json")) as fh:
+                    s = json.load(fh)
+                t = datetime.datetime.strptime(s.get("started") or "", "%Y-%m-%d %H:%M:%S").astimezone()
+            elif posted:
+                s = {"admitted": False, "verdict": "CUT OFF",
+                     "reason": "it started Device Run sessions and wrote no SESSION.json"}
+                t = datetime.datetime.fromtimestamp(max(map(os.path.getmtime, posted))).astimezone()
+            else:
+                continue
         except (OSError, ValueError, AttributeError):
             continue
-        if s.get("admitted", True) or not (s.get("ddp") or {}).get("sessions") or t < monday:
+        if s.get("admitted", True) or not ((s.get("ddp") or {}).get("sessions") or posted) or t < monday:
             continue
         if best is None or t > best[0]:
-            best = (t, os.path.basename(os.path.dirname(f)), s.get("verdict"), s.get("reason"))
+            best = (t, os.path.basename(d), s.get("verdict"), s.get("reason"))
     return best[1:] if best else None
 
 
@@ -4618,7 +4702,8 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     ddp_max_sessions: nothing is billed past the cap), then `bench matrix <cells> --ddp <id>` under
     gtimeout timeout_hours (it uploads what the bucket lacks, runs the sessions one after another, pulls,
     scrubs the logcats, writes the records, rebuilds the summary), then SESSION.json: admitted when the
-    sitting wrote records (DDP_REASON; anchor null), the sessions, jobs and device minutes. The unit's env
+    sitting wrote records (DDP_REASON; anchor null), the sessions, jobs and device minutes, and unknown_flags
+    when its runs carry flags scripts/run_flags.py does not know (the reason names them too). The unit's env
     (schedule.json) goes to the plan and the run alike: s26-ddp's BENCH_DDP_ALL_RUNTIMES=1 makes run_ddp wire
     each row's engine-build=, the weekly GPU rows' side build v0.21.0-pregpu (2026-12-19), with the
     sessions still one after another (the --all-runtimes flag would create them all first)."""
@@ -4641,6 +4726,9 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     if os.path.exists(os.path.join(ROOT, rel, "SESSION.json")) or glob.glob(
             os.path.join(ROOT, rel, "app-path-android", "*.json")):
         raise ConfigError(f"{rel} holds a sitting already: a second one today takes --suffix")
+    if ddp_asked(os.path.join(ROOT, rel)):
+        raise ConfigError(f"{rel} asked for a Device Run session already (its ddp/), which may be billed: look at "
+                          "it first; a second sitting today takes --suffix")
     rc, out = ddp_doctor()
     if rc != 0:
         fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("FAIL")]
@@ -4678,8 +4766,10 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
         return (EXIT_TIMEOUT if rc == 124 else EXIT_DEVICE), why, rel, []
     facts = ddp_facts(rel)
     want = set(plan["cells"])
-    have = {(r["runtime"], r["model_id"], r["task"]) for r in load_rows()
-            if r["campaign"] == rel and r["device"] == dev["identifier"]} & want
+    rows = [r for r in load_rows() if r["campaign"] == rel]
+    have = {(r["runtime"], r["model_id"], r["task"]) for r in rows if r["device"] == dev["identifier"]} & want
+    unknown = unknown_flags(rows)
+    named = "".join(f"; {text}" for text in unknown)     # for the ledger, as attempt() names them
     admitted = bool(have)
     reason = DDP_REASON if admitted else f"no record (bench matrix --ddp exit {rc}: {log_tail()})"
     write_session(rel, {"campaign": rel, "phase": "payload", "cells": cells, "device_key": key,
@@ -4692,16 +4782,17 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
                                 "device_minutes": facts["device_minutes"], "results": facts["results"],
                                 "plan": {"sessions": plan["sessions"], "jobs": plan["jobs"],
                                          "device_minutes_estimate": plan["device_minutes"]}},
+                        **({"unknown_flags": unknown} if unknown else {}),
                         **campaign_notes(rel)})
     log(f"ddp: {len(facts['sessions'])} Device Run sessions ({', '.join(facts['sessions']) or 'none'}), "
         f"{facts['jobs']} jobs {facts['results']}, {facts['device_minutes']} device-min; {len(have)} of "
         f"{len(want)} cells with records")
     log(f"render_dashboard exit {sh([PY, os.path.join(ROOT, 'scripts', 'render_dashboard.py')], timeout=300)[0]}")
     if rc == 124:
-        return EXIT_TIMEOUT, "timeout", rel, [rel]
+        return EXIT_TIMEOUT, "timeout" + named, rel, [rel]
     if not admitted:
-        return EXIT_DEVICE, reason, rel, [rel]
-    return EXIT_OK, "ok" if rc == 0 else f"ok; bench matrix --ddp exit {rc}", rel, [rel]
+        return EXIT_DEVICE, reason + named, rel, [rel]
+    return EXIT_OK, ("ok" if rc == 0 else f"ok; bench matrix --ddp exit {rc}") + named, rel, [rel]
 
 
 def ddp_slot(schedule, key, dev, args, cells=None, suffix=None):
@@ -4719,7 +4810,9 @@ def ddp_slot(schedule, key, dev, args, cells=None, suffix=None):
         log(f"CONFIG: {e}")
     if not args.dry_run:
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": camp or "",
-                "verdict": VERDICT_NAME.get(code, str(code)), "reason": one_line(reason), "exit": code,
+                "verdict": VERDICT_NAME.get(code, str(code)), "exit": code,
+                # room for unknown run flags: each names a record by its path
+                "reason": one_line(reason, 4000),
                 "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
     log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
     post_sitting(code, sitting, args.dry_run, post_args(args, sitting))
@@ -4927,8 +5020,9 @@ def part_sessions(parts, sessions, session_cells, whole=None):
 
 
 def parts_pending(parts, covered, monday):
-    """The tags of the parts with no admitted session since `monday` (part_sessions), in the week's order."""
-    return [p["tag"] for p in parts if not (covered[p["tag"]] and covered[p["tag"]][0][0] >= monday)]
+    """The tags of the parts with no admitted session since `monday` (part_sessions), in the week's order; a monthly
+    list's with none since the month's first Monday (dashboard_plan.turn_began)."""
+    return [p["tag"] for p in parts if not (covered[p["tag"]] and covered[p["tag"]][0][0] >= dashboard_plan.turn_began(p, monday))]
 
 
 def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, skip=None,
@@ -4969,7 +5063,7 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     if rerun:
         return None, (f"every part admitted this week; the rerun run alone ({len(rerun)} "
                       f"row{'s' if len(rerun) > 1 else ''} whose gate re-run release_by deferred)")
-    part = min(parts, key=lambda p: covered[p["tag"]][0][0])
+    part = min((p for p in parts if not p.get("every")), key=lambda p: covered[p["tag"]][0][0])
     return part, (f"every part admitted this week; the one whose newest session is the oldest "
                   f"({covered[part['tag']][0][0]:%F %H:%M})")
 
@@ -4979,7 +5073,8 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
     (`sessions`: device_sessions of the device, newest first; `session_cells`: campaign -> the cells file
     its SESSION.json names) -> {"set": "whole" (none of it: the sitting runs the set whole or in its
     storage halves, phase_b_halves) | [its split files still to run, in their order] | None (done),
-    "extras": [its extra files still to run, in their order]}. A session counts for the file its
+    "extras": [its extra files still to run: those marked every_week, then the others, the longest without a session
+    first]}. A session counts for the file its
     SESSION.json names: the set's file covers the set and its halves, a half or an extra file itself; a
     hand run with no SESSION.json covers the whole plan, as any admitted session covered the week until
     2026-10-31; a --cells file (a slot, a coverage run, a retake by hand) covers none of it. Since then a
@@ -5002,7 +5097,14 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
         rest = [f for f in split if f not in files] or None
     else:
         rest = "whole"
-    extras = [] if hand else [e["cells"] for e in dev.get("extra_cells", []) if e["cells"] not in files]
+    # "every_week" entries first, in their order; the others by the day of their last session, never run first: what a
+    # week leaves out, for want of room or for a lost night, is the first of them in the next
+    last = {}
+    for t, camp in sessions:
+        f = session_cells.get(camp)
+        last[f] = max(t, last.get(f, t))
+    order = lambda e: (0, 0.0) if e.get("every_week") else (1, last[e["cells"]].timestamp() if e["cells"] in last else 0.0)  # noqa: E731
+    extras = [] if hand else [e["cells"] for e in sorted(dev.get("extra_cells", []), key=order) if e["cells"] not in files]
     out = {"set": rest, "extras": extras}
     catalogs = {}
     rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs)
@@ -5049,7 +5151,7 @@ def left_tags(dev, left):
 def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, skip=None, session_cells=None,
                  session_gate=None):
     """The runs of the weekly plan a sitting makes when earlier sittings this week made the others
-    (plan_left), or None for the whole plan: nothing of it admitted this week, or all of it (a sitting by
+    (plan_left), or None for the whole plan in its order: nothing of it admitted this week, or all of it (a sitting by
     key on a week done runs it all again, as before), a device whose set is in parts (sitting_part), an
     explicit --cells file. A device in parts: only the rows a gate deferred this week ({"set": None, "extras":
     [], "rerun": rows}, week_rerun), else None; its part is sitting_part's."""
@@ -5069,7 +5171,7 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                  **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
     left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate)
     if not left.get("rerun") and ((left["set"] is None and not left["extras"]) or (
-            left["set"] == "whole" and len(left["extras"]) == len(dev.get("extra_cells", [])))):
+            left["set"] == "whole" and left["extras"] == [e["cells"] for e in dev.get("extra_cells", [])])):
         return None
     return left
 
@@ -5189,6 +5291,9 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
             # a lab unit uses no device on this host: never the firing's one device
             entry.update(state="ddp", detail=f"lab unit, decided after the attached device's sitting; "
                                              f"{entry['detail']}")
+            continue
+        if dev.get("no_list"):
+            entry.update(state="not-ready", detail=f"{dev['no_list']}; {entry['detail']}")
             continue
         pending = retakes.get(k, 0)
         retake_text = f"{pending} retake{'s' if pending != 1 else ''} pending"
@@ -6174,6 +6279,7 @@ def main():
         device_ids.merge(schedule.get("devices", {}))  # the ids live on this host (scripts/device_ids.py)
         register_devices(schedule)
         check_parts(schedule)
+        schedule, gone = without_gone(schedule)
         check_extra_catalogs(schedule)
         check_release_by(schedule)
         check_slots(schedule)
@@ -6181,7 +6287,14 @@ def main():
         NO_SEND = check_no_send(schedule.get("no_send_window"))
     except (OSError, ValueError) as e:
         print(f"schedule unreadable: {e}", file=sys.stderr)
+        if not args.dry_run and not args.evening_send:
+            now = time.strftime("%F %T")
+            ledger({"started": now, "ended": now, "device": args.only or args.device, "campaign": "",
+                    "verdict": VERDICT_NAME[EXIT_CONFIG], "reason": f"schedule unreadable, the job does not start with it: {one_line(e, 300)}",
+                    "exit": EXIT_CONFIG, "minutes": 0.0, "attempt": 1})
         return EXIT_CONFIG
+    for k, lists in gone.items():
+        print(f"WARN {k}: {gone_words(lists)}", file=sys.stderr)
     auto = args.device == "auto"
     if args.only is not None:
         odev = schedule.get("devices", {}).get(args.only)
@@ -6227,6 +6340,8 @@ def main():
             print(f"a dashboard sitting is already running on {key} (pid {other}); exit {EXIT_BUSY}")
             return EXIT_BUSY
     open_log("auto" if auto else key)
+    if not args.cells and not args.retake_only:
+        say_gone(schedule, gone, args)
     if not auto and dev.get("platform") == "ddp":
         # a lab unit by hand: its sitting, ledger line and post (no retake, no busy poll, one attempt)
         return ddp_slot(schedule, key, dev, args, cells=args.cells, suffix=args.suffix)

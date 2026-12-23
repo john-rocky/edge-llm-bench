@@ -5,7 +5,7 @@
 # llama-bench -p 1024 -n 0 -o json, then llama-bench -p 0 -n 256 -d 1024 -o json, both with
 # -ngl 99 -t 6 --device HTP0 (with -ub 1024) | GPUOpenCL: -t 6 and, on HTP0, -ub 1024 are the official
 # wrapper's llama-bench settings, -ngl 99 is added by this repo (every layer on the device);
-# coldRun false (llama-bench repeats in-process after its warmup run), never pooled with the task-prompt rows.
+# coldRun false (the counted repetition, -r 1 and -r 2, has a whole pass before it), never pooled with the task-prompt rows.
 # The 2026-10-08 records are one launch per run (llama-bench -p 1024 -n 256 -o json with the same flags).
 # Same GGUF files and cooldowns as the llama.cpp rows of matrices/dashboard-protocol1024-v1-android.cells;
 # the session anchor is the weekly llama.cpp CPU one.
@@ -13,17 +13,17 @@
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
-android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=npu engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf
 
-android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=npu engine-build=b11469-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3-1.7B-Q4_K_M.gguf
 
-android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=npu engine-build=b11469-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
-android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
 
-android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=npu engine-build=b11469-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
 
-android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=npu engine-build=b11469-snapdragon cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf
-android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=npu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf

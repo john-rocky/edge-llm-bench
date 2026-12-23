@@ -355,8 +355,7 @@ def requests_step():
         else:
             nxt.append(f"bisect {e.get('id')}: no command ({e.get('why_no_command')})")
     if not tool:
-        lines.append(f"  {rw.BISECT_TOOL} is not in this checkout: it comes after PR #4 (LiteRT-LM Android "
-                     "builds from a git ref), with the bisect commit on top of it")
+        lines.append(f"  {rw.BISECT_TOOL} is not in this checkout: `git pull` brings it")
     return lines, nxt
 
 
@@ -489,7 +488,7 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
         L += [f"          {ln.strip()}" for ln in lines[1:]]
         nxt += more
     if dry and code == dj.EXIT_OK:
-        billed = args.project or "run_ddp.py's default project"
+        billed = args.project or os.environ.get("BENCH_DDP_PROJECT") or "run_ddp.py's default project"
         nxt.insert(0, f"the run, billed to {billed}: {again(args)}")
     if camp and not dry:
         L.append(f"log       logs/dashboard-job/{datetime.date.today().isoformat()}-{key}.log; "
@@ -537,12 +536,11 @@ def main(argv=None):
 def run(args, key, unit, notes, on, cap):
     dry = args.dry_run
     for k, v in (("BENCH_DDP_PROJECT", args.project), ("BENCH_DDP_BUCKET", args.bucket)):
-        if v:
+        if v:  # without the flag the variable counts, as for `bench matrix --ddp`
             os.environ[k] = v
-        else:
-            os.environ.pop(k, None)
+    project, bucket = os.environ.get("BENCH_DDP_PROJECT"), os.environ.get("BENCH_DDP_BUCKET")
     say(f"lab unit {unit['display']}, key {key}, cells {unit['cells']}, project "
-        f"{args.project or '(run_ddp.py default)'}, bucket {args.bucket or '(run_ddp.py default)'}"
+        f"{project or '(run_ddp.py default)'}, bucket {bucket or '(run_ddp.py default)'}"
         + (" [dry-run: no network, nothing billed]" if dry else ""))
     say(f"steps: {STEPS}")
     for n in notes:

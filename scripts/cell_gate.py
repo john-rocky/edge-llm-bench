@@ -74,6 +74,7 @@ import json
 import statistics
 import sys
 
+DEGENERATE_RATIO = 0.5  # distinct / total 6-grams below this: a repetition loop (methodology/fairness-rules.md, section 4)
 DEGENERATE_MIN_CHARS = 60   # shorter samples are not judged (too few n-grams)
 OK_THERMAL = "nominal"      # the default --ok-thermal (comma list); compare.py reads the same value
 
@@ -129,7 +130,7 @@ def main():
     ap.add_argument("--spread-flag", type=float, default=5.0)
     ap.add_argument("--ok-thermal", default=OK_THERMAL,
                     help="comma list; empty/missing states always pass")
-    ap.add_argument("--degenerate-ratio", type=float, default=0.5,
+    ap.add_argument("--degenerate-ratio", type=float, default=DEGENERATE_RATIO,
                     help="distinct/total character 6-grams of outputSample below this = DEGENERATE")
     ap.add_argument("--jsonl")
     ap.add_argument("--previous", nargs="*", default=[],

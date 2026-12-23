@@ -1,6 +1,6 @@
 # 2026-10-19 Qwen3 0.6B candidate, iPhone (one sitting): the current Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
 # (catalog litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32, Hub a3c5d805; its Metal GPU engine fails to build on the
-# iPhone 18 Pro on LiteRT-LM v0.18.0, a generated kernel that does not compile) beside a local candidate
+# iPhone 18 Pro on LiteRT-LM v0.18.0, a generated kernel that does not compile) beside a file that is not on the Hub
 # (litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018: the same file's 2026-08-05 revision, Hub 8414150f,
 # with the current file's LlmMetadata; sha256 e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91), same
 # options row by row, the current file first in each pair (docs/dashboard-cells-v1.md "Qwen3 0.6B candidate (2026-10-19)").

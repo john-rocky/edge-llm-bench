@@ -73,7 +73,7 @@ def weekly_android_files(root):
         if device["platform"] in ("android", "ddp"):
             if device.get("cells"):
                 files.add(device["cells"])
-            for field in ("parts", "split", "extra_cells"):
+            for field in ("parts", "split", "extra_cells", "monthly"):
                 files.update(part["cells"] for part in device.get(field, []))
     return sorted(files)
 

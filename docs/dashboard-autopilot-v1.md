@@ -371,7 +371,7 @@ message, as before, or stays uncommitted.
 ## 7. Not covered
 
 - The bisect itself and the issue: §8 writes a bisect request and the draft beside it; running the
-  request (`scripts/engine_bisect.py`, billed lab sessions) and posting the draft are
+  request (`./bench bisect`, billed lab sessions; `docs/engine-bisect-v1.md`) and posting the draft are
   done by hand. The Developer Device Platform weekly slot (stage 4) is §9; a red point of the lab
   unit and a retake on it are not covered (its rows are no page red point, §9).
 - A `.gz` log and other binary files are not scrubbed (the checker does not read them either).
@@ -475,10 +475,10 @@ entry. Red stays and the engine label differs from the previous point's -> one p
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
 (`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's
 model on the Developer Device Platform (Galaxy S26 `ddp:m1q-36`, Pixel 8a `ddp:akita-35`; the
-iPhone and the Mac `none`), and, when `scripts/engine_bisect.py` is in the checkout, the command with `--good/--bad/--cells/--row/--verdict/--route`; without
-it the request says `tooling not on this branch` and stays. A Galaxy S26 CPU row carries a note:
+iPhone and the Mac `none`), and the command with `--good/--bad/--cells/--row/--verdict/--route`;
+`./bench bisect <id>` is the same walk (`docs/engine-bisect-v1.md`). A Galaxy S26 CPU row carries a note:
 the m1q-36 lab units started every 2026-10-15 run with a CPU ceiling below the cpu-cap line
-(`android/ddp/devices.json`), so a CPU verdict there may give no number. Beside each request,
+(`android/ddp/devices.json`); the bisect measures all its builds under that ceiling. Beside each request,
 `logs/dashboard-job/regression-<date>-<slug>.md`: the issue draft's skeleton in English and
 Japanese (the two points and the retake's number, their sittings and engine labels, the row, the
 command that re-measures it, the bisect command or why there is none, the profile). Red stays on
@@ -488,16 +488,14 @@ engine refs.
 
 **The per-op profile.** A retake row that is an Android LiteRT-LM CPU or GPU native-benchmark row
 adds `./bench profile <the retake cells file> --campaign <the payload campaign>` after the payload,
-inside the same sitting and hold: a control run and its `--enable_profiling` twin into the payload
-campaign's `profiles/` (`android/bench/run_profile.py`, `docs/profiling-subcommand-design.md`; the
-control's record is an ordinary speed run of the sitting, the twin's never is; the file's other
-rows go to `profiles/SKIPPED.txt`); `SESSION.json` `profile` holds its exit. No profile elsewhere,
-one reason each: a text task (the profile is `litert_lm_advanced_main --benchmark
---enable_profiling`, the native-benchmark rows' binary); the iPhone (no CLI on the phone, and the
-app's C API path has no profiling call); the Mac (the harness's runner goes through the C API; the
-pair runs by hand with the built CLI); the Developer Device Platform (`run_profile.py` drives an
-attached phone over adb); the NPU side build (no route covers it). The wiring is in place and
-printed by a dry run; it has not run on a phone yet (2026-10-18).
+inside the same sitting and hold: a control run, then the same row under the engine's timers and a
+sampling profiler, one page a row in the payload campaign's `profiles/` (`scripts/why_slow/`,
+`docs/profiling-subcommand-design.md`; the control's record is an ordinary speed run of the sitting,
+a profiled launch never is; the file's other rows go to `profiles/SKIPPED.txt`); `SESSION.json`
+`profile` holds its exit. The nightly job profiles nothing else. A text task or a lab phone is profiled by hand
+(`./bench profile <row>`, `--ddp` for a lab phone), the iPhone as `skills/profile-litert-lm-system/SKILL.md` says. On the
+Mac the command does not work yet, and the NPU side build has no route.
+The wiring is in place and printed by a dry run; it has not run on a phone yet (2026-12-23).
 
 **In the morning.** The ledger note of the night's post: `red: page and bench agree (<n> red
 points)` or `red: mismatch …`, then one phrase per eligible drop in the sitting (`retake <id> queued`,
@@ -506,8 +504,9 @@ points)` or `red: mismatch …`, then one phrase per eligible drop in the sittin
 v0.18.0, speed:decode<=-5%, route ddp:m1q-36 (tooling not on this branch …)`); `page cells: …` as
 §4. Before all of these stands `run flag '<flag>' is not in TABLE of scripts/run_flags.py … (<record>)`
 when a run carries a flag no reader knows: that run is in no number until the table says what the flag
-does. The state files and drafts are local (`logs/` is ignored); the retake sittings' campaigns are
-committed as any sitting's.
+does. A sitting is held for it (`unknown-flag`) only where a row would lose its number; the line then ends with
+what posts it: the table in `scripts/run_flags.py` to add the flag to, and the command. The state files
+and drafts are local (`logs/` is ignored); the retake sittings' campaigns are committed as any sitting's.
 
 **Where a person is needed.** Running a bisect request (billed lab sessions; look at
 the route and the row first); posting a draft; a retake that stays red on the same engine build,
@@ -541,13 +540,19 @@ by the Monday 02:00 firing (changed 2026-10-18; the first real sitting ran on a
 Sunday night); the next one comes at the first firing at least six days after it, after that
 firing's attached sitting, so the slot recurs every six to seven days. `--no-ddp` skips it at a firing;
 `dashboard_job.py s26-ddp` runs it by hand (no week check, as for any explicit key; a second sitting
-the same day takes `--suffix`).
+the same day takes `--suffix`,
+also after one that was cut off before it wrote `SESSION.json`).
 
 **The switch.** `ddp_weekly` true in the checkout's `switch.local.json` turns the slot on (§3).
 If another host runs the weekly DDP set, set
 it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (0 as committed) caps the sitting: the plan
 of `bench matrix --ddp --dry-run` (no gcloud, no network) counts the Device Run sessions before
 anything is billed, and a plan over the cap starts nothing (exit 2).
+
+When the weekly run with every runtime (`./bench cloud-week`, below) covers `m1q-36`, set `ddp_weekly` false in the
+`switch.local.json` that turns it on, once that run's first folder is on the page: until then the slot is the only source of
+these rows, after that both measure the same rows.
+`cloud_week_import.py` prints a note as long as both are on.
 
 **The sitting.** No hold, no reboot, no anchor phase. Preflight: `scripts/doctor.py`'s `check_ddp`
 alone (gcloud on PATH and signed in, huggingface_hub, the pinned engine files in
@@ -569,7 +574,7 @@ the name in `ddp/operation-create-<n>.json` pulls it).
 **No anchor, what it means.** Nothing compares the sitting with an earlier one before it is
 admitted (each job may land on another unit and firmware build, and DDP has no session anchor): each
 run stands on its own marks — `cpu-capped` / `cpu-capped-at-start` with the clock ceilings it read,
-the text check on the 1K task, the unit's build fingerprint and serial (`device.ddp`,
+the text check on the 1K task, the unit's build fingerprint and serial hash (`device.ddp`,
 `conditions.ddp`). The summary names the device `SM-S942U1 (DDP m1q-36)`, so these rows never pool
 with the attached Galaxy S26's.
 
@@ -609,6 +614,23 @@ the Regression section's two models, which no earlier DDP sitting on the page co
 settles it (its check reading a stand-in cell against the phone's own newest point, or no stand-in for
 the Regression section's cells), a lab-unit sitting newer than the phone's own fails that check, and the
 post leaves the page uncommitted (the bench commit stands; the ledger says `FAIL check_regression`).
+
+**A weekly run with every runtime.** `./bench cloud-week` measures LiteRT-LM and the other runtimes in turns on one lab phone
+per model and calls its `hook` once per finished folder (one phone model,
+`<date>-cloud-<week, or the setting name>-<device>-<android|ios>`; `<date>-cloud-release-…` is the run a new release starts). On the
+host that renders the page the hook is
+
+```bash
+python3 <this checkout>/scripts/cloud_week_import.py <folder> [--check | --no-post]
+```
+
+It checks the folder (closed, whole, nothing counted twice, no serial number, no path of a person's folder), copies it into
+`results/raw`, writes its `SESSION.json` in the form of the job's lab sessions and runs the post. A folder whose run calls
+itself `partial` comes in as well, one with a crashed launch too: the rows with a number count, each other row keeps its reason
+(`SESSION.json` `cloud_week.rows_without_number`), and the checker reads its `FAILURES.txt` lines as notes. A second call with the
+same folder changes nothing; other contents under the same name are refused. The checkout has to be on `main`. Exit codes and
+the order of the checks are in the script's head. Its campaign names carry no `dashboard`, so these runs never stand in for the
+attached phone and never answer "is `s26-ddp` due".
 
 ## 10. Stage 5: the one command on a host with no phone
 
@@ -662,7 +684,7 @@ functions (`job_overrides`); `scripts/dashboard_job.py` is unchanged.
 - `--no-commit` runs the post's own `--dry-run` over the sitting: the check and the message it would
   commit; nothing is scrubbed, committed or written.
 
-**What the host needs.** README "Run the Android cells on a Developer Device Platform phone", steps
+**What the host needs.** `docs/ddp-phone.md`, "Step by step", steps
 1 and 2 (gcloud signed in, a project with the Device Run API enabled and a bucket in it, python3 >=
 3.10 with `huggingface_hub`, the pinned engine files), git's `user.name` and `user.email`, which
 the post's commit is made with, and `ops/autopilot/switch.local.json` with the sessions one sitting may start,
@@ -676,8 +698,8 @@ for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and no
   `push_bench` column says what would have been pushed. A host that sends its results to its own `origin` sets
   `push_bench` true in its `switch.local.json`; with no page repo there is no page commit to push.
 - Retakes: a red point's retake is a sitting of the bench host's attached phone, run by its job.
-- The bisect: a request's command runs `scripts/engine_bisect.py`; without the
-  tool in the checkout the screen says so.
+- The bisect: a request's command runs `scripts/engine_bisect.py` (`docs/engine-bisect-v1.md`), by a
+  person.
 - Red points of the sitting itself: a lab unit's rows make no series of the page's rule (m1q-36's
   are the page's stand-in rows, which its regression leaves out; akita-35's device is not one of
   the page's devices), so the red points are the page's, from the attached phones' sittings.
@@ -758,8 +780,8 @@ cells with their runs off. `--dry-run` writes no file and prints what it would.
 
 **Android differs.** Its runner checks the stored decoded text at capture time and writes
 `conditions.textCheck` into the record; the checker leaves those cells alone, writes no
-`text_screen.json` for an Android dir, and an Android cell the runner did not check still holds on
-`reply-*`.
+`text_screen.json` for an Android dir. An Android cell the runner did not check holds on `reply-empty`;
+a reply that repeats itself or is off the question is a note there too, since its number stands with that beside it.
 
 **What a person reads** is unchanged: the screen is lexical (PASS means on the subject, not
 correct), and the checker's markdown lists one reply per cell. A cell that is text-fail by the screen

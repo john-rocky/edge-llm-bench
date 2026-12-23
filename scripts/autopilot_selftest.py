@@ -44,7 +44,7 @@ ON_TASK = ("On-device AI means the model runs on your phone itself instead of a 
 # its raw log; FAKE_TEXT=FAIL a text check that failed on every run, FAKE_RECORDS=0 none) and rebuilds the summary, then exits
 # FAKE_BENCH_RC. Every call is a line in bench-calls.jsonl, with the project and bucket it was handed.
 FAKE_BENCH = r'''#!__PYTHON__
-import json, os, subprocess, sys
+import hashlib, json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 a = sys.argv[1:]
 with open(os.path.join(HERE, "bench-calls.jsonl"), "a") as fh:
@@ -92,7 +92,7 @@ if os.environ.get("FAKE_RECORDS") != "0":
             rec = {"schemaVersion": 1, "id": f"{camp}-{i}", "runtime": arm, "engineVersion": "v0.18.0",
                    "model": {"id": model}, "task": task, "timestamp": f"2026-10-18T00:0{i}:00Z",
                    "device": {"modelIdentifier": os.environ.get("FAKE_MODEL", "Fake 8a"), "systemName": "Android",
-                              "ddp": {"deviceId": ddp_id, "serial": "FAKEUNIT1"}},
+                              "ddp": {"deviceId": ddp_id, "serialSha256": hashlib.sha256(b"FAKEUNIT1").hexdigest()}},
                    "parameters": {"maxTokens": 128},
                    "metrics": {"decodeTokensPerSecond": 20.0, "promptTokenCount": 19, "generatedTokenCount": 128,
                                "coldRun": True, "firstEver": i == 0},
@@ -260,6 +260,13 @@ def main():
     with started_commands() as seen:
         code, lines = run_autopilot(ap, "--ddp", "akita-35", "--dry-run", "--project", "selftest-project",
                                     "--bucket", "gs://selftest-bucket")
+    os.environ.update(BENCH_DDP_PROJECT="env-project", BENCH_DDP_BUCKET="gs://env-bucket")
+    code_env, lines_env = run_autopilot(ap, "--ddp", "akita-35", "--dry-run")
+    kept = os.environ.pop("BENCH_DDP_PROJECT", None), os.environ.pop("BENCH_DDP_BUCKET", None)
+    ok(kept == ("env-project", "gs://env-bucket") and has(lines_env, "project env-project, bucket gs://env-bucket")
+       and has(lines_env, "billed to env-project"),
+       f"no --project and no --bucket: BENCH_DDP_PROJECT and BENCH_DDP_BUCKET stay for the run and are named "
+       f"(exit {code_env}, after the call {kept})")
     # as committed, with no switch.local.json: the plan is printed, and that the run would start nothing
     dj.SWITCH = os.path.join(tmp, "committed", "switch.json")
     with open(real_switch) as fh:

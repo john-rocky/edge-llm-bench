@@ -68,7 +68,8 @@ NATIVE_TASK = re.compile(r"^native-benchmark-\d+x\d+$")
 # endurance-chat-<N>m — multi-turn endurance sessions (methodology/endurance.md);
 # duration is part of the task id, like the long-context sweep variants.
 ENDURANCE_TASK = re.compile(r"^endurance-chat-\d+m$")
-BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+)$")
+# b13368-snapdragon: llama.cpp's build for the GPU, as its records name it; own-: a build that is no release
+BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+(-snapdragon)?|own-[a-z0-9][a-z0-9._-]*)$")
 
 
 def beside_builds(runtime, backend, tag):
@@ -86,10 +87,13 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
             # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
             "beside",
-            # DDP only: two rows with one pair=<label> (an old and a new file of one model) run as one lab job on
-            # one unit, launches alternating, so their timing compares (android/ddp/run_ddp.py; other routes
-            # run the rows as usual)
+            # DDP only: two rows with one pair=<label> (an old and a new file of one model, or one file on two engine
+            # builds) run as one lab job on one unit, launches alternating, so their timing compares
+            # (android/ddp/run_ddp.py; other routes run the rows as usual); with turns= as two rows of that job
             "pair",
+            # DDP only: all rows with one turns=<label>, whatever their runtime, backend, build or file, run as one lab job
+            # on one unit, launch by launch in turns (android/ddp/turns.py)
+            "turns",
             # litert-lm on Mac / iPhone: where a task run stops at its output budget — engine (the
             # default: the engine's maxOutputTokens, counters over exactly the budget, as the Android
             # CLI's --max_output_tokens rows) or drain (the legacy path: the app caps and drains)
@@ -249,12 +253,31 @@ def parse_line(line):
     return plat, rt, mid, task, opts
 
 
+MODEL_SIZE = re.compile(r"([a-z]+(?:[\d.]+|-\d)?)-(e?\d+(?:\.\d+)?[bm])(?![a-z0-9])")
+
+
+def rest_errors(rests):
+    """The rest between passes of the ios CPU text rows of one file, (where, model id, seconds or 0) each: all rows rest or
+    none does, and every engine's row of one model (family and size as the id has them) rests for the same time."""
+    out, by_model = [], {}
+    for where, mid, seconds in rests:
+        if bool(seconds) != bool(rests[0][2]):
+            out.append(f"{where}: cool-wait= on some of the ios CPU text rows only ({rests[0][0]} "
+                       f"{'has' if rests[0][2] else 'has none'}): one engine would rest and the other not")
+        m = MODEL_SIZE.search(mid.lower())
+        first, want = by_model.setdefault(m.groups() if m else mid, (where, seconds))
+        if seconds and want and seconds != want:
+            out.append(f"{where}: cool-wait={seconds}, but {first} has {want} for the same model")
+    return out
+
+
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
     seen = {}
     anchors_by_platform = set()
     platforms_in_file = set()
+    rests = []  # (where, model id, cool-wait) of the ios CPU text rows
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
             line = raw.split("#", 1)[0].strip()
@@ -270,12 +293,18 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: unknown platform {plat!r}")
             if rt not in RUNTIMES:
                 errors.append(f"{where}: unknown runtime {rt!r}")
-            # cool-wait=<s>: the iPhone app's --native-cool-wait (a pause before every benchmark() call,
-            # longer while the phone is warm; scripts/bench_matrix_iphone.sh): ios protocol rows only
-            if "cool-wait" in opts and not (
+            # cool-wait=<s>: the iPhone app's pause (longer while the phone is warm; scripts/bench_matrix_iphone.sh), before
+            # every pass of a protocol row (--native-cool-wait) or between the passes of a CPU text row (--cool-wait).
+            # Back to back, a CPU row falls from pass to pass on every engine, the thermal state still nominal, so the CPU
+            # text rows of one file rest alike (rest_errors).
+            cpu_text = plat == "ios" and not NATIVE_TASK.match(task) and (
+                opts.get("backend") == "cpu" or rt in ("executorch", "onnxruntime-genai"))
+            if cpu_text:
+                rests.append((where, mid, int(opts.get("cool-wait", 0))))
+            if "cool-wait" in opts and not cpu_text and not (
                     plat == "ios" and rt in ("litert-lm", "mlx-swift", "llama.cpp") and NATIVE_TASK.match(task)):
-                errors.append(f"{where}: cool-wait= is for ios litert-lm / mlx-swift / llama.cpp "
-                              "native-benchmark rows only")
+                errors.append(f"{where}: cool-wait= is for ios CPU text rows and for ios litert-lm / mlx-swift / "
+                              "llama.cpp native-benchmark rows only")
             elif "cool-wait" in opts and int(opts["cool-wait"]) < 1:
                 errors.append(f"{where}: cool-wait must be positive")
             if rt == "uzu":
@@ -669,6 +698,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 if mid not in catalog.get(rt, []):
                     errors.append(f"{where}: model id {mid!r} not in the "
                                   f"{rt} catalog (side-loaded? add local=1)")
+    errors.extend(rest_errors(rests))
     if require_anchor:
         for plat in sorted(platforms_in_file - anchors_by_platform):
             errors.append(f"{path}: no anchor=1 cell for platform {plat!r} "
@@ -761,11 +791,62 @@ def check_rungs(tags, schedule_path=DEFAULT_SCHEDULE, root=ROOT):
     return errors
 
 
+# the whole plans that scheduled lists of the Galaxy S26 are parts of
+PLAN_LISTS = ("matrices/dashboard-npu-v1-android-s26.cells", "matrices/dashboard-npu-protocol1024-v1-android-s26.cells")
+PIN_KINDS = {"litert-lm": ("", "-pregpu"), "llama.cpp": ("", "-snapdragon")}   # the builds android/engine-pins.json has of a release
+RELEASE_BUILD = re.compile(r"^(?:b\d+|v\d+(?:\.\d+)+)(-pregpu|-snapdragon)?$")
+STAYS = re.compile(r"^# engine-build (\S+) stays: \S")
+
+
+def lists_that_run(schedule_path=DEFAULT_SCHEDULE, root=ROOT):
+    """The cells files that the recurring job and ./bench cloud-week run, and PLAN_LISTS, as paths under the checkout."""
+    from cloud_week import settings
+    with open(schedule_path, encoding="utf-8") as fh:
+        names = set(re.findall(r'"(matrices/[^"\s]+\.cells)"', fh.read()))
+    names |= {*settings.LISTS.values(), *settings.FIRST_LISTS.values(), *PLAN_LISTS}
+    return sorted(name for name in names if (Path(root) / name).is_file())
+
+
+def check_builds(root=ROOT, schedule_path=DEFAULT_SCHEDULE, write=False):
+    """The Android rows of the lists that run whose engine-build= is not a build of the pinned release -> errors, one a list
+    and build. A list may keep one with a line `# engine-build <label> stays: <why>`; a row with beside= shows another
+    release on purpose. `write`: move the rows to the pinned release's build of the same kind instead."""
+    pins = json.loads((Path(root) / "android" / "engine-pins.json").read_text(encoding="utf-8"))
+    errors = []
+    for name in lists_that_run(schedule_path, root):
+        path = Path(root) / name
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        stays, old = {m[1] for line in lines if (m := STAYS.match(line))}, Counter()
+        for i, line in enumerate(lines):
+            words = line.split("#", 1)[0].split()
+            if len(words) < 4 or words[0] != "android" or words[1] not in PIN_KINDS:
+                continue
+            opts = dict(w.split("=", 1) for w in words[4:] if "=" in w)
+            build, pin = opts.get("engine-build"), pins["android_pins"][words[1]]
+            if build is None or "beside" in opts or build in stays or build in [pin + kind for kind in PIN_KINDS[words[1]]]:
+                continue
+            release = RELEASE_BUILD.match(build)   # None: a build of our own, which no release replaces by itself
+            kind = (release[1] or "") if release else ""
+            if write and release and pin + kind in pins[words[1]]:
+                lines[i] = re.sub(rf" engine-build={re.escape(build)}(?!\S)", f" engine-build={pin + kind}", line)
+            else:
+                old[words[1], build, pin + kind] += 1
+        if write:
+            path.write_text("".join(lines), encoding="utf-8")
+        errors += [f"{name}: {n} {runtime} rows name the build {build}, and the pin is {pin}: run scripts/validate_cells.py "
+                   f"--check-builds --write, or write into the list why it stays: # engine-build {build} stays: ..."
+                   for (runtime, build, pin), n in sorted(old.items())]
+    return errors
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="*")
     ap.add_argument("--check-rungs", action="store_true",
                     help="check the measured partition of the given Mac schedule part tags (default: all with rungs)")
+    ap.add_argument("--check-builds", action="store_true",
+                    help="every list that runs names builds of the pinned releases (android/engine-pins.json), or says why not")
+    ap.add_argument("--write", action="store_true", help="with --check-builds: move the rows to the pinned builds")
     ap.add_argument("--catalog", help="yardstick list --json output")
     ap.add_argument("--require-anchor", action="store_true")
     ap.add_argument("--schedule", default=DEFAULT_SCHEDULE,
@@ -778,8 +859,15 @@ def main():
         if not errors:
             print(f"OK Mac rungs: {', '.join(args.files) or 'all scheduled parts with rungs'}")
         return bool(errors)
+    if args.check_builds:
+        errors = check_builds(schedule_path=args.schedule, write=args.write)
+        for e in errors:
+            print(f"ERROR {e}")
+        if not errors:
+            print(f"OK builds of {len(lists_that_run(args.schedule))} lists")
+        return bool(errors)
     if not args.files:
-        ap.error("provide cells files or --check-rungs")
+        ap.error("provide cells files, --check-rungs or --check-builds")
     catalog = load_catalog(args.catalog) if args.catalog else None
     failed = False
     for path in args.files:

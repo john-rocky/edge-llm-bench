@@ -100,8 +100,8 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import DEVICE_DISPLAY  # noqa: E402
-from build_summary import cpu_cap_drop_of  # noqa: E402
-from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT  # noqa: E402
+from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
+from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import load_records, parse_time, read_session, short  # noqa: E402
 import switches  # noqa: E402
 from running_script import script_words  # noqa: E402
@@ -178,14 +178,15 @@ ACTION = {
     "failures": "read FAILURES.txt and the cell's log: re-run the cell, or commit by hand with the reason",
     "flagged": "LEVEL: a targeted retake; DEGENERATE: read the sample, never quote the rate (job doc §5)",
     "text-fail": "read the stored text of the failing runs before the numbers enter the record (fairness-rules §12)",
+    "unknown-flag": "say in TABLE of scripts/run_flags.py whether the flag ends the run (read the run's log), commit that line, post again",
     "engine-stamp": "the records stamp an engine off the pin registry: a pin bump (a person decides) or a stale registry",
     "pin-drift": "an older LiteRT-LM release than another platform's pin that day: bump this platform's pin (a person decides) and re-measure; never allow-listed",
     "protocol-off": "a LiteRT-LM headline cell off the protocol (context 2048; the protocol cell 1024 / 256): re-measure it at the protocol; never allow-listed",
     "prompt-tokens": "the prompt did not reach the engine whole: read the run's log (Prefill Turn 1) and the bundle's chat template",
     "prompt-newtag": "first sitting on this build, prompt count far from other builds': read the log before the numbers count",
     "reply-empty": "read the replies (session_check.py --markdown lists one per cell)",
-    "reply-loop": "read the replies: a loop is a failed run (fairness-rules §4)",
-    "reply-off-task": "read the replies: an answer to another question is a failed run",
+    "reply-loop": "read the replies: the number of a loop stands with the reason beside it, in no order (fairness-rules §4)",
+    "reply-off-task": "read the replies: the number of an answer to another question stands with the reason beside it, in no order",
     "gen-budget": "the run decoded past its budget: read the log (thought channel?) before the rate counts; a DDP sitting's LiteRT-LM short-chat cells after a LiteRT-LM pin move: litert_lm_main never applies --max_output_tokens and only the DDP route's records name the budget (dad937b1), so once one log reads as a whole reply with the attached phones' count, ops/session-check/allow-list.tsv takes a line for the new tag",
     "invalid-decode": "'Invalid decode' lines void the rate: read the log",
     "gpu-accelerator-static": "a GPU row not on Google's prebuilt GPU accelerator (the record's gpuAccelerator, or its log's registration line): re-measure the cell on a build whose log says 'Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered' (the side build v0.19.0-pregpu, android/README.md); an allow-list line only with the commit that says why this build's GPU number counts",
@@ -514,6 +515,16 @@ def verdict_of(r):
     return "HOLD" if live else "PASS"
 
 
+def flag_step(results, held, dirs):
+    """The ledger's words for a sitting that an unknown run flag holds: it waits, and what posts it. "" for another hold."""
+    flags = sorted({flag for r in results if r["name"] in held for f in r["findings"]
+                    if f["rule"] == "unknown-flag" and not f.get("allowed_by") and not f.get("waived")
+                    for flag in re.findall(r"'([^']+)'", f["detail"].rpartition("does not know")[2])})
+    return (f"; this sitting waits for a person: add {', '.join(flags)} to TABLE in scripts/run_flags.py (TELLS = harmless, "
+            "the run counts; ENDS = bad, it does not), commit that line, then run: python3 scripts/dashboard_post.py "
+            + " ".join(dirs)) if flags else ""
+
+
 def write_reviews(top, dirs, results, verdicts, why):
     """REVIEW.md in every dir of a sitting that was not committed: its findings with what a
     person does, the other dirs' verdicts, how to post again."""
@@ -662,7 +673,8 @@ def sitting_facts(top, dirs, results=None):
                 ident = (rec.get("device") or {}).get("modelIdentifier")
                 if ident:
                     hand_devices.add(ident)
-            unit = ((rec.get("device") or {}).get("ddp") or {}).get("serial")
+            ddp = (rec.get("device") or {}).get("ddp") or {}
+            unit = ddp.get("serialSha256") or ddp.get("serial")  # "serial": a record of an older checkout
             if unit:
                 units.add(unit)
             cond = rec.get("conditions") or {}
@@ -672,8 +684,9 @@ def sitting_facts(top, dirs, results=None):
                 text_pass += tc.get("status") == "PASS"
             if "cpu-capped" in (cond.get("protocolFlags") or []):
                 # the renderer's cpu-cap-rule (render_leaderboard.arm_row), as session_check notes it
-                drop = cpu_cap_drop_of(rec)
-                if rec.get("runtime") in CPU_CAP_EXEMPT_ARMS or (drop and float(drop) <= CPU_CAP_MAX_DROP_PCT):
+                if shallow_cap({"runtime": rec.get("runtime"), "platform": platform_of(rec), "task": rec.get("task"),
+                                "engine_version": rec.get("engineVersion"),
+                                "cpu_capped": "true", "cpu_cap_drop_pct": cpu_cap_drop_of(rec)}):
                     capped_in += 1
                     arms_in[rec.get("runtime") or "?"] += 1
                 else:
@@ -1525,7 +1538,7 @@ def recover_page(repo, sha, require_divergent=False):
 # one runs from would change its scripts and cells files between two of its steps (the agent
 # operating notes: the main tree is not fast-forwarded under a night sitting)
 DRIVER_SCRIPTS = ("dashboard_job.py", "autopilot.py", "bench_matrix_mac.sh", "bench_matrix_iphone.sh",
-                  "run_campaign.py", "run_cell.py", "run_profile.py", "run_ddp.py")
+                  "run_campaign.py", "run_cell.py", "why.py", "run_ddp.py")
 DRIVER_BENCH = ("matrix", "dashboard-job", "autopilot", "profile", "regress")
 
 
@@ -1989,7 +2002,8 @@ def post(top, dirs, sw, args, row, tmp):
     row["check"] = " ".join(f"{n}={verdicts.get(n, '?')}" for n in names)
     for n, left, what in waived:
         log(f"--allow-subset: {n}: {left} ({what}) left out of this commit")
-    # a flag no reader knows costs its own runs, never the sitting: the ledger note names it and the record
+    # a flag no reader knows costs its own runs, and holds the sitting only where it empties a row that had a number
+    # (the checker's unknown-flag): either way the ledger note names it and the record
     unknown = [text for r in results for text in r.get("unknown_flags") or []]
     notes += unknown
     for text in unknown:
@@ -1999,7 +2013,7 @@ def post(top, dirs, sw, args, row, tmp):
         rules = sorted({f["rule"] for r in results if r["name"] in held for f in r["findings"]
                         if not f.get("allowed_by") and not f.get("waived")})
         why = (f"{', '.join(f'{n} {verdicts.get(n)}' for n in held)} (rules: {', '.join(rules)}); "
-               "a sitting is committed whole or not at all")
+               "a sitting is committed whole or not at all" + flag_step(results, held, dirs))
         notes.append("held: " + why)
         row["note"] = "; ".join(notes)
         if args.dry_run:
