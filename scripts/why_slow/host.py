@@ -325,10 +325,10 @@ def linux(sides, args, keep):
                 metrics, why = {}, None
                 try:
                     if side["runtime"] == runner.engines.LLAMA:
-                        for metrics, _, _, _ in runner.llama_runs(argv, side["env"], side["task"], None, log, wait, cpus):
+                        for metrics, *_ in runner.llama_runs(argv, side["env"], side["task"], None, log, wait, cpus):
                             pass
                     else:
-                        for metrics, _, _, _ in runner.litert_runs(argv, side["env"], log, wait, cpus):
+                        for metrics, *_ in runner.litert_runs(argv, side["env"], log, wait, cpus):
                             pass
                 except (ValueError, OSError) as e:
                     why = str(e)

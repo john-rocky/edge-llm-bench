@@ -40,7 +40,8 @@ Read = collections.namedtuple("Read", "at mb mark")     # seconds after the laun
 Part = collections.namedtuple("Part", "name begin end")
 Row = collections.namedtuple("Row", "name begin end start highest last")
 LOADED_BEFORE = "The load is not in this record: an earlier pass of the same process loaded the model."
-LETTERS = {"load": "L", "prompt": "P", "reply": "R", "rest": "-", "after": "."}
+LETTERS = {"load": "L", "prompt": "P", "reply": "R", "again": "S", "rest": "-", "after": "."}
+TITLES = {"again": "second prompt turn", "after": "after the reply", "rest": "between two passes"}
 
 
 # ---- the reads -------------------------------------------------------------------------------------------------------
@@ -70,10 +71,12 @@ def seconds(text):
 
 
 def in_turn(load, passes, ends=None):
-    """load, then each pass's prompt and reply. ends: when each reply ended; without it one follows the other."""
+    """load, then each pass's prompt and reply, and a second prompt turn after the reply. ends: when each pass ended;
+    without it one follows the other."""
     parts, now = [], load
-    for i, (prompt, reply) in enumerate(passes):
-        end = ends[i] if ends else now + prompt + reply
+    for i, (prompt, reply, *again) in enumerate(passes):
+        done = ends[i] if ends else now + prompt + reply + sum(again)
+        end = done - sum(again)
         begin = end - reply - prompt
         if not parts:
             parts.append(Part("load", 0.0, begin))
@@ -82,7 +85,9 @@ def in_turn(load, passes, ends=None):
         else:
             begin = now
         parts += [Part("prompt", begin, end - reply), Part("reply", end - reply, end)]
-        now = end
+        if sum(again):
+            parts.append(Part("again", end, done))
+        now = done
     return parts
 
 
@@ -91,10 +96,12 @@ def litert_parts(output):
     load = re.search(r"Init Total: ([\d.]+) ms", output)
     passes = []
     for block in output.split("BenchmarkInfo:")[1:]:
-        prompt, reply = (sum(seconds(d) for d in re.findall(rf"{turn} Turn \d+: Processed \d+ tokens in (\S+) duration", block))
-                         for turn in ("Prefill", "Decode"))
-        if prompt and reply:
-            passes.append((prompt, reply))
+        prompts, replies = ([seconds(d) for d in re.findall(rf"{turn} Turn \d+: Processed \d+ tokens in (\S+) duration", block)]
+                            for turn in ("Prefill", "Decode"))
+        # A second prompt turn beside one reply comes after that reply: the time to the first token holds the first turn alone,
+        # and the log's first decode step stands right behind it
+        if prompts and replies:
+            passes.append((sum(prompts[:len(replies)]), sum(replies), sum(prompts[len(replies):])))
     if not load or not passes:
         return []
     load = float(load[1]) / 1000
@@ -171,6 +178,10 @@ def android_run(record, log):
         notes.append("The engine's log does not say when the load ended or the reply began, so the run stands here as one part."
                      + longest_reply(record))
         return reads, [Part("load, prompt and reply", 0.0, end)], notes
+    if any(p.name == "again" for p in parts):
+        more = sorted(set(map(int, re.findall(r"Prefill Turn 2: Processed (\d+) tokens", output))))
+        notes.append(f"After the reply the engine read {' or '.join(map(str, more))} more tokens: its log has a second prompt turn. The "
+                     "record's speeds leave it out.")
     if parts[-1].end <= reads[-1].at:
         parts.append(Part("after", parts[-1].end, end))
     notes.append(f"The reads carry no time. They are laid out from 1 s after the launch, one every {step:.2f} s, so the edge between two "
@@ -213,15 +224,26 @@ def table_of(reads, parts):
             for p, own, high in zip(parts, inside, peaks)]
 
 
-def said_of_the_highest(table):
-    """In which part the run came near its highest value first."""
+def rose_in(reads, parts, table):
+    """The parts in which the run can have come near its highest value first: it did so between two reads, and those can lie in
+    two parts or more."""
+    top = max(row.highest for row in table if row.highest is not None)
+    i = next((i for i, read in enumerate(reads) if max(read.mb, read.mark or 0) >= NEAR * top), None)
+    if i is None:
+        return []
+    return list(dict.fromkeys(p.name for p in parts[part_at(parts, reads[i - 1].at if i else 0.0):part_at(parts, reads[i].at) + 1]))
+
+
+def said_of_the_highest(table, names=()):
+    """In which part the run came near its highest value first. names: rose_in; more than one = the reads do not say in which."""
     top = max(row.highest for row in table if row.highest is not None)
     first = next(row for row in table if row.highest is not None and row.highest >= NEAR * top)
-    where = {"after": "after the reply", "rest": "between two passes"}.get(
-        first.name, f'in the part "{first.name}"' if " " in first.name else f"in the {first.name}")
+    where = [{"after": "after the reply", "rest": "between two passes", "again": "in the second prompt turn, after the reply"}.get(
+        name, f'in the part "{name}"' if " " in name else f"in the {name}") for name in names or [first.name]]
     if first.name == "load, prompt and reply":
         return f"The highest value is {top:,.0f} MB."
-    return f"The highest value is {top:,.0f} MB. The run first came within 2 % of it {where}."
+    return (f"The highest value is {top:,.0f} MB. The run first came within 2 % of it {' or '.join(where)}"
+            + ("." if len(where) == 1 else ": it rose between two reads, and they do not say in which of these."))
 
 
 def titles(table):
@@ -230,8 +252,8 @@ def titles(table):
     count, out = collections.Counter(), []
     for row in table:
         count[row.name] += 1
-        plain = {"after": "after the reply", "rest": "between two passes"}.get(row.name, row.name)
-        out.append(f"{plain}, pass {count[row.name]}" if passes > 1 and row.name in ("prompt", "reply") else plain)
+        plain = TITLES.get(row.name, row.name)
+        out.append(f"{plain}, pass {count[row.name]}" if passes > 1 and row.name in ("prompt", "reply", "again") else plain)
     return out
 
 
@@ -246,7 +268,7 @@ def drawing(reads, parts):
     letters = "".join(LETTERS.get(parts[part_at(parts, g[0].at)].name, " ") for g in groups)
     lines.append(f"{0:>8} +" + "-" * len(values))
     if letters.strip():
-        names = {"L": "load", "P": "prompt", "R": "reply", "-": "between two passes", ".": "after the reply"}
+        names = {"L": "load", "P": "prompt", "R": "reply", "S": "second prompt turn", "-": "between two passes", ".": "after the reply"}
         lines += [" " * 10 + letters, " " * 10 + ", ".join(f"{k} {names[k]}" for k in names if k in letters)]
     return ["  MB", *(line.rstrip() for line in lines), f"{'':10}one column = {each * (reads[1].at - reads[0].at) if len(reads) > 1 else SPACING:.1f} s"]
 
@@ -288,7 +310,7 @@ def tell_reads(record, reads, parts, notes):
     if table[0].name == "prompt":
         print(f"The highest value is {max(row.highest or 0 for row in table):,.0f} MB, and {reads[0].mb:,.0f} MB were in use when the prompt began.\n{LOADED_BEFORE}")
     else:
-        print(said_of_the_highest(table))
+        print(said_of_the_highest(table, rose_in(reads, parts, table)))
     short = [f"{name} ({row.end - row.begin:.1f} s)" for name, row in zip(titles(table), table) if row.start is None]
     if short:
         print(f"No read fell into: {', '.join(short)}. There is one about every half second"
@@ -325,12 +347,16 @@ def tell_apple(record):
               if m.get("coldRun") is False else "The memory before the load is not in this record.")
     print("This record holds single values and no reads over time, so the prompt and the reply are not apart"
           + (", and the highest value of the load is not in it." if own_load else "."))
+    say_footprint(m)
+    return True
+
+
+def say_footprint(m):
     print("This is the memory the system charges the process with (phys_footprint). A model file that is mapped, as LiteRT-LM and "
           "llama.cpp do, is not in it: methodology/memory.md.")
     if m.get("memoryPeakTotalMB"):
         print(f"With the mapped file and the memory only the GPU holds, the highest value of the prompt and the reply is "
               f"{m['memoryPeakTotalMB']:,.0f} MB.")
-    return True
 
 
 def tell_highest(record):
@@ -342,6 +368,8 @@ def tell_highest(record):
             basis = (record.get("provenance") or {}).get("rssBasis")
             if basis:
                 print(f"How it was read: {basis}.")
+            if field == "memoryPeakDuringDecodeMB":     # the speed rows of the Mac and the iPhone
+                say_footprint(m)
             return True
     print("This record holds no memory.")
     return False

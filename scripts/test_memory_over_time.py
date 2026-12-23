@@ -73,6 +73,19 @@ class PartsTest(unittest.TestCase):
             self.assertEqual(rounded(parts)[:3], [("load", 0, 2), ("prompt", 2, 2.1), ("reply", 2.1, 63.6)])
             self.assertEqual(sum("does not say where those seconds were" in n for n in notes), unknown)
 
+    def test_litert_lm_reads_more_after_the_reply(self):
+        """Its report has two prompt turns and one reply: the second one is no part of the prompt (Pixel 8a, 2026-12-22: 16.1 and
+        18.4 s beside a time to first token of 16.2 s, and the first decode step 16.2 s after the conversation's start)."""
+        output = LITERT.format(load=6600, prompt="16.1s", reply="15.6s").replace(
+            "  Decode Turns", "    Prefill Turn 2: Processed 1605 tokens in 18.4s duration.\n  Decode Turns")
+        stamped = ("I0000 00:00:1700000000.000000    2581 litert_lm_lib.cc:917] Choose backend: cpu\n"
+                   "I0000 00:00:1700000056.700000    2581 litert_lm_lib.cc:582] " + output)
+        for text in (output, stamped):
+            reads, parts, notes = memory.android_run(record("litert-lm-cpu", 1.3 + 114 * .5), console([900] * 114, text))
+            self.assertEqual(rounded(parts)[:4], [("load", 0, 6.6), ("prompt", 6.6, 22.7), ("reply", 22.7, 38.3), ("again", 38.3, 56.7)])
+            self.assertIn("second prompt turn", memory.titles(memory.table_of(reads, parts)))
+            self.assertIn("the engine read 1605 more tokens", notes[0])
+
     def test_llama_cpp_with_its_log(self):
         """The progress wheel and the reply stand in the same lines as the log."""
         output = ("0.00.001.116 W Setting\n-\\|/0.12.574.726 I srv  llama_server: model loaded\n"
@@ -177,6 +190,10 @@ class CommandTest(unittest.TestCase):
         self.assertRegex(text, r"(?m)^  load +0\.0 to 2\.0 s +300 +1,500 +1,500$")
         self.assertRegex(text, r"(?m)^  reply +2\.5 to 4\.5 s +1,510 +1,510 +1,510$")
         self.assertIn("The highest value is 1,510 MB. The run first came within 2 % of it in the load.", text)
+        # the half second in which it rose lies in the load, the prompt and the reply
+        self.write("run.json", record("litert-lm-gpu", 4.8), log=console([300, 300, 1500, 1510, 1510, 1510, 1510], LITERT.format(load=1600, prompt="200ms", reply="2.4s")))
+        self.assertIn("within 2 % of it in the load or in the prompt or in the reply: it rose between two reads", self.told(path))
+        self.write("run.json", record("litert-lm-gpu", 4.8), log=log)
         self.assertIn("Memory of the GPU or NPU is not all in it.", text)
         self.write("run.json", record("litert-lm-cpu", 4.8))
         self.assertNotIn("GPU", self.told(path))
@@ -224,6 +241,11 @@ class CommandTest(unittest.TestCase):
                        provenance={"rssBasis": "PeakWorkingSet64 of the engine process"})
         text = self.told(self.write("windows.jsonl", windows))
         self.assertIn("This record holds only the highest value: 5,298 MB, of the whole run: load, prompt and reply.", text)
+        mac = dict(record("llama.cpp", metrics={"memoryPeakDuringDecodeMB": 514.6, "memoryPeakTotalMB": 10175.7}), device={"systemName": "macOS"}, provenance=None)
+        text = self.told(self.write("mac.json", mac))
+        self.assertIn("515 MB, of the prompt and the reply", text)
+        self.assertIn("A model file that is mapped, as LiteRT-LM and llama.cpp do, is not in it", text)
+        self.assertIn("the highest value of the prompt and the reply is 10,176 MB", text)
         self.assertIn("This record holds no memory.", self.told(self.write("none.json", dict(windows, metrics={})), code=3))
 
     def test_what_is_no_record(self):

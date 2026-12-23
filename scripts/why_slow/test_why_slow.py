@@ -1730,7 +1730,7 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
             asked.append(argv)
             log.write_text("server log")
             for speed in (1, 2):
-                yield {"promptTokensPerSecond": 1355 * speed, "promptTokenCount": 1355, "decodeTokensPerSecond": 100 * speed, "generatedTokenCount": 256}, "", {}, speed == 1
+                yield {"promptTokensPerSecond": 1355 * speed, "promptTokenCount": 1355, "decodeTokensPerSecond": 100 * speed, "generatedTokenCount": 256}, "", {}, {}, speed == 1
         self.patch(runner, "llama_runs", runs)
         self.patch(runner, "machine", lambda: ({}, {"cpuThreads": 2, "cpusAllowedList": "0,1"}))
         self.patch(runner.engines, "releases", lambda: {"llama.cpp": {"tag": "b13368"}})

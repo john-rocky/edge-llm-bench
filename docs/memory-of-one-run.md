@@ -8,10 +8,11 @@ files only: no device, no network.
 ```
 
 ```
-  part              time  start  highest    end
-  load      0.0 to 7.9 s    561      921    505
-  prompt   7.9 to 11.0 s  1,938    3,109  3,108
-  reply   11.0 to 16.5 s  3,109    3,126  3,122
+  part                          time  start  highest    end
+  load                  0.0 to 7.9 s    561      921    505
+  prompt                7.9 to 9.8 s  1,938    2,811  2,803
+  reply                9.8 to 15.3 s  3,107    3,122  3,115
+  second prompt turn  15.3 to 16.5 s  3,118    3,126  3,122
 
   MB
    3,125 |                  #############
@@ -23,15 +24,16 @@ files only: no device, no network.
      781 |        #     #################
      391 |###############################
        0 +-------------------------------
-          LLLLLLLLLLLLLLPPPPPPRRRRRRRRRRR
-          L load, P prompt, R reply
+          LLLLLLLLLLLLLLPPPPRRRRRRRRRRSSS
+          L load, P prompt, R reply, S second prompt turn
           one column = 0.5 s
 
-The highest value is 3,126 MB. The run first came within 2 % of it in the prompt.
+The highest value is 3,126 MB. The run first came within 2 % of it in the prompt or in the reply: it rose between two reads, and they do not say in which of these.
+After the reply the engine read 2 more tokens: its log has a second prompt turn. The record's speeds leave it out.
 ```
 
-Here it is the prompt: after the load the process held 505 MB, and reading the first prompt brought it to 3.1 GB. Other
-runs differ. This one of llama.cpp on the same kind of phone, on its GPU, has everything in place when the load ends:
+Here it is not the load: when that ended, the process held 505 MB. Reading the prompt brought it to 2.8 GB, and the reply began
+at 3.1 GB. Other runs differ. This one of llama.cpp on the same kind of phone, on its GPU, has it all when the load ends:
 
 ```bash
 ./bench memory results/raw/2026-11-20-dashboard-v1-s26-npu-android/app-path-android/llama.cpp-gpu_unsloth_gemma-4-E4B-it-GGUF_short-chat_2026-11-19T21-59-33.404549_run1.json
