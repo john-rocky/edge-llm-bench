@@ -7154,7 +7154,11 @@ class WeekBench(NightBench):
             schedule = json.load(fh)
         block = schedule.pop("for_now", None)
         if until is not None:
-            schedule["for_now"] = dict(block, until=until, devices={k: v for k, v in block["devices"].items() if k == key})
+            # its moments in the bench's own calendar too, whose Monday 2099-01-05 is Monday 2026-12-21
+            ahead = datetime.datetime(2099, 1, 5) - datetime.datetime(2026, 12, 21)
+            schedule["for_now"] = dict(block, until=until, devices={k: dict(v, again={
+                t: f"{dj.for_now_moment(m) + ahead:%Y-%m-%dT%H:%M}" for t, m in (v.get("again") or {}).items()})
+                for k, v in block["devices"].items() if k == key})
         dev = schedule["devices"][key]
         dev.update(serial="NB", hold=self.dev["hold"], hold_also_check=[])
         self.schedule, self.dev = dict(schedule, devices={key: dev}, hold_cli=self.schedule["hold_cli"]), dev
@@ -7491,12 +7495,14 @@ def for_now_cases(tmp, dj):
     path = os.path.join(base, "x.cells")
     phone8 = dict(plain["devices"]["pixel8a"], split=[{"cells": path}], extra_cells=[])
     dev8 = dj.schedule_at(dict(plain, devices=dict(plain["devices"], pixel8a=phone8), for_now={
-        "until": "2099-01-11T12:00", "devices": {"pixel8a": {"again": [dj.run_tag(path, {})]}}}), D(2099, 1, 8))["devices"]["pixel8a"]
+        "until": "2099-01-11T12:00", "devices": {"pixel8a": {"again": {dj.run_tag(path, {}): "2099-01-08T12:00"}}}}),
+        D(2099, 1, 9))["devices"]["pixel8a"]
     sessions8, monday8 = [(D(2099, 1, 7).astimezone(), camp)], D(2099, 1, 5).astimezone()
-    twice = [*sessions8, (D(2099, 1, 6).astimezone(), "results/raw/c0")]
+    before = (D(2099, 1, 6).astimezone(), "results/raw/c0")
+    twice, late, since = [*sessions8, before], [(D(2099, 1, 9).astimezone(), camp)], [(D(2099, 1, 9).astimezone(), camp), before]
     got, line = [], f"{row}\n{row} engine-build=b9 beside=b9"
     for text, made, capture in ((row, sessions8, None), (f"{line} exclude-on=s26:x", sessions8, None), (line, twice, None),
-                                (f"{line} exclude-on=pixel8a:x", sessions8, None),
+                                (line, late, None), (line, since, None), (f"{line} exclude-on=pixel8a:x", sessions8, None),
                                 (line, sessions8, "llama.cpp_m_x-GGUF_short-chat__besideb9_2099_run1.json")):
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text + "\n")
@@ -7504,9 +7510,10 @@ def for_now_cases(tmp, dj):
             open(os.path.join(base, camp, "app-path-android", capture), "w").close()
         with mock.patch.object(dj, "ROOT", base):
             got.append([bool(dj.plan_left(plain, d, made, {c: path for _, c in made}, monday8)["set"]) for d in (dev8, phone8)])
-    ok(got == [[False, False], [True, False], [False, False], [False, False], [False, False]],
-       f"again: a list that has run once is left once more when it has a line of a newer release for this phone that the session "
-       f"has no capture of ({got}: with again, without)")
+    ok(got == [[False, False], [True, False], [True, False], [True, False], [False, False], [False, False], [False, False]],
+       f"again: a list that has run is left once more when it has a line of a newer release for this phone that no session has a "
+       f"capture of: after one session or two before the moment, or after the week's only one, not after a later second one "
+       f"({got}: with again, without)")
 
     # the job itself, as far as its choice of the phone
     got = {}

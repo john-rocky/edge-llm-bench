@@ -1839,9 +1839,11 @@ before this change.
   off. Every extra list with LiteRT-LM and llama.cpp in one task has it: a row that is run again after the last round has no
   other engine beside it, and the pair is lost. Its rows keep their scatter mark. The halves of the weekly set keep the
   re-runs.
-- `again`: standing lists that run once more this week when a newer release has lines in them (`beside=`) that the week's
-  session has no captures of. They run at most twice in a week, so a release that never answers takes one night from the
-  others and not all. Without such lines it changes nothing: a list that has run is done for the week.
+- `again`: `{"t": "2026-12-24T12:00"}`, standing lists that run once more this week when a newer release has lines in them
+  (`beside=`) that no session of the week has captures of. The moment says from when on the lines can be there: a list that
+  has had its sessions before it, one or more, runs once after it. When the week's only session is a later one and has no
+  captures of the release, the list runs once more too. So a release that never answers takes at most one night from the
+  others. Without such lines `again` changes nothing: a list that has run is done for the week.
 
 `check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
 

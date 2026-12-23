@@ -1495,9 +1495,14 @@ def check_slots(schedule):
 FOR_NOW_KEYS = ("set", "first", "rests", "again")
 
 
+def for_now_moment(text):
+    """A moment of for_now ("YYYY-MM-DDTHH:MM", naive local)."""
+    return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M")
+
+
 def for_now_until(block):
     """The moment (naive local) from which on a firing that begins runs the standing week again."""
-    return datetime.datetime.strptime(block["until"], "%Y-%m-%dT%H:%M")
+    return for_now_moment(block["until"])
 
 
 def tagged_lists(dev):
@@ -1519,7 +1524,7 @@ def for_now_rests(change):
 
 def check_for_now(schedule):
     """ValueError unless schedule.json `for_now`, where there is one, is {"until": "YYYY-MM-DDTHH:MM" (local), "devices":
-    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}, "again": [tags]}}} with nothing else
+    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}, "again": {tag: moment}}}} with nothing else
     but `_` notes.
     A tag is that of a standing list; an entry is a list of its own, with a cells file that is there, a tag no standing
     list has and its hours."""
@@ -1574,9 +1579,12 @@ def check_for_now(schedule):
         need(not wrong and all(isinstance(w, str) and w for w in resting.values()),
              f"devices.{key}: only a standing list outside the set and not in first can rest, each with a word why "
              f"(got {', '.join(wrong) or rests!r})")
-        again = change.get("again", [])
-        need(isinstance(again, list) and all(t in standing and t not in resting for t in again),
-             f"devices.{key}.again: standing lists that do not rest (got {again!r})")
+        again = change.get("again", {})
+        try:
+            fine = isinstance(again, dict) and all(t in standing and t not in resting and for_now_moment(m) for t, m in again.items())
+        except (TypeError, ValueError):
+            fine = False
+        need(fine, f"devices.{key}.again: {{tag of a standing list that does not rest: \"YYYY-MM-DDTHH:MM\"}}, local time (got {again!r})")
 
 
 def schedule_at(schedule, begins):
@@ -1614,7 +1622,7 @@ def schedule_at(schedule, begins):
         if resting:
             dev["resting"] = {tag: (until, why) for tag, why in resting.items()}
         if change.get("again"):
-            dev["again"] = {standing[tag]["cells"]: key for tag in change["again"]}
+            dev["again"] = {standing[tag]["cells"]: (key, for_now_moment(moment)) for tag, moment in change["again"].items()}
         out["devices"][key] = dev
     return out
 
@@ -1633,12 +1641,15 @@ def beside_measured(rel_path):
 
 def runs_again(dev, sessions, session_cells, monday):
     """The lists of `again` (schedule.json for_now) that have lines of a newer release no session of this week has captures
-    of: they are left again, once. A release that gives no captures at all takes one more night from the week, not every
-    one. A list without such lines is done with its session, as ever."""
+    of, and that have had no session since the moment written there, however many before it: they are left once more. The
+    only session of the week may be a later one: if it gave no captures of the release, the list is left once more too. A
+    release that never gives any takes one night more from the week, not every one. A list without such lines is done with
+    its session, as ever."""
     out = set()
-    for cells, key in (dev.get("again") or {}).items():
-        made = [camp for t, camp in sessions if t >= monday and session_cells.get(camp) == cells]
-        if len(made) == 1 and beside_tags(cells, key) - beside_measured(made[0]):
+    for cells, (key, since) in (dev.get("again") or {}).items():
+        made = [(t, camp) for t, camp in sessions if t >= monday and session_cells.get(camp) == cells]
+        if made and (len(made) == 1 or all(t < since.astimezone() for t, _ in made)) and (
+                beside_tags(cells, key) - set().union(*(beside_measured(camp) for _, camp in made))):
             out.add(cells)
     return out
 
