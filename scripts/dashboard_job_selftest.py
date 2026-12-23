@@ -3678,10 +3678,10 @@ def release_by_cases(tmp, dj):
     halves = {k: dj.parts_problem(real, dict(d, parts=[{"tag": dj.run_tag(h["cells"], {}), "cells": h["cells"]}
                                                        for h in d["split"]]))
               for k, d in real["devices"].items() if d.get("split")}
-    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 twelve
+    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 ten
     two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in "ta"]))
            for k in ("pixel8a", "s26")}
-    ok(two["pixel8a"] is None and "and 11 more" in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
+    ok(two["pixel8a"] is None and "and 9 more" in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
     ok(halves and all(v is None for v in halves.values()),
        f"schedule.json: each device's storage halves hold its rows of {real['cells']}, each once, the session anchor "
        f"row first in every half ({halves})")
@@ -9004,7 +9004,8 @@ def cut_list_cases(tmp, dj):
     for n in (1, 2, 3):
         weeks.append(w.week(sunday + datetime.timedelta(days=7 * n)))
     others = set(w.tags.values()) - {"a"}
-    nights = [sum((t.date() - w.cut[1].date()).days // 7 == n for t in w.tries.values()) for n in range(3)]
+    # the nights, not the tries: a list that is short enough is tried a second time in the same night
+    nights = [len({t.date() for t in w.tries.values() if (t.date() - w.cut[1].date()).days // 7 == n}) for n in range(3)]
     ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(1 <= n <= 3 for n in nights),
        f"cut lists: a storage half that is cut every night: every other list comes in each week ({[len(x) for x in weeks]} of {len(w.tags)}, "
        f"missing {[sorted(others - set(x)) for x in weeks]}; its tries a week: {nights})")
@@ -10795,7 +10796,7 @@ def short_list_cases(tmp, dj):
     # --- which rows came home without a number, and which have a reason known beforehand
     path = os.path.join(nb.base, "short.cells")
     row = {m: f"android litert-lm m/{m} short-chat backend=cpu file={m}.litertlm" for m in
-           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole", "few", "once", "long")}
+           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole", "few", "once", "long", "built")}
     row["anchor"] += " anchor=1"
     row["once"] += " runs=1"
     row["long"] += " runs=2 context-tokens=4096"     # each launch of it writes two records
@@ -10820,8 +10821,10 @@ def short_list_cases(tmp, dj):
     beside = "litert-lm-cpu_m_whole_short-chat__beside" + "v9.9.9_1.json"
     have = [{"campaign": rel, "device": "NB", "runtime": "litert-lm-cpu", "model_id": f"m/{m}", "task": "short-chat",
              "decode_tps": tps, "prefill_tps": "", "source": src}
-            for m, tps, src in (("anchor", "9", ""), *[("number", "12.5", "")] * 3, ("empty", "", ""), *[("whole", "9.5", "")] * 3,
-                                ("whole", "", beside), *[("few", "7.5", "")] * 2, ("few", "", ""), ("once", "3", ""), *[("long", "6", "")] * 3)]
+            for m, tps, src in (("anchor", "9", ""), *[("number", "12.5", "")] * 6, ("empty", "", ""), *[("whole", "9.5", "")] * 6,
+                                ("whole", "", beside), *[("few", "7.5", "")] * 5, ("few", "", ""), *[("once", "3", "")] * 2, *[("long", "6", "")] * 3)]
+    # a launch that built the engine's cache is made once more, so its two records replace no lost launch
+    have += [dict(have[0], model_id="m/built", counted_pass="2", first_ever=str(i < 2)) for i in range(6)]
     with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
         lacks = dj.rows_not_run(rel, path, "android", "NB", "nb", open_rows=True)
         plain = dj.rows_not_run(rel, path, "android", "NB", "nb")
@@ -10831,13 +10834,13 @@ def short_list_cases(tmp, dj):
     ok([(name[d["row"]], d["why"], bool(d.get("recorded"))) for d in lacks] == [
            ("nothing", "no-number", False), ("empty", "no-number", True),
            ("deferred", "gate-deferred", False), ("tool", "no-tool", False), ("pair", "no-number", False),
-           ("few", "few-runs", True), ("long", "few-runs", True),
+           ("few", "few-runs", True), ("long", "few-runs", True), ("built", "few-runs", True),
            ("pair, newer", "release-left-out", False), ("whole, newer", "release-left-out", True), ("number, newer", "no-number", False)]
-       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (15, 8)
-       and [d["said"] for d in lacks if d["why"] == "few-runs"] == ["2 of 3 runs with a number", "3 of 4 runs with a number"],
+       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (16, 9)
+       and [d["said"] for d in lacks if d["why"] == "few-runs"] == ["5 of 6 runs with a number", "3 of 4 runs with a number", "4 of 6 runs with a number"],
        f"rows that did not run: one list, each row once with its reason, also one that two files name; a pinned row whose newer release was left out is not "
        f"taken for that one; a row that lost a run has too few of them, the anchor row never ({[(name[d['row']], d['why']) for d in lacks]}; {counted})")
-    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair", "few", "long"]
+    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair", "few", "long", "built"]
        and [name[r] for r in dj.not_run.due(said)] == ["deferred", "tool"]
        and [name[d["row"]] for d in dj.not_run.excused(said)] == ["deferred", "tool", "pair, newer"],
        "rows that did not run: which are due again until a session has them, which once more, and which the check excuses; a "
@@ -10865,7 +10868,7 @@ def short_list_cases(tmp, dj):
                 f"CELL_NO_FILE {ln if platform == 'android' else ' '.join(ln.split())} | {ln.split()[2]} {ln.split('file=')[1].split()[0]} (cut short: 1 of 5 GB)\n"
                 for ln in lines[1:-1]))
         have = [{"campaign": rel, "device": "NB", "runtime": "llama.cpp-gpu", "model_id": "m/here", "task": "short-chat", "decode_tps": "9.5",
-                 "source": ""}] * 3
+                 "source": ""}] * 6
         with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
             rows = dj.rows_not_run(rel, "nf.cells", platform, "NB", "nb", open_rows=open_rows)
             os.unlink(os.path.join(nb.base, rel, "SKIPPED.txt"))
@@ -10885,10 +10888,11 @@ def short_list_cases(tmp, dj):
         fh.write("\n".join(rows.values()) + "\n")
     have = []
     for m, speeds in {"even": (18.0, 18.2, 18.1), "torn": (18.0, 5.0, 18.1), "again": (18.0, 5.0, 18.1), "two": (18.0, 5.0)}.items():
-        for i, tps in enumerate(speeds):
+        for i, (tps, n) in enumerate((tps, n) for tps in speeds for n in (1, 2)):    # two passes a launch, the second one counts
             with open(os.path.join(folder, stem.format(m, i + 1)), "w") as fh:
-                json.dump({"metrics": {"decodeTokensPerSecond": tps, "coldRun": True, "firstEver": False, "initialThermalState": "nominal"},
-                           "runtime": "llama.cpp", "conditions": {}}, fh)
+                json.dump({"metrics": {"decodeTokensPerSecond": tps if n == 2 else 18.0, "coldRun": n == 1, "firstEver": False,
+                                       "initialThermalState": "nominal"},
+                           "runtime": "llama.cpp", "conditions": {"countedPass": 2, "iterationIndex": n}}, fh)
             have.append({"campaign": rel, "device": "NB", "runtime": "llama.cpp", "model_id": f"m/{m}", "task": "short-chat", "decode_tps": str(tps),
                          "source": ""})
     with open(os.path.join(folder, "session_provenance.txt"), "w") as fh:

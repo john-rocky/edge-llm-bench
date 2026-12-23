@@ -92,8 +92,8 @@ LINE = re.compile(r"^CELL_LEFT_OUT (\S+) (\S+) (\S+) beside=(\S+)((?: [\w-]+=\S*
 WHOLE = re.compile(r"^BESIDE_WHOLE build=(\S+) beside=\S+ rows=\d+\s*$")
 TIME = re.compile(r"^BESIDE_TIME build=(\S+) beside=(\S+) run=(\S+) over=(-?\d+) slower=(\S*)\s*$")
 LONG_TEXT = re.compile(r"^(?:long-context|native-benchmark)-(\d+)")
-# the engines this bench starts on a phone, as `ps -A` names them (scripts/dashboard_job.py ENGINES_RE)
-ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_bench|gemma4_e2e_runner")
+# the engines this bench starts on a phone, as `ps -A` names them (scripts/dashboard_job.py reads it here)
+ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_|et_gemma4_|gemma4_e2e_")
 
 
 def build_of(cell):

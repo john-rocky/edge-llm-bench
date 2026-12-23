@@ -3801,7 +3801,7 @@ def run_logged(cmd, env, watch=None):
 
 
 # the engines this bench starts on a phone, as `ps -A` names them
-ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_|et_gemma4_|gemma4_e2e_")
+ENGINES_RE = beside_guard.ENGINES_RE
 # seconds an engine left on the phone gets to end by itself, then after a TERM, then after a KILL: together well inside the
 # 20 s launchd gives a job it ends
 ENGINE_END_S = 3
@@ -4791,7 +4791,8 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
     have = collections.Counter()
     for r in sitting_rows([rel_path]):
         if r["campaign"] == rel_path and r["device"] == ident:
-            if numbers and not any(float(r.get(n) or 0) > 0 for n in ("decode_tps", "prefill_tps")):
+            if numbers and (not any(float(r.get(n) or 0) > 0 for n in ("decode_tps", "prefill_tps"))
+                            or r.get("counted_pass") and r.get("first_ever") == "True"):     # it built a cache: one more is made for it
                 continue
             c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
             if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
