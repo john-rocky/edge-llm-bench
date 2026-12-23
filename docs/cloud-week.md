@@ -79,6 +79,8 @@ That computer has to stay signed in. A company can let a sign-in with `gcloud au
 
 ## What it costs
 
+On the three phones your first week costs what every week costs, about 32 dollars by the estimate. If a release is out that is newer than the one this version starts from, the week measures both, for about 52 dollars and 55 at most. `./bench cloud-week --dry-run` says which of the two it is, before anything is paid. The next week may begin six and a half days after the last one began. A start before that measures nothing and costs nothing, unless the last run is not finished or gave no number at all.
+
 | | Phone minutes | Dollars |
 |---|---|---|
 | A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 380 | 31.57 |
@@ -199,4 +201,6 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 ## Known on this version
 
 - On an Android phone a row counts as one with a number as soon as one of its runs printed a speed. If no run of it counts, for example because the replies have fewer tokens than asked for, the last line still says "complete", the exit code is 0 and `tell` gets no text. The page and `digest.txt` name the row; the page says why.
-- On real phones this command has measured single models so far, on a cloud Galaxy S26 and on a cloud iPhone 16 Pro. The default week with all its models, the Pixel 9, a new release beside the old one and the job on GitHub have run against a stand-in for Google's services only.
+- On an iPhone the long row of llama.cpp or MLX can stay without a number when the row before it is the short chat of the same runtime: the phone then ran the short chat a second time. In the first week on a real iPhone this happened in three of the five such places. The page names the row and the last line its job, with a reason that is wrong: "the app ended before its first run was over".
+- On an iPhone, with 1,024 tokens in and 256 out, the page names no faster runtime between LiteRT-LM and another one: in the published app LiteRT-LM loads the model anew before every run, and the others do not.
+- On real phones this command has measured one model at a time on a cloud Galaxy S26, and the five models of the week on a cloud iPhone 16 Pro: 92 minutes, a number for 29 of 32 rows. The week on all three phones, the Pixel 9, a new release beside the old one and the job on GitHub have run against a stand-in for Google's services only.
