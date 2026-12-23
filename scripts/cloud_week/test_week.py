@@ -1665,6 +1665,19 @@ class WeekTest(unittest.TestCase):
             self.assertRegex(told, said) if said else self.assertEqual(told, "")
             self.fake.ahead += 7 * DAY
 
+    def test_a_row_that_the_list_leaves_out_has_its_reason(self):
+        """A row with exclude= is a note of the list: it comes into the records with its words, for the models that this phone measures, and is no news."""
+        note = LLAMA.format("backend=gpu engine-build=b13368-snapdragon exclude=its-file-is-too-large-for-this-phone", "tiny") + " turns=tiny"
+        self.settings(devices=["m1q-36"], models=1)
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=tiny", note, LITERT.format(CPU, "other") + " turns=other", note.replace("tiny", "other")])
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            self.assertIn("left out: llama.cpp org/Tiny-GGUF native-benchmark-1024x256 backend=gpu: its file is too large for this phone\n", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+            self.assertIn("run 0001: complete; ", self.week())
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["rows_planned"], doc["rows_with_records"], doc["rows_without_number"]),
+                         (2, 1, [{"row": note, "reason": "its file is too large for this phone"}]))
+        self.assertEqual(self.lines("told.txt"), [])
+
     def test_an_own_build_that_got_slower_is_told(self):
         folder = self.fake.litert("own-tenth", 40.125, 3.175, pinned=False)
         packed = io.BytesIO()

@@ -26,12 +26,12 @@ REASONS = {
     "side-build-not-wired-on-ddp": "no driver runs the NPU on a cloud phone"}
 
 
-def rows_of(path, executorch=False):
+def rows_of(path, executorch=False, notes=False):
     """The Android rows of a cells file as they are written, in order, each once, and with `executorch` those that wait for this
-    setting. A row with exclude= is a note that nothing is measured there: it names no file and is left out."""
+    setting. A row with exclude= is a note that nothing is measured there, and why: `notes` asks for these instead."""
     with open(path) as fh:
         lines = list(dict.fromkeys((line.removeprefix(settings.ASKED) if executorch else line).partition("#")[0].strip() for line in fh))
-    return [line for line in lines if line.split()[:1] == ["android"] and "exclude" not in release.options(line)]
+    return [line for line in lines if line.split()[:1] == ["android"] and ("exclude" in release.options(line)) == notes]
 
 
 def listed_files(path, rows):
@@ -117,6 +117,8 @@ def plan(ctx):
         if part["name"] in short and len(short[part["name"]]["rows"]) < len(part["rows"]):
             part["pinned_only"] = short[part["name"]]
     unpaid = [row for lines in over.values() for row in lines]
+    notes = [row for row in rows_of(path, ctx.settings["executorch"], notes=True) if release.label_of(row) in set(map(release.label_of, rows))
+             and (ctx.second_jobs or not release.is_second(row))]
     dropped = [skip for skip in dropped if release.label_of(skip["row"]) in set(map(release.label_of, rows))]
     if dropped:
         ctx.less.append([False, f"{len(dropped)} row{'s' * (len(dropped) > 1)} with a new release or a build of your own cannot be measured on {ctx.device}: "
@@ -124,11 +126,12 @@ def plan(ctx):
     planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "extra_pins": extra, "beside": versions,
                "skips": [*dropped, *({"row": cell["row"], "reason": REASONS.get(why, why.replace("-", " "))} for cell, why, _ in p["skips"]),
                          *({"row": row, "reason": gone[cloud.plain(row)]} for row in rows if cloud.plain(row) in gone),
-                         *({"row": row, "reason": cloud.OVER_BEFORE.format(ctx.cloud.limit)} for row in unpaid)],
+                         *({"row": row, "reason": cloud.OVER_BEFORE.format(ctx.cloud.limit)} for row in unpaid),
+                         *({"row": row, "reason": release.options(row)["exclude"].replace("-", " ")} for row in notes)],
                "lost": [*lost, *(why for why in dict.fromkeys(gone.values()) if why != HALF)], "less": ctx.less,
                "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),
                         **({"over_limit": list(over)} if over else {})},
-               "rows": rows + [skip["row"] for skip in dropped] + unpaid}
+               "rows": rows + [skip["row"] for skip in dropped] + unpaid + notes}
     if not ctx.dry_run and not write_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json", planned):
         return read_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json")
     return planned
