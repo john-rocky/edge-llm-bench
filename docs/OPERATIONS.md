@@ -157,6 +157,7 @@ summary and `LEADERBOARD.md` as they are.
 6. A command that was taken out of this repository keeps answering until the next LiteRT-LM release is
    pinned: it prints one line with what to type instead and ends with exit code 2. After the pin has
    moved, delete these answers in a commit of their own. The top of `scripts/gone.py` names the files.
+   If that file is not there, there is nothing to delete.
 
 ## Runbook: run an endurance baseline (Mac, LiteRT-LM)
 
