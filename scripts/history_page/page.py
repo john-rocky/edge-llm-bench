@@ -234,7 +234,7 @@ def top(data):
                           "two programs by it. Mac and iPhone: what the system charges to the program while it answers, without the "
                           "weights it reads straight from a file (a few programs on a Mac, ExecuTorch among them: what they "
                           "held in RAM, loading included). Android and Windows: what it held in RAM, loading included; on Android "
-                          "part of the GPU's memory is missing."),
+                          "part of the GPU's memory is missing. What a GPU held is a second number, never added to the first."),
                ("Bits", "how finely the model file stores each weight. Fewer bits: a smaller file, usually faster, less exact."))
     out.append('<dl class="words">' + "".join(f"<div><dt>{esc(a)}:</dt> <dd>{esc(b)}</dd></div>" for a, b in entries) + "</dl>")
     return "\n".join(out)
@@ -762,6 +762,46 @@ def number_tables(data, rows, dated=False):
     return "\n".join(out)
 
 
+# On a Mac and an iPhone the program's number has what the GPU holds, or has it not, by where the runtime keeps the model
+APPLE_GPU = {"MLX": "included", "llama.cpp": "not included", "LiteRT-LM": "not included"}
+
+
+def gpu_words(row, line):
+    """What the GPU held for the program, under the program's own memory: a number of its own, or in words why there is none."""
+    if held := line["current"]["gpu_mem"]:
+        return f"GPU {number('mem_peak_mb', held[0])}"
+    apple = next((words for name, words in APPLE_GPU.items() if line["family"].startswith(name)), None)
+    return f"GPU {apple if apple and row['platform'] in ('mac', 'ios') else 'not measured'}"
+
+
+def memory_words(rows):
+    """Under a table: why its memory has no colour and, on a GPU, how the two numbers of a cell belong together."""
+    platform, processor = rows[0]["platform"], rows[0]["processor"]
+    text = "Memory has no colour: the programs do not all count the model file in the same way"
+    if processor != "GPU":
+        return text + (f", and what the {processor} holds is left out here." if platform == "android" and processor != "CPU" else ".")
+    lines = [line for row in rows for line in row["cells"].values()]
+    if platform in ("mac", "ios"):
+        for words, one, more in (("included", "keeps the model in memory of its own, so what the GPU holds is in its number",
+                                  "keep the model in memory of their own, so what the GPU holds is in their numbers"),
+                                 ("not included", "hands the model file to the GPU, so the file is not in its number",
+                                  "hand the model file to the GPU, so the file is not in their numbers")):
+            names = list(dict.fromkeys(line["family"] for line in lines if gpu_words(rows[0], line) == f"GPU {words}"))
+            text += f". {listing(names)} {more if len(names) > 1 else one}" if names else ""
+        return text + "."
+    held = [line["current"]["gpu_mem"] for line in lines if line["current"]["gpu_mem"]]
+    if not held:
+        return text + ". What the GPU held was not measured" + (
+            "; how much of it is already in the program's number depends on the phone." if platform == "android" else ".")
+    text += ". GPU: the most memory the GPU held for the program. The two numbers are never added: "
+    if any(outside is None for _, outside in held):
+        return text + "how much of what the GPU held is already in the program's number is not known."
+    inside = sorted(round(100 * (1 - outside / peak)) if peak else 0 for peak, outside in held)
+    share = "nothing" if not inside[-1] else f"{inside[0]} %" if inside[0] == inside[-1] else f"{inside[0]} to {inside[-1]} %"
+    return text + (f"{share} of what the GPU held is already in the program's number." if inside[-1] else
+                   "they are not read at the same moment. Nothing of what the GPU held is in the program's number.")
+
+
 def cell(data, row, rt, metric, versions, notes, ranks):
     """-> (css class, inner HTML) of one number."""
     line = row["cells"].get(rt)
@@ -771,8 +811,9 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     value = S.regression_value(point, metric)
     old = point["sitting"] not in data["last"]
     classes = ["old"] if old else []
+    gpu = f'<small class="gpu">{esc(gpu_words(row, line))}</small>' if metric == "mem_peak_mb" and row["processor"] == "GPU" else ""
     if value is None:
-        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric)))
+        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric))) + gpu
     inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "")
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
@@ -788,7 +829,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(point["reply_note"])])
         small += [esc(text) for text in own_bits(row, line)]
-    return " ".join(classes), inner + "".join(f"<small>{s}</small>" for s in small)
+    return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
 
 
 def step_words(step):
@@ -880,8 +921,7 @@ def legend(data, rows, notes):
         text.append("Grey with a date: not measured in the last run; the number is from that day.")
     if any(p["capped"][0] for p in points):
         text.append("◇: the phone held its CPU clock below the maximum during the runs, by up to this much. The runs count.")
-    text.append("Memory has no colour: the programs do not all count the model file in the same way"
-                + (f", and what the {rows[0]['processor']} holds is left out here." if rows[0]["platform"] == "android" and rows[0]["processor"] != "CPU" else "."))
+    text.append(memory_words(rows))
     return f'<p class="soft">{" ".join(text)}</p>' + notes.html()
 
 
@@ -1159,10 +1199,10 @@ def runs_table(p):
         return f"<p>Records:</p><ul>{files}</ul>"
     rows = []
     for i, run in enumerate(p["all_runs"], 1):
-        cells = "".join(f"<td>{number(m, run[m])}</td>" for m in S.METRICS)
+        cells = "".join(f"<td>{number(m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
         rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code></td></tr>')
     folder = os.path.dirname(p["all_runs"][0]["record"])
-    head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS)
+    head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if p["gpu_mem"] else "")
     note = "" if len(p["runs"]) == len(p["all_runs"]) else (
         '<p class="soft">A run with memory only: the first answer after the program starts and the later ones are two kinds of speed. '
         "The speeds here are of one kind; the memory is the middle value of all the runs.</p>")
@@ -1170,14 +1210,19 @@ def runs_table(p):
             f'<tbody>{"".join(rows)}</tbody></table></div>{note}')
 
 
+def gpu_cell(shown, value):
+    """The GPU's memory in a table of runs or of days, where the table has a column for it."""
+    return "" if not shown else "<td>not measured</td>" if value is None else f"<td>{number('mem_peak_mb', value)}</td>"
+
+
 def history_table(line):
-    rows = []
+    rows, gpu = [], any(p["gpu_mem"] for p in line["points"])
     for p in reversed(line["points"]):
-        cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS)
+        cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS) + gpu_cell(gpu, p["gpu_mem"] and p["gpu_mem"][0])
         note = "; ".join(mark_lines(p) if p["status"] == "measured" else ["no number: " + S.why_empty(p, "decode_tps")])
         rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}</td>{cells}'
                     f'<td class="left"><code>{esc(p["sitting"])}</code>{f"<small>{esc(note)}</small>" if note else ""}</td></tr>')
-    head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS)
+    head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if gpu else "")
     return ('<p>All measurements of this file:</p><div class="scroll"><table class="log"><thead><tr><th class="left">Date</th><th class="left">Version</th>'
             f'{head}<th class="left">Folder in <code>raw</code></th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 

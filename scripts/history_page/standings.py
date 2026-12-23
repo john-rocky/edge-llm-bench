@@ -16,6 +16,7 @@ The words used here:
 import collections
 import datetime
 import re
+import statistics
 
 import changed
 import render_leaderboard as judge
@@ -63,7 +64,18 @@ def make_point(sitting, engine, rows, later=False):
         "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
     point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
+    point["gpu_mem"] = gpu_memory(point["all_runs"])
     return point
+
+
+def gpu_memory(runs):
+    """(MB that the GPU held for the program, MB of it outside the program's own number or None), the middle values of the runs that
+    read it; None where no run did, or two counters did: they do not include the same things (methodology/android.md)."""
+    held = [run["gpu"] for run in runs if run["gpu"]]
+    if len({counter for counter, _, _ in held}) != 1:
+        return None
+    outside = [part for _, _, part in held]
+    return statistics.median(peak for _, peak, _ in held), None if None in outside else statistics.median(outside)
 
 
 def later_answers(p):
@@ -100,6 +112,8 @@ def _runs(rows, regime, later=False):
         if one["n"] and (same or one["mem_peak"]):
             out.append({"decode_tps": decode if same else None, "prefill_tps": one["prefill"] if same else None,
                         "ttft_ms": one["ttft"] if same else None, "mem_peak_mb": one["mem_peak"], "record": row["_record"],
+                        "gpu": (row["gpu_mem_counter"], peak, judge.fnum(row["gpu_mem_not_resident_mb"]))
+                        if row.get("gpu_mem_counter") and (peak := judge.fnum(row["gpu_mem_peak_mb"])) is not None else None,
                         "time": row["timestamp"]})
     return out
 

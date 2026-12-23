@@ -143,7 +143,7 @@ footer { margin-top: 48px; border-top: 1px solid var(--grid); padding-top: 14px;
 .swatch.open { border-style: dashed; }
 h4 small { display: block; font-weight: 400; }
 a, h4, figcaption, summary, .notes li { overflow-wrap: anywhere; }
-td a { overflow-wrap: normal; }
+td a, thead a { overflow-wrap: normal; }
 
 @media (max-width: 860px) {
   .board li a { grid-template-columns: 76px minmax(0, 1fr); }
@@ -159,6 +159,7 @@ td a { overflow-wrap: normal; }
   .narrow table { width: 100%; font-size: 13.5px; }
   .narrow th, .narrow td { padding: 5px 4px; }
   .narrow th:first-child, .narrow td:first-child { padding-left: 0; }
+  .narrow .gpu { font-size: 11.5px; }   /* no wider than the heading over it */
   .changes thead { display: none; }
   .changes tr { display: block; padding: 8px 0; border-top: 1px solid var(--grid); }
   .changes td { display: block; border: 0; padding: 1px 6px; }

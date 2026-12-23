@@ -1,5 +1,22 @@
 # Memory methodology
 
+## The program's memory and the GPU's: two numbers
+
+The week's page (`./bench page`) shows the most memory the program held. For a run on a GPU it says beside it what the GPU held for the
+program. The two are never added: the first can already have a part of the second, or all of it, and they are not read at the same
+moment.
+
+| Where | The program's number | Is what the GPU holds in it? |
+|---|---|---|
+| Android, Mali (Pixel 8a) | the most resident memory (`VmHWM`) | yes, all but the buffers shared between processes (dma-bufs) |
+| Android, PowerVR (Pixel 11 Pro) | the same | taken as no |
+| Android, Adreno (Galaxy S26) | the same | only the pages the CPU wrote |
+| Mac and iPhone, MLX | `phys_footprint` | yes: MLX keeps the model in memory it allocates |
+| Mac and iPhone, llama.cpp and LiteRT-LM | the same | not the model file, which the GPU reads where it is mapped |
+
+"GPU not measured" on the page means that no run read it. On Android a run reads it only with `BENCH_GPU_MEMORY=1`: what the reads cost
+in speed is not measured yet (`android.md`, "GPU memory and VmRSS"). No order between runtimes is made of memory numbers.
+
 iOS will jetsam an app that uses too much memory. For LLM runtimes this is the dominant failure mode after thermal throttling.
 
 ## Sampling
@@ -47,6 +64,8 @@ The interesting deltas:
 [memory-of-one-run.md](../docs/memory-of-one-run.md).
 
 ## Peak memory
+
+What the week's page says of the GPU's memory, beside this number, is in the first section above.
 
 The high-water fields, per writer, and the `results/summary/device-runs.csv`
 columns they feed (2026-10-06). Every MB here is MiB (bytes / 2^20) except uzu's.
